@@ -10,5 +10,6 @@ export function shellEscape(path: string): string {
 /** Pastes `paths` as one paste into the terminal under the client point (x, y): the drop step of Linux and macOS. */
 export function pasteDroppedPaths(paths: string[], x: number, y: number): void {
   const id = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-terminal]')?.dataset.session;
-  if (id && paths.length > 0) void terminalPool.get<TerminalView>(id)?.pasteText(paths.map(shellEscape).join(' ') + ' ');
+  if (id && paths.length > 0)
+    void terminalPool.get<TerminalView>(id)?.pasteText(paths.map(shellEscape).join(' ') + ' ');
 }
