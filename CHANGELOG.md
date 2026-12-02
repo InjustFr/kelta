@@ -2,6 +2,18 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.10.0](https://github.com/InjustFr/kelta/compare/v1.9.2...v1.10.0) (2026-12-02)
+
+### Features
+
+* **terminal:** paste dropped Finder file paths into terminals on macOS ([#549](https://github.com/InjustFr/kelta/issues/549)) ([e7639c2](https://github.com/InjustFr/kelta/commit/e7639c22df7f45e823c359c3bbb2b5ab22e09de3))
+
+### Bug Fixes
+
+* **deps:** bump crates with new RustSec advisories ([85bfd97](https://github.com/InjustFr/kelta/commit/85bfd979d60df3dd425c252c4da5c0f26c1ae608))
+* **fonts:** drop unlicensed Font Logos and ship the symbols font notices ([#537](https://github.com/InjustFr/kelta/issues/537)) ([6af9c09](https://github.com/InjustFr/kelta/commit/6af9c097470bbdd310f214716f25a6cfa4d2de7d))
+* **work:** done is final for report_progress, link_pr refuses an ended item ([#516](https://github.com/InjustFr/kelta/issues/516), [#548](https://github.com/InjustFr/kelta/issues/548)) ([5571a18](https://github.com/InjustFr/kelta/commit/5571a185db6b1dbfa0aae0215a65ad38be9bf6c3))
+
 ## [1.9.2](https://github.com/InjustFr/kelta/compare/v1.9.1...v1.9.2) (2026-11-04)
 
 ### Bug Fixes
