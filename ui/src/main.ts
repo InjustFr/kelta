@@ -13,8 +13,7 @@ import { createTauriTransport } from '$lib/ipc/tauri';
 import { setTransport } from '$lib/ipc/transport';
 import * as stores from '$lib/stores';
 import { setLocale } from '$lib/i18n/index.svelte';
-import { terminalPool, type TerminalView } from '$lib/terminal';
-import { shellEscape } from '$lib/terminal/drop';
+import { pasteDroppedPaths } from '$lib/terminal/drop';
 import { injectSprite } from '$lib/ui/icons';
 
 import * as registry from './app/registry';
@@ -46,25 +45,25 @@ async function start(): Promise<void> {
         else await appClose().catch(() => getCurrentWindow().destroy()); // never leave an unclosable window
       }),
     );
-    // Linux only: macOS keeps the native drop handler off (#480), so this never fires there.
-    // Dropped files paste their escaped paths into the terminal under the cursor (#524).
+    // Linux: Tauri's native handler delivers file drops (#524). macOS keeps it off (#480) and gets them below.
     void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
       getCurrentWebview().onDragDropEvent(({ payload: p }) => {
-        if (p.type !== 'drop') return;
         // wry's GTK handler passes the widget's logical x,y through unscaled (typed as physical), so no / devicePixelRatio.
-        const host = document
-          .elementFromPoint(p.position.x, p.position.y)
-          ?.closest<HTMLElement>('[data-terminal]');
-        const id = host?.dataset.session;
-        if (id) void terminalPool.get<TerminalView>(id)?.pasteText(p.paths.map(shellEscape).join(' ') + ' ');
+        if (p.type === 'drop') pasteDroppedPaths(p.paths, p.position.x, p.position.y);
       }),
     );
+    // macOS: the WryWebView drop hook (platform/webview.rs) sends a drop's Finder paths here, in CSS px (#549).
+    window.addEventListener('kelta:file-drop', (e) => {
+      const { paths, x, y } = (e as CustomEvent<{ paths: string[]; x: number; y: number }>).detail;
+      pasteDroppedPaths(paths, x, y);
+    });
   }
   // shortcut: best effort on reload / Cmd+Q (app.exit does not wait for the page), upgrade by routing quit through the UI.
   window.addEventListener('beforeunload', () => void stores.layout.flush());
 
-  // On macOS the webview gets Finder files and dragged links (no native drag-drop handler, #480): one that
-  // no target takes would navigate the page away. In-app drags carry only text/plain and stay untouched.
+  // On macOS the webview still gets Finder files and dragged links (Tauri's handler is off, #480; file paths reach
+  // terminals through kelta:file-drop, #549): one that no target takes would navigate the page away. In-app drags
+  // carry only text/plain and stay untouched.
   const external = (e: DragEvent): void => {
     if (e.dataTransfer?.types.some((t) => t === 'Files' || t === 'text/uri-list')) e.preventDefault();
   };
