@@ -160,6 +160,8 @@ rest until you leave it ([focus mode](keyring-and-notifications.md#focus-mode)).
 - Drag a pane, or a row of the sidebar, out of the Kelta window to open it in its own window. The same is **Move to
   new window** in the pane's or the tab's menu, and the palette action **Move pane to new window**. In that window
   the menu says **Move back to main window**. A detached window shows one tab; its sessions keep running.
+- Drop files from Finder or the file manager onto a terminal to paste their paths, shell-escaped and separated by
+  spaces, as other terminals do (Claude Code turns a dropped image into an attachment).
 - Settings (`Cmd+,`) opens over the window; `Esc` or `Cmd+,` again closes it onto where you were.
 
 ## Keyboard on Linux
@@ -170,9 +172,8 @@ Ctrl+Shift is Kelta's key: `Ctrl+Shift+K` palette, `Ctrl+Shift+D` split right, `
 (`Super+K`, `Super+C` / `Super+V` copy and paste; `Ctrl+C` stays an interrupt). The prefix key (`Ctrl+Shift+Space`,
 then one key) reaches every action. Pause after the prefix and a panel lists the keys that follow (`Esc` closes it,
 `?` opens the full list); `keys.prefix_hint_ms` sets the pause, `0` turns the panel off. Copy and paste in a terminal
-are `Ctrl+Shift+C` / `Ctrl+Shift+V`, and they also work in text fields.
-Dropping files from the file manager onto a terminal pastes their paths, shell-escaped. Your
-desktop may already take `Ctrl+Alt+Shift+arrows`: rebind either side in Settings > Keys.
+are `Ctrl+Shift+C` / `Ctrl+Shift+V`, and they also work in text fields. Your desktop may already take
+`Ctrl+Alt+Shift+arrows`: rebind either side in Settings > Keys.
 
 ## Language
 
