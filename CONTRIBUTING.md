@@ -71,7 +71,7 @@ bash scripts/qa.sh [all|ui|rust] [package...]   # the QA steps alone (default: e
 ```
 
 `qa.sh` runs the UI build, `svelte-check`, ESLint, vitest, the timer check, the gate self-test
-(`scripts/affected_test.py`), `cargo fmt --check`, clippy with `-D warnings`, the Rust tests (the codegen
+(`scripts/affected_test.py`), `cargo fmt --check`, clippy with `-D warnings` (in the background alongside the test build, in its own target dir `target/clippy`; its log prints after the tests), the Rust tests (the codegen
 drift check is the xtask test `generated_files_are_up_to_date`). With `all` the UI checks run in the background during the Rust steps and their log prints when
 they end. Packages limit the Rust steps to those workspace packages. Rust tests run with
 [cargo-nextest](https://nexte.st) (`brew install cargo-nextest`) when it is installed, with one retry: a test

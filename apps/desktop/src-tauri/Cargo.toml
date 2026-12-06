@@ -12,6 +12,7 @@ default-run = "kelta"
 [lib]
 name = "kelta_desktop"
 path = "src/lib.rs"
+doctest = false # an app: no doc examples; scripts/qa.sh skips it in `cargo test --doc`, which would build all of Tauri for nothing (#561)
 
 [[bin]]
 name = "kelta"
