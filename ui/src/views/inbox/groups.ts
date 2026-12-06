@@ -409,7 +409,11 @@ export function rowKey(row: NowRow): string {
  * or red CI on my PRs, review requests (blocking first). Oldest first within a band. `tracker` false
  * (`app.tracker_views` off): the Claude bands only.
  */
-export function jumpQueue(sections: readonly Section[], sessions: readonly SessionInfo[], tracker = true): Jump[] {
+export function jumpQueue(
+  sections: readonly Section[],
+  sessions: readonly SessionInfo[],
+  tracker = true,
+): Jump[] {
   const out: (Jump & { blocking: boolean; at: string })[] = [];
   const add = (row: NowRow, band: number, blocking = false): void => {
     if (!tracker && band >= 3) return;

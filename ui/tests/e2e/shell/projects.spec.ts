@@ -1,7 +1,16 @@
 // Project switching keeps sessions alive and re-uses pooled terminal views (ARCH §9.1, SPEC §1).
 import { expect, type Page, test } from '@playwright/test';
 
-import { activeProject, boot, callLog, callsOf, SESSIONS, unfold, waitForAttached, withTracker } from './helpers';
+import {
+  activeProject,
+  boot,
+  callLog,
+  callsOf,
+  SESSIONS,
+  unfold,
+  waitForAttached,
+  withTracker,
+} from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 

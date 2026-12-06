@@ -13,7 +13,9 @@ async function flip(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-test('off by default: no tracker rows, commands or keys; the toggle brings them back live', async ({ page }) => {
+test('off by default: no tracker rows, commands or keys; the toggle brings them back live', async ({
+  page,
+}) => {
   await boot(page, 'macos');
   for (const id of ['rail-inbox', 'rail-tickets', 'rail-reviews'])
     await expect(page.getByTestId(id)).toHaveCount(0);

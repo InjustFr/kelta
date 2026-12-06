@@ -6,7 +6,18 @@ import type { PluginInfo, WorkItem } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { findContent } from '$lib/layout';
-import { layout, plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
+import {
+  layout,
+  plugins,
+  projects,
+  reviews,
+  sessions,
+  settings,
+  tickets,
+  toasts,
+  ui,
+  work,
+} from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 import { currentPlatform, formatChord } from '$lib/ui';
 
