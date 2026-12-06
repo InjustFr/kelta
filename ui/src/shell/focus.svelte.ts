@@ -57,6 +57,7 @@ class FocusStore {
   async leave(): Promise<void> {
     if (!this.on) return;
     this.on = false;
+    story.unfloat(); // a floating Story opened while focused (header sentence) must not pop up on leave
     this.#unregister?.();
     this.#unregister = null;
     const local = toasts.held ?? [];

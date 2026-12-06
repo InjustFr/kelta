@@ -44,7 +44,6 @@ import { selection } from './selection.svelte';
 import { startAnotherPr, startWorkOnTicket } from './startWork';
 import { moveStep, pickStep } from '../tickets/step';
 import { story } from './story/panel.svelte';
-import { focus } from '../../shell/focus.svelte';
 import { ACTIONS_EVENT, askFocused, workUi } from './ui.svelte';
 
 export const NOT_YET = msg('not available yet');
@@ -576,7 +575,6 @@ registerAction('work.next', onFocused(runPrimary));
 registerAction('work.story', () => {
   const tab = ui.view ? null : currentTab();
   if (tab?.work_item_id) {
-    if (!story.wide && focus.on) return; // the floating panel is unmounted in focus mode
     story.toggle(tab.id);
   } else ui.openOverlay('palette');
 });
