@@ -8,6 +8,7 @@ import { setTransport } from '$lib/ipc/transport';
 import { findContent } from '$lib/layout';
 import { layout, plugins, projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
+import { currentPlatform, formatChord } from '$lib/ui';
 
 import { focus } from '../../shell/focus.svelte';
 import { chordFor } from '../../shell/labels';
@@ -51,6 +52,8 @@ async function openMenu(): Promise<HTMLElement> {
   return screen.findByRole('menu', { name: 'Work' });
 }
 
+const glyphs = (chord: string): string => formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+');
+
 describe('work tab header', () => {
   it('key, project and title, the stage track with whose move, and why in one sentence', async () => {
     const w = item(0); // SHOP-142, Claude working
@@ -81,14 +84,14 @@ describe('work tab header', () => {
     mountHeader(item(3));
     const primary = await screen.findByTestId('work-primary');
     expect(chordFor('work.start')).toBeTruthy();
-    expect(primary.querySelector('kbd')?.getAttribute('aria-label')).toBe(chordFor('work.start'));
+    expect(primary.querySelector('kbd')?.textContent).toBe(glyphs(chordFor('work.start')!));
     expect(screen.queryByTestId('work-leave-focus')).toBeNull();
 
     focus.on = true;
     try {
       const leave = await screen.findByTestId('work-leave-focus');
-      const keys = [...leave.querySelectorAll('kbd')].map((k) => k.getAttribute('aria-label'));
-      expect(keys).toEqual([chordFor('view.focus')]);
+      const keys = [...leave.querySelectorAll('kbd')].map((k) => k.textContent);
+      expect(keys).toEqual([glyphs(chordFor('view.focus')!)]);
       expect(leave.title).toContain('or Esc Esc outside a terminal');
     } finally {
       focus.on = false;

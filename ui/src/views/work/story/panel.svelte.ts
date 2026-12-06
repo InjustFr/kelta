@@ -16,6 +16,8 @@ class StoryStore {
   #open = $state<Record<string, boolean>>({});
   /** Shown for the return brief without changing the saved state. */
   #revealed = $state<string | null>(null);
+  /** Below WIDE the panel floats over the panes; the tab it is open on, never saved (#552). */
+  #floating = $state<string | null>(null);
 
   constructor() {
     try {
@@ -30,14 +32,22 @@ class StoryStore {
     }
     const mql = typeof matchMedia === 'function' ? matchMedia(WIDE) : null;
     this.wide = mql?.matches ?? true;
-    mql?.addEventListener('change', (e) => (this.wide = e.matches));
+    mql?.addEventListener('change', (e) => {
+      this.wide = e.matches;
+      this.#floating = null;
+    });
   }
 
   isOpen(tabId: string): boolean {
-    return this.#revealed === tabId || (this.#open[tabId] ?? this.wide);
+    if (!this.wide) return this.#floating === tabId;
+    return this.#revealed === tabId || (this.#open[tabId] ?? true);
   }
 
   setOpen(tabId: string, open: boolean): void {
+    if (!this.wide) {
+      this.#floating = open ? tabId : null;
+      return;
+    }
     this.#revealed = null;
     this.#open = { ...this.#open, [tabId]: open };
     this.#save();
@@ -47,8 +57,13 @@ class StoryStore {
     this.setOpen(tabId, !this.isOpen(tabId));
   }
 
+  /** The return brief pops the panel open when docked; a floating one waits for the user to open it. */
   reveal(tabId: string): void {
-    this.#revealed = tabId;
+    if (this.wide) this.#revealed = tabId;
+  }
+
+  unfloat(): void {
+    this.#floating = null;
   }
 
   /** `persist = false` while a drag is under way: it saves once, on release. */

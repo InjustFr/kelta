@@ -1,5 +1,6 @@
 // The Story panel (#423): docked on the right of a work tab, open by default from 1280px, `work.story`
-// toggles it per tab, its width and open state survive a reload, and Log opens on a failed start.
+// toggles it per tab, its width and open state survive a reload, and Log opens on a failed start. Below
+// 1280px it floats over the panes instead (#552).
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot } from '../shell/helpers';
@@ -57,5 +58,38 @@ test('a narrow window starts with the panel closed', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 });
   await boot(page);
   await expect(page.getByTestId('work-header')).toBeVisible();
+  await expect(panel(page)).toBeHidden();
+});
+
+test('below 1280 work.story floats the panel over the panes; Esc closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await boot(page);
+  await expect(panel(page)).toBeHidden();
+  const boxes = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="pane"]')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }),
+    );
+  const before = await boxes();
+  const toggle = async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Control+Shift+I');
+  };
+  await toggle();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toBeFocused();
+  expect(await boxes()).toEqual(before);
+  const panes = (await page.getByTestId('panes').boundingBox())!;
+  expect((await panel(page).boundingBox())!.width).toBeLessThanOrEqual(panes.width / 2 + 1);
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await toggle();
+  await expect(panel(page)).toBeVisible();
+  await page
+    .locator('[data-testid="pane"]')
+    .first()
+    .click({ position: { x: 20, y: 60 } });
   await expect(panel(page)).toBeHidden();
 });
