@@ -328,6 +328,16 @@ describe('work menu: what can run now, then Not available now (#405, #439)', () 
       expect(ids).not.toContain(id);
     expect(ids).toContain('go_claude');
   });
+
+  it('still lists a work-item primary (Retry) while app.tracker_views is off', async () => {
+    await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
+    await settings.load();
+    const item: WorkItem = { ...workItem, state: { kind: 'failed', step: 'setup', message: '1' } };
+    const phase = phaseNow(item);
+    expect(phase.primary).toBe('retry');
+    const entry = workMenu(item, phase).find((e) => e.id === 'primary');
+    expect(entry?.label).toMatch(/^Retry /);
+  });
 });
 
 describe('⌘. opens the menu of what has the keys (#404)', () => {
