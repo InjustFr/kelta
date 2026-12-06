@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from affected import plan  # noqa: E402
+from affected import plan, runtime  # noqa: E402
 
 # kelta-proto <- core <- desktop (nested under apps/desktop), kelta-proto <- xtask (dev-dep counts too); term alone.
 DIRS = {"kelta-proto": "crates/kelta-proto", "core": "crates/core", "term": "crates/term",
@@ -17,7 +17,8 @@ CASES = [
     # (changed files, rust, ui, e2e, deny)
     ([], "none", 0, 0, 0),
     (["docs/SPEC.md", "README.md", "crates/core/README.md"], "core desktop", 0, 0, 0),
-    (["docs/SPEC.md", "CHANGELOG.md", ".github/workflows/ci.yml"], "none", 0, 0, 0),
+    (["docs/SPEC.md", "CHANGELOG.md", ".github/workflows/ci.yml"], "all", 1, 1, 1),  # the gate itself: full run
+    ([".github/workflows/cache.yml", ".github/workflows/nightly.yml"], "none", 0, 0, 0),
     (["crates/term/src/lib.rs"], "desktop term", 0, 0, 0),
     (["crates/kelta-proto/src/lib.rs"], "core desktop kelta-proto xtask", 0, 1, 0),
     (["apps/desktop/src-tauri/src/main.rs"], "desktop", 0, 1, 0),
@@ -49,4 +50,10 @@ for files, rust, ui, e2e, deny in CASES:
     if got != want:
         fails += 1
         print(f"affected_test: {files}: want {want}, got {got}", file=sys.stderr)
+# A package list that does not name kelta-ctl still builds it for kelta-server's tests (#569).
+for pkgs, want in [(["kelta-core"], []), (["kelta-core", "kelta-server"], ["kelta-ctl"]), (["kelta-term"], ["tui-sim"]),
+                   ([], ["kelta-ctl", "tui-sim"])]:
+    if runtime(pkgs) != want:
+        fails += 1
+        print(f"affected_test: runtime({pkgs}): want {want}, got {runtime(pkgs)}", file=sys.stderr)
 sys.exit(1 if fails else 0)

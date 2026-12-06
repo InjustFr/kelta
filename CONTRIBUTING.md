@@ -70,7 +70,7 @@ bash scripts/ci-local.sh          # what the diff against origin/main affects; -
 bash scripts/qa.sh [all|ui|rust] [package...]   # the QA steps alone (default: everything)
 ```
 
-`qa.sh` runs the UI build, `svelte-check`, ESLint, vitest, the timer check, the gate self-test
+`QA_CLIPPY=0` skips clippy and `QA_CLIPPY=only` runs it alone (CI runs it in its own job). `qa.sh` runs the UI build, `svelte-check`, ESLint, vitest, the timer check, the gate self-test
 (`scripts/affected_test.py`), `cargo fmt --check`, clippy with `-D warnings` (in the background alongside the test build, in its own target dir `target/clippy`; its log prints after the tests), the Rust tests (the codegen
 drift check is the xtask test `generated_files_are_up_to_date`). With `all` the UI checks run in the background during the Rust steps and their log prints when
 they end. Packages limit the Rust steps to those workspace packages. Rust tests run with
@@ -80,8 +80,8 @@ that passes only on its retry is printed as `FLAKY` (fix it, do not ignore it); 
 with `pnpm e2e`. The README screenshots (`docs/images/readme/*.webp`) are recaptured from it with
 `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` (needs `cwebp`: `brew install webp`).
 
-`ci-local.sh` picks the steps from the diff against `--base` (default `origin/main`, plus uncommitted and
-untracked files), see `scripts/affected.py`:
+`ci-local.sh` and CI pick the steps from the diff against `--base` (default `origin/main`, plus uncommitted and
+untracked files), see `scripts/affected.py` (it reads `cargo metadata --no-deps`: the declared dependencies, no download):
 
 - Rust steps on the workspace packages owning the changed files plus every package that depends on them.
   `Cargo.lock`, the root `Cargo.toml`, `.cargo/`, `rust-toolchain*`, `rustfmt.toml`, `clippy.toml`,
@@ -90,7 +90,7 @@ untracked files), see `scripts/affected.py`:
   `docker/` run none.
 - The UI half when `ui/`, `packages/`, `package.json`, `pnpm-*.yaml` or `eslint.config.js` changed; e2e when
   the UI, `apps/desktop/` or `kelta-proto` changed; cargo-deny when `Cargo.lock` or `deny.toml` changed.
-- Everything when `scripts/` changed, with `--full`, or when the detection fails. Release tags and the
+- Everything when `scripts/` or `.github/workflows/ci.yml` changed, with `--full`, or when the detection fails. Release tags and the
   nightly use `--full`.
 
 Each run writes its own log under `${TMPDIR}/kelta-gate/logs/`; the summary shows the
@@ -122,19 +122,30 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
    `--full` (`--base <ref>` changes the base).
 2. Every change reaches `main` through a pull request: the `main` ruleset refuses direct pushes, allows squash
    merges only, and requires the `gate` job of `ci` to pass. The squash commit takes the PR title, so write it as a
-   conventional commit (see Commits). Draft PRs do not run CI; marking one ready does. A PR runs only the jobs for
-   what it changes (Rust, UI, packaging), the Rust job on Linux and macOS, so `gate` catches a macOS-only break
-   before the merge; docs-only PRs and release PRs (`release/v*`, opened by `scripts/release.mjs`) run none, and
-   `gate` reports either way. The ruleset does not require the branch to be up to date with `main`
+   conventional commit (see Commits). Draft PRs do not run CI; marking one ready does. A PR runs only what it changes:
+   - `changes` runs `scripts/affected.py` on the PR diff (the rules of `ci-local.sh`, see QA).
+   - `rust (<os>, tests)` and `rust (<os>, clippy)` run on the affected packages only, on Linux and macOS, so `gate`
+     catches a macOS-only break before the merge. Clippy has its own job because it competes with the test build for
+     the 3 vCPUs of a macOS runner.
+   - `ui` runs svelte-check, ESLint and vitest; `e2e (n/2)` is Playwright in two shards, run when the UI,
+     `apps/desktop` or `kelta-proto` changed.
+   - `cargo-deny` runs on every PR that runs Rust (a new advisory can hit a lock that did not change; no other workflow runs it), `packaging-meta` when `packaging/` changed.
+   - `gate` needs every job: a skipped one passes. Docs-only PRs and release PRs (`release/v*`, opened by
+     `scripts/release.mjs`) run none, and `gate` reports either way.
+   - A manual `ci` run runs everything; its `affected` input runs only the last commit's share, to time a PR-sized
+     run.
+
+   The ruleset does not require the branch to be up to date with `main`
    (`strict_required_status_checks_policy` is false), so `gate` tests the PR tree, not the merged tree, and `main`
    is not tested again: two PRs that are green alone but conflict semantically can break `main`, and only the
    `gate` of the next PR (or a manual `ci` run) shows it. On each push
-   to `main`, `.github/workflows/cache.yml` builds the Rust job's dependencies on both OSes without running tests
-   (only when the cache key changed), so PRs restore a warm cache. There is no CI on pushes to other branches. The
+   to `main`, `.github/workflows/cache.yml` builds the Rust jobs' dependencies on both OSes without running tests
+   (only when the cache key changed), so PRs restore a warm cache (rust-cache saves only from `main`). There is no CI on pushes to other branches. The
    Linux jobs (ci, cache, nightly, release) and `scripts/linux-check.sh` run in the same image,
    `ghcr.io/injustfr/kelta-ci` (`docker/ubuntu-build.Dockerfile`: system packages, pinned Neovim, Rust, nextest),
    which `.github/workflows/ci-image.yml` publishes when the
    Dockerfile changes on `main`; macOS CI installs the same pinned Neovim (`scripts/install-nvim.sh`).
+
 3. Label a PR `perf` to run the benchmarks (bundle budgets and the bench dry run) on it. The real memory/CPU
    runs are manual: Actions, bench, Run workflow.
 4. Nightly builds: the `nightly` workflow runs every night at 03:00 UTC (and on a manual run). It picks the
