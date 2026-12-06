@@ -624,7 +624,8 @@ async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
     let exe = dir.join("keltad");
     std::os::unix::fs::symlink("/bin/sh", &exe).unwrap();
     let ready = root.join("ready");
-    let script = format!("trap '' TERM; touch '{}'; sleep 30", ready.display());
+    // trailing `:` stops dash from exec-ing `sleep` in place (pid would stop being a keltad).
+    let script = format!("trap '' TERM; touch '{}'; sleep 30; :", ready.display());
     p.fake = std::process::Command::new(&exe)
         .args(["-c", &script])
         .stdout(std::process::Stdio::null())
