@@ -42,6 +42,14 @@ describe('contrast floor', () => {
     }
   });
 
+  it('old text names --k-warn and --k-ok stay readable (4.5:1) on the light grounds they sit on', () => {
+    const css = readFileSync('src/styles/tokens.css', 'utf8');
+    const light = (name: string) => css.match(new RegExp(`--k-${name}: (#[0-9a-f]{6})`))![1]!;
+    for (const text of ['warn', 'ok'])
+      for (const ground of ['ground', 'sunken', 'select'])
+        expect(contrast(light(text), light(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each(Object.entries(BUILTIN))('%s needs no fix', (_id, def) => {
     const ui = Object.fromEntries(Object.entries(def.ui).filter(([, v]) => v));
     expect(floor({ ...BEZEL_UI[def.base], ...ui })).toEqual({ fixed: {}, notes: [] });

@@ -159,8 +159,9 @@
   --k-accent-fg: var(--k-primary-ink);
   --k-danger: var(--k-state-failed);
   --k-danger-fg: var(--k-primary-ink);
-  --k-warn: var(--k-state-needs);
-  --k-ok: var(--k-state-done);
+  /* text colours: the state marks fail AA as text on light grounds, so light keeps the old literals until #588 */
+  --k-warn: #915c08;
+  --k-ok: #137738;
   --k-info: var(--k-state-working);
   --k-lamp-needs-input: var(--k-state-needs);
   --k-lamp-working: var(--k-state-working);
@@ -206,6 +207,8 @@
     --k-state-idle: #6f727a;
     --k-state-needs-tint: rgba(255, 197, 61, 0.12);
     --k-state-failed-tint: rgba(255, 110, 97, 0.1);
+    --k-warn: var(--k-state-needs);
+    --k-ok: var(--k-state-done);
     --k-bg-hover: rgba(234, 235, 238, 0.06);
     --k-bg-active: rgba(234, 235, 238, 0.1);
     --k-term-bg: #18191c;
@@ -242,6 +245,8 @@
   --k-state-idle: #6f727a;
   --k-state-needs-tint: rgba(255, 197, 61, 0.12);
   --k-state-failed-tint: rgba(255, 110, 97, 0.1);
+  --k-warn: var(--k-state-needs);
+  --k-ok: var(--k-state-done);
   --k-bg-hover: rgba(234, 235, 238, 0.06);
   --k-bg-active: rgba(234, 235, 238, 0.1);
   --k-term-bg: #18191c;
