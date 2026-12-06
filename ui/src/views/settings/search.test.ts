@@ -94,7 +94,10 @@ describe('settings search ranking', () => {
 
   it('section names, TOML-only keys, custom rows and actions are hits', () => {
     expect(first('Work items')).toMatchObject({ kind: 'section', id: 'section:worktree' });
-    expect(first('workflows')).toMatchObject({ id: 'key:workflows', toml: true, section: 'triggers' });
+    // The Open Workflows action (#564) outranks the key for this word, the key still is a hit.
+    expect(searchSettings(index(), 'workflows')).toContainEqual(
+      expect.objectContaining({ id: 'key:workflows', toml: true, section: 'triggers' }),
+    );
     expect(first('Send a test').id).toBe('row:notification-test');
     expect(first('Split down')).toMatchObject({ id: 'action:pane.split_down', chords: ['cmd+shift+d'] });
   });
