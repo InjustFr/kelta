@@ -1,18 +1,16 @@
 name: ci
 
 # The merge gate: main only takes pull requests, and the `main` ruleset requires the `gate` job on them. PR jobs run
-# only for the areas the PR touches (docs-only PRs run none, and `gate` still reports). Pushes to main (merged PRs)
-# run every job on both OSes: macOS coverage, the cache PRs read, and the green commit nightly.yml builds.
+# only for the areas the PR touches, the Rust job on Linux and macOS (docs-only and release/v* PRs run none, and `gate`
+# still reports). main is not tested again: every commit on it passed `gate` on its PR. cache.yml keeps main's Rust
+# cache warm for the PRs.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "LICENSE"]
   workflow_dispatch:
 
 concurrency:
-  # A new PR push cancels the previous run; every main commit and manual run keeps its own.
+  # A new PR push cancels the previous run; every manual run keeps its own.
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
@@ -25,12 +23,14 @@ env:
 
 jobs:
   changes:
-    if: github.event.pull_request.draft != true
+    # Release PRs (scripts/release.mjs: version files + CHANGELOG on a main that passed `gate`) run no job; a fork cannot
+    # skip CI by naming its branch release/v*.
+    if: github.event.pull_request.draft != true && !(startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: read
-    # A push to main or a manual run (workflow_dispatch) runs every job.
+    # A manual run (workflow_dispatch) runs every job.
     outputs:
       rust: ${{ github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true' }}
       ui: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ui == 'true' }}
@@ -82,8 +82,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS minutes cost 10x: PRs (checked locally first) run Linux only, main and manual runs both OSes.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-24.04"]') || fromJSON('["ubuntu-24.04","macos-15"]') }}
+        # Every PR that touches Rust runs both OSes: a macOS-only break fails `gate` before the merge.
+        os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # macOS gets by hand what the Linux image has.
@@ -94,7 +94,7 @@ jobs:
         with:
           toolchain: 1.99.0
           components: rustfmt, clippy
-      # Saved even when the job fails (a red run must not leave the next one cold); PRs only read it.
+      # Saved even when the job fails (a red run must not leave the next one cold); PRs only read it, cache.yml saves it on main.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           cache-on-failure: true

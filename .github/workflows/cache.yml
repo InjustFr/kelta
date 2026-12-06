@@ -1,0 +1,61 @@
+name: cache
+
+# Keeps main's Rust cache, which ci.yml's `rust` jobs restore on PRs, warm without retesting: every main commit passed
+# `gate` on its PR, and a PR can only read main's caches and its own. It builds what `scripts/qa.sh rust` compiles
+# (clippy, tui-sim, the test binaries) on both OSes and runs no test, only when main has no cache for the current key.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read # the ghcr.io/injustfr/kelta-ci image
+
+env:
+  CARGO_TERM_COLOR: always # in rust-cache's env hash: keep it as in ci.yml
+
+jobs:
+  # The job id is part of rust-cache's key (v0-rust-<job id>-<os>-<arch>-...): `rust`, as in ci.yml, or PRs miss it.
+  rust:
+    name: rust cache (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # As ci.yml's rust job: the same image on Linux and the same toolchain on macOS, so the keys match.
+    container:
+      image: ${{ startsWith(matrix.os, 'ubuntu') && 'ghcr.io/injustfr/kelta-ci:latest' || '' }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 30 # a cold macOS build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: runner.os == 'macOS'
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
+        with:
+          toolchain: 1.99.0
+          components: rustfmt, clippy
+      - id: cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          cache-on-failure: true
+      # An exact hit has nothing new to save: skip the build.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      # tauri::generate_context! needs ui/dist; the cargo commands compile what qa.sh rust does (nextest builds as cargo test --no-run).
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @kelta/ui run build
+          cargo clippy --workspace --all-targets --locked
+          cargo build -p tui-sim --locked
+          cargo test --workspace --locked --no-run
