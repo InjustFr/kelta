@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The shell root: context bar, sidebar, layout renderer, status bar, palette, project switcher,
+  // The shell root: sidebar, view header, layout renderer, palette, project switcher,
   // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
+  import { listen } from '@tauri-apps/api/event';
   import { onMount } from 'svelte';
 
   import type { AnyComponent } from '$app/registry';
@@ -26,11 +27,11 @@
   import { configFromSettings, terminalPool } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
   import { resolveTheme } from '$lib/theme';
+  import { ICON_FOR } from '$lib/ui/icons';
   import { Button, currentPlatform, EmptyState, resolveMotion, setMotion } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
 
   import { confirms, prompts } from './confirm.svelte';
-  import ContextBar from './ContextBar.svelte';
   import { closeDetachedWindow, detached } from './detached';
   import { focus } from './focus.svelte';
   import DialogHost from './DialogHost.svelte';
@@ -49,16 +50,19 @@
     focusedSessionId,
     openView,
     railToolsOf,
+    rowLabel,
     viewHidden,
+    VIEW_NAMES,
   } from './nav';
   import { refreshNow } from '../views/inbox/now';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
-  import StatusBar from './StatusBar.svelte';
+  import ScopeSelect from './ScopeSelect.svelte';
   import ToastHost from './ToastHost.svelte';
   import { startupUnlock } from './unlock';
-  import UpdateBanner from './UpdateBanner.svelte';
+  import { updates } from './updates.svelte';
+  import ViewHeader from './ViewHeader.svelte';
   import WhichKey from './WhichKey.svelte';
   import Workspace from './Workspace.svelte';
   import { GLOBAL_VIEWS, loadGlobalLayout } from '../views/work/nav';
@@ -312,9 +316,16 @@
       settings.systemDark = e.matches;
     };
     mql?.addEventListener('change', onScheme);
+    // Kept here, not in the sidebar footer: ⌘B unmounts it. The background update check finishes after the
+    // first read, so the backend says when (no Tauri in the mock).
+    const refreshUpdates = (): void => void updates.refresh().catch(() => {});
+    const unlistenUpdate = detached ? null : listen('kelta://update', refreshUpdates).catch(() => () => {});
     const onFocus = (): void => {
       ui.focused = true;
-      if (!detached) void refreshNow();
+      if (!detached) {
+        void refreshNow();
+        refreshUpdates();
+      }
     };
     const onBlur = (): void => void (ui.focused = false);
     window.addEventListener('focus', onFocus);
@@ -324,9 +335,11 @@
     if (!detached) {
       void reviews.load({ kind: 'all' }, 'review_requested', false);
       void refreshNow();
+      refreshUpdates();
     }
 
     return () => {
+      void unlistenUpdate?.then((off) => off());
       stopKeys();
       offPrefix();
       offRemoved();
@@ -340,11 +353,25 @@
   });
 
   const active = $derived(projects.active);
+
+  const VIEW_ICONS: Record<GlobalView, string> = {
+    overview: ICON_FOR.overview,
+    workflows: ICON_FOR.workflow,
+    now: ICON_FOR.queue,
+    tickets: ICON_FOR.ticket,
+    reviews: ICON_FOR.pullRequest,
+  };
+  const SCOPED: GlobalView[] = ['now', 'tickets', 'reviews'];
+  // shortcut: the project tab gets a title-only header; #576 gives the tab its own.
+  const header = $derived.by((): { icon: string; title: string } => {
+    if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
+    if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
+    if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
+    const tab = currentTab(active.id);
+    return { icon: ICON_FOR.project, title: tab ? `${active.name} › ${rowLabel(tab)}` : active.name };
+  });
 </script>
 
-{#if !detached}
-  <ContextBar />
-{/if}
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
   {#if !detached && !focus.on && !sidebar.collapsed}
     <Sidebar />
@@ -358,7 +385,9 @@
         <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
       {/if}
     {:else}
-      <UpdateBanner />
+      <ViewHeader icon={header.icon} title={header.title}>
+        {#if ui.view && !ui.settings && SCOPED.includes(ui.view)}<ScopeSelect />{/if}
+      </ViewHeader>
       {#if ui.settings}
         <GlobalHost view="settings" />
       {:else if ui.view}
@@ -384,7 +413,9 @@
         <div class="grow"></div>
       {/if}
       {#if prefixHint}<WhichKey />{/if}
-      <StatusBar {prefixArmed} />
+      {#if prefixArmed}
+        <span class="prefix" role="status" data-testid="status-prefix">{t('Prefix: press a key')}</span>
+      {/if}
     {/if}
   </div>
 
@@ -434,10 +465,24 @@
   }
 
   /* Focus mode (#442): what leaving will sum up, quiet at the bottom right, under the toasts. */
+  .prefix {
+    position: absolute;
+    left: var(--k-space-3);
+    bottom: var(--k-space-2);
+    padding: var(--k-space-1) var(--k-space-3);
+    border: 1px solid var(--k-border);
+    border-radius: 999px;
+    background: var(--k-bg-float);
+    color: var(--k-accent);
+    font-size: var(--k-font-size-sm);
+    font-weight: var(--k-weight-strong);
+    pointer-events: none;
+  }
+
   .held {
     position: fixed;
     right: var(--k-space-5);
-    bottom: calc(var(--k-statusbar-height) + var(--k-space-2));
+    bottom: var(--k-space-2);
     padding: var(--k-space-1) var(--k-space-3);
     border: 1px solid var(--k-border);
     border-radius: 999px;

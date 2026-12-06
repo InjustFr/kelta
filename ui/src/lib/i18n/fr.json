@@ -243,6 +243,7 @@
   "Kelta {version} is installed. Restart to use it.": "Kelta {version} est installé. Redémarrez pour l’utiliser.",
   "Restart": "Redémarrer",
   "Later": "Plus tard",
+  "Update ready · Restart": "Mise à jour prête · Redémarrer",
   "Could not load the layout": "Impossible de charger la disposition",
   "Nothing open in Home": "Rien d’ouvert dans Home",
   "Home runs terminals in your home folder, outside any project.": "Home lance des terminaux dans votre dossier personnel, hors de tout projet.",

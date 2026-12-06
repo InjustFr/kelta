@@ -49,7 +49,7 @@
   .wk {
     position: absolute;
     left: 50%;
-    bottom: calc(var(--k-statusbar-height) + var(--k-space-3));
+    bottom: var(--k-space-3);
     transform: translateX(-50%);
     z-index: var(--k-z-toast);
     display: flex;

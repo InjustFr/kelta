@@ -52,13 +52,13 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);
 
-  // #272: the run's hooks show in the context bar; its pane lists phases and agents, live.
-  // #392: the run claimed the ticket, whose row has no tab (#452), so the sidebar shows no run line:
-  // the run's own row names it and the context bar below opens its runs.
+  // #272: the run's pane lists phases and agents, live. The run chip left the chrome (#574):
+  // nav.openRuns opens the runs pane.
+  // #392: the run claimed the ticket, whose row has no tab (#452), so the sidebar shows no run line.
+  const openRuns = (s: string) =>
+    page.evaluate(async (id) => (await import('/src/shell/nav.ts' as string)).openRuns(id), s);
   await expect(tab).toHaveCount(1);
-  const chip = page.getByTestId('context-workflow');
-  await expect(chip).toHaveText('⚙ kelta-ticket-pass · Pick');
-  await chip.click();
+  await openRuns(sid);
   const sheet = page.locator('[data-testid="pane"][data-focused="true"]').getByTestId('workflow-runs');
   await expect(page.getByTestId('pane')).toHaveCount(2); // the terminal and its runs, in one tab
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -86,10 +86,9 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
   }, sid);
   await expect(agents).toHaveText(['✓pick', '✓implement-#151']);
   await expect(sheet.getByTestId('workflow-run')).toContainText('1m 30s · 5,000 tokens · 12 tool calls');
-  // Back on the terminal, the chip shows the final status; opening again focuses the same pane.
+  // Back on the terminal, opening the runs again focuses the same pane.
   await page.locator(`[data-testid="pane"] [data-session-id="${sid}"]`).click();
-  await expect(chip).toHaveText('⚙ kelta-ticket-pass · completed');
-  await chip.click();
+  await openRuns(sid);
   await expect(sheet).toHaveCount(1);
   await expect(page.getByTestId('pane')).toHaveCount(2);
 });

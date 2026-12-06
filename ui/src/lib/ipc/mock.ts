@@ -151,6 +151,8 @@ interface MockOptions {
   keepGlobalLayout?: boolean;
   /** Dotted settings paths set over the fixture settings (e2e: `window.__keltaMockSettings`), kept across `reset()`. */
   settings?: Record<string, JsonValue>;
+  /** app_info fields set over the fixture (e2e: `window.__keltaMockAppInfo`). */
+  appInfo?: Partial<typeof samples.appInfo>;
 }
 
 type Handler<K extends CommandName> = (args: CommandArgs<K>) => CommandResult<K> | Promise<CommandResult<K>>;
@@ -879,7 +881,7 @@ export function createMockTransport(options: MockOptions = {}): {
 
   const handlers: Handlers = {
     // ---- app -------------------------------------------------------------------------------
-    app_info: () => clone(samples.appInfo),
+    app_info: () => ({ ...clone(samples.appInfo), ...options.appInfo }),
     app_ready: () => null,
     bench_mark: () => null,
     events_subscribe: ({ channel }) => {

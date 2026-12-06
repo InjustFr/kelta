@@ -177,9 +177,12 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   page,
 }) => {
   await boot(page);
-  const badge = page.getByTestId('context-asking').locator('.ask-n');
-  const waiting = async (): Promise<number> =>
-    (await badge.count()) ? Number(await badge.textContent()) : 0;
+  // The "Claude needs you" rows of Now: the chip that counted them left the chrome (#574).
+  const waiting = (): Promise<number> =>
+    page.evaluate(async () => {
+      const { currentSections } = await import('/src/views/inbox/now.ts' as string);
+      return currentSections().find((s: { id: string }) => s.id === 'needs_you')?.rows.length ?? 0;
+    });
   const before = await waiting();
   const emit = (status: string) =>
     page.evaluate((s) => {

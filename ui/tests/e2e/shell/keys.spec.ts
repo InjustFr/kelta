@@ -203,7 +203,7 @@ test.describe('keys', () => {
     await page.keyboard.press('Control+r');
     const prevented = await page.evaluate(() => {
       const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-      document.querySelector('[data-testid="statusbar"]')!.dispatchEvent(e);
+      document.querySelector('[data-testid="view-header"]')!.dispatchEvent(e);
       return e.defaultPrevented;
     });
     expect(prevented).toBe(true);

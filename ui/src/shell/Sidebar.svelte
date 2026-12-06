@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   import { t, tn } from '$lib/i18n/index.svelte';
 
   import { dispatch } from '$lib/actions';
@@ -7,12 +9,14 @@
   import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
   import { STATE_WORD, stateOf, type RunState } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
+  import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
   import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
   import { ICON_FOR } from '$lib/ui/icons';
   import { SvelteMap } from 'svelte/reactivity';
 
+  import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
   import { flushJump } from './jumplist';
@@ -36,6 +40,8 @@
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { peekHover, peekTarget } from './peek.svelte';
   import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
+  import { updates } from './updates.svelte';
+  import { latestWindow } from './usage';
 
   const rail = $derived(railProjects());
   const reorderable = $derived(rail.filter((p) => !p.builtin));
@@ -51,6 +57,28 @@
       .flat()
       .filter((r) => r.status === 'running').length,
   );
+
+  // The footer line (DIRECTION §4.7): what the status bar said, `Claude 3/4 · 5h 41%`.
+  const slots = $derived(claudeSlots());
+  const five = $derived(latestWindow(sessions.all, 'five_hour'));
+  const usage = $derived(
+    [
+      slots.live || slots.queued ? `Claude ${slots.live}${slots.max ? `/${slots.max}` : ''}` : '',
+      slots.queued ? t('{n} queued', { n: slots.queued }) : '',
+      five ? `${t('5h')} ${Math.round(five.used_percentage)}%` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+
+  // macOS custom chrome: the traffic lights sit over the sidebar's top 40px.
+  let lights = $state(false);
+  onMount(() => {
+    if (currentPlatform() === 'macos')
+      appInfo()
+        .then((i) => (lights = i.decorations === 'custom'))
+        .catch(() => {});
+  });
 
   // ---- elapsed time of a Working or Needs you row ----
 
@@ -323,14 +351,14 @@
     <span class="name">{VIEW_NAMES[view]}</span>
     {#if view === 'overview'}
       {#if needs}<span class="badge needs k-num" data-testid="overview-needs"
-          ><span class="k-visually-hidden">{t(STATE_WORD.needs)}</span>{needs}</span
+          ><span class="k-visually-hidden">{t(STATE_WORD.needs)}</span> {needs}</span
         >{/if}
       {#if failed}<span class="badge failed k-num" data-testid="overview-failed"
-          ><span class="k-visually-hidden">{t(STATE_WORD.failed)}</span>{failed}</span
+          ><span class="k-visually-hidden">{t(STATE_WORD.failed)}</span> {failed}</span
         >{/if}
     {:else if view === 'workflows' && running}
       <span class="badge k-num" data-testid="workflows-running"
-        ><span class="k-visually-hidden">{t(STATE_WORD.working)}</span>{running}</span
+        ><span class="k-visually-hidden">{t(STATE_WORD.working)}</span> {running}</span
       >
     {/if}
   </button>
@@ -345,6 +373,7 @@
   bind:this={nav}
   onkeydown={onNavKey}
 >
+  {#if lights}<div class="lights" data-tauri-drag-region></div>{/if}
   <button
     type="button"
     data-nav
@@ -548,7 +577,31 @@
     {/each}
   </div>
 
-  <div class="footer">
+  <div class="footer" data-testid="sidebar-footer">
+    {#if usage}
+      <span
+        class="note k-num"
+        data-testid="sidebar-usage"
+        title={t('Live Claude processes / claude.max_live, and work items waiting for a slot')}
+        ><Icon name={ICON_FOR.usage} size={16} /><span class="name">{usage}</span></span
+      >
+    {/if}
+    {#if settings.pendingRestart.length > 0}
+      <span class="note warn" data-testid="sidebar-restart" title={t('Some settings need a restart')}
+        >{t('Restart needed')}</span
+      >
+    {/if}
+    {#if updates.banner}
+      <button
+        type="button"
+        class="item"
+        data-testid="sidebar-update"
+        title={t('Kelta {version} is installed. Restart to use it.', { version: updates.banner })}
+        onclick={() => void dispatch('app.restart')}
+        ><Icon name={ICON_FOR.restart} size={16} /><span class="name">{t('Update ready · Restart')}</span
+        ></button
+      >
+    {/if}
     <IconButton
       icon={ICON_FOR.settings}
       label={t('Settings')}
@@ -748,7 +801,30 @@
 
   .footer {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     padding-top: var(--k-s2);
+  }
+
+  .note {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
+    width: 100%;
+    height: 28px;
+    padding: 0 var(--k-s3);
+    color: var(--k-sign-ink-2);
+    font-size: 12px;
+  }
+
+  .note.warn {
+    color: var(--k-sign-needs);
+  }
+
+  .lights {
+    flex: none;
+    height: 32px;
   }
 
   /* The right edge: drag it, or ←/→ (Shift: bigger steps). */

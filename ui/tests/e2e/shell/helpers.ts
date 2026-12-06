@@ -82,3 +82,10 @@ export async function bootSettled(page: Page): Promise<void> {
   await page.getByTestId('work-header').waitFor();
   await page.getByTestId('story-panel').waitFor();
 }
+
+/** Custom window decorations in the mock's app_info: Kelta draws the title bar. */
+export async function customChrome(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.__keltaMockAppInfo = { decorations: 'custom' };
+  });
+}

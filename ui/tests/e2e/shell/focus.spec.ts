@@ -1,4 +1,4 @@
-// Focus mode (#421, #442): ⇧⌘F / Ctrl+Alt+Shift+F hides the rail, the scope and + New, Esc Esc or Leave focus
+// Focus mode (#421, #442): ⇧⌘F / Ctrl+Alt+Shift+F hides the rail, Esc Esc or Leave focus
 // brings back the exact layout, and the background toasts held meanwhile (counted by a pill) come back as
 // one summary.
 import { expect, test } from '@playwright/test';
@@ -16,10 +16,7 @@ test('hides the rail, holds background toasts and restores the layout with one s
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+Alt+Shift+F');
   await expect(bar).toHaveCount(0);
-  const ctx = page.getByTestId('contextbar');
-  await expect(ctx.getByTestId('context-search')).toBeVisible();
-  await expect(ctx.getByTestId('list-scope')).toHaveCount(0);
-  await expect(ctx.getByTestId('tab-plus')).toHaveCount(0);
+  await expect(page.getByTestId('view-header')).toBeVisible();
   await expect(page.getByTestId('work-leave-focus')).toBeVisible();
   await expect(page.getByTestId('focus-held')).toHaveCount(0);
   await page.evaluate(() =>
@@ -39,8 +36,6 @@ test('hides the rail, holds background toasts and restores the layout with one s
   await expect(page.getByTestId('toasts')).toContainText('While you were focused: SHOP-1 ready to review');
   await expect(page.getByTestId('focus-held')).toHaveCount(0);
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);
-  await expect(ctx.getByTestId('list-scope')).toBeVisible();
-  await expect(ctx.getByTestId('tab-plus')).toBeVisible();
 });
 
 test('Leave focus shows the focus chord and that chord leaves from a focused pane', async ({ page }) => {

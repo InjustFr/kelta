@@ -1,4 +1,4 @@
-// One project scope for the global lists (#409): the top bar's menu sets it (#429), Tickets, Reviews and
+// One project scope for the global lists (#409): the view header's menu sets it (#429), Tickets, Reviews and
 // Now follow it, keep it when switching view, and it survives a reload.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -7,7 +7,7 @@ import { boot, withTracker } from './helpers';
 test.beforeEach(({ page }) => withTracker(page));
 
 const host = (page: Page) => page.getByTestId('global-host');
-const scopeOf = (page: Page) => page.getByTestId('contextbar').getByTestId('list-scope').locator('select');
+const scopeOf = (page: Page) => page.getByTestId('view-header').getByTestId('list-scope').locator('select');
 
 test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that scope', async ({ page }) => {
   await boot(page);
