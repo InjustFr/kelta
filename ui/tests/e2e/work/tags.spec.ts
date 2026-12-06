@@ -2,7 +2,9 @@
 // shown as chips, filtered by from the toolbar; tagging only reads and writes the tag set (`tags_get`, `tags_set`).
 import { expect, test } from '@playwright/test';
 
-import { boot, callLog, dispatch } from '../shell/helpers';
+import { boot, callLog, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test('a tag made in Settings goes on a ticket and a PR and filters the list', async ({ page }) => {
   await boot(page);

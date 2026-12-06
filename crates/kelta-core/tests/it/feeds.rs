@@ -25,6 +25,7 @@ fn settings() -> Settings {
     let mut s = Settings::defaults();
     s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
     s.accounts.insert("github-work".into(), account(AccountKind::Github));
+    s.app.tracker_views = true;
     s
 }
 
@@ -393,6 +394,22 @@ async fn authored_changes_emit_pr_events() {
     e.host.reviews.lock()[0].waiting_on = vec!["bob".into()];
     e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     assert_eq!(changes(&mut rx), [serde_json::json!(["reviewers"])]);
+}
+
+#[tokio::test]
+async fn pr_notifications_need_tracker_views() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut mine = review("acme/shop-api", 90, ReviewKind::Authored);
+    mine.ci = CiState::Pending;
+    let e = env(tmp.path(), vec![mine]);
+    e.h.cfg.update(|s| s.app.tracker_views = false);
+    e.h.ui.set_window_state(WindowState { exists: true, visible: true, focused: false });
+    let mut rx = e.h.core.subscribe();
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
+    e.host.reviews.lock()[0].ci = CiState::Failure;
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
+    assert!(bus_names(&mut rx).iter().any(|ev| ev.name == "pr.ci_changed"), "events still published");
+    assert!(e.h.ui.notifications().is_empty());
 }
 
 #[tokio::test]

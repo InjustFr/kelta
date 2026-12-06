@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
 
   import type { PaneContent } from '$lib/gen';
-  import { work } from '$lib/stores';
+  import { settings, work } from '$lib/stores';
   import { frames } from '$lib/terminal/raf';
   import { EmptyState } from '$lib/ui';
 
@@ -157,10 +157,14 @@
     <div class="sections">
       <!-- `id`, not `item.id`: the brief stamps `left_at` whenever its item id changes. -->
       <ReturnBrief {projectId} workItemId={id} {tabId} />
-      <Ticket {item} open={at === TICKET} />
+      {#if settings.trackerViews}
+        <Ticket {item} open={at === TICKET} />
+      {/if}
       <Claude {item} open={at === CLAUDE} />
-      <Changes {item} open={item.review_due} />
-      <PullRequest {item} open={at >= PR} />
+      {#if settings.trackerViews}
+        <Changes {item} open={item.review_due} />
+        <PullRequest {item} open={at >= PR} />
+      {/if}
       <Log {item} />
     </div>
   {:else}

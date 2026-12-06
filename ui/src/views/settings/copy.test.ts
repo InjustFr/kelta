@@ -366,7 +366,7 @@ describe('Settings → General', () => {
     const { container, unmount } = await renderForm('general');
     expect(
       [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
-    ).toEqual(['Appearance', 'Startup & quit', 'Updates']);
+    ).toEqual(['Workspace', 'Appearance', 'Startup & quit', 'Updates']);
     for (const [group, path] of [
       ['Appearance', 'window.decorations'],
       ['Startup & quit', 'window.close_behavior'],

@@ -3,7 +3,9 @@
 // in the terminal clears the question too.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const SID = SESSIONS.shopClaude;
 

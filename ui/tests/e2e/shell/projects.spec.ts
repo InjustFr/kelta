@@ -1,7 +1,9 @@
 // Project switching keeps sessions alive and re-uses pooled terminal views (ARCH §9.1, SPEC §1).
 import { expect, type Page, test } from '@playwright/test';
 
-import { activeProject, boot, callLog, callsOf, SESSIONS, unfold, waitForAttached } from './helpers';
+import { activeProject, boot, callLog, callsOf, SESSIONS, unfold, waitForAttached, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test.describe('project switching', () => {
   test('never kills a session and re-attaches pooled views without a snapshot', async ({ page }) => {

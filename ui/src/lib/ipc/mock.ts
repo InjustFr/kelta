@@ -152,6 +152,8 @@ interface MockOptions {
   latencyMs?: number;
   /** Keeps the `global` layout across reloads, as the core's DB does (the app; unit tests start fresh). */
   keepGlobalLayout?: boolean;
+  /** Dotted settings paths set over the fixture settings (e2e: `window.__keltaMockSettings`), kept across `reset()`. */
+  settings?: Record<string, JsonValue>;
 }
 
 type Handler<K extends CommandName> = (args: CommandArgs<K>) => CommandResult<K> | Promise<CommandResult<K>>;
@@ -637,7 +639,13 @@ export function createMockTransport(options: MockOptions = {}): {
   transport: IpcTransport;
   controls: MockControls;
 } {
-  let state = freshState();
+  const seeded = (): MockState => {
+    const s = freshState();
+    for (const [path, value] of Object.entries(options.settings ?? {}))
+      s.settings.value = setPath(s.settings.value, path, value);
+    return s;
+  };
+  let state = seeded();
   const keep = options.keepGlobalLayout === true;
   try {
     const saved = keep ? sessionStorage.getItem(GLOBAL_LAYOUT_KEY) : null;
@@ -2378,7 +2386,7 @@ export function createMockTransport(options: MockOptions = {}): {
     emit,
     output: (sessionId, text) => sendFrame(sessionId, FRAME_DATA, new TextEncoder().encode(text)),
     reset: () => {
-      state = freshState();
+      state = seeded();
       try {
         sessionStorage.removeItem(GLOBAL_LAYOUT_KEY);
       } catch {

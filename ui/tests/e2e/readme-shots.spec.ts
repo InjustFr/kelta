@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, SESSIONS } from './shell/helpers';
+import { boot, callsOf, SESSIONS, withTracker } from './shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test.skip(!process.env.README_SHOTS, 'set README_SHOTS=1 to recapture the README screenshots');
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });

@@ -2,7 +2,9 @@
 // Tickets of every project sit in their step lanes, and Shift+→ moves one to the next lane.
 import { expect, test } from '@playwright/test';
 
-import { boot } from '../shell/helpers';
+import { boot, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test('All projects on the default steps: Group by Step board, Shift+→ moves a card', async ({ page }) => {
   await boot(page);

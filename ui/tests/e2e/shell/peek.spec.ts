@@ -2,7 +2,9 @@
 // answers through session_write and never attaches a terminal to the peeked session.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, SESSIONS } from './helpers';
+import { boot, callsOf, SESSIONS, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const peek = (page: Page) => page.getByTestId('peek');
 const textarea = (page: Page) =>

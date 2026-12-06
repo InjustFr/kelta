@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkItem } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, work } from '$lib/stores';
+import { layout, projects, sessions, settings, work } from '$lib/stores';
 
 import { story } from './story/panel.svelte';
 import StoryPanel from './StoryPanel.svelte';
@@ -12,12 +12,12 @@ import StoryPanel from './StoryPanel.svelte';
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   work.byId = {};
   layout.byProject = {};
-  await Promise.all([work.load(), sessions.load(), projects.load()]);
+  await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
 });
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;

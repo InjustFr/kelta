@@ -5,11 +5,21 @@ import type { CopyTable } from './index';
 export const APPEARANCE = msg('Appearance');
 const STARTUP = msg('Startup & quit');
 export const UPDATES = msg('Updates');
+const WORKSPACE = msg('Workspace');
 
 export default {
   // roots: not shown as rows, required by the COPY_DONE test
   app: { label: msg('General') },
   window: { label: msg('Window') },
+  'app.tracker_views': {
+    group: WORKSPACE,
+    order: -1,
+    label: msg('Tickets and pull requests'),
+    help: msg(
+      'Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.',
+    ),
+    keywords: [msg('Queue'), msg('Pull requests')],
+  },
   'app.theme': {
     group: APPEARANCE,
     order: 0,

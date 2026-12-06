@@ -2,7 +2,9 @@
 // track centred on the row, a toolbar of at most six controls, and what drops as the list narrows.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot } from '../shell/helpers';
+import { boot, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const LONG = 'Invoice rounding differs from the ledger on multiline orders'; // 60 characters
 

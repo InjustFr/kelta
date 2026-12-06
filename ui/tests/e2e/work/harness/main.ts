@@ -18,7 +18,7 @@ import Harness from './Harness.svelte';
 
 import.meta.glob(['../../../../src/shell/actions.ts', '../../../../src/views/*/actions.ts'], { eager: true });
 
-const { transport, controls } = createMockTransport();
+const { transport, controls } = createMockTransport({ settings: window.__keltaMockSettings });
 setTransport(transport);
 window.__keltaMock = controls;
 window.__kelta = { stores, registry, actions };

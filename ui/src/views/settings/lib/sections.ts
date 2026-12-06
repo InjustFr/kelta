@@ -3,6 +3,7 @@
 // vitest walks the schema and checks every key is reachable (a field, an advanced field or TOML).
 
 import { msg, t } from '$lib/i18n/index.svelte';
+import { settings } from '$lib/stores';
 import type { SettingsSectionId } from '$app/registry';
 
 export const SECTION_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>> = {
@@ -39,6 +40,11 @@ export const SECTION_GROUPS: readonly { label: string; ids: readonly SettingsSec
   { label: msg('Integrations'), ids: ['accounts', 'tools', 'triggers', 'plugins'] },
   { label: msg('Advanced'), ids: ['performance'] },
 ];
+
+/** Sections of the ticket/PR lifecycle, hidden while `app.tracker_views` is off (DIRECTION §3). */
+const TRACKER_SECTIONS: readonly SettingsSectionId[] = ['sources', 'reviews', 'tags'];
+export const sectionShown = (id: SettingsSectionId): boolean =>
+  settings.trackerViews || !TRACKER_SECTIONS.includes(id);
 
 /** Rarely changed keys: rendered under the section's collapsed "Advanced" block, still searchable. */
 export const ADVANCED: readonly string[] = [

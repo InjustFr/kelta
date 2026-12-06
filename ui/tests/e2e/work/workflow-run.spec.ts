@@ -3,7 +3,9 @@
 // split beside the session's terminal in its own tab (#392).
 import { expect, test } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test('detail w: the run opens a background tab, the toast opens and peeks its session', async ({ page }) => {
   await boot(page);

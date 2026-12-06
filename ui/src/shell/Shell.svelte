@@ -43,7 +43,7 @@
   import { projectAccent } from './accent';
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
-  import { activateProject, currentTab, focusedPane, focusedSessionId, openView } from './nav';
+  import { activateProject, currentTab, focusedPane, focusedSessionId, openView, viewHidden } from './nav';
   import ProjectRail from './ProjectRail.svelte';
   import SheetHost from './SheetHost.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -183,13 +183,19 @@
     const view = ui.view;
     const global = layout.get(GLOBAL);
     // tabs: seeded by `loadGlobalLayout`, which carries the pre-#270 place
-    if (!projects.loaded || !global?.tabs.length) return;
+    if (!projects.loaded || !global?.tabs.length || !settings.value()) return;
     const saved = global.active_tab;
     if (!placeRestored) {
       placeRestored = true;
-      if (view === null && GLOBAL_VIEWS.includes(saved as GlobalView)) return openView(saved as GlobalView);
+      if (view === null && GLOBAL_VIEWS.includes(saved as GlobalView) && !viewHidden(saved as GlobalView))
+        return openView(saved as GlobalView);
     }
     if (saved !== view) layout.update(GLOBAL, (l) => ({ ...l, active_tab: view }));
+  });
+
+  // `app.tracker_views` turned off (DIRECTION §3): a hidden view gives way to the project.
+  $effect(() => {
+    if (ui.view && viewHidden(ui.view)) ui.view = null;
   });
 
   // ---- keys ------------------------------------------------------------------------------------

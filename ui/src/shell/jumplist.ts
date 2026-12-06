@@ -7,7 +7,7 @@ import { GLOBAL, layout, projects, ui, type GlobalView } from '$lib/stores';
 
 import { GLOBAL_VIEWS } from '../views/work/nav';
 
-import { activateProject, focusPaneById, openView } from './nav';
+import { activateProject, focusPaneById, openView, viewHidden } from './nav';
 
 export interface JumpLoc {
   project: ProjectId;
@@ -161,7 +161,8 @@ export function flushJump(): void {
 
 /** A place `nav.back` can still land on: a global view, or a pane of an open project. */
 function alive(loc: JumpLoc): boolean {
-  if (loc.project === GLOBAL) return GLOBAL_VIEWS.includes(loc.tab as GlobalView);
+  if (loc.project === GLOBAL)
+    return GLOBAL_VIEWS.includes(loc.tab as GlobalView) && !viewHidden(loc.tab as GlobalView);
   const tab = layout.get(loc.project)?.tabs.find((t) => t.id === loc.tab);
   return !!projects.byId(loc.project)?.open && !!tab && !!findPane(tab.root, loc.pane);
 }

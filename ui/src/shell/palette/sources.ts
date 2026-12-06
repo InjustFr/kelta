@@ -26,7 +26,7 @@ import {
   type LeafField,
   type SchemaNode,
 } from '../../views/settings/lib/schema';
-import { SECTION_ROOTS } from '../../views/settings/lib/sections';
+import { SECTION_ROOTS, sectionShown } from '../../views/settings/lib/sections';
 import { configWorkflows, pickWorkflow, runWorkflowOn } from '../../views/tickets/workflow.svelte';
 import { focusedWorkItem } from '../../views/work/actions';
 import { canMakeWorkItem, phaseNow, sessionLabel, unfinishedWork, workTitle } from '../../views/work/live';
@@ -173,7 +173,8 @@ export function actionItems(): PaletteItem[] {
       (a.id !== 'session.make_work' || (focused !== null && canMakeWorkItem(focused))) &&
       !a.id.startsWith('project.goto.') &&
       !a.id.startsWith('tool.goto.') &&
-      hasAction(a.id),
+      hasAction(a.id) &&
+      !settings.hides(a.id),
   ).map((a) => ({
     id: `action:${a.id}`,
     group: 'Actions' as const,
@@ -305,7 +306,9 @@ function valueText(f: LeafField, v: JsonValue | undefined): string | undefined {
 /** Every section, then every key of the loaded schema (label and help as in Settings). */
 export function settingsItems(): PaletteItem[] {
   const linux = currentPlatform() === 'linux';
-  const sections = settingsSections.filter((s) => !s.platform || (s.platform === 'linux') === linux);
+  const sections = settingsSections.filter(
+    (s) => (!s.platform || (s.platform === 'linux') === linux) && sectionShown(s.id),
+  );
   const schema = settings.schema.data as unknown as SchemaNode | null;
   const current = settings.value() as unknown as JsonValue | null; // All projects: the layer ⌘K's switch writes
   const keys = schema
@@ -464,7 +467,12 @@ export function recentItems(base: readonly PaletteItem[]): PaletteItem[] {
     const item = base.find((i) => i.id === r.id);
     if (item) return [{ ...item, id: `recent:${r.id}`, group: 'Recent' }];
     const { project, content } = r;
-    if (!project || (content?.kind !== 'ticket_detail' && content?.kind !== 'review_detail')) return [];
+    if (
+      !project ||
+      !settings.trackerViews ||
+      (content?.kind !== 'ticket_detail' && content?.kind !== 'review_detail')
+    )
+      return [];
     return [
       {
         id: `recent:${r.id}`,
@@ -487,7 +495,7 @@ export function buildItems(): PaletteItem[] {
     ...toolItems(),
     ...commandItems(),
     ...workflowItems(),
-    ...reviewItems(),
+    ...(settings.trackerViews ? reviewItems() : []),
     ...settingsItems(),
   ];
 }

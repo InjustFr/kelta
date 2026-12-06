@@ -133,7 +133,7 @@ describe('settings search results', () => {
   });
 
   const pane = async () => {
-    const { transport } = createMockTransport();
+    const { transport } = createMockTransport({ settings: { 'app.tracker_views': true } });
     setTransport(transport);
     await Promise.all([projects.load(), settings.load()]);
     render(SettingsPane, {

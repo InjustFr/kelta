@@ -2,7 +2,9 @@
 // and the rail resizes and collapses by mouse and keyboard, both kept across a restart.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, cssColor, dispatch, waitForAttached } from './helpers';
+import { boot, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const railWidth = async (page: Page): Promise<number> =>
   Math.round((await page.getByTestId('rail').boundingBox())!.width);

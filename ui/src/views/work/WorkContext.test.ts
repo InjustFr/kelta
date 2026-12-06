@@ -6,7 +6,7 @@ import type { PluginInfo, WorkItem } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { findContent } from '$lib/layout';
-import { layout, plugins, projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
+import { layout, plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 import { currentPlatform, formatChord } from '$lib/ui';
 
@@ -19,7 +19,7 @@ import WorkContext from './WorkContext.svelte';
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   tickets.details = {};
@@ -31,7 +31,7 @@ beforeEach(async () => {
   ui.sheets = [];
   Object.assign(workUi, { menu: null });
   // ProjectRail reads git status at startup; the header itself never asks.
-  await Promise.all([work.load(), sessions.load(), projects.load(), work.refreshStatus()]);
+  await Promise.all([work.load(), sessions.load(), projects.load(), work.refreshStatus(), settings.load()]);
 });
 
 /** Renders the sheet the last action opened (the shell's SheetHost does this in the app). */

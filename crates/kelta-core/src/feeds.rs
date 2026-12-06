@@ -1772,13 +1772,15 @@ impl Core {
 
     fn review_notify(&self, kind: NotifyKind, title: &'static str, r: &Review, project: Option<ProjectId>) {
         let settings = self.accounts_settings();
-        if !crate::notifier::should_notify(
-            kind,
-            &settings.notifications,
-            self.bridge.window_state(),
-            false,
-            crate::notifier::local_minute_of_day(),
-        ) {
+        if !settings.app.tracker_views
+            || !crate::notifier::should_notify(
+                kind,
+                &settings.notifications,
+                self.bridge.window_state(),
+                false,
+                crate::notifier::local_minute_of_day(),
+            )
+        {
             return;
         }
         self.deliver(Notification {

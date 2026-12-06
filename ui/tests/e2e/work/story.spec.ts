@@ -3,7 +3,9 @@
 // 1280px it floats over the panes instead (#552).
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot } from '../shell/helpers';
+import { boot, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const panel = (page: Page) => page.getByTestId('story-panel');
 const width = async (page: Page): Promise<number> => Math.round((await panel(page).boundingBox())!.width);

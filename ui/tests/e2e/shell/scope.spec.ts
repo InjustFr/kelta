@@ -2,7 +2,9 @@
 // Now follow it, keep it when switching view, and it survives a reload.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot } from './helpers';
+import { boot, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const host = (page: Page) => page.getByTestId('global-host');
 const scopeOf = (page: Page) => page.getByTestId('contextbar').getByTestId('list-scope').locator('select');

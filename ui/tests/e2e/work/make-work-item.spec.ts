@@ -2,7 +2,9 @@
 // scratch item, from the palette action or the sidebar row menu, and is not offered on a session in an item.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 /** ⌘T, Enter (Claude and the editor, a new tab), then the id of the new Claude: the only one in no item. */
 async function plainClaude(page: Page): Promise<string> {

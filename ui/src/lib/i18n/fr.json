@@ -3109,5 +3109,9 @@
   "{name} declares no phases in its meta. Columns come from the phases its runs report.": "{name} ne déclare aucune phase dans son meta. Les colonnes viennent des phases que ses exécutions signalent.",
   "Could not read the workflow runs": "Impossible de lire les exécutions du workflow",
   "Could not refresh: {message}": "Actualisation impossible : {message}",
-  "{n} h": "{n} h"
+  "{n} h": "{n} h",
+  "Workspace": "Espace de travail",
+  "Tickets and pull requests": "Tickets et pull requests",
+  "Tracker views": "Vues du tracker",
+  "Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.": "Ajoute la file d'attente, les tickets et les pull requests à la barre latérale, avec leurs raccourcis, leurs commandes de palette et les étapes de ticket d'un élément de travail."
 }

@@ -15,6 +15,10 @@ export interface SettingsChange {
   requiresRestart: string[];
 }
 
+/** Ticket and PR lifecycle actions (DIRECTION §3): no chord, no palette row while `app.tracker_views` is off. */
+const TRACKER_ACTIONS =
+  /^(inbox\.open|tickets\..+|reviews\.open|work\.(start|ship|fix.*|rebase.*|force_push|rerequest_review|resolve_threads|open_pr|finish_merged|mark_reviewed|review_delta|review_diff|next_step|move_step|skip_step|link))$/;
+
 export class SettingsStore {
   effective = $state<Record<string, Loadable<EffectiveSettings>>>({});
   schema = $state<Loadable<JsonValue>>(idle());
@@ -39,6 +43,16 @@ export class SettingsStore {
   hasSources(): boolean | null {
     const v = this.value();
     return v ? v.sources.some((s) => s.tracker.views.length > 0) : null;
+  }
+
+  /** `app.tracker_views`: Queue, Tickets, Pull requests and the ticket/PR lifecycle are shown; off until the settings load. */
+  get trackerViews(): boolean {
+    return this.value()?.app.tracker_views ?? false;
+  }
+
+  /** `actionId` belongs to the hidden ticket/PR lifecycle (`app.tracker_views` off). */
+  hides(actionId: string): boolean {
+    return !this.trackerViews && TRACKER_ACTIONS.test(actionId);
   }
 
   sources(projectId?: ProjectId | null): Record<string, Layer> {

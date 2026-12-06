@@ -525,6 +525,21 @@ describe('jumpQueue', () => {
     ...patch,
   });
 
+  it('keeps only the Claude bands without tracker views', () => {
+    const sections = nowSections({
+      ...empty,
+      work: [
+        entry('needs_you', 'needs_you'),
+        entry('to_review', 'to_review'),
+        entry('failed', 'fix'),
+        entry('checks_failed', 'fix'),
+      ],
+      requested: [review(1)],
+    });
+    expect(new Set(jumpQueue(sections, [], false).map((j) => j.band))).toEqual(new Set([0, 1, 2]));
+    expect(jumpQueue(sections, []).map((j) => j.band)).toEqual(expect.arrayContaining([3, 4]));
+  });
+
   it('orders the five bands, oldest first within a band, blocking requests first', () => {
     const at = (key: string, day: number): Partial<WorkItem> => ({
       ticket: { account: 'jira', key, id: key },

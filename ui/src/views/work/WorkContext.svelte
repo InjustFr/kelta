@@ -125,21 +125,23 @@
         onclick={() => tabId && story.setOpen(tabId, true)}>{head.why}</button
       >
     </div>
-    <span class="stage"><StageTrack stage={head.stage} labels /></span>
-    {#if phase.primary}
-      <!-- The wrapper carries the blocked reason: a disabled button shows no tooltip in WebKit. -->
-      <span class="primary" title={primaryBlocked ?? (phase.id === 'failed' ? phase.detail : primaryTip)}>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={primaryBlocked !== null}
-          chord={startChord}
-          data-testid="work-primary"
-          onclick={() => void runPrimary(item)}
-        >
-          {phase.primaryLabel}
-        </Button>
-      </span>
+    {#if settings.trackerViews}
+      <span class="stage"><StageTrack stage={head.stage} labels /></span>
+      {#if phase.primary}
+        <!-- The wrapper carries the blocked reason: a disabled button shows no tooltip in WebKit. -->
+        <span class="primary" title={primaryBlocked ?? (phase.id === 'failed' ? phase.detail : primaryTip)}>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={primaryBlocked !== null}
+            chord={startChord}
+            data-testid="work-primary"
+            onclick={() => void runPrimary(item)}
+          >
+            {phase.primaryLabel}
+          </Button>
+        </span>
+      {/if}
     {/if}
     {#if focus.on}
       <Button

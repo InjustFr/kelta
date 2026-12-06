@@ -898,6 +898,7 @@
         "quit_sessions": "ask",
         "restore_mode": "lazy",
         "theme": "system",
+        "tracker_views": false,
         "updates": true
       },
       "properties": {
@@ -996,6 +997,14 @@
             "light"
           ],
           "type": "string"
+        },
+        "tracker_views": {
+          "default": false,
+          "description": "Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.",
+          "type": "boolean",
+          "x-kelta-scope": [
+            "global"
+          ]
         },
         "updates": {
           "default": true,

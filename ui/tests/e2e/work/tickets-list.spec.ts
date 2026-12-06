@@ -2,7 +2,9 @@
 // picker in the reading pane, and a multi-select move.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const row = (page: Page, key: string) => page.locator(`[data-key="jira-acme:${key}"]`);
 const group = (page: Page, status: string) => page.locator(`[data-group="${status}"] .count`);

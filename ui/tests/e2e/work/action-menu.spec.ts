@@ -2,7 +2,9 @@
 // board and Reviews, its next step first and lit so ⌘. ↵ runs it; a focused detail's More menu.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const menu = (page: Page, name = 'More actions') => page.getByRole('menu', { name });
 const first = (page: Page, name?: string) => menu(page, name).getByRole('menuitem').first();

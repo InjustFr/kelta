@@ -2,7 +2,9 @@
 // Ready for review row → Enter opens the delta zoomed in the work tab. Also the work menu from a terminal.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, dispatch } from '../shell/helpers';
+import { activeProject, boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const now = (page: Page) => page.getByTestId('inbox-pane');
 const selected = (page: Page) => now(page).locator('.row[aria-current="true"]');
