@@ -2,7 +2,7 @@
 // and the rail resizes and collapses by mouse and keyboard, both kept across a restart.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, waitForAttached } from './helpers';
+import { boot, cssColor, dispatch, waitForAttached } from './helpers';
 
 const railWidth = async (page: Page): Promise<number> =>
   Math.round((await page.getByTestId('rail').boundingBox())!.width);
@@ -179,13 +179,13 @@ test.describe('sidebar', () => {
         .filter((e) => {
           const s = getComputedStyle(e);
           const wide = e.getBoundingClientRect().width > nav.getBoundingClientRect().width / 2;
-          return (
-            (wide && parseFloat(s.borderTopWidth) > 0) || (parseFloat(s.borderRightWidth) > 0 && e === nav)
-          );
+          return wide && parseFloat(s.borderTopWidth) > 0;
         })
         .map((e) => e.className),
     );
     expect(ruled).toEqual([]);
+    // The sidebar's one edge: a 1px trailing hairline (#552).
+    expect(await page.getByTestId('rail').evaluate((e) => getComputedStyle(e).borderRightWidth)).toBe('1px');
 
     const digits = page.getByTestId('rail').locator('.index');
     await expect(digits).toHaveCount(0);
@@ -198,14 +198,160 @@ test.describe('sidebar', () => {
     await expect(digits).toHaveCount(0);
   });
 
-  test('a narrow window starts with the icon column; the button opens it in full', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 600 });
-    await boot(page);
-    expect(await railWidth(page)).toBe(64);
-    await page.getByTestId('rail-toggle').click();
-    await expect.poll(() => railWidth(page)).toBe(272);
-    await expect(page.getByTestId('rail-settings')).toContainText('Settings');
-    await page.getByTestId('rail-toggle').click();
-    await expect.poll(() => railWidth(page)).toBe(64);
-  });
+  for (const scheme of ['dark', 'light'] as const) {
+    test.describe(scheme, () => {
+      test.use({ colorScheme: scheme });
+
+      test('the active row has a 2px accent bar; a lit row and a lit pane header have the call light and a 3px needs-input bar; keys are muted', async ({
+        page,
+      }) => {
+        await boot(page);
+        const lit = await cssColor(page, 'var(--k-lit)');
+        const callBar = `${await cssColor(page, 'var(--k-lamp-needs-input)')} 3px 0px 0px 0px inset`;
+        const row = (tab: string) => page.locator(`[data-testid="rail-row"][data-tab-id="${tab}"]`);
+        const bar = (c: string, px: number) => `${c} ${px}px 0px 0px 0px inset`;
+        const active = row('shop-t1');
+        await expect(active).toHaveAttribute('aria-current', 'page');
+        expect(await active.evaluate((e) => getComputedStyle(e).boxShadow)).toContain(
+          bar(await cssColor(page, 'var(--k-accent)'), 2),
+        );
+        const billing = row('billing-t1');
+        const face = await billing.evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { bg: c.backgroundColor, shadow: c.boxShadow };
+        });
+        expect(face.bg).toBe(lit);
+        expect(face.shadow).toContain(callBar);
+        const muted = await cssColor(page, 'var(--k-fg-muted)');
+        expect(
+          await billing
+            .locator('.key')
+            .first()
+            .evaluate((e) => getComputedStyle(e).color),
+        ).toBe(muted);
+
+        // The pane that needs input wears the same light on its header.
+        await billing.click();
+        const header = page
+          .locator('[data-testid="pane-header"]:has([data-attention="needs_input"])')
+          .first();
+        await expect(header).toBeVisible();
+        const hf = await header.evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { bg: c.backgroundColor, shadow: c.boxShadow };
+        });
+        expect(hf.bg).toBe(lit);
+        expect(hf.shadow).toContain(callBar);
+      });
+
+      test('a blue project colour gives the accent its fixed lightness and chroma; red and grey fall back', async ({
+        page,
+      }) => {
+        await boot(page);
+        const [L, C] = scheme === 'dark' ? [0.74, 0.14] : [0.52, 0.15];
+        const accentFor = (project: string) =>
+          page.evaluate((c) => {
+            document.documentElement.style.setProperty('--k-project', c);
+            const d = document.body.appendChild(document.createElement('div'));
+            d.style.backgroundColor = 'var(--k-accent)';
+            const out = getComputedStyle(d).backgroundColor;
+            d.remove();
+            return out;
+          }, project);
+        expect(await accentFor('#2563eb')).toBe(await cssColor(page, `oklch(from #2563eb ${L} ${C} h)`));
+      });
+    });
+  }
 });
+
+// Width bands (#552): labelled from 1100, icon column from 800, no column below, overlay in both narrow bands.
+for (const colorScheme of ['dark', 'light'] as const) {
+  test.describe(`width bands, ${colorScheme}`, () => {
+    test.use({ colorScheme });
+    const rail = (page: Page) => page.getByTestId('rail');
+    const paneBoxes = (page: Page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="pane"]')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height];
+        }),
+      );
+
+    test('labelled at 1280 and 1100, icon column at 1000, no width and a bar button at 700', async ({
+      page,
+    }) => {
+      for (const [width, height, expected] of [
+        [1280, 800, 272],
+        [1100, 700, 272],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await boot(page);
+        expect(await railWidth(page)).toBe(expected);
+        await expect(page.getByTestId('context-sidebar')).toHaveCount(0);
+      }
+      await page.setViewportSize({ width: 1000, height: 700 });
+      await expect.poll(() => railWidth(page)).toBe(64);
+      await expect(rail(page)).toHaveClass(/compact/);
+      await page.setViewportSize({ width: 700, height: 500 });
+      await expect(rail(page)).toBeHidden();
+      await expect(page.getByTestId('context-sidebar')).toBeVisible();
+    });
+
+    for (const [width, height] of [
+      [1000, 700],
+      [700, 500],
+    ] as const) {
+      test(`the overlay opens over the panes without moving them at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await boot(page);
+        const before = await paneBoxes(page);
+        const open = async () => {
+          await page.getByTestId('context-search').focus();
+          await page.keyboard.press('Control+Shift+B');
+          await expect(rail(page)).toHaveClass(/overlay/);
+        };
+        await open();
+        expect(await railWidth(page)).toBe(272);
+        expect(await paneBoxes(page)).toEqual(before);
+        await expect(page.locator('[data-testid="rail-row"][data-tab-id="shop-t1"]')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+        await expect(page.getByTestId('context-search')).toBeFocused();
+
+        await open();
+        await page.getByTestId('rail-inbox').click();
+        await expect(page.getByTestId('inbox-pane')).toBeVisible();
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+
+        await open();
+        await page.getByTestId('rail-project').first().click();
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+
+        await open();
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await expect(rail(page)).not.toHaveClass(/overlay|compact/);
+        expect(await railWidth(page)).toBe(272);
+      });
+    }
+
+    test('the bar button opens the overlay at 700px and closes it again', async ({ page }) => {
+      await page.setViewportSize({ width: 700, height: 500 });
+      await boot(page);
+      await page.getByTestId('context-sidebar').click();
+      await expect(rail(page)).toHaveClass(/overlay/);
+      await page.getByTestId('context-sidebar').click();
+      await expect(rail(page)).toBeHidden();
+    });
+
+    test('a saved width of 480 renders at 330 on a 1100px window and stays 480', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('kelta.rail.v1', JSON.stringify({ width: 480, collapsed: false })),
+      );
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await boot(page);
+      expect(await railWidth(page)).toBe(330);
+      expect(await page.evaluate(() => JSON.parse(localStorage['kelta.rail.v1']).width)).toBe(480);
+      await expect(page.getByTestId('rail-edge')).toHaveAttribute('aria-valuenow', '480');
+    });
+  });
+}

@@ -110,8 +110,10 @@
     <div class="text">
       <div class="names">
         <span class="key" data-testid="work-header-key">{workKey(item)}</span>
-        {#if project}<span class="project" style:--project-color={resolveProjectColor(project.color)}
-            >{project.name}</span
+        {#if project}<span
+            class="project"
+            style:--project-color={resolveProjectColor(project.color)}
+            title={project.name}>{project.name}</span
           >{/if}
         <span class="ttl">{workTitle(item)}</span>
       </div>
@@ -186,10 +188,9 @@
     flex: none;
     align-items: center;
     gap: var(--k-space-4);
-    margin: calc(var(--k-gap) / 2) calc(var(--k-gap) / 2) 0;
     padding: var(--k-space-2) var(--k-space-3);
     container: workheader / inline-size;
-    border-radius: var(--k-radius-screen);
+    border-bottom: 1px solid var(--k-border);
     background: var(--k-bg);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;
@@ -217,7 +218,11 @@
   }
 
   .project {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-left: var(--k-space-2);
     box-shadow: inset 3px 0 0 var(--project-color, var(--k-border-strong));
     color: var(--k-fg-muted);

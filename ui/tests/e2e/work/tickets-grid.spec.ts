@@ -123,7 +123,7 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     });
 
-    test('keys take --k-info, titles --k-fg-strong at 500 and 600 on the selected row (#382)', async ({
+    test('keys take --k-fg-muted (#552), titles --k-fg-strong at 500 and 600 on the selected row (#382)', async ({
       page,
     }) => {
       await openRailTickets(page);
@@ -138,16 +138,23 @@ for (const scheme of ['light', 'dark'] as const) {
         };
         const title = (r: Element | undefined) => getComputedStyle(r!.querySelector('.c-what .text')!);
         return {
-          info: token('--k-info'),
+          muted: token('--k-fg-muted'),
           fg: token('--k-fg'),
           strong: token('--k-fg-strong'),
-          keys: [...new Set(els.map((r) => getComputedStyle(r.querySelector('.c-key')!).color))],
+          // the selected row remaps muted to its -sel step; every other row shows the plain token
+          keys: [
+            ...new Set(
+              els
+                .filter((r) => !r.classList.contains('selected'))
+                .map((r) => getComputedStyle(r.querySelector('.c-key')!).color),
+            ),
+          ],
           titleColor: title(els[0]).color,
           selected: title(els.find((r) => r.classList.contains('selected'))).fontWeight,
           other: title(els.find((r) => !r.classList.contains('selected'))).fontWeight,
         };
       });
-      expect(s.keys).toEqual([s.info]);
+      expect(s.keys).toEqual([s.muted]);
       expect(s.strong).not.toBe(s.fg);
       expect(s.titleColor).toBe(s.strong);
       expect([s.other, s.selected]).toEqual(['500', '600']);

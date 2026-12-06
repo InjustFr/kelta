@@ -6,6 +6,7 @@ import { getTransport, setTransport } from '$lib/ipc/transport';
 import { toasts } from '$lib/stores';
 
 import './actions';
+import { story } from '../views/work/story/panel.svelte';
 import { focus, heldSummary } from './focus.svelte';
 
 describe('focus mode (#421)', () => {
@@ -35,6 +36,15 @@ describe('focus mode (#421)', () => {
         );
       },
     });
+  });
+
+  it('a floating Story opened while focused does not pop up on leave', async () => {
+    story.wide = false;
+    await focus.toggle();
+    story.setOpen('t1', true);
+    await focus.leave();
+    expect(story.isOpen('t1')).toBe(false);
+    story.wide = true;
   });
 
   it('a quick on-off reaches the backend in order', async () => {

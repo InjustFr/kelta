@@ -12,7 +12,11 @@
   ]);
 </script>
 
-<span class="scope" data-testid="list-scope">
+<span
+  class="scope"
+  title={options.find((o) => o.value === (listScope.project ?? ''))?.label}
+  data-testid="list-scope"
+>
   <Select
     label={t('Project')}
     value={listScope.project ?? ''}
@@ -33,5 +37,13 @@
 
   .scope :global(select) {
     height: var(--k-control-height-sm);
+    max-width: 240px;
+    text-overflow: ellipsis;
+  }
+
+  @container contextbar (max-width: 840px) {
+    .scope :global(select) {
+      max-width: 140px;
+    }
   }
 </style>

@@ -96,7 +96,7 @@
     touch-action: none;
   }
 
-  /* Hit area centred on the split line, which is the middle of the housing gap. */
+  /* Hit area centred on the hairline between panes. */
   .gutter.row {
     width: var(--k-gutter-hit);
     margin-left: calc(var(--k-gutter-hit) / -2);

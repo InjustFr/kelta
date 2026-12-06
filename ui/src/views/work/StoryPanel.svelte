@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Story panel (#423): docked on the right of a work tab (`work.story`, ⌘I), the item's story in
+  // The Story panel (#423): docked from 1280px, floating over the panes below (#552), on the right of a work tab (`work.story`, ⌘I), the item's story in
   // stage order; the section of its current stage is open. Also the `work_item` pane, which the start
   // saga shows while the item has no session yet.
   import { t } from '$lib/i18n/index.svelte';
@@ -32,6 +32,8 @@
   let { projectId, tabId, workItemId, content }: Props = $props();
 
   const docked = $derived(!content);
+  const floating = $derived(docked && !story.wide);
+  const open = $derived(story.isOpen(tabId));
   const id = $derived(content?.id ?? workItemId ?? '');
   const item = $derived(work.get(id));
   const at = $derived.by(() => {
@@ -75,6 +77,37 @@
     story.resize(dragX);
   }
 
+  // Below 1280 the panel floats: Esc inside it, a click into the panes or leaving the tab closes it, and
+  // focus goes in on open and back on close.
+  $effect(() => {
+    void tabId;
+    return () => story.unfloat();
+  });
+
+  $effect(() => {
+    if (!floating || !open || !aside) return;
+    const el = aside;
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    el.focus();
+    return () => {
+      const a = document.activeElement;
+      if (back?.isConnected && (!a || a === document.body || el.contains(a))) back.focus();
+    };
+  });
+
+  function onKey(e: KeyboardEvent): void {
+    if (floating && e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      e.stopPropagation();
+      story.setOpen(tabId, false);
+    }
+  }
+
+  function onOutside(e: PointerEvent): void {
+    if (floating && open && (e.target as Element).closest('[data-testid="panes"]'))
+      story.setOpen(tabId, false);
+  }
+
   function onEdgeKey(e: KeyboardEvent): void {
     const step = e.shiftKey ? 64 : 16;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -84,12 +117,18 @@
   }
 </script>
 
+<svelte:window onpointerdowncapture={onOutside} />
+
 <!-- Stays mounted while closed: leaving the tab still stamps when you left (the return brief). -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <aside
   class="story"
   class:docked
-  class:closed={docked && !story.isOpen(tabId)}
-  style:width={docked ? `${story.width}px` : undefined}
+  class:floating
+  class:closed={docked && !open}
+  style:width={docked ? (floating ? `min(${story.width}px, 50%)` : `${story.width}px`) : undefined}
+  tabindex={floating ? -1 : undefined}
+  onkeydown={onKey}
   bind:this={aside}
   aria-label={t('Story')}
   data-testid="story-panel"
@@ -148,9 +187,21 @@
   .docked {
     flex: none;
     height: auto;
-    margin: calc(var(--k-gap) / 2);
-    border: 1px solid var(--k-border);
-    border-radius: var(--k-radius-screen);
+    border-left: 1px solid var(--k-border);
+  }
+
+  .floating {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--k-z-drawer);
+    box-shadow: var(--k-shadow);
+  }
+
+  .floating:focus-visible {
+    outline: 2px solid var(--k-focus);
+    outline-offset: -2px;
   }
 
   .closed {
@@ -167,7 +218,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--k-gutter-hit) / -2 - var(--k-gap) / 2);
+    left: calc(var(--k-gutter-hit) / -2);
     z-index: 3;
     width: var(--k-gutter-hit);
     cursor: col-resize;

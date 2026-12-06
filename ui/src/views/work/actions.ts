@@ -574,8 +574,9 @@ registerAction('work.menu', async (args) => {
 registerAction('work.next', onFocused(runPrimary));
 registerAction('work.story', () => {
   const tab = ui.view ? null : currentTab();
-  if (tab?.work_item_id) story.toggle(tab.id);
-  else ui.openOverlay('palette');
+  if (tab?.work_item_id) {
+    story.toggle(tab.id);
+  } else ui.openOverlay('palette');
 });
 const BY_TICKET: Partial<Record<string, (t: TicketRef) => unknown>> = {
   next_step: (t) => moveStep(t, null),

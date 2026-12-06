@@ -1,7 +1,7 @@
 // Split, resize, zoom and close on the mock layout (ARCH §5.1).
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, bootSettled, callLog, callsOf, dispatch, unfold, waitForAttached } from './helpers';
+import { boot, bootSettled, callLog, callsOf, cssColor, dispatch, unfold, waitForAttached } from './helpers';
 
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 
@@ -185,6 +185,43 @@ test.describe('layout', () => {
     await expect(panes(page).nth(0)).toHaveAttribute('data-focused', 'true');
   });
 
+  test('panes sit flush: radius 0, no ring, one 1px line between neighbours; the focused header has the accent top line', async ({
+    page,
+  }) => {
+    await boot(page);
+    const sections = panes(page).locator('section.pane');
+    for (const s of await sections.all()) {
+      const css = await s.evaluate((e) => {
+        const c = getComputedStyle(e);
+        return { r: c.borderRadius, b: c.boxShadow };
+      });
+      expect(css).toEqual({ r: '0px', b: 'none' });
+    }
+    const border = await cssColor(page, 'var(--k-border)');
+    const edge = (i: number) =>
+      panes(page)
+        .nth(i)
+        .evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { w: c.borderLeftWidth, c: c.borderLeftColor };
+        });
+    expect(await edge(1)).toEqual({ w: '1px', c: border });
+    expect((await edge(0)).w).toBe('0px');
+    const [b0, b1] = await Promise.all([sections.nth(0).boundingBox(), sections.nth(1).boundingBox()]);
+    expect(b1!.x - (b0!.x + b0!.width)).toBe(1);
+    const accentLine = `${await cssColor(page, 'var(--k-accent)')} 0px 2px 0px 0px inset`;
+    const shadow = (i: number) =>
+      panes(page)
+        .nth(i)
+        .getByTestId('pane-header')
+        .evaluate((e) => getComputedStyle(e).boxShadow);
+    expect(await shadow(0)).toContain(accentLine);
+    expect(await shadow(1)).not.toContain(accentLine);
+    await dispatch(page, 'pane.focus_right');
+    await expect.poll(() => shadow(1)).toContain(accentLine);
+    expect(await shadow(0)).not.toContain(accentLine);
+  });
+
   test('rail rows: next/prev, middle click closes, live sessions ask first', async ({ page }) => {
     await boot(page);
     await unfold(page, 'shop');
@@ -205,3 +242,48 @@ test.describe('layout', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 });
+
+// The minimum window (#552): every place stays usable, nothing scrolls the shell sideways.
+for (const colorScheme of ['dark', 'light'] as const) {
+  test.describe(`minimum window 640x400, ${colorScheme}`, () => {
+    test.use({ viewport: { width: 640, height: 400 }, colorScheme });
+
+    test('every place fits: no horizontal scroll, status bar and the top bar controls in view', async ({
+      page,
+    }) => {
+      await boot(page);
+      const places: [string, () => Promise<void>][] = [
+        ['work tab', async () => {}],
+        ['queue', () => dispatch(page, 'inbox.open')],
+        ['tickets list', () => dispatch(page, 'tickets.open')],
+        ['tickets board', () => dispatch(page, 'tickets.board')],
+        ['pull requests', () => dispatch(page, 'reviews.open')],
+        ['settings', () => dispatch(page, 'settings.open', { section: 'general' })],
+        [
+          'welcome',
+          () =>
+            page.evaluate(() => {
+              window.__kelta!.stores.layout.open('shop', {
+                content: { kind: 'welcome' },
+                placement: 'new_tab',
+                focus: true,
+                tab_title: null,
+                work_item_id: null,
+              });
+            }),
+        ],
+      ];
+      for (const [name, go] of places) {
+        await go();
+        await page.waitForTimeout(0);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
+        await expect(page.getByTestId('statusbar'), name).toBeInViewport({ ratio: 1 });
+        for (const id of ['context-sidebar', 'context-back', 'context-forward', 'context-search', 'tab-plus'])
+          await expect(page.getByTestId(id), `${name}: ${id}`).toBeInViewport({ ratio: 1 });
+      }
+    });
+  });
+}

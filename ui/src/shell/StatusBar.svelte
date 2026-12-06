@@ -76,7 +76,8 @@
     height: var(--k-statusbar-height);
     flex: none;
     padding: 0 var(--k-space-3);
-    background: var(--k-bezel-raised);
+    background: var(--k-bezel);
+    border-top: 1px solid var(--k-border);
     color: var(--k-fg-chrome);
     font-size: var(--k-font-size-xs);
     white-space: nowrap;

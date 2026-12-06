@@ -18,10 +18,10 @@ export interface Colors {
 }
 
 const DARK: Colors = {
-  foreground: '#d3d9df',
-  background: '#121519',
-  cursor: '#d3d9df',
-  selection: '#2c3f52',
+  foreground: '#d6d7db',
+  background: '#18191c',
+  cursor: '#d6d7db',
+  selection: '#28394f',
   ansi: [
     '#1e232a',
     '#e0675f',
@@ -43,10 +43,10 @@ const DARK: Colors = {
 };
 
 const LIGHT: Colors = {
-  foreground: '#1b2026',
-  background: '#fafbfb',
-  cursor: '#1b2026',
-  selection: '#c9daea',
+  foreground: '#1f2227',
+  background: '#fcfdfd',
+  cursor: '#1f2227',
+  selection: '#caddf6',
   ansi: [
     '#1b2026',
     '#b8352e',

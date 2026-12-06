@@ -78,4 +78,22 @@ describe('Story panel', () => {
     expect(story.isOpen('tab-y')).toBe(story.wide);
     expect(JSON.parse(localStorage.getItem('kelta.story.v1')!).open['tab-x']).toBe(true);
   });
+
+  it('below 1280 it floats: open is not saved, unfloat closes it', () => {
+    story.wide = false;
+    localStorage.removeItem('kelta.story.v1');
+    try {
+      story.setOpen('tab-f', true);
+      expect(story.isOpen('tab-f')).toBe(true);
+      expect(story.isOpen('tab-g')).toBe(false);
+      expect(localStorage.getItem('kelta.story.v1') ?? '').not.toContain('tab-f');
+      story.toggle('tab-f');
+      expect(story.isOpen('tab-f')).toBe(false);
+      story.setOpen('tab-f', true);
+      story.unfloat();
+      expect(story.isOpen('tab-f')).toBe(false);
+    } finally {
+      story.wide = true;
+    }
+  });
 });

@@ -32,6 +32,7 @@
     VIEW_NAMES,
   } from './nav';
   import ScopeSelect from './ScopeSelect.svelte';
+  import { sidebar } from './sidebar.svelte';
 
   type Dir = 'North' | 'South' | 'East' | 'West' | 'NorthEast' | 'NorthWest' | 'SouthEast' | 'SouthWest';
   const HANDLES: Dir[] = [
@@ -166,6 +167,17 @@
   data-testid="contextbar"
   data-custom={custom || undefined}
 >
+  {#if sidebar.hidden && !focus.on}
+    <IconButton
+      icon="panel-left"
+      size="sm"
+      label={sidebar.overlay ? t('Collapse sidebar') : t('Expand sidebar')}
+      chord={chordFor('rail.toggle')}
+      aria-expanded={sidebar.overlay}
+      data-testid="context-sidebar"
+      onclick={() => sidebar.toggle()}
+    />
+  {/if}
   <IconButton
     icon="chevron-left"
     size="sm"
@@ -192,7 +204,8 @@
           ><Icon name={VIEW_ICONS[view]} size={14} /> {VIEW_NAMES[view]}</span
         >
       {:else if project}
-        <span class="project" style:--project-color={projectColor} data-tauri-drag-region>{project.name}</span
+        <span class="project" style:--project-color={projectColor} title={project.name} data-tauri-drag-region
+          >{project.name}</span
         >
         {#if row}
           <span class="sep" aria-hidden="true">›</span>
@@ -253,13 +266,16 @@
     <Button
       size="sm"
       variant="ghost"
-      class="chip {focus.on ? 'quiet' : ''}"
+      class="chip asking {focus.on ? 'quiet' : ''}"
       chord={chordFor('attention.next')}
       title={t('Claude needs you')}
       aria-haspopup={asking.length > 1 ? 'menu' : undefined}
       data-testid="context-asking"
       onclick={onAsking}
-      ><Lamp level="needs_input" label={tn('{n} needs you', '{n} need you', asking.length)} /></Button
+      ><Lamp level="needs_input" label={tn('{n} needs you', '{n} need you', asking.length)} /><span
+        class="ask-n"
+        aria-hidden="true">{asking.length > 99 ? '99+' : asking.length}</span
+      ></Button
     >
   {/if}
 
@@ -269,6 +285,7 @@
       size="sm"
       icon="plus"
       class="plus"
+      title={t('New')}
       aria-haspopup="menu"
       data-testid="tab-plus"
       onclick={(e) => {
@@ -329,6 +346,7 @@
     padding: 0 var(--k-space-2);
     container: contextbar / inline-size;
     background: var(--k-bezel);
+    border-bottom: 1px solid var(--k-border);
     color: var(--k-fg-chrome);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;
@@ -356,7 +374,10 @@
   }
 
   .project {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-left: var(--k-space-3);
     box-shadow: inset 3px 0 0 var(--project-color);
     color: var(--k-fg-muted);
@@ -445,7 +466,23 @@
     gap: var(--k-space-1);
   }
 
-  /* Narrow bars (#248): the cwd and model go first, then the search text (its icon stays). */
+  /* The way back under a view gives way to the controls that never drop. */
+  .contextbar :global([data-testid='context-underneath']) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .contextbar :global([data-testid='context-underneath'] .label) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .contextbar :global(.ask-n) {
+    display: none;
+  }
+
+  /* Narrow bars (#248, #552), in this order: at 1280px the cwd and model go; at 840px the search text and
+     chord, the + New label, the needs-you words (the count stays) and the scope select's width. */
   @container contextbar (max-width: 1280px) {
     .meta {
       display: none;
@@ -460,6 +497,25 @@
 
     .search {
       flex: none;
+    }
+
+    .contextbar :global(.plus .label),
+    .contextbar :global(.asking .lamp-label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .contextbar :global(.asking .ask-n) {
+      display: inline;
+    }
+
+    .contextbar :global(.asking .chord),
+    .contextbar :global([data-testid='context-underneath'] .chord) {
+      display: none;
     }
   }
 

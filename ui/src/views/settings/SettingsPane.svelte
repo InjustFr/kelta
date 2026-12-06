@@ -636,7 +636,7 @@
     width: 190px;
     flex: none;
     padding: var(--k-space-2) 0 var(--k-space-5);
-    border-right: var(--k-gap) solid var(--k-bezel);
+    border-right: 1px solid var(--k-border);
     overflow-y: auto;
   }
 
