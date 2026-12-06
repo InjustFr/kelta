@@ -148,9 +148,7 @@
   .docked {
     flex: none;
     height: auto;
-    margin: calc(var(--k-gap) / 2);
-    border: 1px solid var(--k-border);
-    border-radius: var(--k-radius-screen);
+    border-left: 1px solid var(--k-border);
   }
 
   .closed {
@@ -167,7 +165,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--k-gutter-hit) / -2 - var(--k-gap) / 2);
+    left: calc(var(--k-gutter-hit) / -2);
     z-index: 3;
     width: var(--k-gutter-hit);
     cursor: col-resize;

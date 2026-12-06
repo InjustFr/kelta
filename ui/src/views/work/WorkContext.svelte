@@ -186,10 +186,9 @@
     flex: none;
     align-items: center;
     gap: var(--k-space-4);
-    margin: calc(var(--k-gap) / 2) calc(var(--k-gap) / 2) 0;
     padding: var(--k-space-2) var(--k-space-3);
     container: workheader / inline-size;
-    border-radius: var(--k-radius-screen);
+    border-bottom: 1px solid var(--k-border);
     background: var(--k-bg);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;

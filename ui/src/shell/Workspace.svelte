@@ -224,6 +224,7 @@
   }
 
   .body {
+    position: relative;
     display: flex;
     flex: 1;
     min-height: 0;
@@ -234,8 +235,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    margin: calc(var(--k-gap) / 2);
-    background: var(--k-bezel);
+    background: var(--k-well);
   }
 
   .drop-layer {

@@ -180,6 +180,8 @@
 <div
   class="slot"
   class:hidden={!visible}
+  class:edge-l={rect.x > 0}
+  class:edge-t={rect.y > 0}
   style:left="{rect.x * 100}%"
   style:top="{rect.y * 100}%"
   style:width="{rect.w * 100}%"
@@ -340,32 +342,33 @@
 <style>
   .slot {
     position: absolute;
-    /* Half the housing gap on every side: two neighbours make one full gap, and the padding sits
-       inside the pane box so a zoomed pane still spans the area. */
-    padding: calc(var(--k-gap) / 2);
     min-width: 0;
     min-height: 0;
+  }
+
+  /* One hairline per shared edge: borders snap to device pixels, so the line stays crisp at 1x and 2x.
+     A zoomed pane sits at 0,0 and has none. */
+  .slot.edge-l {
+    border-left: 1px solid var(--k-border);
+  }
+
+  .slot.edge-t {
+    border-top: 1px solid var(--k-border);
   }
 
   .slot.hidden {
     display: none;
   }
 
-  /* A screen set into the housing: rounded rim, accent ring when focused. */
+  /* Flush: no rim, no ring. Focus is the accent line across the header (#552). */
   .pane {
     display: flex;
     flex-direction: column;
     width: 100%;
     height: 100%;
     min-width: 0;
-    border-radius: var(--k-radius-screen);
     background: var(--k-well);
-    box-shadow: 0 0 0 1px var(--k-border);
     overflow: hidden;
-  }
-
-  .pane.focused {
-    box-shadow: 0 0 0 2px var(--k-accent);
   }
 
   header {
@@ -375,31 +378,45 @@
     height: var(--k-pane-header-height);
     flex: none;
     padding: 0 6px 0 10px;
-    background: var(--k-bezel-raised);
+    background: var(--k-bezel);
+    box-shadow: inset 0 -1px 0 var(--k-border);
     color: var(--k-fg-chrome);
     font-size: var(--k-font-size-sm);
   }
 
   .pane.focused header {
-    background: var(--k-bg-selected);
-    color: var(--k-fg);
+    box-shadow:
+      inset 0 2px 0 var(--k-accent),
+      inset 0 -1px 0 var(--k-border);
   }
 
-  /* Call light (section 4.4): only while unfocused; focused keeps the selected tint. */
-  .pane:not(.focused) header.asks {
+  /* Call light (section 4.4): tint plus a leading bar, focused or not (focus is the top line). */
+  header.asks {
     --k-fg-subtle: var(--k-fg-muted);
     background: var(--k-lit);
     color: var(--k-fg);
+    box-shadow:
+      inset 3px 0 0 var(--k-lamp-needs-input),
+      inset 0 -1px 0 var(--k-border);
+  }
+
+  .pane.focused header.asks {
+    box-shadow:
+      inset 0 2px 0 var(--k-accent),
+      inset 3px 0 0 var(--k-lamp-needs-input),
+      inset 0 -1px 0 var(--k-border);
   }
 
   .title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: var(--k-fg-muted);
     font-weight: var(--k-weight-medium);
   }
 
   .pane.focused .title {
+    color: var(--k-fg-strong);
     font-weight: var(--k-weight-strong);
   }
 

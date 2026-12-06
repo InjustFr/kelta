@@ -329,6 +329,7 @@
     padding: 0 var(--k-space-2);
     container: contextbar / inline-size;
     background: var(--k-bezel);
+    border-bottom: 1px solid var(--k-border);
     color: var(--k-fg-chrome);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;

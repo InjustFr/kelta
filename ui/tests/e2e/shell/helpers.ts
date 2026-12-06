@@ -17,6 +17,17 @@ export async function boot(page: Page, platform: Platform = 'linux'): Promise<vo
   await waitForAttached(page, 2);
 }
 
+/** What `value` (a colour, var() or color-mix) computes to as an rgb() string, as box-shadow and color report it. */
+export async function cssColor(page: Page, value: string): Promise<string> {
+  return page.evaluate((v) => {
+    const d = document.body.appendChild(document.createElement('div'));
+    d.style.backgroundColor = v;
+    const out = getComputedStyle(d).backgroundColor;
+    d.remove();
+    return out;
+  }, value);
+}
+
 /** Opens a rail band's "n more" row (#430): the project's tabs besides its work rows. The compact
  * sidebar has none (#435): it is opened first. */
 export async function unfold(page: Page, project: string): Promise<void> {
