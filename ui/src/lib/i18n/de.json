@@ -3109,5 +3109,6 @@
   "{name} declares no phases in its meta. Columns come from the phases its runs report.": "{name} deklariert keine Phasen in seinem Meta. Die Spalten stammen aus den Phasen, die seine Läufe melden.",
   "Could not read the workflow runs": "Die Workflow-Läufe konnten nicht gelesen werden",
   "Could not refresh: {message}": "Aktualisieren fehlgeschlagen: {message}",
-  "{n} h": "{n} Std."
+  "{n} h": "{n} Std.",
+  "Idle": "Untätig"
 }

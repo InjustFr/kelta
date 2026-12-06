@@ -25,7 +25,7 @@
   import { findTab } from '$lib/layout';
   import { configFromSettings, terminalPool } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
-  import { resolveProjectColor, resolveTheme } from '$lib/theme';
+  import { resolveTheme } from '$lib/theme';
   import { Button, currentPlatform, EmptyState, resolveMotion, setMotion } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
 
@@ -40,7 +40,6 @@
   import PeekPopover from './PeekPopover.svelte';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
-  import { projectAccent } from './accent';
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
   import { activateProject, currentTab, focusedPane, focusedSessionId, openView } from './nav';
@@ -91,17 +90,6 @@
     themeKeys = Object.keys(resolved.vars);
     // project colours paint theme slots as var(--k-ansi-N)
     resolved.terminal.ansi.forEach((c, i) => style.setProperty(`--k-ansi-${i}`, c));
-  });
-
-  $effect(() => {
-    // The window takes the hue of the active project, a detached window its tab's (else the theme's);
-    // the palette is not re-pushed.
-    const shown = detached ? projects.byId(detached.project_id) : projects.active;
-    const accent =
-      projectAccent(resolveProjectColor(shown?.color, resolved)) ?? projectAccent(resolved.accent);
-    const style = document.documentElement.style;
-    if (accent) style.setProperty('--k-project', accent);
-    else style.removeProperty('--k-project');
   });
 
   $effect(() => {

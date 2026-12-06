@@ -13,6 +13,7 @@ import IconButton from './IconButton.svelte';
 import Kbd from './Kbd.svelte';
 import Lamp from './Lamp.svelte';
 import Menu from './Menu.svelte';
+import StateIcon from './StateIcon.svelte';
 import Tabs from './Tabs.svelte';
 import Toggle from './Toggle.svelte';
 import VirtualList from './VirtualList.svelte';
@@ -419,5 +420,25 @@ describe('labelled primitives', () => {
     expect(screen.getByText('Needs input')).toBeTruthy();
     expect(container.querySelector('.lamp')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  describe('StateIcon', () => {
+    it.each([
+      ['working', 'circle-dot', 'Working'],
+      ['needs', 'message-circle-question-mark', 'Needs you'],
+      ['done', 'circle-check', 'Done'],
+      ['failed', 'circle-x', 'Failed'],
+      ['idle', 'circle', 'Idle'],
+    ] as const)('%s draws %s named %s', (state, icon, word) => {
+      render(StateIcon, { props: { state } });
+      const img = screen.getByRole('img', { name: word });
+      expect(img.querySelector('use')?.getAttribute('href')).toBe(`#i-${icon}`);
+    });
+
+    it('with label shows the word and hides the icon', () => {
+      render(StateIcon, { props: { state: 'needs', label: true } });
+      expect(screen.getByText('Needs you')).toBeTruthy();
+      expect(screen.queryByRole('img')).toBeNull();
+    });
   });
 });

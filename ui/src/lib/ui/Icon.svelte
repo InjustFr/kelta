@@ -35,5 +35,6 @@
     vertical-align: middle;
     fill: none;
     stroke: currentColor;
+    stroke-width: 1.75;
   }
 </style>
