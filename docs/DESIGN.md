@@ -1,17 +1,17 @@
 # Kelta design spec: Bezel
 
-Status: built. The direction of the UI redesign (lane `ui-redesign`), since scaled up for readability (larger type, rounded panes, a labelled sidebar). It replaces the generic white / `#17181b` + `#2f6fdf` palette. Where this page and `ui/src/styles/tokens.css` differ, the file wins.
+Status: built. The direction of the UI redesign (lane `ui-redesign`), since scaled up for readability (larger type, a labelled sidebar) and flattened (#552: neutral greys, flush panes, width bands). It replaces the generic white / `#17181b` + `#2f6fdf` palette. Where this page and `ui/src/styles/tokens.css` differ, the file wins.
 Sources: three proposals (Bezel, Margin and Spine, Faceplate). Bezel is the base. Grafts are marked _(from Faceplate)_ or _(from Spine)_.
 
 ## 1. Concept
 
-Kelta is the **bezel around a set of screens**. The terminals are the screens: flush, set-in wells that carry all the contrast and identity (the user's font, their ANSI output, nvim's colours). Everything else (rail, tabs, pane headers, status strip, list chrome) is a matte, low-contrast housing that stays dark until a **lamp** needs you.
+Kelta is **one flat plane of neutral greys**. The terminals are the screens: they carry all the contrast and identity (the user's font, their ANSI output, nvim's colours). Everything else (sidebar, top bar, pane headers, status strip, list chrome) is one neutral chrome grey, with content one step lighter in dark and white in light, and hairlines instead of boxes. Colour is spent only on **state** (lamps, the call light), on **selection and focus** (the project's accent) and on the **project mark**.
 
 Three rules:
 
-1. **Chrome has no brand colour.** Its only accent is the active project's own colour, remapped in oklch to a fixed lightness and chroma. The window takes the hue of the project you are in. List rows are content, not chrome: their keys wear one fixed hue (`--k-info`, #382), which never stands for a state.
+1. **Chrome has no brand colour.** Its only accent is the active project's own colour, remapped in oklch to a fixed lightness and chroma. The window takes the hue of the project you are in. List rows are content, not chrome: their keys are neutral mono (`--k-fg-muted`), so colour in a list means only state, selection or the project mark. `--k-info` stays for info toasts, info badges and the change map's tests swatch.
 2. **Saturated colour in the chrome means state.** Lamps (needs input, working, error, done, activity) are the only saturated marks, and each has its own silhouette, so colour is never the only signal.
-3. **Density without noise.** a bezel gap and a thin ring instead of boxed panes, shadows only on floating surfaces, tabular figures for every count, monospace only for strings you could paste into a terminal.
+3. **Density without noise.** panes sit flush, separated by one 1px `--k-border` hairline; the focused pane shows a 2px accent line on its header; shadows only on floating surfaces, tabular figures for every count, monospace only for strings you could paste into a terminal.
 
 ### 1.1 The map
 
@@ -27,12 +27,12 @@ Three places, one sidebar, five keys. Every screen is one of them; FLOW §1 says
 
 ## 2. Tokens
 
-Every earlier `--k-*` name is kept, so components that only read tokens need no edit. Names the redesign added: `--k-fg-strong` (#382), `--k-bezel`, `--k-bezel-raised`, `--k-well`, `--k-bg-float`, `--k-fg-chrome`, `--k-project`, `--k-gap`, `--k-gutter-hit`, `--k-pane-header-height`, `--k-lamp-*`, `--k-lit` and `--k-lit-mix` (the call light), `--k-term-selection`, `--k-measure`, `--k-radius-screen`, and for the sidebar `--k-rail-width`, `--k-rail-width-compact`, `--k-sidebar-row-height`, `--k-rail-item`. (`--k-swatch-*` was dropped by #253: project colours come from the theme's ANSI slots, §2.1.)
+Every earlier `--k-*` name is kept, so components that only read tokens need no edit. Names the redesign added: `--k-fg-strong` (#382), `--k-bezel`, `--k-bezel-raised`, `--k-well`, `--k-bg-float`, `--k-fg-chrome`, `--k-project`, `--k-gap`, `--k-gutter-hit`, `--k-pane-header-height`, `--k-lamp-*`, `--k-lit` and `--k-lit-mix` (the call light), `--k-term-selection`, `--k-measure`, `--k-radius-screen` (now 0), `--k-z-drawer`, and for the sidebar `--k-rail-width`, `--k-rail-width-compact`, `--k-sidebar-row-height`, `--k-rail-item`. (`--k-swatch-*` was dropped by #253: project colours come from the theme's ANSI slots, §2.1.)
 
 `src/styles/tokens.css` is:
 
 ```css
-/* Bezel tokens. Chrome = housing, terminals = screens. No web fonts.
+/* Bezel tokens. One flat plane: neutral chrome, content one step lighter; colour means state, selection and project (#552). No web fonts.
    --k-project is set on <html> by the shell from the active project's colour.
    Accent = project hue at fixed oklch L/C so focus marks always meet 3:1. */
 :root {
@@ -63,11 +63,11 @@ Every earlier `--k-*` name is kept, so components that only read tokens need no 
 
   --k-radius-sm: 3px; /* marks: chips, badges, kbd */
   --k-radius: 6px; /* controls: buttons, inputs, rows, tabs, tiles */
-  --k-radius-screen: 8px; /* panes: screens set into the housing */
+  --k-radius-screen: 0; /* panes sit flush (#552); kept for themes and plugins */
   --k-radius-lg: 10px; /* floating: menus, palette, dialogs, sheets, toasts */
 
   --k-rail-width: 272px; /* labelled sidebar, default (resizable: shell/sidebar.svelte.ts) */
-  --k-rail-width-compact: 64px; /* collapsed sidebar, and below 1400px window width */
+  --k-rail-width-compact: 64px; /* collapsed sidebar, and the 800-1099px window band */
   --k-sidebar-row-height: 44px; /* two lines: name + status word (global views) */
   --k-rail-item: 30px; /* sidebar work and session rows: one line */
   --k-contextbar-height: 30px; /* the bar above the panes; the window's title bar in custom chrome */
@@ -77,75 +77,93 @@ Every earlier `--k-*` name is kept, so components that only read tokens need no 
   --k-control-height: 32px;
   --k-control-height-sm: 28px; /* smallest target anywhere */
   --k-row-height: 32px; /* list rows, menu items, picker rows; mirrored by ROW_HEIGHT in lib/ui */
-  --k-gap: 6px; /* housing visible between screens */
+  --k-gap: 0px; /* panes sit flush, one 1px --k-border line between them (#552); kept for plugins */
   --k-gutter-hit: 10px;
 
   --k-z-pane: 1;
+  --k-z-drawer: 25; /* overlay sidebar, floating Story panel: above panes, below menus */
   --k-z-menu: 30;
   --k-z-sheet: 40;
   --k-z-dialog: 50;
   --k-z-toast: 60;
 
-  --k-duration: 90ms; /* response to an action only; nothing loops */
+  /* Motion explains, never decorates (DESIGN §8, #398): what is loading, where a row went, what opened.
+     transform/opacity only; nothing loops at idle (a loader runs while its operation is in flight, a
+     pulse a bounded number of times). <html data-motion> and prefers-reduced-motion scale it (base.css);
+     lib/ui/motion.ts mirrors the durations for Svelte transitions. */
+  --k-duration-fast: 90ms; /* hover/press, menus, out transitions */
+  --k-duration: 150ms; /* rows moving, sheets, toasts, disclosure */
+  --k-ease: cubic-bezier(0.215, 0.61, 0.355, 1); /* ease-out cubic (svelte/easing cubicOut) */
+  --k-delay-show: 150ms; /* a loader appears only after this: quick loads never flash */
+  --k-shift: 1; /* movement factor of entrances; 0 under data-motion=reduced */
+  --k-pulses: 3; /* how many times an attention lamp pulses; 0 under data-motion=reduced */
 
   --k-project: #4f8fb3; /* overwritten per active project */
 
-  /* light: putty housing, paper-white screens */
-  --k-bezel: #e1e5e9;
-  --k-bezel-raised: #eaedf0;
-  --k-well: #fafbfb; /* must equal lib/terminal/theme.ts LIGHT bg (terminal.spec asserts #fafbfb) */
+  /* light: one neutral chrome grey, white content (#552) */
+  --k-bezel: #f1f2f4;
+  --k-bezel-raised: #e8e9ec;
+  --k-well: #fcfdfd; /* must equal lib/terminal/theme.ts LIGHT bg (terminal.spec asserts #fcfdfd) */
   --k-bg: var(--k-well);
   --k-bg-elev: var(--k-bezel-raised);
   --k-bg-sunken: var(--k-bezel);
+  --k-rail: var(--k-bezel); /* chrome is one grey in both themes (#552) */
   --k-bg-float: #ffffff;
-  --k-bg-hover: rgba(22, 27, 33, 0.06);
-  --k-bg-active: rgba(22, 27, 33, 0.1);
-  --k-bg-selected: #dde9f1; /* hex fallback, overridden below */
-  --k-fg: #161b21; /* 13.7 on bezel */
+  --k-bg-hover: rgba(24, 27, 31, 0.05);
+  --k-bg-active: rgba(24, 27, 31, 0.09);
+  --k-bg-selected: #dce9f5; /* hex fallback, overridden below */
+  --k-bg-selected-row: #dce9f5;
+  --k-fg: #181b1f; /* 15.4 on bezel */
   --k-fg-strong: var(--k-fg); /* list and detail titles: a step past --k-fg, mixed below */
-  --k-fg-muted: #46505b; /* 6.5 on bezel, 5.3 on lit */
-  --k-fg-subtle: #535d68; /* 5.3 on bezel; never on lit */
-  --k-fg-chrome: #434d57; /* 6.8 on bezel: chrome now carries labels */
-  --k-border: #cbd1d7;
-  --k-border-strong: #77818c; /* 3.1 on bezel: inputs, gutter grip */
-  --k-accent: #28698c; /* static fallback accent, 4.75 on bezel */
+  --k-fg-muted: #4d5057; /* 7.2 on bezel */
+  --k-fg-subtle: #60636a; /* 4.96 on raised; never on lit */
+  --k-fg-chrome: #4a4d54; /* 7.6 on bezel: chrome now carries labels */
+  --k-border: #d7d9dc;
+  --k-border-strong: #7d8088; /* 3.5 on bezel: inputs, gutter grip */
+  --k-accent: #006bbb; /* static fallback accent, 4.6+ on the well */
   --k-accent-fg: #ffffff;
-  --k-danger: #b0302a;
+  --k-danger: #ba2b28;
   --k-danger-fg: #ffffff;
-  --k-warn: #7f5500;
-  --k-ok: #287043;
-  --k-info: #2a5c9f;
+  --k-warn: #915c08;
+  --k-ok: #137738;
+  --k-info: #2863ab;
   --k-overlay: rgba(20, 24, 29, 0.32);
   --k-shadow: 0 12px 32px rgba(20, 24, 29, 0.16), 0 0 0 1px rgba(20, 24, 29, 0.08);
 
   /* lamps: colour + shape */
-  --k-lamp-needs-input: #c4352e;
-  --k-lamp-working: #1a7379;
-  --k-lamp-error: #946000; /* 3:1 on lit as a non-text mark */
-  --k-lamp-done: #2a7a49;
-  --k-lamp-activity: #626b76;
-  --k-lit-mix: 14%; /* call light: needs-input share of the surface */
-  --k-lit: #ddcccf; /* call light fallback; color-mix version below */
+  --k-lamp-needs-input: #d02c2a;
+  --k-lamp-working: #008192;
+  --k-lamp-error: #bb7400; /* 3:1 on lit as a non-text mark */
+  --k-lamp-done: #218a45;
+  --k-lamp-activity: #60636a;
+  --k-lit-mix: 8%; /* call light: needs-input share of the surface */
+  --k-lit: #f1e4e4; /* call light fallback; color-mix version below */
+  --k-fg-subtle-sel: var(--k-fg-muted); /* subtle text on a selected row; color-mix version below */
+  --k-fg-muted-sel: var(--k-fg); /* muted text on a selected row; color-mix version below */
 
   /* terminal (mirror of lib/terminal/theme.ts LIGHT, which is the source of truth) */
-  --k-term-bg: #fafbfb;
-  --k-term-fg: #1b2026;
-  --k-term-cursor: #1b2026;
-  --k-term-selection: #c9daea;
+  --k-term-bg: #fcfdfd;
+  --k-term-fg: #1f2227;
+  --k-term-cursor: #1f2227;
+  --k-term-selection: #caddf6;
 
   color-scheme: light;
 }
 
 @supports (color: oklch(from red l c h)) {
   :root {
-    --k-accent: oklch(from var(--k-project) 0.5 0.11 h);
+    --k-accent: oklch(from var(--k-project) 0.52 0.15 h);
   }
 }
 @supports (color: color-mix(in oklab, red, blue)) {
   :root {
     --k-bg-selected: color-mix(in oklab, var(--k-accent) 14%, var(--k-well));
+    --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 14%, var(--k-well));
     /* one declaration serves both themes: the vars resolve per theme on :root */
     --k-lit: color-mix(in oklab, var(--k-lamp-needs-input) var(--k-lit-mix), var(--k-bezel));
+    /* 60% toward fg: 4.5:1 on the selected mix at any project hue in every built-in theme (#381) */
+    --k-fg-subtle-sel: color-mix(in oklab, var(--k-fg) 60%, var(--k-fg-subtle));
+    --k-fg-muted-sel: color-mix(in oklab, var(--k-fg) 60%, var(--k-fg-muted));
     /* mixed from the theme's own --k-fg, so every theme gets its brighter step */
     --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #000);
   }
@@ -154,99 +172,105 @@ Every earlier `--k-*` name is kept, so components that only read tokens need no 
   --k-focus: var(--k-accent);
 }
 
-/* dark: graphite housing, slate screens. Same block twice (media + explicit). */
+/* dark: neutral chrome, content one step lighter. Same block twice (media + explicit). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --k-bezel: #1a1e24;
-    --k-bezel-raised: #22272e;
-    --k-well: #121519; /* must equal theme.ts DARK bg (terminal.spec asserts #121519) */
-    --k-bg-float: #282e36;
-    --k-bg-hover: rgba(225, 230, 236, 0.07);
-    --k-bg-active: rgba(225, 230, 236, 0.11);
-    --k-bg-selected: #1d2b35;
-    --k-fg: #e1e6ec; /* 13.3 on bezel, 8.4 on lit */
-    --k-fg-muted: #aab4bf; /* 8.0 on bezel, 5.0 on lit */
-    --k-fg-subtle: #97a1ad; /* 5.2 on float; never on lit */
-    --k-fg-chrome: #a6b0bb;
-    --k-border: #2d343d;
-    --k-border-strong: #6a7582;
-    --k-accent: #78b0cf;
-    --k-accent-fg: #0f161b;
-    --k-danger: #ec7a72;
+    --k-bezel: #121315;
+    --k-bezel-raised: #212326;
+    --k-well: #18191c; /* must equal theme.ts DARK bg (terminal.spec asserts #18191c) */
+    --k-bg-float: #26282b;
+    --k-bg-hover: rgba(234, 235, 238, 0.06);
+    --k-bg-active: rgba(234, 235, 238, 0.1);
+    --k-bg-selected: #242e3b;
+    --k-bg-selected-row: #283647;
+    --k-fg: #eaebee; /* 14.7 on well, 12.4 on float */
+    --k-fg-muted: #b8bac0; /* 9.1 on well, 7.7 on float */
+    --k-fg-subtle: #9ea1a8; /* 5.8 on float; never on lit */
+    --k-fg-chrome: #bec1c6;
+    --k-border: #2f3034;
+    --k-border-strong: #72747b;
+    --k-accent: #60b0ff;
+    --k-accent-fg: #121315;
+    --k-danger: #f97770;
     --k-danger-fg: #1a0d0c;
-    --k-warn: #e0ab4e;
-    --k-ok: #79c793;
-    --k-info: #8fb2df;
+    --k-warn: #f7bc50;
+    --k-ok: #67d283;
+    --k-info: #79b6f4;
     --k-overlay: rgba(6, 8, 10, 0.58);
     --k-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(225, 230, 236, 0.07);
-    --k-lamp-needs-input: #ef6a62;
-    --k-lamp-working: #62b9be;
-    --k-lamp-error: #e0ab4e;
-    --k-lamp-done: #62bb84;
-    --k-lamp-activity: #8b95a1;
-    --k-lit-mix: 30%;
-    --k-term-bg: #121519;
-    --k-term-fg: #d3d9df;
-    --k-term-cursor: #d3d9df;
-    --k-term-selection: #2c3f52;
+    --k-lamp-needs-input: #f75e54;
+    --k-lamp-working: #35c5db;
+    --k-lamp-error: #f7b83d;
+    --k-lamp-done: #58cd78;
+    --k-lamp-activity: #9ea1a8;
+    --k-lit-mix: 14%;
+    --k-term-bg: #18191c;
+    --k-term-fg: #d6d7db;
+    --k-term-cursor: #d6d7db;
+    --k-term-selection: #28394f;
     color-scheme: dark;
   }
   @supports (color: oklch(from red l c h)) {
     :root:not([data-theme='light']) {
-      --k-accent: oklch(from var(--k-project) 0.74 0.09 h);
+      --k-accent: oklch(from var(--k-project) 0.74 0.14 h);
     }
   }
   @supports (color: color-mix(in oklab, red, blue)) {
     :root:not([data-theme='light']) {
+      /* rows take 22%: at least 1.6:1 on the well in every built-in dark theme (#381); other consumers keep 16% */
       --k-bg-selected: color-mix(in oklab, var(--k-accent) 16%, var(--k-well));
+      --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 22%, var(--k-well));
       --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #fff);
     }
   }
 }
 
 :root[data-theme='dark'] {
-  --k-bezel: #1a1e24;
-  --k-bezel-raised: #22272e;
-  --k-well: #121519; /* must equal theme.ts DARK bg (terminal.spec asserts #121519) */
-  --k-bg-float: #282e36;
-  --k-bg-hover: rgba(225, 230, 236, 0.07);
-  --k-bg-active: rgba(225, 230, 236, 0.11);
-  --k-bg-selected: #1d2b35;
-  --k-fg: #e1e6ec; /* 13.3 on bezel, 8.4 on lit */
-  --k-fg-muted: #aab4bf; /* 8.0 on bezel, 5.0 on lit */
-  --k-fg-subtle: #97a1ad; /* 5.2 on float; never on lit */
-  --k-fg-chrome: #a6b0bb;
-  --k-border: #2d343d;
-  --k-border-strong: #6a7582;
-  --k-accent: #78b0cf;
-  --k-accent-fg: #0f161b;
-  --k-danger: #ec7a72;
+  --k-bezel: #121315;
+  --k-bezel-raised: #212326;
+  --k-well: #18191c; /* must equal theme.ts DARK bg (terminal.spec asserts #18191c) */
+  --k-bg-float: #26282b;
+  --k-bg-hover: rgba(234, 235, 238, 0.06);
+  --k-bg-active: rgba(234, 235, 238, 0.1);
+  --k-bg-selected: #242e3b;
+  --k-bg-selected-row: #283647;
+  --k-fg: #eaebee; /* 14.7 on well, 12.4 on float */
+  --k-fg-muted: #b8bac0; /* 9.1 on well, 7.7 on float */
+  --k-fg-subtle: #9ea1a8; /* 5.8 on float; never on lit */
+  --k-fg-chrome: #bec1c6;
+  --k-border: #2f3034;
+  --k-border-strong: #72747b;
+  --k-accent: #60b0ff;
+  --k-accent-fg: #121315;
+  --k-danger: #f97770;
   --k-danger-fg: #1a0d0c;
-  --k-warn: #e0ab4e;
-  --k-ok: #79c793;
-  --k-info: #8fb2df;
+  --k-warn: #f7bc50;
+  --k-ok: #67d283;
+  --k-info: #79b6f4;
   --k-overlay: rgba(6, 8, 10, 0.58);
   --k-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(225, 230, 236, 0.07);
-  --k-lamp-needs-input: #ef6a62;
-  --k-lamp-working: #62b9be;
-  --k-lamp-error: #e0ab4e;
-  --k-lamp-done: #62bb84;
-  --k-lamp-activity: #8b95a1;
-  --k-lit-mix: 30%;
-  --k-term-bg: #121519;
-  --k-term-fg: #d3d9df;
-  --k-term-cursor: #d3d9df;
-  --k-term-selection: #2c3f52;
+  --k-lamp-needs-input: #f75e54;
+  --k-lamp-working: #35c5db;
+  --k-lamp-error: #f7b83d;
+  --k-lamp-done: #58cd78;
+  --k-lamp-activity: #9ea1a8;
+  --k-lit-mix: 14%;
+  --k-term-bg: #18191c;
+  --k-term-fg: #d6d7db;
+  --k-term-cursor: #d6d7db;
+  --k-term-selection: #28394f;
   color-scheme: dark;
 }
 @supports (color: oklch(from red l c h)) {
   :root[data-theme='dark'] {
-    --k-accent: oklch(from var(--k-project) 0.74 0.09 h);
+    --k-accent: oklch(from var(--k-project) 0.74 0.14 h);
   }
 }
 @supports (color: color-mix(in oklab, red, blue)) {
   :root[data-theme='dark'] {
+    /* rows take 22%: at least 1.6:1 on the well in every built-in dark theme (#381); other consumers keep 16% */
     --k-bg-selected: color-mix(in oklab, var(--k-accent) 16%, var(--k-well));
+    --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 22%, var(--k-well));
     --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #fff);
   }
 }
@@ -264,13 +288,15 @@ Every earlier `--k-*` name is kept, so components that only read tokens need no 
 
 ### 2.2 Contrast floor
 
-| Pair                                                            | Light                                | Dark           |
-| --------------------------------------------------------------- | ------------------------------------ | -------------- |
-| `--k-fg` on `--k-well`                                          | 16.7:1                               | 14.6:1         |
-| `--k-fg-muted` on `--k-well` / `--k-bg-float`                   | 7.9 / 8.2:1                          | 8.7 / 6.5:1    |
-| `--k-fg-subtle` on well / bezel-raised / bezel / float (lowest) | 5.29:1 (bezel)                       | 5.23:1 (float) |
-| `--k-fg-chrome` on `--k-bezel-raised` / `--k-bg-float`          | 7.3 / 8.6:1                          | 6.8 / 6.2:1    |
-| accent (any hue, fixed L) on well                               | at least 3:1 (focus marks, non-text) | at least 3:1   |
+| Pair                                                            | Light                                             | Dark            |
+| --------------------------------------------------------------- | ------------------------------------------------- | --------------- |
+| `--k-fg` on `--k-well`                                          | 16.96:1                                           | 14.75:1         |
+| `--k-fg-muted` on `--k-well` / `--k-bg-float`                   | 7.92 / 8.07:1                                     | 9.06 / 7.62:1   |
+| `--k-fg-subtle` on well / bezel-raised / bezel / float (lowest) | 4.96:1 (bezel-raised)                             | 5.71:1 (float)  |
+| `--k-fg-chrome` on `--k-bezel-raised` / `--k-bg-float`          | 6.97 / 8.47:1                                     | 8.73 / 8.19:1   |
+| accent (any hue, fixed L/C) on well                             | at least 4.6:1 (text-grade)                       | at least 7.1:1  |
+| `--k-accent-fg` on accent (any hue)                             | at least 4.7:1                                    | at least 7.5:1  |
+| lamp colours on well (non-text marks, 3:1)                      | needs input 5.1, error 3.7, done 4.3, working 4.5 | needs input 5.6 |
 
 Every text token clears 4.5:1 on every surface it can sit on, so 12-13px labels and state words may use it. Exception: `--k-fg-subtle` is never used on the call light (`--k-lit`); the lit pane header switches it to `--k-fg-muted`.
 Lamp colours are non-text marks (3:1); as text, such as the phase word on a ticket row, they only appear through `color-mix(in oklab, var(--k-lamp-*) 75%, var(--k-fg))`.
@@ -308,13 +334,13 @@ Rules:
 ## 4. Space, radius, elevation
 
 - **Spacing**: 2 / 4 / 8 / 12 / 16 / 24 / 32 / 48. Row inner padding is 8px horizontal. Detail panes pad 16px; dialogs 16px; nothing pads a terminal.
-- **Radius encodes layer**: marks (chips, badges, kbd) 3px, controls (buttons, inputs, rows, tabs, tiles) 6px, panes 8px (`--k-radius-screen`, screens set into the housing), floating surfaces 10px.
+- **Radius encodes layer**: marks (chips, badges, kbd) 3px, controls (buttons, inputs, rows, tabs, tiles) 6px, panes 0 (`--k-radius-screen`: panes sit flush, no rim), floating surfaces 10px.
 - **Elevation has three levels and only the top one casts a shadow**:
-  1. Bezel (`--k-bezel`): rail, the housing around and between panes, board lanes, the split view's detail column (so list and detail read as two surfaces). In dark themes the rail (`--k-rail`) sits one step below the well (`--k-well` mixed 30% toward black), so the content reads as the lit part of the window.
-  2. Bezel-raised (`--k-bezel-raised`): top bar, desk header, pane headers, status strip, list toolbars, list group headers (Queue, Tickets, Pull requests: a full-width band with a 1px `--k-border` rule under it, pinned at the top of the list while its group is in view).
-  3. Well (`--k-well`): terminals, lists, detail panes, inputs.
+  1. Bezel (`--k-bezel`), the one chrome grey: sidebar (`--k-rail` is `--k-bezel` in both themes), top bar, pane headers, status strip, list toolbars, board lanes, the split view's detail column (so list and detail read as two surfaces). A 1px `--k-border` line separates chrome from content: under the top bar, above the status strip, after the sidebar.
+  2. Bezel-raised (`--k-bezel-raised`): list group headers (Queue, Tickets, Pull requests: a full-width band with a 1px `--k-border` rule under it, pinned at the top of the list while its group is in view) and raised controls.
+  3. Well (`--k-well`): terminals, the desk header, the Story panel, lists, detail panes, inputs.
   4. Float (`--k-bg-float` + `--k-shadow` + `--k-radius-lg`): menus, palette, dialogs, sheets, toasts. The only shadows in the app.
-- Borders only where they separate data (board cards, inputs, table rows in settings when needed). A pane has a 1px `--k-border` ring instead (§6.4).
+- Borders only where they separate data (board cards, inputs, table rows in settings when needed). Panes have no ring: neighbours share one 1px hairline (§6.4). There is no housing gap (`--k-gap` is 0) and no screen radius.
 
 ## 5. Terminal palette
 
@@ -360,29 +386,34 @@ One span, silhouette from CSS only (no SVG). Same shapes everywhere: sidebar, pa
 
 The sidebar shows what is open, a tab or a running process (#452): the three places, then each project's work items and Claude sessions whose tab is open, everything else folded, and the live sessions with no tab in **Background**. Your move or waiting on someone is the Queue's business, not the sidebar's. Action ids and test ids still say `rail`.
 
-- **Width**: 272px by default (`--k-rail-width`, no border: the bezel colour sets it off), set by dragging its right edge between 200 and 480px (`sidebar.svelte.ts`). The edge is a 10px hit area with a 2px accent line on hover, drag and focus; `←` `→` move it by 16px (`⇧` 64px), `Enter` collapses. `rail.toggle` (`⌘B`, `Ctrl+Shift+B`) or the panel button at the bottom collapses it to the 64px icon column (`--k-rail-width-compact`); a window under 1400px starts collapsed and the button still opens it until the next start. Width and collapsed state survive a restart (webview storage). `--k-bezel`; padding 4px 8px 8px, 2px between rows.
-- **No rules** (#451): no horizontal or vertical line anywhere in the expanded sidebar; 10px above each band caption (and the Other Claude sessions heading) separates the groups.
-- **The Queue leaves it as it is**: open stays open, collapsed stays collapsed; only `⌘B` and the narrow-window rule change it.
+- **Width**: 272px by default (`--k-rail-width`, a 1px trailing `--k-border`), never wider than 30% of the window (min 200; the saved width is kept, only the rendering is capped), set by dragging its right edge between 200 and 480px (`sidebar.svelte.ts`). The edge is a 10px hit area with a 2px accent line on hover, drag and focus; `←` `→` move it by 16px (`⇧` 64px), `Enter` collapses. `rail.toggle` (`⌘B`, `Ctrl+Shift+B`) or the panel button at the bottom collapses it to the 64px icon column (`--k-rail-width-compact`) from 1100px up. Width and collapsed state survive a restart (webview storage). `--k-bezel`; padding 4px 8px 8px, 2px between rows.
+- **Width bands** (#552, `sidebar.svelte.ts`; every platform, both themes; a detached window has no sidebar): the window width `W` picks one.
+  - `W >= 1100`: labelled and docked (above).
+  - `800 <= W < 1100`: the icon column. `rail.toggle` or the panel button opens the labelled sidebar as an **overlay**.
+  - `W < 800`: no column, it takes no width. A `panel-left` button at the start of the top bar (after the macOS traffic-light inset, §6.3) and `rail.toggle` open the same overlay.
+- **Overlay sidebar** (both narrow bands): the normal labelled sidebar drawn over the content from the leading edge, under the top bar and down to the status strip, at the saved width clamped to `W - 120`, `--k-bezel` with `--k-shadow`, no scrim, `--k-z-drawer` (25: above panes, lists and the Story panel, below menus, sheets, dialogs and toasts). The panes and terminals behind it never resize. Opening moves focus to the active row (or the Queue row); `Esc` closes it and returns focus. It also closes on a click outside, a row pick, focus moving out, or `rail.toggle` again. No animation, with or without reduced motion. Growing the window to 1100 or more closes it and the docked sidebar follows its saved state. Opening it never changes the saved collapsed state; the old "opened by hand stays open until the next start" rule (and the 1400px threshold) is gone.
+- **No inner rules** (#451): no horizontal or vertical line inside the expanded sidebar (its one edge is the trailing hairline); 10px above each band caption (and the Other Claude sessions heading) separates the groups.
+- **The Queue leaves it as it is**: open stays open, collapsed stays collapsed; only `⌘B` and the width bands change it.
 - Top to bottom (no search row: the search field is in the top bar, §6.3): the three places, 44px two-line rows (`--k-sidebar-row-height`; 24px icon column, 8px gap, padding 0 10px; name 14/600, sub line 12px `--k-fg-muted`), each with one count on its sub line, the Queue with its `⌘0` (`inbox.open`, read from the keymap) on the right: **Queue** (`inbox` icon, `9 your move`), **Tickets** (`ticket` icon, `10 assigned to you`), **Pull requests** (`git-pull-request` icon, `3 ask for your review`); then the bands; **Open project…** when closed projects exist; **Other Claude sessions**; **Background**; at the foot **Settings** (16px icon, 13px, `⌘,` from the keymap on the right) and the collapse button. **Add project** is in each band's `⋯` menu and the palette (`project.new`). Only the current destination (a row, a folded row hiding it, or a place) wears the selected row style and the full-height index bar (a place's bar is the accent); rows drop theirs while a place is shown.
 - Counts: no red badge. The count is the sub line in the wide sidebar; the compact one shows it as a `--k-bg-selected` pill with `--k-fg-muted` digits in the badge slot. Lit rows say what waits on you.
 - **Bands**: one per open project except Home. A 22px caption, 10px below the band above (an 8px project-colour mark with radius 2, the project name in `--k-fg-muted` 12/600, the band's row count on the right in `--k-fg-subtle` 12/400, `⋯` on hover, 8px gaps, padding 0 10px) over the project's **work rows**, then its **Claude rows**, then one **n more** row. No project tile, status word or lamp on the caption: its rows carry them.
-- **Work rows** (`--k-rail-item`, 30px, one line; 8px gaps, padding 0 10px 0 12px, radius 6px): one per unfinished work item of the project whose tab is open, whatever its phase (#452): closing the tab drops the row, to **Background** when its sessions keep running, else out of the sidebar (the Queue, Pull requests and `⌘K` still list it and resume it): `[lamp 14px][key][title][stage word]`: the key in 12px `--k-font-mono` `--k-info`, the title 13.5/500 in `--k-fg`, the stage word (Claude, PR, Review, Merge, Deploy) alone on the right in 12px `--k-fg-subtle`. The title is the ticket's or PR's, whichever way the tab was opened. Rows keep the order their work started in, so a phase change never moves one. `⌘1`–`⌘9` (`project.goto.N`) jump to the nth work row across bands; its digit shows at the right end only while `⌘` (`Ctrl` on Linux) is held, and the row's tooltip always names the chord. A short project-colour tick on each row (raw resolved colour, §2.1): 2px wide, 3px from the left, inset 7px top and bottom, 60% opacity; the lamp has its own column, clear of it. The selected row wears `--k-bg-selected` and a 600 title, no bar or border. `×` on hover and focus, over the stage word and digit. A tab in its own window adds the `app-window` glyph before its key. A workflow run shows its phase on a line under its session's row.
+- **Work rows** (`--k-rail-item`, 30px, one line; 8px gaps, padding 0 10px 0 12px, radius 6px): one per unfinished work item of the project whose tab is open, whatever its phase (#452): closing the tab drops the row, to **Background** when its sessions keep running, else out of the sidebar (the Queue, Pull requests and `⌘K` still list it and resume it): `[lamp 14px][key][title][stage word]`: the key in 12px `--k-font-mono` `--k-fg-muted`, the title 13.5/500 in `--k-fg`, the stage word (Claude, PR, Review, Merge, Deploy) alone on the right in 12px `--k-fg-subtle`. The title is the ticket's or PR's, whichever way the tab was opened. Rows keep the order their work started in, so a phase change never moves one. `⌘1`–`⌘9` (`project.goto.N`) jump to the nth work row across bands; its digit shows at the right end only while `⌘` (`Ctrl` on Linux) is held, and the row's tooltip always names the chord. A short project-colour tick on each row (raw resolved colour, §2.1): 2px wide, 3px from the left, inset 7px top and bottom, 60% opacity; the lamp has its own column, clear of it. The selected (active) row wears `--k-bg-selected-row`, a 600 title and a 2px `--k-accent` bar on its leading edge. `×` on hover and focus, over the stage word and digit. A tab in its own window adds the `app-window` glyph before its key. A workflow run shows its phase on a line under its session's row.
 - **Claude rows**: a Claude session without a work item (started with New session, `⌘T`) shown in a tab: `[lamp][✻][session name][status word]`, after the work rows. It lights like a work row when it needs you; a click shows its pane.
 - **n more**: the other tabs of the project (shells, web tools, diagnostics, detail panes) fold into one quiet row, `[lamp][terminal glyph][n more]` in 12.5px `--k-fg-muted`, no chevron (Home's **n shells** row likewise); its lamp is the highest of the folded tabs. A click opens it in place: the folded tabs as `[lamp][glyph][title]` rows in tab order. Background sessions are not folded here: they have their own section.
 - **Background** (#452): one section for every open project (Home included), below Other Claude sessions and just above the footer, shown only when not empty: a row for each live session no tab shows (work-item Claude, standalone Claude, shells; tools aside). A quiet caption, `Background` and its count in 12px `--k-fg-subtle`. Its rows look like the band rows (lamp, key and title or ✻ / terminal glyph and name, stage or status word, a work item's nvim or shell naming itself there instead, the project-colour tick) with the title in `--k-fg-muted`; the lamp stays live, so a background Claude that needs input still lights. Rows keep rail order, then start time; the tooltip names the project (`{project} › {label}`). A click opens a tab on the session (`revealSession`) and the row goes back to the main rows; `×` on hover stops the session after the same confirm as **Close and stop sessions**. `⌘1`–`⌘9` skip these rows. The section scrolls on its own past 40% of the sidebar's height.
-- **Lit row** _(from Faceplate)_: a row whose session needs input takes `--k-lit` (no border) (`color-mix(in oklab, var(--k-lamp-needs-input) var(--k-lit-mix), var(--k-bezel))`, `--k-lit-mix` 14% light, 30% dark), the brightest thing in the window, readable in peripheral vision. The selected row keeps its face; its lamp speaks.
+- **Lit row** _(from Faceplate)_: a row whose session needs input takes the `--k-lit` tint (`color-mix(in oklab, var(--k-lamp-needs-input) var(--k-lit-mix), var(--k-bezel))`, `--k-lit-mix` 8% light, 14% dark) **and** a 3px `--k-lamp-needs-input` bar on its leading edge, so the call has a shape as well as a colour. The selected row keeps its selection face; its lamp speaks.
 - **Other Claude sessions**: Home's Claude rows with a tab (and its work rows, if any; its background sessions are in **Background**), then the Claude sessions Kelta did not start, dimmed rows `[lamp][bot glyph][title]`, under their own heading; a click jumps to their window or tmux pane. Home's other tabs fold into one **n shells** row below them (at the foot of the bands when the heading is not there).
 - Tools are not places: a terminal tool opens zoomed in the current tab (§6.4), from its key (`⌥⌘1`–`⌥⌘9`, a tool's own key) or the palette (`⌘K`).
-- **Compact** (collapsed or < 1400px): the caption becomes a 1px rule in the project colour and each work or Claude row a tile (bar, lamp, glyph; a work row's key and stage word hide); the **n more** rows and their tabs are not shown; Background keeps its rows, dimmed, without the caption; names are in the tooltips and the accessibility tree; sub lines, `×` and `⋯` are hidden.
+- **Compact** (collapsed, or the 800-1099px band): the caption becomes a 1px rule in the project colour and each work or Claude row a tile (bar, lamp, glyph; a work row's key and stage word hide); the **n more** rows and their tabs are not shown; Background keeps its rows, dimmed, without the caption; names are in the tooltips and the accessibility tree; sub lines, `×` and `⋯` are hidden.
 - **Drag and drop**: rows do not reorder (their order is the work's start). A pane dragged by its header (§6.4) over a row joins that tab (`pane-over`: accent drop line); over a band's empty area it becomes a tab of its own; never across projects. A row or pane dropped outside the window moves to its own window. A caption drags to reorder the projects.
 - Focus: 2px `--k-focus` outline inset 2px.
 - Drag-over: 2px accent insertion line.
 
 ### 6.3 Top bar and desk header
 
-**Top bar** (`shell/ContextBar.svelte`): one bar across the top of the window, above the sidebar and the panes: `--k-contextbar-height` (30px), `--k-bezel`, `--k-font-size-sm`. It holds what is window-level: going back, finding things, being called, starting something. The status strip stays app-wide, the pane header per pane, the sidebar keeps the lamps. It lists no tabs and no tools: the sidebar lists the work (§6.2), the palette and the tool keys open the tools.
+**Top bar** (`shell/ContextBar.svelte`): one bar across the top of the window, above the sidebar and the panes: `--k-contextbar-height` (30px), `--k-bezel`, a 1px `--k-border` bottom edge, `--k-font-size-sm`. It holds what is window-level: going back, finding things, being called, starting something. The status strip stays app-wide, the pane header per pane, the sidebar keeps the lamps. It lists no tabs and no tools: the sidebar lists the work (§6.2), the palette and the tool keys open the tools.
 
-- Left to right: `‹ ›` (`nav.back` / `nav.forward` on the jumplist; `‹`'s tooltip names its target), the breadcrumb, the search field in the centre, the project scope, the "needs you" chip, `+ New`.
+- Left to right: the sidebar button (only when `W < 800`: `panel-left`, "Expand sidebar" / "Collapse sidebar" with the `rail.toggle` chord, §6.2), `‹ ›` (`nav.back` / `nav.forward` on the jumplist; `‹`'s tooltip names its target), the breadcrumb, the search field in the centre, the project scope, the "needs you" chip, `+ New`.
 - Breadcrumb: `▌project › row`: a 3px project-colour bar, the project name in `--k-fg-muted` 500, `›` in `--k-fg-subtle`, the row in `--k-fg` 600 (ellipsis). It is a pure drag region (double-click zooms the window), never clickable.
 - Search field: `search` icon, "Search or run…" and the `palette.open` chord, on `--k-well` with a 1px `--k-border` (`--k-border-strong` on hover), up to 320px; a click opens the palette (§6.6).
 - Scope: `All projects ▾` (`shell/ScopeSelect.svelte`), the one scope of the Queue, Tickets and Pull requests (§6.8). The lists' toolbars do not carry it.
@@ -392,10 +423,10 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 - A place (Queue, Tickets, Pull requests): its name, and on the right the "underneath" chip `‹ project › row` that leaves it. The place's own 40px `.k-toolbar` (filters) stays under the bar.
 - A detached window (§6.4) has no top bar; the native title bar sits above its tab.
 - Never in the bar: session status, ctx % and session cost (pane header); rate limits, Claude slots, restart, prefix (status strip); row lamps and peek (sidebar).
-- Narrow bars (container queries) drop, in order: the cwd/model, the search text and chord (its icon stays). `‹ ›`, the search icon and `+ New` never drop.
+- Narrow bars (container queries on the bar) drop, in order: at 1280px the cwd and model; at 840px the search text and chord (its icon stays), the `+ New` label (a `+` icon button named "New", with a tooltip), the needs-you words (the lamp and the count stay; the accessible name keeps "n needs you", the count reads `99+` past 99) and the scope select, which truncates at 140px with its full name in the tooltip. The way-back chip under a view shrinks with an ellipsis. Never dropped: `‹ ›`, the sidebar button (below 800), the search icon, the needs-you chip (when above 0) and `+`. A long project name ellipsises in the breadcrumb and the desk header, with the full name in the tooltip.
 - Window chrome: native decorations keep the system title bar, whose title follows the breadcrumb. macOS custom chrome draws the traffic lights over a 72px leading inset of the bar (overlay title bar); Linux custom chrome adds minimize, maximize and close after `+ New` and the edge resize handles. Empty bar area is `data-tauri-drag-region`. Hyprland/Sway: no title bar, the top bar is the top edge.
 
-**Desk header** (`views/work/WorkContext.svelte`): on a work tab the top bar shows no breadcrumb; the header above the tab's panes names the item. It sits outside the pane area, so it stays over a zoomed pane, on `--k-bg` with the screen radius.
+**Desk header** (`views/work/WorkContext.svelte`): on a work tab the top bar shows no breadcrumb; the header above the tab's panes names the item. It sits outside the pane area, so it stays over a zoomed pane, flush on `--k-well` with a 1px bottom border and no radius.
 
 - Line 1: the mono key, `▌project` and the title.
 - Line 2: one sentence of why, `<Your move | Claude working | Waiting on others>: <phase label>, <detail>` (the Queue's zone, FLOW §2.2); a click opens the Story panel.
@@ -405,14 +436,14 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 
 ### 6.4 Panes and the Story panel (`shell/PaneHost.svelte`)
 
-- A pane is a screen set into the housing: `--k-radius-screen` corners, a 1px `--k-border` ring, `--k-well` face. Panes are separated by `--k-gap` (6px) of `--k-bezel`. The focused pane swaps its ring for a 2px `--k-accent` ring.
-- Pane header 32px (`--k-pane-header-height`), `--k-bezel-raised`, 13px `--k-fg-chrome`; the focused header takes `--k-bg-selected`, `--k-fg` and a 600 title. An unfocused pane whose Claude asks wears the call light (`--k-lit`) on its header.
-- Terminal content is never dimmed. Inside a terminal pane the focus indicator is the ring and the header tint, never an outline around xterm.
+- Panes sit flush on `--k-well`: no housing gap, no rounded rim, no ring. Neighbouring panes, the desk header and the Story panel are separated by one 1px `--k-border` line, drawn as a border on the leading and top edge of every pane that has a neighbour there (borders snap to device pixels, so the line is crisp at 1x and 2x). A zoomed pane has none.
+- Pane header 32px (`--k-pane-header-height`), `--k-bezel`, a 1px `--k-border` bottom edge, 13px `--k-fg-chrome`. The focused pane shows a 2px `--k-accent` line across the top of its header and a `--k-fg-strong` 600 title; unfocused titles are `--k-fg-muted` 500. A pane whose Claude asks wears the call light on its header, focused or not: the `--k-lit` tint and a 3px `--k-lamp-needs-input` bar on its leading edge.
+- Terminal content is never dimmed. Inside a terminal pane the focus indicator is the header's accent line, never an outline around xterm.
 - **Tool pane**: a terminal tool opens as a pane split off the focused one and zoomed over the tab, in the tab's worktree (or the project folder). Its key or `Esc` `Esc` closes the pane and gives the focus back (the previous layout); the session keeps running and the key brings it back zoomed.
-- Splitter: visually the gap, `--k-gutter-hit` (10px) hit area, `--k-border-strong` on hover / drag.
+- Splitter: visually the hairline between panes, `--k-gutter-hit` (10px) hit area centred on it, `--k-border-strong` on hover / drag.
 - "Fix hooks" and similar header actions are accent text buttons.
 - **Drag a pane** by its header. While it moves, the pane under the pointer shows a drop indicator: a 2px `--k-accent` border with an 18% accent fill and `--k-radius-screen` corners, covering the half it would take. The pointer within a quarter of an edge picks that edge (`left`, `right`, `top`, `bottom`: the pane splits there); the middle half picks `center` (the two panes swap, the indicator covers the whole pane). The dragged pane keeps its session and view, and ends focused. `Esc` or a drop on nothing cancels. Sidebar targets are in §6.2.
-- **Story panel** (`views/work/StoryPanel.svelte`): the Desk's right side, docked on a work tab outside the pane tree, 340px by default and 260–640px by dragging its left edge (a 10px hit area in the gap, 2px accent line on hover, drag and focus; `←` `→` move it by 16px, `⇧` 64px). `work.story` (`⌘I`, `Ctrl+Shift+I`) shows or hides it; the header's why line (§6.3) shows it. Open by default in a window at least 1280px wide; the open state is kept per tab, and it and the width survive a restart (webview storage, `story/panel.svelte.ts`). Focus mode hides it. It sets into the housing like a pane (`--k-radius-screen`, 1px `--k-border`, `--k-bg`, `--k-gap` around it), `--k-font-size-sm`. Sections in stage order, each a component in `views/work/story/`:
+- **Story panel** (`views/work/StoryPanel.svelte`): the Desk's right side, docked (from 1280px) or floating (below) on a work tab outside the pane tree, 340px by default and 260–640px by dragging its left edge (a 10px hit area in the gap, 2px accent line on hover, drag and focus; `←` `→` move it by 16px, `⇧` 64px). `work.story` (`⌘I`, `Ctrl+Shift+I`) shows or hides it; the header's why line (§6.3) shows it. Open by default in a window at least 1280px wide; the open state is kept per tab, and it and the width survive a restart (webview storage, `story/panel.svelte.ts`). Focus mode hides it. Docked it sits flush beside the panes on `--k-well` with a 1px leading `--k-border`, no radius, `--k-font-size-sm`. **Below 1280px it floats** over the trailing side of the pane area (`--k-z-drawer`, `--k-shadow`, a leading border), at the saved width clamped to 50% of the pane area; the panes do not resize. It starts closed on every tab and opening it there writes no per-tab state; the return brief does not pop it open. `Esc` (focus inside it), a click into a pane, leaving the tab or `work.story` again closes it; focus goes in on open and back on close. No animation. Sections in stage order, each a component in `views/work/story/`:
   - **Since you left** (`ReturnBrief`): where you left the item, only while it applies; a closed panel shows itself for it.
   - **Ticket**: source, status (the StatusPicker) and the ticket's acceptance criteria, `2 of 5 criteria checked`.
   - **Claude**: status with its age, Claude's task list, the last message (folded after 4 lines, `e` expands), cost against the budget, context and model.
@@ -426,7 +457,7 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 
 ### 6.5 Status strip (`shell/StatusBar.svelte`)
 
-- 28px (`--k-statusbar-height`), `--k-bezel-raised`, 12px, tabular-nums, segments spaced 12px, no dots.
+- 28px (`--k-statusbar-height`), `--k-bezel`, a 1px `--k-border` top edge, 12px, tabular-nums, segments spaced 12px, no dots.
 - No key hints: a list's keys are in its `?` panel (§6.8), and the global chords live in its `? All keys` dialog, the which-key panel and the palette.
 - Right, exceptions only: prefix armed, "Restart needed", Claude slots (`Claude 3/4 · 1 queued`), the 5h and 7d rate windows. No count of waiting work: the Queue's header and the top bar's "needs you" chip carry it (§1.1).
 
@@ -449,15 +480,15 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 ### 6.8 Lists: the Queue and the Library (Queue, Tickets, Pull requests)
 
 One row grammar for all three, so they read as one instrument:
-`lamp | id (mono 13, --k-info, 76px) | title (14/500, --k-fg-strong, fills) | meta (12, right-aligned, tabular)`.
+`lamp | id (mono 13, --k-fg-muted, 76px) | title (14/500, --k-fg-strong, fills) | meta (12, right-aligned, tabular)`.
 
 - Scope: the top bar (§6.3) holds `All projects ▾` (`shell/ScopeSelect.svelte`), a menu of the open projects setting the one scope the three share (`shell/scope.svelte.ts`, kept in the webview's storage), so switching place keeps it. Home, or a project closed since, reads as All projects. The Queue keeps the scoped project's rows (a Claude session Kelta did not start has none) and its header counts them; the Tickets source menu and the Pull requests repo filter narrow inside the scope. The three render in `shell/GlobalHost.svelte`, outside any project; a project's tickets or pull requests are the same place scoped to it, never a tab (`tickets.open` / `tickets.board` / `reviews.open` with a project set the scope).
 
-- Hierarchy: the title is the brightest text in the row (500, 600 on the selected row), the key wears one hue in every list (`--k-info`, never a lamp colour) so the eye runs down the key column, the state word takes its lamp's colour, and everything else stays muted.
+- Hierarchy: the title is the brightest text in the row (500, 600 on the selected row), the key is neutral mono in every list (`--k-fg-muted`; colour in a list means state, selection or the project mark), the state word takes its lamp's colour, and everything else stays muted.
 
 - Rows `ROW_HEIGHT` (32px, `$lib/ui`), no row borders, no zebra. Pull requests rows have two lines: lamp, id and title on line 1, then the chips and meta left-aligned under the title, in full, wrapping to a third line rather than cut (`VirtualList` `measure`). A Compact switch in their toolbars (saved in the pane's `density`) brings back the one-line 32px row (no `measure`).
-- Selected: `--k-bg-selected` (accent 14% into the well in light, 28% in dark: at least 1.6:1 on the well) plus `box-shadow: inset 2px 0 0 var(--k-accent)`. Hover: `--k-bg-hover`.
-- Tickets rows are a CSS grid on fixed tracks every row shares (`TicketRow.svelte`), so optional data never shifts a column: lamp (16px) | key (mono 13 `--k-info`, as wide as the longest key in view, capped at 12 characters) | title (14, `1fr`, takes all spare width) | signals (90px) | status (112px) | age (44px, right-aligned, tabular) | source (124px, 12 `--k-fg-subtle`, truncated, only with more than one source and a grouping other than Source) | assignee initials (20px circle on `--k-bezel`, 10px letters, Team and Unassigned only). Each cell carries its own left padding inside its track, so a dropped track takes no gap with it.
+- Selected: `--k-bg-selected-row` (accent 14% into the well in light, 22% in dark) plus a 2px `--k-accent` bar on the leading edge (`box-shadow: inset 2px 0 0 var(--k-accent)`) in the Queue (ahead of its project-hue bar), Tickets (list and board card), Pull requests, the sidebar and menus that keep a selection. Hover: `--k-bg-hover`.
+- Tickets rows are a CSS grid on fixed tracks every row shares (`TicketRow.svelte`), so optional data never shifts a column: lamp (16px) | key (mono 13 `--k-fg-muted`, as wide as the longest key in view, capped at 12 characters) | title (14, `1fr`, takes all spare width) | signals (90px) | status (112px) | age (44px, right-aligned, tabular) | source (124px, 12 `--k-fg-subtle`, truncated, only with more than one source and a grouping other than Source) | assignee initials (20px circle on `--k-bezel`, 10px letters, Team and Unassigned only). Each cell carries its own left padding inside its track, so a dropped track takes no gap with it.
 - Chips in the title cell. Before the title: **Blocked** (#348, 1px `--k-danger` border and text, radius 3, 12px) and the **parent** key (#350, `--k-bg-hover` fill, `--k-fg-muted`, 13px, 16ch at most; not shown when the list is grouped by Parent). After the title: the source's chosen tracker **fields** (#351) as `label: value` chips (`--k-bg-hover`, 12px, 4 to 20ch, ellipsised; the value alone when the label is empty), then the local **tags** (#349). A tag is the one pill in the app: radius 999, 1px `--k-border`, a 6px dot in the tag's colour (`--k-fg-subtle` without one), 120px at most, never shrunk. The title ellipsises first, then the field chips; the row's compact actions lay over the end of the title and never reflow it.
 - One baseline: text cells align on their baseline and the line is centred in the row (`--k-row-height`); lamps, signal icons and status dots are centred on the row.
 - Title first: the sprint, the work phase in words, the PR state, who it waits on and the updated time live in the row tooltip and the detail column, not in the row.
@@ -472,7 +503,7 @@ One row grammar for all three, so they read as one instrument:
 - Pull requests: rows under Yours are dimmed (0.6, as Elsewhere in the Queue), and their brief's next step is outlined, not filled: that step lives in the Queue. Someone else's brief says under its buttons what Review locally does, in one sentence.
 - **Queue** (`views/inbox/`): a header (`Queue`, then one summary line `9 your move, 2 Claude working, 2 waiting on others` in tabular figures, `Updated 5m ago` when a source is stale, and `+` New work item), the filter bar, then the list beside the selected row's brief.
   - Zones: **Your move**, **Claude working**, **Waiting on others** (FLOW §3.1). Each zone header is sticky, 13/600 sentence case (`--k-fg-strong`; Waiting on others `--k-fg-muted`), with its tabular count and a one-line hint (`.k-group-hint`). Inside a zone the rows run in section order with no section header; only a folded section (Waiting to deploy) has a header line with a chevron and its count.
-  - Row: a grid of id (76px, mono `--k-info`) | the title over its why line (the reason in `--k-fg-muted`, a warning in `--k-warn`) | the stage track (160px; the column header names its ends, Ticket and Deploy) | the next step as an outlined button (180px; the column header "Next step") | last change (64px, right-aligned). A 3px project-hue bar on the left edge (raw resolved colour). Rows measure to their content (`VirtualList` `measure`). A row whose Claude asks has its option buttons on a line under it. Rows of Claude sessions Kelta did not start (Elsewhere) are dimmed. Next up rows drag to reorder (2px accent line on the row they land on).
+  - Row: a grid of id (76px, mono `--k-fg-muted`) | the title over its why line (the reason in `--k-fg-muted`, a warning in `--k-warn`) | the stage track (160px; the column header names its ends, Ticket and Deploy) | the next step as an outlined button (180px; the column header "Next step") | last change (64px, right-aligned). A 3px project-hue bar on the left edge (raw resolved colour). Rows measure to their content (`VirtualList` `measure`). A row whose Claude asks has its option buttons on a line under it. Rows of Claude sessions Kelta did not start (Elsewhere) are dimmed. Next up rows drag to reorder (2px accent line on the row they land on).
   - Brief (`views/work/shared/Brief.svelte`), a 340px column on the right (300px below 1115px of pane, stacked under the list below 835px, keeping at least half the height): the id and project, the title, the labelled stage track, one sentence of why (the phase and its detail; Claude asks you to choose when it asks), the next step (primary, `↵`) and the two likely after it, the rest behind **n more actions** (`.`), Claude's last message (folded after 6 lines, `e` unfolds it) and the facts. When Claude asks or replied, its question's options are numbered (`1`–`9` answer) and a **Reply to Claude** field sits under the message.
   - Narrow panes (container queries): below 1115px the next step moves under the title; below 699px the column headers drop and the stage track moves under the title.
   - First run (`views/onboarding/YourLoop.svelte`): while the Queue is empty and no item has shipped, **Your loop** replaces the empty state: the stage track and five steps (Add a project, Connect a ticket source, Start work on a ticket, Review what Claude changed, Ship), each checked from real state, the current one with its button.
@@ -516,7 +547,7 @@ One row grammar for all three, so they read as one instrument:
 - TextInput / Select: `--k-well` face, 1px `--k-border`, radius 6; they read as small screens on raised toolbars. Focus = focus ring, border unchanged.
 - Toggle: track `--k-bezel`, thumb `--k-well`; on = accent track. The thumb carries a 1px notch on the on side so state is not colour-only _(from Faceplate)_.
 - Tabs (in-view segmented): text only, active = `--k-fg` 600 + 2px accent underline, same grammar as the tab bar.
-- Kbd: one quiet mark per chord (#385): mono 12 `--k-fg-subtle`, one 18px box with a 1px `--k-border` around the whole chord, radius 3. macOS writes the chord as one word (`⌘⇧K`), Linux joins the keys with `+` (`Ctrl+Shift+K`). Alternative keys (`j k`) are separate marks.
+- Kbd: one quiet mark per chord (#385): mono 12 `--k-fg-subtle`, one 18px box with a 1px `--k-border` around the whole chord, radius 3. macOS writes the chord as one word (`⌘⇧K`), Linux joins the keys with `+` (`Ctrl+Shift+K`). Alternative keys (`j k`) are separate marks. Inside a Button the chord is plain glyphs, not a keycap (#552): `--k-font-mono` 12 `--k-fg-subtle` (on primary and danger, the button's text colour at 75% opacity), no border, background or radius; the label and accessible name do not change.
 - Settings: one layout grammar for every section, generated or custom (`views/settings/layout/`). No section adds layout CSS of its own; only content (a table, a swatch grid) keeps its styles.
   - **Place** (#410): Settings belongs to no project, so it opens over the window like the global views (`shell/GlobalHost.svelte`), never as a tab: the sidebar stays, its Settings row wears the selected style and the other rows drop theirs. `Esc` or `⌘,` closes it onto the tab and pane underneath; going to a view or a row also closes it. Deep links (`settings.open {section, toml, source_id}`) retarget the open Settings. Settings tabs saved before #410 are dropped on load.
   - **Nav**: sections under four 13/600 `--k-fg-subtle` sentence-case group headers (Basics, Work, Integrations, Advanced), the §6.8 group-header grammar. Thin sections merge where they belong (Polling lives in Performance).
@@ -580,7 +611,7 @@ Motion explains, never decorates (#398): it says what is loading, where a thing 
 - **Ink accent rejected** (Faceplate). Removing hue from focus and selection loses the project-at-a-glance signal and makes links ambiguous.
 - **Partial themes over Bezel.** A theme overrides only the tokens it names (chrome surfaces, text, borders, status colours, terminal colours) on top of the Bezel base of its mode; lamps, hover/overlay tints and `*_fg` stay Bezel so the lamp shape and contrast rules hold. A theme's accent is only the `--k-project` fallback for projects without a colour, so the project hue stays the accent.
 - **Neutral terminal cursor.** Project-hued or amber cursors would force a palette re-push on every project switch and clash with nvim themes.
-- **Panes are rounded screens, not bordered boxes.** A 6px bezel gap and a 1px ring set each terminal into the housing; the focus ring replaces the old header tick. The first version had a 1px gap, no ring and square corners.
+- **Panes sit flush (#552).** The 6px housing gap, the rounded rim and the focus ring are gone: one 1px hairline between neighbours, and focus is a 2px accent line on the header. Earlier versions set each terminal into a rounded housing.
 - **Mono only for pasteable strings, no middle dots, no uppercase.** Each mark encodes data; template chrome is gone.
 - **Top-anchored dialogs and palette.** The eye stays near the tab bar where the keyboard user already looks.
 
