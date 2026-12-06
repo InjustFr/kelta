@@ -125,7 +125,10 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
    conventional commit (see Commits). Draft PRs do not run CI; marking one ready does. A PR runs only the jobs for
    what it changes (Rust, UI, packaging), the Rust job on Linux and macOS, so `gate` catches a macOS-only break
    before the merge; docs-only PRs and release PRs (`release/v*`, opened by `scripts/release.mjs`) run none, and
-   `gate` reports either way. `main` is not tested again: every commit on it passed `gate` on its PR. On each push
+   `gate` reports either way. The ruleset also requires the branch to be up to date with `main`
+   (`strict_required_status_checks_policy`), so `gate` ran on the exact tree that merges: `main` is not tested
+   again, and without that setting two PRs that are green alone but conflict semantically would break `main` and
+   nightly unnoticed. On each push
    to `main`, `.github/workflows/cache.yml` builds the Rust job's dependencies on both OSes without running tests
    (only when the cache key changed), so PRs restore a warm cache. There is no CI on pushes to other branches. The
    Linux jobs (ci, cache, nightly, release) and `scripts/linux-check.sh` run in the same image,
