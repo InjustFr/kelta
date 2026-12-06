@@ -1174,7 +1174,7 @@ describe('TicketsPane steps (#551)', () => {
   });
 
   /** Billing follows its own steps, so the scope holds two sets of steps. */
-  async function twoFlows(): Promise<HTMLElement> {
+  async function twoFlows(extra: Record<string, unknown> = {}): Promise<HTMLElement> {
     mockSources().find((s) => s.id === 'billing')!.tracker.pipeline = [
       stepDef('build', 'Build'),
       stepDef('ship', 'Ship'),
@@ -1186,12 +1186,19 @@ describe('TicketsPane steps (#551)', () => {
         projectId: 'shop',
         tabId: 'tab-1',
         paneId: 'pane-1',
-        content: { kind: 'tickets', scope: { kind: 'all' }, view_id: null, mode: 'list', who: 'anyone' },
+        content: {
+          kind: 'tickets',
+          scope: { kind: 'all' },
+          view_id: null,
+          mode: 'list',
+          who: 'anyone',
+          ...extra,
+        },
         visible: true,
         focused: true,
       },
     });
-    await waitFor(() => expect(row(container, 'SHOP-151')).not.toBeNull());
+    if (!extra.who) await waitFor(() => expect(row(container, 'SHOP-151')).not.toBeNull());
     return container;
   }
 
@@ -1213,6 +1220,12 @@ describe('TicketsPane steps (#551)', () => {
     await press('v');
     await fireEvent.click(await screen.findByRole('menuitem', { name: 'Shop board' }));
     expect(savedContent()).toMatchObject({ steps: null, source_id: 'shop' });
+  });
+
+  it('a Steps pick that empties the list shows the list empty state naming the steps, not "No match"', async () => {
+    await twoFlows({ who: 'unassigned', steps: 'build,ship' });
+    expect(await screen.findByText(/Every ticket on Steps: Build → Ship has an owner/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
   });
 
   it('Group by Step is dimmed while the list mixes steps, and enabled after a Steps pick', async () => {

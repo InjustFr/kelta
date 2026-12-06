@@ -168,7 +168,11 @@
   const views = $derived(sources.flatMap((s) => s.tracker.views));
   const sourceLabel = $derived(
     source?.label ??
-      (project ? t("{name}'s ticket sources", { name: project.name }) : t('your ticket sources')),
+      (pickedFlow
+        ? t('Steps: {steps}', { steps: flowLabel(pickedFlow) })
+        : project
+          ? t("{name}'s ticket sources", { name: project.name })
+          : t('your ticket sources')),
   );
   /** The source button and `v` only when the menu offers more than one choice. */
   const menuChoices = $derived(sources.length > 1 || (sources[0]?.tracker.views.length ?? 0) > 1);
@@ -255,7 +259,8 @@
   }
 
   // ---- data ---------------------------------------------------------------------------------
-  const items = $derived(list.data?.items ?? []);
+  // The steps pick narrows here so the empty states below (Mine, Unassigned, No open tickets) apply.
+  const items = $derived((list.data?.items ?? []).filter(inFlow));
   let filter = $state('');
   /** The toolbar's tag chip (#349). shortcut: per mount, not persisted. */
   let tagFilter = $state<string | null>(null);
@@ -263,7 +268,6 @@
     const needle = filter.trim().toLowerCase();
     const tag = tags.live(tagFilter);
     return items.filter((i) => {
-      if (!inFlow(i)) return false;
       const t = i.ticket;
       if (person && !isPerson(t)) return false;
       if (currentSprint && !t.sprint?.active) return false;
