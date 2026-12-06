@@ -123,18 +123,20 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
 2. Every change reaches `main` through a pull request: the `main` ruleset refuses direct pushes, allows squash
    merges only, and requires the `gate` job of `ci` to pass. The squash commit takes the PR title, so write it as a
    conventional commit (see Commits). Draft PRs do not run CI; marking one ready does. A PR runs only the jobs for
-   what it changes (Rust, UI, packaging), on Linux only (macOS is covered by `ci-local.sh` on the Mac), and
-   docs-only PRs run none; `gate` reports either way. Every push to `main` (a merged PR) runs every job on Linux
-   and macOS: macOS coverage on the runners, the Rust cache the PRs read, and the green commit nightly builds. There is no CI on pushes to other branches. The Linux jobs (ci, nightly, release) and
-   `scripts/linux-check.sh` run in the same image, `ghcr.io/injustfr/kelta-ci` (`docker/ubuntu-build.Dockerfile`:
-   system packages, pinned Neovim, Rust, nextest), which `.github/workflows/ci-image.yml` publishes when the
+   what it changes (Rust, UI, packaging), the Rust job on Linux and macOS, so `gate` catches a macOS-only break
+   before the merge; docs-only PRs and release PRs (`release/v*`, opened by `scripts/release.mjs`) run none, and
+   `gate` reports either way. `main` is not tested again: every commit on it passed `gate` on its PR. On each push
+   to `main`, `.github/workflows/cache.yml` builds the Rust job's dependencies on both OSes without running tests
+   (only when the cache key changed), so PRs restore a warm cache. There is no CI on pushes to other branches. The
+   Linux jobs (ci, cache, nightly, release) and `scripts/linux-check.sh` run in the same image,
+   `ghcr.io/injustfr/kelta-ci` (`docker/ubuntu-build.Dockerfile`: system packages, pinned Neovim, Rust, nextest),
+   which `.github/workflows/ci-image.yml` publishes when the
    Dockerfile changes on `main`; macOS CI installs the same pinned Neovim (`scripts/install-nvim.sh`).
 3. Label a PR `perf` to run the benchmarks (bundle budgets and the bench dry run) on it. The real memory/CPU
    runs are manual: Actions, bench, Run workflow.
 4. Nightly builds: the `nightly` workflow runs every night at 03:00 UTC (and on a manual run). It picks the
-   newest `main` commit with a green `ci` push run (or its `sha` input), skips when the `nightly` tag is already
-   on it or past it, builds the
-   Apple silicon dmg + updater bundle and the deb + AppImage for amd64 and arm64 on native runners, and
+   newest `main` commit that changes more than docs (every one passed `gate` on its PR; or its `sha` input),
+   skips when the `nightly` tag is already on it or past it, builds the Apple silicon dmg + updater bundle and the deb + AppImage for amd64 and arm64 on native runners, and
    publishes them with `scripts/publish-nightly.sh`. The same publish by hand, from a Mac:
    `bash scripts/nightly-local.sh` (clean tree, needs `gh` and Docker) builds the
    macOS dmg and signed updater bundle here (and, with `--linux`, the deb + AppImage for arm64 in Docker;
