@@ -607,6 +607,40 @@ async fn quit_stop_ends_a_keltad_that_does_not_answer() {
     p.cleanup();
 }
 
+/// #550: a keltad that ignores SIGTERM (or is stopped) is ended by SIGKILL within the budget: no
+/// session outlives a Stop.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let hung = Arc::new(AtomicBool::new(false));
+    let mut p = Proxied::new(root, hung.clone()).await;
+    p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+    // Replace the fake keltad by a shell that ignores SIGTERM (`ready` marks the trap as set).
+    let _ = p.fake.kill();
+    let _ = p.fake.wait();
+    let dir = root.join("trap");
+    std::fs::create_dir(&dir).unwrap();
+    let exe = dir.join("keltad");
+    std::os::unix::fs::symlink("/bin/sh", &exe).unwrap();
+    let ready = root.join("ready");
+    let script = format!("trap '' TERM; touch '{}'; sleep 30", ready.display());
+    p.fake = std::process::Command::new(&exe)
+        .args(["-c", &script])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::fs::write(daemon::pidfile(&Dirs::under(root).keltad_socket()), p.fake.id().to_string()).unwrap();
+    assert!(eventually(|| ready.exists()).await, "the fake keltad never started");
+    hung.store(true, Ordering::SeqCst);
+    p.core.stop_sessions_on_quit();
+    timed_shutdown(&p.core).await;
+    assert!(eventually(|| p.fake.try_wait().unwrap().is_some()).await, "keltad was not ended");
+    assert_eq!(p.fake.wait().unwrap().signal(), Some(9), "keltad was not ended by SIGKILL");
+    p.cleanup();
+}
+
 /// #550: the same keltad on a keep quit: the app exits anyway and leaves keltad alone.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_keep_leaves_a_keltad_that_does_not_answer() {
