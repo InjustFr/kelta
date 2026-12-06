@@ -108,7 +108,81 @@ test('narrow windows drop the search text; ‹ ›, the search icon, the scope a
   await expect(text).toBeVisible();
   await at(820);
   await expect(text).toBeHidden();
+  // At 840px: + is an icon button named New, the scope select is at most 140px wide (#552).
+  for (const w of [820, 640]) {
+    await at(w);
+    expect((await bar(page).getByRole('button', { name: 'New' }).boundingBox())!.width).toBeLessThanOrEqual(
+      32,
+    );
+    expect(
+      (await bar(page).getByTestId('list-scope').locator('select').boundingBox())!.width,
+    ).toBeLessThanOrEqual(140);
+  }
   await at(640);
-  for (const id of ['context-back', 'context-forward', 'context-search', 'list-scope', 'tab-plus'])
+  for (const id of [
+    'context-sidebar',
+    'context-back',
+    'context-forward',
+    'context-search',
+    'list-scope',
+    'tab-plus',
+  ])
     await expect(bar(page).getByTestId(id)).toBeInViewport({ ratio: 1 });
+});
+
+test('worst cases at 640, 1000, 1280: long project name, CJK title, 99+ (#552)', async ({ page }) => {
+  await boot(page);
+  const long = `Shop ${'x'.repeat(55)}`;
+  await page.evaluate((name) => {
+    const { projects, sessions, tickets } = window.__kelta!.stores;
+    for (const p of projects.list) if (p.id === 'shop') p.name = name;
+    for (const l of Object.values(tickets.lists))
+      for (const it of l.data?.items ?? []) it.ticket.title = '認証のレート制限 🔐🔐 ログイン試行を制限する';
+    for (const d of Object.values(tickets.details))
+      if (d.data) d.data.ticket.title = '認証のレート制限 🔐🔐 ログイン試行を制限する';
+    const base = sessions.all[0]!;
+    for (let i = 0; i < 100; i++)
+      sessions.byId[`s-${i}`] = { ...base, id: `s-${i}`, work_item_id: null, status: 'needs_input' };
+  }, long);
+  await bar(page).getByTestId('list-scope').locator('select').selectOption('shop');
+  for (const [w, h] of [
+    [1280, 800],
+    [1000, 700],
+    [640, 400],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    const asking = bar(page).getByTestId('context-asking');
+    await expect(asking).toBeVisible();
+    if (w <= 840) await expect(asking).toContainText('99+');
+    await expect(asking).toHaveAccessibleName(/need/);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    ).toBe(true);
+    const r = await page.evaluate((full) => {
+      const truncated = (sel: string) => {
+        const e = document.querySelector<HTMLElement>(sel);
+        return e
+          ? { cut: e.scrollWidth > e.clientWidth, title: e.title, full: e.textContent === full }
+          : null;
+      };
+      const clipped = [...document.querySelectorAll<HTMLElement>('.name, .ttl')]
+        .filter(
+          (e) =>
+            e.offsetParent &&
+            e.getBoundingClientRect().width > 2 &&
+            e.getBoundingClientRect().height < e.scrollHeight - 1,
+        )
+        .map((e) => e.textContent);
+      return {
+        header: truncated('[data-testid="work-header"] .project'),
+        scope: document.querySelector<HTMLElement>('[data-testid="list-scope"]')!.title,
+        scopeW: document.querySelector('[data-testid="list-scope"] select')!.getBoundingClientRect().width,
+        clipped,
+      };
+    }, long);
+    if (r.header) expect(r.header).toEqual({ cut: true, title: long, full: true });
+    expect(r.scope).toBe(long);
+    expect(r.scopeW).toBeLessThanOrEqual(w <= 840 ? 140 : 240);
+    expect(r.clipped).toEqual([]);
+  }
 });

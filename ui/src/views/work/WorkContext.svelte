@@ -110,8 +110,10 @@
     <div class="text">
       <div class="names">
         <span class="key" data-testid="work-header-key">{workKey(item)}</span>
-        {#if project}<span class="project" style:--project-color={resolveProjectColor(project.color)}
-            >{project.name}</span
+        {#if project}<span
+            class="project"
+            style:--project-color={resolveProjectColor(project.color)}
+            title={project.name}>{project.name}</span
           >{/if}
         <span class="ttl">{workTitle(item)}</span>
       </div>
@@ -216,7 +218,11 @@
   }
 
   .project {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-left: var(--k-space-2);
     box-shadow: inset 3px 0 0 var(--project-color, var(--k-border-strong));
     color: var(--k-fg-muted);

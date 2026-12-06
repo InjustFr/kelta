@@ -204,7 +204,8 @@
           ><Icon name={VIEW_ICONS[view]} size={14} /> {VIEW_NAMES[view]}</span
         >
       {:else if project}
-        <span class="project" style:--project-color={projectColor} data-tauri-drag-region>{project.name}</span
+        <span class="project" style:--project-color={projectColor} title={project.name} data-tauri-drag-region
+          >{project.name}</span
         >
         {#if row}
           <span class="sep" aria-hidden="true">›</span>
@@ -265,13 +266,16 @@
     <Button
       size="sm"
       variant="ghost"
-      class="chip {focus.on ? 'quiet' : ''}"
+      class="chip asking {focus.on ? 'quiet' : ''}"
       chord={chordFor('attention.next')}
       title={t('Claude needs you')}
       aria-haspopup={asking.length > 1 ? 'menu' : undefined}
       data-testid="context-asking"
       onclick={onAsking}
-      ><Lamp level="needs_input" label={tn('{n} needs you', '{n} need you', asking.length)} /></Button
+      ><Lamp level="needs_input" label={tn('{n} needs you', '{n} need you', asking.length)} /><span
+        class="ask-n"
+        aria-hidden="true">{asking.length > 99 ? '99+' : asking.length}</span
+      ></Button
     >
   {/if}
 
@@ -281,6 +285,7 @@
       size="sm"
       icon="plus"
       class="plus"
+      title={t('New')}
       aria-haspopup="menu"
       data-testid="tab-plus"
       onclick={(e) => {
@@ -369,7 +374,10 @@
   }
 
   .project {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-left: var(--k-space-3);
     box-shadow: inset 3px 0 0 var(--project-color);
     color: var(--k-fg-muted);
@@ -458,7 +466,12 @@
     gap: var(--k-space-1);
   }
 
-  /* Narrow bars (#248): the cwd and model go first, then the search text (its icon stays). */
+  .contextbar :global(.ask-n) {
+    display: none;
+  }
+
+  /* Narrow bars (#248, #552), in this order: at 1280px the cwd and model go; at 840px the search text and
+     chord, the + New label, the needs-you words (the count stays) and the scope select's width. */
   @container contextbar (max-width: 1280px) {
     .meta {
       display: none;
@@ -473,6 +486,20 @@
 
     .search {
       flex: none;
+    }
+
+    .contextbar :global(.plus .label),
+    .contextbar :global(.asking .lamp-label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .contextbar :global(.asking .ask-n) {
+      display: inline;
     }
   }
 
