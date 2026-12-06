@@ -9,8 +9,7 @@ use crate::ctl::CtlCommand;
 use crate::ext::Urgency;
 use crate::ids::{AccountId, ProjectId, ScreenInstanceId, SessionId, WorkItemId};
 use crate::model::{
-    Attention, ClaudeRun, Layout, OpenPaneRequest, OutsideSession, ProjectInfo, Scope, SessionInfo,
-    TicketStep, WorkItem,
+    Attention, ClaudeRun, Layout, OpenPaneRequest, OutsideSession, ProjectInfo, Scope, SessionInfo, WorkItem,
 };
 use crate::settings::Layer;
 
@@ -105,9 +104,6 @@ pub enum UiEvent {
     ReviewsChanged { scope: Scope, new_keys: Vec<ReviewRef> },
     #[serde(rename = "work.updated")]
     WorkUpdated { work: Box<WorkItem> },
-    /// A ticket entered a pipeline step (#461); core relays bus `ticket.step` (#462).
-    #[serde(rename = "ticket.step")]
-    TicketStep { step: Box<TicketStep> },
     #[serde(rename = "settings.changed")]
     SettingsChanged { layers: Vec<Layer>, paths: Vec<String>, requires_restart: Vec<String> },
     #[serde(rename = "account.status")]
@@ -157,7 +153,6 @@ impl UiEvent {
             Self::TicketsChanged { .. } => "tickets.changed",
             Self::ReviewsChanged { .. } => "reviews.changed",
             Self::WorkUpdated { .. } => "work.updated",
-            Self::TicketStep { .. } => "ticket.step",
             Self::SettingsChanged { .. } => "settings.changed",
             Self::AccountStatusChanged { .. } => "account.status",
             Self::Toast { .. } => "toast",
@@ -248,8 +243,6 @@ pub mod bus {
     pub const TICKET_TRANSITIONED: &str = "ticket.transitioned";
     pub const TICKET_COMMENTED: &str = "ticket.commented";
     pub const TICKET_ASSIGNED: &str = "ticket.assigned";
-    /// A ticket entered a pipeline step (`TicketStep`, #461).
-    pub const TICKET_STEP: &str = "ticket.step";
     pub const WORKTREE_CREATED: &str = "worktree.created";
     pub const WORKTREE_REMOVED: &str = "worktree.removed";
     pub const WORK_BEFORE_FINISH: &str = "work.before_finish";
@@ -298,7 +291,6 @@ pub mod bus {
         TICKET_TRANSITIONED,
         TICKET_COMMENTED,
         TICKET_ASSIGNED,
-        TICKET_STEP,
         WORKTREE_CREATED,
         WORKTREE_REMOVED,
         WORK_BEFORE_FINISH,

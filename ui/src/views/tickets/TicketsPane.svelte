@@ -15,18 +15,7 @@
     Who,
   } from '$lib/gen';
   import { openExternal, trackerAssign } from '$lib/ipc/commands';
-  import {
-    GLOBAL,
-    projects,
-    sessions,
-    settings,
-    tags,
-    ticketSteps,
-    tickets,
-    toasts,
-    ui,
-    work,
-  } from '$lib/stores';
+  import { GLOBAL, projects, sessions, settings, tags, tickets, toasts, ui, work } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import {
@@ -52,13 +41,13 @@
   import Loading from '../work/shared/Loading.svelte';
   import StateBanner from '../work/shared/StateBanner.svelte';
   import { selectTicket } from '../work/selection.svelte';
-  import { startWorkOnTicket, ticketWork } from '../work/startWork';
+  import { startWorkOnTicket } from '../work/startWork';
   import { batch, batchKey } from '../work/batch.svelte';
   import { runPrimary } from '../work/actions';
   import { onActions, onRefresh } from '../work/ui.svelte';
   import AskBar from '../work/AskBar.svelte';
-  import { askerOf, phaseNow, stepOf } from '../work/live';
-  import { STAGES, trackEnd } from '../work/stage';
+  import { askerOf, phaseNow } from '../work/live';
+  import { STAGES } from '../work/stage';
   import { outsidePhase, questionOf } from '../work/phase';
   import CommentDialog from './CommentDialog.svelte';
   import MoveDialogs from './MoveDialogs.svelte';
@@ -68,20 +57,14 @@
   import {
     FLOW_HINTS,
     GROUP_BYS,
-    NOT_STARTED,
     OTHER,
     TO_START_HINTS,
-    flowLabel,
     flowOf,
     groupTickets,
     sortTickets,
-    stepFlows,
-    stepPlace,
     type GroupBy,
-    type StepFlow,
     type TicketGroup,
   } from './group';
-  import { moveStep, pickStep } from './step';
   import { MoveController } from './move.svelte';
   import { ensureReviews, openPr, openPrs, prMenuItems } from './prs';
   import RowButton from './RowButton.svelte';
@@ -144,35 +127,10 @@
   const viewId = $derived(list.data?.view_id ?? null);
   /** The one source in effect (board mode and its columns need one). */
   const single = $derived(source ?? (sources.length === 1 ? sources[0]! : null));
-  /** The sets of steps the sources follow (#551): same step ids in the same order = one set. */
-  const flows = $derived.by<StepFlow[]>(() => {
-    const w = settings.value()?.work;
-    return w ? stepFlows(sources, w) : [];
-  });
-  let stepsOverride = $state<string | null | undefined>(undefined);
-  const stepsPick = $derived(stepsOverride !== undefined ? stepsOverride : (content.steps ?? null));
-  /** The picked set of steps; a signature no source has any more is dropped. */
-  const pickedFlow = $derived(flows.find((f) => f.sig === stepsPick) ?? null);
-  /** The one set of steps the list follows, else null (Group by Step needs one). */
-  const flow = $derived(
-    pickedFlow ??
-      (source
-        ? flows.find((f) => f.sources.some((s) => s.id === source.id))
-        : flows.length === 1
-          ? flows[0]
-          : null) ??
-      null,
-  );
-  const inFlow = (i: TicketItem): boolean =>
-    !pickedFlow || i.source_ids.some((id) => pickedFlow.sources.some((s) => s.id === id));
   const views = $derived(sources.flatMap((s) => s.tracker.views));
   const sourceLabel = $derived(
     source?.label ??
-      (pickedFlow
-        ? t('Steps: {steps}', { steps: flowLabel(pickedFlow) })
-        : project
-          ? t("{name}'s ticket sources", { name: project.name })
-          : t('your ticket sources')),
+      (project ? t("{name}'s ticket sources", { name: project.name }) : t('your ticket sources')),
   );
   /** The source button and `v` only when the menu offers more than one choice. */
   const menuChoices = $derived(sources.length > 1 || (sources[0]?.tracker.views.length ?? 0) > 1);
@@ -194,8 +152,7 @@
     void savedMode;
     untrack(() => (modeOverride = undefined));
   });
-  const stepBoard = $derived.by(() => groupBy === 'step' && flow !== null);
-  const mode = $derived<TicketsMode>(wantedMode === 'board' && (single || stepBoard) ? 'board' : 'list');
+  const mode = $derived<TicketsMode>(wantedMode === 'board' && single ? 'board' : 'list');
   let groupOverride = $state<GroupBy | undefined>(undefined);
   let sortOverride = $state<TicketSort | undefined>(undefined);
   const sort = $derived<TicketSort>(sortOverride ?? content.sort ?? 'priority');
@@ -212,15 +169,7 @@
   function setSource(id: string | null, view: string | null = null): void {
     sourceOverride = id;
     viewOverride = view;
-    stepsOverride = null;
-    persist({ source_id: id, view_id: view, steps: null });
-  }
-
-  function setSteps(sig: string): void {
-    stepsOverride = sig;
-    sourceOverride = null;
-    viewOverride = null;
-    persist({ steps: sig, source_id: null, view_id: null });
+    persist({ source_id: id, view_id: view });
   }
 
   function setWho(w: Who): void {
@@ -259,8 +208,7 @@
   }
 
   // ---- data ---------------------------------------------------------------------------------
-  // The steps pick narrows here so the empty states below (Mine, Unassigned, No open tickets) apply.
-  const items = $derived((list.data?.items ?? []).filter(inFlow));
+  const items = $derived(list.data?.items ?? []);
   let filter = $state('');
   /** The toolbar's tag chip (#349). shortcut: per mount, not persisted. */
   let tagFilter = $state<string | null>(null);
@@ -338,7 +286,7 @@
   });
 
   const countOf = (w: Who): number | undefined =>
-    (w === whoTab ? list : tickets.list(scope, viewPick, w, sourcePick)).data?.items.filter(inFlow).length;
+    (w === whoTab ? list : tickets.list(scope, viewPick, w, sourcePick)).data?.items.length;
 
   const columnsSource = $derived(single?.id ?? null);
   $effect(() => {
@@ -354,23 +302,8 @@
     cards: TicketItem[];
     /** Status board: the column a drop moves to. */
     column?: Column;
-    /** Step board: the step a drop moves to (Not started and Other have none). */
-    step?: string;
-    quiet?: boolean;
   }
-  const placeOf = (i: TicketItem): string =>
-    stepPlace(ticketSteps.get(i.ticket.ref)?.step_id ?? null, i.ticket.status.category, flow?.steps ?? []);
   const lanes = $derived.by<Lane[]>(() => {
-    if (stepBoard) {
-      const out: Lane[] = [
-        { id: NOT_STARTED, name: t('Not started'), quiet: true, cards: [] },
-        ...flow!.steps.map((d) => ({ id: d.id, name: t(d.label), step: d.id, cards: [] as TicketItem[] })),
-      ];
-      const other: TicketItem[] = [];
-      for (const item of shown) (out.find((l) => l.id === placeOf(item))?.cards ?? other).push(item);
-      if (other.length > 0) out.push({ id: OTHER, name: t('Other'), cards: other });
-      return out;
-    }
     const out: Lane[] = columns.map((column) => ({
       id: column.id,
       name: column.name,
@@ -401,7 +334,7 @@
   const groupBy = $derived.by<GroupBy>(() => {
     // Mine opens on what to start next (#418); the other tabs by tracker status (#400), as the team sees it.
     const g = groupOverride ?? content.group ?? (whoTab === 'mine' ? 'to_start' : 'status');
-    return GROUP_BYS.includes(g) && (g !== 'step' || flow) ? g : 'status';
+    return GROUP_BYS.includes(g) ? g : 'status';
   });
   // Up next is my Next up order: the Queue loads it, a Tickets pane opened first loads it too.
   $effect(() => {
@@ -425,8 +358,6 @@
       },
       columns,
       (item) => ({ work: liveWork(item), rank: rankOf(item) }),
-      flow?.steps ?? [],
-      placeOf,
     ),
   );
   const ticketRows = (item: TicketItem): Row[] => {
@@ -461,12 +392,6 @@
     toggled = { ...toggled, [`${groupBy}:${row.group.id}`]: !row.open };
   }
 
-  /** The track end in the header (#481): rows on a stored step end at their pipeline's last step. */
-  const end = $derived(
-    trackEnd(
-      shown.map((i) => stepOf(i.ticket.ref, i.source_ids[0] ?? null, i.project_ids[0] ?? null)?.steps),
-    ),
-  );
   /** The key column fits the longest key in view, capped so a long key cannot take the title's room. */
   const keyChars = $derived(Math.min(12, Math.max(4, ...shown.map((i) => i.ticket.ref.key.length))));
   const showSource = $derived(groupBy !== 'source' && !source && sources.length > 1);
@@ -744,25 +669,10 @@
   }
 
   const sourceItems = $derived<MenuItem[]>([
-    ...(flows.length > 1
-      ? flows.map((f, i) => {
-          const label = flowLabel(f);
-          const detail = f.sources.map((s) => s.label).join(', ');
-          return {
-            id: `w:${f.sig}`,
-            label,
-            detail,
-            title: `${label}\n${detail}`,
-            group: i === 0 ? t('Steps') : undefined,
-            icon: pickedFlow?.sig === f.sig ? 'check' : undefined,
-          };
-        })
-      : []),
     {
       id: '',
       label: t('All sources'),
-      icon: source === null && !pickedFlow ? 'check' : undefined,
-      separator: flows.length > 1,
+      icon: source === null ? 'check' : undefined,
     },
     ...sources.flatMap((s) => {
       const vs = s.tracker.views;
@@ -783,7 +693,6 @@
   ]);
 
   function pickSource(id: string): void {
-    if (id.startsWith('w:')) return setSteps(id.slice(2));
     if (id === '+') return addSource();
     if (id === '') return setSource(null);
     const [kind, sid = '', ...rest] = id.split(':');
@@ -884,21 +793,8 @@
     return true;
   }
 
-  /** Board on steps: the ticket's work item is needed (`ticket_step_set`), as in Move to step…. */
-  function toStep(item: TicketItem, stepId: string): void {
-    if (!ticketWork(item.ticket.ref)[0])
-      return void toasts.info(t('No work on this ticket yet. Start work first.'));
-    void moveStep(item.ticket.ref, stepId);
-  }
-
   function shiftLane(delta: number): void {
     if (!cur || mode !== 'board') return;
-    if (stepBoard) {
-      const at = lanes.findIndex((l) => l.cards.includes(cur!));
-      const target = lanes[at + delta];
-      if (lanes[at]?.id !== OTHER && target?.step) toStep(cur, target.step);
-      return;
-    }
     const at = columns.findIndex((c) => c.id === columnFor(columns, cur.ticket.status)?.id);
     if (at < 0) return;
     const target = columns[at + delta];
@@ -1019,13 +915,7 @@
         if (item) void focusDetail(item);
         break;
       case 'G':
-        {
-          const gs = GROUP_BYS.filter((g) => g !== 'step' || flow);
-          setGroup(gs[(gs.indexOf(groupBy) + 1) % gs.length] ?? 'flow');
-        }
-        break;
-      case 'E':
-        if (item) pickStep(item.ticket.ref);
+        setGroup(GROUP_BYS[(GROUP_BYS.indexOf(groupBy) + 1) % GROUP_BYS.length] ?? 'flow');
         break;
       case 'm':
         if (picked.length > 0) openPicker(pickedItems);
@@ -1094,10 +984,6 @@
     overLane = null;
     const item = items.find((i) => keyOf(i) === key);
     if (!item) return;
-    if (lane.step) {
-      if (!lane.cards.includes(item)) toStep(item, lane.step);
-      return;
-    }
     const column = lane.column;
     if (!column) return;
     if (columnFor(columns, item.ticket.status)?.id === column.id) return;
@@ -1147,13 +1033,9 @@
     {currentSprint}
     onsprint={() => (currentSprint = !currentSprint)}
     sourceText={menuChoices
-      ? pickedFlow
-        ? t('Steps: {steps}', { steps: flowLabel(pickedFlow) })
-        : source
-          ? [source.label, source.tracker.views.find((v) => v.id === viewId)?.label]
-              .filter(Boolean)
-              .join(' · ')
-          : t('All sources')
+      ? source
+        ? [source.label, source.tracker.views.find((v) => v.id === viewId)?.label].filter(Boolean).join(' · ')
+        : t('All sources')
       : null}
     bind:sourceBtn
     sourceOpen={sourceMenu !== null}
@@ -1165,8 +1047,7 @@
     onsort={setSort}
     split={mode === 'list' && wide ? split : null}
     onsplit={() => (split = !split)}
-    canBoard={single !== null || stepBoard}
-    stepOk={flow !== null}
+    canBoard={single !== null}
     {mode}
     onmode={setMode}
     onrefresh={refresh}
@@ -1241,7 +1122,7 @@
         <div class="list" style:--key-chars={keyChars}>
           <div class="cols" aria-hidden="true">
             <span></span>
-            <span class="ends"><span>{t(STAGES[0])}</span><span>{end}</span></span>
+            <span class="ends"><span>{t(STAGES[0])}</span><span>{t(STAGES[STAGES.length - 1]!)}</span></span>
             <span class="right">{t('In status')}</span>
           </div>
           <VirtualList
@@ -1344,7 +1225,7 @@
             data-column={lane.id}
             role="group"
             ondragover={(e) => {
-              if (lane.column || lane.step) {
+              if (lane.column) {
                 e.preventDefault();
                 overLane = lane.id;
               }
@@ -1352,7 +1233,7 @@
             ondragleave={() => (overLane = null)}
             ondrop={(e) => drop(e, lane)}
           >
-            <h3 class:quiet={lane.quiet}>{lane.name} <span class="count k-num">{lane.cards.length}</span></h3>
+            <h3>{lane.name} <span class="count k-num">{lane.cards.length}</span></h3>
             <div class="cards">
               {#each lane.cards as item (keyOf(item))}
                 <button
@@ -1405,9 +1286,9 @@
             </div>
           </section>
         {/each}
-        {#if !stepBoard && columnsState?.loading && columns.length === 0}
+        {#if columnsState?.loading && columns.length === 0}
           <Loading label={t('Loading columns')} />
-        {:else if !stepBoard && columnsState?.error && columns.length === 0}
+        {:else if columnsState?.error && columns.length === 0}
           <ErrorState error={columnsState.error} title={t('Could not load columns')} onretry={refresh} />
         {/if}
         {#if list.data?.next}
@@ -1646,10 +1527,6 @@
     font-size: var(--k-font-size-sm);
     font-weight: var(--k-weight-strong);
     color: var(--k-fg-muted);
-  }
-
-  .lane h3.quiet {
-    color: var(--k-fg-chrome);
   }
 
   .cards {

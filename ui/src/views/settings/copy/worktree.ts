@@ -10,7 +10,7 @@ const LIMITS = msg('Limits');
 /** Group headings in the order work happens; Worktree.svelte links to each. */
 export const STAGES = [STARTING, FOLDER, PR, MERGE, LIMITS] as const;
 
-const FALLBACK = msg('Fallback the default steps are built from, for a source without steps of its own.');
+const BOARD_WINS = msg("A source's status map, when set, overrides this move.");
 
 export default {
   // roots and intermediate groups: not shown as rows, required by the COPY_DONE test
@@ -156,15 +156,11 @@ export default {
   },
 
   // Advanced (sections.ts ADVANCED)
-  'work.on_start.transition_to': { label: msg('Ticket move when work starts'), help: FALLBACK },
-  'work.on_start.comment': { label: msg('Comment when work starts'), help: FALLBACK },
-  'work.on_pr.transition_to': { label: msg('Ticket move when a pull request opens'), help: FALLBACK },
-  'work.on_pr.comment': { label: msg('Comment when a pull request opens'), help: FALLBACK },
-  'work.on_merge.transition_to': { label: msg('Ticket move after merge'), help: FALLBACK },
-  'work.pipeline': {
-    label: msg('Default steps'),
-    help: msg('Steps for a source that sets none. Empty builds them from the moves and comments above.'),
-  },
+  'work.on_start.transition_to': { label: msg('Ticket move when work starts'), help: BOARD_WINS },
+  'work.on_start.comment': { label: msg('Comment when work starts') },
+  'work.on_pr.transition_to': { label: msg('Ticket move when a pull request opens'), help: BOARD_WINS },
+  'work.on_pr.comment': { label: msg('Comment when a pull request opens') },
+  'work.on_merge.transition_to': { label: msg('Ticket move after merge'), help: BOARD_WINS },
   'work.scratch_branch_template': {
     label: msg('Scratch branch name'),
     help: msg('Branch of a work item started without a ticket; {slug} is its first line as a slug.'),

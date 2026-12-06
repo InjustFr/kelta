@@ -5,7 +5,7 @@ use std::path::Path;
 use kelta_core::store::{Store, migrations, q};
 use kelta_proto::api::{GrantStore, TrustStore, WorkStore};
 use kelta_proto::ids::{PluginId, SessionId, WorkItemId};
-use kelta_proto::model::{NextUpItem, NoteState, ReviewNote, StepStatus, TicketStep, WorkState};
+use kelta_proto::model::{NextUpItem, NoteState, ReviewNote, StepStatus, WorkState};
 use kelta_proto::store::{SCHEMA_VERSION, TriggerLogRow, tables};
 use kelta_proto::tracker::TicketRef;
 
@@ -74,41 +74,6 @@ async fn next_up_keeps_its_order_snoozes_and_seen_marks_across_a_restart() {
     assert_eq!(got.seen, ["jira:A-2"]);
     s.call(move |c| q::next_up_remove(c, &t("A-1"))).await.unwrap();
     assert_eq!(s.call(|c| q::next_up(c)).await.unwrap().items.len(), 2);
-}
-
-#[tokio::test]
-async fn ticket_steps_round_trip_across_a_restart() {
-    let tmp = tempfile::tempdir().unwrap();
-    let db = tmp.path().join("kelta.db");
-    let t = |account: &str| TicketRef { account: account.into(), key: "A-1".into(), id: "1".into() };
-    let row = |step: &str, by: &str| TicketStep {
-        ticket: t("jira"),
-        source_id: Some("main".into()),
-        step_id: step.into(),
-        entered_at: "2026-10-15T10:00:00Z".into(),
-        by: by.into(),
-    };
-    {
-        let s = Store::open(&db).unwrap();
-        assert_eq!(s.ticket_step(&t("jira")).await.unwrap(), None);
-        s.put_ticket_step(&row("pr", "\"pr_opened\"")).await.unwrap();
-        s.put_ticket_step(&row("review", "\"pr_ready\"")).await.unwrap();
-    }
-    let s = Store::open(&db).unwrap();
-    assert_eq!(s.ticket_step(&t("jira")).await.unwrap(), Some(row("review", "\"pr_ready\"")));
-    assert_eq!(s.ticket_step(&t("linear")).await.unwrap(), None, "per account");
-    let all = s.ticket_steps().await.unwrap();
-    assert_eq!(all.len(), 1);
-    assert_eq!(
-        (
-            all[0].ticket.account.as_str(),
-            all[0].ticket.key.as_str(),
-            all[0].ticket.id.as_str(),
-            all[0].step_id.as_str()
-        ),
-        ("jira", "A-1", "", "review")
-    );
-    assert_eq!(all[0].source_id.as_deref(), Some("main"));
 }
 
 #[tokio::test]
@@ -256,6 +221,31 @@ async fn claim_item_is_atomic_and_round_trips_the_run() {
     let again = s.claim_item(&claim("s9")).await.unwrap().unwrap();
     assert_eq!(again.id, got.id);
     assert_eq!(again.run.unwrap().session_id, Some(SessionId::new("s9")));
+}
+
+#[tokio::test]
+async fn v20_drops_ticket_steps_holding_rows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("kelta.db");
+    {
+        let s = Store::open(&db).unwrap();
+        // back to a v19 database holding a ticket step
+        s.call(|c| {
+            c.execute_batch(&format!(
+                "DELETE FROM schema_version WHERE v >= 20; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
+                migrations::MIGRATIONS[18]
+            ))
+            .map_err(kelta_core::store::db_err)
+        })
+        .await
+        .unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    let v = s.call(|c| migrations::current_version(c).map_err(kelta_core::store::db_err)).await.unwrap();
+    assert_eq!(v, SCHEMA_VERSION);
+    let t = s.call(|c| q::tables(c)).await.unwrap();
+    assert!(!t.contains(&"ticket_steps".to_owned()), "{t:?}");
+    assert!(t.contains(&"work_steps".to_owned()), "the saga journal stays: {t:?}");
 }
 
 #[tokio::test]

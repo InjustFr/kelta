@@ -2,6 +2,6 @@
 import type { TransitionTarget } from "./TransitionTarget";
 
 /**
- * Deprecated: use `pipeline`; still read as its fallback. `start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets.
+ * `start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.
  */
 export type StatusMap = { start: TransitionTarget | null, review: TransitionTarget | null, done: TransitionTarget | null, };

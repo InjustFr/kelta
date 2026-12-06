@@ -624,13 +624,13 @@ async fn run_workflow_starts_a_ticket_or_global_run_and_logs_it() {
         st.triggers = vec![
             trigger(
                 "global",
-                bus::TICKET_STEP,
+                bus::TICKET_TRANSITIONED,
                 &step,
                 vec![ActionDef::RunWorkflow { workflow: "next-ticket".into(), ticket: None }],
             ),
             trigger(
                 "on-ticket",
-                bus::TICKET_STEP,
+                bus::TICKET_TRANSITIONED,
                 &step,
                 vec![ActionDef::RunWorkflow {
                     workflow: "review".into(),
@@ -642,7 +642,7 @@ async fn run_workflow_starts_a_ticket_or_global_run_and_logs_it() {
     let payload = json!({
         "ticket": samples::ticket_ref(), "step_id": "pr", "source_id": null, "entered_at": "", "by": "manual",
     });
-    env.host.on_event(&ev(bus::TICKET_STEP, payload.clone())).await;
+    env.host.on_event(&ev(bus::TICKET_TRANSITIONED, payload.clone())).await;
     env.host.settle().await;
     let calls: Vec<_> = env.core.calls().into_iter().filter(|c| c.method == "workflow_start").collect();
     assert_eq!(calls.len(), 2);
@@ -657,7 +657,7 @@ async fn run_workflow_starts_a_ticket_or_global_run_and_logs_it() {
 
     // A run already live on the ticket is surfaced, not started again.
     env.core.respond("workflow_start", json!({ "session": samples::session_info(), "running": true }));
-    env.host.on_event(&ev(bus::TICKET_STEP, payload)).await;
+    env.host.on_event(&ev(bus::TICKET_TRANSITIONED, payload)).await;
     env.host.settle().await;
     let log = env.host.trigger_log(10).await.unwrap();
     assert!(log[0].detail.as_deref().unwrap().contains("already running"), "{:?}", log[0]);
@@ -666,13 +666,13 @@ async fn run_workflow_starts_a_ticket_or_global_run_and_logs_it() {
     let m = common::manifest(
         "wfrun",
         &["events:ticket.*"],
-        "\n[[contributes.triggers]]\nid = \"w\"\non = \"ticket.step\"\ndo = [{ action = \"run_workflow\", workflow = \"next-ticket\" }]\n",
+        "\n[[contributes.triggers]]\nid = \"w\"\non = \"ticket.transitioned\"\ndo = [{ action = \"run_workflow\", workflow = \"next-ticket\" }]\n",
     );
     env.write_plugin("wfrun", &m, &[]);
     env.host.grant(&PluginId::new("wfrun"), vec!["events:ticket.*".into()]).await.unwrap();
     let before = env.core.calls().len();
     env.host
-        .on_event(&ev(bus::TICKET_STEP, json!({ "ticket": samples::ticket_ref(), "step_id": "pr" })))
+        .on_event(&ev(bus::TICKET_TRANSITIONED, json!({ "ticket": samples::ticket_ref(), "step_id": "pr" })))
         .await;
     env.host.settle().await;
     let r = env.host.trigger_log(10).await.unwrap().into_iter().find(|r| r.trigger_id == "wfrun/w").unwrap();

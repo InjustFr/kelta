@@ -515,6 +515,11 @@ pub enum RowDensity {
     Compact,
 }
 
+/// A saved grouping this build no longer has (`step`, #565) reads as the default.
+fn known_group<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<TicketGroupBy>, D::Error> {
+    Ok(Option::<serde_json::Value>::deserialize(d)?.and_then(|v| serde_json::from_value(v).ok()))
+}
+
 /// Pane content; serde tag `kind`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -547,7 +552,7 @@ pub enum PaneContent {
         #[serde(default)]
         who: Option<Who>,
         /// `None` = flow.
-        #[serde(default)]
+        #[serde(default, deserialize_with = "known_group")]
         #[ts(optional = nullable)]
         group: Option<TicketGroupBy>,
         /// `None` = priority.
@@ -558,11 +563,6 @@ pub enum PaneContent {
         #[serde(default)]
         #[ts(optional = nullable)]
         person: Option<String>,
-        /// Step-id signature (`implementing,pr,review,merge,done`) the list narrows to: the sources
-        /// following those steps (#551). `None` = no steps pick; one no source matches is ignored.
-        #[serde(default)]
-        #[ts(optional = nullable)]
-        steps: Option<String>,
     },
     TicketDetail {
         ticket: TicketRef,
@@ -1255,19 +1255,6 @@ pub struct SideEffects {
     pub run_setup: bool,
 }
 
-/// Where a ticket stands in its pipeline (#461): SQLite `ticket_steps`, bus `ticket.step`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct TicketStep {
-    pub ticket: TicketRef,
-    /// `[[sources]]` id the steps came from (`WorkItem.ticket_source`).
-    pub source_id: Option<String>,
-    pub step_id: String,
-    /// RFC 3339.
-    pub entered_at: String,
-    /// The trigger that entered the step, as JSON (`"pr_ready"`, `{"status":{"name":"PO Review"}}`), or `manual` (#463).
-    pub by: String,
-}
-
 /// The live example under a template setting (#479, `template_preview`): the template rendered for
 /// the sample ticket KEL-214 the way Start work renders it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1451,16 +1438,16 @@ mod tests {
     }
 
     #[test]
-    fn a_tickets_pane_saved_without_steps_loads() {
+    fn a_tickets_pane_saved_with_step_grouping_loads_with_the_default() {
         let c: PaneContent = serde_json::from_value(
             serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board"}),
         )
         .unwrap();
-        assert!(matches!(c, PaneContent::Tickets { steps: None, group: None, .. }));
+        assert!(matches!(c, PaneContent::Tickets { group: None, .. }));
         let c: PaneContent = serde_json::from_value(serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board","group":"step","steps":"a,b"})).unwrap();
-        assert!(
-            matches!(c, PaneContent::Tickets { group: Some(TicketGroupBy::Step), steps: Some(ref s), .. } if s == "a,b")
-        );
+        assert!(matches!(c, PaneContent::Tickets { group: None, .. }));
+        let c: PaneContent = serde_json::from_value(serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board","group":"sprint"})).unwrap();
+        assert!(matches!(c, PaneContent::Tickets { group: Some(TicketGroupBy::Sprint), .. }));
     }
 
     #[test]

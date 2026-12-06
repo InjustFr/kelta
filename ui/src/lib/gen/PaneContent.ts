@@ -35,12 +35,7 @@ sort?: TicketSort | null,
 /**
  * Assignee user id narrowing the list client-side; `None` = everyone of the who.
  */
-person?: string | null, 
-/**
- * Step-id signature (`implementing,pr,review,merge,done`) the list narrows to: the sources
- * following those steps (#551). `None` = no steps pick; one no source matches is ignored.
- */
-steps?: string | null, } | { "kind": "ticket_detail", ticket: TicketRef, } | { "kind": "reviews", scope: Scope, 
+person?: string | null, } | { "kind": "ticket_detail", ticket: TicketRef, } | { "kind": "reviews", scope: Scope, 
 /**
  * The tab shown before #401 put every section on one list; kept so saved layouts load.
  */

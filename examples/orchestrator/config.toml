@@ -38,9 +38,9 @@ on = "run.state_changed"
 match = { "payload.state" = "done" }
 do = [{ action = "notify", title = "{ticket.key} handed over", body = "{payload.phase}" }]
 
-# A ticket entered the `review` step of the default pipeline.
+# A ticket moved to In Review.
 [[triggers]]
 id = "ticket-in-review"
-on = "ticket.step"
-match = { "payload.step_id" = "review" }
+on = "ticket.transitioned"
+match = { "payload.to.name" = "In Review" }
 do = [{ action = "notify", title = "{ticket.key} is in review" }]

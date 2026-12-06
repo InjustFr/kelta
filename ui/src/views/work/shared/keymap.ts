@@ -83,7 +83,6 @@ export const ticketsKeys = (enter: string): ListKey[] => [
   ['enter', enter, 'next'],
   ['s shift+s', msg('Start work, start now'), 'work'],
   ['m', msg('Move to'), 'move'],
-  ['shift+e', msg('Move to step')],
   ['/', msg('Filter'), 'filter'],
   ['g', msg('Open detail')],
   ['w', msg('Run workflow')],

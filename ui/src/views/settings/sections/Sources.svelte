@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings → Sources: the global `[[sources]]`, one card per board: label, board (account and
-  // views), columns, steps, the projects it feeds and the routes of its tickets to a repo.
+  // views), columns, the projects it feeds and the routes of its tickets to a repo.
   import { t } from '$lib/i18n/index.svelte';
   import { tick } from 'svelte';
 
@@ -21,7 +21,6 @@
   import { descriptionOf, entrySchema, nodeAt, type SchemaNode } from '../lib/schema';
   import { editSource, saveSources } from '../lib/sources.svelte';
   import SectionForm from '../SectionForm.svelte';
-  import PipelineSteps from '../PipelineSteps.svelte';
   import TrackerSources from '../TrackerSources.svelte';
 
   let props: SettingsSectionProps = $props();
@@ -55,9 +54,7 @@
     wanted = null; // once: later saves replace `all` and must not scroll back
     void tick().then(() => {
       const card = document.querySelector(`[data-source-card="${CSS.escape(req.id)}"]`);
-      (req.steps ? card?.querySelector('[data-testid="pipeline-steps"]') : card)?.scrollIntoView?.({
-        block: 'start',
-      });
+      card?.scrollIntoView?.({ block: 'start' });
     });
   });
 
@@ -133,7 +130,6 @@
       </ul>
     {:else}
       <fieldset class="layer">
-        <PipelineSteps />
         {#if all.length === 0}
           <p class="muted">{t('No ticket source yet.')}</p>
         {/if}
@@ -272,8 +268,6 @@
                 </table>
               {/if}
             </SettingsGroup>
-
-            <PipelineSteps sourceId={s.id} />
 
             {#if tracker}
               {@const columns = nodeAt(tracker, ['columns'])}
