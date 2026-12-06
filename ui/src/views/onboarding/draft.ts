@@ -116,7 +116,7 @@ export function defaultView(kind: AccountKind | string, hint: string | null): Tr
   }
 }
 
-/** A binding with no source yet; no `status_map` (deprecated by `pipeline`, #464; Rust fills its default). */
+/** A binding with no source yet; Rust fills its default `status_map`. */
 export function emptyBinding(account: string): TrackerBinding {
   return { account, views: [], columns: [], repo_rules: [] } as unknown as TrackerBinding;
 }

@@ -3,10 +3,10 @@ import type { TransitionTarget } from "./TransitionTarget";
 
 export type OnPr = { 
 /**
- * Deprecated: use `pipeline` steps; still read as their fallback.
+ * Ticket move when a pull request opens; a source's `status_map.review` wins.
  */
 transition_to: TransitionTarget | null, 
 /**
- * Deprecated: use `pipeline` steps; still read as their fallback.
+ * Comment posted when a pull request opens.
  */
 comment: string | null, };

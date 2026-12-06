@@ -13,10 +13,7 @@ use kelta_proto::events::{BusEvent, UiEvent, bus};
 use kelta_proto::ids::{AccountId, ProjectId};
 use kelta_proto::ipc::WindowState;
 use kelta_proto::model::{RunClaim, Scope, WorkItem, WorkKind, WorkState};
-use kelta_proto::settings::{
-    AccountKind, CodeHostBinding, ColumnSpec, PipelineEvent, ProjectConfig, Settings, StepDef, TrackerView,
-    TransitionTarget, Trigger,
-};
+use kelta_proto::settings::{AccountKind, CodeHostBinding, ColumnSpec, ProjectConfig, Settings, TrackerView};
 use kelta_proto::store::ProviderCacheRow;
 use kelta_proto::tracker::{Assignee, StatusCategory, TicketRef, WaitWhy, Who};
 use kelta_proto_testing::{FakeTerminalHost, FakeTracker};
@@ -600,86 +597,6 @@ async fn wait_work(e: &Env, pred: impl Fn(&WorkItem) -> bool) -> WorkItem {
 }
 
 #[tokio::test]
-async fn a_ticket_page_reaches_the_status_poll() {
-    let tmp = tempfile::tempdir().unwrap();
-    let e = env(tmp.path(), vec![]);
-    e.h.cfg.update(|s| {
-        s.work.pipeline = vec![
-            StepDef {
-                id: "implementing".into(),
-                enter: vec![Trigger::Event(PipelineEvent::WorkStarted)],
-                ..Default::default()
-            },
-            StepDef {
-                id: "in_review".into(),
-                enter: vec![Trigger::Status { status: TransitionTarget::Name { name: "In Review".into() } }],
-                ..Default::default()
-            },
-        ];
-    });
-    // SHOP-143 is In Review in FakeTracker::new.
-    let it = WorkItem {
-        kind: WorkKind::Ticket,
-        ticket: Some(TicketRef { account: "jira-acme".into(), key: "SHOP-143".into(), id: "10143".into() }),
-        ..work_item("feat/SHOP-143", None)
-    };
-    e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
-    e.h.core.tracker_list(Scope::All, None, None, None, None, true).await.unwrap();
-    for _ in 0..200 {
-        let rows = e.h.core.work().ticket_steps().await.unwrap();
-        if rows.iter().any(|r| r.ticket.key == "SHOP-143" && r.step_id == "in_review") {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
-    panic!("the ticket page never reached the status poll");
-}
-
-#[tokio::test]
-async fn a_project_pipeline_reaches_the_status_poll_outside_the_sources() {
-    let tmp = tempfile::tempdir().unwrap();
-    let mut ps = projects(tmp.path());
-    // shop's board has no status step, and blog has no board: its tickets follow the global pipeline.
-    ps[0].tracker.as_mut().unwrap().pipeline = vec![StepDef {
-        id: "implementing".into(),
-        enter: vec![Trigger::Event(PipelineEvent::WorkStarted)],
-        ..Default::default()
-    }];
-    ps[1].tracker = None;
-    let e = env_in(tmp.path(), ListHost::new(vec![]), FakeTracker::new(), ps);
-    e.h.cfg.update(|s| {
-        s.work.pipeline = vec![
-            StepDef {
-                id: "implementing".into(),
-                enter: vec![Trigger::Event(PipelineEvent::WorkStarted)],
-                ..Default::default()
-            },
-            StepDef {
-                id: "in_review".into(),
-                enter: vec![Trigger::Status { status: TransitionTarget::Name { name: "In Review".into() } }],
-                ..Default::default()
-            },
-        ];
-    });
-    let it = WorkItem {
-        kind: WorkKind::Ticket,
-        project_id: ProjectId::new("blog"),
-        ticket: Some(TicketRef { account: "jira-acme".into(), key: "SHOP-143".into(), id: "10143".into() }),
-        ..work_item("feat/SHOP-143", None)
-    };
-    e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
-    e.h.core.tracker_list(Scope::All, None, None, None, None, true).await.unwrap();
-    for _ in 0..200 {
-        let rows = e.h.core.work().ticket_steps().await.unwrap();
-        if rows.iter().any(|r| r.ticket.key == "SHOP-143" && r.step_id == "in_review") {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
-    panic!("the project pipeline never reached the status poll");
-}
-
-#[tokio::test]
 async fn a_ticket_claimed_by_a_run_carries_its_work_item_id() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
@@ -1040,7 +957,6 @@ async fn global_tickets_view_is_polled_without_a_tickets_pane() {
             group: None,
             sort: None,
             person: None,
-            steps: None,
         }),
     );
     settle().await;
@@ -1066,7 +982,6 @@ async fn visible_list_refreshes_after_a_saga_transition() {
         group: None,
         sort: None,
         person: None,
-        steps: None,
     };
     let req = OpenPaneRequest {
         content,

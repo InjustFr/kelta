@@ -187,7 +187,6 @@ It lists only what can run now: the next step first (`↵`, its own letter runs 
 | `⇧T` | Create ticket… | scratch items only |
 | `t` / `o` | Open ticket / Open PR on the host | |
 | `⇧N` | Start another PR | ticket items: a new work item on the same ticket (§2.1) |
-| `e` / `⇧E` | Next step / Move to step… | ticket items: moves the ticket's pipeline step (§4.9) |
 | `⇧F` | Finish… | always confirmed |
 
 **Review-kind items**: `p`, `r`, `f`, `l`, `⇧T` and `⇧M` are not listed; their keys flash "Review checkout: read-only". A `kelta/pr-<n>` branch is never pushed or rebased.
@@ -489,18 +488,14 @@ The contract, adoption, fan-out, trigger recipes and an example, in one page: [O
 
 A running workflow can stop and ask: MCP `ask` (§2.2 row 0) shows its question with buttons on the ticket row, in the Queue and in Peek. Every run starts with its own `mcp.json` (`--mcp-config`), so its MCP calls carry its session and it has the session tools (`ask`, `notify`, ...).
 
-### 4.9 Ticket steps (#461)
+### 4.9 Ticket flow (#461, #565)
 
-A ticket stands on one step of its pipeline: its source's `tracker.pipeline`, else `work.pipeline`, else the steps built from `status_map` and `work.on_*` (SETTINGS §2). The step is stored per ticket (`ticket_steps`) and published as `ticket.step`.
+A ticket's flow has three built-in steps: `implementing` (`work_started`), `pr` (`pr_opened`) and `done` (`merged`). Each moves the ticket to the source's `status_map` target (`start`, `review`, `done`), else the `work.on_*` target, and posts the `on_start` / `on_pr` comment. Nothing is stored per ticket, and the step view is the Workflow board (#564).
 
-- **Forward only.** A signal enters the furthest later step whose `enter` matches it, and never a step at or before the current one. A new sibling item (§2.4), a Claude hook or a phase change never moves a ticket back. Only a manual move (below) goes back.
-- **Manual move (#463).** Next step (`e`) and Move to step… (`⇧E`, a picker of the pipeline's steps) in the ticket detail's More menu, the work menu (work tab header, Queue card) and the palette (`work.next_step`, `work.move_step`); MCP `move_ticket_step{key, account?, step}`. Both go through `ticket_step_set{ticket, step_id?}` (`null`: the step after the current one). Forward runs the entered step's transition and comment as a signal does (once per (ticket, step), never strict); a forward move whose transition fails still stores the step and returns the failure (MCP `move_ticket_step` reports it), and moving to that step again retries it. Backward is a correction, stored with `by = manual` and published, that runs nothing. Next step on a ticket with no stored step enters the first step without its effects (the Start saga runs them). It needs an unfinished work item of the ticket (the newest); an unknown step id fails naming the steps.
-- **Signals.** `work_started`: the Start saga. `pr_opened`: Ship, a PR linked to an item, or a PR joined to the ticket. `pr_ready`, `review_requested`, `changes_requested`, `approved`: the review refresh, when the PR leaves draft, gets reviewers, or its decision changes. `merged`: the merge (§4.6), not while another PR of the ticket is open. A **status** trigger: the ticket poll, when the tracker reports a status different from the last one seen (in memory: the first poll after launch signals once); the poll runs only when a pipeline has a status trigger.
-- **Effects.** Entering a step runs its `transition_to`, then its `comment`, once per (ticket, step). A step a signal skips over runs nothing. A status trigger runs no transition, since the tracker is already there. The merge's transition stays strict: several Done statuses mean "choose Done status" (§4.6). A step whose transition failed (not the merge's) is still recorded as entered and is not retried by later signals (a toast says so); a manual move to it retries it.
-- **Removed step.** A step id gone from the settings clamps the ticket to the last step the trigger that entered it still enters, else to the pipeline's last step, never an earlier one (`by = manual` rows too); the clamped row is stored, so it is logged once.
-- **Step board (#551).** Tickets **Group by Step** (list or board) is offered when the list follows one set of steps (sources whose steps have the same ids in the same order; by default every source shares the default steps). A ticket sits on its stored step; a stored id the steps lack goes to **Other**; with no stored step it is on the last step when its status is done, else in **Not started**. The board's lanes are Not started, the steps, then Other. Dragging a card to a step lane or `Shift+←` / `Shift+→` calls `ticket_step_set` (a work item is needed; forward runs the step's effects, backward is a correction); Not started and Other are not drop targets.
-- **Restart (#466).** A Start on a ticket at its last step whose other items are all merged or closed restarts it from its first step: the start, `pr` and Done effects run again.
-- **Start work** shows the entered step's transition and comment in the sheet (editable) and skips them when the ticket is already past that step, or another item of the ticket entered it (once per (ticket, step); a Retry of the item that entered it runs them).
+- **Once per work item.** Entering a step runs its transition, then its comment, once per work item, journaled in the item's `effects_done` (`<step>:transition`, `<step>:comment`) and under a per-ticket lock, so two events on one item never run them twice.
+- **Signals.** `work_started`: the Start saga. `pr_opened`: Ship, a PR linked to an item, or a PR joined to the ticket. `merged`: the merge (§4.6), not while another PR of the ticket is open. The merge's transition stays strict: several Done statuses mean "choose Done status" (§4.6). A failed transition (not the merge's) toasts and is not retried by later signals.
+- **Start work** shows the start step's transition and comment in the sheet (editable). They run unless another unfinished item of the ticket entered the start and is not yet merged or closed (a sibling Start never moves a ticket back; a Retry of the item that entered it runs them). A Start after every sibling is merged or closed runs them again, as a restart (#466).
+- **Config.** `pipeline` settings are gone: a leftover `work.pipeline` or `tracker.pipeline` key is ignored with a warning.
 
 ---
 
@@ -511,7 +506,7 @@ A ticket stands on one step of its pipeline: its source's `tracker.pipeline`, el
 | Fetch base and PR branches, compute ahead/behind/diffstat/remote_new | automatic, on Queue open and window focus, 5 min floor per repo | read only |
 | Set and clear `review_due` / `claude_replied`, phase changes, `pr_url` backfill by branch | automatic | state |
 | Update `claude_uuid` from hooks | automatic | state |
-| Move ticket on entering a pipeline step | automatic, per the source's `pipeline` (default `work.on_*`) | reversible, user-configured |
+| Move ticket on start and PR opened | automatic, per the source's `status_map` (default `work.on_*`) | reversible, user-configured |
 | Move ticket on merge | automatic only when the target is unambiguous and needs no fields; else chosen at Finish | reversible, but a wrong "Won't Do" misreports work |
 | Start work, new work item | confirmed by the sheet (`⌘↵`); `work.plan_preview = false` skips it for tickets, but not the finish-first list | creates branch and worktree |
 | Send feedback / conflicts to Claude | confirmed by the sheet or button | Louis sees exactly what Claude receives |

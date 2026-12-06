@@ -84,12 +84,8 @@ pub struct WorkService {
     shipping: Mutex<HashSet<WorkItemId>>,
     /// Serializes `pr_ended` across items, so the last merged PR of a ticket sees the others as done.
     merge_lock: tokio::sync::Mutex<()>,
-    /// Serializes ticket step moves per ticket (read, advance, effects, write; #461), never across tickets (#466).
+    /// Serializes a ticket's flow effects (start, PR opened, merged; #461) per ticket, never across tickets (#466).
     step_locks: Mutex<HashMap<TicketKey, Arc<tokio::sync::Mutex<()>>>>,
-    /// Last status id the ticket poll saw per ticket with work (#466): only a change signals.
-    /// Never pruned (#481): a pruned ticket that gets new work would re-signal its unchanged status; the map is in
-    /// memory (empty after a restart) and holds one id per ticket worked in a session.
-    seen_status: Mutex<HashMap<TicketKey, String>>,
     /// Serializes the existing-item check + insert of `start` (no twin items for one source).
     start_lock: tokio::sync::Mutex<()>,
     /// Serializes store writes; held only around load-modify-save (`save`, `update`).
@@ -123,7 +119,6 @@ impl WorkService {
             shipping: Mutex::new(HashSet::new()),
             merge_lock: tokio::sync::Mutex::new(()),
             step_locks: Mutex::new(HashMap::new()),
-            seen_status: Mutex::new(HashMap::new()),
             start_lock: tokio::sync::Mutex::new(()),
             write_lock: tokio::sync::Mutex::new(()),
             fetched: Mutex::new(HashMap::new()),
@@ -172,7 +167,7 @@ impl WorkService {
 
     /// `work_plan` with a source route's `repo` for a ticket, used when the plan stays in `project`.
     /// `another`: Start another PR on the ticket (#456), a new item even when it has one.
-    /// `ticket_source`: the ticket's source, for its pipeline's start effects (#466).
+    /// `ticket_source`: the ticket's source, for its `status_map` start effects (#466).
     pub async fn plan_with_repo(
         &self,
         project: &ProjectId,

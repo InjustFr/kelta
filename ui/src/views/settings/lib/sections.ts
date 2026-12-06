@@ -78,7 +78,6 @@ export const ADVANCED: readonly string[] = [
   'work.on_pr.transition_to',
   'work.on_pr.comment',
   'work.on_merge.transition_to',
-  'work.pipeline',
   'work.scratch_branch_template',
   'work.review_template',
   'worktree.slug_max',

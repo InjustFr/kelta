@@ -63,7 +63,10 @@ impl Fx {
         std::fs::create_dir_all(&repo).unwrap();
         git(&remote, &["init", "-q", "--bare", "-b", "main"]);
         git(&repo, &["init", "-q", "-b", "main"]);
-        // Config written directly: every git spawn costs ~15 ms on macOS. No auto-maintenance (it forks
+        // Config written directly: a git spawn costs 6-8 ms on the macos-15 runner (exec alone: `git --version`),
+        // 15 ms for `init`. Measured on the runner (#561): Homebrew git 2.56 and the Xcode git 2.39 cost the same,
+        // /usr/bin/git (an xcrun shim) twice that, and a RAM-disk TMPDIR gains nothing: do not swap git or TMPDIR.
+        // No auto-maintenance (it forks
         // two processes after each commit/fetch/push, Kelta's own calls included). Kelta's own git
         // calls (rebase) commit too: give the repo an identity (CI has no global one).
         let quiet = "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[core]\n\tfsync = none\n";

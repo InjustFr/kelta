@@ -102,7 +102,9 @@ test.describe('finish', () => {
     expect((await callsOf(page, 'work_finish_merged')).length).toBe(1);
   });
 
-  test('after create_pr the work card stays on PR while Claude works again (#462)', async ({ page }) => {
+  test('after create_pr the work card goes back to Claude when Claude works again, the track keeping PR as furthest', async ({
+    page,
+  }) => {
     await boot(page);
     const header = page.getByTestId('work-header');
     await claudeStatus(page, 'done');
@@ -115,7 +117,7 @@ test.describe('finish', () => {
     await claudeStatus(page, 'working');
     await expect(header).toHaveAttribute('data-phase', 'working');
     await expect(
-      header.getByRole('img', { name: /^At PR, waiting on others, Claude working;/ }),
+      header.getByRole('img', { name: /^At Claude, .*furthest stage reached: PR$/ }),
     ).toBeVisible();
   });
 });

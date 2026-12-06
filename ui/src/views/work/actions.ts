@@ -42,7 +42,6 @@ import { goToWork, openReview, showZoomedInWorkTab } from './nav';
 import type { Phase, WorkActionId } from './phase';
 import { selection } from './selection.svelte';
 import { startAnotherPr, startWorkOnTicket } from './startWork';
-import { moveStep, pickStep } from '../tickets/step';
 import { story } from './story/panel.svelte';
 import { ACTIONS_EVENT, askFocused, workUi } from './ui.svelte';
 
@@ -286,22 +285,6 @@ export const WORK_ACTIONS: readonly WorkAction[] = [
     label: () => t('Start another PR'),
     blocked: (c) => (c.item.ticket ? null : t('No ticket')),
     run: async ({ item }) => void (item.ticket && startAnotherPr(item.ticket, item.project_id)),
-  },
-  {
-    id: 'next_step',
-    group: 'ticket',
-    key: 'e',
-    label: () => t('Next step'),
-    blocked: (c) => (c.item.ticket ? null : t('No ticket')),
-    run: async ({ item }) => void (item.ticket && moveStep(item.ticket, null)),
-  },
-  {
-    id: 'move_step',
-    group: 'ticket',
-    key: 'E',
-    label: () => t('Move to step…'),
-    blocked: (c) => (c.item.ticket ? null : t('No ticket')),
-    run: async ({ item }) => void (item.ticket && pickStep(item.ticket)),
   },
   {
     id: 'open_pr',
@@ -553,14 +536,11 @@ export function focusedWorkItem(): WorkItem | null {
  *  opens on its commands (#404). */
 function onFocused(
   fn: (item: WorkItem) => void | Promise<void>,
-  orTicket?: (ticket: TicketRef) => unknown,
 ): (args?: Record<string, unknown>) => Promise<void> {
   return async (args) => {
     const id = args?.id as string | undefined;
     const item = (id ? work.get(id) : null) ?? focusedWorkItem();
     if (item) await fn(item);
-    // From Tickets with no work tab (#466): the selected ticket.
-    else if (orTicket && selection.ticket) await orTicket(selection.ticket);
     else ui.openOverlay('palette');
   };
 }
@@ -578,15 +558,11 @@ registerAction('work.story', () => {
     story.toggle(tab.id);
   } else ui.openOverlay('palette');
 });
-const BY_TICKET: Partial<Record<string, (t: TicketRef) => unknown>> = {
-  next_step: (t) => moveStep(t, null),
-  move_step: pickStep,
-};
 for (const a of WORK_ACTIONS)
   if (a.key)
     registerAction(
       `work.${a.id}`,
-      onFocused((item) => runWorkAction(a.id, item), BY_TICKET[a.id]),
+      onFocused((item) => runWorkAction(a.id, item)),
     );
 registerAction('work.finish_merged', () => ui.openSheet('finish_merged'));
 

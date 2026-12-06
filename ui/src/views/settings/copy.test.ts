@@ -15,7 +15,6 @@ import { SettingsEditor } from './lib/editor.svelte';
 import { joinPath, splitPath } from './lib/paths';
 import { enumOptions, fieldKind, leafFields, nodeAt, type SchemaNode } from './lib/schema';
 import { SECTION_ROOTS, SECTION_ROWS } from './lib/sections';
-import { takeSourceRequest } from './actions';
 import SectionForm from './SectionForm.svelte';
 import Claude from './sections/Claude.svelte';
 import Keys from './sections/Keys.svelte';
@@ -233,7 +232,7 @@ describe('SECTION_ROWS anchors (#482)', () => {
 });
 
 describe('Settings → Work items', () => {
-  it('stage links, groups in the order work happens, no ticket move outside Advanced, the note opens Sources → Steps', async () => {
+  it('stage links, groups in the order work happens, no ticket move outside Advanced', async () => {
     const { transport } = createMockTransport();
     setTransport(transport);
     await settings.load();
@@ -276,11 +275,6 @@ describe('Settings → Work items', () => {
 
     await fireEvent.click(nav.getByRole('button', { name: 'After merge' }));
     expect((seen.mock.contexts[0] as HTMLElement).dataset.group).toBe('After merge');
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit steps in Sources' }));
-    expect(ui.settings).toEqual({ section: 'sources' });
-    expect(takeSourceRequest()).toEqual({ id: settings.value()!.sources[0]!.id, steps: true });
-    ui.settings = null;
     unmount();
   });
 
@@ -294,28 +288,6 @@ describe('Settings → Work items', () => {
       [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
     ).toEqual(['Branch folder']);
     expect(container.querySelector('[data-testid="work-stages"]')).toBeNull();
-    expect(container.querySelector('[data-testid="steps-note"]')).toBeNull();
-    unmount();
-  });
-});
-
-describe('Settings → Work items (#482)', () => {
-  it('Edit steps opens the board feeding the project, and hides with no boards', async () => {
-    const { transport } = createMockTransport();
-    setTransport(transport);
-    await settings.load();
-    await import('./actions');
-    const first = render(Worktree, { layer: 'global', projectId: 'billing', repoId: null });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Edit steps in Sources' }));
-    expect(takeSourceRequest()).toEqual({ id: 'billing', steps: true });
-    ui.settings = null;
-    first.unmount();
-
-    await ipc.settingsSet({ layer: 'global', path: 'sources', value: [] });
-    await settings.load();
-    const { container, unmount } = render(Worktree, { layer: 'global', projectId: 'billing', repoId: null });
-    await waitFor(() => expect(container.querySelector('[data-testid="steps-note"]')).toBeTruthy());
-    expect(screen.queryByRole('button', { name: 'Edit steps in Sources' })).toBeNull();
     unmount();
   });
 });
