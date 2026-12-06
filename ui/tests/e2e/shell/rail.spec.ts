@@ -262,15 +262,92 @@ test.describe('sidebar', () => {
       });
     });
   }
-
-  test('a narrow window starts with the icon column; the button opens it in full', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 600 });
-    await boot(page);
-    expect(await railWidth(page)).toBe(64);
-    await page.getByTestId('rail-toggle').click();
-    await expect.poll(() => railWidth(page)).toBe(272);
-    await expect(page.getByTestId('rail-settings')).toContainText('Settings');
-    await page.getByTestId('rail-toggle').click();
-    await expect.poll(() => railWidth(page)).toBe(64);
-  });
 });
+
+// Width bands (#552): labelled from 1100, icon column from 800, no column below, overlay in both narrow bands.
+for (const colorScheme of ['dark', 'light'] as const) {
+  test.describe(`width bands, ${colorScheme}`, () => {
+    test.use({ colorScheme });
+    const rail = (page: Page) => page.getByTestId('rail');
+    const paneBoxes = (page: Page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="pane"]')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height];
+        }),
+      );
+
+    test('labelled at 1280 and 1100, icon column at 1000, no width and a bar button at 700', async ({
+      page,
+    }) => {
+      for (const [width, height, expected] of [
+        [1280, 800, 272],
+        [1100, 700, 272],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await boot(page);
+        expect(await railWidth(page)).toBe(expected);
+        await expect(page.getByTestId('context-sidebar')).toHaveCount(0);
+      }
+      await page.setViewportSize({ width: 1000, height: 700 });
+      await expect.poll(() => railWidth(page)).toBe(64);
+      await expect(rail(page)).toHaveClass(/compact/);
+      await page.setViewportSize({ width: 700, height: 500 });
+      await expect(rail(page)).toBeHidden();
+      await expect(page.getByTestId('context-sidebar')).toBeVisible();
+    });
+
+    for (const [width, height] of [
+      [1000, 700],
+      [700, 500],
+    ] as const) {
+      test(`the overlay opens over the panes without moving them at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await boot(page);
+        const before = await paneBoxes(page);
+        const open = async () => {
+          await page.getByTestId('context-search').focus();
+          await page.keyboard.press('Control+Shift+B');
+          await expect(rail(page)).toHaveClass(/overlay/);
+        };
+        await open();
+        expect(await railWidth(page)).toBe(272);
+        expect(await paneBoxes(page)).toEqual(before);
+        await expect(page.locator('[data-testid="rail-row"][data-tab-id="shop-t1"]')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+        await expect(page.getByTestId('context-search')).toBeFocused();
+
+        await open();
+        await page.getByTestId('rail-inbox').click();
+        await expect(page.getByTestId('inbox-pane')).toBeVisible();
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+
+        await open();
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await expect(rail(page)).not.toHaveClass(/overlay|compact/);
+        expect(await railWidth(page)).toBe(272);
+      });
+    }
+
+    test('the bar button opens the overlay at 700px and closes it again', async ({ page }) => {
+      await page.setViewportSize({ width: 700, height: 500 });
+      await boot(page);
+      await page.getByTestId('context-sidebar').click();
+      await expect(rail(page)).toHaveClass(/overlay/);
+      await page.getByTestId('context-sidebar').click();
+      await expect(rail(page)).toBeHidden();
+    });
+
+    test('a saved width of 480 renders at 330 on a 1100px window and stays 480', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('kelta.rail.v1', JSON.stringify({ width: 480, collapsed: false })),
+      );
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await boot(page);
+      expect(await railWidth(page)).toBe(330);
+      expect(await page.evaluate(() => JSON.parse(localStorage['kelta.rail.v1']).width)).toBe(480);
+      await expect(page.getByTestId('rail-edge')).toHaveAttribute('aria-valuenow', '480');
+    });
+  });
+}

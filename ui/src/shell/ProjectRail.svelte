@@ -311,6 +311,53 @@
     sidebar.resize(dragX);
   }
 
+  // ---- overlay (#552): the labelled sidebar over the content in the two narrow bands ----
+
+  /** Clicks here keep the overlay open: a row menu, and the bar button that toggles it. */
+  const KEEP = '[role="menu"], [data-testid="context-sidebar"]';
+  let returnTo: HTMLElement | null = null;
+
+  $effect(() => {
+    if (!sidebar.overlay || !nav) return;
+    const el = nav;
+    returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (
+      el.querySelector<HTMLElement>('.item[aria-current="page"]') ??
+      el.querySelector<HTMLElement>('[data-testid="rail-inbox"]')
+    )?.focus();
+    return () => {
+      // Esc, the key and the bar button give focus back; a row pick or a focus move elsewhere do not.
+      const a = document.activeElement;
+      if (returnTo?.isConnected && (!a || a === document.body || el.contains(a))) returnTo.focus();
+      returnTo = null;
+    };
+  });
+
+  function onNavKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && sidebar.overlay && !e.defaultPrevented) {
+      e.preventDefault();
+      e.stopPropagation();
+      sidebar.overlay = false;
+    }
+  }
+
+  function onNavClick(e: MouseEvent): void {
+    if (sidebar.overlay && (e.target as Element).closest('.item:not(.fold)')) {
+      returnTo = null;
+      sidebar.overlay = false;
+    }
+  }
+
+  function onOutside(e: PointerEvent): void {
+    const t = e.target as Element;
+    if (sidebar.overlay && nav && !nav.contains(t) && !t.closest(KEEP)) sidebar.overlay = false;
+  }
+
+  function onNavFocusOut(e: FocusEvent): void {
+    const to = e.relatedTarget as Element | null;
+    if (sidebar.overlay && nav && to && !nav.contains(to) && !to.closest(KEEP)) sidebar.overlay = false;
+  }
+
   function onEdgeKey(e: KeyboardEvent): void {
     const step = e.shiftKey ? 64 : 16;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -328,6 +375,7 @@
   onblur={() => (modHeld = false)}
   onkeydowncapture={onModKey}
   onkeyupcapture={onModKey}
+  onpointerdowncapture={onOutside}
 />
 
 {#snippet chord(id: string)}
@@ -547,211 +595,218 @@
   {/if}
 {/snippet}
 
-<nav
-  class="rail"
-  class:compact={sidebar.compact}
-  aria-label={t('Projects')}
-  data-testid="rail"
-  style:--k-rail-width="{sidebar.width}px"
-  bind:this={nav}
->
-  {@render place('now', 'inbox', 'inbox', t('{n} your move', { n: now.yours }), now.yours, 'inbox.open')}
-  {@render place('tickets', 'ticket', 'tickets', t('{n} assigned to you', { n: mine }), mine)}
-  {@render place(
-    'reviews',
-    'git-pull-request',
-    'reviews',
-    tn('{n} asks for your review', '{n} ask for your review', toReview),
-    toReview,
-  )}
+<div class="slot" class:narrow={sidebar.narrow} class:hidden={sidebar.hidden}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <nav
+    class="rail"
+    class:compact={sidebar.compact}
+    class:overlay={sidebar.overlay}
+    aria-label={t('Projects')}
+    data-testid="rail"
+    style:--k-rail-width="{sidebar.width}px"
+    bind:this={nav}
+    onkeydown={onNavKey}
+    onclick={onNavClick}
+    onfocusout={onNavFocusOut}
+  >
+    {@render place('now', 'inbox', 'inbox', t('{n} your move', { n: now.yours }), now.yours, 'inbox.open')}
+    {@render place('tickets', 'ticket', 'tickets', t('{n} assigned to you', { n: mine }), mine)}
+    {@render place(
+      'reviews',
+      'git-pull-request',
+      'reviews',
+      tn('{n} asks for your review', '{n} ask for your review', toReview),
+      toReview,
+    )}
 
-  <div class="group">
-    <div class="scroll">
-      {#each reorderable as p (p.id)}
-        {@const band = bandTabs(p.id)}
-        <section
-          class="band"
-          class:pane-target={bandOver === p.id && paneDrag.current}
-          aria-label={p.name}
-          data-testid="rail-band"
-          data-project-id={p.id}
-          style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-border-strong)'}
-          ondragover={(e) => {
-            if (paneDrag.current?.projectId !== p.id) return;
-            bandOver = e.defaultPrevented ? null : p.id; // a row took it
-            e.preventDefault();
-          }}
-          ondragleave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) bandOver = null;
-          }}
-          ondrop={(e) => {
-            bandOver = null;
-            if (paneDrag.current?.projectId !== p.id) return;
-            e.preventDefault();
-            paneDrag.drop(p.id, { tabId: null });
-          }}
-        >
-          <!-- The caption: click = the project's last row, ⋯ / right-click = project menu, drag = reorder. -->
-          <div class="row caption-row" class:over={overId === p.id && dragId !== p.id}>
-            <button
-              type="button"
-              class="caption"
-              title={p.name}
-              data-testid="rail-project"
-              data-project-id={p.id}
-              draggable="true"
-              onclick={() => activateProject(p.id)}
-              oncontextmenu={(e) => openMenu(e, p)}
-              ondragstart={(e) => {
-                dragId = p.id;
-                e.dataTransfer?.setData('text/plain', p.id);
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-              }}
-              ondragover={(e) => {
-                if (!dragId) return;
-                e.preventDefault();
-                overId = p.id;
-              }}
-              ondragleave={() => (overId = null)}
-              ondrop={(e) => {
-                e.preventDefault();
-                void onDrop(p.id);
-              }}
-              ondragend={() => {
-                dragId = null;
-                overId = null;
-              }}
-              ><span class="mark" aria-hidden="true"></span><span class="name">{p.name}</span><span
-                class="count k-num"
-                data-testid="rail-count">{band.work.length + band.claude.length}</span
-              ></button
-            >
-            {@render more(p)}
-          </div>
-          <ul class="rows">
-            {#each band.work as r (r.item!.id)}{@render row(p, r)}{/each}
-            {#each band.claude as r (r.session!.id)}{@render row(p, r)}{/each}
-            {@render fold(p, band.more, (n) => t('{n} more', { n }))}
-          </ul>
-        </section>
-      {:else}
-        <p class="none">{t('No projects yet')}</p>
-      {/each}
-
-      {#if projects.list.some((p) => !p.open)}
-        <!-- Closed projects are not on the rail: this is the way back to them (#363). -->
-        <div class="heading">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="folder-open"
-            title={t('Reopen a closed project')}
-            onclick={() => void dispatch('project.open')}
-            data-testid="rail-reopen">{t('Open project…')}</Button
+    <div class="group">
+      <div class="scroll">
+        {#each reorderable as p (p.id)}
+          {@const band = bandTabs(p.id)}
+          <section
+            class="band"
+            class:pane-target={bandOver === p.id && paneDrag.current}
+            aria-label={p.name}
+            data-testid="rail-band"
+            data-project-id={p.id}
+            style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-border-strong)'}
+            ondragover={(e) => {
+              if (paneDrag.current?.projectId !== p.id) return;
+              bandOver = e.defaultPrevented ? null : p.id; // a row took it
+              e.preventDefault();
+            }}
+            ondragleave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) bandOver = null;
+            }}
+            ondrop={(e) => {
+              bandOver = null;
+              if (paneDrag.current?.projectId !== p.id) return;
+              e.preventDefault();
+              paneDrag.drop(p.id, { tabId: null });
+            }}
           >
-        </div>
-      {/if}
+            <!-- The caption: click = the project's last row, ⋯ / right-click = project menu, drag = reorder. -->
+            <div class="row caption-row" class:over={overId === p.id && dragId !== p.id}>
+              <button
+                type="button"
+                class="caption"
+                title={p.name}
+                data-testid="rail-project"
+                data-project-id={p.id}
+                draggable="true"
+                onclick={() => activateProject(p.id)}
+                oncontextmenu={(e) => openMenu(e, p)}
+                ondragstart={(e) => {
+                  dragId = p.id;
+                  e.dataTransfer?.setData('text/plain', p.id);
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                }}
+                ondragover={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  overId = p.id;
+                }}
+                ondragleave={() => (overId = null)}
+                ondrop={(e) => {
+                  e.preventDefault();
+                  void onDrop(p.id);
+                }}
+                ondragend={() => {
+                  dragId = null;
+                  overId = null;
+                }}
+                ><span class="mark" aria-hidden="true"></span><span class="name">{p.name}</span><span
+                  class="count k-num"
+                  data-testid="rail-count">{band.work.length + band.claude.length}</span
+                ></button
+              >
+              {@render more(p)}
+            </div>
+            <ul class="rows">
+              {#each band.work as r (r.item!.id)}{@render row(p, r)}{/each}
+              {#each band.claude as r (r.session!.id)}{@render row(p, r)}{/each}
+              {@render fold(p, band.more, (n) => t('{n} more', { n }))}
+            </ul>
+          </section>
+        {:else}
+          <p class="none">{t('No projects yet')}</p>
+        {/each}
 
-      {#if homeRows.length + sessions.elsewhere.length + homeFolded > 0}
-        <!-- Claude sessions Kelta did not start (#345, dimmed, Now lists them) and Home's (#435); Home's shells at the foot. -->
-        <section
-          class="band tools"
-          aria-label={t('Other Claude sessions')}
-          data-testid="rail-elsewhere"
-          style:--project-color={resolveProjectColor(home?.color) ?? 'var(--k-border-strong)'}
-        >
-          {#if homeRows.length + sessions.elsewhere.length > 0}
-            <h2 class="tools-heading">{t('Other Claude sessions')}</h2>
-          {/if}
-          <ul class="rows">
-            {#each homeRows as r (r.item?.id ?? r.session!.id)}{@render row(home!, r)}{/each}
-            {#each sessions.elsewhere as s (s.id)}
-              {@const ph = outsidePhase(s)}
-              <li class="row">
-                <button
-                  type="button"
-                  class="item tab-row background"
-                  title={t('{title}: {label}', { title: s.title, label: ph.label }) +
-                    (s.cwd ? `\n${s.cwd}` : '')}
-                  data-testid="rail-outside"
-                  data-attention={ph.lamp}
-                  onclick={() => void jumpOutside(s.id)}
-                >
-                  <span class="socket" aria-hidden="true"><Lamp level={ph.lamp} /></span>
-                  <span class="kind" aria-hidden="true"><Icon name="bot" size={14} /></span>
-                  <span class="text"><span class="name">{s.title}</span></span>
-                </button>
-              </li>
-            {/each}
-            {#if home && homeBand}
-              {@render fold(home, homeBand.more, (n) => tn('{n} shell', '{n} shells', n))}
+        {#if projects.list.some((p) => !p.open)}
+          <!-- Closed projects are not on the rail: this is the way back to them (#363). -->
+          <div class="heading">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="folder-open"
+              title={t('Reopen a closed project')}
+              onclick={() => void dispatch('project.open')}
+              data-testid="rail-reopen">{t('Open project…')}</Button
+            >
+          </div>
+        {/if}
+
+        {#if homeRows.length + sessions.elsewhere.length + homeFolded > 0}
+          <!-- Claude sessions Kelta did not start (#345, dimmed, Now lists them) and Home's (#435); Home's shells at the foot. -->
+          <section
+            class="band tools"
+            aria-label={t('Other Claude sessions')}
+            data-testid="rail-elsewhere"
+            style:--project-color={resolveProjectColor(home?.color) ?? 'var(--k-border-strong)'}
+          >
+            {#if homeRows.length + sessions.elsewhere.length > 0}
+              <h2 class="tools-heading">{t('Other Claude sessions')}</h2>
             {/if}
-          </ul>
-        </section>
-      {/if}
+            <ul class="rows">
+              {#each homeRows as r (r.item?.id ?? r.session!.id)}{@render row(home!, r)}{/each}
+              {#each sessions.elsewhere as s (s.id)}
+                {@const ph = outsidePhase(s)}
+                <li class="row">
+                  <button
+                    type="button"
+                    class="item tab-row background"
+                    title={t('{title}: {label}', { title: s.title, label: ph.label }) +
+                      (s.cwd ? `\n${s.cwd}` : '')}
+                    data-testid="rail-outside"
+                    data-attention={ph.lamp}
+                    onclick={() => void jumpOutside(s.id)}
+                  >
+                    <span class="socket" aria-hidden="true"><Lamp level={ph.lamp} /></span>
+                    <span class="kind" aria-hidden="true"><Icon name="bot" size={14} /></span>
+                    <span class="text"><span class="name">{s.title}</span></span>
+                  </button>
+                </li>
+              {/each}
+              {#if home && homeBand}
+                {@render fold(home, homeBand.more, (n) => tn('{n} shell', '{n} shells', n))}
+              {/if}
+            </ul>
+          </section>
+        {/if}
+      </div>
     </div>
-  </div>
 
-  {#if background.length > 0}
-    <!-- Live sessions with no tab (#452), every project's in rail order; compact keeps the rows, not the caption. -->
-    <section class="background-section" aria-label={t('Background')} data-testid="rail-background-section">
-      <h2 class="tools-heading quiet">
-        {t('Background')} <span class="count k-num">{background.length}</span>
-      </h2>
-      <ul class="rows">
-        {#each background as r (r.session!.id)}{@render row(projects.byId(r.project)!, r)}{/each}
-      </ul>
-    </section>
-  {/if}
+    {#if background.length > 0}
+      <!-- Live sessions with no tab (#452), every project's in rail order; compact keeps the rows, not the caption. -->
+      <section class="background-section" aria-label={t('Background')} data-testid="rail-background-section">
+        <h2 class="tools-heading quiet">
+          {t('Background')} <span class="count k-num">{background.length}</span>
+        </h2>
+        <ul class="rows">
+          {#each background as r (r.session!.id)}{@render row(projects.byId(r.project)!, r)}{/each}
+        </ul>
+      </section>
+    {/if}
 
-  <div class="footer">
-    <button
-      type="button"
-      class="item settings"
-      class:active={ui.settings !== null}
-      aria-current={ui.settings ? 'page' : undefined}
-      title={tip(t('Settings'), 'settings.open')}
-      onclick={() => void dispatch('settings.open')}
-      data-testid="rail-settings"
-    >
-      <span class="lead">
-        <span class="tile plain"><Icon name="settings" size={16} /></span>
-        <span class="text"><span class="name">{t('Settings')}</span></span>
-      </span>
-      {@render chord('settings.open')}
-    </button>
-    <IconButton
-      icon="panel-left"
-      size="sm"
-      label={sidebar.compact ? t('Expand sidebar') : t('Collapse sidebar')}
-      chord={chordFor('rail.toggle')}
-      aria-expanded={!sidebar.compact}
-      onclick={() => sidebar.toggle()}
-      data-testid="rail-toggle"
-    />
-  </div>
+    <div class="footer">
+      <button
+        type="button"
+        class="item settings"
+        class:active={ui.settings !== null}
+        aria-current={ui.settings ? 'page' : undefined}
+        title={tip(t('Settings'), 'settings.open')}
+        onclick={() => void dispatch('settings.open')}
+        data-testid="rail-settings"
+      >
+        <span class="lead">
+          <span class="tile plain"><Icon name="settings" size={16} /></span>
+          <span class="text"><span class="name">{t('Settings')}</span></span>
+        </span>
+        {@render chord('settings.open')}
+      </button>
+      <IconButton
+        icon="panel-left"
+        size="sm"
+        label={sidebar.compact ? t('Expand sidebar') : t('Collapse sidebar')}
+        chord={chordFor('rail.toggle')}
+        aria-expanded={!sidebar.compact}
+        onclick={() => sidebar.toggle()}
+        data-testid="rail-toggle"
+      />
+    </div>
 
-  {#if !sidebar.compact}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div
-      class="edge"
-      class:dragging
-      role="separator"
-      aria-label={t('Sidebar width')}
-      aria-orientation="vertical"
-      aria-valuenow={sidebar.width}
-      aria-valuemin={SIDEBAR_MIN}
-      aria-valuemax={SIDEBAR_MAX}
-      tabindex="0"
-      data-testid="rail-edge"
-      onpointerdown={onEdgeDown}
-      onpointermove={onEdgeMove}
-      onpointerup={onEdgeUp}
-      onpointercancel={onEdgeUp}
-      onkeydown={onEdgeKey}
-    ></div>
-  {/if}
-</nav>
+    {#if !sidebar.compact}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div
+        class="edge"
+        class:dragging
+        role="separator"
+        aria-label={t('Sidebar width')}
+        aria-orientation="vertical"
+        aria-valuenow={sidebar.width}
+        aria-valuemin={SIDEBAR_MIN}
+        aria-valuemax={SIDEBAR_MAX}
+        tabindex="0"
+        data-testid="rail-edge"
+        onpointerdown={onEdgeDown}
+        onpointermove={onEdgeMove}
+        onpointerup={onEdgeUp}
+        onpointercancel={onEdgeUp}
+        onkeydown={onEdgeKey}
+      ></div>
+    {/if}
+  </nav>
+</div>
 
 {#if rowMenu}
   {@const target = rowMenu}
@@ -778,12 +833,32 @@
 {/if}
 
 <style>
+  /* Holds the column's width so the overlay never moves the panes: the nav floats over the content. */
+  .slot {
+    display: flex;
+    flex: none;
+    min-height: 0;
+  }
+
+  .slot.narrow {
+    width: var(--k-rail-width-compact);
+  }
+
+  .slot.hidden {
+    width: 0;
+  }
+
+  .slot.hidden .rail:not(.overlay) {
+    display: none;
+  }
+
   .rail {
     position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--k-space-1);
-    width: var(--k-rail-width);
+    /* never wider than 30% of the window; the saved width is kept */
+    width: min(var(--k-rail-width), 30vw);
     flex: none;
     min-height: 0;
     padding: var(--k-space-2) var(--k-space-3) var(--k-space-3);
@@ -1250,10 +1325,21 @@
     outline: none;
   }
 
-  /* Compact sidebar (collapsed, or a window below 1400px): a coloured rule per project, one tile per
+  /* Compact sidebar (collapsed, or the 800-1099px window band): a coloured rule per project, one tile per
      row. Labels stay in the accessibility tree and the tooltips. */
   .rail.compact {
     width: var(--k-rail-width-compact);
+  }
+
+  /* No transition: a keyboard-frequent toggle appears and goes at once. The containing block is .shell,
+     which starts under the top bar. */
+  .rail.overlay {
+    position: absolute;
+    inset: 0 auto var(--k-statusbar-height) 0;
+    z-index: var(--k-z-drawer);
+    width: min(var(--k-rail-width), calc(100vw - 120px));
+    background: var(--k-bezel);
+    box-shadow: var(--k-shadow);
   }
 
   .compact .item {

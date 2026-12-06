@@ -32,6 +32,7 @@
     VIEW_NAMES,
   } from './nav';
   import ScopeSelect from './ScopeSelect.svelte';
+  import { sidebar } from './sidebar.svelte';
 
   type Dir = 'North' | 'South' | 'East' | 'West' | 'NorthEast' | 'NorthWest' | 'SouthEast' | 'SouthWest';
   const HANDLES: Dir[] = [
@@ -166,6 +167,17 @@
   data-testid="contextbar"
   data-custom={custom || undefined}
 >
+  {#if sidebar.hidden && !focus.on}
+    <IconButton
+      icon="panel-left"
+      size="sm"
+      label={sidebar.overlay ? t('Collapse sidebar') : t('Expand sidebar')}
+      chord={chordFor('rail.toggle')}
+      aria-expanded={sidebar.overlay}
+      data-testid="context-sidebar"
+      onclick={() => sidebar.toggle()}
+    />
+  {/if}
   <IconButton
     icon="chevron-left"
     size="sm"
