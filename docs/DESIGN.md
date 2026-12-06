@@ -348,8 +348,8 @@ Rules:
 
 |       | fg        | bg        | cursor    | selection |
 | ----- | --------- | --------- | --------- | --------- |
-| Dark  | `#d3d9df` | `#121519` | `#d3d9df` | `#2c3f52` |
-| Light | `#1b2026` | `#fafbfb` | `#1b2026` | `#c9daea` |
+| Dark  | `#d6d7db` | `#18191c` | `#d6d7db` | `#28394f` |
+| Light | `#1f2227` | `#fcfdfd` | `#1f2227` | `#caddf6` |
 
 ANSI 0-15:
 

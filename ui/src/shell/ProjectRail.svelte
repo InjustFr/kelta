@@ -342,7 +342,7 @@
   }
 
   function onNavClick(e: MouseEvent): void {
-    if (sidebar.overlay && (e.target as Element).closest('.item:not(.fold)')) {
+    if (sidebar.overlay && (e.target as Element).closest('.item:not(.fold), .caption')) {
       returnTo = null;
       sidebar.overlay = false;
     }

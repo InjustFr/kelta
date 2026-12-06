@@ -4,6 +4,8 @@
 // (`overlay`, never saved). The 30%-of-window cap and the W-120 clamp live in ProjectRail's CSS, so the
 // saved width is never touched.
 
+import { focus } from './focus.svelte';
+
 const KEY = 'kelta.rail.v1';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 480;
@@ -51,6 +53,7 @@ class SidebarStore {
 
   toggle(): void {
     if (this.narrow) {
+      if (focus.on) return; // the rail is unmounted in focus mode: an overlay opened now would pop up on leaving
       this.overlay = !this.overlay;
       return;
     }

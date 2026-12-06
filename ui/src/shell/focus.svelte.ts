@@ -6,6 +6,8 @@ import { registerAction } from '$lib/actions';
 import { t } from '$lib/i18n/index.svelte';
 import { notifyFocus } from '$lib/ipc/commands';
 import { toasts } from '$lib/stores';
+import { story } from '../views/work/story/panel.svelte';
+import { sidebar } from './sidebar.svelte';
 
 /** Items the summary names before "+N more". */
 const SHOWN = 4;
@@ -43,6 +45,8 @@ class FocusStore {
   async toggle(): Promise<void> {
     if (this.on) return this.leave();
     this.on = true;
+    sidebar.overlay = false;
+    story.unfloat();
     toasts.held = [];
     toasts.heldRemote = 0;
     // `Esc` `Esc` leaves (KeyManager): the action exists only while focus mode is on.

@@ -324,6 +324,10 @@ for (const colorScheme of ['dark', 'light'] as const) {
         await expect(rail(page)).not.toHaveClass(/overlay/);
 
         await open();
+        await page.getByTestId('rail-project').first().click();
+        await expect(rail(page)).not.toHaveClass(/overlay/);
+
+        await open();
         await page.setViewportSize({ width: 1200, height: 700 });
         await expect(rail(page)).not.toHaveClass(/overlay|compact/);
         expect(await railWidth(page)).toBe(272);
