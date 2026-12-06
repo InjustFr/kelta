@@ -1406,6 +1406,10 @@
     --k-fg-subtle: var(--k-fg-subtle-sel);
     --k-fg-muted: var(--k-fg-muted-sel);
     --track-bg: var(--k-bg-selected-row);
+    /* the selection bar leads; the project hue bar moves in behind it */
+    box-shadow:
+      inset 2px 0 0 var(--k-accent),
+      inset 5px 0 0 var(--hue);
   }
 
   .id {

@@ -1009,6 +1009,7 @@
     background: var(--k-bg-selected-row);
     --k-fg-subtle: var(--k-fg-subtle-sel);
     --k-fg-muted: var(--k-fg-muted-sel);
+    box-shadow: inset 2px 0 0 var(--k-accent);
   }
 
   .num {

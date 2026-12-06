@@ -788,6 +788,7 @@
     min-height: 0;
     padding: var(--k-space-2) var(--k-space-3) var(--k-space-3);
     background: var(--k-rail);
+    border-right: 1px solid var(--k-border);
   }
 
   button {
@@ -850,11 +851,10 @@
   }
 
   .item.active {
-    background-color: var(--k-bg-selected);
-  }
-
-  .place.active {
-    box-shadow: inset 3px 0 0 var(--k-accent);
+    background-color: var(--k-bg-selected-row);
+    box-shadow: inset 2px 0 0 var(--k-accent);
+    --k-fg-subtle: var(--k-fg-subtle-sel);
+    --k-fg-muted: var(--k-fg-muted-sel);
   }
 
   .tile {
@@ -1074,6 +1074,7 @@
   .tab-row.lit:not(.active) {
     --k-fg-subtle: var(--k-fg-muted); /* only fg and fg-muted read on lit (§4.4) */
     background-color: var(--k-lit);
+    box-shadow: inset 3px 0 0 var(--k-lamp-needs-input);
   }
 
   .tab-row .name {
@@ -1139,7 +1140,7 @@
   }
 
   .key {
-    color: var(--k-info);
+    color: var(--k-fg-muted);
     font-family: var(--k-font-mono);
   }
 
