@@ -325,6 +325,7 @@ export type * from './WorkflowBoardRun';
 export type * from './WorkflowDef';
 export type * from './WorkflowInfo';
 export type * from './WorkflowOn';
+export type * from './WorkflowRecentRun';
 export type * from './WorkflowSource';
 export type * from './WorkflowStart';
 export type * from './WorktreeSettings';
