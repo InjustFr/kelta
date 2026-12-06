@@ -231,7 +231,12 @@ impl Daemon {
                 }
                 continue;
             }
+            let stop = matches!(call.req, Req::Shutdown);
             reply(&tx, seq, self.handle(&tx, seq, call.req, raw));
+            // The client waits for this EOF (#550); an in-process keltad's connection threads outlive `serve`.
+            if stop {
+                break;
+            }
         }
     }
 
@@ -593,6 +598,7 @@ mod tests {
         }
         assert!(t.is_finished(), "keltad still serving after Shutdown");
         assert!(!sock.exists());
+        assert!(read_msg(&mut r).unwrap().is_none(), "the connection that sent Shutdown stays open");
     }
 
     #[test]

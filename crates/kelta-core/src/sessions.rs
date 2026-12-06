@@ -8,7 +8,7 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
-use kelta_proto::api::{FrameSink, TerminalEvents};
+use kelta_proto::api::{FrameSink, TerminalEvents, TerminalHost};
 use kelta_proto::error::{ErrorCode, KeltaError};
 use kelta_proto::events::{BusEvent, Notification, Toast, ToastAction, UiEvent, bus};
 use kelta_proto::ext::Urgency;
@@ -38,6 +38,8 @@ pub const HOOKS_GRACE: Duration = Duration::from_secs(10);
 pub const QUIET_AFTER_OUTPUT: Duration = Duration::from_secs(3);
 /// Quit: SIGHUP → this grace → SIGKILL.
 pub const QUIT_GRACE: Duration = Duration::from_secs(2);
+/// Quit (#550): a keltad call not answered within this skips every later keltad call of the quit.
+pub const QUIT_CALL_TIMEOUT: Duration = Duration::from_secs(1);
 /// A `--resume` Claude exiting non-zero this fast is retried with `--continue`.
 pub const RESUME_FAIL_WINDOW: Duration = Duration::from_secs(5);
 /// Persisted text tail (lines).
@@ -508,6 +510,11 @@ impl Core {
 
     fn delete_row(&self, id: &SessionId) {
         self.terminal.history_delete(id);
+        self.forget_row(id);
+    }
+
+    /// The session row only (the quit deletes history logs itself, bounded).
+    fn forget_row(&self, id: &SessionId) {
         let id = id.clone();
         self.store.exec("session_delete", move |c| q::session_delete(c, &id));
     }
@@ -2094,6 +2101,28 @@ impl Core {
         self.terminal.persistent() && self.cfg.effective(None).terminal.session_host == SessionHost::Daemon
     }
 
+    /// A keltad call of the quit, off the async workers (#550). One not answered within
+    /// QUIT_CALL_TIMEOUT means keltad is hung: it and every later one are skipped (`None`), so the
+    /// quit never waits on keltad longer than that.
+    async fn quit_call<R, F>(&self, gave_up: &mut Option<&'static str>, step: &'static str, f: F) -> Option<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&dyn TerminalHost) -> R + Send + 'static,
+    {
+        if gave_up.is_some() {
+            return None;
+        }
+        let t = self.terminal.clone();
+        // one-shot: bounds one keltad call of the quit (#550).
+        match tokio::time::timeout(QUIT_CALL_TIMEOUT, self.rt.blocking(move || f(&*t))).await {
+            Ok(r) => Some(r),
+            Err(_) => {
+                *gave_up = Some(step);
+                None
+            }
+        }
+    }
+
     pub(crate) async fn quit_flow(&self) -> Result<(), KeltaError> {
         self.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
         let ids: Vec<SessionId> = self.sessions.lock().keys().cloned().collect();
@@ -2120,10 +2149,15 @@ impl Core {
                 (e.info.id.clone(), keep && (restoring || !persistent))
             })
             .collect();
+        let mut gave_up = None;
         let mut to_kill = Vec::new();
         for (id, keep) in &live {
             if *keep {
-                let tail = self.terminal.text_tail(id, TEXT_TAIL_LINES).ok();
+                let sid = id.clone();
+                let tail = self
+                    .quit_call(&mut gave_up, "text_tail", move |t| t.text_tail(&sid, TEXT_TAIL_LINES).ok())
+                    .await
+                    .flatten();
                 let row = {
                     let mut s = self.sessions.lock();
                     s.get_mut(id).map(|e| {
@@ -2137,7 +2171,7 @@ impl Core {
                     self.store.exec("session_dormant", move |c| q::session_put(c, &r));
                 }
             } else {
-                self.delete_row(id);
+                self.forget_row(id);
             }
             let is_live = self.sessions.lock().get(id).is_some_and(|e| e.info.lifecycle == Lifecycle::Live);
             if is_live && !(persistent && *keep) {
@@ -2145,33 +2179,47 @@ impl Core {
             }
         }
         for id in &to_kill {
-            let _ = self.terminal.kill(id, KillSignal::Hup);
+            let sid = id.clone();
+            let _ = self.quit_call(&mut gave_up, "kill", move |t| t.kill(&sid, KillSignal::Hup)).await;
         }
-        if !self.wait_exit(&to_kill).await {
+        // No grace when the kills never went out.
+        if gave_up.is_none() && !self.wait_exit(&to_kill).await {
             for id in &to_kill {
                 let live = self.sessions.lock().get(id).is_some_and(|e| e.info.lifecycle == Lifecycle::Live);
                 if live {
-                    let _ = self.terminal.kill(id, KillSignal::Kill);
+                    let sid = id.clone();
+                    let _ =
+                        self.quit_call(&mut gave_up, "kill", move |t| t.kill(&sid, KillSignal::Kill)).await;
                 }
             }
         }
         if persistent {
             // close what keltad would otherwise hold for nobody (exited and killed sessions)
             let kept: HashSet<&SessionId> = live.iter().filter(|(_, k)| *k).map(|(id, _)| id).collect();
-            for s in self.terminal.stats().sessions {
+            let stats = self.quit_call(&mut gave_up, "stats", |t| t.stats()).await.unwrap_or_default();
+            for s in stats.sessions {
                 if !kept.contains(&s.id) {
-                    let _ = self.terminal.kill(&s.id, KillSignal::Kill);
+                    let _ =
+                        self.quit_call(&mut gave_up, "kill", move |t| t.kill(&s.id, KillSignal::Kill)).await;
                 }
             }
         }
-        // Sessions that do not survive the quit lose their history log; their readers wrote the
-        // screen at exit (after `delete_row` above), so delete again now.
+        // Sessions that do not survive the quit lose their history log; deleted after the kills
+        // because their readers wrote the screen at exit.
         // shortcut: a reader still exiting after the SIGKILL fallback can leave an orphan log (the
         // global cap removes it eventually); sweep logs without a session row at startup if they pile up.
         for (id, keep) in &live {
             if !keep {
-                self.terminal.history_delete(id);
+                let sid = id.clone();
+                self.quit_call(&mut gave_up, "history_delete", move |t| t.history_delete(&sid)).await;
             }
+        }
+        if let Some(step) = gave_up {
+            tracing::warn!(
+                step,
+                keltad = if stop { "shutdown, then killed unless it exits" } else { "left running" },
+                "quit: keltad did not answer; skipped its remaining calls"
+            );
         }
         if stop {
             self.terminal.shutdown();

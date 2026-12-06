@@ -110,7 +110,8 @@ pub enum Req {
     Stats,
     /// Kill every session and exit (quit with "stop all sessions", #305). Additive, so no protocol
     /// bump (that would replace a keltad kept across an update): an older keltad drops the
-    /// connection instead and leaves after its idle grace.
+    /// connection instead and leaves after its idle grace. keltad closes the connection that sent
+    /// it; the client ends (SIGTERM, then SIGKILL) a keltad still running 1 s later (#550).
     Shutdown,
 }
 
