@@ -600,6 +600,28 @@ async fn resume_reruns_no_start_effect() {
 }
 
 #[tokio::test]
+async fn resume_after_the_pr_opened_skips_the_start_effects() {
+    need_git!();
+    let fx = Fx::new();
+    start_flow(&fx);
+    let w = fx.service();
+    let mut t = samples::ticket_ref();
+    t.key = "SHOP-141".into();
+    let plan = w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap();
+    w.set_crash_after(Some("claude"));
+    w.start(plan).await.unwrap_err();
+    let mut item = fx.store.list_items(None).await.unwrap().remove(0);
+    let id = item.id.clone();
+    // Claude opened the PR before the crashed Start resumed: link_pr joins an Active item.
+    item.state = WorkState::Active;
+    fx.store.put_item(&item).await.unwrap();
+    w.link_pr(&id, &pr_review(91)).await.unwrap();
+    assert_eq!(transitions(&fx, "t10"), 1, "the PR moved the ticket to In Review");
+    fx.service().retry_step(&id, "tracker_side_effects").await.unwrap();
+    assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (0, 0));
+}
+
+#[tokio::test]
 async fn a_retry_at_the_start_step_still_runs_its_effects_once() {
     need_git!();
     let fx = Fx::new();
