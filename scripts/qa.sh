@@ -65,6 +65,18 @@ ui_wait() {
   rm -f "$ui_log"
   return "$rc"
 }
+clippy_pid=
+# Prints the log of clippy, which runs alongside the Rust tests, once it ends; fails when it failed.
+clippy_wait() {
+  [ -n "$clippy_pid" ] || return 0
+  local rc=0
+  wait "$clippy_pid" || rc=$?
+  clippy_pid=
+  section "cargo clippy (ran alongside the tests): $([ "$rc" = 0 ] && echo passed || echo "FAILED (exit $rc)")"
+  cat "$clippy_log"
+  rm -f "$clippy_log"
+  return "$rc"
+}
 if [[ "$part" == all ]]; then
   ui_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-ui.XXXXXX")"
   (qa_failed=0 && ui_checks && exit "$qa_failed") >"$ui_log" 2>&1 &
@@ -85,14 +97,16 @@ step python3 scripts/set-version_test.py
 
 if want rust; then
   if [ ${#pkgs[@]} -eq 0 ]; then
-    scope=(--workspace) fmt_scope=(--all) doc_scope=(--workspace)
+    scope=(--workspace) fmt_scope=(--all)
   else
-    scope=() fmt_scope=() doc_scope=()
+    scope=() fmt_scope=()
     for p in "${pkgs[@]}"; do scope+=(-p "$p"); done
     fmt_scope=("${scope[@]}")
-    # cargo test --doc fails on a package without a library target.
-    for p in $(python3 scripts/affected.py libs "${pkgs[@]}"); do doc_scope+=(-p "$p"); done
   fi
+  # cargo test --doc fails on a package without a library target, and builds one that has `doctest = false`
+  # (kelta-desktop: the whole of Tauri, for no doc test, #561): name only the doc-tested libraries.
+  doc_scope=()
+  for p in $(python3 scripts/affected.py libs ${pkgs[@]+"${pkgs[@]}"}); do doc_scope+=(-p "$p"); done
 
   section "cargo fmt ${fmt_scope[*]} -- --check"
   step cargo fmt "${fmt_scope[@]}" -- --check
@@ -104,11 +118,17 @@ if want rust; then
     step cargo hakari manage-deps --dry-run
   fi
 
-  section "cargo clippy ${scope[*]} --all-targets --locked -- -D warnings"
+  # clippy and the test build each wait on one crate at a time (kelta-proto, kelta-core) more than on the cores (#561):
+  # clippy runs alongside the tui-sim, test and doc builds, in its own target dir so neither waits on the other's lock.
+  section "cargo clippy ${scope[*]} --all-targets --locked -- -D warnings (in the background: its log follows the tests)"
   # With QA_KEEP_GOING=1, a crate that fails does not stop clippy on the crates that do not depend on it.
   keep_going=
   [ "${QA_KEEP_GOING:-0}" != 1 ] || keep_going=--keep-going
-  step cargo clippy "${scope[@]}" --all-targets --locked $keep_going -- -D warnings
+  clippy_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-clippy.XXXXXX")"
+  cargo clippy "${scope[@]}" --all-targets --locked --target-dir target/clippy $keep_going -- -D warnings >"$clippy_log" 2>&1 &
+  clippy_pid=$!
+  # A failing step exits early: still wait for clippy and the UI checks, and show their logs.
+  trap 'rc=$?; clippy_wait || rc=1; ui_wait || rc=1; exit "$rc"' EXIT
 
   # kelta-term's tests exec the tui-sim fixture: build it here, not inside a test's own nextest clock (#517).
   # tui_sim() in crates/kelta-term/tests/it/common/mod.rs finds target/debug/tui-sim and builds nothing.
@@ -129,6 +149,7 @@ if want rust; then
     section "cargo test ${scope[*]} --locked --no-fail-fast (cargo-nextest not installed)"
     step cargo test "${scope[@]}" --locked --no-fail-fast
   fi
+  step clippy_wait
 fi
 
 step ui_wait

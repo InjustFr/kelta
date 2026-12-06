@@ -51,11 +51,11 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # tauri::generate_context! needs ui/dist; the cargo commands compile what qa.sh rust does (nextest builds as cargo test --no-run).
+      # tauri::generate_context! needs ui/dist; the cargo commands compile what qa.sh rust does, into the same target dirs (nextest builds as cargo test --no-run; clippy goes to target/clippy, #561).
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @kelta/ui run build
-          cargo clippy --workspace --all-targets --locked
+          cargo clippy --workspace --all-targets --locked --target-dir target/clippy
           cargo build -p tui-sim --locked
           cargo test --workspace --locked --no-run
