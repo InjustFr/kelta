@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.11.0](https://github.com/InjustFr/kelta/compare/v1.10.0...v1.11.0) (2026-12-06)
+
+### Features
+
+* **tickets:** solo dev mode and cross-project workflow board ([#553](https://github.com/InjustFr/kelta/issues/553)) ([0d2b988](https://github.com/InjustFr/kelta/commit/0d2b9888266a938d9c9cf6f877b1f790376ef95c)), closes [#551](https://github.com/InjustFr/kelta/issues/551) [#551](https://github.com/InjustFr/kelta/issues/551)
+
 ## [1.10.0](https://github.com/InjustFr/kelta/compare/v1.9.2...v1.10.0) (2026-12-02)
 
 ### Features
