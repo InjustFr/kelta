@@ -34,7 +34,9 @@
 
   const base = $derived(buildItems());
   const parsed = $derived(parseQuery(query));
-  const wantsTickets = $derived(!parsed.groups || parsed.groups.includes('Tickets'));
+  const wantsTickets = $derived(
+    settings.trackerViews && (!parsed.groups || parsed.groups.includes('Tickets')),
+  );
 
   const results = $derived.by((): PaletteItem[] => {
     const { groups, text: q } = parsed;

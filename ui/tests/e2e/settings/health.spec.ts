@@ -1,7 +1,9 @@
 // Settings › Health (#411): one row per problem with a button that fixes it or opens its setting.
 import { expect, test } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test.use({ colorScheme: 'dark' });
 

@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Layout } from '$lib/gen';
 
-import { activeProject, boot, callsOf, cssColor, dispatch } from './helpers';
+import { activeProject, boot, callsOf, cssColor, dispatch, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 /** The last save of the global views' built-in layout: its active tab is the view the core polls. */
 async function globalSave(page: Page): Promise<unknown> {

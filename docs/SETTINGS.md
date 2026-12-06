@@ -41,6 +41,7 @@ Types: `str`, `bool`, `int`, `float`, `enum(a|b)`, `list<T>`, `map<K,V>`, `Secre
 | `light_theme` | str | `bezel-light` | scope global; same for light mode, fallback `bezel-light` |
 | `updates` | bool | `true` | scope global; check for updates after start and on focus (at most every 6 h); `false` stops automatic checks, Settings → General "Check now" still works |
 | `animations` | enum(auto\|on\|reduced\|off) | `auto` | scope global; motion that explains (DESIGN §8, #398): `auto` = `on`, `reduced` in safe graphics mode; `reduced` keeps fades and loaders, nothing moves or pulses; `off` ends every animation. The OS "reduce motion" preference always means `off`. Applies at once |
+| `tracker_views` | bool | `false` | scope global; Settings → General → Workspace "Tickets and pull requests". `true` shows Queue, Tickets and Pull requests in the sidebar with their keys and palette commands; the work tab's stage track and step action; the Story panel's Ticket, Changes and Pull request sections; the Sources, Reviews and Tags settings sections; the PR feedback, red CI and review request stops of `attention.next`; and PR, CI and review notifications. `false` hides them, deletes nothing, and leaves MCP tools, background runs and work items as they are. Applies at once (DIRECTION §3, #572) |
 
 ### [window]  (scope global)
 | Key | Type | Default | Notes |

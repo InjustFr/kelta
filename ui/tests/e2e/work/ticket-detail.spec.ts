@@ -2,7 +2,9 @@
 // filter + Enter, and the palette's "Move KEY to…" with a move the tracker refuses.
 import { expect, test } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test('detail: m opens the status picker, typing filters, Enter moves', async ({ page }) => {
   await boot(page);

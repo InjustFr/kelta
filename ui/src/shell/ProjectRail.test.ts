@@ -5,7 +5,7 @@ import type { LayoutNode } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { allPanes } from '$lib/layout';
-import { layout, projects, sessions, tools, ui, work } from '$lib/stores';
+import { layout, projects, sessions, settings, tools, ui, work } from '$lib/stores';
 
 import { confirms } from './confirm.svelte';
 import { jumplist, noteFocus } from './jumplist';
@@ -27,7 +27,7 @@ let m: MockControls;
 
 /** Every open layout loaded (as the shell preloads them); `toolTab` leaves shop's Shell tab with lazydocker only. */
 async function setup(toolTab = false) {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   m = created.controls;
   setTransport(created.transport);
   if (toolTab) {
@@ -39,7 +39,7 @@ async function setup(toolTab = false) {
   layout.byProject = {};
   tools.byProject = {};
   ui.view = null;
-  await Promise.all([projects.load(), sessions.load(), work.load()]);
+  await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
   await Promise.all(projects.list.filter((p) => p.open).map((p) => layout.ensure(p.id)));
   await tools.load(projects.activeId ?? 'home');
   return render(ProjectRail);

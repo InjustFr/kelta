@@ -2,6 +2,10 @@
 // approve a review, Now's review requests and ticket rows. The shell is L2's: the harness page hosts the panes.
 import { expect, test, type Page } from '@playwright/test';
 
+import { withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
+
 const HARNESS = '/tests/e2e/work/harness/index.html';
 
 async function boot(page: Page): Promise<string[]> {

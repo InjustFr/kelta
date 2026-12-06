@@ -406,11 +406,17 @@ export function rowKey(row: NowRow): string {
 
 /**
  * Mod+J's queue across projects: Claude needs input, error or rate-limited, ready for review, feedback
- * or red CI on my PRs, review requests (blocking first). Oldest first within a band.
+ * or red CI on my PRs, review requests (blocking first). Oldest first within a band. `tracker` false
+ * (`app.tracker_views` off): the Claude bands only.
  */
-export function jumpQueue(sections: readonly Section[], sessions: readonly SessionInfo[]): Jump[] {
+export function jumpQueue(
+  sections: readonly Section[],
+  sessions: readonly SessionInfo[],
+  tracker = true,
+): Jump[] {
   const out: (Jump & { blocking: boolean; at: string })[] = [];
   const add = (row: NowRow, band: number, blocking = false): void => {
+    if (!tracker && band >= 3) return;
     out.push({ row, band, label: t(BANDS[band]!), blocking, at: waitingSince(row) });
   };
   for (const s of sections)

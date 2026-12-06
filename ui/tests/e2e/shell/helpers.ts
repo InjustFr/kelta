@@ -17,6 +17,13 @@ export async function boot(page: Page, platform: Platform = 'linux'): Promise<vo
   await waitForAttached(page, 2);
 }
 
+/** `app.tracker_views = true` in the mock settings of every load (Queue, Tickets, Pull requests shown). */
+export async function withTracker(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.__keltaMockSettings = { 'app.tracker_views': true };
+  });
+}
+
 /** What `value` (a colour, var() or color-mix) computes to as an rgb() string, as box-shadow and color report it. */
 export async function cssColor(page: Page, value: string): Promise<string> {
   return page.evaluate((v) => {

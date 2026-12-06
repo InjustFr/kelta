@@ -38,4 +38,8 @@ updates: boolean,
 /**
  * Motion that shows what changed: loaders, rows moving, menus and sheets opening. Auto is on, and reduced in safe graphics mode; reduced keeps fades and loaders only.
  */
-animations: Animations, };
+animations: Animations, 
+/**
+ * Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.
+ */
+tracker_views: boolean, };

@@ -4,7 +4,9 @@
 // IPC), and narrow windows drop items in the stated order.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, unfold } from './helpers';
+import { boot, dispatch, unfold, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const bar = (page: Page) => page.getByTestId('contextbar');
 

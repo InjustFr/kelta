@@ -1,7 +1,9 @@
 // Ship and Finish on the mock IPC, keyboard only (FLOW §4.5, §4.6, §7.1): the full app shell.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const SHOP_142 = '0199a6b2-0000-7000-8000-00000000a001';
 const SHOP_120_MERGED = '0199a6b2-0000-7000-8000-00000000a007';

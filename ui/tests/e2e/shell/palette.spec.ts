@@ -1,7 +1,9 @@
 // Command palette, project switcher, Next waiting (attention.next, Mod+J) and the jumplist across projects.
 import { expect, test } from '@playwright/test';
 
-import { activeProject, boot, callsOf, dispatch, SESSIONS } from './helpers';
+import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 test.describe('palette', () => {
   test('jumps to a session of another project and focuses its pane', async ({ page }) => {

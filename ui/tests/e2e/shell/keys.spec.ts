@@ -2,7 +2,9 @@
 // disabled webview shortcuts.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS, unfold } from './helpers';
+import { boot, callsOf, dispatch, SESSIONS, unfold, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 /** Bytes written to a session (decoded) by `session_write`. */
 async function written(page: Page, id: string): Promise<string[]> {

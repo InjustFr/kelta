@@ -2013,6 +2013,7 @@ export const settingsDefault: Settings = {
     "quit_sessions": "ask",
     "restore_mode": "lazy",
     "theme": "system",
+    "tracker_views": false,
     "updates": true
   },
   "claude": {

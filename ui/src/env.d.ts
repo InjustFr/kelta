@@ -21,6 +21,8 @@ interface Window {
   __KELTA_DETACHED__?: import('./shell/detached').DetachedTab;
   /** Mock IPC controls (VITE_IPC=mock only). */
   __keltaMock?: import('$lib/ipc/mock').MockControls;
+  /** Mock settings overrides read at boot (VITE_IPC=mock only, e2e init scripts). */
+  __keltaMockSettings?: Record<string, import('$lib/gen').JsonValue>;
   /** Debug handles for e2e tests (VITE_IPC=mock only). */
   __kelta?: {
     stores: typeof import('$lib/stores');

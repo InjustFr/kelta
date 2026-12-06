@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dispatch } from '$lib/actions';
+import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import type { RunClaim, SessionStatus, WorkItem } from '$lib/gen';
-import { layout, projects, reviews, sessions, toasts, ui, work } from '$lib/stores';
+import { layout, projects, reviews, sessions, settings, toasts, ui, work } from '$lib/stores';
 import { menuView, type MenuItem } from '$lib/ui/Menu.svelte';
 
 import '../reviews/actions';
@@ -25,13 +26,13 @@ import { onActions, REFRESH_EVENT, workUi } from './ui.svelte';
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   toasts.clear();
   ui.sheets = [];
   selectTicket(null, null);
-  await projects.load();
+  await Promise.all([projects.load(), settings.load()]);
   await layout.load('shop');
 });
 
@@ -316,6 +317,26 @@ describe('work menu: what can run now, then Not available now (#405, #439)', () 
     ]);
     expect(now.find((e) => e.id === 'rebase')?.detail).toBe('↓3');
     work.git = {};
+  });
+
+  it('has no next step, ticket, pull request or lifecycle entry while app.tracker_views is off', async () => {
+    await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
+    await settings.load();
+    const phase = { ...phaseNow(workItem), id: 'in_review' as const, primary: 'open_pr' as const };
+    const ids = workMenu({ ...workItem, state: { kind: 'pr_open' } }, phase).map((e) => e.id);
+    for (const id of ['primary', 'ship', 'fix', 'rebase', 'open_pr', 'open_ticket', 'merge'])
+      expect(ids).not.toContain(id);
+    expect(ids).toContain('go_claude');
+  });
+
+  it('still lists a work-item primary (Retry) while app.tracker_views is off', async () => {
+    await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
+    await settings.load();
+    const item: WorkItem = { ...workItem, state: { kind: 'failed', step: 'setup', message: '1' } };
+    const phase = phaseNow(item);
+    expect(phase.primary).toBe('retry');
+    const entry = workMenu(item, phase).find((e) => e.id === 'primary');
+    expect(entry?.label).toMatch(/^Retry /);
   });
 });
 

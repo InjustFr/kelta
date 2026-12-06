@@ -4,7 +4,7 @@
 import { formatDate, t } from '$lib/i18n/index.svelte';
 import type { KeltaError, TicketRef } from '$lib/gen';
 import { outsideJump } from '$lib/ipc/commands';
-import { projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
+import { projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
 import { hud } from '../../shell/hud.svelte';
@@ -187,11 +187,12 @@ let lastJump: string | null = null;
 export async function nextWaiting(delta: 1 | -1 = 1): Promise<void> {
   flushJump();
   const sections = currentSections();
-  const queue = jumpQueue(sections, sessions.all);
+  const queue = jumpQueue(sections, sessions.all, settings.trackerViews);
   if (queue.length === 0) {
     const up = sections.find((s) => s.id === 'next_up') ?? sections.find((s) => s.id === 'up_next');
     const queued = up ? up.rows.length + up.more : 0;
-    if (up && queued)
+    if (!settings.trackerViews) hud.show(t('nothing waiting'));
+    else if (up && queued)
       hud.show(`${t('nothing waiting')} · ${queued} ${t(up.label).toLowerCase()}`, {
         action: 'inbox.open',
         label: t(up.label),

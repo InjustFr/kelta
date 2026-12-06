@@ -43,7 +43,7 @@ import {
   type Direction,
   type PaneNode,
 } from '$lib/layout';
-import { layout, projects, sessions, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
+import { layout, projects, sessions, settings, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
 import { terminalPool } from '$lib/terminal';
 
 import { phaseNow, unfinishedWork } from '../views/work/live';
@@ -243,6 +243,12 @@ export function cycleProject(delta: 1 | -1): void {
   const next = rail[(at + delta + rail.length) % rail.length];
   if (next) void activateProject(next.id);
 }
+
+/** The tracker's global views (DIRECTION §3). */
+const TRACKER_VIEWS: readonly GlobalView[] = ['now', 'tickets', 'reviews'];
+/** Hidden by `app.tracker_views = false`; unknown (shown) until the settings load. */
+export const viewHidden = (view: GlobalView): boolean =>
+  settings.value() !== null && !settings.trackerViews && TRACKER_VIEWS.includes(view);
 
 export const VIEW_NAMES: Record<GlobalView, string> = {
   get tickets() {

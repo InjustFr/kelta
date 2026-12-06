@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { sheetRegistry } from '$app/registry';
 
 import type { ActionButtonDef, PaneContent, PluginInfo, ScreenDef, TemplateCtx } from '$lib/gen';
+import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, plugins, projects, reviews, sessions, settings, tools, toasts, ui, work } from '$lib/stores';
@@ -35,7 +36,7 @@ import {
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   layout.byProject = {};
@@ -43,6 +44,26 @@ beforeEach(async () => {
   await tools.load('shop');
   await plugins.load();
   ui.view = null;
+});
+
+it('hides the tracker actions, pull requests and tracker settings sections while app.tracker_views is off', async () => {
+  await settings.loadSchema();
+  expect(actionItems().map((i) => i.id)).toContain('action:inbox.open');
+  expect(settingsItems().map((i) => i.id)).toContain('setting:sources');
+  await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
+  await settings.load();
+  const actions = actionItems().map((i) => i.id);
+  for (const id of ['inbox.open', 'tickets.open', 'reviews.open', 'work.start', 'work.next'])
+    expect(actions).not.toContain(`action:${id}`);
+  expect(settings.hides('work.next')).toBe(true);
+  expect(actions).toContain('action:workflows.open');
+  const sections = settingsItems().map((i) => i.id);
+  for (const id of ['sources', 'reviews', 'tags']) expect(sections).not.toContain(`setting:${id}`);
+  expect(buildItems().some((i) => i.group === 'Pull requests')).toBe(false);
+  await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: true });
+  await settings.load();
+  expect(actionItems().map((i) => i.id)).toContain('action:inbox.open');
+  expect(settingsItems().map((i) => i.id)).toContain('setting:sources');
 });
 
 /** The active project's only tab: one pane showing `content`, the tab owned by `workItemId`. */

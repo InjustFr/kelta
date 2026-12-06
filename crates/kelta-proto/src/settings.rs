@@ -205,6 +205,9 @@ pub struct AppSettings {
     /// Motion that shows what changed: loaders, rows moving, menus and sheets opening. Auto is on, and reduced in safe graphics mode; reduced keeps fades and loaders only.
     #[schemars(extend("x-kelta-scope" = ["global"]))]
     pub animations: Animations,
+    /// Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.
+    #[schemars(extend("x-kelta-scope" = ["global"]))]
+    pub tracker_views: bool,
 }
 
 impl Default for AppSettings {
@@ -220,6 +223,7 @@ impl Default for AppSettings {
             light_theme: "bezel-light".into(),
             updates: true,
             animations: Animations::Auto,
+            tracker_views: false,
         }
     }
 }
@@ -2279,6 +2283,16 @@ mod tests {
         assert!(!WorkSettings::default().solo);
         let s: Settings = toml::from_str("[work]\nsolo = true\n").unwrap();
         assert!(s.work.solo);
+    }
+
+    #[test]
+    fn tracker_views_defaults_off_and_round_trips() {
+        assert!(!AppSettings::default().tracker_views);
+        let s: Settings = toml::from_str("[app]\ntheme = \"dark\"\n").unwrap();
+        assert!(!s.app.tracker_views);
+        let s: Settings = toml::from_str("[app]\ntracker_views = true\n").unwrap();
+        assert!(s.app.tracker_views);
+        assert_eq!(serde_json::from_value::<Settings>(serde_json::to_value(&s).unwrap()).unwrap(), s);
     }
 
     #[test]

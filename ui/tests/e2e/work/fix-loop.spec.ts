@@ -2,6 +2,10 @@
 // only) and a conflicted rebase (stopped → abort, then resolved → force push confirmation).
 import { expect, test, type Page } from '@playwright/test';
 
+import { withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
+
 const HARNESS = '/tests/e2e/work/harness/index.html';
 const SUBMIT = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
 

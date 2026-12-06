@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Layout } from '$lib/gen';
 
-import { activeProject, boot, callsOf, dispatch } from './helpers';
+import { activeProject, boot, callsOf, dispatch, withTracker } from './helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 async function globalSave(page: Page): Promise<unknown> {
   const saves = await callsOf(page, 'layout_save');
