@@ -1,9 +1,8 @@
 <script lang="ts">
-  // The stage track (#399): Ticket to Deploy, or Ticket then the source's pipeline steps (#462). The line runs to the furthest stage reached, the mark sits
+  // The stage track (#399): Ticket to Deploy. The line runs to the furthest stage reached, the mark sits
   // where the item is now and its shape says whose move it is. Now, Tickets and Reviews rows share it;
   // `labels` names every stage under its dot (#438).
   import { msg, t } from '$lib/i18n/index.svelte';
-  import { Lamp } from '$lib/ui';
 
   import { STAGES, type Mark, type Stage } from '../stage';
 
@@ -23,12 +22,9 @@
     broken: msg('broken'),
     done: msg('done'),
   };
-  // A pipeline track (#462) names Ticket then the source's steps; else the six default stages.
-  const names = $derived(stage.labels ?? STAGES);
+  const names = STAGES;
   const last = $derived(names.length - 1);
-  const whose = $derived(
-    stage.working ? `${t(WHOSE[stage.mark])}, ${t('Claude working')}` : t(WHOSE[stage.mark]),
-  );
+  const whose = $derived(t(WHOSE[stage.mark]));
   const pct = (i: number): string => `${(i / last) * 100}%`;
   const label = $derived(
     stage.unconfirmed
@@ -65,9 +61,7 @@
               class:unconfirmed={stage.unconfirmed}
             ></span>{/if}<i class:past={!stage.unconfirmed && i <= stage.reached} style:left="50%"
           ></i>{#if i === stage.at}<span class="mark {stage.mark}" style:left="50%"></span>{/if}</span
-        ><span class="name" class:now={i === stage.at}
-          >{#if i === stage.at && stage.working}<Lamp level="working" />{/if}{t(name)}</span
-        ></span
+        ><span class="name" class:now={i === stage.at}>{t(name)}</span></span
       >{/each}
   </span>
 {:else}
@@ -81,7 +75,7 @@
         class:first={stage.at === 0}
         class:last={stage.at === last}
         style:left={pct(stage.at)}
-        >{#if stage.working}<Lamp level="working" />{/if}{stage.unconfirmed
+        >{stage.unconfirmed
           ? t('{stage}, per the tracker', { stage: t(names[stage.at]!) })
           : t(names[stage.at]!)}</span
       >{/if}

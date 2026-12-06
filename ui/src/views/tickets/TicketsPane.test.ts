@@ -7,18 +7,7 @@ import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import type { PaneContent, Settings } from '$lib/gen';
-import {
-  GLOBAL,
-  layout,
-  projects,
-  reviews,
-  settings,
-  ticketSteps,
-  tickets,
-  toasts,
-  ui,
-  work,
-} from '$lib/stores';
+import { GLOBAL, layout, projects, reviews, settings, tickets, toasts, ui, work } from '$lib/stores';
 
 import { activateProject } from '../../shell/nav';
 import { globalContent, loadGlobalLayout } from '../work/nav';
@@ -462,8 +451,6 @@ describe('TicketsPane workbench', () => {
     expect(container.querySelector('[data-group="ready"] .k-group-hint')?.textContent).toBe(
       'To do, ready to start',
     );
-    await press('G'); // step (#551)
-    expect(groupNames(container)).toEqual(['Not started 5']);
     await press('G');
     expect(container.querySelector('[data-group="ready"] .k-group-hint')?.textContent).toBe(
       'No work yet, ready to start',
@@ -1141,163 +1128,5 @@ describe('TicketsPane in the rail Tickets view', () => {
       scope: { kind: 'all' },
       source_id: null,
     });
-  });
-});
-
-describe('TicketsPane steps (#551)', () => {
-  const stepDef = (id: string, label: string) => ({
-    id,
-    label,
-    enter: [],
-    transition_to: null,
-    comment: null,
-  });
-  const shop = (key: string) => ({ account: 'jira-acme', key, id: key.replace('SHOP-', '10') });
-  const at = (key: string, step_id: string) =>
-    ticketSteps.apply({
-      type: 'ticket.step',
-      step: {
-        ticket: shop(key),
-        source_id: 'shop',
-        step_id,
-        entered_at: '2026-01-01T00:00:00Z',
-        by: 'manual',
-      },
-    });
-  const stepCalls = () => mock.calls.filter((c) => c.cmd === 'ticket_step_set');
-  const LANES = ['__not_started', 'implementing', 'pr', 'review', 'merge', 'done'];
-  const lanesOf = (c: HTMLElement) =>
-    [...c.querySelectorAll<HTMLElement>('[data-column]')].map((l) => l.dataset.column);
-
-  beforeEach(() => {
-    ticketSteps.byKey = {};
-  });
-
-  /** Billing follows its own steps, so the scope holds two sets of steps. */
-  async function twoFlows(extra: Record<string, unknown> = {}): Promise<HTMLElement> {
-    mockSources().find((s) => s.id === 'billing')!.tracker.pipeline = [
-      stepDef('build', 'Build'),
-      stepDef('ship', 'Ship'),
-    ];
-    await settings.load();
-    inLayout();
-    const { container } = render(TicketsPane, {
-      props: {
-        projectId: 'shop',
-        tabId: 'tab-1',
-        paneId: 'pane-1',
-        content: {
-          kind: 'tickets',
-          scope: { kind: 'all' },
-          view_id: null,
-          mode: 'list',
-          who: 'anyone',
-          ...extra,
-        },
-        visible: true,
-        focused: true,
-      },
-    });
-    if (!extra.who) await waitFor(() => expect(row(container, 'SHOP-151')).not.toBeNull());
-    return container;
-  }
-
-  it('lists a Steps section when the scope holds two sets of steps; a pick narrows and saves, a source clears it', async () => {
-    const container = await twoFlows();
-    await press('f');
-    await press('v');
-    const items = (await screen.findAllByRole('menuitem')).map((m) => m.textContent?.trim() ?? '');
-    expect(items[0]).toMatch(/^Implementing → PR → Review → Merge → Done/);
-    expect(items[1]).toMatch(/^Build → Ship\s*Billing board$/);
-    expect(items[2]).toBe('All sources');
-    expect(screen.getByText('Steps')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('menuitem', { name: /^Build → Ship/ }));
-    await waitFor(() => expect(row(container, 'SHOP-151')).toBeNull());
-    expect(container.querySelectorAll('[data-key]').length).toBeGreaterThan(0);
-    expect(savedContent()).toMatchObject({ steps: 'build,ship', source_id: null });
-    expect(await screen.findByRole('button', { name: /Steps: Build → Ship/ })).toBeTruthy();
-    await press('f');
-    await press('v');
-    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Shop board' }));
-    expect(savedContent()).toMatchObject({ steps: null, source_id: 'shop' });
-  });
-
-  it('a Steps pick that empties the list shows the list empty state naming the steps, not "No match"', async () => {
-    await twoFlows({ who: 'unassigned', steps: 'build,ship' });
-    expect(await screen.findByText(/Every ticket on Steps: Build → Ship has an owner/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
-  });
-
-  it('Group by Step is dimmed while the list mixes steps, and enabled after a Steps pick', async () => {
-    await twoFlows();
-    await openView();
-    const option = () => screen.getByRole('option', { name: 'Step' });
-    expect(option().getAttribute('aria-disabled')).toBe('true');
-    expect(option().getAttribute('title')).toBe(
-      'Your sources follow different steps. Pick one set of steps in the source menu (v).',
-    );
-    await press('Escape');
-    await press('f');
-    await press('v');
-    await fireEvent.click(await screen.findByRole('menuitem', { name: /^Build → Ship/ }));
-    await openView();
-    expect(option().getAttribute('aria-disabled')).toBeNull();
-  });
-
-  it('board lanes: Not started, the steps in order, then Other when non-empty', async () => {
-    await work.load();
-    const { container } = mountBoard('board', 'shop', { group: 'step' });
-    await ready(container);
-    expect(lanesOf(container)).toEqual(LANES);
-    expect(laneOf(container, 'SHOP-151')).toBe('__not_started');
-    at('SHOP-120', 'review');
-    at('SHOP-142', 'gone');
-    await waitFor(() => expect(laneOf(container, 'SHOP-120')).toBe('review'));
-    expect(laneOf(container, 'SHOP-142')).toBe('__other');
-    expect(lanesOf(container)).toEqual([...LANES, '__other']);
-  });
-
-  it('Shift+→ moves a card to the next step, Shift+← back; the event moves it live', async () => {
-    await work.load();
-    const { container } = mountBoard('board', 'shop', { group: 'step' });
-    await ready(container, 'SHOP-142');
-    await shiftRight();
-    await waitFor(() => expect(stepCalls().at(-1)?.args).toMatchObject({ step_id: 'implementing' }));
-    // The app's event bus is not wired here: the store applies the core's `ticket.step` by hand.
-    at('SHOP-142', 'implementing');
-    await waitFor(() => expect(laneOf(container, 'SHOP-142')).toBe('implementing'));
-    const lists = mock.calls.filter((c) => c.cmd === 'tracker_list').length;
-    at('SHOP-142', 'merge');
-    await waitFor(() => expect(laneOf(container, 'SHOP-142')).toBe('merge'));
-    expect(mock.calls.filter((c) => c.cmd === 'tracker_list').length).toBe(lists);
-    await fireEvent.keyDown(screen.getByTestId('tickets-pane'), { key: 'ArrowLeft', shiftKey: true });
-    await waitFor(() => expect(stepCalls().at(-1)?.args).toMatchObject({ step_id: 'review' }));
-  });
-
-  it('a card without work is refused with a toast and calls nothing', async () => {
-    await work.load();
-    const { container } = mountBoard('board', 'shop', { group: 'step' });
-    await ready(container, 'SHOP-151');
-    await shiftRight();
-    await waitFor(() =>
-      expect(toasts.list.some((x) => x.toast.text === 'No work on this ticket yet. Start work first.')).toBe(
-        true,
-      ),
-    );
-    expect(stepCalls()).toEqual([]);
-    expect(laneOf(container, 'SHOP-151')).toBe('__not_started');
-  });
-
-  it('dragging to a step lane moves there; a drop on Not started does nothing', async () => {
-    await work.load();
-    const { container } = mountBoard('board', 'shop', { group: 'step' });
-    await ready(container, 'SHOP-142');
-    const lane = (id: string) => container.querySelector<HTMLElement>(`[data-column="${id}"]`)!;
-    await fireEvent.dragStart(card(container, 'SHOP-142')!);
-    await fireEvent.drop(lane('__not_started'));
-    expect(stepCalls()).toEqual([]);
-    await fireEvent.dragStart(card(container, 'SHOP-142')!);
-    await fireEvent.drop(lane('pr'));
-    await waitFor(() => expect(stepCalls().at(-1)?.args).toMatchObject({ step_id: 'pr' }));
   });
 });
