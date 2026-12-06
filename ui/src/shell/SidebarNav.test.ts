@@ -60,10 +60,10 @@ describe('Sidebar', () => {
 
   it('Overview counts Needs you and Failed, Workflows counts running runs', async () => {
     const r = await setup();
-    expect(r.getByTestId('overview-needs').textContent).toBe('1');
+    expect(r.getByTestId('overview-needs').textContent).toBe('Needs you1');
     expect(r.queryByTestId('overview-failed')).toBeNull();
     sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'error' });
-    await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('1');
+    await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed1');
     expect(r.queryByTestId('workflows-running')).toBeNull();
     sessions.runs = {
       [SHOP_CLAUDE]: [
@@ -81,7 +81,7 @@ describe('Sidebar', () => {
         },
       ],
     };
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('1');
+    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working1');
   });
 
   it('the Tracker group shows only with app.tracker_views', async () => {

@@ -4,8 +4,8 @@
   import { dispatch } from '$lib/actions';
   import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
   import { allPanes, paneSession } from '$lib/layout';
-  import { layout, projects, sessions, settings, toasts, tools, ui, type GlobalView } from '$lib/stores';
-  import { stateOf, type RunState } from '$lib/state';
+  import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
+  import { STATE_WORD, stateOf, type RunState } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
   import { frames } from '$lib/terminal/raf';
   import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
@@ -26,7 +26,6 @@
     openRow,
     openView,
     railProjects,
-    railToolsOf,
     requestCloseTab,
     rowLabel,
     selectRow,
@@ -43,12 +42,6 @@
   // `project.goto.N` index of each tab row.
   const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
 
-  // The tool list behind the tool keys and the palette.
-  const toolsOf = $derived(railToolsOf());
-  $effect(() => {
-    if (tools.byProject[toolsOf] === undefined) void tools.load(toolsOf);
-  });
-
   // The badges: Claude sessions that need you or failed, and running workflow runs.
   const claude = $derived(sessions.all.filter((s) => s.kind.type === 'claude').map(stateOf));
   const needs = $derived(claude.filter((s) => s === 'needs').length);
@@ -58,12 +51,6 @@
       .flat()
       .filter((r) => r.status === 'running').length,
   );
-
-  // Runs a Claude session started before this window listened (once per session; events keep them current).
-  $effect(() => {
-    for (const s of sessions.all)
-      if (s.kind.type === 'claude' && s.lifecycle === 'live') void sessions.loadRuns(s.id);
-  });
 
   // ---- elapsed time of a Working or Needs you row ----
 
@@ -335,10 +322,16 @@
     <Icon name={icon} size={16} />
     <span class="name">{VIEW_NAMES[view]}</span>
     {#if view === 'overview'}
-      {#if needs}<span class="badge needs k-num" data-testid="overview-needs">{needs}</span>{/if}
-      {#if failed}<span class="badge failed k-num" data-testid="overview-failed">{failed}</span>{/if}
+      {#if needs}<span class="badge needs k-num" data-testid="overview-needs"
+          ><span class="k-visually-hidden">{t(STATE_WORD.needs)}</span>{needs}</span
+        >{/if}
+      {#if failed}<span class="badge failed k-num" data-testid="overview-failed"
+          ><span class="k-visually-hidden">{t(STATE_WORD.failed)}</span>{failed}</span
+        >{/if}
     {:else if view === 'workflows' && running}
-      <span class="badge k-num" data-testid="workflows-running">{running}</span>
+      <span class="badge k-num" data-testid="workflows-running"
+        ><span class="k-visually-hidden">{t(STATE_WORD.working)}</span>{running}</span
+      >
     {/if}
   </button>
 {/snippet}
@@ -667,6 +660,11 @@
   .edge:focus-visible {
     outline: 2px solid var(--k-focus);
     outline-offset: 1px;
+  }
+
+  /* The scroller would clip the ring of a full-width row. */
+  .item:focus-visible {
+    outline-offset: -2px;
   }
 
   .new {
