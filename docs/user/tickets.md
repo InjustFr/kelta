@@ -12,10 +12,6 @@ narrows it to one project. Opening a ticket, its PR or its work from there switc
 board needs one project's columns: palette **Open project board** opens Tickets scoped to the active project, as a
 board.
 
-**Group by Step** shows the tickets by where they stand in their steps: Not started, each step, then Other. Sources
-with the same steps share one step board, so with **All projects** in the top bar, Group by Step and the Board toggle
-show every ticket of those projects in one set of lanes. When your sources follow different steps, pick one set in the
-source menu (`v`, Steps). Drag a card to a step, or press `Shift+←` / `Shift+→`; the ticket needs work started on it.
 Working alone on a project? Turn on **I work alone** in Settings → Work items (per project with Applies to): an open
 pull request with passing checks then reads Ready to merge.
 
@@ -26,7 +22,7 @@ Projects v2 board, a GitLab project, a Linear team, a Gitea repo. A source can h
 accounts, so one board can show Jira and GitHub tickets together.
 
 - Sources live in your global settings (Settings > Sources), not in each project: one `[[sources]]` entry holds
-  the account, the views, the columns and the steps of its tickets, and lists the projects it feeds (none is fine). A
+  the account, the views and the columns of its tickets, and lists the projects it feeds (none is fine). A
   board shared by several projects is set up once. Settings > Projects shows which sources feed each project.
   Boards from older versions moved out of the project files on first launch (a copy of each project file is kept
   in `projects/.trash/`).
@@ -335,7 +331,6 @@ The tools work on any ticket of your Kelta projects by key:
 | `comment_ticket_by_key` | add a Markdown comment |
 | `update_ticket_body` | replace the description (e.g. tick acceptance boxes); fails without writing when it changed since the revision you read (GitHub) |
 | `close_ticket` | close, with an optional comment first (GitHub issues) |
-| `move_ticket_step` | move to a step of its pipeline: forward runs that step's status move and comment, backward only corrects where Kelta has it |
 | `run_workflow` | start a workflow in a background Claude tab: with `key` a ticket run (claims the ticket; a run already live on it comes back `running: true`), else the `global` workflow of `project`; refused `Busy` once live Claude sessions reach `claude.max_live` |
 | `list_review_requests` | pull requests awaiting your review |
 

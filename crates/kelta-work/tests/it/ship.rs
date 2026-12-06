@@ -11,8 +11,7 @@ use kelta_proto::error::{ErrorCode, KeltaError};
 use kelta_proto::events::{BusEvent, bus};
 use kelta_proto::model::{SessionKind, SessionStatus, ShipOrigin, WorkItem, WorkSource, WorkState};
 use kelta_proto::samples;
-use kelta_proto::settings::{PipelineEvent, StepDef, TransitionTarget, Trigger};
-use kelta_proto::tracker::StatusCategory;
+use kelta_proto::settings::TransitionTarget;
 use kelta_work::WorkService;
 
 macro_rules! need_git {
@@ -71,34 +70,6 @@ async fn wait_state(fx: &Fx, item: &WorkItem, pred: impl Fn(&WorkState) -> bool)
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("state never reached");
-}
-
-async fn step_of(fx: &Fx, item: &WorkItem) -> Option<String> {
-    fx.store.ticket_step(item.ticket.as_ref().unwrap()).await.unwrap().map(|s| s.step_id)
-}
-
-async fn wait_step(fx: &Fx, item: &WorkItem, id: &str) {
-    for _ in 0..300 {
-        if step_of(fx, item).await.as_deref() == Some(id) {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("ticket never entered step {id}, at {:?}", step_of(fx, item).await);
-}
-
-fn step(id: &str, enter: Trigger, to: Option<&str>, comment: Option<&str>) -> StepDef {
-    StepDef {
-        id: id.into(),
-        label: id.into(),
-        enter: vec![enter],
-        transition_to: to.map(|name| TransitionTarget::Name { name: name.into() }),
-        comment: comment.map(Into::into),
-    }
-}
-
-fn on(e: PipelineEvent) -> Trigger {
-    Trigger::Event(e)
 }
 
 fn publish_end(fx: &Fx, name: &str, review: &Review) {
@@ -286,16 +257,10 @@ async fn merge_moves_the_ticket_to_done_on_the_last_open_pr_of_the_ticket() {
     let got = wait_state(&fx, &first, |s| matches!(s, WorkState::Merged { .. })).await;
     assert_eq!(got.state, WorkState::Merged { detail: None });
     assert_ne!(fx.tracker.ticket("SHOP-141").unwrap().ticket.status.name, "Done", "#92 is still open");
-    assert_eq!(
-        step_of(&fx, &first).await.as_deref(),
-        Some("implementing"),
-        "the first merge does not enter Done"
-    );
 
     publish_end(&fx, bus::PR_MERGED, &b);
     wait_state(&fx, &second, |s| matches!(s, WorkState::Merged { .. })).await;
     assert_eq!(fx.tracker.ticket("SHOP-141").unwrap().ticket.status.name, "Done");
-    assert_eq!(step_of(&fx, &first).await.as_deref(), Some("done"));
 }
 
 #[tokio::test]
@@ -484,141 +449,6 @@ async fn finish_merged_keeps_a_branch_with_unpushed_commits_when_head_moved_away
     assert!(texts.iter().any(|t| t.starts_with(&format!("Branch {} kept", item.branch))), "{texts:?}");
 }
 
-#[tokio::test]
-async fn ticket_step_stays_pr_when_claude_works_after_an_mcp_ship() {
-    need_git!();
-    let fx = Fx::new();
-    let w = fx.service();
-    w.ensure_listener();
-    let item = started(&fx, &w, "SHOP-141").await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("implementing"));
-    commit(&item, "a.txt");
-    set_claude_status(&fx, &item, SessionStatus::Working);
-    let task = tokio::spawn({
-        let (w, id) = (w.clone(), item.id.clone());
-        async move { w.create_pr(&id, PrDraft::default(), ShipOrigin::Mcp).await }
-    });
-    let push = fx.wait_session(|s| s.name == "git push").await;
-    git(&item.worktree, &["push", "-q", "-u", "origin", &item.branch]);
-    fx.core.exit_session(&push, 0);
-    task.await.unwrap().unwrap();
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("pr"));
-    assert!(fx.core.published().iter().any(|e| e.name == bus::TICKET_STEP));
-
-    let claude = fx.core.sessions().into_iter().find(|s| s.kind == SessionKind::Claude).unwrap().id;
-    let payload = serde_json::json!({ "hook_event_name": "UserPromptSubmit" });
-    fx.core.publish(
-        BusEvent::new(
-            bus::CLAUDE_HOOK,
-            serde_json::json!({ "event": "UserPromptSubmit", "payload": payload }),
-        )
-        .with_session(claude),
-    );
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("pr"), "never back to implementing");
-}
-
-#[tokio::test]
-async fn pr_ready_enters_review_and_runs_its_transition_once() {
-    need_git!();
-    let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("pr", on(PipelineEvent::PrOpened), None, None),
-            step("review", on(PipelineEvent::PrReady), Some("In Review"), None),
-            step("done", on(PipelineEvent::Merged), None, None),
-        ];
-    });
-    let w = fx.service();
-    w.ensure_listener();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let mut review = with_pr(&fx, &item, 91).await;
-    review.draft = false;
-    let updated =
-        || BusEvent::new(bus::PR_UPDATED, serde_json::json!({ "review": review, "changes": ["draft"] }));
-    fx.core.publish(updated());
-    wait_step(&fx, &item, "review").await;
-    let moves = || fx.tracker.calls().iter().filter(|c| c.starts_with("transition:SHOP-141:t10")).count();
-    assert_eq!(moves(), 1);
-    fx.core.publish(updated());
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!((moves(), step_of(&fx, &item).await.as_deref()), (1, Some("review")));
-}
-
-#[tokio::test]
-async fn a_status_trigger_enters_po_review_without_a_transition() {
-    need_git!();
-    let fx = Fx::new();
-    let po = Trigger::Status { status: TransitionTarget::Name { name: "PO Review".into() } };
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("po", po, Some("Done"), Some("Ready for PO")),
-        ];
-    });
-    let w = fx.service();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let mut tk = fx.tracker.ticket("SHOP-141").unwrap().ticket;
-    tk.status = samples::status("12", "PO Review", StatusCategory::InReview);
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("po"));
-    let comments = || fx.tracker.ticket("SHOP-141").unwrap().comments.len();
-    assert_eq!(comments(), 1);
-    assert!(comments_have(&fx, "Ready for PO"));
-    assert!(fx.tracker.calls().iter().all(|c| !c.starts_with("transition:")), "the tracker is already there");
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(comments(), 1);
-}
-
-#[tokio::test]
-async fn a_manual_move_runs_the_entered_step_forward_and_nothing_back() {
-    need_git!();
-    let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("pr", on(PipelineEvent::PrOpened), None, None),
-            step("po", on(PipelineEvent::Approved), Some("In Review"), Some("Ready for PO")),
-            step("done", on(PipelineEvent::Merged), None, None),
-        ];
-    });
-    let w = fx.service();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let t = item.ticket.clone().unwrap();
-    assert_eq!(w.move_step(&t, None).await.unwrap().step_id, "pr", "Next step");
-    let row = w.move_step(&t, Some("po")).await.unwrap();
-    assert_eq!((row.step_id.as_str(), row.by.as_str()), ("po", "manual"));
-    let moves = || fx.tracker.calls().iter().filter(|c| c.starts_with("transition:SHOP-141:t10")).count();
-    assert_eq!(moves(), 1);
-    assert!(comments_have(&fx, "Ready for PO"));
-
-    let calls = fx.tracker.calls().len();
-    let published = || fx.core.published().iter().filter(|e| e.name == bus::TICKET_STEP).count();
-    let before = published();
-    w.move_step(&t, Some("implementing")).await.unwrap();
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("implementing"));
-    assert_eq!(fx.tracker.calls().len(), calls, "a backward move runs no side effect");
-    assert_eq!(published(), before + 1);
-
-    let err = w.move_step(&t, Some("nope")).await.unwrap_err();
-    assert_eq!(err.code, ErrorCode::InvalidArgument);
-    assert!(err.message.contains("unknown step `nope`"), "{}", err.message);
-    w.move_step(&t, Some("done")).await.unwrap();
-    assert_eq!(w.move_step(&t, None).await.unwrap_err().code, ErrorCode::InvalidArgument, "past the last");
-    let mut other = t.clone();
-    other.key = "SHOP-999".into();
-    assert_eq!(w.move_step(&other, None).await.unwrap_err().code, ErrorCode::NotFound);
-    let mut it = fx.store.get_item(&item.id).await.unwrap().unwrap();
-    it.state = WorkState::Finished;
-    fx.store.put_item(&it).await.unwrap();
-    assert_eq!(
-        w.move_step(&t, None).await.unwrap_err().code,
-        ErrorCode::NotFound,
-        "a finished item is no work, as in the UI"
-    );
-}
-
 fn comments_have(fx: &Fx, text: &str) -> bool {
     fx.tracker.ticket("SHOP-141").unwrap().comments.iter().any(|c| c.body_html.contains(text))
 }
@@ -636,6 +466,16 @@ fn transitions(fx: &Fx, id: &str) -> usize {
     fx.tracker.calls().iter().filter(|c| c.starts_with(&p)).count()
 }
 
+async fn wait_transitions(fx: &Fx, id: &str, n: usize) {
+    for _ in 0..300 {
+        if transitions(fx, id) == n {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("never {n} transitions to {id}, at {}", transitions(fx, id));
+}
+
 fn started_comments(fx: &Fx) -> usize {
     fx.tracker.ticket("SHOP-141").unwrap().comments.iter().filter(|c| c.body_html.contains("Started")).count()
 }
@@ -650,59 +490,36 @@ async fn another(fx: &Fx, w: &Arc<WorkService>) -> WorkItem {
     item
 }
 
-fn start_pipeline(fx: &Fx) {
+fn start_flow(fx: &Fx) {
+    let name = |n: &str| Some(TransitionTarget::Name { name: n.into() });
     fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), Some("In Progress"), Some("Started")),
-            step("pr", on(PipelineEvent::PrOpened), Some("In Review"), None),
-            step("done", on(PipelineEvent::Merged), Some("Done"), None),
-        ];
+        s.work.on_start.transition_to = name("In Progress");
+        s.work.on_start.comment = Some("Started".into());
+        s.work.on_pr.transition_to = name("In Review");
+        s.work.on_pr.comment = None;
+        s.work.on_merge.transition_to = name("Done");
     });
 }
 
 #[tokio::test]
-async fn replacing_the_pipeline_never_moves_a_ticket_back() {
+async fn a_pr_moves_the_ticket_and_posts_the_on_pr_comment_once() {
     need_git!();
     let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("pr", on(PipelineEvent::PrOpened), None, None),
-            step("review", on(PipelineEvent::PrReady), None, None),
-            step("done", on(PipelineEvent::Merged), None, None),
-        ];
-    });
+    start_flow(&fx);
+    fx.settings(|s| s.work.on_pr.comment = Some("PR: {pr.url}".into()));
     let w = fx.service();
-    w.ensure_listener();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let mut review = pr_review(91);
-    w.link_pr(&item.id, &review).await.unwrap();
-    wait_step(&fx, &item, "pr").await;
-    review.draft = false;
-    let updated = |r: &Review, c: &str| {
-        BusEvent::new(bus::PR_UPDATED, serde_json::json!({ "review": r, "changes": [c] }))
-    };
-    fx.core.publish(updated(&review, "draft"));
-    wait_step(&fx, &item, "review").await;
-
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("start", on(PipelineEvent::WorkStarted), None, None),
-            step("asked", on(PipelineEvent::ReviewRequested), None, None),
-            step("shipped", on(PipelineEvent::Merged), None, None),
-        ];
-    });
-    review.waiting_on = vec!["me".into()];
-    fx.core.publish(updated(&review, "reviewers"));
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("shipped"), "clamped forward, never `asked`");
+    let first = started(&fx, &w, "SHOP-141").await;
+    w.link_pr(&first.id, &pr_review(91)).await.unwrap();
+    w.link_pr(&first.id, &pr_review(91)).await.unwrap();
+    assert_eq!(transitions(&fx, "t10"), 1);
+    assert!(comments_have(&fx, "PR: https://github.com/acme/shop-api/pull/91"));
 }
 
 #[tokio::test]
 async fn done_then_another_pr_runs_the_start_pr_and_done_transitions_again() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     w.ensure_listener();
     let first = started(&fx, &w, "SHOP-141").await;
@@ -710,16 +527,14 @@ async fn done_then_another_pr_runs_the_start_pr_and_done_transitions_again() {
     w.link_pr(&first.id, &a).await.unwrap();
     publish_end(&fx, bus::PR_MERGED, &a);
     wait_state(&fx, &first, |s| matches!(s, WorkState::Merged { .. })).await;
-    wait_step(&fx, &first, "done").await;
+    wait_transitions(&fx, "t5", 1).await;
 
     let second = another(&fx, &w).await;
-    assert_eq!(step_of(&fx, &second).await.as_deref(), Some("implementing"), "the flow restarted");
     let b = pr_review(92);
     w.link_pr(&second.id, &b).await.unwrap();
-    wait_step(&fx, &second, "pr").await;
     publish_end(&fx, bus::PR_MERGED, &b);
     wait_state(&fx, &second, |s| matches!(s, WorkState::Merged { .. })).await;
-    wait_step(&fx, &second, "done").await;
+    wait_transitions(&fx, "t5", 2).await;
     assert_eq!((transitions(&fx, "t3"), transitions(&fx, "t10"), transitions(&fx, "t5")), (2, 2, 2));
     assert_eq!(started_comments(&fx), 2);
 }
@@ -728,11 +543,10 @@ async fn done_then_another_pr_runs_the_start_pr_and_done_transitions_again() {
 async fn a_sibling_start_at_the_start_step_posts_the_comment_once() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     started(&fx, &w, "SHOP-141").await;
-    let second = another(&fx, &w).await;
-    assert_eq!(step_of(&fx, &second).await.as_deref(), Some("implementing"));
+    another(&fx, &w).await;
     assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (1, 1));
 }
 
@@ -740,7 +554,7 @@ async fn a_sibling_start_at_the_start_step_posts_the_comment_once() {
 async fn sibling_starts_at_once_post_the_start_comment_once() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     let mut t = samples::ticket_ref();
     t.key = "SHOP-141".into();
@@ -759,22 +573,20 @@ async fn sibling_starts_at_once_post_the_start_comment_once() {
 async fn a_sibling_start_never_moves_the_ticket_back() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     w.ensure_listener();
     let first = started(&fx, &w, "SHOP-141").await;
     w.link_pr(&first.id, &pr_review(91)).await.unwrap();
-    wait_step(&fx, &first, "pr").await;
-    let second = another(&fx, &w).await;
-    assert_eq!(step_of(&fx, &second).await.as_deref(), Some("pr"));
-    assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (1, 1));
+    another(&fx, &w).await;
+    assert_eq!((transitions(&fx, "t3"), transitions(&fx, "t10"), started_comments(&fx)), (1, 1, 1));
 }
 
 #[tokio::test]
-async fn resume_after_the_pr_opened_skips_the_start_effects() {
+async fn resume_reruns_no_start_effect() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     let mut t = samples::ticket_ref();
     t.key = "SHOP-141".into();
@@ -782,144 +594,57 @@ async fn resume_after_the_pr_opened_skips_the_start_effects() {
     w.set_crash_after(Some("claude"));
     w.start(plan).await.unwrap_err();
     let id = fx.store.list_items(None).await.unwrap().remove(0).id;
-    fx.store
-        .put_ticket_step(&kelta_proto::model::TicketStep {
-            ticket: t,
-            source_id: None,
-            step_id: "pr".into(),
-            entered_at: kelta_proto::now_rfc3339(),
-            by: serde_json::to_string(&on(PipelineEvent::PrOpened)).unwrap(),
-        })
-        .await
-        .unwrap();
     let done = fx.service().resume(&id).await.unwrap();
     assert_eq!(done.state, WorkState::Active, "{:?}", done.steps);
-    assert_eq!(step_of(&fx, &done).await.as_deref(), Some("pr"));
-    assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (0, 0));
+    assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (1, 1));
 }
 
 #[tokio::test]
-async fn a_manual_move_back_stays_across_an_unchanged_status_poll() {
+async fn resume_after_the_pr_opened_skips_the_start_effects() {
     need_git!();
     let fx = Fx::new();
-    let po = Trigger::Status { status: TransitionTarget::Name { name: "PO Review".into() } };
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("po", po, None, None),
-        ];
-    });
+    start_flow(&fx);
     let w = fx.service();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let mut tk = fx.tracker.ticket("SHOP-141").unwrap().ticket;
-    tk.status = samples::status("12", "PO Review", StatusCategory::InReview);
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("po"));
-    w.move_step(item.ticket.as_ref().unwrap(), Some("implementing")).await.unwrap();
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("implementing"), "same status: no signal");
-    let mut other = tk.clone();
-    other.status = samples::status("10", "In Review", StatusCategory::InReview);
-    w.ticket_statuses(std::slice::from_ref(&other)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("implementing"));
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("po"), "a changed status enters it");
-}
-
-#[tokio::test]
-async fn a_failed_manual_move_is_reported_and_retried() {
-    need_git!();
-    let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("po", on(PipelineEvent::Approved), Some("In Review"), None),
-        ];
-    });
-    let w = fx.service();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let t = item.ticket.clone().unwrap();
-    fx.tracker.require_fields("t10");
-    let e = w.move_step(&t, Some("po")).await.unwrap_err();
-    assert!(e.message.contains("transition failed"), "{}", e.message);
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("po"), "stored anyway");
-    assert!(w.move_step(&t, Some("po")).await.is_err());
-    assert_eq!(transitions(&fx, "t10"), 2, "retried, no early Ok");
-}
-
-#[tokio::test]
-async fn a_retry_at_the_same_step_keeps_the_trigger_that_entered_it() {
-    need_git!();
-    let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("pr", on(PipelineEvent::PrOpened), Some("In Review"), None),
-        ];
-    });
-    let w = fx.service();
-    w.ensure_listener();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let t = item.ticket.clone().unwrap();
-    fx.tracker.require_fields("t10");
-    w.link_pr(&item.id, &pr_review(91)).await.unwrap();
-    wait_step(&fx, &item, "pr").await;
-    assert!(w.move_step(&t, Some("pr")).await.is_err());
-    assert_eq!(transitions(&fx, "t10"), 2, "retried");
-    let by = fx.store.ticket_step(&t).await.unwrap().unwrap().by;
-    assert_eq!(by, serde_json::to_string(&on(PipelineEvent::PrOpened)).unwrap());
-}
-
-#[tokio::test]
-async fn a_step_entered_by_its_status_clears_its_failed_transition() {
-    need_git!();
-    let fx = Fx::new();
-    let po = Trigger::Status { status: TransitionTarget::Name { name: "PO Review".into() } };
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), None, None),
-            step("po", po, Some("In Review"), None),
-        ];
-    });
-    let w = fx.service();
-    let item = started(&fx, &w, "SHOP-141").await;
-    let t = item.ticket.clone().unwrap();
-    fx.tracker.require_fields("t10");
-    assert!(w.move_step(&t, Some("po")).await.is_err());
-    let mut tk = fx.tracker.ticket("SHOP-141").unwrap().ticket;
-    tk.status = samples::status("12", "PO Review", StatusCategory::InReview);
-    w.ticket_statuses(std::slice::from_ref(&tk)).await;
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("po"));
-    assert!(w.move_step(&t, Some("po")).await.is_ok(), "nothing left to retry");
-    assert_eq!(transitions(&fx, "t10"), 1, "2 with the marker left behind");
-}
-
-#[tokio::test]
-async fn next_step_without_a_stored_step_skips_the_start_effects() {
-    need_git!();
-    let fx = Fx::new();
-    fx.settings(|s| {
-        s.work.pipeline = vec![
-            step("implementing", on(PipelineEvent::WorkStarted), Some("In Progress"), Some("Started")),
-            step("pr", on(PipelineEvent::PrOpened), None, None),
-        ];
-    });
-    let w = fx.service();
-    let scratch =
-        WorkSource::Branch { name: String::new(), task: Some("Explore caching".into()), repo: None };
-    let a = w.start(w.plan(&project(), scratch).await.unwrap()).await.unwrap();
     let mut t = samples::ticket_ref();
     t.key = "SHOP-141".into();
-    w.link(&a.id, t.clone(), false).await.unwrap();
-    assert_eq!(w.move_step(&t, None).await.unwrap().step_id, "implementing");
+    let plan = w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap();
+    w.set_crash_after(Some("claude"));
+    w.start(plan).await.unwrap_err();
+    let mut item = fx.store.list_items(None).await.unwrap().remove(0);
+    let id = item.id.clone();
+    // Claude opened the PR before the crashed Start resumed: link_pr joins an Active item.
+    item.state = WorkState::Active;
+    fx.store.put_item(&item).await.unwrap();
+    w.link_pr(&id, &pr_review(91)).await.unwrap();
+    assert_eq!(transitions(&fx, "t10"), 1, "the PR moved the ticket to In Review");
+    fx.service().retry_step(&id, "tracker_side_effects").await.unwrap();
     assert_eq!((transitions(&fx, "t3"), started_comments(&fx)), (0, 0));
+}
+
+#[tokio::test]
+async fn a_retry_of_a_failed_start_transition_after_the_pr_opened_never_moves_the_ticket_back() {
+    need_git!();
+    let fx = Fx::new();
+    start_flow(&fx);
+    let w = fx.service();
+    let mut t = samples::ticket_ref();
+    t.key = "SHOP-141".into();
+    let mut plan = w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap();
+    plan.side_effects.transition_to = Some(TransitionTarget::Name { name: "Nowhere".into() });
+    let item = w.start(plan).await.unwrap();
+    w.link_pr(&item.id, &pr_review(91)).await.unwrap();
+    assert_eq!(transitions(&fx, "t10"), 1, "the PR moved the ticket to In Review");
+    let lookups = |fx: &Fx| fx.tracker.calls().iter().filter(|c| c.starts_with("transitions:")).count();
+    let before = lookups(&fx);
+    fx.service().retry_step(&item.id, "tracker_side_effects").await.unwrap();
+    assert_eq!((lookups(&fx), transitions(&fx, "t3"), transitions(&fx, "t10")), (before, 0, 1));
 }
 
 #[tokio::test]
 async fn a_retry_at_the_start_step_still_runs_its_effects_once() {
     need_git!();
     let fx = Fx::new();
-    start_pipeline(&fx);
+    start_flow(&fx);
     let w = fx.service();
     let mut t = samples::ticket_ref();
     t.key = "SHOP-141".into();
@@ -927,24 +652,8 @@ async fn a_retry_at_the_start_step_still_runs_its_effects_once() {
     plan.side_effects.comment = Some("Started".into());
     plan.side_effects.transition_to = Some(TransitionTarget::Name { name: "Nowhere".into() });
     let item = w.start(plan).await.unwrap();
-    assert_eq!(step_of(&fx, &item).await.as_deref(), Some("implementing"), "the start row is stored");
     w.retry_step(&item.id, "tracker_side_effects").await.unwrap();
     let c = fx.tracker.calls();
     let count = |p: &str| c.iter().filter(|x| x.starts_with(p)).count();
     assert_eq!((count("transitions:"), count("comment:")), (2, 1), "{c:?}");
-}
-
-#[tokio::test]
-async fn moving_to_the_current_step_from_a_sibling_item_does_not_rerun_it() {
-    need_git!();
-    let fx = Fx::new();
-    start_pipeline(&fx);
-    let w = fx.service();
-    w.ensure_listener();
-    let first = started(&fx, &w, "SHOP-141").await;
-    w.link_pr(&first.id, &pr_review(91)).await.unwrap();
-    wait_step(&fx, &first, "pr").await;
-    let second = another(&fx, &w).await;
-    w.move_step(second.ticket.as_ref().unwrap(), Some("pr")).await.unwrap();
-    assert_eq!(transitions(&fx, "t10"), 1, "no retry without a failure");
 }

@@ -5,8 +5,7 @@ import { tick } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dispatch } from '$lib/actions';
-import type { JsonValue, SourceRoute, StepDef, TrackerBinding, TrackerView } from '$lib/gen';
-import { settingsDefault } from '$lib/gen/fixtures';
+import type { JsonValue, SourceRoute, TrackerBinding, TrackerView } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, lastSettingsValue, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -14,9 +13,7 @@ import { layout, projects, settings, ui } from '$lib/stores';
 
 import { confirms } from '../../shell/confirm.svelte';
 import { takeTomlRequest } from './actions';
-import PipelineSteps from './PipelineSteps.svelte';
 import SettingsPane from './SettingsPane.svelte';
-import { effectivePipeline } from './lib/pipeline';
 import { iterationWord } from './lib/sources.svelte';
 import Projects from './sections/Projects.svelte';
 import Sources from './sections/Sources.svelte';
@@ -301,18 +298,6 @@ describe('Settings → Sources', () => {
     expect(ui.sheets.at(-1)).toEqual({ key: 'tracker.source_picker', props: {} });
   });
 
-  it("settings.open with anchor steps brings that source's Steps into view", async () => {
-    const seen = vi.fn();
-    Element.prototype.scrollIntoView = seen;
-    await import('./actions');
-    await dispatch('settings.open', { section: 'sources', source_id: 'billing', anchor: 'steps' });
-    mountSources();
-    await waitFor(() => expect(seen).toHaveBeenCalled());
-    const el = seen.mock.contexts[0] as HTMLElement;
-    expect(el.dataset.testid).toBe('pipeline-steps');
-    expect((el.closest('[data-source-card]') as HTMLElement).dataset.sourceCard).toBe('billing');
-  });
-
   it('scrolls to the source asked while Settings is already open on Sources (#340)', async () => {
     const seen = vi.fn();
     Element.prototype.scrollIntoView = seen;
@@ -401,173 +386,5 @@ describe('settings.open toml', () => {
     await view.rerender({ ...props, content: { kind: 'settings', section: 'projects' } });
     expect(await screen.findByTestId('edit-toml')).toBeTruthy();
     expect(takeTomlRequest()).toBeNull();
-  });
-});
-
-describe('effectivePipeline (#464)', () => {
-  const work = settingsDefault.work;
-  const b = (p: Partial<TrackerBinding> = {}): TrackerBinding => ({
-    account: 'j',
-    views: [],
-    columns: [],
-    repo_rules: [],
-    status_map: { start: null, review: null, done: null },
-    ...p,
-  });
-  const step = (id: string): StepDef => ({ id, label: id, enter: [], transition_to: null, comment: null });
-
-  it('builds the default from status_map and work.on_*, else takes the source or global steps', () => {
-    const p = effectivePipeline(b(), work);
-    expect(p.map((d) => d.id)).toEqual(['implementing', 'pr', 'review', 'merge', 'done']);
-    expect(p.map((d) => d.transition_to)).toEqual([
-      { category: 'in_progress' },
-      { category: 'in_review' },
-      null,
-      null,
-      { category: 'done' },
-    ]);
-    expect([p[0]!.comment, p[1]!.comment]).toEqual([null, 'PR: {pr.url}']);
-    expect(p[2]!.enter).toEqual(['pr_ready', 'review_requested']);
-    const set = b({ status_map: { start: null, review: { name: 'In Review' }, done: { name: 'Shipped' } } });
-    expect(effectivePipeline(set, work).map((d) => d.transition_to)).toEqual([
-      { category: 'in_progress' },
-      { name: 'In Review' },
-      null,
-      null,
-      { name: 'Shipped' },
-    ]);
-    const global = { ...work, pipeline: [step('global')] };
-    expect(effectivePipeline(b(), global)).toEqual([step('global')]);
-    expect(effectivePipeline(b({ pipeline: [step('mine')] }), global)).toEqual([step('mine')]);
-  });
-});
-
-describe('Steps editor (#464)', () => {
-  const steps = () => screen.getAllByTestId('pipeline-step');
-
-  it('shows the default steps read only, and Customize writes them to the source', async () => {
-    render(PipelineSteps, { sourceId: 'shop' });
-    await waitFor(() => expect(steps()).toHaveLength(5));
-    expect(screen.queryByRole('button', { name: 'Add step' })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await waitFor(() =>
-      expect(shop()?.tracker.pipeline?.map((d) => d.id)).toEqual([
-        'implementing',
-        'pr',
-        'review',
-        'merge',
-        'done',
-      ]),
-    );
-    expect(shop()!.tracker.pipeline![1]).toEqual({
-      id: 'pr',
-      label: 'PR',
-      enter: ['pr_opened'],
-      transition_to: { category: 'in_review' },
-      comment: 'PR: {pr.url}',
-    });
-  });
-
-  it('adds a PO Review step with a status trigger and saves the order', async () => {
-    await shopColumns();
-    render(PipelineSteps, { sourceId: 'shop' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Add step' }));
-    await waitFor(() => expect(shop()?.tracker.pipeline).toHaveLength(6));
-
-    const label = screen.getByLabelText('Label of step 6');
-    await fireEvent.input(label, { target: { value: 'PO Review' } });
-    await fireEvent.change(label);
-    await waitFor(() => expect(shop()!.tracker.pipeline![5]!.label).toBe('PO Review'));
-
-    await fireEvent.click(within(steps()[5]!).getByRole('switch', { name: 'Approved' }));
-    await waitFor(() => expect(shop()!.tracker.pipeline![5]!.enter).toContain('approved'));
-    const trigger = screen.getByLabelText('Status that enters step 6');
-    await within(trigger).findByRole('option', { name: 'Code Review' });
-    await fireEvent.change(trigger, { target: { value: 'name:Code Review' } });
-    await waitFor(() =>
-      expect(shop()!.tracker.pipeline![5]!.enter).toEqual(['approved', { status: { name: 'Code Review' } }]),
-    );
-    await fireEvent.change(screen.getByLabelText('Status set by step 6'), {
-      target: { value: 'category:in_review' },
-    });
-    await waitFor(() =>
-      expect(shop()!.tracker.pipeline![5]!.transition_to).toEqual({ category: 'in_review' }),
-    );
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Move step 6 up' }));
-    await waitFor(() =>
-      expect(shop()!.tracker.pipeline!.map((d) => d.id)).toEqual([
-        'implementing',
-        'pr',
-        'review',
-        'merge',
-        'step',
-        'done',
-      ]),
-    );
-    expect(shop()!.tracker.pipeline![4]).toEqual({
-      id: 'step',
-      label: 'PO Review',
-      enter: ['approved', { status: { name: 'Code Review' } }],
-      transition_to: { category: 'in_review' },
-      comment: null,
-    });
-  });
-
-  describe('default steps (#551)', () => {
-    const lastWork = () =>
-      mock.calls.filter(
-        (c) => c.cmd === 'settings_set' && (c.args as { path: string }).path === 'work.pipeline',
-      );
-    const lastDefault = () => (lastWork().at(-1)?.args as { value: StepDef[] }).value;
-
-    it('shows the built-in steps read only; Customize writes them to work.pipeline, edits and removals follow', async () => {
-      render(PipelineSteps, {});
-      await waitFor(() => expect(steps()).toHaveLength(5));
-      expect(screen.getByTestId('default-steps')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Add step' })).toBeNull();
-      await fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-      await waitFor(() =>
-        expect(lastDefault().map((d) => d.id)).toEqual(['implementing', 'pr', 'review', 'merge', 'done']),
-      );
-      expect((mock.calls.find((c) => c.cmd === 'settings_set')!.args as { layer: string }).layer).toBe(
-        'global',
-      );
-
-      const label = screen.getByLabelText('Label of step 1');
-      await fireEvent.input(label, { target: { value: 'Build' } });
-      await fireEvent.change(label);
-      await waitFor(() => expect(lastDefault()[0]!.label).toBe('Build'));
-
-      for (let i = 0; i < 5; i++)
-        await fireEvent.click(screen.getByRole('button', { name: 'Remove step 1' }));
-      await waitFor(() => expect(lastDefault()).toEqual([]));
-    });
-
-    it('a source with its own steps can drop them for the default steps, after a confirmation', async () => {
-      render(PipelineSteps, { sourceId: 'shop' });
-      await fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
-      await waitFor(() => expect(shop()?.tracker.pipeline).toHaveLength(5));
-      const writes = () => mock.calls.filter((c) => c.cmd === 'settings_set').length;
-      await fireEvent.click(await screen.findByRole('button', { name: 'Use default steps' }));
-      await waitFor(() => expect(confirms.current?.body).toMatch(/^Drop the 5 steps of /));
-      const before = writes();
-      confirms.answer(null);
-      await tick();
-      expect(writes()).toBe(before);
-      await fireEvent.click(screen.getByRole('button', { name: 'Use default steps' }));
-      await waitFor(() => expect(confirms.current).not.toBeNull());
-      confirms.answer('use');
-      await waitFor(() => expect(shop()?.tracker.pipeline).toEqual([]));
-    });
-
-    it('a source on the default steps links to the Default steps card and focuses it', async () => {
-      render(Sources, { layer: 'global', projectId: null, repoId: null });
-      await waitFor(() => expect(screen.getAllByTestId('source-card')).toHaveLength(4));
-      const shopCard = within(document.querySelector<HTMLElement>('[data-source-card="shop"]')!);
-      await fireEvent.click(shopCard.getByRole('button', { name: 'Edit default steps' }));
-      expect(document.activeElement).toBe(screen.getByTestId('default-steps'));
-    });
   });
 });

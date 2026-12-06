@@ -3,10 +3,10 @@ import type { TransitionTarget } from "./TransitionTarget";
 
 export type OnStart = { assign_me: boolean, 
 /**
- * Deprecated: use `pipeline` steps; still read as their fallback.
+ * Ticket move when work starts; a source's `status_map.start` wins.
  */
 transition_to: TransitionTarget | null, 
 /**
- * Deprecated: use `pipeline` steps; still read as their fallback.
+ * Comment posted when work starts.
  */
 comment: string | null, };

@@ -585,33 +585,27 @@ fn a_bad_project_colour_is_a_warning() {
 }
 
 #[test]
-fn status_map_and_on_targets_are_deprecation_warnings() {
+fn a_config_with_pipeline_loads_and_status_map_warns_no_more() {
     let e = env();
     e.global(
         r#"
+[work]
+pipeline = [{ id = "x" }]
+
 [work.on_pr]
 transition_to = { category = "done" }
 
 [[sources]]
 id = "mine"
-tracker = { account = "gh", status_map = { done = { name = "Shipped" } } }
-
-[[sources]]
-id = "empty"
-tracker = { account = "gh", status_map = {} }
+tracker = { account = "gh", pipeline = [{ id = "y" }], status_map = { done = { name = "Shipped" } } }
 "#,
     );
     let svc = e.load();
     let issues = svc.issues();
-    let got: Vec<_> = issues.iter().map(|i| (i.issue.path.as_str(), i.issue.severity)).collect();
-    assert_eq!(
-        got,
-        [
-            ("sources.0.tracker.status_map", Severity::Warning),
-            ("work.on_pr.transition_to", Severity::Warning)
-        ]
-    );
-    assert!(issues[0].issue.message.contains("deprecated"), "{issues:?}");
+    assert!(issues.iter().all(|i| i.issue.severity == Severity::Warning), "{issues:?}");
+    let mut got: Vec<_> = issues.iter().map(|i| i.issue.path.as_str()).collect();
+    got.sort_unstable();
+    assert_eq!(got, ["sources.0.tracker.pipeline", "work.pipeline"]);
     let eff = svc.effective(None);
     assert_eq!(
         eff.sources[0].tracker.status_map.done,

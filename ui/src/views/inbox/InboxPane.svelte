@@ -56,16 +56,7 @@
   import { isAuthError } from '../work/common';
   import { sendToClaude } from '../work/fixloop.svelte';
   import AskBar from '../work/AskBar.svelte';
-  import {
-    askerOf,
-    claudeOf,
-    phaseNow,
-    prOf,
-    sessionLabel,
-    siblingKey,
-    stepNow,
-    workTitle,
-  } from '../work/live';
+  import { askerOf, claudeOf, phaseNow, prOf, sessionLabel, siblingKey, workTitle } from '../work/live';
   import { ticketWork } from '../work/startWork';
   import { loadGlobalLayout, persistPaneContent } from '../work/nav';
   import {
@@ -86,18 +77,7 @@
   import StateBanner from '../work/shared/StateBanner.svelte';
   import { selectTicket } from '../work/selection.svelte';
   import { onActions, onRefresh } from '../work/ui.svelte';
-  import {
-    CLAUDE,
-    DEPLOY,
-    PR,
-    REVIEW,
-    STAGES,
-    TICKET,
-    stage,
-    trackEnd,
-    workStage,
-    type Stage,
-  } from '../work/stage';
+  import { CLAUDE, DEPLOY, PR, REVIEW, STAGES, TICKET, stage, workStage, type Stage } from '../work/stage';
   import RowButton from '../tickets/RowButton.svelte';
   import {
     isNextUp,
@@ -280,7 +260,7 @@
           reason,
           hint,
           why: phase.detail && reason !== phase.detail ? `${reason}, ${phase.detail}` : reason,
-          stage: workStage(item, phase, pr, yours, section === 'waiting', stepNow(item)),
+          stage: workStage(item, phase, pr, yours, section === 'waiting'),
           facts: [
             ...fact(t('Project'), p.name),
             ...fact(
@@ -553,9 +533,7 @@
     return out;
   });
 
-  const end = $derived(
-    trackEnd(lines.flatMap((l) => (l.type === 'row' ? [view(l.row, l.section).stage.labels] : []))),
-  );
+  const end = $derived(t(STAGES[STAGES.length - 1]!));
 
   let vlist = $state<{ scrollToIndex(i: number): void }>();
   let root = $state<HTMLDivElement>();

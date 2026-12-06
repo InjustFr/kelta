@@ -15,7 +15,7 @@ through MCP tools. This page is the whole contract. A working example is in
 
 A `claude` you start in another terminal reaches the board, claim and `link_pr` tools once Kelta is installed in
 Claude Code ([setup](tickets.md#tickets-from-any-claude-session)), but not `ask`, `notify` or `create_pr`: those
-belong to sessions Kelta starts. `claude.mcp` must be on (it is by default); `move_ticket_step` and `run_workflow`
+belong to sessions Kelta starts. `claude.mcp` must be on (it is by default); `transition_ticket_by_key` and `run_workflow`
 also need `claude.mcp_board_writes`.
 
 ## The contract, in order
@@ -58,7 +58,7 @@ Every tool name and field below is the one Kelta's MCP server lists. Errors star
 5. **Open the PR.** `create_pr{title?, body?, draft?}` pushes the work branch and opens the PR of the session's
    work item, so it needs the session to be in the item (see Adoption). Without it, push and open the PR
    yourself, then `link_pr{key, pr, status?}` (`pr`: a URL, or a number only one of your open PRs has). Either
-   enters the ticket's `pr` step, which runs the pipeline's transition and comment.
+   moves the ticket per its `status_map` / `work.on_pr` and posts the PR comment.
 6. **Hand off**, one of two ways:
    - `report_progress state=done`: the run ends but the item stays open. It goes to review with its PR and
      carries the conversation that did the work (Resume, review feedback and Fix with Claude reach it).
@@ -93,13 +93,9 @@ A claim can make the claiming session the item's Claude, so the item's tab, side
 
 ## Moving the ticket
 
-Claiming and reporting never move the ticket on the board. To move it so that the pipeline's transition and
-comment run, use `move_ticket_step{key, account?, step}`. `step` is a step id of the ticket's pipeline
-(default: `implementing`, `pr`, `review`, `merge`, `done`). Forward runs that step's transition and comment once;
-backward is a correction that runs nothing; a failed transition keeps the step and says so, and moving to it
-again retries. It needs an unfinished work item of the ticket, so call it before `release_ticket`. Kelta enters
-`pr`, `review` and `merge` itself on the PR's signals ([FLOW §4.9](../FLOW.md)); `transition_ticket_by_key` is the
-tool for a plain status move that skips the pipeline.
+Claiming and reporting never move the ticket on the board. Kelta moves it itself when work starts, when the PR opens
+and on merge, per the source's `status_map` or `work.on_*` ([FLOW §4.9](../FLOW.md)); `transition_ticket_by_key` is
+the tool for any other status move.
 
 ## Fan-out
 
@@ -121,7 +117,7 @@ is `{session_id, name, running}`.
 
 Triggers go in `config.toml` (`[[triggers]]`, [PLUGINS §3](../PLUGINS.md)). Events an orchestrator cares about:
 `run.state_changed` (`payload.state`, `previous`, `phase`, `note`, `work`; once per change of a claim's state)
-and `ticket.step` (`payload.step_id`).
+and `ticket.transitioned` (`payload.to.name`).
 
 ```toml
 # A run is blocked or failed: tell me once.
@@ -138,11 +134,11 @@ on = "run.state_changed"
 match = { "payload.state" = "done" }
 do = [{ action = "run_workflow", workflow = "fan-out" }]
 
-# A ticket reached review: start your own `triage` ticket workflow on it (the ticket must hold no unfinished item).
+# A ticket moved to In Review: start your own `triage` ticket workflow on it (the ticket must hold no unfinished item).
 [[triggers]]
 id = "triage-on-review"
-on = "ticket.step"
-match = { "payload.step_id" = "review" }
+on = "ticket.transitioned"
+match = { "payload.to.name" = "In Review" }
 do = [{ action = "run_workflow", workflow = "triage", ticket = "{ticket.key}" }]
 ```
 

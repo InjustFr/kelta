@@ -215,11 +215,11 @@ on = "pr.ci_changed"
 match = { "payload.state" = "failure" }
 do = [{ action = "fix_checks" }]
 
-# Keep one prepared ticket ahead: when a ticket enters its `pr` step, run a global workflow (a guard first)
+# Keep one prepared ticket ahead: when a ticket moves to In Review, run a global workflow (a guard first)
 [[triggers]]
 id = "prepare-next-ticket"
-on = "ticket.step"
-match = { "payload.step_id" = "pr" }
+on = "ticket.transitioned"
+match = { "payload.to.name" = "In Review" }
 do = [
   { action = "run", command = "/path/to/buffer-not-full" },
   { action = "run_workflow", workflow = "next-ticket" },
@@ -444,7 +444,6 @@ Every event carries `{name, ts, project_id?, session_id?, work_item_id?, payload
 | `ticket.started` | `{ticket: TicketRef, worktree, branch, work_item_id}` |
 | `ticket.transitioned` | `{ticket, from: Status, to: Status}` |
 | `ticket.commented` / `ticket.assigned` | `{ticket, ...}` |
-| `ticket.step` | `TicketStep{ticket, source_id?, step_id, entered_at, by}` (the ticket entered a pipeline step; forward only, but for a manual move, #463) |
 | `worktree.created` / `worktree.removed` | `{path, branch, repo_id}` |
 | `work.before_finish` (blocking) / `work.finished` | `{work_item_id, opts}` |
 | `work.updated` | `{work: WorkItem}` (any item or saga step change; core relays it to the UI) |

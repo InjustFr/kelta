@@ -3,4 +3,4 @@
 /**
  * Tickets pane grouping (`PaneContent::Tickets.group`; `None` = To start on Mine, else Status).
  */
-export type TicketGroupBy = "to_start" | "flow" | "step" | "status" | "priority" | "sprint" | "assignee" | "source" | "parent" | "none";
+export type TicketGroupBy = "to_start" | "flow" | "status" | "priority" | "sprint" | "assignee" | "source" | "parent" | "none";
