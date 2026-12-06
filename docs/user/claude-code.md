@@ -105,6 +105,14 @@ other running run shows under its session's row in the sidebar (`<workflow> · <
 several). Click that line, or the `⚙` chip of the top bar, for the session's runs: they open beside its
 terminal, in the same tab, so you can follow the run and talk to Claude at once.
 
+### Workflow board
+
+**Workflows** in the sidebar (or "Open Workflows" in the palette) shows one workflow's runs on this machine from the
+last 24 hours, one column per phase the script declares in its `meta.phases`. A card sits in the phase its run is in
+now (a pull request waiting on CI stays in PR) and shows its outcome once it ends. Session, Ticket and PR open the run's
+session, the ticket and the pull request. The board reads Claude's files and changes nothing; it is not linked to the
+Tickets view.
+
 **Workflows from your config**: a prompt or a slash command, in `config.toml`:
 
 ```toml

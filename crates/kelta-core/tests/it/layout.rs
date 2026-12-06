@@ -158,12 +158,17 @@ async fn a_pre_270_project_named_global_keeps_its_tabs_apart_from_the_views() {
         h
     };
     let tmp = tempfile::tempdir().unwrap();
-    seed(tmp.path(), vec![tab("t1"), tab("tickets")], "t1").core.store().flush().await.unwrap();
+    seed(tmp.path(), vec![tab("t1"), tab("tickets"), tab("workflows")], "t1")
+        .core
+        .store()
+        .flush()
+        .await
+        .unwrap();
     for _ in 0..2 {
         // once: a second start changes nothing
         let h = start(tmp.path(), Settings::defaults(), vec![project("global-project", tmp.path())]);
         let views = h.core.layout_get(&global).unwrap();
-        assert_eq!((tab_ids(&views), views.active_tab.clone()), (vec!["tickets"], None));
+        assert_eq!((tab_ids(&views), views.active_tab.clone()), (vec!["tickets", "workflows"], None));
         let own = h.core.layout_get(&moved).unwrap();
         assert_eq!((tab_ids(&own), own.active_tab.as_ref().map(|t| t.as_str())), (vec!["t1"], Some("t1")));
         h.core.store().flush().await.unwrap();

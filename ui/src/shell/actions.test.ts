@@ -16,6 +16,7 @@ const OWNED = ACTIONS.map((a) => a.id).filter(
     id.startsWith('palette.') ||
     id.startsWith('project.') ||
     id === 'inbox.open' ||
+    id === 'workflows.open' ||
     id.startsWith('tab.') ||
     id === 'session.new' ||
     id.startsWith('pane.') ||
@@ -84,6 +85,8 @@ describe('shell actions', () => {
     expect(ui.view).toBe('now');
     await dispatch('inbox.open'); // the palette and the HUD only open it (#415)
     expect(ui.view).toBe('now');
+    await dispatch('workflows.open');
+    expect(ui.view).toBe('workflows');
   });
 
   it('terminal.search targets the focused session', async () => {

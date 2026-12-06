@@ -361,7 +361,7 @@ impl Core {
 }
 
 /// Appends the workflows of `dir` (sorted by file name) whose names are not listed yet.
-fn scan(dir: &Path, source: WorkflowSource, out: &mut Vec<WorkflowInfo>) {
+pub(crate) fn scan(dir: &Path, source: WorkflowSource, out: &mut Vec<WorkflowInfo>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let mut paths: Vec<_> =
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "js")).collect();
@@ -428,6 +428,87 @@ pub fn parse_meta(src: &str) -> Option<(String, String)> {
     Some((name?, description.unwrap_or_default()))
 }
 
+/// `meta.phases` as `(title, detail)` in file order (`name` / `description` stand in for a missing
+/// `title` / `detail`, as the older scripts write them); `None` without a `phases` array at the
+/// literal's top level; a phase without a title or name is skipped.
+/// shortcut: same plain-text reading as [`parse_meta`]; a JS parser would lift this.
+pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
+    let at = src.find("export const meta")?;
+    let body = &src[at..];
+    let mut chars = body[body.find('{')? + 1..].chars();
+    let mut depth = 0usize;
+    let mut key = String::new();
+    let mut want: Option<String> = None;
+    let mut phases: Option<Vec<(String, String)>> = None;
+    let mut inside = false;
+    // title, name, detail, description of the phase being read.
+    let mut cur: [Option<String>; 4] = Default::default();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' | '"' | '`' => {
+                let s = string(&mut chars, c);
+                match want.take() {
+                    Some(k) if inside && depth == 2 => {
+                        let slot = match k.as_str() {
+                            "title" => Some(0),
+                            "name" => Some(1),
+                            "detail" => Some(2),
+                            "description" => Some(3),
+                            _ => None,
+                        };
+                        if let Some(i) = slot.filter(|&i| cur[i].is_none()) {
+                            cur[i] = Some(s);
+                        }
+                    }
+                    Some(_) => {}
+                    None => key = s, // a quoted key
+                }
+            }
+            '[' if depth == 0 && want.as_deref() == Some("phases") => {
+                depth = 1;
+                want = None;
+                inside = true;
+                phases = Some(Vec::new());
+            }
+            '{' | '[' | '(' => {
+                depth += 1;
+                want = None;
+                if c == '{' && inside && depth == 2 {
+                    cur = Default::default();
+                }
+            }
+            '}' | ']' | ')' => {
+                if depth == 0 {
+                    break;
+                }
+                if inside && depth == 2 && c == '}' {
+                    let [title, name, detail, description] = std::mem::take(&mut cur);
+                    if let Some(t) = title.or(name) {
+                        phases
+                            .get_or_insert_with(Vec::new)
+                            .push((t, detail.or(description).unwrap_or_default()));
+                    }
+                }
+                if inside && depth == 1 {
+                    return phases;
+                }
+                depth -= 1;
+            }
+            ':' if depth == 0 || (inside && depth == 2) => want = Some(std::mem::take(&mut key)),
+            c if c.is_whitespace() => {}
+            c if c.is_alphanumeric() || c == '_' || c == '$' => {
+                want = None;
+                key.push(c);
+            }
+            _ => {
+                key.clear();
+                want = None;
+            }
+        }
+    }
+    phases
+}
+
 /// The rest of a string literal opened by `quote` (escapes keep the escaped character).
 fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
     let mut s = String::new();
@@ -443,7 +524,7 @@ fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_meta;
+    use super::{parse_meta, parse_phases};
 
     fn meta(body: &str) -> Option<(String, String)> {
         parse_meta(&format!(
@@ -482,5 +563,33 @@ mod tests {
             meta("{ phases: [{ name: 'Pick' }], name: 'real', description: 'd' }"),
             Some(("real".into(), "d".into()))
         );
+    }
+
+    fn phases(body: &str) -> Option<Vec<(String, String)>> {
+        parse_phases(&format!("export const meta = {body};\nexport default async () => {{}};"))
+    }
+
+    #[test]
+    fn phases_title_detail_in_order() {
+        let src = "{ name: 'ticket-pass', description: 'd', phases: [ { title: 'Triage', detail: 'is it doable, here?' }, \
+                   { title: 'PR', detail: \"wait {CI}\" } ] }";
+        let p = |t: &str, d: &str| (t.to_owned(), d.to_owned());
+        assert_eq!(phases(src), Some(vec![p("Triage", "is it doable, here?"), p("PR", "wait {CI}")]));
+        assert_eq!(meta(src), Some(("ticket-pass".into(), "d".into())));
+    }
+
+    #[test]
+    fn phases_name_description_fallback() {
+        let src = "{ name: 'k', description: 'x', phases: [{ name: 'Pick', description: 'nested' }, { name: 'Merge' }] }";
+        assert_eq!(
+            phases(src),
+            Some(vec![("Pick".into(), "nested".into()), ("Merge".into(), String::new())])
+        );
+    }
+
+    #[test]
+    fn no_phases_is_none() {
+        assert_eq!(phases("{ name: 'a' }"), None);
+        assert_eq!(phases("{ name: 'a', phases: [] }"), Some(vec![]));
     }
 }

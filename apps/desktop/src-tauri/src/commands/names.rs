@@ -83,6 +83,7 @@ pub const COMMANDS: &[&str] = &[
     "session_history_search",
     "claude_runs_list",
     "claude_run_tail",
+    "workflow_board",
     "terminal_set_palette",
     // tickets
     "tracker_list",

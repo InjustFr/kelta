@@ -30,7 +30,7 @@ export type SheetKey =
 /** `reopen`: the switcher listing closed projects only (#363). */
 export type OverlayKey = 'palette' | 'switcher' | 'reopen';
 /** The cross-project places on the rail (SPEC §1), shown outside any project. */
-export type GlobalView = 'tickets' | 'now' | 'reviews';
+export type GlobalView = 'tickets' | 'now' | 'reviews' | 'workflows';
 /** The global views' built-in layout (a tab per view) and `projectId` of their panes: never a real
  *  project, never opened into. */
 export const GLOBAL = 'global';

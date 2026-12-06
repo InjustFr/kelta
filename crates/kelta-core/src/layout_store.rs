@@ -22,7 +22,7 @@ const GLOBAL_PROJECT: &str = "global-project";
 /// since): its tabs, any that is not a view's, move once to `global-project`, so they never mix with the
 /// views and come back if the project is renamed so. `true` when tabs moved.
 fn split_global_project(map: &mut HashMap<ProjectId, Layout>) -> bool {
-    const VIEWS: [&str; 3] = ["tickets", "now", "reviews"];
+    const VIEWS: [&str; 4] = ["tickets", "now", "reviews", "workflows"];
     let global = ProjectId::new(ProjectId::GLOBAL);
     let moved = ProjectId::new(GLOBAL_PROJECT);
     if map.contains_key(&moved) {

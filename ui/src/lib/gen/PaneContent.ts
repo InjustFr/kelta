@@ -44,4 +44,4 @@ steps?: string | null, } | { "kind": "ticket_detail", ticket: TicketRef, } | { "
 /**
  * The tab shown before #401 put every section on one list; kept so saved layouts load.
  */
-tab?: ReviewKind | null, density?: RowDensity | null, } | { "kind": "review_detail", review: ReviewRef, } | { "kind": "inbox", density?: RowDensity | null, } | { "kind": "work_item", id: WorkItemId, } | { "kind": "settings", section: string | null, } | { "kind": "diagnostics" } | { "kind": "welcome" } | { "kind": "empty" };
+tab?: ReviewKind | null, density?: RowDensity | null, } | { "kind": "review_detail", review: ReviewRef, } | { "kind": "inbox", density?: RowDensity | null, } | { "kind": "work_item", id: WorkItemId, } | { "kind": "settings", section: string | null, } | { "kind": "diagnostics" } | { "kind": "workflow_board", workflow?: string | null, } | { "kind": "welcome" } | { "kind": "empty" };

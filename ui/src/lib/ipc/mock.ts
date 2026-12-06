@@ -8,6 +8,7 @@
 import * as samples from '$lib/gen/fixtures';
 import type {
   ClaudeRun,
+  WorkflowBoard,
   Column,
   DeltaFile,
   EffectiveSettings,
@@ -134,6 +135,8 @@ export interface MockState {
   workflows: WorkflowInfo[];
   /** Claude `Workflow` runs (`claude_runs_list`, #272); `workflow_run` adds one. */
   claudeRuns: ClaudeRun[];
+  /** The Workflows view (`workflow_board`, #564). */
+  workflowBoard: WorkflowBoard;
   /** Config workflow runs on a PR (#355): `repo#number` → session id. */
   prRuns: Record<string, string>;
   /** Claude sessions Kelta did not start (`outside_list`, #345). */
@@ -168,6 +171,86 @@ const MOCK_USERS = [
   { id: 'u-linus', name: 'Linus Torvalds', login: 'linus', avatar_url: null },
 ];
 const MOCK_PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+const MOCK_PHASES = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
+/** Times are relative to the state's creation (`min` minutes ago). */
+function mockBoard(): WorkflowBoard {
+  const now = Date.now();
+  const ago = (min: number) => now - min * 60_000;
+  const base = {
+    session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0001',
+    ended_at_ms: null,
+    duration_ms: null,
+    status: null,
+    result_status: null,
+    ticket_key: null,
+    project: 'Shop',
+    project_id: 'shop',
+    ticket: null,
+    review: null,
+  };
+  return {
+    workflows: [
+      {
+        name: 'ticket-pass',
+        label: 'ticket-pass',
+        description: 'One claimed ticket in any project: triage, spec, code, review, PR, merge, deploy',
+        path: '/Users/ada/.claude/workflows/ticket-pass.js',
+        source: 'home',
+      },
+      {
+        name: 'feature-build',
+        label: 'feature-build',
+        description: 'Build a feature slice by slice',
+        path: '/Users/ada/.claude/workflows/feature-build.js',
+        source: 'home',
+      },
+    ],
+    workflow: 'ticket-pass',
+    description: 'One claimed ticket in any project: triage, spec, code, review, PR, merge, deploy',
+    declared: true,
+    phases: MOCK_PHASES.map((title) => ({ title, detail: `${title} stage`, declared: true })),
+    runs: [
+      {
+        ...base,
+        run_id: 'wf_a1b2c3d4',
+        phase: 'Spec',
+        agent: 'spec-shop#142',
+        started_at_ms: ago(4),
+        last_activity_ms: ago(1),
+        ticket_key: 'SHOP-142',
+        ticket_number: 142,
+        title: 'Rate-limit login',
+        ticket: clone(FIXTURES.tickets[0]!.ticket.ref),
+      },
+      {
+        ...base,
+        run_id: 'wf_b2c3d4e5',
+        phase: 'PR',
+        agent: 'pr-shop#140',
+        started_at_ms: ago(90),
+        last_activity_ms: ago(40),
+        ticket_number: 140,
+        title: 'Cache product images',
+        review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
+      },
+      {
+        ...base,
+        run_id: 'wf_c3d4e5f6',
+        phase: 'Deploy',
+        agent: 'deploy-shop#139',
+        started_at_ms: ago(200),
+        last_activity_ms: ago(120),
+        ended_at_ms: ago(120),
+        duration_ms: 3_600_000,
+        status: 'completed',
+        result_status: 'merged',
+        ticket_number: 139,
+        title: 'Fix the cart total',
+        review: { account: 'github-acme', repo: 'acme/shop-api', number: 309 },
+      },
+    ],
+  };
+}
 const MOCK_WORKFLOWS: WorkflowInfo[] = [
   {
     name: 'kelta-ticket-pass',
@@ -310,6 +393,7 @@ function freshState(): MockState {
     nextUp: { items: [], seen: FIXTURES.tickets.slice(0, -1).map((t) => refKey(t.ticket.ref)) },
     workflows: clone(MOCK_WORKFLOWS),
     claudeRuns: [],
+    workflowBoard: mockBoard(),
     prRuns: {},
     outside: [],
     update: { ...clone(samples.updateStatus), state: { type: 'up_to_date' } },
@@ -1182,6 +1266,21 @@ export function createMockTransport(options: MockOptions = {}): {
         .map((s) => ({ session_id: s.id, line: `${s.name}: ${query}` }))
         .slice(0, limit),
     claude_runs_list: ({ id }) => clone(state.claudeRuns.filter((r) => r.session_id === id)),
+    workflow_board: ({ workflow }) => {
+      const b = clone(state.workflowBoard);
+      const other = workflow ? b.workflows.find((w) => w.name === workflow) : undefined;
+      // Any other workflow than the seeded one declares nothing and has no run.
+      return other && other.name !== b.workflow
+        ? {
+            ...b,
+            workflow: other.name,
+            description: other.description,
+            declared: false,
+            phases: [],
+            runs: [],
+          }
+        : b;
+    },
     // Any run and agent: e2e specs emit runs the state does not hold.
     claude_run_tail: ({ agent_id }) => [
       { kind: 'text', text: `${agent_id}: reading the code` },

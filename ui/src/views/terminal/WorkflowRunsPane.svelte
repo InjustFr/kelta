@@ -10,7 +10,7 @@
   import { sessions, work } from '$lib/stores';
   import { EmptyState } from '$lib/ui';
 
-  import { runStatusLabel } from '../../shell/labels';
+  import { runDuration, runStatusLabel } from '../../shell/labels';
   import { workKey } from '../work/phase';
 
   let { content }: PaneProps<'claude_runs'> = $props();
@@ -46,14 +46,9 @@
     tail = null;
   }
 
-  function duration(ms: number): string {
-    const s = Math.round(ms / 1000);
-    return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
-  }
-
   function totals(r: ClaudeRun): string {
     const parts = [];
-    if (r.duration_ms != null) parts.push(duration(r.duration_ms));
+    if (r.duration_ms != null) parts.push(runDuration(r.duration_ms));
     if (r.total_tokens != null) parts.push(t('{n} tokens', { n: r.total_tokens.toLocaleString(locale()) }));
     if (r.total_tool_calls != null) parts.push(tn('{n} tool call', '{n} tool calls', r.total_tool_calls));
     return parts.join(' · ');

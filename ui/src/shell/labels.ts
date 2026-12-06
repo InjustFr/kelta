@@ -84,6 +84,8 @@ export function paneIcon(content: PaneContent, session: SessionInfo | null): str
       return 'settings';
     case 'diagnostics':
       return 'activity';
+    case 'workflow_board':
+      return 'kanban';
     case 'welcome':
       return 'house';
     case 'empty':
@@ -201,4 +203,10 @@ export function toolIcon(tool: Pick<ToolInfo, 'id' | 'label' | 'icon'>): string 
 /** The user's first effective chord for an action (bindings override ⊕ platform default). */
 export function chordFor(actionId: string): string | undefined {
   return effectiveChords(actionId, settings.value()?.keys ?? null)[0];
+}
+
+/** "2m 5s" / "40s" of a run's duration. */
+export function runDuration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
 }

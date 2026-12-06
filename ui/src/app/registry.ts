@@ -38,6 +38,7 @@ export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
   work_item: () => import('../views/work/StoryPanel.svelte'),
   settings: () => import('../views/settings/SettingsPane.svelte'),
   diagnostics: () => import('../views/diagnostics/DiagnosticsPane.svelte'),
+  workflow_board: () => import('../views/workflows/WorkflowBoardPane.svelte'),
   web: () => import('../views/web-tool/WebToolPane.svelte'),
   plugin_screen: () => import('../views/plugin-screen/PluginScreenPane.svelte'),
 };
