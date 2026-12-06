@@ -598,6 +598,8 @@ pub enum PaneContent {
         #[ts(optional = nullable)]
         workflow: Option<String>,
     },
+    /// The Overview view (#573; #575 fills it): every session and run that needs you, works or ended.
+    Overview,
     Welcome,
     Empty,
 }

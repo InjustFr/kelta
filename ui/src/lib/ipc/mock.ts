@@ -635,14 +635,16 @@ export function createMockTransport(options: MockOptions = {}): {
   transport: IpcTransport;
   controls: MockControls;
 } {
+  const keep = options.keepGlobalLayout === true;
   const seeded = (): MockState => {
     const s = freshState();
     for (const [path, value] of Object.entries(options.settings ?? {}))
       s.settings.value = setPath(s.settings.value, path, value);
+    // A returning user (the app's mock, e2e): the views' layout exists and says "the project", so boot lands on Shop, not on Overview (#573). Unit tests start fresh.
+    if (keep) s.layouts.global = { project_id: 'global', tabs: [], active_tab: null, rev: 1 };
     return s;
   };
   let state = seeded();
-  const keep = options.keepGlobalLayout === true;
   try {
     const saved = keep ? sessionStorage.getItem(GLOBAL_LAYOUT_KEY) : null;
     if (saved) state.layouts.global = JSON.parse(saved) as Layout;

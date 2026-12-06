@@ -11,9 +11,11 @@ const rgb = (hex: string): string =>
 /** `--project-color` of a project's rail row, as painted (a slot is var(--k-ansi-N)). */
 const bar = (page: Page, id: string) =>
   page
-    .locator(`[data-testid="rail-project"][data-project-id="${id}"]`)
+    .locator(`[data-testid="sidebar-project"][data-project-id="${id}"]`)
     .evaluate((el) =>
-      getComputedStyle(el.closest('[data-testid="rail-band"]')!).getPropertyValue('--project-color').trim(),
+      getComputedStyle(el.closest('[data-testid="sidebar-group"]')!)
+        .getPropertyValue('--project-color')
+        .trim(),
     );
 
 async function pickTheme(page: Page, id: string): Promise<void> {

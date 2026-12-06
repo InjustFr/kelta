@@ -2,7 +2,7 @@
 // disabled webview shortcuts.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS, unfold, withTracker } from './helpers';
+import { boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -147,8 +147,7 @@ test.describe('keys', () => {
 
   test('which-key panel: no work group off a work tab, ? opens Settings › Keys', async ({ page }) => {
     await boot(page);
-    await unfold(page, 'shop');
-    await page.locator('[data-testid="rail-row"][data-tab-id="shop-t2"]').click();
+    await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click();
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
     const panel = page.getByTestId('which-key');
@@ -199,7 +198,7 @@ test.describe('keys', () => {
   }) => {
     await boot(page);
     await page.evaluate(() => ((window as unknown as { __marker: number }).__marker = 1));
-    await page.getByTestId('rail').click({ position: { x: 20, y: 300 } });
+    await page.getByTestId('sidebar').click({ position: { x: 20, y: 300 } });
     await page.keyboard.press('F5');
     await page.keyboard.press('Control+r');
     const prevented = await page.evaluate(() => {

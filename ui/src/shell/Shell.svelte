@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The shell root: context bar, project rail, layout renderer, status bar, palette, project switcher,
+  // The shell root: context bar, sidebar, layout renderer, status bar, palette, project switcher,
   // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
   import { onMount } from 'svelte';
 
@@ -42,8 +42,18 @@
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
-  import { activateProject, currentTab, focusedPane, focusedSessionId, openView, viewHidden } from './nav';
-  import ProjectRail from './ProjectRail.svelte';
+  import {
+    activateProject,
+    currentTab,
+    focusedPane,
+    focusedSessionId,
+    openView,
+    railToolsOf,
+    viewHidden,
+  } from './nav';
+  import { refreshNow } from '../views/inbox/now';
+  import Sidebar from './Sidebar.svelte';
+  import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
   import StatusBar from './StatusBar.svelte';
   import ToastHost from './ToastHost.svelte';
@@ -195,6 +205,19 @@
     keyManager.refresh();
   });
 
+  // Kept here, not in the sidebar: ⌘B unmounts it. The tool list behind the tool keys and the palette.
+  $effect(() => {
+    const p = railToolsOf();
+    if (!detached && tools.byProject[p] === undefined) void tools.load(p);
+  });
+
+  // Runs a Claude session started before this window listened (once per session; events keep them current).
+  $effect(() => {
+    if (detached) return;
+    for (const s of sessions.all)
+      if (s.kind.type === 'claude' && s.lifecycle === 'live') void sessions.loadRuns(s.id);
+  });
+
   // ---- overlays ----------------------------------------------------------------------------------
 
   $effect(() => {
@@ -289,13 +312,19 @@
       settings.systemDark = e.matches;
     };
     mql?.addEventListener('change', onScheme);
-    const onFocus = (): void => void (ui.focused = true);
+    const onFocus = (): void => {
+      ui.focused = true;
+      if (!detached) void refreshNow();
+    };
     const onBlur = (): void => void (ui.focused = false);
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
 
     // Cached review requests feed the Inbox badge (no network before first paint: cache only).
-    if (!detached) void reviews.load({ kind: 'all' }, 'review_requested', false);
+    if (!detached) {
+      void reviews.load({ kind: 'all' }, 'review_requested', false);
+      void refreshNow();
+    }
 
     return () => {
       stopKeys();
@@ -317,8 +346,8 @@
   <ContextBar />
 {/if}
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
-  {#if !detached && !focus.on}
-    <ProjectRail />
+  {#if !detached && !focus.on && !sidebar.collapsed}
+    <Sidebar />
   {/if}
   <div class="main">
     {#if detached}

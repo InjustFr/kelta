@@ -3062,5 +3062,8 @@
   "Board-wide MCP writes (move, comment, edit, close any ticket by key); off = read-only board tools.": "Écritures MCP sur tout le tableau (déplacer, commenter, modifier, fermer n’importe quel ticket par sa clé) ; désactivé = outils du tableau en lecture seule.",
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget ; remplace les cibles `work.on_*` pour ce tableau.",
   "Comment posted when a pull request opens.": "Commentaire posté à l’ouverture d’une pull request.",
-  "Comment posted when work starts.": "Commentaire posté au démarrage du travail."
+  "Comment posted when work starts.": "Commentaire posté au démarrage du travail.",
+  "Overview": "Vue d’ensemble",
+  "Sidebar": "Barre latérale",
+  "{n} in background": "{n} en arrière-plan"
 }

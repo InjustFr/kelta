@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot, callsOf, unfold } from './helpers';
+import { boot, callsOf } from './helpers';
 
 test('the top bar has no tab list or tool strip; a work tab has no breadcrumb, its header names it', async ({
   page,
@@ -13,22 +13,11 @@ test('the top bar has no tab list or tool strip; a work tab has no breadcrumb, i
   await expect(bar.getByTestId('tab-plus')).toBeVisible();
 });
 
-test("a rail row's × shows on hover and focus and closes it after the tab confirm", async ({ page }) => {
-  // The full sidebar (not the icon column) needs a window of 1400px or more.
+test('a sidebar row closes with a middle click, after the tab confirm', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page);
-  await unfold(page, 'shop');
-  const rows = page.locator('[data-testid="rail-row"][data-project-id="shop"]');
-  const row = page.locator('li', { has: page.locator('[data-tab-id="shop-t2"]') });
-  const close = row.getByRole('button', { name: 'Close Shell' });
-  await expect(close).toBeHidden();
-  await row.hover();
-  await expect(close).toBeVisible();
-  await page.mouse.move(0, 0);
-  await row.getByTestId('rail-row').focus();
-  await expect(close).toBeVisible();
-  await row.hover();
-  await close.click();
+  const rows = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
+  await rows.nth(1).click({ button: 'middle' });
   // The Shell tab runs sessions, so close asks first.
   await page.getByRole('button', { name: 'Close tab, keep sessions' }).click();
   await expect(rows).toHaveCount(2);
@@ -48,7 +37,6 @@ test('⌥⌘1 opens the first tool zoomed in the current tab, and again hides it
     tool_id: 'lazydocker',
     placement: 'split_right',
   });
-  await expect(page.getByTestId('rail-tools')).toHaveCount(0);
   await expect(page.getByTestId('context-return')).toHaveCount(0);
   await page.keyboard.press('Meta+Alt+Digit1');
   await expect(page.locator('[data-testid="pane"][data-zoomed="true"]')).toHaveCount(0);

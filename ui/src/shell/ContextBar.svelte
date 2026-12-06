@@ -32,7 +32,7 @@
     VIEW_NAMES,
   } from './nav';
   import ScopeSelect from './ScopeSelect.svelte';
-  import { sidebar } from './sidebar.svelte';
+  import { sidebar } from './sidebar-state.svelte';
 
   type Dir = 'North' | 'South' | 'East' | 'West' | 'NorthEast' | 'NorthWest' | 'SouthEast' | 'SouthWest';
   const HANDLES: Dir[] = [
@@ -50,6 +50,7 @@
     now: 'inbox',
     reviews: 'git-pull-request',
     workflows: 'kanban',
+    overview: 'radar',
   } as const;
 
   let custom = $state(false);
@@ -172,13 +173,13 @@
   data-testid="contextbar"
   data-custom={custom || undefined}
 >
-  {#if sidebar.hidden && !focus.on}
+  {#if sidebar.collapsed && !focus.on}
     <IconButton
       icon="panel-left"
       size="sm"
-      label={sidebar.overlay ? t('Collapse sidebar') : t('Expand sidebar')}
+      label={t('Expand sidebar')}
       chord={chordFor('rail.toggle')}
-      aria-expanded={sidebar.overlay}
+      aria-expanded={false}
       data-testid="context-sidebar"
       onclick={() => sidebar.toggle()}
     />

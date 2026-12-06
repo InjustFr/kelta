@@ -54,7 +54,7 @@
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { peekHover, peekTarget } from './peek.svelte';
-  import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar.svelte';
+  import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
 
   const rail = $derived(railProjects());
   const reorderable = $derived(rail.filter((p) => !p.builtin));

@@ -19,7 +19,7 @@ test.describe('peek', () => {
     await boot(page);
     await textarea(page).focus();
     await page
-      .locator(`[data-testid="rail-row"][data-tab-id="billing-t1"]`)
+      .locator(`[data-testid="sidebar-tab"][data-tab-id="billing-t1"]`)
       .hover({ position: { x: 20, y: 10 } });
     await expect(peek(page)).toHaveAttribute('data-session-id', SESSIONS.billingClaude);
     await expect(page.getByTestId('peek-tail')).not.toBeEmpty();
@@ -53,14 +53,14 @@ test.describe('peek', () => {
   test('another row and a Now row peek their own session', async ({ page }) => {
     await boot(page);
     await page
-      .locator('[data-testid="rail-row"][data-tab-id="shop-t1"]')
+      .locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]')
       .hover({ position: { x: 20, y: 10 } });
     await expect(peek(page)).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
     await page.mouse.move(0, 0);
     await page.mouse.click(1, 400);
     await expect(peek(page)).toHaveCount(0);
 
-    await page.getByTestId('rail-inbox').click();
+    await page.getByTestId('sidebar-inbox').click();
     await // Billing Claude belongs to a work item: its Now row peeks at that Claude.
     await page.locator(`[data-row="w:0199a6b2-0000-7000-8000-00000000a002"]`).hover();
     await expect(peek(page)).toHaveAttribute('data-session-id', SESSIONS.billingClaude);
@@ -78,7 +78,7 @@ test.describe('peek', () => {
       [SESSIONS.shopClaude, long] as const,
     );
     await page
-      .locator('[data-testid="rail-row"][data-tab-id="shop-t1"]')
+      .locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]')
       .hover({ position: { x: 20, y: 10 } });
     await expect(page.getByTestId('peek-message')).toContainText('Refactored the payment');
 

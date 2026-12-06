@@ -33,11 +33,11 @@ test('SHOP-142: Claude open; Ctrl+I toggles; width and open state survive a relo
   await page.keyboard.press('Control+Shift+I');
   await expect(panel(page)).toBeHidden();
   // Another tab keeps its own state.
-  await page.locator('[data-testid="rail-row"][data-tab-id="billing-t1"]').click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
   await expect(panel(page)).toBeVisible();
 
   await reload(page);
-  await page.locator('[data-testid="rail-row"][data-tab-id="shop-t1"]').click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]').click();
   await expect(page.getByTestId('work-header')).toBeVisible();
   await expect(panel(page)).toBeHidden();
   // The header's sentence opens it.
@@ -48,7 +48,7 @@ test('SHOP-142: Claude open; Ctrl+I toggles; width and open state survive a relo
 
 test('4567: Log opens by itself on the failed step; Skip step clears it', async ({ page }) => {
   await boot(page);
-  await page.locator('[data-testid="rail-row"][data-tab-id="billing-t1"]').click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
   const log = panel(page).getByTestId('story-log');
   await expect(log).toHaveAttribute('open', '');
   await expect(log).toContainText('failed');

@@ -15,7 +15,7 @@ async function globalSave(page: Page): Promise<unknown> {
 test('the rail and the palette action open the board, and the pick survives a reload', async ({ page }) => {
   await boot(page);
   const host = page.getByTestId('global-host');
-  await page.getByTestId('rail-workflows').click();
+  await page.getByTestId('sidebar-workflows').click();
   await expect(host).toHaveAttribute('data-view', 'workflows');
   await expect(host.getByRole('group')).toHaveCount(7);
   expect(await activeProject(page)).toBe('shop');
@@ -28,14 +28,14 @@ test('the rail and the palette action open the board, and the pick survives a re
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
   await expect(page.getByTestId('global-host').getByLabel('Workflow')).toHaveValue('feature-build');
 
-  await page.getByTestId('rail-tickets').click();
+  await page.getByTestId('sidebar-tickets').click();
   await dispatch(page, 'workflows.open');
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
 });
 
 test('worst-case data: long titles clamp, labels ellipsize, a crowded column scrolls', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-workflows').click();
+  await page.getByTestId('sidebar-workflows').click();
   const host = page.getByTestId('global-host');
   await expect(host.getByRole('group')).toHaveCount(7);
   await page.evaluate(() => {

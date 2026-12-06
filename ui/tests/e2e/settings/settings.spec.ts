@@ -323,8 +323,8 @@ test.describe('settings over the window (#410)', () => {
     await page.getByTestId('settings-pane').waitFor();
     await expect(page.getByTestId('settings-pane')).toBeVisible();
     await expect(page.getByTestId('workspace')).toHaveCount(0);
-    await expect(page.getByTestId('rail')).toBeVisible();
-    await expect(page.getByTestId('rail-settings')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await expect(page.getByTestId('sidebar-settings')).toHaveAttribute('aria-pressed', 'true');
     expect(await where()).toEqual(before);
 
     await page.keyboard.press('Escape');

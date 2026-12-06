@@ -177,7 +177,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   page,
 }) => {
   await boot(page);
-  const badge = page.getByTestId('inbox-badge');
+  const badge = page.getByTestId('context-asking').locator('.ask-n');
   const waiting = async (): Promise<number> =>
     (await badge.count()) ? Number(await badge.textContent()) : 0;
   const before = await waiting();
@@ -200,13 +200,9 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
     }, status);
 
   await emit('working');
-  const rail = page.getByTestId('rail-outside');
-  await expect(rail).toHaveAttribute('data-attention', 'working');
-  await expect(rail).toContainText('Fix checkout');
   expect(await waiting()).toBe(before);
 
   await emit('needs_input');
-  await expect(rail).toHaveAttribute('data-attention', 'needs_input');
   await expect.poll(waiting).toBe(before + 1);
   await page.keyboard.press('Control+Shift+Digit0');
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
@@ -219,10 +215,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   await expect(peekBox).toContainText('/src/shop');
   await page.keyboard.press('Escape');
   await expect(peekBox).toBeHidden();
-  await rail.click();
-  await expect(peekBox).toHaveAttribute('data-outside-id', 'u1');
-  await page.keyboard.press('Escape');
-  expect((await callsOf(page, 'outside_jump')).map((c) => c.args)).toEqual([{ id: 'u1' }, { id: 'u1' }]);
+  expect((await callsOf(page, 'outside_jump')).map((c) => c.args)).toEqual([{ id: 'u1' }]);
 
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: 'List' }).click();
@@ -235,12 +228,11 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
     window.__keltaMock!.state.outside = [];
     window.__keltaMock!.emit({ type: 'outside.removed', id: 'u1' });
   });
-  await expect(rail).toHaveCount(0);
   await expect.poll(waiting).toBe(before);
 });
 
-test('at 936px the brief stays beside the list, not under it', async ({ page }) => {
-  await page.setViewportSize({ width: 936, height: 1000 });
+test('at 872px of content the brief stays beside the list, not under it', async ({ page }) => {
+  await page.setViewportSize({ width: 936 + 176, height: 1000 }); // the sidebar takes 240px
   await boot(page);
   await page.keyboard.press('Control+Shift+Digit0');
   const list = await now(page).locator('.list').boundingBox();

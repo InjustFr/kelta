@@ -4,7 +4,7 @@
 // IPC), and narrow windows drop items in the stated order.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, unfold, withTracker } from './helpers';
+import { boot, dispatch, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -16,19 +16,17 @@ test('one 30px bar; the window title follows the breadcrumb, none on a work tab'
   await expect(page.getByTestId('titlebar')).toHaveCount(0);
   await expect(page).toHaveTitle(/^Shop › SHOP-142 Rate-limit login/);
   await expect(bar(page).getByTestId('context-crumb')).toHaveCount(0);
-  await unfold(page, 'shop');
-  await page.locator('[data-testid="rail-row"][data-tab-id="shop-t2"]').click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click();
   await expect(page).toHaveTitle('Shop › ~/code/shop-api');
   await expect(bar(page).getByTestId('context-crumb')).toHaveText(/Shop\s*›\s*❯\s*~\/code\/shop-api/);
-  await page.getByTestId('rail-inbox').click();
+  await page.getByTestId('sidebar-inbox').click();
   await expect(page).toHaveTitle('Queue');
   await expect(bar(page).getByTestId('context-crumb')).toContainText('Queue');
   await expect(bar(page).getByTestId('context-underneath')).toContainText('Shop › Shell');
 });
 
-test('the search field opens the palette; the rail has no search row', async ({ page }) => {
+test('the search field opens the palette', async ({ page }) => {
   await boot(page);
-  await expect(page.getByTestId('rail-search')).toHaveCount(0);
   await bar(page).getByTestId('context-search').click();
   // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
   await page.getByTestId('palette-input').waitFor();
@@ -37,7 +35,7 @@ test('the search field opens the palette; the rail has no search row', async ({ 
 
 test('‹ › walk the jumplist; + New offers a work item and a session', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   await expect(page).toHaveTitle('Pull requests');
   await bar(page).getByTestId('context-back').click();
   await expect(page).toHaveTitle(/^Shop › SHOP-142/);
@@ -90,8 +88,7 @@ test('a work tab has its header above the panes, and keeps it over a zoomed pane
   expect(workPanes.y).toBeGreaterThanOrEqual(top.y + top.height);
   await page.keyboard.press('Control+Alt+Shift+Enter'); // pane.zoom
   await expect(header).toBeVisible();
-  await unfold(page, 'shop');
-  await page.locator('[data-testid="rail-row"][data-tab-id="shop-t2"]').click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click();
   await expect(header).toHaveCount(0);
   const shellPanes = (await page.getByTestId('panes').boundingBox())!;
   expect(shellPanes.y).toBeLessThan(workPanes.y);
@@ -121,14 +118,7 @@ test('narrow windows drop the search text; ‹ ›, the search icon, the scope a
     ).toBeLessThanOrEqual(140);
   }
   await at(640);
-  for (const id of [
-    'context-sidebar',
-    'context-back',
-    'context-forward',
-    'context-search',
-    'list-scope',
-    'tab-plus',
-  ])
+  for (const id of ['context-back', 'context-forward', 'context-search', 'list-scope', 'tab-plus'])
     await expect(bar(page).getByTestId(id)).toBeInViewport({ ratio: 1 });
 });
 
