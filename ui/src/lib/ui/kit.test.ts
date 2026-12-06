@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +16,7 @@ import Menu from './Menu.svelte';
 import Tabs from './Tabs.svelte';
 import Toggle from './Toggle.svelte';
 import VirtualList from './VirtualList.svelte';
-import { formatChord, relativeTime } from './format';
+import { currentPlatform, formatChord, relativeTime } from './format';
 import { ICON_NAMES, ensureIcon, injectSprite, isIconName, spriteSvg } from './icons';
 import { setLinuxSuper } from './keymap.svelte';
 import VirtualListHarness from './VirtualListHarness.test.svelte';
@@ -109,6 +109,9 @@ describe('components', () => {
       );
     expect(caps('macos')).toEqual(['⌘K']);
     expect(caps('linux')).toEqual(['Ctrl+K']);
+    expect(render(Kbd, { props: { chord: 'k' } }).container.querySelector('kbd')?.classList).toContain(
+      'k-kbd',
+    );
   });
 
   it('Tabs selects with click and arrows', async () => {
@@ -391,9 +394,18 @@ describe('labelled primitives', () => {
   const textSnippet = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
 
   it('Button chord is decorative and keeps the accessible name', () => {
-    render(Button, { props: { chord: 'cmd+k', children: textSnippet('Search') } });
-    const btn = screen.getByRole('button', { name: 'Search' });
-    expect(btn.querySelector('.chord')?.getAttribute('aria-hidden')).toBe('true');
+    for (const variant of ['primary', 'secondary', 'ghost', 'danger'] as const) {
+      const { container, unmount } = render(Button, {
+        props: { variant, chord: 'mod+k', children: textSnippet('Search') },
+      });
+      const btn = within(container).getByRole('button', { name: 'Search' });
+      const chord = btn.querySelector('.chord')!;
+      expect(chord.tagName).toBe('KBD');
+      expect(chord.getAttribute('aria-hidden')).toBe('true');
+      expect(chord.classList.contains('k-kbd')).toBe(false); // glyphs, no keycap
+      expect(chord.textContent).toBe(formatChord('mod+k').join(currentPlatform() === 'macos' ? '' : '+'));
+      unmount();
+    }
   });
 
   it('IconButton puts the chord in the tooltip only', () => {

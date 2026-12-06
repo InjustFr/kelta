@@ -47,7 +47,7 @@ test('Leave focus shows the focus chord and that chord leaves from a focused pan
   await dispatch(page, 'view.focus');
   const leave = page.getByTestId('work-leave-focus');
   await expect(leave.locator('kbd')).toHaveCount(1);
-  await expect(leave.locator('kbd')).toHaveAttribute('aria-label', /shift\+f$/);
+  await expect(leave.locator('kbd')).toHaveText(/Shift\+F$/);
   await expect(leave).toHaveAttribute('title', /Esc Esc outside a terminal/);
   await page.keyboard.press('Control+Alt+Shift+F');
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);

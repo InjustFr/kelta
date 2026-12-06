@@ -3,8 +3,8 @@
   import type { HTMLButtonAttributes } from 'svelte/elements';
 
   import Icon from './Icon.svelte';
-  import Kbd from './Kbd.svelte';
   import Spinner from './Spinner.svelte';
+  import { currentPlatform, formatChord } from './format';
 
   interface Props extends HTMLButtonAttributes {
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -27,6 +27,8 @@
     children,
     ...rest
   }: Props = $props();
+  // Plain glyphs, no keycap: the Kbd mark stays for menus, tooltips and settings.
+  const glyphs = $derived(chord ? formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+') : '');
 </script>
 
 <button
@@ -42,7 +44,7 @@
     <Icon name={icon} size={size === 'sm' ? 14 : 16} />
   {/if}
   {#if children}<span class="label">{@render children()}</span>{/if}
-  {#if chord}<span class="chord" aria-hidden="true"><Kbd {chord} /></span>{/if}
+  {#if chord}<kbd class="chord" aria-hidden="true">{glyphs}</kbd>{/if}
 </button>
 
 <style>
@@ -71,18 +73,15 @@
   }
 
   .chord {
-    display: inline-flex;
     margin-left: var(--k-space-2);
+    color: var(--k-fg-subtle);
+    font-size: var(--k-font-size-xs);
   }
 
-  /* The cap follows the button's text colour so it stays legible on the accent and danger fills; full
-     strength (#399: dimmed caps measured 2.89:1 in light). */
-  .chord :global(.k-kbd) {
+  .k-button.primary .chord,
+  .k-button.danger .chord {
     color: inherit;
-  }
-
-  .chord :global(kbd) {
-    border-color: color-mix(in oklab, currentColor 45%, transparent);
+    opacity: 0.75;
   }
 
   .k-button:not(.primary, .danger, .ghost):hover:not(:disabled) {
