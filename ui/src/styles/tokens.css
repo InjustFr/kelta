@@ -1,16 +1,16 @@
-/* Bezel tokens. One flat plane: neutral chrome, content one step lighter; colour means state, selection and project (#552). No web fonts.
-   --k-project is set on <html> by the shell from the active project's colour.
-   Accent = project hue at fixed oklch L/C so focus marks always meet 3:1. */
+/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token until #588. No web fonts. */
 :root {
   --k-font-ui:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif;
   --k-font-mono:
     ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
-  --k-font-size-xs: 12px; /* floor: ages, counts, kbd, badges, status bar, sidebar sub-lines */
-  --k-font-size-sm: 13px; /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
+  --k-font-size-xs: var(--k-text-meta); /* floor: ages, counts, kbd, badges, status bar, sidebar sub-lines */
+  --k-font-size-sm: var(
+    --k-text-body
+  ); /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
   --k-font-size: 14px; /* content: rows, forms, menus, sidebar names, empty-state body */
   --k-font-size-lg: 16px; /* view, dialog and empty-state titles; palette input */
-  --k-font-size-xl: 20px; /* ticket / review detail title */
+  --k-font-size-xl: var(--k-text-hero); /* ticket / review detail title */
   --k-font-size-display: 26px; /* welcome heading only */
   --k-line-height: 1.43;
   --k-line-height-read: 1.55;
@@ -19,29 +19,29 @@
   --k-weight-strong: 600;
 
   --k-space-1: 2px;
-  --k-space-2: 4px;
-  --k-space-3: 8px;
-  --k-space-4: 12px;
-  --k-space-5: 16px;
-  --k-space-6: 24px;
-  --k-space-7: 32px;
+  --k-space-2: var(--k-s1);
+  --k-space-3: var(--k-s2);
+  --k-space-4: var(--k-s3);
+  --k-space-5: var(--k-s4);
+  --k-space-6: var(--k-s5);
+  --k-space-7: var(--k-s6);
   --k-space-8: 48px;
 
-  --k-radius-sm: 3px; /* marks: chips, badges, kbd */
-  --k-radius: 6px; /* controls: buttons, inputs, rows, tabs, tiles */
+  --k-radius-sm: var(--k-r-control); /* marks: chips, badges, kbd */
+  --k-radius: var(--k-r-control); /* controls: buttons, inputs, rows, tabs, tiles */
   --k-radius-screen: 0; /* panes sit flush (#552); kept for themes and plugins */
-  --k-radius-lg: 10px; /* floating: menus, palette, dialogs, sheets, toasts */
+  --k-radius-lg: var(--k-r-float); /* floating: menus, palette, dialogs, sheets, toasts */
 
   --k-rail-width: 272px; /* labelled sidebar, default (resizable: shell/sidebar.svelte.ts) */
   --k-rail-width-compact: 64px; /* collapsed sidebar, and the 800-1099px window band */
   --k-sidebar-row-height: 44px; /* two lines: name + status word (global views) */
   --k-rail-item: 30px; /* sidebar work and session rows: one line */
   --k-contextbar-height: 30px; /* the bar above the panes; the window's title bar in custom chrome */
-  --k-toolbar-height: 40px; /* .k-toolbar: a view's filters */
+  --k-toolbar-height: var(--k-h-header); /* .k-toolbar: a view's filters */
   --k-statusbar-height: 28px;
   --k-pane-header-height: 32px;
-  --k-control-height: 32px;
-  --k-control-height-sm: 28px; /* smallest target anywhere */
+  --k-control-height: var(--k-h-control);
+  --k-control-height-sm: var(--k-h-control-sm); /* smallest target anywhere */
   --k-row-height: 32px; /* list rows, menu items, picker rows; mirrored by ROW_HEIGHT in lib/ui */
   --k-gap: 0px; /* panes sit flush, one 1px --k-border line between them (#552); kept for plugins */
   --k-gutter-hit: 10px;
@@ -64,48 +64,111 @@
   --k-shift: 1; /* movement factor of entrances; 0 under data-motion=reduced */
   --k-pulses: 3; /* how many times an attention lamp pulses; 0 under data-motion=reduced */
 
-  --k-project: #4f8fb3; /* overwritten per active project */
+  /* Type (§6.1) */
+  --k-text-caption: 11px;
+  --k-leading-caption: 16px;
+  --k-text-meta: 12px;
+  --k-leading-meta: 16px;
+  --k-text-body: 13px;
+  --k-leading-body: 18px;
+  --k-text-title: 15px;
+  --k-leading-title: 20px;
+  --k-text-hero: 20px;
+  --k-leading-hero: 26px;
 
-  /* light: one neutral chrome grey, white content (#552) */
-  --k-bezel: #f1f2f4;
-  --k-bezel-raised: #e8e9ec;
-  --k-well: #fcfdfd; /* must equal lib/terminal/theme.ts LIGHT bg (terminal.spec asserts #fcfdfd) */
+  /* Spacing, radius, heights (§6.3) */
+  --k-s1: 4px;
+  --k-s2: 8px;
+  --k-s3: 12px;
+  --k-s4: 16px;
+  --k-s5: 24px;
+  --k-s6: 32px;
+  --k-r-control: 4px;
+  --k-r-float: 8px;
+  --k-h-header: 40px;
+  --k-h-sidebar-row: 28px;
+  --k-h-overview-row: 44px;
+  --k-h-run-row: 36px;
+  --k-h-pane-label: 24px;
+  --k-h-control: 32px;
+  --k-h-control-sm: 28px;
+  --k-h-menu-item: 28px;
+
+  /* Motion budget (§6.5) */
+  --k-dur-overlay: 120ms;
+  --k-dur-overlay-out: 90ms;
+  --k-dur-panel: 160ms;
+  --k-dur-move: 160ms;
+  --k-dur-tint: 600ms;
+  --k-ease-overlay: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Colour roles (§6.2): the sidebar is the sign panel, dark in both themes */
+  --k-sign: #16181d;
+  --k-sign-ink: #e9eaec;
+  --k-sign-ink-2: #9a9da5;
+  --k-sign-hover: rgba(255, 255, 255, 0.06);
+  --k-sign-selected: rgba(255, 255, 255, 0.11);
+  --k-ground: #fbfaf7;
+  --k-raised: #ffffff;
+  --k-sunken: #f3f2ee;
+  --k-float: #ffffff;
+  --k-line: #e4e2dc;
+  --k-line-strong: #c9c6be;
+  --k-ink: #17181b;
+  --k-ink-2: #55575e;
+  --k-ink-3: #6d6f76;
+  --k-select: #eceae4;
+  --k-primary: #17181b;
+  --k-primary-ink: #ffffff;
+  --k-focus: #2b6cd4;
+  --k-overlay: rgba(22, 24, 29, 0.3);
+  --k-shadow: 0 8px 24px rgba(22, 24, 29, 0.14), 0 0 0 1px #e4e2dc;
+
+  /* State marks and tints (§6.2, §7): marks, never body text */
+  --k-state-working: #2563c9;
+  --k-state-needs: #b98500;
+  --k-state-done: #1e7f4e;
+  --k-state-failed: #c2362b;
+  --k-state-idle: #8b8d93;
+  --k-state-needs-tint: #fff3cc;
+  --k-state-failed-tint: #fbe7e4;
+
+  /* Old names, aliased once here (the dark blocks only override the new tokens); removed in #588 */
+  --k-bezel: var(--k-sunken);
+  --k-bezel-raised: var(--k-select);
+  --k-well: var(--k-ground);
   --k-bg: var(--k-well);
   --k-bg-elev: var(--k-bezel-raised);
   --k-bg-sunken: var(--k-bezel);
-  --k-rail: var(--k-bezel); /* chrome is one grey in both themes (#552) */
-  --k-bg-float: #ffffff;
+  --k-rail: var(--k-bezel);
+  --k-bg-float: var(--k-float);
   --k-bg-hover: rgba(24, 27, 31, 0.05);
   --k-bg-active: rgba(24, 27, 31, 0.09);
-  --k-bg-selected: #dce9f5; /* hex fallback, overridden below */
-  --k-bg-selected-row: #dce9f5;
-  --k-fg: #181b1f; /* 15.4 on bezel */
-  --k-fg-strong: var(--k-fg); /* list and detail titles: a step past --k-fg, mixed below */
-  --k-fg-muted: #4d5057; /* 7.2 on bezel */
-  --k-fg-subtle: #60636a; /* 4.96 on raised; never on lit */
-  --k-fg-chrome: #4a4d54; /* 7.6 on bezel: chrome now carries labels */
-  --k-border: #d7d9dc;
-  --k-border-strong: #7d8088; /* 3.5 on bezel: inputs, gutter grip */
-  --k-accent: #006bbb; /* static fallback accent, 4.6+ on the well */
-  --k-accent-fg: #ffffff;
-  --k-danger: #ba2b28;
-  --k-danger-fg: #ffffff;
+  --k-bg-selected: var(--k-select);
+  --k-bg-selected-row: var(--k-select);
+  --k-fg: var(--k-ink);
+  --k-fg-strong: var(--k-ink);
+  --k-fg-muted: var(--k-ink-2);
+  --k-fg-subtle: var(--k-ink-3);
+  --k-fg-chrome: var(--k-ink-2);
+  --k-fg-subtle-sel: var(--k-ink-2);
+  --k-fg-muted-sel: var(--k-ink);
+  --k-border: var(--k-line);
+  --k-border-strong: var(--k-line-strong);
+  --k-accent: var(--k-focus);
+  --k-accent-fg: var(--k-primary-ink);
+  --k-danger: var(--k-state-failed);
+  --k-danger-fg: var(--k-primary-ink);
+  /* text colours: the state marks fail AA as text on light grounds, so light keeps the old literals until #588 */
   --k-warn: #915c08;
   --k-ok: #137738;
-  --k-info: #2863ab;
-  --k-overlay: rgba(20, 24, 29, 0.32);
-  --k-shadow: 0 12px 32px rgba(20, 24, 29, 0.16), 0 0 0 1px rgba(20, 24, 29, 0.08);
-
-  /* lamps: colour + shape */
-  --k-lamp-needs-input: #d02c2a;
-  --k-lamp-working: #008192;
-  --k-lamp-error: #bb7400; /* 3:1 on lit as a non-text mark */
-  --k-lamp-done: #218a45;
-  --k-lamp-activity: #60636a;
-  --k-lit-mix: 8%; /* call light: needs-input share of the surface */
-  --k-lit: #f1e4e4; /* call light fallback; color-mix version below */
-  --k-fg-subtle-sel: var(--k-fg-muted); /* subtle text on a selected row; color-mix version below */
-  --k-fg-muted-sel: var(--k-fg); /* muted text on a selected row; color-mix version below */
+  --k-info: var(--k-state-working);
+  --k-lamp-needs-input: var(--k-state-needs);
+  --k-lamp-working: var(--k-state-working);
+  --k-lamp-error: var(--k-state-failed);
+  --k-lamp-done: var(--k-state-done);
+  --k-lamp-activity: var(--k-state-idle);
+  --k-lit: var(--k-state-needs-tint);
 
   /* terminal (mirror of lib/terminal/theme.ts LIGHT, which is the source of truth) */
   --k-term-bg: #fcfdfd;
@@ -116,127 +179,79 @@
   color-scheme: light;
 }
 
-@supports (color: oklch(from red l c h)) {
-  :root {
-    --k-accent: oklch(from var(--k-project) 0.52 0.15 h);
-  }
-}
-@supports (color: color-mix(in oklab, red, blue)) {
-  :root {
-    --k-bg-selected: color-mix(in oklab, var(--k-accent) 14%, var(--k-well));
-    --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 14%, var(--k-well));
-    /* one declaration serves both themes: the vars resolve per theme on :root */
-    --k-lit: color-mix(in oklab, var(--k-lamp-needs-input) var(--k-lit-mix), var(--k-bezel));
-    /* 60% toward fg: 4.5:1 on the selected mix at any project hue in every built-in theme (#381) */
-    --k-fg-subtle-sel: color-mix(in oklab, var(--k-fg) 60%, var(--k-fg-subtle));
-    --k-fg-muted-sel: color-mix(in oklab, var(--k-fg) 60%, var(--k-fg-muted));
-    /* mixed from the theme's own --k-fg, so every theme gets its brighter step */
-    --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #000);
-  }
-}
-:root {
-  --k-focus: var(--k-accent);
-}
-
-/* dark: neutral chrome, content one step lighter. Same block twice (media + explicit). */
+/* dark: same block twice (media + explicit). The sign panel and every old name follow through the aliases in :root. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --k-bezel: #121315;
-    --k-bezel-raised: #212326;
-    --k-well: #18191c; /* must equal theme.ts DARK bg (terminal.spec asserts #18191c) */
-    --k-bg-float: #26282b;
+    --k-sign: #0b0c0e;
+    --k-sign-ink-2: #8e919a;
+    --k-sign-selected: rgba(255, 255, 255, 0.1);
+    --k-ground: #141518;
+    --k-raised: #1a1b1f;
+    --k-sunken: #101113;
+    --k-float: #222328;
+    --k-line: #2a2b30;
+    --k-line-strong: #3a3c42;
+    --k-ink: #ededef;
+    --k-ink-2: #a6a8af;
+    --k-ink-3: #7f828a;
+    --k-select: #23252a;
+    --k-primary: #ededef;
+    --k-primary-ink: #141518;
+    --k-focus: #6aa8ff;
+    --k-overlay: rgba(0, 0, 0, 0.55);
+    --k-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #2a2b30;
+    --k-state-working: #6aa8ff;
+    --k-state-needs: #ffc53d;
+    --k-state-done: #4cc58a;
+    --k-state-failed: #ff6e61;
+    --k-state-idle: #6f727a;
+    --k-state-needs-tint: rgba(255, 197, 61, 0.12);
+    --k-state-failed-tint: rgba(255, 110, 97, 0.1);
+    --k-warn: var(--k-state-needs);
+    --k-ok: var(--k-state-done);
     --k-bg-hover: rgba(234, 235, 238, 0.06);
     --k-bg-active: rgba(234, 235, 238, 0.1);
-    --k-bg-selected: #242e3b;
-    --k-bg-selected-row: #283647;
-    --k-fg: #eaebee; /* 14.7 on well, 12.4 on float */
-    --k-fg-muted: #b8bac0; /* 9.1 on well, 7.7 on float */
-    --k-fg-subtle: #9ea1a8; /* 5.8 on float; never on lit */
-    --k-fg-chrome: #bec1c6;
-    --k-border: #2f3034;
-    --k-border-strong: #72747b;
-    --k-accent: #60b0ff;
-    --k-accent-fg: #121315;
-    --k-danger: #f97770;
-    --k-danger-fg: #1a0d0c;
-    --k-warn: #f7bc50;
-    --k-ok: #67d283;
-    --k-info: #79b6f4;
-    --k-overlay: rgba(6, 8, 10, 0.58);
-    --k-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(225, 230, 236, 0.07);
-    --k-lamp-needs-input: #f75e54;
-    --k-lamp-working: #35c5db;
-    --k-lamp-error: #f7b83d;
-    --k-lamp-done: #58cd78;
-    --k-lamp-activity: #9ea1a8;
-    --k-lit-mix: 14%;
     --k-term-bg: #18191c;
     --k-term-fg: #d6d7db;
     --k-term-cursor: #d6d7db;
     --k-term-selection: #28394f;
     color-scheme: dark;
   }
-  @supports (color: oklch(from red l c h)) {
-    :root:not([data-theme='light']) {
-      --k-accent: oklch(from var(--k-project) 0.74 0.14 h);
-    }
-  }
-  @supports (color: color-mix(in oklab, red, blue)) {
-    :root:not([data-theme='light']) {
-      /* rows take 22%: at least 1.6:1 on the well in every built-in dark theme (#381); other consumers keep 16% */
-      --k-bg-selected: color-mix(in oklab, var(--k-accent) 16%, var(--k-well));
-      --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 22%, var(--k-well));
-      --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #fff);
-    }
-  }
 }
 
 :root[data-theme='dark'] {
-  --k-bezel: #121315;
-  --k-bezel-raised: #212326;
-  --k-well: #18191c; /* must equal theme.ts DARK bg (terminal.spec asserts #18191c) */
-  --k-bg-float: #26282b;
+  --k-sign: #0b0c0e;
+  --k-sign-ink-2: #8e919a;
+  --k-sign-selected: rgba(255, 255, 255, 0.1);
+  --k-ground: #141518;
+  --k-raised: #1a1b1f;
+  --k-sunken: #101113;
+  --k-float: #222328;
+  --k-line: #2a2b30;
+  --k-line-strong: #3a3c42;
+  --k-ink: #ededef;
+  --k-ink-2: #a6a8af;
+  --k-ink-3: #7f828a;
+  --k-select: #23252a;
+  --k-primary: #ededef;
+  --k-primary-ink: #141518;
+  --k-focus: #6aa8ff;
+  --k-overlay: rgba(0, 0, 0, 0.55);
+  --k-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #2a2b30;
+  --k-state-working: #6aa8ff;
+  --k-state-needs: #ffc53d;
+  --k-state-done: #4cc58a;
+  --k-state-failed: #ff6e61;
+  --k-state-idle: #6f727a;
+  --k-state-needs-tint: rgba(255, 197, 61, 0.12);
+  --k-state-failed-tint: rgba(255, 110, 97, 0.1);
+  --k-warn: var(--k-state-needs);
+  --k-ok: var(--k-state-done);
   --k-bg-hover: rgba(234, 235, 238, 0.06);
   --k-bg-active: rgba(234, 235, 238, 0.1);
-  --k-bg-selected: #242e3b;
-  --k-bg-selected-row: #283647;
-  --k-fg: #eaebee; /* 14.7 on well, 12.4 on float */
-  --k-fg-muted: #b8bac0; /* 9.1 on well, 7.7 on float */
-  --k-fg-subtle: #9ea1a8; /* 5.8 on float; never on lit */
-  --k-fg-chrome: #bec1c6;
-  --k-border: #2f3034;
-  --k-border-strong: #72747b;
-  --k-accent: #60b0ff;
-  --k-accent-fg: #121315;
-  --k-danger: #f97770;
-  --k-danger-fg: #1a0d0c;
-  --k-warn: #f7bc50;
-  --k-ok: #67d283;
-  --k-info: #79b6f4;
-  --k-overlay: rgba(6, 8, 10, 0.58);
-  --k-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(225, 230, 236, 0.07);
-  --k-lamp-needs-input: #f75e54;
-  --k-lamp-working: #35c5db;
-  --k-lamp-error: #f7b83d;
-  --k-lamp-done: #58cd78;
-  --k-lamp-activity: #9ea1a8;
-  --k-lit-mix: 14%;
   --k-term-bg: #18191c;
   --k-term-fg: #d6d7db;
   --k-term-cursor: #d6d7db;
   --k-term-selection: #28394f;
   color-scheme: dark;
-}
-@supports (color: oklch(from red l c h)) {
-  :root[data-theme='dark'] {
-    --k-accent: oklch(from var(--k-project) 0.74 0.14 h);
-  }
-}
-@supports (color: color-mix(in oklab, red, blue)) {
-  :root[data-theme='dark'] {
-    /* rows take 22%: at least 1.6:1 on the well in every built-in dark theme (#381); other consumers keep 16% */
-    --k-bg-selected: color-mix(in oklab, var(--k-accent) 16%, var(--k-well));
-    --k-bg-selected-row: color-mix(in oklab, var(--k-accent) 22%, var(--k-well));
-    --k-fg-strong: color-mix(in oklab, var(--k-fg) 60%, #fff);
-  }
 }

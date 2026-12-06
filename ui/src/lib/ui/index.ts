@@ -15,6 +15,7 @@ export { default as Menu, type MenuItem } from './Menu.svelte';
 export { default as Select } from './Select.svelte';
 export { default as Sheet } from './Sheet.svelte';
 export { default as Spinner } from './Spinner.svelte';
+export { default as StateIcon } from './StateIcon.svelte';
 export { default as Tabs } from './Tabs.svelte';
 export { default as TextInput } from './TextInput.svelte';
 export { default as Toast } from './Toast.svelte';
@@ -23,5 +24,5 @@ export { default as VirtualList } from './VirtualList.svelte';
 /** Mirrors --k-row-height. */
 export const ROW_HEIGHT = 32;
 export { currentPlatform, formatChord, relativeTime } from './format';
-export { ICON_NAMES, injectSprite, isIconName, type IconName } from './icons';
+export { ICON_FOR, ICON_NAMES, injectSprite, isIconName, type IconName } from './icons';
 export { DURATION, glide, fadeMove, motion, resolveMotion, setMotion, type Motion } from './motion';

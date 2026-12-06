@@ -3057,6 +3057,7 @@
   "Tickets and pull requests": "Tickets et pull requests",
   "Tracker views": "Vues du tracker",
   "Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.": "Ajoute la file d'attente, les tickets et les pull requests à la barre latérale, avec leurs raccourcis, leurs commandes de palette et les étapes de ticket d'un élément de travail.",
+  "Idle": "Inactif",
   "A source's status map, when set, overrides this move.": "La table de statuts d’une source, si elle est définie, remplace ce déplacement.",
   "Board-wide MCP writes (move, comment, edit, close any ticket by key); off = read-only board tools.": "Écritures MCP sur tout le tableau (déplacer, commenter, modifier, fermer n’importe quel ticket par sa clé) ; désactivé = outils du tableau en lecture seule.",
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget ; remplace les cibles `work.on_*` pour ce tableau.",

@@ -245,23 +245,6 @@ test.describe('sidebar', () => {
         expect(hf.bg).toBe(lit);
         expect(hf.shadow).toContain(callBar);
       });
-
-      test('a blue project colour gives the accent its fixed lightness and chroma; red and grey fall back', async ({
-        page,
-      }) => {
-        await boot(page);
-        const [L, C] = scheme === 'dark' ? [0.74, 0.14] : [0.52, 0.15];
-        const accentFor = (project: string) =>
-          page.evaluate((c) => {
-            document.documentElement.style.setProperty('--k-project', c);
-            const d = document.body.appendChild(document.createElement('div'));
-            d.style.backgroundColor = 'var(--k-accent)';
-            const out = getComputedStyle(d).backgroundColor;
-            d.remove();
-            return out;
-          }, project);
-        expect(await accentFor('#2563eb')).toBe(await cssColor(page, `oklch(from #2563eb ${L} ${C} h)`));
-      });
     });
   }
 });
