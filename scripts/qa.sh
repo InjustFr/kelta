@@ -105,8 +105,10 @@ if want rust; then
   fi
   # cargo test --doc fails on a package without a library target, and builds one that has `doctest = false`
   # (kelta-desktop: the whole of Tauri, for no doc test, #561): name only the doc-tested libraries.
+  # An assignment, not `for p in $(...)`: a failing affected.py must stop the run, not silently skip the doc tests.
+  libs=$(python3 scripts/affected.py libs ${pkgs[@]+"${pkgs[@]}"})
   doc_scope=()
-  for p in $(python3 scripts/affected.py libs ${pkgs[@]+"${pkgs[@]}"}); do doc_scope+=(-p "$p"); done
+  for p in $libs; do doc_scope+=(-p "$p"); done
 
   section "cargo fmt ${fmt_scope[*]} -- --check"
   step cargo fmt "${fmt_scope[@]}" -- --check
