@@ -12,7 +12,7 @@ import { luminance, mix, surfaces } from './import/derive';
 /** The surface, text and border tokens of a theme, all set. */
 export type FloorUi = Record<Exclude<keyof ThemeUi, 'danger' | 'warn' | 'ok' | 'info' | 'accent'>, string>;
 
-/** Bezel's values from tokens.css (floor.test.ts checks they match), under a partial theme. */
+/** The pre-Wayfinding Bezel values: the base a partial theme is completed and floored over (tokens.css now aliases them to Wayfinding, #571). */
 export const BEZEL_UI: Record<ThemeMode, FloorUi> = {
   light: {
     bezel: '#f1f2f4',

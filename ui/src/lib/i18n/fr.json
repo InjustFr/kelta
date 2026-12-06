@@ -3053,6 +3053,7 @@
   "Could not read the workflow runs": "Impossible de lire les exécutions du workflow",
   "Could not refresh: {message}": "Actualisation impossible : {message}",
   "{n} h": "{n} h",
+  "Idle": "Inactif",
   "A source's status map, when set, overrides this move.": "La table de statuts d’une source, si elle est définie, remplace ce déplacement.",
   "Board-wide MCP writes (move, comment, edit, close any ticket by key); off = read-only board tools.": "Écritures MCP sur tout le tableau (déplacer, commenter, modifier, fermer n’importe quel ticket par sa clé) ; désactivé = outils du tableau en lecture seule.",
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget ; remplace les cibles `work.on_*` pour ce tableau.",

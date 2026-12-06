@@ -25,8 +25,8 @@ body {
   background: var(--k-bezel);
   color: var(--k-fg);
   font-family: var(--k-font-ui);
-  font-size: var(--k-font-size);
-  line-height: var(--k-line-height);
+  font-size: var(--k-text-body);
+  line-height: calc(18 / 13); /* 13/18 (§6.1) as a ratio: larger text inherits a ratio, not 18px */
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
@@ -70,6 +70,15 @@ pre,
 /* Counts, ages, diffstats: digits line up. */
 .k-num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Group captions only (NEEDS YOU, PROJECTS), DIRECTION §6.1. */
+.k-caption {
+  font-size: var(--k-text-caption);
+  line-height: var(--k-leading-caption);
+  font-weight: var(--k-weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* A button that reads as an inline link. */
@@ -501,6 +510,11 @@ pre,
   :root {
     --k-duration-fast: 0ms;
     --k-duration: 0ms;
+    --k-dur-overlay: 0ms;
+    --k-dur-overlay-out: 0ms;
+    --k-dur-panel: 0ms;
+    --k-dur-move: 0ms;
+    --k-dur-tint: 0ms;
     --k-delay-show: 0ms;
     --k-shift: 0;
     --k-pulses: 0;
@@ -519,6 +533,11 @@ pre,
 :root[data-motion='off'] {
   --k-duration-fast: 0ms;
   --k-duration: 0ms;
+  --k-dur-overlay: 0ms;
+  --k-dur-overlay-out: 0ms;
+  --k-dur-panel: 0ms;
+  --k-dur-move: 0ms;
+  --k-dur-tint: 0ms;
   --k-delay-show: 0ms;
   --k-shift: 0;
   --k-pulses: 0;
