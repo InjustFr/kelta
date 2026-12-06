@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.14.0](https://github.com/InjustFr/kelta/compare/v1.13.0...v1.14.0) (2026-12-06)
+
+### Features
+
+* **tickets:** remove Group by Step and the ticket step store ([#591](https://github.com/InjustFr/kelta/issues/591)) ([da68570](https://github.com/InjustFr/kelta/commit/da68570273003ec0582eb23a6741093ad241d3c9))
+
 ## [1.13.0](https://github.com/InjustFr/kelta/compare/v1.12.0...v1.13.0) (2026-12-06)
 
 ### Features
