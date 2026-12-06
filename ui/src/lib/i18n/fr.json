@@ -255,6 +255,7 @@
   "This tab is in its own window": "Cet onglet est dans sa propre fenêtre",
   "Its sessions keep running there. Closing that window brings the tab back here.": "Ses sessions continuent d’y tourner. Fermer cette fenêtre ramène l’onglet ici.",
   "Show window": "Afficher la fenêtre",
+  "Show all projects": "Afficher tous les projets",
   "Move back here": "Ramener ici",
   "Focus an editor pane to send its selection to Claude": "Sélectionnez un panneau d’éditeur pour envoyer sa sélection à Claude",
   "No Claude session in this tab": "Aucune session Claude dans cet onglet",

@@ -59,6 +59,26 @@ describe('Sidebar', () => {
     expect(row(r, 'shop-t2').dataset.state).toBeUndefined();
   });
 
+  it('Overview counts an outside Claude session that needs input, tracker views off', async () => {
+    const r = await setup(false);
+    sessions.apply({
+      type: 'outside.updated',
+      session: {
+        id: 'u1',
+        cwd: '/src/shop',
+        title: 'Fix checkout',
+        status: 'needs_input',
+        pid: 42,
+        branch: null,
+        ticket: null,
+        preview: null,
+        updated_at: '2020-01-01T00:00:00Z',
+      },
+    });
+    await expect.poll(() => r.getByTestId('overview-needs').textContent).toBe('Needs you 2');
+    sessions.apply({ type: 'outside.removed', id: 'u1' });
+  });
+
   it('Overview counts Needs you and Failed, Workflows counts running runs', async () => {
     const r = await setup();
     expect(r.getByTestId('overview-needs').textContent).toBe('Needs you 1');

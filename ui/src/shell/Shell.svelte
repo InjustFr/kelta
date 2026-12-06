@@ -58,7 +58,6 @@
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
-  import ScopeSelect from './ScopeSelect.svelte';
   import ToastHost from './ToastHost.svelte';
   import { startupUnlock } from './unlock';
   import { updates } from './updates.svelte';
@@ -361,7 +360,6 @@
     tickets: ICON_FOR.ticket,
     reviews: ICON_FOR.pullRequest,
   };
-  const SCOPED: GlobalView[] = ['now', 'tickets', 'reviews'];
   // shortcut: the project tab gets a title-only header; #576 gives the tab its own.
   const header = $derived.by((): { icon: string; title: string } => {
     if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
@@ -385,9 +383,7 @@
         <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
       {/if}
     {:else}
-      <ViewHeader icon={header.icon} title={header.title}>
-        {#if ui.view && !ui.settings && SCOPED.includes(ui.view)}<ScopeSelect />{/if}
-      </ViewHeader>
+      <ViewHeader icon={header.icon} title={header.title} />
       {#if ui.settings}
         <GlobalHost view="settings" />
       {:else if ui.view}

@@ -16,6 +16,7 @@
   import { ICON_FOR } from '$lib/ui/icons';
   import { SvelteMap } from 'svelte/reactivity';
 
+  import { currentSections } from '../views/inbox/now';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
@@ -50,7 +51,8 @@
 
   // The badges: Claude sessions that need you or failed, and running workflow runs.
   const claude = $derived(sessions.all.filter((s) => s.kind.type === 'claude').map(stateOf));
-  const needs = $derived(claude.filter((s) => s === 'needs').length);
+  // The rows of Now's "needs you" section, outside-Kelta Claude sessions included.
+  const needs = $derived(currentSections().find((s) => s.id === 'needs_you')?.rows.length ?? 0);
   const failed = $derived(claude.filter((s) => s === 'failed').length);
   const running = $derived(
     Object.values(sessions.runs)
