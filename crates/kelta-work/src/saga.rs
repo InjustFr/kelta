@@ -1723,12 +1723,13 @@ impl WorkService {
         let guard = lock.lock().await;
         let all = self.store.list_items(None).await?;
         // Also back when this item is already past its start (its PR opened or merged before a crashed Start
-        // resumed, or a Retry of a first transition that failed): never move the ticket back or comment late.
+        // resumed, or a Retry of a first transition that failed), entered or not: never move the ticket back
+        // or comment late.
         let past = item.state.pr_done()
             || j.effects_done.iter().any(|k| k.starts_with("pr:") || k.starts_with("done:"));
-        let back = !j.effects_done.contains("entered")
-            && (past
-                || crate::plan::siblings(&all, item).any(|w| {
+        let back = past
+            || (!j.effects_done.contains("entered")
+                && crate::plan::siblings(&all, item).any(|w| {
                     !w.state.pr_done() && self.load_journal(&w.id).effects_done.contains("entered")
                 }));
         if !back {

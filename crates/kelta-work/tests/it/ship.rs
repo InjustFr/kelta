@@ -622,6 +622,25 @@ async fn resume_after_the_pr_opened_skips_the_start_effects() {
 }
 
 #[tokio::test]
+async fn a_retry_of_a_failed_start_transition_after_the_pr_opened_never_moves_the_ticket_back() {
+    need_git!();
+    let fx = Fx::new();
+    start_flow(&fx);
+    let w = fx.service();
+    let mut t = samples::ticket_ref();
+    t.key = "SHOP-141".into();
+    let mut plan = w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap();
+    plan.side_effects.transition_to = Some(TransitionTarget::Name { name: "Nowhere".into() });
+    let item = w.start(plan).await.unwrap();
+    w.link_pr(&item.id, &pr_review(91)).await.unwrap();
+    assert_eq!(transitions(&fx, "t10"), 1, "the PR moved the ticket to In Review");
+    let lookups = |fx: &Fx| fx.tracker.calls().iter().filter(|c| c.starts_with("transitions:")).count();
+    let before = lookups(&fx);
+    fx.service().retry_step(&item.id, "tracker_side_effects").await.unwrap();
+    assert_eq!((lookups(&fx), transitions(&fx, "t3"), transitions(&fx, "t10")), (before, 0, 1));
+}
+
+#[tokio::test]
 async fn a_retry_at_the_start_step_still_runs_its_effects_once() {
     need_git!();
     let fx = Fx::new();
