@@ -6,6 +6,7 @@
 # is installed, else cargo test.
 # QA_KEEP_GOING=1 (set by ci-local.sh --keep-going): a failing step does not stop the run; every step runs and
 # the run fails at the end, so one run lists every failure.
+# QA_CLIPPY=0: no clippy (CI runs it in its own job); QA_CLIPPY=only: the rust part runs clippy alone, in the foreground.
 # With `all`, the UI checks run in the background during the Rust steps; their log prints when they end.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -110,46 +111,57 @@ if want rust; then
   doc_scope=()
   for p in $libs; do doc_scope+=(-p "$p"); done
 
-  section "cargo fmt ${fmt_scope[*]} -- --check"
-  step cargo fmt "${fmt_scope[@]}" -- --check
+  if [ "${QA_CLIPPY:-1}" != only ]; then
+    section "cargo fmt ${fmt_scope[*]} -- --check"
+    step cargo fmt "${fmt_scope[@]}" -- --check
 
-  # A stale workspace-hack makes every distinct cargo invocation rebuild the workspace crates (#465).
-  if command -v cargo-hakari >/dev/null 2>&1; then
-    section "cargo hakari generate --diff, manage-deps --dry-run"
-    step cargo hakari generate --diff
-    step cargo hakari manage-deps --dry-run
+    # A stale workspace-hack makes every distinct cargo invocation rebuild the workspace crates (#465).
+    if command -v cargo-hakari >/dev/null 2>&1; then
+      section "cargo hakari generate --diff, manage-deps --dry-run"
+      step cargo hakari generate --diff
+      step cargo hakari manage-deps --dry-run
+    fi
   fi
 
   # clippy and the test build each wait on one crate at a time (kelta-proto, kelta-core) more than on the cores (#561):
   # clippy runs alongside the tui-sim, test and doc builds, in its own target dir so neither waits on the other's lock.
-  section "cargo clippy ${scope[*]} --all-targets --locked -- -D warnings (in the background: its log follows the tests)"
   # With QA_KEEP_GOING=1, a crate that fails does not stop clippy on the crates that do not depend on it.
   keep_going=
   [ "${QA_KEEP_GOING:-0}" != 1 ] || keep_going=--keep-going
-  clippy_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-clippy.XXXXXX")"
-  cargo clippy "${scope[@]}" --all-targets --locked --target-dir target/clippy $keep_going -- -D warnings >"$clippy_log" 2>&1 &
-  clippy_pid=$!
-  # A failing step exits early: still wait for clippy and the UI checks, and show their logs.
-  trap 'rc=$?; clippy_wait || rc=1; ui_wait || rc=1; exit "$rc"' EXIT
-
-  # kelta-term's tests exec the tui-sim fixture: build it here, not inside a test's own nextest clock (#517).
-  # tui_sim() in crates/kelta-term/tests/it/common/mod.rs finds target/debug/tui-sim and builds nothing.
-  if [ ${#pkgs[@]} -eq 0 ] || [[ " ${pkgs[*]} " == *" kelta-term "* ]]; then
-    section "cargo build -p tui-sim --locked"
-    step cargo build -p tui-sim --locked
+  if [ "${QA_CLIPPY:-1}" = only ]; then
+    section "cargo clippy ${scope[*]} --all-targets --locked -- -D warnings"
+    step cargo clippy "${scope[@]}" --all-targets --locked --target-dir target/clippy $keep_going -- -D warnings
+  elif [ "${QA_CLIPPY:-1}" != 0 ]; then
+    section "cargo clippy ${scope[*]} --all-targets --locked -- -D warnings (in the background: its log follows the tests)"
+    clippy_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-clippy.XXXXXX")"
+    cargo clippy "${scope[@]}" --all-targets --locked --target-dir target/clippy $keep_going -- -D warnings >"$clippy_log" 2>&1 &
+    clippy_pid=$!
+    # A failing step exits early: still wait for clippy and the UI checks, and show their logs.
+    trap 'rc=$?; clippy_wait || rc=1; ui_wait || rc=1; exit "$rc"' EXIT
   fi
 
-  # --no-fail-fast: one run lists every failing test, not just the first failing binary.
-  if command -v cargo-nextest >/dev/null 2>&1; then
-    section "cargo nextest run ${scope[*]} --locked --no-fail-fast --retries 1"
-    step cargo nextest run "${scope[@]}" --locked --no-fail-fast --retries 1 --no-tests=warn
-    if [ ${#doc_scope[@]} -gt 0 ]; then
-      section "cargo test --doc ${doc_scope[*]} --locked"
-      step cargo test --doc "${doc_scope[@]}" --locked --no-fail-fast
+  if [ "${QA_CLIPPY:-1}" != only ]; then
+    # Tests that exec a sibling binary (tui-sim for kelta-term, kelta-ctl for kelta-server, RUNTIME_DEPS in affected.py): build it
+    # here, not inside a test's own nextest clock (#517). The tests find target/debug/<bin> and build nothing, or a cold
+    # build of kelta-ctl runs under the 90 s test timeout when the scope is a package list that does not name it.
+    runtime=$(python3 scripts/affected.py runtime ${pkgs[@]+"${pkgs[@]}"})
+    for p in $runtime; do
+      section "cargo build -p $p --locked"
+      step cargo build -p "$p" --locked
+    done
+
+    # --no-fail-fast: one run lists every failing test, not just the first failing binary.
+    if command -v cargo-nextest >/dev/null 2>&1; then
+      section "cargo nextest run ${scope[*]} --locked --no-fail-fast --retries 1"
+      step cargo nextest run "${scope[@]}" --locked --no-fail-fast --retries 1 --no-tests=warn
+      if [ ${#doc_scope[@]} -gt 0 ]; then
+        section "cargo test --doc ${doc_scope[*]} --locked"
+        step cargo test --doc "${doc_scope[@]}" --locked --no-fail-fast
+      fi
+    else
+      section "cargo test ${scope[*]} --locked --no-fail-fast (cargo-nextest not installed)"
+      step cargo test "${scope[@]}" --locked --no-fail-fast
     fi
-  else
-    section "cargo test ${scope[*]} --locked --no-fail-fast (cargo-nextest not installed)"
-    step cargo test "${scope[@]}" --locked --no-fail-fast
   fi
   step clippy_wait
 fi

@@ -2,6 +2,7 @@
 """What the local gate must run for a change (issue #185). Used by scripts/ci-local.sh and scripts/qa.sh.
 
   affected.py plan <base>     prints shell assignments: rust=all|none|"<pkg> ...", ui=0|1, e2e=0|1, deny=0|1
+  affected.py runtime [<pkg>...]  prints the packages whose binary the tests of the given packages (default: all) run
   affected.py libs [<pkg>...]  prints the given workspace packages (default: all) that have a doc-tested library target
 
 Any failure exits non-zero: the caller then runs everything.
@@ -12,7 +13,7 @@ import subprocess
 import sys
 
 # A change here can affect every crate (or the gate itself): full run.
-FULL_ALL = ("scripts/",)
+FULL_ALL = ("scripts/", ".github/workflows/ci.yml")
 FULL_RUST = ("Cargo.lock", "Cargo.toml", ".cargo/", "rust-toolchain", "rustfmt.toml", "clippy.toml", "deny.toml",
              "ui/src/lib/gen/")  # gen/ is codegen output: `codegen --check` must see it
 # Outside the workspace members and known to have no Rust effect. Any other path outside a member (schema/,
@@ -62,6 +63,11 @@ def plan(files, dirs, deps):
     return {"rust": rust, "ui": int(ui), "e2e": int(e2e), "deny": int(deny)}
 
 
+def runtime(pkgs):
+    """Packages whose binary the tests of pkgs (default: all) exec: the caller builds them before the tests."""
+    return sorted(set().union(*(RUNTIME_DEPS.get(n, set()) for n in pkgs or RUNTIME_DEPS)))
+
+
 def git_lines(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.splitlines()
 
@@ -75,13 +81,14 @@ def changed_files(base):
 
 
 def workspace():
-    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked"], check=True,
+    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"], check=True,
                                      capture_output=True, text=True).stdout)
     root = meta["workspace_root"].rstrip("/") + "/"
     members = {p["id"]: p for p in meta["packages"] if p["id"] in meta["workspace_members"]}
     dirs = {p["name"]: p["manifest_path"].removeprefix(root).rpartition("/")[0] for p in members.values()}
-    deps = {members[n["id"]]["name"]: {members[d["pkg"]]["name"] for d in n["deps"] if d["pkg"] in members}
-            for n in meta["resolve"]["nodes"] if n["id"] in members}
+    names = {p["name"] for p in members.values()}
+    # Declared dependencies (every kind and target), not the resolved graph: --no-deps downloads nothing (CI's `changes` job).
+    deps = {p["name"]: {d["name"] for d in p["dependencies"] if d["name"] in names} for p in members.values()}
     for n, extra in RUNTIME_DEPS.items():
         deps[n] |= extra
     return dirs, deps, members
@@ -92,6 +99,8 @@ def main(argv):
         dirs, deps, _ = workspace()
         for k, v in plan(changed_files(argv[1]), dirs, deps).items():
             print(f"{k}={shlex.quote(str(v))}")
+    elif argv[:1] == ["runtime"]:
+        print(" ".join(runtime(argv[1:])))
     elif argv[:1] == ["libs"]:
         _, _, members = workspace()
         libs = {p["name"] for p in members.values() if any({"lib", "rlib", "proc-macro"} & set(t["kind"]) and t.get("doctest", True) for t in p["targets"])}
