@@ -236,7 +236,7 @@ pub(crate) fn scan_runs(
                 let last = fin_m.or_else(|| {
                     std::fs::read_dir(&run_dir).ok()?.flatten().filter_map(|e| mtime(&e.path())).max()
                 });
-                let Some(last) = last.filter(|l| now.duration_since(*l).is_ok_and(|d| d <= WINDOW)) else {
+                let Some(last) = last.filter(|l| now.duration_since(*l).unwrap_or_default() <= WINDOW) else {
                     continue;
                 };
                 let stamp = (mtime(&run_dir.join("journal.jsonl")), fin_m);
@@ -340,15 +340,13 @@ pub(crate) fn build(
     };
     let (name, description) = (info.name.clone(), info.description.clone());
     let declared = info.path.as_deref().and_then(|p| parse_phases(&std::fs::read_to_string(p).ok()?));
-    let mut phases: Vec<WorkflowBoardPhase> = declared
-        .iter()
-        .flatten()
-        .map(|(title, detail)| WorkflowBoardPhase {
-            title: title.clone(),
-            detail: detail.clone(),
-            declared: true,
-        })
-        .collect();
+    // A title twice in `meta.phases` is one column (lanes are keyed by title).
+    let mut phases: Vec<WorkflowBoardPhase> = Vec::new();
+    for (title, detail) in declared.iter().flatten() {
+        if !phases.iter().any(|p| &p.title == title) {
+            phases.push(WorkflowBoardPhase { title: title.clone(), detail: detail.clone(), declared: true });
+        }
+    }
 
     let mut mine: Vec<WorkflowBoardRun> =
         scanned.into_iter().filter(|(w, _)| w.as_deref() == Some(&name)).map(|(_, r)| r).collect();
@@ -604,6 +602,11 @@ mod tests {
         assert_eq!(titles.len(), 8);
         let b = board("other", "Build");
         assert_eq!((b.declared, b.phases.len(), b.phases[0].title.as_str()), (false, 1, "Build"));
+        put(
+            &tmp.path().join(".claude/workflows/dup.js"),
+            "export const meta = { name: 'dup', phases: [{ title: 'A' }, { title: 'A' }, { title: 'B' }] };",
+        );
+        assert_eq!(board("dup", "A").phases.len(), 2);
         // No agent started yet: the first declared column.
         assert_eq!(board("ticket-pass", "").runs[0].phase, "Triage");
     }
