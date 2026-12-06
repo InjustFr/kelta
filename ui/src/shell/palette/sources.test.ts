@@ -53,8 +53,9 @@ it('hides the tracker actions, pull requests and tracker settings sections while
   await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
   await settings.load();
   const actions = actionItems().map((i) => i.id);
-  for (const id of ['inbox.open', 'tickets.open', 'reviews.open', 'work.start'])
+  for (const id of ['inbox.open', 'tickets.open', 'reviews.open', 'work.start', 'work.next'])
     expect(actions).not.toContain(`action:${id}`);
+  expect(settings.hides('work.next')).toBe(true);
   expect(actions).toContain('action:workflows.open');
   const sections = settingsItems().map((i) => i.id);
   for (const id of ['sources', 'reviews', 'tags']) expect(sections).not.toContain(`setting:${id}`);

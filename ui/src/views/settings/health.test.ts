@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
-import { healthProblems, type HealthInput } from './lib/health.svelte';
+import { createMockTransport } from '$lib/ipc/mock';
+import { setTransport } from '$lib/ipc/transport';
+import { settings, tickets } from '$lib/stores';
+
+import { health, healthProblems, type HealthInput } from './lib/health.svelte';
 import './actions';
 import Health from './sections/Health.svelte';
 
@@ -65,6 +69,21 @@ describe('healthProblems', () => {
     expect(healthProblems({ ...fine, hooks: false, mcp: false, hooksOffer: false, mcpOffer: false })).toEqual(
       [],
     );
+  });
+});
+
+describe('Health problems from the stores', () => {
+  it('lists a failing ticket source only while app.tracker_views is on', async () => {
+    for (const on of [false, true]) {
+      const created = createMockTransport({ settings: { 'app.tracker_views': on } });
+      setTransport(created.transport);
+      await settings.load();
+      tickets.lists = {
+        k: { ...tickets.list({ kind: 'all' }), error: { message: 'offline' } as never, sourceId: null },
+      };
+      expect(health.problems.some((p) => p.id === 'source:all')).toBe(on);
+    }
+    tickets.lists = {};
   });
 });
 

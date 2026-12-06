@@ -17,7 +17,7 @@ export interface SettingsChange {
 
 /** Ticket and PR lifecycle actions (DIRECTION §3): no chord, no palette row while `app.tracker_views` is off. */
 const TRACKER_ACTIONS =
-  /^(inbox\.open|tickets\..+|reviews\.open|work\.(start|ship|fix.*|rebase.*|force_push|rerequest_review|resolve_threads|open_pr|finish_merged|mark_reviewed|review_delta|review_diff|next_step|move_step|skip_step|link))$/;
+  /^(inbox\.open|tickets\..+|reviews\.open|work\.(start|ship|fix.*|rebase.*|force_push|rerequest_review|resolve_threads|open_pr|finish_merged|mark_reviewed|review_delta|review_diff|next|move_step|skip_step|link))$/;
 
 export class SettingsStore {
   effective = $state<Record<string, Loadable<EffectiveSettings>>>({});

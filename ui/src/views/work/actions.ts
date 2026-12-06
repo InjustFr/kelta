@@ -19,7 +19,7 @@ import {
   workStartClaude,
   workStartNow,
 } from '$lib/ipc/commands';
-import { layout, projects, sessions, tickets, toasts, ui, work } from '$lib/stores';
+import { layout, projects, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
 import { reviewKey } from '$lib/stores/reducers';
 
 import { prompts } from '../../shell/confirm.svelte';
@@ -447,7 +447,8 @@ const chordOf = (key: string): string => (key === key.toLowerCase() ? key : `shi
  */
 export function workMenu(item: WorkItem, phase: Phase = phaseNow(item)): MenuItem[] {
   const c = { item, phase };
-  const primary = phase.primary ? workAction(phase.primary) : null;
+  // Tracker views off: no next step, no ticket or pull request groups, none of the hidden lifecycle actions.
+  const primary = phase.primary && settings.trackerViews ? workAction(phase.primary) : null;
   const behind = work.git[item.id]?.behind ?? 0;
   const prNo = prOf(item)?.ref.number ?? item.pr_url?.match(/(\d+)\/?$/)?.[1];
   const heads: Record<WorkGroup, string | undefined> = {
@@ -483,6 +484,8 @@ export function workMenu(item: WorkItem, phase: Phase = phaseNow(item)): MenuIte
     const start = now.length;
     for (const a of WORK_ACTIONS) {
       if (a.group !== g || !a.key || a.id === primary?.id) continue;
+      if (!settings.trackerViews && (g === 'ticket' || g === 'pr' || settings.hides(`work.${a.id}`)))
+        continue;
       const e = entry(a, blockedReason(a.id, item, phase));
       if (e.reason) off.push(e);
       else if (now.length > start) now.push(e);

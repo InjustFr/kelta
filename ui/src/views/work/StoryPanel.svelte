@@ -158,7 +158,7 @@
       {#if settings.trackerViews}
         <Ticket {item} open={at === TICKET} />
       {/if}
-      <Claude {item} open={at === CLAUDE} />
+      <Claude {item} open={at === CLAUDE || !settings.trackerViews} />
       {#if settings.trackerViews}
         <Changes {item} open={item.review_due} />
         <PullRequest {item} open={at >= PR} />
