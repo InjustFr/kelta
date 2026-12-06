@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.12.0](https://github.com/InjustFr/kelta/compare/v1.11.0...v1.12.0) (2026-12-06)
+
+### Features
+
+* **ui:** new flat neutral design with responsive width bands ([#556](https://github.com/InjustFr/kelta/issues/556)) ([728082e](https://github.com/InjustFr/kelta/commit/728082e67cebcbdf1dc3789abf25365ca27ef9ae))
+
 ## [1.11.0](https://github.com/InjustFr/kelta/compare/v1.10.0...v1.11.0) (2026-12-06)
 
 ### Features
