@@ -101,10 +101,9 @@ function hexOf([L, a, b]: number[]): string {
   return (
     '#' +
     lin
+      .map((x) => Math.max(0, Math.min(1, x))) // out of gamut clips, like color-mix does
       .map((v) =>
-        Math.round(
-          255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, Math.min(1, v)) ** (1 / 2.4) - 0.055),
-        )
+        Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
           .toString(16)
           .padStart(2, '0'),
       )
@@ -113,12 +112,12 @@ function hexOf([L, a, b]: number[]): string {
 }
 const lerp = (x: number[], y: number[], p: number) => x.map((v, i) => v + (y[i]! - v) * p);
 
-// tokens.css: --k-bg-selected-row mixes the accent into the well (dark 28% of L .74 C .09, light 14% of L .5 C .11)
+// tokens.css: --k-bg-selected-row mixes the accent into the well (dark 22% of L .74 C .14, light 14% of L .52 C .15)
 // and rows take --k-fg-subtle-sel / --k-fg-muted-sel, 60% of the way from subtle / muted to fg.
 // Every other consumer keeps the plain token on --k-bg-selected (dark 16%) with no remap; #381 only moved the
 // dark mix, so the plain sweep skips light themes (their 14% mix is unchanged and not held to 4.5:1 unmapped).
 describe.each([
-  ['row (remapped)', 0.6, { dark: 0.28, light: 0.14 }],
+  ['row (remapped)', 0.6, { dark: 0.22, light: 0.14 }],
   ['plain token', 0, { dark: 0.16, light: 0.14 }],
 ] as const)('%s', (_name, remap, shares) => {
   describe.each(['fg_subtle', 'fg_muted'] as const)('%s text on a selected surface', (token) => {
@@ -129,7 +128,7 @@ describe.each([
           ...BEZEL_UI[def.base],
           ...Object.fromEntries(Object.entries(def.ui).filter(([, v]) => v)),
         } as FloorUi;
-        const [L, C] = def.base === 'dark' ? [0.74, 0.09] : [0.5, 0.11];
+        const [L, C] = def.base === 'dark' ? [0.74, 0.14] : [0.52, 0.15];
         const share = shares[def.base];
         const [well, fg, from] = [ui.well, ui.fg, ui[token]].map((h) => oklab(parseHex(h)!));
         const text = hexOf(lerp(from!, fg!, remap));

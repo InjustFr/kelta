@@ -287,7 +287,7 @@ test.describe('terminal pane', () => {
           ((await callsOf(page, 'terminal_set_palette')).at(-1)!.args as { palette: { background: string } })
             .palette.background,
       )
-      .toBe('#fafbfb');
+      .toBe('#fcfdfd');
     await page.evaluate(async () => {
       const { settingsSet } = await import(/* @vite-ignore */ '/src/lib/ipc/commands.ts' as string);
       await settingsSet({ layer: 'global', path: 'app.theme', value: 'dark' });
@@ -298,7 +298,7 @@ test.describe('terminal pane', () => {
           ((await callsOf(page, 'terminal_set_palette')).at(-1)!.args as { palette: { background: string } })
             .palette.background,
       )
-      .toBe('#121519');
+      .toBe('#18191c');
   });
 
   test('a selected theme recolours chrome, open terminals and the palette live', async ({ page }) => {
@@ -326,7 +326,7 @@ test.describe('terminal pane', () => {
         return view.term.options.theme.background;
       }, SESSIONS.shopClaude);
     await set('app.theme', 'dark');
-    await expect.poll(lastPalette).toBe('#121519');
+    await expect.poll(lastPalette).toBe('#18191c');
     const bezel = await css('--k-bezel');
     const before = await inline();
 
@@ -345,10 +345,10 @@ test.describe('terminal pane', () => {
     await expect.poll(viewBg).toBe('#002b36');
 
     await set('app.dark_theme', 'bezel-dark');
-    await expect.poll(lastPalette).toBe('#121519');
+    await expect.poll(lastPalette).toBe('#18191c');
     expect(await inline()).toBe(before); // every inline var the theme set is gone
-    expect(await css('--k-well')).toBe('#121519');
-    await expect.poll(viewBg).toBe('#121519');
+    expect(await css('--k-well')).toBe('#18191c');
+    await expect.poll(viewBg).toBe('#18191c');
   });
 
   test('welcome pane lists the environment checks', async ({ page }) => {
