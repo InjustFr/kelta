@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 import type * as Ipc from '$lib/ipc/commands';
 
-import { boot, dispatch } from '../shell/helpers';
+import { boot, dispatch, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const HARNESS = '/tests/e2e/settings/harness.html';
 

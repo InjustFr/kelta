@@ -36,7 +36,7 @@ import { currentSections, nextWaiting, nowSummary, refreshNow } from './now';
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   tickets.lists = {};
@@ -48,7 +48,7 @@ beforeEach(async () => {
   // Now lists my tickets only: SHOP-155 (a work item's ticket) must be mine for its title to resolve.
   const flaky = mock.state.tickets.find((t) => t.ticket.ref.key === 'SHOP-155');
   if (flaky) flaky.ticket.assignee = { id: 'u-ada', name: 'Ada Lovelace', login: 'ada', avatar_url: null };
-  await Promise.all([projects.load(), sessions.load(), work.load()]);
+  await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
   ui.view = 'now';
 });
 

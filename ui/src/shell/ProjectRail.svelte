@@ -10,6 +10,7 @@
     projects,
     reviews,
     sessions,
+    settings,
     tickets,
     toasts,
     tools,
@@ -323,7 +324,7 @@
     returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     (
       el.querySelector<HTMLElement>('.item[aria-current="page"]') ??
-      el.querySelector<HTMLElement>('[data-testid="rail-inbox"]')
+      el.querySelector<HTMLElement>('[data-testid="rail-inbox"], [data-testid="rail-workflows"]')
     )?.focus();
     return () => {
       // Esc, the key and the bar button give focus back; a row pick or a focus move elsewhere do not.
@@ -609,15 +610,17 @@
     onclick={onNavClick}
     onfocusout={onNavFocusOut}
   >
-    {@render place('now', 'inbox', 'inbox', t('{n} your move', { n: now.yours }), now.yours, 'inbox.open')}
-    {@render place('tickets', 'ticket', 'tickets', t('{n} assigned to you', { n: mine }), mine)}
-    {@render place(
-      'reviews',
-      'git-pull-request',
-      'reviews',
-      tn('{n} asks for your review', '{n} ask for your review', toReview),
-      toReview,
-    )}
+    {#if settings.trackerViews}
+      {@render place('now', 'inbox', 'inbox', t('{n} your move', { n: now.yours }), now.yours, 'inbox.open')}
+      {@render place('tickets', 'ticket', 'tickets', t('{n} assigned to you', { n: mine }), mine)}
+      {@render place(
+        'reviews',
+        'git-pull-request',
+        'reviews',
+        tn('{n} asks for your review', '{n} ask for your review', toReview),
+        toReview,
+      )}
+    {/if}
     {@render place('workflows', 'kanban', 'workflows', t('Runs by phase'), 0)}
 
     <div class="group">

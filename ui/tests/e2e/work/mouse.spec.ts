@@ -2,7 +2,9 @@
 // found by what it says. The keyboard path stays covered by now.spec.ts, ship.spec.ts and the views specs.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf } from '../shell/helpers';
+import { activeProject, boot, callsOf, withTracker } from '../shell/helpers';
+
+test.beforeEach(({ page }) => withTracker(page));
 
 const now = (page: Page) => page.getByTestId('inbox-pane');
 const detail = (page: Page) => now(page).getByTestId('now-brief');

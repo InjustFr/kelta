@@ -16,7 +16,7 @@ import OnboardingSheet from '../../../src/views/onboarding/OnboardingSheet.svelt
 import ProjectNewSheet from '../../../src/views/onboarding/ProjectNewSheet.svelte';
 import SettingsPane from '../../../src/views/settings/SettingsPane.svelte';
 
-const { transport, controls } = createMockTransport();
+const { transport, controls } = createMockTransport({ settings: window.__keltaMockSettings });
 setTransport(transport);
 window.__keltaMock = controls;
 (window as unknown as { __stores: typeof stores }).__stores = stores;

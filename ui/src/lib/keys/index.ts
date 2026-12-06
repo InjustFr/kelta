@@ -58,7 +58,7 @@ export const keyManager = new KeyManager({
   keys: () => settings.value()?.keys ?? null,
   // ⌘0 on the Queue goes back (#415); the same action from the palette or the HUD only opens it.
   dispatch: (id, args) => dispatch(id, id === 'inbox.open' ? { chord: true } : args),
-  hasAction,
+  hasAction: (id) => hasAction(id) && !settings.hides(id),
   readClipboard: () => clipboardRead({ kind: 'clipboard' }),
   extraBindings: toolBindings,
   onError: (err, id) => toasts.error(err, t('Action {id} failed', { id })),

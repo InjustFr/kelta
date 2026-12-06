@@ -43,7 +43,7 @@
     type SearchEntry,
     type SearchHit,
   } from './lib/search';
-  import { SECTION_GROUPS, sectionLabel } from './lib/sections';
+  import { SECTION_GROUPS, sectionLabel, sectionShown } from './lib/sections';
   import { health } from './lib/health.svelte';
   import AppliesTo from './AppliesTo.svelte';
   import RepoTrust from './RepoTrust.svelte';
@@ -58,7 +58,9 @@
   const editor = provideEditor(new SettingsEditor(initialTarget()));
   editor.raw = tomlProject !== null;
   const platform = currentPlatform();
-  const sections = $derived(settingsSections.filter((s) => !s.platform || s.platform === platform));
+  const sections = $derived(
+    settingsSections.filter((s) => (!s.platform || s.platform === platform) && sectionShown(s.id)),
+  );
   const navGroups = $derived(
     SECTION_GROUPS.map((g) => ({
       label: t(g.label),
@@ -82,7 +84,8 @@
     // section from the pane content (e.g. "Open Accounts settings"), also when settings.open
     // retargets this open pane, with its TOML request
     const wanted = content.section;
-    if (wanted && sections.some((s) => s.id === wanted)) sectionId = wanted;
+    // untracked: a settings reload must not snap the pane back to the requested section
+    if (wanted && untrack(() => sections.some((s) => s.id === wanted))) sectionId = wanted;
     const key = takeKeyRequest();
     if (key) pendingKey = key;
     if (takeChangedRequest()) {

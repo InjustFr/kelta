@@ -153,7 +153,8 @@ class Health {
       hooksOffer: v?.claude.hooks_offer ?? true,
       mcpOffer: v?.claude.mcp_offer ?? true,
       accounts: settings.accounts,
-      sources: Object.values(sources),
+      // Sources are a hidden section while tracker views are off: no row to open.
+      sources: settings.trackerViews ? Object.values(sources) : [],
       restart: settings.pendingRestart,
       restartSince: settings.restartSince,
       update: state?.type === 'ready' ? state.version : null,
