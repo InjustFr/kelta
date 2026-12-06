@@ -40,6 +40,7 @@ pub mod store;
 mod tags;
 pub mod team;
 pub mod templates;
+mod workflow_board;
 mod workflows;
 
 use std::path::{Path, PathBuf};
@@ -214,6 +215,8 @@ pub struct Core {
     pub(crate) claude_mode: Mutex<Option<kelta_proto::settings::PermissionMode>>,
     /// Claude sessions Kelta did not start, by Claude session id (#345).
     pub(crate) outside: Mutex<std::collections::BTreeMap<String, kelta_proto::model::OutsideSession>>,
+    /// Workflow board reads (#564), shared with its blocking scan.
+    pub(crate) board: Arc<Mutex<workflow_board::Cache>>,
     /// Startup toasts held until `app_ready`: the bridge drops events while no window listens.
     boot_toast: Mutex<Vec<Toast>>,
     /// Focus mode (#421, `notify_focus`): `Some` = on, with the titles of the notifications it held.
@@ -379,6 +382,7 @@ impl Core {
                 claude_mcp_recheck: rt::OneShot::default(),
                 claude_mode: Mutex::new(None),
                 outside: Mutex::default(),
+                board: Arc::default(),
                 boot_toast: Mutex::default(),
                 focus: Mutex::default(),
                 started: AtomicBool::new(false),

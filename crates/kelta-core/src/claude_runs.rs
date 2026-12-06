@@ -139,7 +139,7 @@ fn str_field<'a>(p: &'a HookPayload, key: &str) -> Option<&'a str> {
 }
 
 /// The first `wf_<id>` in `text`.
-fn find_run_id(text: &str) -> Option<String> {
+pub(crate) fn find_run_id(text: &str) -> Option<String> {
     let start = text.find("wf_")?;
     let id: String =
         text[start..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
@@ -147,12 +147,92 @@ fn find_run_id(text: &str) -> Option<String> {
 }
 
 /// A path component Claude generated (`wf_0bce8ca-123`, `a46a2c3f2853`): no separators, no dots.
-fn safe_id(s: &str) -> bool {
+pub(crate) fn safe_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-fn read_json(path: &Path) -> Option<Value> {
+pub(crate) fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+}
+
+/// One agent of a run, from its journal and `*.meta.json`.
+pub(crate) struct Agent {
+    pub id: String,
+    pub label: String,
+    pub phase: String,
+    pub done: bool,
+    /// The journal has its `started` entry (a result-only or meta-only agent has none).
+    pub started: bool,
+}
+
+/// The agents of a run dir (`subagents/workflows/<run>`) in spawn order: the journal's entries,
+/// then the metas it lacks.
+pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
+    let mut agents: Vec<Agent> = Vec::new();
+    let journal = std::fs::read_to_string(run_dir.join("journal.jsonl")).unwrap_or_default();
+    for line in journal.lines() {
+        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+        let id = s("agentId");
+        if id.is_empty() {
+            continue;
+        }
+        let at = agents.iter().position(|a| a.id == id);
+        match (v.get("type").and_then(Value::as_str), at) {
+            (Some("started"), None) => {
+                agents.push(Agent { id, label: s("label"), phase: s("phase"), done: false, started: true });
+            }
+            (Some("result"), Some(i)) => agents[i].done = true,
+            (Some("result"), None) => agents.push(Agent {
+                id,
+                label: String::new(),
+                phase: String::new(),
+                done: true,
+                started: false,
+            }),
+            _ => {}
+        }
+    }
+    let mut metas: Vec<PathBuf> =
+        std::fs::read_dir(run_dir).map(|rd| rd.flatten().map(|d| d.path()).collect()).unwrap_or_default();
+    metas.sort();
+    for path in metas {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let Some(id) = name.strip_prefix("agent-").and_then(|n| n.strip_suffix(".meta.json")) else {
+            continue;
+        };
+        let meta = read_json(&path);
+        let m = |k: &str| {
+            meta.as_ref().and_then(|v| v.get(k)).and_then(Value::as_str).unwrap_or_default().to_owned()
+        };
+        match agents.iter_mut().find(|a| a.id == id) {
+            Some(a) => {
+                if a.label.is_empty() {
+                    a.label = m("description");
+                }
+                if a.phase.is_empty() {
+                    a.phase = m("workflowPhase");
+                }
+            }
+            None => agents.push(Agent {
+                id: id.to_owned(),
+                label: m("description"),
+                phase: m("workflowPhase"),
+                done: false,
+                started: false,
+            }),
+        }
+    }
+    agents
+}
+
+/// The workflow name of a run without a final record: its script copy `workflows/scripts/<name>-<run>.js`.
+pub(crate) fn script_name(dir: &Path, run_id: &str) -> Option<String> {
+    let suffix = format!("-{run_id}.js");
+    std::fs::read_dir(dir.join("workflows/scripts"))
+        .ok()?
+        .flatten()
+        .find_map(|d| d.file_name().to_str()?.strip_suffix(&suffix).map(str::to_owned))
 }
 
 /// Build the run from its final record (`workflows/<id>.json`, written when it ends), its journal
@@ -164,48 +244,7 @@ fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String
     let num = |k: &str| get(k).and_then(Value::as_u64);
     let run_dir = dir.join("subagents/workflows").join(run_id);
 
-    // (id, label, phase, done) in spawn order.
-    let mut agents: Vec<(String, String, String, bool)> = Vec::new();
-    let journal = std::fs::read_to_string(run_dir.join("journal.jsonl")).unwrap_or_default();
-    for line in journal.lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
-        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
-        let id = s("agentId");
-        if id.is_empty() {
-            continue;
-        }
-        let at = agents.iter().position(|a| a.0 == id);
-        match (v.get("type").and_then(Value::as_str), at) {
-            (Some("started"), None) => agents.push((id, s("label"), s("phase"), false)),
-            (Some("result"), Some(i)) => agents[i].3 = true,
-            (Some("result"), None) => agents.push((id, String::new(), String::new(), true)),
-            _ => {}
-        }
-    }
-    let mut metas: Vec<PathBuf> =
-        std::fs::read_dir(&run_dir).map(|rd| rd.flatten().map(|d| d.path()).collect()).unwrap_or_default();
-    metas.sort();
-    for path in metas {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-        let Some(id) = name.strip_prefix("agent-").and_then(|n| n.strip_suffix(".meta.json")) else {
-            continue;
-        };
-        let meta = read_json(&path);
-        let m = |k: &str| {
-            meta.as_ref().and_then(|v| v.get(k)).and_then(Value::as_str).unwrap_or_default().to_owned()
-        };
-        match agents.iter_mut().find(|a| a.0 == id) {
-            Some(a) => {
-                if a.1.is_empty() {
-                    a.1 = m("description");
-                }
-                if a.2.is_empty() {
-                    a.2 = m("workflowPhase");
-                }
-            }
-            None => agents.push((id.to_owned(), m("description"), m("workflowPhase"), false)),
-        }
-    }
+    let agents = read_agents(&run_dir);
 
     let mut phases: Vec<ClaudeRunPhase> = get("phases")
         .and_then(Value::as_array)
@@ -214,7 +253,7 @@ fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String
         .filter_map(|p| p.get("title")?.as_str())
         .map(|t| ClaudeRunPhase { title: t.to_owned(), agents: Vec::new() })
         .collect();
-    for (id, label, phase, done) in agents {
+    for Agent { id, label, phase, done, .. } in agents {
         let title = if phase.is_empty() { "Other".to_owned() } else { phase };
         let i = match phases.iter().position(|p| p.title == title) {
             Some(i) => i,
@@ -228,13 +267,8 @@ fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String
         phases[i].agents.push(ClaudeRunAgent { id, label, done });
     }
 
-    let name = get("workflowName").and_then(Value::as_str).map(str::to_owned).or_else(|| {
-        let suffix = format!("-{run_id}.js");
-        std::fs::read_dir(dir.join("workflows/scripts"))
-            .ok()?
-            .flatten()
-            .find_map(|d| d.file_name().to_str()?.strip_suffix(&suffix).map(str::to_owned))
-    });
+    let name =
+        get("workflowName").and_then(Value::as_str).map(str::to_owned).or_else(|| script_name(dir, run_id));
     let status = match fin {
         None => RUNNING.to_owned(),
         Some(f) => f.get("status").and_then(Value::as_str).unwrap_or("finished").to_owned(),

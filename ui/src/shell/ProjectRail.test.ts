@@ -174,7 +174,6 @@ describe('ProjectRail', () => {
     claim(A('a003'), '0199a6b2-0000-7000-8000-000000000008', 'Review');
 
     await expect.poll(() => r.queryAllByTestId('rail-run').length).toBe(3);
-    expect(r.queryByTestId('rail-workflows')).toBeNull();
     const sub = (sid: string) =>
       r.container.querySelector(`[data-testid="rail-run"][data-session-id="${sid}"]`);
     const shop = () => sub(SHOP_CLAUDE)!;
@@ -215,6 +214,19 @@ describe('ProjectRail', () => {
       .toMatch(/^Pull requests: \d+ asks? for your review$/);
     expect(r.getByTestId('rail-inbox').title).toMatch(/^Queue: \d+ your move$/);
     expect(r.getByTestId('rail-tickets').title).toMatch(/^Tickets: \d+ assigned to you$/);
+  });
+
+  it('Workflows sits under Pull requests and opens the board view (#564)', async () => {
+    const r = await setup();
+    expect(r.getAllByTestId(/^rail-(reviews|workflows)$/).map((e) => e.dataset.testid)).toEqual([
+      'rail-reviews',
+      'rail-workflows',
+    ]);
+    const row = r.getByTestId('rail-workflows');
+    expect(row.title).toBe('Workflows: Runs by phase');
+    expect(r.queryByTestId('workflows-badge')).toBeNull();
+    await fireEvent.click(row);
+    expect(ui.view).toBe('workflows');
   });
 
   it('a view click keeps the place it leaves on the jumplist before it settles (#485)', async () => {

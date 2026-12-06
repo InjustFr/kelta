@@ -15,6 +15,7 @@ import type {
   Assignee,
   AttachInfo,
   ClaudeRun,
+  WorkflowBoard,
   ClipboardKind,
   Column,
   Cursor,
@@ -237,6 +238,8 @@ export interface Commands {
   claude_runs_list: { args: { id: SessionId }; result: ClaudeRun[] };
   /** The last lines of one workflow agent's transcript. */
   claude_run_tail: { args: { id: SessionId; run_id: string; agent_id: string }; result: TranscriptLine[] };
+  /** One Claude Code workflow's phases and runs of the last 24 h, read from disk (#564). */
+  workflow_board: { args: { workflow?: string | null }; result: WorkflowBoard };
   terminal_set_palette: { args: { palette: TerminalPalette }; result: null };
   // ---- tickets -----------------------------------------------------------------------------
   tracker_list: {
@@ -498,6 +501,7 @@ export const COMMAND_NAMES = [
   'session_history_search',
   'claude_runs_list',
   'claude_run_tail',
+  'workflow_board',
   'terminal_set_palette',
   'tracker_list',
   'tracker_get',
@@ -714,6 +718,7 @@ export const sessionTextTail = wrap('session_text_tail');
 export const sessionHistorySearch = wrap('session_history_search');
 export const claudeRunsList = wrap('claude_runs_list');
 export const claudeRunTail = wrap('claude_run_tail');
+export const workflowBoard = wrap('workflow_board');
 export const terminalSetPalette = wrap('terminal_set_palette');
 
 /** Normalizes what a Tauri raw channel delivers into bytes. */

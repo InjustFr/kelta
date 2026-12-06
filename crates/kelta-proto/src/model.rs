@@ -592,6 +592,12 @@ pub enum PaneContent {
         section: Option<String>,
     },
     Diagnostics,
+    /// The Workflows view (#564): one Claude Code workflow's runs by phase.
+    WorkflowBoard {
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        workflow: Option<String>,
+    },
     Welcome,
     Empty,
 }
@@ -1003,6 +1009,59 @@ pub struct TranscriptLine {
     /// `text` (assistant prose), `tool` (a tool call) or `result` (a tool result; `error` when failed).
     pub kind: String,
     pub text: String,
+}
+
+/// `workflow_board` (#564): one Claude Code workflow's phases and its runs of the last 24 h on this
+/// machine, read from the script and Claude's run files (ARCHITECTURE §7.7); nothing stored in Kelta.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WorkflowBoard {
+    /// Every `*.js` workflow: home, then each project's primary repo; one per name.
+    pub workflows: Vec<WorkflowInfo>,
+    /// The one shown: asked for, else that of the newest run, else the first; `None` without workflows.
+    pub workflow: Option<String>,
+    pub description: String,
+    /// The script declares `meta.phases`.
+    pub declared: bool,
+    /// The declared phases, then the undeclared ones its runs report.
+    pub phases: Vec<WorkflowBoardPhase>,
+    pub runs: Vec<WorkflowBoardRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkflowBoardPhase {
+    pub title: String,
+    pub detail: String,
+    pub declared: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WorkflowBoardRun {
+    /// `wf_<id>`.
+    pub run_id: String,
+    /// Claude's session uuid: the run's session dir.
+    pub session_uuid: String,
+    /// The phase of the last agent started (`Other` without one), the first column before any.
+    pub phase: String,
+    /// The current agent's label.
+    pub agent: Option<String>,
+    /// Epoch ms.
+    pub started_at_ms: u64,
+    pub last_activity_ms: u64,
+    pub ended_at_ms: Option<u64>,
+    pub duration_ms: Option<u64>,
+    /// The final record's `status`; `None` = running.
+    pub status: Option<String>,
+    /// `result.status` (`merged`, `not-doable`, ...).
+    pub result_status: Option<String>,
+    pub ticket_key: Option<String>,
+    pub ticket_number: Option<u64>,
+    pub title: Option<String>,
+    /// The badge text.
+    pub project: Option<String>,
+    pub project_id: Option<ProjectId>,
+    /// Link targets, set only when they resolve.
+    pub ticket: Option<TicketRef>,
+    pub review: Option<ReviewRef>,
 }
 
 /// `next_up_list`: the list and snoozes, plus the tickets I have seen (`account:key`, the `New` badge).

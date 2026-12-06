@@ -88,6 +88,7 @@
     "allow-session-history-search",
     "allow-claude-runs-list",
     "allow-claude-run-tail",
+    "allow-workflow-board",
     "allow-terminal-set-palette",
     "allow-tracker-list",
     "allow-tracker-get",

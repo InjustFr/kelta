@@ -45,7 +45,12 @@
     'SouthEast',
     'SouthWest',
   ];
-  const VIEW_ICONS = { tickets: 'ticket', now: 'inbox', reviews: 'git-pull-request' } as const;
+  const VIEW_ICONS = {
+    tickets: 'ticket',
+    now: 'inbox',
+    reviews: 'git-pull-request',
+    workflows: 'kanban',
+  } as const;
 
   let custom = $state(false);
   const mac = currentPlatform() === 'macos';

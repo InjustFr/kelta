@@ -160,6 +160,12 @@ pub async fn claude_run_tail(
     core.claude_run_tail(&id, &run_id, &agent_id)
 }
 
+/// One Claude Code workflow's board (#564): its phases and the runs of the last 24 h on this machine.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn workflow_board(core: State<'_, Arc<Core>>, workflow: Option<String>) -> Res<WorkflowBoard> {
+    core.workflow_board(workflow).await
+}
+
 /// Pushed on theme change (OSC 4/10/11/12 replies).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn terminal_set_palette(core: State<'_, Arc<Core>>, palette: TerminalPalette) -> Res<()> {

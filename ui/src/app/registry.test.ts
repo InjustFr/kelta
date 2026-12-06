@@ -21,6 +21,7 @@ describe('registries', { timeout: 30_000 }, () => {
         'web',
         'welcome',
         'work_item',
+        'workflow_board',
       ].sort(),
     );
     expect(paneComponent('empty')).toBeNull();

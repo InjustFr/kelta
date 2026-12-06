@@ -618,6 +618,7 @@
       tn('{n} asks for your review', '{n} ask for your review', toReview),
       toReview,
     )}
+    {@render place('workflows', 'kanban', 'workflows', t('Runs by phase'), 0)}
 
     <div class="group">
       <div class="scroll">

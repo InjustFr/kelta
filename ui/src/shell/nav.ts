@@ -254,6 +254,9 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
   get reviews() {
     return t('Pull requests');
   },
+  get workflows() {
+    return t('Workflows');
+  },
 };
 
 /** Shows a global view on the rail; the active project stays as it is underneath. `select`: the row

@@ -149,6 +149,7 @@ registerAction('project.open', () => ui.toggleOverlay('reopen'));
 registerAction('project.new', () => ui.openSheet('project_new'));
 for (let n = 1; n <= 9; n += 1) registerAction(`project.goto.${n}`, () => gotoRailRow(n));
 registerAction('inbox.open', (args) => (args?.chord ? toggleNow() : openView('now')));
+registerAction('workflows.open', () => openView('workflows'));
 registerAction('rail.toggle', () => sidebar.toggle());
 registerAction('view.focus', () => focus.toggle());
 registerAction('toast.run_last', async () => {
