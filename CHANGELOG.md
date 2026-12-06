@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.13.0](https://github.com/InjustFr/kelta/compare/v1.12.0...v1.13.0) (2026-12-06)
+
+### Features
+
+* **ui:** workflow board, a separate view of each workflow run read from the workflow itself ([#567](https://github.com/InjustFr/kelta/issues/567)) ([e6f30fc](https://github.com/InjustFr/kelta/commit/e6f30fc29186485c34e82fb82306f20120ed8f67))
+
 ## [1.12.0](https://github.com/InjustFr/kelta/compare/v1.11.0...v1.12.0) (2026-12-06)
 
 ### Features
