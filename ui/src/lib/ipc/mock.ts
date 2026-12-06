@@ -142,7 +142,6 @@ export interface MockState {
   outside: OutsideSession[];
   /** `app_update_status`; `app_update_check` stamps `checked_at`. */
   update: UpdateStatus;
-  /** Stored ticket steps (#462); `work_create_pr` stores `pr`. */
 }
 
 interface MockOptions {

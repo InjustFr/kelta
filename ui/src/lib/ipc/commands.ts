@@ -293,7 +293,6 @@ export interface Commands {
   next_up_remove: { args: { ticket: TicketRef }; result: null };
   /** Clears the tickets' `New` badge. */
   ticket_seen: { args: { tickets: TicketRef[] }; result: null };
-  /** Manual step move (#463): `step_id`, or the step after the current one (`null`, Next step). */
   /** My local tags (#349): Kelta-local, never sent to a tracker or code host. */
   tags_get: { args: NoArgs; result: LocalTags };
   /** Replaces the whole set; returns it as stored. */
@@ -383,7 +382,6 @@ export interface Commands {
   /** Merge when ready: the host's auto-merge, then Finish once merged (`auto_finish`). */
   work_arm_merge: { args: { id: WorkItemId; method: MergeMethod }; result: WorkItem };
   work_disarm_merge: { args: { id: WorkItemId }; result: WorkItem };
-  /** Every stored ticket step (#462), for the stage track. */
   editor_open: { args: { target: EditorTarget; path: string; line?: number | null }; result: null };
   editor_send_selection: { args: { editor_session: SessionId; claude_session: SessionId }; result: null };
   editor_quickfix: { args: { target: EditorTarget; files: string[] }; result: null };

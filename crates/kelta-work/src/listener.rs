@@ -1,6 +1,6 @@
 //! Bus listener (one task, event-driven): `claude.file_edited` → editor reload/open
 //! (`editor.follow_claude_edits`), `session.exited` → release the HTTP consumer of a Claude session,
-//! `pr.merged` / `pr.closed` → Merged / PrClosed work items (FLOW §4.6), `pr.updated` → ticket steps (#461).
+//! `pr.merged` / `pr.closed` → Merged / PrClosed work items (FLOW §4.6).
 //! (`editor.follow_claude_edits`), `claude.hook` → work item signals (FLOW §2.3),
 //! `session.exited` → release the HTTP consumer of a Claude session, start queued work (#141) and
 //! orphan the session's running ticket claims (#235).
