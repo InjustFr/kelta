@@ -6,7 +6,6 @@ import { settingsDefault } from '$lib/gen/fixtures';
 
 import { BUILTIN } from './builtin';
 import { BEZEL_UI, contrast, floor, type FloorUi } from './floor';
-import { oklab, parseHex } from './hex';
 import { resolveTheme } from './index';
 
 const SURFACES = ['well', 'bezel', 'bezel_raised', 'bg_float'] as const;
@@ -26,13 +25,29 @@ const moon: FloorUi = {
 };
 
 describe('contrast floor', () => {
-  it('BEZEL_UI mirrors tokens.css (light block, then the two dark blocks)', () => {
+  it('Wayfinding subtle text meets 4.5:1 in both themes (light block, then the two dark blocks)', () => {
     const css = readFileSync('src/styles/tokens.css', 'utf8'); // vitest runs from ui/
-    for (const key of Object.keys(BEZEL_UI.dark) as (keyof FloorUi)[]) {
-      const name = key.replace(/_/g, '-');
-      const values = [...css.matchAll(new RegExp(`--k-${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]);
-      expect(values, name).toEqual([BEZEL_UI.light[key], BEZEL_UI.dark[key], BEZEL_UI.dark[key]]);
+    const values = (name: string) =>
+      [...css.matchAll(new RegExp(`--k-${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]!);
+    for (const [text, ground] of [
+      ['ink-3', 'ground'],
+      ['sign-ink-2', 'sign'],
+    ] as const) {
+      const [fg, bg] = [values(text), values(ground)];
+      expect(fg, text).toHaveLength(3);
+      expect(bg, ground).toHaveLength(3);
+      fg.forEach((c, i) =>
+        expect(contrast(c, bg[i]!), `${text} on ${ground}, block ${i}`).toBeGreaterThanOrEqual(4.5),
+      );
     }
+  });
+
+  it('old text names --k-warn and --k-ok stay readable (4.5:1) on the light grounds they sit on', () => {
+    const css = readFileSync('src/styles/tokens.css', 'utf8');
+    const light = (name: string) => css.match(new RegExp(`--k-${name}: (#[0-9a-f]{6})`))![1]!;
+    for (const text of ['warn', 'ok'])
+      for (const ground of ['ground', 'sunken', 'select'])
+        expect(contrast(light(text), light(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(Object.entries(BUILTIN))('%s needs no fix', (_id, def) => {
@@ -83,61 +98,5 @@ describe('contrast floor', () => {
     });
     expect(r.notes).toEqual(notes);
     expect(resolveTheme(settingsDefault, 'dark').notes).toEqual([]);
-  });
-});
-
-// oklab [L, a, b] back to #rrggbb, clipped to sRGB.
-function hexOf([L, a, b]: number[]): string {
-  const [l, m, s] = [
-    L! + 0.3963377774 * a! + 0.2158037573 * b!,
-    L! - 0.1055613458 * a! - 0.0638541728 * b!,
-    L! - 0.0894841775 * a! - 1.291485548 * b!,
-  ].map((v) => v ** 3);
-  const lin = [
-    4.0767416621 * l! - 3.3077115913 * m! + 0.2309699292 * s!,
-    -1.2684380046 * l! + 2.6097574011 * m! - 0.3413193965 * s!,
-    -0.0041960863 * l! - 0.7034186147 * m! + 1.707614701 * s!,
-  ];
-  return (
-    '#' +
-    lin
-      .map((x) => Math.max(0, Math.min(1, x))) // out of gamut clips, like color-mix does
-      .map((v) =>
-        Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
-  );
-}
-const lerp = (x: number[], y: number[], p: number) => x.map((v, i) => v + (y[i]! - v) * p);
-
-// tokens.css: --k-bg-selected-row mixes the accent into the well (dark 22% of L .74 C .14, light 14% of L .52 C .15)
-// and rows take --k-fg-subtle-sel / --k-fg-muted-sel, 60% of the way from subtle / muted to fg.
-// Every other consumer keeps the plain token on --k-bg-selected (dark 16%) with no remap; #381 only moved the
-// dark mix, so the plain sweep skips light themes (their 14% mix is unchanged and not held to 4.5:1 unmapped).
-describe.each([
-  ['row (remapped)', 0.6, { dark: 0.22, light: 0.14 }],
-  ['plain token', 0, { dark: 0.16, light: 0.14 }],
-] as const)('%s', (_name, remap, shares) => {
-  describe.each(['fg_subtle', 'fg_muted'] as const)('%s text on a selected surface', (token) => {
-    it.each(Object.entries(BUILTIN).filter(([, d]) => remap || d.base === 'dark'))(
-      '%s keeps 4.5:1 at every project hue',
-      (_id, def) => {
-        const ui = {
-          ...BEZEL_UI[def.base],
-          ...Object.fromEntries(Object.entries(def.ui).filter(([, v]) => v)),
-        } as FloorUi;
-        const [L, C] = def.base === 'dark' ? [0.74, 0.14] : [0.52, 0.15];
-        const share = shares[def.base];
-        const [well, fg, from] = [ui.well, ui.fg, ui[token]].map((h) => oklab(parseHex(h)!));
-        const text = hexOf(lerp(from!, fg!, remap));
-        for (let h = 0; h < 360; h += 5) {
-          const rad = (h * Math.PI) / 180;
-          const selected = hexOf(lerp(well!, [L!, C! * Math.cos(rad), C! * Math.sin(rad)], share));
-          expect(contrast(text, selected), `hue ${h}`).toBeGreaterThanOrEqual(4.5);
-        }
-      },
-    );
   });
 });

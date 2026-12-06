@@ -12,7 +12,7 @@ export interface ResolvedTheme {
   def: ThemeDef;
   /** Inline custom properties for <html>; empty for Bezel. */
   vars: Record<string, string>;
-  /** Hue for --k-project when the active project has no colour (still goes through projectAccent). */
+  /** Hue a project without a colour falls back to. */
   accent: string | null;
   terminal: Colors;
   /** English notes (translate with `t`) on what the contrast floor changed or could not fix. */

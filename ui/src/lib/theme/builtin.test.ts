@@ -1,8 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ThemeDef, ThemeUi } from '$lib/gen';
 
-import { projectAccent } from '../../shell/accent';
 import { BUILTIN } from './builtin';
 import { contrast } from './floor';
 import { luminance } from './import/derive';
@@ -54,15 +53,5 @@ describe('built-in themes', () => {
   it('flags a text token lowered below 4.5:1', () => {
     const ui = BUILTIN.nord!.ui;
     expect(failures({ ...ui, fg_subtle: ui.border_strong })).toContain('fg_subtle on well');
-  });
-
-  describe('accent', () => {
-    // jsdom has no CSS.supports.
-    beforeAll(() => vi.stubGlobal('CSS', { supports: () => true }));
-    afterAll(() => vi.unstubAllGlobals());
-
-    it.each(themes)('%s accent survives projectAccent', (_id, def: ThemeDef) => {
-      expect(projectAccent(def.ui.accent)).toBe(def.ui.accent);
-    });
   });
 });

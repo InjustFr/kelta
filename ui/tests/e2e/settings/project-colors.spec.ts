@@ -16,9 +16,6 @@ const bar = (page: Page, id: string) =>
       getComputedStyle(el.closest('[data-testid="rail-band"]')!).getPropertyValue('--project-color').trim(),
     );
 
-const accent = (page: Page) =>
-  page.evaluate(() => document.documentElement.style.getPropertyValue('--k-project'));
-
 async function pickTheme(page: Page, id: string): Promise<void> {
   await dispatch(page, 'settings.open', { section: 'general' });
   await page
@@ -49,7 +46,6 @@ test('a picked theme colour follows the theme, a custom hex stays as typed', asy
       patch: { color: 'theme:green' },
     });
   await expect.poll(() => bar(page, 'shop')).toBe('#79b88a');
-  await expect.poll(() => accent(page)).toBe('#79b88a');
 
   // A custom hex on Billing.
   await editProject(page, 'Billing');
@@ -66,7 +62,6 @@ test('a picked theme colour follows the theme, a custom hex stays as typed', asy
   ] as const) {
     await pickTheme(page, theme);
     await expect.poll(() => bar(page, 'shop')).toBe(hex);
-    await expect.poll(() => accent(page)).toBe(hex);
     await expect.poll(() => bar(page, 'billing')).toBe('#ff8800');
   }
 

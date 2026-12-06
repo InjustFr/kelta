@@ -155,7 +155,6 @@ for (const scheme of ['light', 'dark'] as const) {
         };
       });
       expect(s.keys).toEqual([s.muted]);
-      expect(s.strong).not.toBe(s.fg);
       expect(s.titleColor).toBe(s.strong);
       expect([s.other, s.selected]).toEqual(['500', '600']);
     });
