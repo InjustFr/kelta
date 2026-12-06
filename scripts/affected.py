@@ -2,7 +2,7 @@
 """What the local gate must run for a change (issue #185). Used by scripts/ci-local.sh and scripts/qa.sh.
 
   affected.py plan <base>     prints shell assignments: rust=all|none|"<pkg> ...", ui=0|1, e2e=0|1, deny=0|1
-  affected.py libs <pkg>...   prints the given workspace packages that have a library target (doctests)
+  affected.py libs [<pkg>...]  prints the given workspace packages (default: all) that have a doc-tested library target
 
 Any failure exits non-zero: the caller then runs everything.
 """
@@ -94,11 +94,12 @@ def main(argv):
             print(f"{k}={shlex.quote(str(v))}")
     elif argv[:1] == ["libs"]:
         _, _, members = workspace()
-        libs = {p["name"] for p in members.values() if any({"lib", "rlib", "proc-macro"} & set(t["kind"]) for t in p["targets"])}
-        unknown = set(argv[1:]) - {p["name"] for p in members.values()}
+        libs = {p["name"] for p in members.values() if any({"lib", "rlib", "proc-macro"} & set(t["kind"]) and t.get("doctest", True) for t in p["targets"])}
+        names = argv[1:] or sorted(p["name"] for p in members.values())
+        unknown = set(names) - {p["name"] for p in members.values()}
         if unknown:
             sys.exit(f"affected.py: not workspace packages: {' '.join(sorted(unknown))}")
-        print(" ".join(p for p in argv[1:] if p in libs))
+        print(" ".join(p for p in names if p in libs))
     else:
         sys.exit(__doc__)
 
