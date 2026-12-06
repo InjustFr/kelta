@@ -2,9 +2,13 @@
 //! respawning it from Dormant; sessions that are not restored are not left behind, and closed
 //! sessions are freed in the host (in-process and keltad).
 
-use std::path::Path;
+use std::io::Write;
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::common::*;
 use kelta_core::sessions::QuitPlan;
@@ -450,4 +454,266 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     core.shutdown().await.unwrap();
     term.close();
     keltad.join().unwrap();
+}
+
+// =============================================================================================
+// #550: the quit never waits on keltad
+// =============================================================================================
+
+/// Quit budget of the ticket.
+const QUIT_BUDGET: Duration = Duration::from_secs(5);
+
+fn write_pid_cmd(root: &Path, n: usize) -> (PathBuf, String) {
+    let f = root.join(format!("shell{n}.pid"));
+    (f.clone(), format!("echo $$ > {}\n", f.display()))
+}
+
+fn read_pid(f: &Path) -> String {
+    std::fs::read_to_string(f).unwrap_or_default().trim().to_string()
+}
+
+/// A child process named keltad (a `sleep`) in the pid file next to `sock`: the one Kelta must end.
+fn fake_keltad_process(root: &Path, sock: &Path) -> std::process::Child {
+    let exe = root.join("keltad");
+    std::os::unix::fs::symlink("/bin/sleep", &exe).unwrap();
+    let child = std::process::Command::new(&exe).arg("30").spawn().unwrap();
+    std::fs::write(daemon::pidfile(sock), child.id().to_string()).unwrap();
+    child
+}
+
+/// keltad (in-process at `real`) behind a proxy at `front` that forwards every call but `Shutdown`
+/// (an older keltad that ignores it), and none once `hung` is set (a hung connection thread).
+fn proxy(front: &Path, real: &Path, hung: Arc<AtomicBool>) {
+    let l = daemon::bind(front).unwrap();
+    let real = real.to_path_buf();
+    std::thread::spawn(move || {
+        for c in l.incoming() {
+            let mut c = c.unwrap();
+            let mut k = UnixStream::connect(&real).unwrap();
+            let (mut back, mut from_k) = (c.try_clone().unwrap(), k.try_clone().unwrap());
+            std::thread::spawn(move || {
+                let _ = std::io::copy(&mut from_k, &mut back);
+            });
+            let hung = hung.clone();
+            std::thread::spawn(move || {
+                while let Ok(Some(body)) = daemon::read_msg(&mut c) {
+                    let shutdown = matches!(
+                        daemon::decode::<daemon::Call>(&body),
+                        Some((daemon::Call { req: daemon::Req::Shutdown, .. }, _))
+                    );
+                    if !hung.load(Ordering::SeqCst) && !shutdown {
+                        k.write_all(&(body.len() as u32).to_le_bytes()).unwrap();
+                        k.write_all(&body).unwrap();
+                    }
+                }
+            });
+        }
+    });
+}
+
+struct Proxied {
+    real: PathBuf,
+    keltad: std::thread::JoinHandle<()>,
+    term: Arc<DaemonTerminalHost>,
+    core: Arc<Core>,
+    fake: std::process::Child,
+}
+
+impl Proxied {
+    async fn new(root: &Path, hung: Arc<AtomicBool>) -> Self {
+        let real = root.join("real/keltad.sock");
+        let l = daemon::bind(&real).unwrap();
+        let host = PtyTerminalHost::new(TerminalLimits::default());
+        let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_secs(60)));
+        let front = Dirs::under(root).keltad_socket();
+        proxy(&front, &real, hung);
+        let fake = fake_keltad_process(root, &front);
+        let term = DaemonTerminalHost::connect(&front).unwrap();
+        let core = app(root, term.clone());
+        Self { real, keltad, term, core, fake }
+    }
+
+    /// Stop the real keltad and reap the fake one.
+    fn cleanup(mut self) {
+        self.term.close();
+        DaemonTerminalHost::connect(&self.real).unwrap().shutdown();
+        self.keltad.join().unwrap();
+        let _ = self.fake.kill();
+        let _ = self.fake.wait();
+    }
+}
+
+async fn timed_shutdown(core: &Core) {
+    let t = Instant::now();
+    core.shutdown().await.unwrap();
+    assert!(t.elapsed() < QUIT_BUDGET, "the quit took {:?}", t.elapsed());
+}
+
+/// #550: the app restarts after an update and adopts the sessions of the previous run's keltad.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_stop_after_an_update_restart_ends_the_adopted_sessions_and_keltad() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let sock = Dirs::under(root).keltad_socket();
+    let l = daemon::bind(&sock).unwrap();
+    let host = PtyTerminalHost::new(TerminalLimits::default());
+    let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_secs(60)));
+
+    let term = DaemonTerminalHost::connect(&sock).unwrap();
+    let core = app(root, term.clone());
+    let (mut ids, mut files) = (vec![], vec![]);
+    for n in 0..2 {
+        let shell = core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+        let (f, cmd) = write_pid_cmd(root, n);
+        core.session_write(&shell.id, cmd.as_bytes()).await.unwrap();
+        ids.push(shell.id);
+        files.push(f);
+    }
+    assert!(eventually(|| files.iter().all(|f| !read_pid(f).is_empty())).await, "a shell never started");
+    core.shutdown().await.unwrap();
+    term.close();
+    drop(core);
+
+    let term = DaemonTerminalHost::connect(&sock).unwrap();
+    let core = app(root, term.clone());
+    for id in &ids {
+        assert_eq!(core.session_get(id).unwrap().lifecycle, Lifecycle::Live);
+    }
+    core.stop_sessions_on_quit();
+    timed_shutdown(&core).await;
+    assert!(eventually(|| keltad.is_finished()).await, "keltad still running");
+    assert!(!sock.exists(), "keltad left its socket");
+    let pids: Vec<_> = files.iter().map(|f| read_pid(f)).collect();
+    assert!(eventually(|| pids.iter().all(|p| !running(p))).await, "a session process survived");
+    term.close();
+}
+
+/// #550: a keltad that never answers (hung connection thread): the quit ends within its budget
+/// and, on stop, ends keltad by its pid.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_stop_ends_a_keltad_that_does_not_answer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let hung = Arc::new(AtomicBool::new(false));
+    let mut p = Proxied::new(tmp.path(), hung.clone()).await;
+    for _ in 0..3 {
+        let s = p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+        assert_eq!(s.lifecycle, Lifecycle::Live);
+    }
+    hung.store(true, Ordering::SeqCst);
+    p.core.stop_sessions_on_quit();
+    timed_shutdown(&p.core).await;
+    assert!(eventually(|| p.fake.try_wait().unwrap().is_some()).await, "keltad was not ended");
+    assert!(p.fake.wait().unwrap().signal().is_some(), "keltad was not ended by a signal");
+    p.cleanup();
+}
+
+/// #550: a keltad that ignores SIGTERM (or is stopped) is ended by SIGKILL within the budget: no
+/// session outlives a Stop.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let hung = Arc::new(AtomicBool::new(false));
+    let mut p = Proxied::new(root, hung.clone()).await;
+    p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+    // Replace the fake keltad by a shell that ignores SIGTERM (`ready` marks the trap as set).
+    let _ = p.fake.kill();
+    let _ = p.fake.wait();
+    let dir = root.join("trap");
+    std::fs::create_dir(&dir).unwrap();
+    let exe = dir.join("keltad");
+    std::os::unix::fs::symlink("/bin/sh", &exe).unwrap();
+    let ready = root.join("ready");
+    // trailing `:` stops dash from exec-ing `sleep` in place (pid would stop being a keltad).
+    let script = format!("trap '' TERM; touch '{}'; sleep 30; :", ready.display());
+    p.fake = std::process::Command::new(&exe)
+        .args(["-c", &script])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::fs::write(daemon::pidfile(&Dirs::under(root).keltad_socket()), p.fake.id().to_string()).unwrap();
+    assert!(eventually(|| ready.exists()).await, "the fake keltad never started");
+    hung.store(true, Ordering::SeqCst);
+    p.core.stop_sessions_on_quit();
+    timed_shutdown(&p.core).await;
+    assert!(eventually(|| p.fake.try_wait().unwrap().is_some()).await, "keltad was not ended");
+    assert_eq!(p.fake.wait().unwrap().signal(), Some(9), "keltad was not ended by SIGKILL");
+    p.cleanup();
+}
+
+/// #550: the same keltad on a keep quit: the app exits anyway and leaves keltad alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_keep_leaves_a_keltad_that_does_not_answer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let hung = Arc::new(AtomicBool::new(false));
+    let mut p = Proxied::new(tmp.path(), hung.clone()).await;
+    for _ in 0..3 {
+        p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+    }
+    hung.store(true, Ordering::SeqCst);
+    timed_shutdown(&p.core).await;
+    assert!(p.fake.try_wait().unwrap().is_none(), "a keep quit ended keltad");
+    p.cleanup();
+}
+
+/// #550: an older keltad drops `Shutdown` and stays: it is ended by its pid, its sessions with it.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_stop_ends_a_keltad_that_ignores_shutdown() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let mut p = Proxied::new(root, Arc::new(AtomicBool::new(false))).await;
+    let shell = p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+    let (f, cmd) = write_pid_cmd(root, 0);
+    p.core.session_write(&shell.id, cmd.as_bytes()).await.unwrap();
+    assert!(eventually(|| !read_pid(&f).is_empty()).await, "the shell never started");
+    p.core.stop_sessions_on_quit();
+    timed_shutdown(&p.core).await;
+    assert!(eventually(|| p.fake.try_wait().unwrap().is_some()).await, "keltad was not ended");
+    assert!(p.fake.wait().unwrap().signal().is_some(), "keltad was not ended by a signal");
+    assert!(eventually(|| !running(&read_pid(&f))).await, "the session survived");
+    p.cleanup();
+}
+
+/// #550: keltad gone before the quit: the quit does not launch another one.
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_never_launches_keltad_once_it_is_gone() {
+    for stop in [true, false] {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let sock = Dirs::under(root).keltad_socket();
+        let l = daemon::bind(&sock).unwrap();
+        let host = PtyTerminalHost::new(TerminalLimits::default());
+        let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_secs(60)));
+        let stub = root.join("keltad-stub");
+        let marker = root.join("launched");
+        let script = format!("#!/bin/sh\ntouch '{}'\n", marker.display());
+        let wrote = std::process::Command::new("sh")
+            .args(["-c", "printf '%s' \"$2\" > \"$1\"; chmod +x \"$1\"", "sh"])
+            .arg(&stub)
+            .arg(&script)
+            .status()
+            .unwrap();
+        assert!(wrote.success());
+        let term = DaemonTerminalHost::connect_or_launch(
+            &sock,
+            &stub,
+            &root.join("keltad.log"),
+            &root.join("history"),
+        )
+        .unwrap();
+        let core = app(root, term.clone());
+        for _ in 0..2 {
+            core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+        }
+        // keltad goes away: it kills its sessions, exits and closes the connection.
+        term.shutdown();
+        assert!(eventually(|| keltad.is_finished()).await, "keltad still running");
+        if stop {
+            core.stop_sessions_on_quit();
+        }
+        timed_shutdown(&core).await;
+        assert!(!marker.exists(), "the quit launched keltad (stop={stop})");
+        term.close();
+    }
 }

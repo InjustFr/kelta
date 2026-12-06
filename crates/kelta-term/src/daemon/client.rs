@@ -27,6 +27,8 @@ use super::{Call, Out, PROTOCOL_VERSION, Req, SpawnSpec, decode, encode, peer_ui
 const CALL_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
 /// How long a replaced keltad gets to close its socket after SIGTERM.
 const STOP_TIMEOUT: Duration = Duration::from_secs(2);
+/// Stop (#550): how long keltad gets to exit after `Shutdown`, then after SIGTERM.
+const QUIT_WAIT: Duration = Duration::from_secs(1);
 const THREAD_STACK: usize = 256 * 1024;
 
 type Reply = Result<Value, KeltaError>;
@@ -40,6 +42,8 @@ struct View {
 
 struct Conn {
     w: Mutex<UnixStream>,
+    /// For close(): a call stuck writing to a hung keltad holds `w`.
+    sock: UnixStream,
     seq: AtomicU64,
     pending: Mutex<HashMap<u64, SyncSender<Reply>>>,
     views: Mutex<HashMap<SessionId, View>>,
@@ -74,6 +78,17 @@ impl Conn {
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(KeltaError::internal("keltad connection lost")),
         }
+    }
+
+    /// Wait (≤ `d`) until keltad closed this connection: read_loop marks it dead, then drops every pending sender.
+    fn wait_closed(&self, d: Duration) -> bool {
+        let (tx, rx) = mpsc::sync_channel(1);
+        let seq = self.next_seq();
+        self.pending.lock().insert(seq, tx);
+        let closed = self.dead.load(Ordering::SeqCst)
+            || matches!(rx.recv_timeout(d), Err(mpsc::RecvTimeoutError::Disconnected));
+        self.pending.lock().remove(&seq);
+        closed
     }
 
     fn frame(&self, id: &SessionId, token: u64, frame: &[u8]) {
@@ -249,7 +264,8 @@ impl DaemonTerminalHost {
     pub fn close(&self) {
         if let Some(c) = self.conn.lock().take() {
             c.closing.store(true, Ordering::SeqCst);
-            let _ = c.w.lock().shutdown(std::net::Shutdown::Both);
+            // Not through `w`: a call stuck writing to a hung keltad holds it.
+            let _ = c.sock.shutdown(std::net::Shutdown::Both);
         }
     }
 
@@ -308,8 +324,10 @@ impl DaemonTerminalHost {
             hello(&s)?;
         }
         let reader = s.try_clone()?;
+        let sock = s.try_clone()?;
         let c = Arc::new(Conn {
             w: Mutex::new(s),
+            sock,
             seq: AtomicU64::new(0),
             pending: Mutex::default(),
             views: Mutex::default(),
@@ -336,16 +354,26 @@ impl DaemonTerminalHost {
         Ok(c)
     }
 
+    /// The current connection, never redialing: a call about sessions keltad runs needs that keltad (a new one runs none), and the quit must never launch one (#550).
+    // shortcut: on a dead connection to a keltad still running, kill / text_tail / stats fail instead of reconnecting, so sessions core saw exit with the connection stay in keltad until the next start's adopt sweep; redial without launching if that shows up.
+    fn live(&self) -> Result<Arc<Conn>, KeltaError> {
+        let c = self.conn.lock().clone();
+        c.filter(|c| !c.dead.load(Ordering::SeqCst))
+            .ok_or_else(|| KeltaError::internal("keltad connection lost"))
+    }
+
     fn call<T: DeserializeOwned>(&self, req: Req, raw: &[u8]) -> Result<T, KeltaError> {
-        let c = self.conn()?;
+        Self::call_on(&*self.conn()?, req, raw)
+    }
+
+    fn call_on<T: DeserializeOwned>(c: &Conn, req: Req, raw: &[u8]) -> Result<T, KeltaError> {
         let seq = c.next_seq();
         Ok(serde_json::from_value(c.call_seq(seq, &req, raw)?)?)
     }
 
     /// Fire-and-forget on the current connection only (never relaunches keltad).
     fn notify(&self, req: Req) {
-        let c = self.conn.lock().clone();
-        if let Some(c) = c.filter(|c| !c.dead.load(Ordering::SeqCst)) {
+        if let Ok(c) = self.live() {
             let _ = c.send(0, &req, &[]);
         }
     }
@@ -453,7 +481,7 @@ impl TerminalHost for DaemonTerminalHost {
     }
 
     fn kill(&self, id: &SessionId, signal: KillSignal) -> Result<(), KeltaError> {
-        self.call::<Value>(Req::Kill { id: id.clone(), signal }, &[]).map(drop)
+        Self::call_on::<Value>(&*self.live()?, Req::Kill { id: id.clone(), signal }, &[]).map(drop)
     }
 
     // shortcut: palette and limits are not replayed when keltad is relaunched after a crash; the next settings / theme change resends them.
@@ -466,7 +494,7 @@ impl TerminalHost for DaemonTerminalHost {
     }
 
     fn text_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError> {
-        self.call(Req::TextTail { id: id.clone(), max_lines }, &[])
+        Self::call_on(&*self.live()?, Req::TextTail { id: id.clone(), max_lines }, &[])
     }
 
     fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError> {
@@ -487,15 +515,39 @@ impl TerminalHost for DaemonTerminalHost {
     }
 
     fn stats(&self) -> TerminalStats {
-        self.call(Req::Stats, &[]).unwrap_or_default()
+        self.live().and_then(|c| Self::call_on(&c, Req::Stats, &[])).unwrap_or_default()
     }
 
     fn persistent(&self) -> bool {
         true
     }
 
+    /// Stop (#305): keltad SIGKILLs its sessions and exits. One still there `QUIT_WAIT` later (hung,
+    /// or older than `Req::Shutdown`), or one we hold no connection to, is ended by its pid as the
+    /// protocol replacement finds it (#550): SIGTERM, then SIGKILL. Its PTYs close, so its sessions
+    /// get SIGHUP. Never launches keltad.
     fn shutdown(&self) {
-        self.notify(Req::Shutdown);
+        let c = self.live().ok();
+        let exited = c.as_ref().is_some_and(|c| {
+            // A call stuck writing to a hung keltad holds the writer: skip the request, the kill below ends it.
+            let sent = c.w.try_lock().is_some_and(|mut w| {
+                w.set_write_timeout(Some(QUIT_WAIT)).is_ok()
+                    && encode(&Call { seq: 0, req: Req::Shutdown }, &[])
+                        .is_ok_and(|m| w.write_all(&m).is_ok())
+            });
+            sent && c.wait_closed(QUIT_WAIT)
+        });
+        if !exited && let Some(pid) = keltad_pid(&self.sock) {
+            use rustix::process::{Pid, Signal, kill_process};
+            let signal = |s| Pid::from_raw(pid).is_some_and(|p| kill_process(p, s).is_ok());
+            signal(Signal::TERM);
+            // Only a stopped keltad, or one that ignores SIGTERM, needs more; our connection's EOF tells.
+            let sigkill = !c.as_ref().is_some_and(|c| c.wait_closed(QUIT_WAIT))
+                && is_keltad(&pid)
+                && signal(Signal::KILL);
+            tracing::warn!(pid, sigkill, "quit: keltad still running after shutdown; ended it (SIGTERM)");
+        }
+        self.close();
     }
 
     fn adopt(

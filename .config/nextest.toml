@@ -23,3 +23,7 @@ filter = '''
 | (package(kelta-secrets) & test(=command_refs_run_without_a_shell))
 '''
 priority = 80
+
+[[profile.default.overrides]]
+filter = 'package(kelta-core) & test(/^daemon::quit_/)'
+priority = 70
