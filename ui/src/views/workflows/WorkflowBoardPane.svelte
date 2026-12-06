@@ -21,7 +21,8 @@
 
   let { projectId, paneId, content, visible }: PaneProps<'workflow_board'> = $props();
 
-  let chosen = $state<string | null>(untrack(() => content.workflow ?? null));
+  // Plain, not state: `load` rewrites it with the workflow core picked, and that must not re-run the effect.
+  let chosen: string | null = untrack(() => content.workflow ?? null);
   let board = $state<WorkflowBoard | null>(null);
   /** The first read failed: nothing to show yet. */
   let error = $state<Error | null>(null);
@@ -37,6 +38,8 @@
       const b = await workflowBoard({ workflow: chosen });
       if (n !== seq) return;
       board = b;
+      // Keep the default core picked, so a busier run elsewhere cannot flip the board on later refreshes.
+      chosen = b.workflow;
       error = null;
       stale = null;
       now = Date.now();
@@ -51,7 +54,6 @@
   $effect(() => {
     if (!visible) return;
     void tick;
-    void chosen;
     untrack(() => void load());
     // Re-armed one-shot while visible (no intervals, ARCHITECTURE §13): runs of sessions Kelta did not
     // start fire no hook it sees.
@@ -65,6 +67,7 @@
 
   function pick(v: string): void {
     chosen = v;
+    tick += 1;
     persistPaneContent(projectId, paneId, { workflow: v });
   }
 
@@ -329,6 +332,15 @@
 
   .proj {
     max-width: 50%;
+  }
+
+  /* The badge is an atomic inline-flex box: it must shrink itself for the ellipsis to show. */
+  .proj :global(.k-badge) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 20px;
+    text-overflow: ellipsis;
   }
 
   .key {

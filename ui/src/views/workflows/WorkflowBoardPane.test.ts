@@ -132,6 +132,18 @@ describe('WorkflowBoardPane', () => {
     await waitFor(() => expect(screen.queryByTestId('board-notice')).toBeNull());
   });
 
+  it('keeps the workflow core picked by default instead of re-running the default rule', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(WorkflowBoardPane, { props: props() });
+    await vi.waitFor(() => expect(seen()).toHaveLength(1));
+    expect(seen()[0]).toEqual({ workflow: null });
+    // Another workflow's run becomes the newest: the default rule would now answer with it.
+    mock.state.workflowBoard.workflow = 'feature-build';
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(seen()).toHaveLength(2));
+    expect(seen()[1]).toEqual({ workflow: initial.workflow });
+  });
+
   it('refreshes every 5 s and on workflow.updated while visible, and stops when hidden', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const r = render(WorkflowBoardPane, { props: props() });

@@ -670,4 +670,76 @@ mod tests {
         assert_eq!((f.0.as_deref(), f.1.ticket_number), (Some("w"), Some(7)));
         assert_eq!(cache.transcripts[&transcript].offset, fs::metadata(&transcript).unwrap().len());
     }
+    #[test]
+    fn project_and_review_resolve_from_args_or_the_claude_dir_slug() {
+        use kelta_proto::ids::AccountId;
+        use kelta_proto::settings::{CodeHostBinding, RepoConfig};
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let cfg = |id: &str, name: &str, path: &str, host: Option<&str>| {
+            Arc::new(ProjectConfig {
+                id: ProjectId::new(id),
+                name: name.into(),
+                repos: vec![
+                    RepoConfig { id: "docs".into(), path: "~/elsewhere".into(), ..Default::default() },
+                    RepoConfig {
+                        id: "app".into(),
+                        path: path.into(),
+                        primary: true,
+                        code_host: host
+                            .map(|r| CodeHostBinding { account: AccountId::new("gh"), repo: r.into() }),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            })
+        };
+        // `_` and `.` in the path both become `-` in the dir name.
+        let projects =
+            [cfg("shop", "Shop", "~/code/my_app.x", Some("acme/shop")), cfg("bare", "", "~/bare", None)];
+        let slug_dir = home.join(".claude/projects").join(slug(&home.join("code/my_app.x")));
+        let other_dir = home.join(".claude/projects/-elsewhere-else");
+        let fin = |args: &str, pr: &str| {
+            format!(r#"{{"workflowName":"w","status":"completed","args":{args}{pr}}}"#)
+        };
+        let pr = r#","result":{"status":"merged","pr":7}"#;
+        run(
+            &other_dir.join("s"),
+            "wf_a",
+            &started("a", "x", "Code"),
+            Some(&fin(r#"{"project":"SHOP"}"#, pr)),
+        );
+        run(&slug_dir.join("s"), "wf_b", &started("b", "x", "Code"), Some(&fin("{}", "")));
+        run(
+            &other_dir.join("s"),
+            "wf_c",
+            &started("c", "x", "Code"),
+            Some(&fin(r#"{"project":"Ghost"}"#, pr)),
+        );
+        run(
+            &other_dir.join("s"),
+            "wf_d",
+            &started("d", "x", "Code"),
+            Some(&fin(r#"{"project":"bare"}"#, pr)),
+        );
+        let got = scan_runs(home, &projects, SystemTime::now(), &mut Cache::default());
+        let of = |id: &str| &got.iter().find(|(_, r)| r.run_id == id).unwrap().1;
+        let shop = ProjectId::new("shop");
+        let review = ReviewRef { account: AccountId::new("gh"), repo: "acme/shop".into(), number: 7 };
+        let (a, b, c, d) = (of("wf_a"), of("wf_b"), of("wf_c"), of("wf_d"));
+        assert_eq!(
+            (a.project.as_deref(), a.project_id.as_ref(), a.review.as_ref()),
+            (Some("Shop"), Some(&shop), Some(&review))
+        );
+        assert_eq!(
+            (b.project.as_deref(), b.project_id.as_ref(), b.review.as_ref()),
+            (Some("Shop"), Some(&shop), None)
+        );
+        assert_eq!(
+            (c.project.as_deref(), c.project_id.as_ref(), c.review.as_ref()),
+            (Some("Ghost"), None, None)
+        );
+        // An empty name shows the id; no code host, no review.
+        assert_eq!((d.project.as_deref(), d.review.as_ref()), (Some("bare"), None));
+    }
 }

@@ -51,6 +51,7 @@ test('worst-case data: long titles clamp, labels ellipsize, a crowded column scr
     runs[0]!.title = 'x'.repeat(200);
     runs[1]!.agent = 'agent-'.repeat(10);
     runs[2]!.title = '日本語のタイトル'.repeat(12);
+    runs[3]!.project = 'mossyleaf-studio-accounts-and-billing-service-v2';
     mock.state.workflowBoard.runs = runs;
     mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never });
   });
@@ -72,6 +73,12 @@ test('worst-case data: long titles clamp, labels ellipsize, a crowded column scr
       .nth(1)
       .evaluate((el) => el.scrollWidth > el.clientWidth),
   ).toBe(true);
+  const badge = spec.locator('.proj .k-badge', { hasText: 'mossyleaf-studio' });
+  const fit = await badge.evaluate((el) => ({
+    clipped: el.scrollWidth > el.clientWidth,
+    inside: el.getBoundingClientRect().width <= el.closest('.proj')!.getBoundingClientRect().width + 1,
+  }));
+  expect(fit).toEqual({ clipped: true, inside: true });
   const over = await spec.evaluate((lane) => {
     const w = lane.getBoundingClientRect().width;
     return [...lane.querySelectorAll('.card')].some((c) => c.getBoundingClientRect().width > w);
