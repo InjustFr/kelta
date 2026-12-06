@@ -129,7 +129,7 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
      the 3 vCPUs of a macOS runner.
    - `ui` runs svelte-check, ESLint and vitest; `e2e (n/2)` is Playwright in two shards, run when the UI,
      `apps/desktop` or `kelta-proto` changed.
-   - `cargo-deny` runs when `Cargo.lock` or `deny.toml` changed, `packaging-meta` when `packaging/` changed.
+   - `cargo-deny` runs on every PR that runs Rust (a new advisory can hit a lock that did not change; no other workflow runs it), `packaging-meta` when `packaging/` changed.
    - `gate` needs every job: a skipped one passes. Docs-only PRs and release PRs (`release/v*`, opened by
      `scripts/release.mjs`) run none, and `gate` reports either way.
    - A manual `ci` run runs everything; its `affected` input runs only the last commit's share, to time a PR-sized

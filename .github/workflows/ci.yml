@@ -53,6 +53,8 @@ jobs:
           rust=all ui=1 e2e=1 deny=1 packaging=1
           if [ "$AFFECTED" = true ]; then
             if plan="$(python3 scripts/affected.py plan HEAD^1)"; then eval "$plan"; else echo "change detection failed: every job runs" >&2; fi
+            # cargo-deny also reports new advisories on a lock that did not change; no other workflow runs it.
+            [ "$rust" = none ] || deny=1
             git diff --quiet HEAD^1 HEAD -- packaging/ .github/workflows/ci.yml && packaging=0
           fi
           printf 'rust=%s\nui=%s\ne2e=%s\ndeny=%s\npackaging=%s\n' "$rust" "$ui" "$e2e" "$deny" "$packaging" | tee -a "$GITHUB_OUTPUT"

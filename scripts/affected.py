@@ -2,6 +2,7 @@
 """What the local gate must run for a change (issue #185). Used by scripts/ci-local.sh and scripts/qa.sh.
 
   affected.py plan <base>     prints shell assignments: rust=all|none|"<pkg> ...", ui=0|1, e2e=0|1, deny=0|1
+  affected.py runtime [<pkg>...]  prints the packages whose binary the tests of the given packages (default: all) run
   affected.py libs [<pkg>...]  prints the given workspace packages (default: all) that have a doc-tested library target
 
 Any failure exits non-zero: the caller then runs everything.
@@ -62,6 +63,11 @@ def plan(files, dirs, deps):
     return {"rust": rust, "ui": int(ui), "e2e": int(e2e), "deny": int(deny)}
 
 
+def runtime(pkgs):
+    """Packages whose binary the tests of pkgs (default: all) exec: the caller builds them before the tests."""
+    return sorted(set().union(*(RUNTIME_DEPS.get(n, set()) for n in pkgs or RUNTIME_DEPS)))
+
+
 def git_lines(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.splitlines()
 
@@ -93,6 +99,8 @@ def main(argv):
         dirs, deps, _ = workspace()
         for k, v in plan(changed_files(argv[1]), dirs, deps).items():
             print(f"{k}={shlex.quote(str(v))}")
+    elif argv[:1] == ["runtime"]:
+        print(" ".join(runtime(argv[1:])))
     elif argv[:1] == ["libs"]:
         _, _, members = workspace()
         libs = {p["name"] for p in members.values() if any({"lib", "rlib", "proc-macro"} & set(t["kind"]) and t.get("doctest", True) for t in p["targets"])}

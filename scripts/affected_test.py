@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from affected import plan  # noqa: E402
+from affected import plan, runtime  # noqa: E402
 
 # kelta-proto <- core <- desktop (nested under apps/desktop), kelta-proto <- xtask (dev-dep counts too); term alone.
 DIRS = {"kelta-proto": "crates/kelta-proto", "core": "crates/core", "term": "crates/term",
@@ -50,4 +50,10 @@ for files, rust, ui, e2e, deny in CASES:
     if got != want:
         fails += 1
         print(f"affected_test: {files}: want {want}, got {got}", file=sys.stderr)
+# A package list that does not name kelta-ctl still builds it for kelta-server's tests (#569).
+for pkgs, want in [(["kelta-core"], []), (["kelta-core", "kelta-server"], ["kelta-ctl"]), (["kelta-term"], ["tui-sim"]),
+                   ([], ["kelta-ctl", "tui-sim"])]:
+    if runtime(pkgs) != want:
+        fails += 1
+        print(f"affected_test: runtime({pkgs}): want {want}, got {runtime(pkgs)}", file=sys.stderr)
 sys.exit(1 if fails else 0)

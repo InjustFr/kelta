@@ -141,12 +141,14 @@ if want rust; then
   fi
 
   if [ "${QA_CLIPPY:-1}" != only ]; then
-    # kelta-term's tests exec the tui-sim fixture: build it here, not inside a test's own nextest clock (#517).
-    # tui_sim() in crates/kelta-term/tests/it/common/mod.rs finds target/debug/tui-sim and builds nothing.
-    if [ ${#pkgs[@]} -eq 0 ] || [[ " ${pkgs[*]} " == *" kelta-term "* ]]; then
-      section "cargo build -p tui-sim --locked"
-      step cargo build -p tui-sim --locked
-    fi
+    # Tests that exec a sibling binary (tui-sim for kelta-term, kelta-ctl for kelta-server, RUNTIME_DEPS in affected.py): build it
+    # here, not inside a test's own nextest clock (#517). The tests find target/debug/<bin> and build nothing, or a cold
+    # build of kelta-ctl runs under the 90 s test timeout when the scope is a package list that does not name it.
+    runtime=$(python3 scripts/affected.py runtime ${pkgs[@]+"${pkgs[@]}"})
+    for p in $runtime; do
+      section "cargo build -p $p --locked"
+      step cargo build -p "$p" --locked
+    done
 
     # --no-fail-fast: one run lists every failing test, not just the first failing binary.
     if command -v cargo-nextest >/dev/null 2>&1; then
