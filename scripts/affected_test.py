@@ -17,7 +17,8 @@ CASES = [
     # (changed files, rust, ui, e2e, deny)
     ([], "none", 0, 0, 0),
     (["docs/SPEC.md", "README.md", "crates/core/README.md"], "core desktop", 0, 0, 0),
-    (["docs/SPEC.md", "CHANGELOG.md", ".github/workflows/ci.yml"], "none", 0, 0, 0),
+    (["docs/SPEC.md", "CHANGELOG.md", ".github/workflows/ci.yml"], "all", 1, 1, 1),  # the gate itself: full run
+    ([".github/workflows/cache.yml", ".github/workflows/nightly.yml"], "none", 0, 0, 0),
     (["crates/term/src/lib.rs"], "desktop term", 0, 0, 0),
     (["crates/kelta-proto/src/lib.rs"], "core desktop kelta-proto xtask", 0, 1, 0),
     (["apps/desktop/src-tauri/src/main.rs"], "desktop", 0, 1, 0),

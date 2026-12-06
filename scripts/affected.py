@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 # A change here can affect every crate (or the gate itself): full run.
-FULL_ALL = ("scripts/",)
+FULL_ALL = ("scripts/", ".github/workflows/ci.yml")
 FULL_RUST = ("Cargo.lock", "Cargo.toml", ".cargo/", "rust-toolchain", "rustfmt.toml", "clippy.toml", "deny.toml",
              "ui/src/lib/gen/")  # gen/ is codegen output: `codegen --check` must see it
 # Outside the workspace members and known to have no Rust effect. Any other path outside a member (schema/,
@@ -75,13 +75,14 @@ def changed_files(base):
 
 
 def workspace():
-    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked"], check=True,
+    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"], check=True,
                                      capture_output=True, text=True).stdout)
     root = meta["workspace_root"].rstrip("/") + "/"
     members = {p["id"]: p for p in meta["packages"] if p["id"] in meta["workspace_members"]}
     dirs = {p["name"]: p["manifest_path"].removeprefix(root).rpartition("/")[0] for p in members.values()}
-    deps = {members[n["id"]]["name"]: {members[d["pkg"]]["name"] for d in n["deps"] if d["pkg"] in members}
-            for n in meta["resolve"]["nodes"] if n["id"] in members}
+    names = {p["name"] for p in members.values()}
+    # Declared dependencies (every kind and target), not the resolved graph: --no-deps downloads nothing (CI's `changes` job).
+    deps = {p["name"]: {d["name"] for d in p["dependencies"] if d["name"] in names} for p in members.values()}
     for n, extra in RUNTIME_DEPS.items():
         deps[n] |= extra
     return dirs, deps, members
