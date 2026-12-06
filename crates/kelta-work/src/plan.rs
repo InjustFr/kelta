@@ -13,7 +13,6 @@ use kelta_proto::settings::{PipelineEvent, Settings, StartOption};
 use kelta_proto::tracker::{Ticket, TrackerKind};
 
 use crate::git;
-use crate::pipeline::Signal;
 use crate::template::{Ctx, Mode, expand_home, render, slugify, tidy_path};
 
 /// Ticket facts kept in the saga journal (prompt, PR title/body, `{closes}`).
@@ -249,9 +248,7 @@ pub fn side_effects(
     ctx: &Ctx,
 ) -> SideEffects {
     let steps = crate::pipeline::steps_for(settings, project, source);
-    let start = crate::pipeline::advance(&steps, None, &Signal::Event(PipelineEvent::WorkStarted))
-        .filter(|_| ticket)
-        .map(|i| &steps[i]);
+    let start = crate::pipeline::step_on(&steps, PipelineEvent::WorkStarted).filter(|_| ticket);
     SideEffects {
         assign_me: ticket && settings.work.on_start.assign_me,
         transition_to: start.and_then(|s| s.transition_to.clone()),
@@ -546,7 +543,7 @@ mod tests {
             "[||]"
         );
         assert_eq!(p("work.pr.body_template", "{closes}").await.unwrap().text, "Closes #214");
-        assert_eq!(p("sources.tracker.pipeline.comment", "{pr.number} {closes}").await.unwrap().text, "215 ");
+        assert_eq!(p("work.on_pr.comment", "{pr.number} {closes}").await.unwrap().text, "215 ");
     }
 
     #[test]

@@ -3,6 +3,6 @@ import type { TransitionTarget } from "./TransitionTarget";
 
 export type OnMerge = { 
 /**
- * Deprecated: use `pipeline` steps; still read as their fallback.
+ * Ticket move on merge; a source's `status_map.done` wins.
  */
 transition_to: TransitionTarget | null, offer_cleanup: boolean, };

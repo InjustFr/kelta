@@ -976,19 +976,16 @@ async fn start_another_pr_adds_an_item_with_its_own_branch_and_worktree() {
 
 #[tokio::test]
 async fn the_start_sheet_uses_the_ticket_sources_start_effects() {
-    use kelta_proto::settings::{PipelineEvent, Source, StepDef, TrackerBinding, Trigger};
+    use kelta_proto::settings::{Source, StatusMap, TrackerBinding};
     let fx = Fx::new();
     fx.settings(|s| {
         s.sources.push(Source {
             id: "b".into(),
             tracker: TrackerBinding {
-                pipeline: vec![StepDef {
-                    id: "go".into(),
-                    label: "go".into(),
-                    enter: vec![Trigger::Event(PipelineEvent::WorkStarted)],
-                    transition_to: Some(TransitionTarget::Name { name: "In Review".into() }),
-                    comment: Some("From b".into()),
-                }],
+                status_map: StatusMap {
+                    start: Some(TransitionTarget::Name { name: "In Review".into() }),
+                    ..StatusMap::default()
+                },
                 ..samples::tracker_binding()
             },
             ..Source::default()
@@ -998,7 +995,6 @@ async fn the_start_sheet_uses_the_ticket_sources_start_effects() {
     let plan = w.plan_with_repo(&project(), ticket("SHOP-141"), None, false, Some("b")).await.unwrap();
     let fxs = plan.side_effects;
     assert_eq!(fxs.transition_to, Some(TransitionTarget::Name { name: "In Review".into() }));
-    assert_eq!(fxs.comment.as_deref(), Some("From b"));
     let other = w.plan(&project(), ticket("SHOP-141")).await.unwrap();
     assert_ne!(other.side_effects.transition_to, Some(TransitionTarget::Name { name: "In Review".into() }));
 }

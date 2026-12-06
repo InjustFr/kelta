@@ -22,16 +22,13 @@ use kelta_proto::model::{
     ProjectInfo, RepoInfo, RestorePolicy, Scope, SessionInfo, SessionKind, SpawnRequest, StartWorkPlan,
     StepStatus, TemplateCtx, WORK_STEPS, WorkItem, WorkKind, WorkSource, WorkState,
 };
-use kelta_proto::settings::{
-    EditorOpenMode, EditorRestore, PipelineEvent, SessionTemplate, Settings, TransitionTarget,
-};
+use kelta_proto::settings::{EditorOpenMode, EditorRestore, SessionTemplate, Settings, TransitionTarget};
 use kelta_proto::tracker::{Assignee, Status, TicketRef, Transition};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
 use crate::claude::{self, ContextInfo, LaunchMode, LaunchSpec};
 use crate::layout::{self, SlotKind};
-use crate::pipeline::Signal;
 use crate::plan::{self, TicketSnap};
 use crate::template::{Ctx, Mode, render, render_shell, shell_quote, shell_words, slugify};
 use crate::{WorkService, editor, files, git};
@@ -65,7 +62,7 @@ pub(crate) struct Journal {
     /// SHA-256 of each include copy at copy time: Finish compares the copy to it, not to the main checkout.
     #[serde(default)]
     pub include_hashes: BTreeMap<String, String>,
-    /// Tracker side effects done (`assign`, `transition` on success; `comment` once attempted); a pipeline
+    /// Tracker side effects done (`assign`, `transition` on success; `comment` once attempted); a flow
     /// step's as `<step>:transition` / `<step>:comment` (#461); `entered` once this item entered the
     /// ticket's start step, so its Retry runs the start effects and siblings do not (#466).
     pub effects_done: BTreeSet<String>,
@@ -253,7 +250,7 @@ impl WorkService {
         source: WorkSource,
         repo_hint: Option<String>,
         another: bool,
-        // The ticket's [[sources]] id (Core's hint), whose pipeline gives the start effects (#466).
+        // The ticket's [[sources]] id (Core's hint), whose `status_map` / `work.on_start` give the start effects (#466).
         ticket_source: Option<&str>,
     ) -> Result<StartWorkPlan, KeltaError> {
         // A ticket or PR resumes its work item where it lives, across projects. Branch sources
@@ -1719,21 +1716,19 @@ impl WorkService {
         let Some(t) = item.ticket.clone() else { return Ok(Some("no ticket".into())) };
         let Some(plan) = j.plan.clone() else { return Ok(None) };
         let fx = plan.side_effects;
-        let steps = crate::pipeline::steps_of(env, item);
-        let started = Signal::Event(PipelineEvent::WorkStarted);
-        let start = crate::pipeline::advance(&steps, None, &started);
-        // Under the ticket's step lock (#481): two sibling Starts at once can't both see no step and both enter it.
+        // Once per ticket while it is worked (#466): a sibling that entered the start and is before its PR end
+        // owns it; the item that entered it keeps it on Retry; after every such sibling is merged or closed a
+        // Start restarts the flow. Under the ticket lock (#481) so two sibling Starts at once run it once.
         let lock = self.step_lock(&t);
         let guard = lock.lock().await;
-        let at = self.standing(env, item, &t, &steps, &started).await;
-        // The start effects run once per (ticket, start step) (#466): for the item that enters it (`entered`,
-        // also on its Retry); a sibling's Start at or past it, or a Resume past it, runs none.
-        let back = at > start || (at.is_some() && at == start && !j.effects_done.contains("entered"));
+        let all = self.store.list_items(None).await?;
+        let back = !j.effects_done.contains("entered")
+            && crate::plan::siblings(&all, item)
+                .any(|w| !w.state.pr_done() && self.load_journal(&w.id).effects_done.contains("entered"));
         if !back {
             j.effects_done.insert("entered".to_owned());
             self.save_journal(&item.id, j)?;
         }
-        self.signal_locked(env, item, &t, &steps, started, None).await;
         drop(guard);
         let tracker = match env.core.tracker_for(&t.account).await {
             Ok(tr) => tr,

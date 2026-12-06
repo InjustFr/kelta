@@ -22,7 +22,6 @@ use crate::claude::LaunchMode;
 use crate::fixloop::refuse_if_busy;
 use crate::layout::{self, SlotKind};
 use crate::nvim::NvimClient;
-use crate::pipeline::Signal;
 use crate::plan;
 use crate::saga::{self, COLS, Env, Journal, ROWS, await_exit};
 use crate::template::{Mode, render};
@@ -492,7 +491,7 @@ impl WorkService {
                 .with_project(item.project_id.clone())
                 .with_work_item(item.id.clone()),
         );
-        self.signal(&item, Signal::Event(PipelineEvent::PrOpened), Some(&review)).await;
+        self.signal(&item, PipelineEvent::PrOpened, Some(&review)).await;
         Ok(item)
     }
 
@@ -555,7 +554,7 @@ impl WorkService {
         item.pr_url = Some(review.url.clone());
         item.state = WorkState::PrOpen;
         self.save(&mut item).await?;
-        self.signal(&item, Signal::Event(PipelineEvent::PrOpened), Some(review)).await;
+        self.signal(&item, PipelineEvent::PrOpened, Some(review)).await;
         Ok(())
     }
 
@@ -654,13 +653,13 @@ impl WorkService {
         plan::siblings(&all, item).any(|w| w.pr_url.is_some() && !w.state.pr_done())
     }
 
-    /// On merge, the ticket enters the step `merged` triggers once no sibling PR is open (#456); its
+    /// On merge, the ticket moves to its Done target once no sibling PR is open (#456); its
     /// transition never guesses (FLOW §4.6). Returns why it was not moved, for the phase detail.
     async fn move_done(&self, item: &WorkItem) -> Option<String> {
         if item.ticket.is_none() || self.open_sibling_pr(item).await {
             return None;
         }
-        self.signal(item, Signal::Event(PipelineEvent::Merged), None).await
+        self.signal(item, PipelineEvent::Merged, None).await
     }
 
     /// `git <args>` (a push) in a visible transient pane, awaited through `session.exited`; returns
@@ -853,7 +852,7 @@ impl WorkService {
             {
                 let host = env.core.code_host_for(&binding.account).await?;
                 if let Some(review) = host.find_for_branch(&binding.repo, &item.branch).await? {
-                    self.signal(&item, Signal::Event(PipelineEvent::PrOpened), Some(&review)).await;
+                    self.signal(&item, PipelineEvent::PrOpened, Some(&review)).await;
                 }
             }
         }
