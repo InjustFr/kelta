@@ -311,7 +311,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
           await expect(rail(page)).toHaveClass(/overlay/);
         };
         await open();
-        expect(await railWidth(page)).toBe(272);
+        // Reduced motion leaves a 0.01ms transition on every property: the old width holds until the next frame.
+        await expect.poll(() => railWidth(page)).toBe(272);
         expect(await paneBoxes(page)).toEqual(before);
         await expect(page.locator('[data-testid="rail-row"][data-tab-id="shop-t1"]')).toBeFocused();
         await page.keyboard.press('Escape');
