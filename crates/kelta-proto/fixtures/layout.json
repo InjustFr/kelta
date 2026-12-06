@@ -53,6 +53,7 @@
           },
           "sort": "age",
           "source_id": null,
+          "steps": null,
           "view_id": "mine",
           "who": "mine"
         },

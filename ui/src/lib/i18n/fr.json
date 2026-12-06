@@ -3074,5 +3074,22 @@
   "cwd": "cwd",
   "zsh, bash, fish: report the folder (OSC 7) and command marks (OSC 133) via Kelta's scripts.": "zsh, bash, fish : signalent le dossier (OSC 7) et les repères de commande (OSC 133) via les scripts de Kelta.",
   "zsh, bash and fish load Kelta's scripts: folder (OSC 7) and command marks (OSC 133).": "zsh, bash et fish chargent les scripts de Kelta : dossier (OSC 7) et repères de commande (OSC 133).",
-  "Shells spawn untouched.": "Les shells se lancent sans modification."
+  "Shells spawn untouched.": "Les shells se lancent sans modification.",
+  "Ready to merge": "Prête à fusionner",
+  "Step": "Étape",
+  "Use default steps": "Utiliser les étapes par défaut",
+  "Edit default steps": "Modifier les étapes par défaut",
+  "Could not save the default steps": "Impossible d’enregistrer les étapes par défaut",
+  "Steps: {steps}": "Étapes : {steps}",
+  "Sources with the same steps share one step board in Tickets.": "Les sources qui ont les mêmes étapes partagent un seul tableau d’étapes dans Tickets.",
+  "Your sources follow different steps. Pick one set of steps in the source menu (v).": "Vos sources suivent des étapes différentes. Choisissez un jeu d’étapes dans le menu des sources (v).",
+  "I work alone": "Je travaille seul",
+  "Your open pull requests with passing checks are yours to merge, not waiting on a reviewer. Set it per project with Applies to.": "Vos pull requests ouvertes dont les vérifications passent sont à vous de fusionner, sans attendre un relecteur. À régler par projet avec S’applique à.",
+  "Drop the {n} steps of {source} and use the default steps?": {
+    "one": "Abandonner l’étape de {source} et utiliser les étapes par défaut ?",
+    "other": "Abandonner les {n} étapes de {source} et utiliser les étapes par défaut ?"
+  },
+  "Move to step": "Déplacer vers l’étape",
+  "Solo": "Solo",
+  "I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.": "Je travaille seul : ma pull request ouverte et poussée dont les vérifications passent est Prête à fusionner, pas En relecture."
 }

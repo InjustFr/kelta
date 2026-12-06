@@ -1023,6 +1023,7 @@ async fn global_tickets_view_is_polled_without_a_tickets_pane() {
             group: None,
             sort: None,
             person: None,
+            steps: None,
         }),
     );
     settle().await;
@@ -1048,6 +1049,7 @@ async fn visible_list_refreshes_after_a_saga_transition() {
         group: None,
         sort: None,
         person: None,
+        steps: None,
     };
     let req = OpenPaneRequest {
         content,

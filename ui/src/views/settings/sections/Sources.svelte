@@ -133,6 +133,7 @@
       </ul>
     {:else}
       <fieldset class="layer">
+        <PipelineSteps />
         {#if all.length === 0}
           <p class="muted">{t('No ticket source yet.')}</p>
         {/if}

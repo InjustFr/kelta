@@ -310,6 +310,7 @@ pub fn layout() -> Layout {
                         group: Some(TicketGroupBy::Sprint),
                         sort: Some(TicketSort::Age),
                         person: Some("5b10ac8d82e05b22cc7d4ef5".into()),
+                        steps: None,
                     },
                 },
                 focused_pane: None,

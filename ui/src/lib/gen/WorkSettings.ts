@@ -20,6 +20,10 @@ finish_first: boolean, default_template: string, review_template: string, on_sta
  */
 pipeline?: Array<StepDef>, pr: PrSettings, 
 /**
+ * I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.
+ */
+solo: boolean, 
+/**
  * Branch of a scratch work item (New work item, `kelta-ctl start --task`); `{slug}` = slug of
  * the task's first line.
  */

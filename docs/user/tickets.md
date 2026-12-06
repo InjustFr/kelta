@@ -12,6 +12,13 @@ narrows it to one project. Opening a ticket, its PR or its work from there switc
 board needs one project's columns: palette **Open project board** opens Tickets scoped to the active project, as a
 board.
 
+**Group by Step** shows the tickets by where they stand in their steps: Not started, each step, then Other. Sources
+with the same steps share one step board, so with **All projects** in the top bar, Group by Step and the Board toggle
+show every ticket of those projects in one set of lanes. When your sources follow different steps, pick one set in the
+source menu (`v`, Steps). Drag a card to a step, or press `Shift+←` / `Shift+→`; the ticket needs work started on it.
+Working alone on a project? Turn on **I work alone** in Settings → Work items (per project with Applies to): an open
+pull request with passing checks then reads Ready to merge.
+
 ## Sources
 
 A source is a board tickets come from: a Jira board or filter, a Redmine project or query, a GitHub repo or

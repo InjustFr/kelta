@@ -29,7 +29,7 @@ export interface WorkRow {
 /** Merged, approved, in review, then in progress. */
 function workRank(w: WorkRow): number {
   if (['merged', 'closed', 'reviewed'].includes(w.phase.id)) return 0;
-  if (w.phase.id === 'approved') return 1;
+  if (['approved', 'ready_to_merge'].includes(w.phase.id)) return 1;
   return w.hasPr || w.item.kind === 'review' ? 2 : 3;
 }
 

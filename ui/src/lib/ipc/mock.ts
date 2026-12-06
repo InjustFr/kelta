@@ -1465,13 +1465,19 @@ export function createMockTransport(options: MockOptions = {}): {
       for (const t of tickets) if (!state.nextUp.seen.includes(refKey(t))) state.nextUp.seen.push(refKey(t));
       return null;
     },
-    ticket_step_set: ({ ticket, step_id }) => ({
-      ticket: { ...ticket },
-      source_id: null,
-      step_id: step_id ?? 'pr',
-      entered_at: new Date().toISOString(),
-      by: 'manual',
-    }),
+    ticket_step_set: ({ ticket, step_id }) => {
+      // As the core: stored and published (`ticket.step`). shortcut: no forward-only or work-item check.
+      const step: TicketStep = {
+        ticket: { ...ticket }, // a plain copy: the arg can be a UI state proxy
+        source_id: null,
+        step_id: step_id ?? 'pr',
+        entered_at: new Date().toISOString(),
+        by: 'manual',
+      };
+      state.ticketSteps = [...state.ticketSteps.filter((s) => !sameRef(s.ticket, step.ticket)), step];
+      emit({ type: 'ticket.step', step: clone(step) });
+      return clone(step);
+    },
     tags_get: () => clone(state.tags),
     tags_set: ({ tags }) => {
       state.tags = JSON.parse(JSON.stringify(tags)) as LocalTags; // args may be $state proxies
