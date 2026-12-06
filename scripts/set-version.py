@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sets the release version everywhere it is written down (semantic-release's prepare step, .releaserc.json).
+"""Sets the release version everywhere it is written down (scripts/release.mjs, for the release PR).
 Usage: set-version.py <version> [root]   (root defaults to the repo; scripts/set-version_test.py passes a copy)"""
 import datetime
 import os

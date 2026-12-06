@@ -120,10 +120,12 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
 1. Verify locally with `bash scripts/ci-local.sh`: the local mirror of `ci.yml` (`scripts/qa.sh`, Playwright
    e2e, cargo-deny) for what the change affects (see QA). `scripts/linux-check.sh` runs only with `--linux` or
    `--full` (`--base <ref>` changes the base).
-2. Open the PR when it is ready. Draft PRs do not run CI; marking one ready does. A PR runs only the jobs for
-   what it changes (Rust, UI, packaging), on Linux only, and docs-only PRs run nothing. Every push to `main`
-   runs every job on Linux and macOS: ticket passes merge after `ci-local.sh`, and this run confirms on the
-   runners. There is no CI on pushes to other branches. The Linux jobs (ci, nightly, release) and
+2. Every change reaches `main` through a pull request: the `main` ruleset refuses direct pushes, allows squash
+   merges only, and requires the `gate` job of `ci` to pass. The squash commit takes the PR title, so write it as a
+   conventional commit (see Commits). Draft PRs do not run CI; marking one ready does. A PR runs only the jobs for
+   what it changes (Rust, UI, packaging), on Linux only (macOS is covered by `ci-local.sh` on the Mac), and
+   docs-only PRs run none; `gate` reports either way. Every push to `main` (a merged PR) runs every job on Linux
+   and macOS: macOS coverage on the runners, the Rust cache the PRs read, and the green commit nightly builds. There is no CI on pushes to other branches. The Linux jobs (ci, nightly, release) and
    `scripts/linux-check.sh` run in the same image, `ghcr.io/injustfr/kelta-ci` (`docker/ubuntu-build.Dockerfile`:
    system packages, pinned Neovim, Rust, nextest), which `.github/workflows/ci-image.yml` publishes when the
    Dockerfile changes on `main`; macOS CI installs the same pinned Neovim (`scripts/install-nvim.sh`).
@@ -140,15 +142,16 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
    to the prerelease, `latest.json` after the other assets. A nightly without `--amd64` drops the amd64
    assets and the `linux-x86_64` entry of `latest.json`, so installed amd64 AppImages stop updating. It runs
    `bash scripts/ci-local.sh --full` first, and refuses to run without the updater key (see Nightly builds).
-5. Releases: run `bash scripts/ci-local.sh --full` on `main`, then Actions, release, Run workflow on `main`
-   (tick `dry_run` first to see the version and build without publishing). semantic-release (`.releaserc.json`)
-   picks the version from the commits since the last `vX.Y.Z` tag (see Commits), writes it everywhere
-   (`scripts/set-version.py`), prepends the notes to `CHANGELOG.md`, pushes `chore(release): X.Y.Z` and the tag
-   to `main`. The same run builds that commit (deb + AppImage for amd64 and arm64, Apple silicon dmg ad-hoc signed
-   unless the `APPLE_*` secrets are set, updater bundles signed like the nightly), publishes the GitHub release
-   with them, `latest.json` and `SHA256SUMS` (installed release builds update from it; the notes are the new
-   `CHANGELOG.md` section) and runs `nightly` on the release commit. A failed or cancelled build leaves the tag
-   without a release: run release again with `tag` set to it (`vX.Y.Z`).
+5. Releases happen when a `vX.Y.Z` tag is pushed. On an up-to-date `main`, `node scripts/release.mjs` runs
+   semantic-release in dry-run mode for the version (from the commits since the last `vX.Y.Z` tag, see Commits)
+   and the notes, writes the version everywhere (`scripts/set-version.py`), prepends the notes to `CHANGELOG.md`
+   and opens the release PR `chore(release): X.Y.Z`. Once CI merges it, `node scripts/release.mjs tag` tags that
+   commit and pushes the tag. The `release` workflow checks the tagged commit is at that version, builds it (deb +
+   AppImage for amd64 and arm64, Apple silicon dmg ad-hoc signed unless the `APPLE_*` secrets are set, updater
+   bundles signed like the nightly), publishes the GitHub release with them, `latest.json` and `SHA256SUMS`
+   (installed release builds update from it; the notes are the new `CHANGELOG.md` section) and runs `nightly` on
+   the release commit. A failed build leaves the tag without a release: re-run its failed jobs, or Actions,
+   release, Run workflow with `tag` set to it.
 
 ## Nightly builds
 
@@ -188,9 +191,10 @@ printf %s "$(security find-generic-password -s kelta-updater -w)" | gh secret se
 
 ## Commits
 
-Conventional commits (`feat(scope): ...`). They make the releases: `fix:` and `perf:` give a patch, `feat:` a
+Conventional commits (`feat(scope): ...`), and conventional PR titles: a PR lands on `main` as one squash
+commit named after its title, and only that subject counts. They make the releases: `fix:` and `perf:` give a patch, `feat:` a
 minor, `!` after the type or a `BREAKING CHANGE:` footer a major, and their subjects are the release notes. Other
 types (`chore`, `docs`, `ci`, ...) release nothing and stay out of the notes.
 
-`CHANGELOG.md` belongs to semantic-release: do not edit it or keep an `[Unreleased]` section. To get a change
-into the notes, write its commit subject for the user.
+`CHANGELOG.md` belongs to the release PRs: do not edit it or keep an `[Unreleased]` section. To get a change
+into the notes, write its PR title for the user.

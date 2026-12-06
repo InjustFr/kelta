@@ -1,25 +1,21 @@
 name: release
 
-# Manual only (Actions, release, Run workflow on main). semantic-release (.releaserc.json) reads the conventional
-# commits since the last vX.Y.Z tag, sets the version (scripts/set-version.py), prepends the notes to CHANGELOG.md,
-# and pushes the release commit and the tag to main. The same run then builds that commit: deb + AppImage for
-# amd64 and arm64, the Apple silicon dmg (no Intel Macs), the signed updater bundles. The publish job creates the GitHub release with
-# all of them and latest.json at once, so releases/latest never lacks its manifest, then runs nightly.yml on the
-# release commit. Everything happens in this run: refs pushed with GITHUB_TOKEN trigger no workflow. A failed
-# build leaves the tag without a release: run again with `tag` set to it (builds and publishes that tag, no
-# semantic-release). `dry_run` pushes and publishes nothing but still builds, with the version semantic-release
-# would pick (or the `tag`'s).
+# Runs when a vX.Y.Z tag is pushed. The tag goes on the merged release PR (scripts/release.mjs: semantic-release reads
+# the conventional commits since the last tag, sets the version with scripts/set-version.py and prepends the notes to
+# CHANGELOG.md), so the tagged commit already carries the version: the run checks that, then builds it: deb + AppImage
+# for amd64 and arm64, the Apple silicon dmg (no Intel Macs), the signed updater bundles. The publish job creates the
+# GitHub release with all of them and latest.json at once, so releases/latest never lacks its manifest, then runs
+# nightly.yml on the release commit. A failed build leaves the tag without a release: re-run the failed jobs, or
+# run this workflow by hand with `tag` set to it.
 on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: Compute the version and build, publish nothing
-        type: boolean
-        default: false
       tag:
-        description: Build and publish this existing vX.Y.Z tag instead of cutting a new release
+        description: Build and publish this existing vX.Y.Z tag
         type: string
-        default: ""
+        required: true
 
 concurrency:
   group: release
@@ -35,47 +31,28 @@ env:
 jobs:
   version:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write # the release commit and the tag
     outputs:
       version: ${{ steps.release.outputs.version }}
-      sha: ${{ steps.sha.outputs.sha }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0 # semantic-release reads the tags and the history
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          ref: ${{ inputs.tag || github.ref }}
       - id: release
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          # A release without signed updater bundles would strand every installed copy: refuse before tagging.
+          # A release without signed updater bundles would strand every installed copy: refuse before building.
           [[ "$HAS_KEY" == true ]] || { echo "::error::updater key secrets missing (CONTRIBUTING, Nightly builds)"; exit 1; }
-          # An existing tag (a cut whose builds failed or were cancelled): build that commit, release nothing new.
-          if [[ -n "$TAG" ]]; then
-            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-              echo "::error::no tag $TAG"; exit 1
-            fi
-            git checkout -q "$TAG"
-            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # The version output comes from verifyReleaseCmd (.releaserc.json); none when there is nothing to release.
-          if [[ "$DRY_RUN" == true ]]; then pnpm exec semantic-release --dry-run; else pnpm exec semantic-release; fi
-      - id: sha
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT" # the release commit (the tag's, or HEAD in a dry run)
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a vX.Y.Z tag: $TAG"; exit 1; }
+          # A tag on a commit without its release PR would ship another version's files and CHANGELOG section.
+          have="$(python3 -c 'import json; print(json.load(open("apps/desktop/src-tauri/tauri.conf.json"))["version"])')"
+          [[ "$have" == "${TAG#v}" ]] || { echo "::error::$TAG is on a commit at version $have: tag the merged release PR"; exit 1; }
+          { echo "version=$have"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
 
   linux:
     needs: version
-    if: needs.version.outputs.version != ''
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -124,7 +101,6 @@ jobs:
 
   macos:
     needs: version
-    if: needs.version.outputs.version != ''
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -179,7 +155,6 @@ jobs:
 
   publish:
     needs: [version, linux, macos]
-    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the release assets
@@ -204,7 +179,7 @@ jobs:
           for f in dist/*.deb; do [ "$(stat -c %s "$f")" -le 28311552 ] || { echo "$f over 27 MB"; exit 1; }; done
       - name: Notes, updater manifest and checksums
         run: |
-          # The notes: the CHANGELOG.md section semantic-release just wrote (the first `## ` one), under GitHub's
+          # The notes: the release PR's CHANGELOG.md section (the first `## ` one), under GitHub's
           # 125000-character release body limit (the first release lists every commit).
           notes="$RUNNER_TEMP/notes"
           awk '/^## /{n++; next} n==1' CHANGELOG.md > "$notes"
