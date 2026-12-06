@@ -10,7 +10,7 @@ import { layout, projects, sessions, settings, tools, ui, work } from '$lib/stor
 import { confirms } from './confirm.svelte';
 import { jumplist, noteFocus } from './jumplist';
 import { sessionTitle, statusLabel } from './labels';
-import { sidebar } from './sidebar.svelte';
+import { sidebar } from './sidebar-state.svelte';
 
 import '../views/tools/actions';
 import './actions';

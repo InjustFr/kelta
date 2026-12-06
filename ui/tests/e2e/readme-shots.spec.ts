@@ -128,7 +128,7 @@ test('work-item: SHOP-142 with Claude and nvim side by side, under the desk head
 
 test('tickets: the Tickets view grouped by flow, with the ticket detail', async ({ page }) => {
   await boot(page, 'macos');
-  await page.getByTestId('rail-tickets').click();
+  await page.getByTestId('sidebar-tickets').click();
   const host = page.getByTestId('global-host');
   await host.locator('[data-key="redmine-corp:4567"] .k-row-key').click();
   await expect(host.getByTestId('ticket-detail')).toBeVisible();
@@ -137,7 +137,7 @@ test('tickets: the Tickets view grouped by flow, with the ticket detail', async 
 
 test('reviews: the Pull requests view with a pull request detail', async ({ page }) => {
   await boot(page, 'macos');
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   const host = page.getByTestId('global-host');
   await host.locator('.row .ttl', { hasText: 'SHOP-150: cache product images' }).click();
   await expect(

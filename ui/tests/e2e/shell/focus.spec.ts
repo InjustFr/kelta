@@ -9,17 +9,17 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 
 test('hides the rail, holds background toasts and restores the layout with one summary', async ({ page }) => {
   await boot(page);
-  const rail = page.getByTestId('rail');
-  await dispatch(page, 'rail.toggle'); // collapsed by hand: focus mode must give it back collapsed
-  await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(64);
+  const bar = page.getByTestId('sidebar');
+  await dispatch(page, 'rail.toggle'); // hidden by hand: focus mode must give it back hidden
+  await expect(bar).toHaveCount(0);
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+Alt+Shift+F');
-  await expect(rail).toHaveCount(0);
-  const bar = page.getByTestId('contextbar');
-  await expect(bar.getByTestId('context-search')).toBeVisible();
-  await expect(bar.getByTestId('list-scope')).toHaveCount(0);
-  await expect(bar.getByTestId('tab-plus')).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  const ctx = page.getByTestId('contextbar');
+  await expect(ctx.getByTestId('context-search')).toBeVisible();
+  await expect(ctx.getByTestId('list-scope')).toHaveCount(0);
+  await expect(ctx.getByTestId('tab-plus')).toHaveCount(0);
   await expect(page.getByTestId('work-leave-focus')).toBeVisible();
   await expect(page.getByTestId('focus-held')).toHaveCount(0);
   await page.evaluate(() =>
@@ -33,13 +33,14 @@ test('hides the rail, holds background toasts and restores the layout with one s
 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await expect(rail).toBeVisible();
-  expect(Math.round((await rail.boundingBox())!.width)).toBe(64);
+  await expect(bar).toHaveCount(0);
+  await dispatch(page, 'rail.toggle');
+  await expect(bar).toBeVisible();
   await expect(page.getByTestId('toasts')).toContainText('While you were focused: SHOP-1 ready to review');
   await expect(page.getByTestId('focus-held')).toHaveCount(0);
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);
-  await expect(bar.getByTestId('list-scope')).toBeVisible();
-  await expect(bar.getByTestId('tab-plus')).toBeVisible();
+  await expect(ctx.getByTestId('list-scope')).toBeVisible();
+  await expect(ctx.getByTestId('tab-plus')).toBeVisible();
 });
 
 test('Leave focus shows the focus chord and that chord leaves from a focused pane', async ({ page }) => {
@@ -51,13 +52,13 @@ test('Leave focus shows the focus chord and that chord leaves from a focused pan
   await expect(leave).toHaveAttribute('title', /Esc Esc outside a terminal/);
   await page.keyboard.press('Control+Alt+Shift+F');
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);
-  await expect(page.getByTestId('rail')).toBeVisible();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
 });
 
 test('Leave focus in the work header leaves it', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'view.focus');
   await page.getByTestId('work-leave-focus').click();
-  await expect(page.getByTestId('rail')).toBeVisible();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);
 });

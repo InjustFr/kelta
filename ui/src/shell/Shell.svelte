@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The shell root: context bar, project rail, layout renderer, status bar, palette, project switcher,
+  // The shell root: context bar, sidebar, layout renderer, status bar, palette, project switcher,
   // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
   import { onMount } from 'svelte';
 
@@ -43,7 +43,8 @@
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
   import { activateProject, currentTab, focusedPane, focusedSessionId, openView, viewHidden } from './nav';
-  import ProjectRail from './ProjectRail.svelte';
+  import Sidebar from './Sidebar.svelte';
+  import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
   import StatusBar from './StatusBar.svelte';
   import ToastHost from './ToastHost.svelte';
@@ -317,8 +318,8 @@
   <ContextBar />
 {/if}
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
-  {#if !detached && !focus.on}
-    <ProjectRail />
+  {#if !detached && !focus.on && !sidebar.collapsed}
+    <Sidebar />
   {/if}
   <div class="main">
     {#if detached}

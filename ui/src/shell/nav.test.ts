@@ -10,6 +10,7 @@ import { layout, projects, reviews, sessions, toasts, ui, work } from '$lib/stor
 import { zoneOf } from '../views/inbox/groups';
 import { phaseNow } from '../views/work/live';
 import { confirms } from './confirm.svelte';
+import { sidebar } from './sidebar-state.svelte';
 import NewSessionSheet from './NewSessionSheet.svelte';
 import {
   activateProject,
@@ -33,8 +34,10 @@ import {
   requestStopSession,
   revealSession,
   selectRow,
+  sidebarRows,
   splitFocused,
   tabAttention,
+  tabState,
   toggleZoomFocused,
   viewKey,
   workRows,
@@ -77,6 +80,27 @@ describe('projects', () => {
     expect(calls('project_activate')).toHaveLength(1);
   });
 
+  it('tabState (#573): a Claude tab takes its most urgent state; a shell tab none, or Failed when it exited with an error', async () => {
+    await Promise.all(['billing', 'kelta-tools'].map((id) => layout.ensure(id)));
+    const tab = (project: string, id: string) => layout.get(project)!.tabs.find((t) => t.id === id)!;
+    expect(tabState(tab('shop', 'shop-t1'))).toBe('working');
+    expect(tabState(tab('billing', 'billing-t1'))).toBe('needs');
+    expect(tabState(tab('kelta-tools', 'kt-t1'))).toBe('done');
+    expect(tabState(tab('shop', 'shop-t2'))).toBeNull();
+    sessions.upsert({ ...sessions.get(A('0003'))!, exit_code: 1 });
+    expect(tabState(tab('shop', 'shop-t2'))).toBe('failed');
+  });
+
+  it('sidebarRows skips folded groups', async () => {
+    await layout.ensure('billing');
+    sidebar.folded.shop = true;
+    try {
+      expect(sidebarRows()[0]).toMatchObject({ project: 'billing', tab: { id: 'billing-t1' } });
+    } finally {
+      sidebar.folded.shop = false;
+    }
+  });
+
   it('records the project switch measure', async () => {
     await activateProject('billing');
     await Promise.resolve();
@@ -99,9 +123,9 @@ describe('projects', () => {
     ]);
     expect(workRows().map(rowId)).toEqual(['shop-t1', 'billing-t1', 'kt-t1']);
     const at = () => [projects.activeId, currentTab()!.id];
-    gotoRailRow(2);
+    gotoRailRow(4); // sidebar rows: shop's 3 tabs, then billing-t1
     expect(at()).toEqual(['billing', 'billing-t1']);
-    gotoRailRow(10); // no such work row: unchanged
+    gotoRailRow(10); // no such row: unchanged
     expect(at()).toEqual(['billing', 'billing-t1']);
     cycleTab(1);
     expect(at()).toEqual(['billing', 'billing-t2']);
@@ -131,7 +155,7 @@ describe('projects', () => {
     expect(railRows().map(rowId).slice(0, 4)).toEqual(['shop-t4', 'shop-t1', 'shop-t2', 'shop-t3']);
     work.apply({ type: 'work.updated', work: { ...work.get(started)!, state: { kind: 'pr_open' } } });
     expect(order()).toEqual(['shop-t4', 'shop-t1']);
-    gotoRailRow(1);
+    gotoRailRow(4); // layout order
     expect(currentTab()!.id).toBe('shop-t4');
   });
 

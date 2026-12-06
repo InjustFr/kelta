@@ -14,7 +14,7 @@ test.use({ viewport: { width: 1280, height: 1200 } });
 
 test('start work from Now: the row, its Start work button, the sheet', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-inbox').click();
+  await page.getByTestId('sidebar-inbox').click();
   await now(page).locator('[data-row="t:jira-acme:SHOP-151"]').click();
   await detail(page)
     .getByRole('button', { name: /Start work$/ })
@@ -29,7 +29,7 @@ test('start work from Now: the row, its Start work button, the sheet', async ({ 
 
 test("start work from Tickets: the reading pane's Start work opens the sheet", async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-tickets').click();
+  await page.getByTestId('sidebar-tickets').click();
   const pane = page.getByTestId('tickets-pane');
   await pane.locator('[data-key="jira-acme:SHOP-151"]').click();
   await pane.getByTestId('ticket-detail').getByRole('button', { name: 'Start work' }).click();
@@ -38,7 +38,7 @@ test("start work from Tickets: the reading pane's Start work opens the sheet", a
 
 test('review: Ready for review opens the delta; Reviews opens a PR and approves it', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-inbox').click();
+  await page.getByTestId('sidebar-inbox').click();
   await now(page).locator(`[data-row="w:${FLAKY}"]`).click();
   await detail(page)
     .getByRole('button', { name: /Review changes$/ })
@@ -46,7 +46,7 @@ test('review: Ready for review opens the delta; Reviews opens a PR and approves 
   await expect(now(page)).toBeHidden();
   await expect.poll(async () => (await callsOf(page, 'work_diff')).length).toBe(1);
 
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   const pane = page.getByTestId('reviews-pane');
   await pane.locator('.row').nth(1).click();
   const review = pane.getByTestId('review-detail');
@@ -56,7 +56,7 @@ test('review: Ready for review opens the delta; Reviews opens a PR and approves 
 
 test('ship from Now: the Ship button opens the dialog, its Ship button opens the PR', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-inbox').click();
+  await page.getByTestId('sidebar-inbox').click();
   await now(page).locator(`[data-row="w:${FLAKY}"]`).click();
   await detail(page)
     .getByRole('button', { name: /more actions$/ })
@@ -71,7 +71,7 @@ test('ship from Now: the Ship button opens the dialog, its Ship button opens the
 
 test('the key list opens from the ? panel of the list (#437)', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   await page.getByTestId('reviews-pane').focus();
   await page.keyboard.press('?');
   await page.getByTestId('list-keys').getByRole('button', { name: 'All keys' }).click();

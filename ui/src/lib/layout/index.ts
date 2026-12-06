@@ -519,6 +519,8 @@ export function defaultTitle(content: PaneContent): string {
       return msg('Settings');
     case 'workflow_board':
       return msg('Workflows');
+    case 'overview':
+      return msg('Overview');
     case 'diagnostics':
       return msg('Diagnostics');
     case 'welcome':

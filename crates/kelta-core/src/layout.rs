@@ -289,6 +289,7 @@ pub fn default_title(c: &PaneContent) -> String {
         PaneContent::Settings { .. } => "Settings".into(),
         PaneContent::Diagnostics => "Diagnostics".into(),
         PaneContent::WorkflowBoard { .. } => "Workflows".into(),
+        PaneContent::Overview => "Overview".into(),
         PaneContent::Welcome => "Welcome".into(),
         PaneContent::Empty => "Empty".into(),
     }

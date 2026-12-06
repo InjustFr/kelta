@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ClaudeRun, RunClaim, RunState, SessionInfo } from '$lib/gen';
 
-import { paneTitle, runLine, sessionTitle, toolIcon } from './labels';
+import { elapsed, paneTitle, runLine, sessionTitle, toolIcon } from './labels';
 
 const tool = (id: string, icon: string | null = null, label = id) => ({ id, label, icon });
 
@@ -76,5 +76,11 @@ describe('sessionTitle (#450)', () => {
   it('names the pane too', () => {
     const session = { name: 'claude', title: '✳ Kelta UI' } as SessionInfo;
     expect(paneTitle({ kind: 'terminal', session_id: 's' }, session)).toBe('Kelta UI');
+  });
+});
+
+describe('elapsed (#573)', () => {
+  it('seconds, minutes, hours', () => {
+    expect([0, 59_000, 60_000, 3_599_000, 3_600_000].map(elapsed)).toEqual(['<1m', '<1m', '1m', '59m', '1h']);
   });
 });

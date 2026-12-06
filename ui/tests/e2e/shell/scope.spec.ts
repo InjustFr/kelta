@@ -11,7 +11,7 @@ const scopeOf = (page: Page) => page.getByTestId('contextbar').getByTestId('list
 
 test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that scope', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-tickets').click();
+  await page.getByTestId('sidebar-tickets').click();
   const shop = host(page).locator('[data-key="jira-acme:SHOP-142"]');
   const billing = host(page).locator('[data-key="redmine-corp:4567"]');
   await expect(shop).toBeVisible();
@@ -21,7 +21,7 @@ test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that sco
   await expect(billing).toHaveCount(0);
   await expect(shop).toBeVisible();
 
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   await expect(scopeOf(page)).toHaveValue('shop');
   await page.reload();
   await expect(scopeOf(page)).toHaveValue('shop');
@@ -31,7 +31,7 @@ test('Reviews: scoping to Billing leaves its pull requests, All projects brings 
   page,
 }) => {
   await boot(page);
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   const pane = host(page).getByTestId('reviews-pane');
   const shopPr = pane.locator('[data-key="github-acme:acme/shop-api#311"]');
   const billingPr = pane.locator('[data-key="gitlab-corp:fin/billing/core#42"]');
@@ -60,6 +60,6 @@ test('Now: scoping to Billing hides Shop rows and the header counts follow', asy
   await expect(shopTicket).toHaveCount(0);
   await expect(header).not.toHaveText(before ?? '');
 
-  await page.getByTestId('rail-tickets').click();
+  await page.getByTestId('sidebar-tickets').click();
   await expect(scopeOf(page)).toHaveValue('billing');
 });
