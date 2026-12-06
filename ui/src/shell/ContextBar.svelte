@@ -466,6 +466,17 @@
     gap: var(--k-space-1);
   }
 
+  /* The way back under a view gives way to the controls that never drop. */
+  .contextbar :global([data-testid='context-underneath']) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .contextbar :global([data-testid='context-underneath'] .label) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .contextbar :global(.ask-n) {
     display: none;
   }
@@ -500,6 +511,11 @@
 
     .contextbar :global(.asking .ask-n) {
       display: inline;
+    }
+
+    .contextbar :global(.asking .chord),
+    .contextbar :global([data-testid='context-underneath'] .chord) {
+      display: none;
     }
   }
 

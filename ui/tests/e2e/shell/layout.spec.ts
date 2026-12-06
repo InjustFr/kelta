@@ -242,3 +242,48 @@ test.describe('layout', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 });
+
+// The minimum window (#552): every place stays usable, nothing scrolls the shell sideways.
+for (const colorScheme of ['dark', 'light'] as const) {
+  test.describe(`minimum window 640x400, ${colorScheme}`, () => {
+    test.use({ viewport: { width: 640, height: 400 }, colorScheme });
+
+    test('every place fits: no horizontal scroll, status bar and the top bar controls in view', async ({
+      page,
+    }) => {
+      await boot(page);
+      const places: [string, () => Promise<void>][] = [
+        ['work tab', async () => {}],
+        ['queue', () => dispatch(page, 'inbox.open')],
+        ['tickets list', () => dispatch(page, 'tickets.open')],
+        ['tickets board', () => dispatch(page, 'tickets.board')],
+        ['pull requests', () => dispatch(page, 'reviews.open')],
+        ['settings', () => dispatch(page, 'settings.open', { section: 'general' })],
+        [
+          'welcome',
+          () =>
+            page.evaluate(() => {
+              window.__kelta!.stores.layout.open('shop', {
+                content: { kind: 'welcome' },
+                placement: 'new_tab',
+                focus: true,
+                tab_title: null,
+                work_item_id: null,
+              });
+            }),
+        ],
+      ];
+      for (const [name, go] of places) {
+        await go();
+        await page.waitForTimeout(0);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
+        await expect(page.getByTestId('statusbar'), name).toBeInViewport({ ratio: 1 });
+        for (const id of ['context-sidebar', 'context-back', 'context-forward', 'context-search', 'tab-plus'])
+          await expect(page.getByTestId(id), `${name}: ${id}`).toBeInViewport({ ratio: 1 });
+      }
+    });
+  });
+}
