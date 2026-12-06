@@ -558,6 +558,11 @@ pub enum PaneContent {
         #[serde(default)]
         #[ts(optional = nullable)]
         person: Option<String>,
+        /// Step-id signature (`implementing,pr,review,merge,done`) the list narrows to: the sources
+        /// following those steps (#551). `None` = no steps pick; one no source matches is ignored.
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        steps: Option<String>,
     },
     TicketDetail {
         ticket: TicketRef,
@@ -1384,6 +1389,19 @@ mod tests {
             }),
             ..WorkItem::default()
         }
+    }
+
+    #[test]
+    fn a_tickets_pane_saved_without_steps_loads() {
+        let c: PaneContent = serde_json::from_value(
+            serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board"}),
+        )
+        .unwrap();
+        assert!(matches!(c, PaneContent::Tickets { steps: None, group: None, .. }));
+        let c: PaneContent = serde_json::from_value(serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board","group":"step","steps":"a,b"})).unwrap();
+        assert!(
+            matches!(c, PaneContent::Tickets { group: Some(TicketGroupBy::Step), steps: Some(ref s), .. } if s == "a,b")
+        );
     }
 
     #[test]

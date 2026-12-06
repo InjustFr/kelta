@@ -65,7 +65,13 @@ export function askerOf(item: WorkItem): SessionInfo | null {
 }
 
 export function phaseNow(item: WorkItem): Phase {
-  return phaseOf(item, askerOf(item) ?? claudeOf(item), prOf(item), work.git[item.id] ?? null);
+  return phaseOf(
+    item,
+    askerOf(item) ?? claudeOf(item),
+    prOf(item),
+    work.git[item.id] ?? null,
+    settings.value(item.project_id)?.work.solo ?? false,
+  );
 }
 
 /** Title for rows and the palette: the ticket or PR title when a list has it, else the scratch task title or branch. */

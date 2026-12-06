@@ -297,6 +297,7 @@ export const layout: Layout = {
           },
           "sort": "age",
           "source_id": null,
+          "steps": null,
           "view_id": "mine",
           "who": "mine"
         },
@@ -2491,7 +2492,8 @@ export const settingsDefault: Settings = {
     },
     "return_brief_after_mins": 20,
     "review_template": "review",
-    "scratch_branch_template": "wip/{slug}"
+    "scratch_branch_template": "wip/{slug}",
+    "solo": false
   },
   "workflows": [],
   "worktree": {
@@ -3700,6 +3702,7 @@ export const uiEventLayoutChanged: UiEvent = {
             },
             "sort": "age",
             "source_id": null,
+            "steps": null,
             "view_id": "mine",
             "who": "mine"
           },

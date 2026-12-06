@@ -1285,6 +1285,8 @@ pub struct WorkSettings {
     #[ts(as = "Option<Vec<StepDef>>", optional)]
     pub pipeline: Vec<StepDef>,
     pub pr: PrSettings,
+    /// I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.
+    pub solo: bool,
     /// Branch of a scratch work item (New work item, `kelta-ctl start --task`); `{slug}` = slug of
     /// the task's first line.
     pub scratch_branch_template: String,
@@ -1305,6 +1307,7 @@ impl Default for WorkSettings {
             on_merge: OnMerge::default(),
             pipeline: Vec::new(),
             pr: PrSettings::default(),
+            solo: false,
             scratch_branch_template: "wip/{slug}".into(),
             return_brief_after_mins: 20,
         }
@@ -2320,6 +2323,13 @@ mod tests {
         assert_eq!(BlockedMarker::default_for(TrackerKind::GithubIssues), BlockedMarker::Status);
         assert!(!BlockedMarker::Relation.writable(TrackerKind::Linear));
         assert!(!BlockedMarker::Label("x".into()).writable(TrackerKind::Redmine));
+    }
+
+    #[test]
+    fn work_solo_defaults_off_and_parses() {
+        assert!(!WorkSettings::default().solo);
+        let s: Settings = toml::from_str("[work]\nsolo = true\n").unwrap();
+        assert!(s.work.solo);
     }
 
     #[test]

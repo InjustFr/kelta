@@ -55,6 +55,8 @@ const AT: Partial<Record<PhaseId, number>> = {
   updated: REVIEW,
   reviewed: REVIEW,
   approved: MERGE,
+  ready_to_merge: MERGE,
+  checks_running: PR,
   conflicts: MERGE,
   merged: MERGE,
   closed: MERGE,

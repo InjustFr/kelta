@@ -174,6 +174,7 @@ async fn a_tickets_pane_narrowed_to_a_source_polls_only_that_source() {
         group: None,
         sort: None,
         person: None,
+        steps: None,
     };
     show_global(&h.core, Some(pane(None)));
     settle().await;

@@ -514,4 +514,60 @@ describe('Steps editor (#464)', () => {
       comment: null,
     });
   });
+
+  describe('default steps (#551)', () => {
+    const lastWork = () =>
+      mock.calls.filter(
+        (c) => c.cmd === 'settings_set' && (c.args as { path: string }).path === 'work.pipeline',
+      );
+    const lastDefault = () => (lastWork().at(-1)?.args as { value: StepDef[] }).value;
+
+    it('shows the built-in steps read only; Customize writes them to work.pipeline, edits and removals follow', async () => {
+      render(PipelineSteps, {});
+      await waitFor(() => expect(steps()).toHaveLength(5));
+      expect(screen.getByTestId('default-steps')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Add step' })).toBeNull();
+      await fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
+      await waitFor(() =>
+        expect(lastDefault().map((d) => d.id)).toEqual(['implementing', 'pr', 'review', 'merge', 'done']),
+      );
+      expect((mock.calls.find((c) => c.cmd === 'settings_set')!.args as { layer: string }).layer).toBe(
+        'global',
+      );
+
+      const label = screen.getByLabelText('Label of step 1');
+      await fireEvent.input(label, { target: { value: 'Build' } });
+      await fireEvent.change(label);
+      await waitFor(() => expect(lastDefault()[0]!.label).toBe('Build'));
+
+      for (let i = 0; i < 5; i++)
+        await fireEvent.click(screen.getByRole('button', { name: 'Remove step 1' }));
+      await waitFor(() => expect(lastDefault()).toEqual([]));
+    });
+
+    it('a source with its own steps can drop them for the default steps, after a confirmation', async () => {
+      render(PipelineSteps, { sourceId: 'shop' });
+      await fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+      await waitFor(() => expect(shop()?.tracker.pipeline).toHaveLength(5));
+      const writes = () => mock.calls.filter((c) => c.cmd === 'settings_set').length;
+      await fireEvent.click(await screen.findByRole('button', { name: 'Use default steps' }));
+      await waitFor(() => expect(confirms.current?.body).toMatch(/^Drop the 5 steps of /));
+      const before = writes();
+      confirms.answer(null);
+      await tick();
+      expect(writes()).toBe(before);
+      await fireEvent.click(screen.getByRole('button', { name: 'Use default steps' }));
+      await waitFor(() => expect(confirms.current).not.toBeNull());
+      confirms.answer('use');
+      await waitFor(() => expect(shop()?.tracker.pipeline).toEqual([]));
+    });
+
+    it('a source on the default steps links to the Default steps card and focuses it', async () => {
+      render(Sources, { layer: 'global', projectId: null, repoId: null });
+      await waitFor(() => expect(screen.getAllByTestId('source-card')).toHaveLength(4));
+      const shopCard = within(document.querySelector<HTMLElement>('[data-source-card="shop"]')!);
+      await fireEvent.click(shopCard.getByRole('button', { name: 'Edit default steps' }));
+      expect(document.activeElement).toBe(screen.getByTestId('default-steps'));
+    });
+  });
 });

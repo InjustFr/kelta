@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrLink, Sprint, StatusCategory, Ticket, TicketItem, WorkItem } from '$lib/gen';
+import type { PrLink, Source, Sprint, StatusCategory, StepDef, Ticket, TicketItem, WorkItem } from '$lib/gen';
 import * as samples from '$lib/gen/fixtures';
 
 import {
@@ -9,7 +9,12 @@ import {
   flowOrder,
   GROUP_BYS,
   groupTickets,
+  flowLabel,
+  NOT_STARTED,
+  OTHER,
   sortTickets,
+  stepFlows,
+  stepPlace,
   toStartOf,
   type FlowSignals,
 } from './group';
@@ -334,5 +339,72 @@ describe('flowOrder', () => {
         (x) => x.name,
       ),
     ).toEqual(['To Do', 'Review', 'Done']);
+  });
+});
+
+describe('steps (#551)', () => {
+  const step = (id: string, label = id, transition_to: StepDef['transition_to'] = null): StepDef => ({
+    id,
+    label,
+    enter: [],
+    transition_to,
+    comment: null,
+  });
+  const source = (id: string, pipeline: StepDef[]): Source =>
+    ({
+      id,
+      label: id,
+      tracker: { pipeline, status_map: { start: null, review: null, done: null } },
+    }) as Source;
+  const work = samples.settingsDefault.work;
+  const build = [step('build', 'Build'), step('ship', 'Ship')];
+
+  it('sources with the same step ids form one set, even with other transitions; another order is another set', () => {
+    const flows = stepFlows(
+      [
+        source('a', build),
+        source('b', [step('build', 'Build', { name: 'Doing' }), step('ship')]),
+        source('c', [...build].reverse()),
+      ],
+      work,
+    );
+    expect(flows.map((f) => [f.sig, f.sources.map((s) => s.id)])).toEqual([
+      ['build,ship', ['a', 'b']],
+      ['ship,build', ['c']],
+    ]);
+    expect(flowLabel(flows[0]!)).toBe('Build → Ship');
+  });
+
+  it('sources with no steps of their own share the default steps', () => {
+    const flows = stepFlows([source('a', []), source('b', [])], work);
+    expect(flows).toHaveLength(1);
+    expect(flows[0]!.sig).toBe('implementing,pr,review,merge,done');
+  });
+
+  it('places a ticket on its stored step, Other, the last step when done, else Not started', () => {
+    expect(stepPlace('ship', 'todo', build)).toBe('ship');
+    expect(stepPlace('gone', 'todo', build)).toBe(OTHER);
+    expect(stepPlace(null, 'done', build)).toBe('ship');
+    expect(stepPlace(null, 'in_progress', build)).toBe(NOT_STARTED);
+  });
+
+  it('groups Not started, the steps in order, then Other; the last step is collapsed like Done', () => {
+    const items = [
+      item('A', ['x', 'todo']),
+      item('B', ['x', 'todo']),
+      item('C', ['x', 'todo']),
+      item('D', ['x', 'todo']),
+    ];
+    const at: Record<string, string> = { A: 'ship', B: NOT_STARTED, C: 'gone', D: 'build' };
+    const place = (i: TicketItem) => stepPlace(at[i.ticket.ref.key]!, 'todo', build);
+    // B is "stored" as Not started: a null stored step.
+    const placed = (i: TicketItem) => (i.ticket.ref.key === 'B' ? NOT_STARTED : place(i));
+    const groups = groupTickets(items, 'step', [], undefined, [], undefined, build, placed);
+    expect(groups.map((g) => [g.id, g.label, g.category, g.items.map((i) => i.ticket.ref.key)])).toEqual([
+      [NOT_STARTED, 'Not started', null, ['B']],
+      ['build', 'Build', null, ['D']],
+      ['ship', 'Ship', 'done', ['A']],
+      [OTHER, 'Other', null, ['C']],
+    ]);
   });
 });

@@ -276,6 +276,8 @@ describe('work menu: what can run now, then Not available now (#405, #439)', () 
     unpushed: [pr, 'done', 'ship', '⏎ | v V b g P F | t N e E | r | f o M d / R'],
     ready: [{}, 'done', 'ship', '⏎ | v V b g P F | t N e E | r / R'],
     approved: [pr, 'done', 'open_pr', '⏎ | v V b g P F | t N e E | p r | f M d / R'],
+    ready_to_merge: [pr, 'done', 'merge', '⏎ | v V b g P F | t N e E | p r | f o d / R'],
+    checks_running: [pr, 'done', 'open_pr', '⏎ | v V b g P F | t N e E | p r | f M d / R'],
     draft: [pr, 'done', 'set_draft', '⏎ | v V b g P F | t N e E | p r | f o M / R'],
     in_review: [pr, 'done', 'open_pr', '⏎ | v V b g P F | t N e E | p r | f M d / R'],
     no_changes: [{}, 'done', 'go_claude', '⏎ | v V b P F | t N e E | p r / R'],
