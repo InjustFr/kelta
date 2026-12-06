@@ -120,7 +120,7 @@
 <svelte:window onpointerdowncapture={onOutside} />
 
 <!-- Stays mounted while closed: leaving the tab still stamps when you left (the return brief). -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <aside
   class="story"
   class:docked
