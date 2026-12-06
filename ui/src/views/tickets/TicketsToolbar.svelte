@@ -29,8 +29,10 @@
     sourceBtn?: HTMLElement;
     sourceOpen: boolean;
     onsource: () => void;
-    /** Group and sort apply to the list only. */
+    /** Sort applies to the list only. */
     list: boolean;
+    /** Group by Step applies: one set of steps in the list (#551). */
+    stepOk: boolean;
     groupBy: GroupBy;
     ongroup: (g: GroupBy) => void;
     sort: TicketSort;
@@ -38,7 +40,7 @@
     /** The detail column beside the list (Space); `null` when the pane has no room for it. */
     split: boolean | null;
     onsplit: () => void;
-    /** List/board toggle: one source in effect. */
+    /** List/board toggle: one source, or Group by Step on one set of steps. */
     canBoard: boolean;
     mode: TicketsMode;
     onmode: (m: TicketsMode) => void;
@@ -67,6 +69,7 @@
     sourceOpen,
     onsource,
     list,
+    stepOk,
     groupBy,
     ongroup,
     sort,
@@ -86,6 +89,7 @@
   const GROUP_LABELS: Record<GroupBy, string> = $derived({
     to_start: t('To start'),
     flow: t('By flow'),
+    step: t('Step'),
     status: t('By status'),
     priority: t('By priority'),
     sprint: t('By sprint'),
@@ -102,7 +106,6 @@
   });
 
   const hasPeople = $derived(people.length > 1);
-  const hasView = $derived(hasSource && (hasPeople || showSprint || list));
   /** What narrows the list from inside the menu: the button says so while the menu is closed. */
   const narrowed = $derived(
     [
@@ -138,7 +141,7 @@
       title={t('Source (f then v)')}
       onclick={onsource}
     >
-      {sourceText}
+      <span class="text">{sourceText}</span>
       <Icon name="chevron-down" size={12} />
     </button>
   {/if}
@@ -147,7 +150,7 @@
   {/if}
   <TagFilter kind="tickets" keys={tagKeys} value={tag} onchange={ontag} />
   <span class="spacer"></span>
-  {#if hasView}
+  {#if hasSource}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="view"
@@ -187,13 +190,29 @@
               onchange={(id) => onperson(id === '' ? null : id)}
             />
           {/if}
+          <Select
+            label={t('Group (Shift+G)')}
+            value={groupBy}
+            options={GROUP_BYS.map((g) => ({
+              value: g,
+              label: GROUP_LABELS[g],
+              ...(g === 'step' && !stepOk
+                ? {
+                    dim: true,
+                    title: t(
+                      'Your sources follow different steps. Pick one set of steps in the source menu (v).',
+                    ),
+                  }
+                : {}),
+            }))}
+            onchange={(g) => {
+              if (g === 'step' && !stepOk) {
+                closeView(false);
+                onsource();
+              } else ongroup(g);
+            }}
+          />
           {#if list}
-            <Select
-              label={t('Group (Shift+G)')}
-              value={groupBy}
-              options={GROUP_BYS.map((g) => ({ value: g, label: GROUP_LABELS[g] }))}
-              onchange={ongroup}
-            />
             <Select
               label={t('Sort')}
               value={sort}
@@ -273,6 +292,12 @@
     background: transparent;
     color: var(--k-fg-chrome);
     cursor: pointer;
+  }
+
+  .source .text {
+    max-width: 28ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .source:hover,

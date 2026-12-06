@@ -11,6 +11,7 @@ import { settings, ui } from '$lib/stores';
 
 import schemaJson from '../../../../schema/settings.schema.json';
 import { COPY, COPY_DONE, SECTION_COPY } from './copy';
+import { SettingsEditor } from './lib/editor.svelte';
 import { joinPath, splitPath } from './lib/paths';
 import { enumOptions, fieldKind, leafFields, nodeAt, type SchemaNode } from './lib/schema';
 import { SECTION_ROOTS, SECTION_ROWS } from './lib/sections';
@@ -258,6 +259,7 @@ describe('Settings → Work items', () => {
       'work.pr.body_template',
       'work.pr.draft',
       'work.pr.merge_method',
+      'work.solo',
       'work.on_merge.offer_cleanup',
       'tickets.wip_limit',
       'work.return_brief_after_mins',
@@ -416,5 +418,23 @@ describe('Settings → Claude', () => {
     for (const id of ['claude-mcp', 'claude-hooks', 'claude-permission-mode'])
       expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     unmount();
+  });
+});
+
+describe('I work alone (#551)', () => {
+  it('shows in Work items, and turning it on for one project writes work.solo to that project only', async () => {
+    const created = createMockTransport();
+    setTransport(created.transport);
+    await settings.load();
+    const { unmount } = render(Worktree, { layer: 'global', projectId: null, repoId: null });
+    expect(await screen.findByRole('switch', { name: 'I work alone' })).toBeTruthy();
+    unmount();
+    const ed = new SettingsEditor({ layer: 'project', projectId: 'shop' });
+    await ed.load();
+    expect(ed.globalOnly('work.solo')).toBe(false);
+    await ed.set('work.solo', true);
+    expect(created.controls.calls.filter((c) => c.cmd === 'settings_set').map((c) => c.args)).toEqual([
+      expect.objectContaining({ layer: 'project', project_id: 'shop', path: 'work.solo', value: true }),
+    ]);
   });
 });

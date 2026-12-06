@@ -471,3 +471,48 @@ describe('phaseWord (#373)', () => {
     expect(phaseWord(outsidePhase({ status: 'working', preview: null }))).toBe('Working');
   });
 });
+
+describe('solo (#551)', () => {
+  const solo = (patch: Partial<PhasePr>, g: PhaseGit = git(), it_: PhaseItem = item(withPr)) =>
+    phaseOf(it_, null, pr(patch), g, true);
+  const brief = (ph: ReturnType<typeof phaseOf>) => [ph.id, ph.section, ph.primary];
+
+  it('an open, pushed PR with passing checks is ready to merge, whatever the decision but required or changes', () => {
+    expect(brief(solo({ decision: null, ci: 'success' }))).toEqual(['ready_to_merge', 'ship', 'merge']);
+    expect(solo({ decision: null, ci: 'success' }).primaryLabel).toBe('Merge when ready…');
+    expect(solo({ decision: null, ci: 'none' }).id).toBe('ready_to_merge');
+    expect(solo({ decision: 'approved', ci: 'success' }).id).toBe('ready_to_merge');
+  });
+
+  it('pending checks wait on CI, not a person', () => {
+    expect(brief(solo({ decision: null, ci: 'pending' }))).toEqual([
+      'checks_running',
+      'in_flight',
+      'open_pr',
+    ]);
+  });
+
+  it('a review the host requires still waits; rows 11, 13 and 14 still come first', () => {
+    expect(solo({ decision: 'review_required', ci: 'success' }).id).toBe('in_review');
+    const head = 'abc';
+    expect(
+      solo({ decision: 'changes_requested', decision_head: head, head_sha: head, ci: 'success' }).id,
+    ).toBe('changes_requested');
+    expect(solo({ ci: 'success' }, git({ unpushed: true })).id).toBe('unpushed');
+    expect(solo({ draft: true, ci: 'success' }).id).toBe('draft');
+  });
+
+  it('with merge when ready armed the primary is Disarm', () => {
+    const armed = item({ ...withPr, auto_finish: true });
+    const ph = solo({ ci: 'success' }, git(), armed);
+    expect([ph.primary, ph.primaryLabel]).toEqual(['merge', 'Disarm merge when ready']);
+  });
+
+  it('a team project keeps Approved and In review', () => {
+    expect(phaseOf(item(withPr), null, pr({ decision: 'approved', ci: 'success' }), git()).id).toBe(
+      'approved',
+    );
+    expect(phaseOf(item(withPr), null, pr({ decision: null, ci: 'success' }), git()).id).toBe('in_review');
+    expect(phaseOf(item(withPr), null, pr({ decision: null, ci: 'pending' }), git()).id).toBe('in_review');
+  });
+});

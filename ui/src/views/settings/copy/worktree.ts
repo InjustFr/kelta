@@ -122,6 +122,15 @@ export default {
     help: msg('What Merge when ready uses unless you pick another.'),
     options: { merge: { label: msg('Merge commit') } },
   },
+  'work.solo': {
+    keywords: [msg('pr'), msg('team'), msg('review')],
+    group: PR,
+    order: 24,
+    label: msg('I work alone'),
+    help: msg(
+      'Your open pull requests with passing checks are yours to merge, not waiting on a reviewer. Set it per project with Applies to.',
+    ),
+  },
 
   'work.on_merge.offer_cleanup': {
     group: MERGE,

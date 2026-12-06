@@ -4,20 +4,25 @@
 import { msg, t } from '$lib/i18n/index.svelte';
 import type {
   Column,
+  Source,
   Status,
+  StepDef,
   StatusCategory,
   Ticket,
   TicketGroupBy,
   TicketItem,
   TicketSort,
   WorkItem,
+  WorkSettings,
 } from '$lib/gen';
 
+import { effectivePipeline } from '../settings/lib/pipeline';
 import { mainPr } from './prs';
 
 export type GroupBy = TicketGroupBy;
 export const GROUP_BYS: readonly GroupBy[] = [
   'flow',
+  'step',
   'to_start',
   'status',
   'priority',
@@ -190,6 +195,43 @@ export function sortTickets(items: readonly TicketItem[], sort: TicketSort): Tic
   return [...items].sort((a, b) => Number(a.ticket.blocked) - Number(b.ticket.blocked) || cmp(a, b));
 }
 
+// ---- steps (#551) ----------------------------------------------------------------------------
+
+export const NOT_STARTED = '__not_started';
+export const OTHER = '__other';
+
+/** A set of steps and the sources following it: same step ids in the same order = one set. */
+export interface StepFlow {
+  sig: string;
+  steps: StepDef[];
+  sources: Source[];
+}
+
+/** The sets of steps of `sources`, in config order (labels from the first source). */
+export function stepFlows(sources: readonly Source[], work: WorkSettings): StepFlow[] {
+  const out = new Map<string, StepFlow>();
+  for (const s of sources) {
+    const steps = effectivePipeline(s.tracker, work);
+    const sig = steps.map((d) => d.id).join(',');
+    const f = out.get(sig);
+    if (f) f.sources.push(s);
+    else out.set(sig, { sig, steps, sources: [s] });
+  }
+  return [...out.values()];
+}
+
+export const flowLabel = (f: StepFlow): string => f.steps.map((d) => t(d.label)).join(' → ');
+
+/** Where a ticket sits on `steps`: its stored step, Other for an id the steps lack, the last step when done, else Not started. */
+export function stepPlace(
+  stored: string | null,
+  category: StatusCategory,
+  steps: readonly StepDef[],
+): string {
+  if (stored) return steps.some((d) => d.id === stored) ? stored : OTHER;
+  return category === 'done' ? (steps.at(-1)?.id ?? NOT_STARTED) : NOT_STARTED;
+}
+
 // ---- grouping --------------------------------------------------------------------------------
 
 /**
@@ -197,6 +239,7 @@ export function sortTickets(items: readonly TicketItem[], sort: TicketSort): Tic
  * the source order (a ticket sits under its first source); `flow` classifies for the Flow grouping,
  * `toStart` gives To start each ticket's work and Next up rank.
  * `columns` (in board order) order the Status groups; statuses matching no column by name follow them.
+ * `steps` and `place` (`stepPlace`) give the Step groups: Not started, each step, Other.
  */
 export function groupTickets(
   items: readonly TicketItem[],
@@ -205,6 +248,8 @@ export function groupTickets(
   flow: (item: TicketItem) => Flow | null = (i) => flowOf(i, { work: null, needsYou: false }, Date.now()),
   columns: readonly Column[] = [],
   toStart: (item: TicketItem) => ToStartSignals = () => ({ work: null, rank: null }),
+  steps: readonly StepDef[] = [],
+  place: (item: TicketItem) => string = () => NOT_STARTED,
 ): TicketGroup[] {
   if (by === 'none') return [{ id: 'all', label: t('All'), category: null, items: [...items] }];
   const groups = new Map<string, TicketGroup & { order: number }>();
@@ -223,6 +268,15 @@ export function groupTickets(
       const f = flow(item);
       if (!f) continue;
       g = [f, t(FLOW_LABELS[f]), f === 'done' ? 'done' : null, FLOWS.indexOf(f)];
+    } else if (by === 'step') {
+      const at = place(item);
+      const i = steps.findIndex((d) => d.id === at);
+      g =
+        at === NOT_STARTED
+          ? [at, t('Not started'), null, -1]
+          : i < 0
+            ? [OTHER, t('Other'), null, steps.length]
+            : [at, t(steps[i]!.label), i === steps.length - 1 ? 'done' : null, i];
     } else if (by === 'status') {
       // By name only: a category match would slot "Open" into the board's Todo column.
       const lower = tk.status.name.toLowerCase();

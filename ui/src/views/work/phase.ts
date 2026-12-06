@@ -89,6 +89,8 @@ export type PhaseId =
   | 'unpushed'
   | 'ready'
   | 'approved'
+  | 'ready_to_merge'
+  | 'checks_running'
   | 'draft'
   | 'in_review'
   | 'no_changes'
@@ -177,8 +179,9 @@ export function phaseOf(
   claude: SessionInfo | null,
   pr: PhasePr | null,
   git: PhaseGit | null,
+  solo = false,
 ): Phase {
-  const ph = phaseRow(item, claude, pr, git);
+  const ph = phaseRow(item, claude, pr, git, solo);
   const parked = item.parked_at && claude?.lifecycle !== 'live' && LAMP_RANK[ph.lamp] <= LAMP_RANK.done;
   return parked ? { ...ph, lamp: 'parked' } : ph;
 }
@@ -188,6 +191,7 @@ function phaseRow(
   claude: SessionInfo | null,
   pr: PhasePr | null,
   git: PhaseGit | null,
+  solo: boolean,
 ): Phase {
   // `claude` is the asking session when one asks (`phaseNow`): its question beats the run's phase.
   const q = questionOf(claude);
@@ -422,6 +426,23 @@ function phaseRow(
           'in_flight',
         )
       : p('draft', t('Draft'), prLabel, 'none', 'set_draft', t('Mark ready…'), 'ship');
+  }
+  // Solo (#551): my open PR waits on nobody once CI passes; a review the host requires still waits.
+  const headChanges =
+    pr?.decision === 'changes_requested' && (!pr.decision_head || pr.decision_head === pr.head_sha);
+  if (solo && pr && pr.decision !== 'review_required' && !headChanges) {
+    if (pr.ci === 'pending')
+      return p('checks_running', t('Checks running'), prLabel, 'none', 'open_pr', t('Open PR'), 'in_flight');
+    if (pr.ci === 'success' || pr.ci === 'none')
+      return p(
+        'ready_to_merge',
+        t('Ready to merge'),
+        prLabel,
+        'none',
+        'merge',
+        item.auto_finish ? t('Disarm merge when ready') : t('Merge when ready…'),
+        'ship',
+      );
   }
   if (pr?.decision === 'approved' && pr.ci === 'success')
     return p('approved', t('Approved'), prLabel, 'none', 'open_pr', t('Open PR'), 'ship');

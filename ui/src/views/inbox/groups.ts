@@ -96,6 +96,8 @@ const PHASE_ORDER: Partial<Record<PhaseId, number>> = {
   conflicts: 3,
   failed: 4,
   approved: 0,
+  ready_to_merge: 0,
+  checks_running: 1,
   unpushed: 1,
   rebased: 1,
   ready: 2,

@@ -76,6 +76,8 @@ pub enum TicketGroupBy {
     ToStart,
     /// Doing / Waiting / Ready / Backlog / Done.
     Flow,
+    /// Pipeline step (#551): Not started, the steps in order, Other.
+    Step,
     Status,
     Priority,
     Sprint,

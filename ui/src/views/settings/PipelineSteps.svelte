@@ -1,12 +1,23 @@
 <script lang="ts">
   // Settings → Sources → tracker: the ordered steps of a source's tickets (`[sources.tracker] pipeline`, #464).
   // A source without steps shows the effective default read only; Customize writes it to the source.
-  import { msg, t } from '$lib/i18n/index.svelte';
+  // Without a `sourceId` it edits the default steps, `[work] pipeline` in the global file (#551).
+  import { msg, t, tn } from '$lib/i18n/index.svelte';
 
-  import type { Column, PipelineEvent, StatusCategory, StepDef, TransitionTarget, Trigger } from '$lib/gen';
+  import type {
+    Column,
+    JsonValue,
+    PipelineEvent,
+    StatusCategory,
+    StepDef,
+    TransitionTarget,
+    Trigger,
+  } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
-  import { settings } from '$lib/stores';
+  import { settings, toasts } from '$lib/stores';
   import { Button, IconButton, Select, TextInput, Toggle } from '$lib/ui';
+
+  import { confirms } from '../../shell/confirm.svelte';
 
   import TemplateTools from './fields/TemplateTools.svelte';
   import SettingsGroup from './layout/SettingsGroup.svelte';
@@ -14,12 +25,24 @@
   import { effectivePipeline } from './lib/pipeline';
   import { editSource } from './lib/sources.svelte';
 
-  let { sourceId }: { sourceId: string } = $props();
+  let { sourceId = null }: { sourceId?: string | null } = $props();
 
-  const source = $derived(settings.value()?.sources.find((s) => s.id === sourceId) ?? null);
-  const custom = $derived(!!source?.tracker.pipeline?.length);
+  const NO_BINDING = { status_map: { start: null, review: null, done: null } };
   const work = () => settings.value()!.work;
-  const steps = $derived(source ? effectivePipeline(source.tracker, work()) : []);
+  const source = $derived(
+    sourceId ? (settings.value()?.sources.find((s) => s.id === sourceId) ?? null) : null,
+  );
+  const own = $derived(sourceId ? (source?.tracker.pipeline ?? []) : (settings.value()?.work.pipeline ?? []));
+  const custom = $derived(own.length > 0);
+  const steps = $derived(
+    !settings.value()
+      ? []
+      : sourceId
+        ? source
+          ? effectivePipeline(source.tracker, work())
+          : []
+        : effectivePipeline(NO_BINDING, work()),
+  );
 
   const EVENTS: [PipelineEvent, string][] = [
     ['work_started', msg('Work started')],
@@ -37,13 +60,19 @@
     ['done', msg('Done')],
   ];
 
-  // The tracker's statuses; a failed load leaves only the categories.
+  // The tracker's statuses (of every source on the default steps, for those); a failed load leaves only the categories.
   let columns = $state<Column[]>([]);
+  const columnIds = $derived(
+    (sourceId
+      ? [sourceId]
+      : (settings.value()?.sources ?? []).filter((s) => !s.tracker.pipeline?.length).map((s) => s.id)
+    ).join('\n'),
+  );
   $effect(() => {
-    ipc
-      .trackerColumns({ source_id: sourceId })
-      .then((c) => (columns = c))
-      .catch(() => (columns = []));
+    const ids = columnIds ? columnIds.split('\n') : [];
+    void Promise.all(ids.map((id) => ipc.trackerColumns({ source_id: id }).catch(() => [] as Column[]))).then(
+      (cs) => (columns = cs.flat()),
+    );
   });
 
   const statusOf = (d: StepDef) =>
@@ -73,15 +102,49 @@
     ...names.map((n) => ({ value: `name:${n}`, label: n })),
   ]);
 
+  async function saveDefault(next: StepDef[]): Promise<void> {
+    try {
+      settings.accept(
+        null,
+        await ipc.settingsSet({
+          layer: 'global',
+          path: 'work.pipeline',
+          value: $state.snapshot(next) as unknown as JsonValue,
+        }),
+      );
+    } catch (err) {
+      toasts.error(err, t('Could not save the default steps'));
+    }
+  }
   const save = (f: (st: StepDef[]) => StepDef[]) =>
-    editSource(sourceId, (s) => ({ ...s, tracker: { ...s.tracker, pipeline: f(s.tracker.pipeline ?? []) } }));
+    sourceId
+      ? editSource(sourceId, (s) => ({
+          ...s,
+          tracker: { ...s.tracker, pipeline: f(s.tracker.pipeline ?? []) },
+        }))
+      : saveDefault(f(work().pipeline ?? []));
   const edit = (i: number, f: (d: StepDef) => StepDef) =>
     save((st) => st.map((d, j) => (j === i ? f(d) : d)));
-  const customize = () =>
-    editSource(sourceId, (s) => ({
-      ...s,
-      tracker: { ...s.tracker, pipeline: effectivePipeline(s.tracker, work()) },
-    }));
+  // `steps` is the effective list either way.
+  const customize = () => save(() => steps);
+  async function useDefault(): Promise<void> {
+    const answer = await confirms.ask({
+      title: t('Use default steps'),
+      body: tn(
+        'Drop the {n} step of {source} and use the default steps?',
+        'Drop the {n} steps of {source} and use the default steps?',
+        own.length,
+        { source: source?.label ?? '' },
+      ),
+      actions: [{ id: 'use', label: t('Use default steps') }],
+    });
+    if (answer === 'use') void save(() => []);
+  }
+  function editDefault(): void {
+    const el = document.querySelector<HTMLElement>('[data-testid="default-steps"]');
+    el?.scrollIntoView?.({ block: 'start' });
+    el?.focus();
+  }
   const add = () =>
     save((st) => [
       ...st,
@@ -120,25 +183,30 @@
     });
 </script>
 
-{#if source}
+{#if source || (!sourceId && settings.value())}
   <SettingsGroup
-    data-testid="pipeline-steps"
-    heading={t('Steps')}
-    description={t(
+    data-testid={sourceId ? 'pipeline-steps' : 'default-steps'}
+    tabindex={sourceId ? undefined : -1}
+    heading={sourceId ? t('Steps') : t('Default steps')}
+    description={`${t(
       'A step is entered on its events or when the ticket reaches its status, then can move the ticket and post a comment. A step with neither is entered by hand.',
-    )}
+    )} ${t('Sources with the same steps share one step board in Tickets.')}`}
   >
     {#snippet actions()}
       {#if custom}
+        {#if sourceId}
+          <Button size="sm" onclick={() => void useDefault()}>{t('Use default steps')}</Button>
+        {/if}
         <Button size="sm" icon="plus" onclick={() => void add()}>{t('Add step')}</Button>
       {:else}
         <Button size="sm" onclick={() => void customize()}>{t('Customize')}</Button>
       {/if}
     {/snippet}
-    {#if !custom}
+    {#if !custom && sourceId}
       <p class="muted">
         {t('These are the default steps. Customize copies them to this source to edit them.')}
       </p>
+      <Button variant="ghost" size="sm" onclick={editDefault}>{t('Edit default steps')}</Button>
     {/if}
     <fieldset class="steps" disabled={!custom}>
       <legend class="k-visually-hidden">{t('Steps')}</legend>
@@ -202,13 +270,13 @@
               onchange={(v) => void edit(i, (x) => ({ ...x, transition_to: dec(v) }))}
             />
             <TemplateTools
-              id="step-comment-{sourceId}-{i}"
+              id="step-comment-{sourceId ?? 'default'}-{i}"
               path="sources.tracker.pipeline.comment"
               value={d.comment ?? ''}
               readonly={!custom}
             >
               <TextInput
-                id="step-comment-{sourceId}-{i}"
+                id="step-comment-{sourceId ?? 'default'}-{i}"
                 label={t('Comment of step {n}', { n })}
                 value={d.comment ?? ''}
                 onchange={(e) => {
