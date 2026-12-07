@@ -103,6 +103,25 @@ test.describe('pane drag and drop', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
+  test('dropping in the gap above a group opens a new tab in that group (#630)', async ({ page }) => {
+    await boot(page);
+    await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
+    const billing = page.locator('[data-testid="sidebar-group"][data-project-id="billing"]');
+    const billingRows = billing.getByTestId('sidebar-tab');
+    const before = await billingRows.count();
+    // The middle of the 12px strip between the two groups.
+    const above = (await page
+      .locator('[data-testid="sidebar-group"][data-project-id="shop"]')
+      .boundingBox())!;
+    const from = (await header(page, 0).boundingBox())!;
+    await page.mouse.move(from.x + 40, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(above.x + 60, above.y + above.height + 6, { steps: 8 });
+    await page.mouse.up();
+    await expect(billingRows).toHaveCount(before + 1);
+    await expect(billingRows.last()).toHaveAttribute('aria-current', 'page');
+  });
+
   test('the drop indicator shows the side; Escape cancels the drag', async ({ page }) => {
     await boot(page);
     const before = await paneIds(page);
