@@ -18,12 +18,14 @@
     title,
     runState = null,
     meta,
+    description,
     children,
   }: {
     icon: string;
     title: string;
     runState?: RunState | null;
     meta?: Snippet;
+    description?: string;
     children?: Snippet;
   } = $props();
 
@@ -84,6 +86,9 @@
     ></span
   >
   {@render meta?.()}
+  {#if description}<span class="description" data-tauri-drag-region data-testid="view-header-description"
+      >{description}</span
+    >{/if}
   <span class="spacer" data-tauri-drag-region></span>
   {@render children?.()}
   {#if custom && !mac}
@@ -134,6 +139,15 @@
   .text {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .description {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 400;
+    color: var(--k-fg-muted);
   }
 
   .spacer {
