@@ -295,6 +295,36 @@ test('detail icons: question, tasks, branch and a Send button with an accessible
   await expect(page.getByTestId('overview-tail')).toContainText('claude line 1');
 });
 
+// Claude's own permission prompt (needs_input, no MCP question): a digit goes raw, and only when the tail shows it.
+for (const [name, tail, sent] of [
+  ['a menu option in the tail', 'Do you want to proceed?\n❯ 1. Yes\n  2. No', ['2']],
+  ['no menu in the tail', 'Reading the invoice code\nStill working', []],
+] as const) {
+  test(`\`2\` behind Claude's own prompt: ${name} writes ${JSON.stringify(sent)}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate(
+      ([id, tail]) => {
+        const mock = window.__keltaMock!;
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        s.status = 'needs_input';
+        s.claude!.question = null;
+        mock.state.tails[id!] = tail!;
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      },
+      [NEEDS, tail],
+    );
+    await expect(row(page, NEEDS)).toHaveAttribute('data-state', 'needs');
+    await expect(detail(page)).toHaveAttribute('data-id', NEEDS);
+    await page.keyboard.press('2');
+    if (sent.length) await expect.poll(() => writes(page)).toEqual(sent);
+    else {
+      // The tail is read before any write: wait for that call, then assert nothing was sent.
+      await expect.poll(async () => (await callsOf(page, 'session_text_tail')).length).toBeGreaterThan(0);
+      expect(await writes(page)).toEqual([]);
+    }
+  });
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} detail`, () => {
     test.use({ colorScheme });
