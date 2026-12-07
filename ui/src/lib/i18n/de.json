@@ -3058,5 +3058,6 @@
   "Claude session": "Claude-Sitzung",
   "Where": "Wo",
   "New worktree": "Neuer Worktree",
-  "Started Claude in {project}": "Claude in {project} gestartet"
+  "Started Claude in {project}": "Claude in {project} gestartet",
+  "Starting…": "Wird gestartet…"
 }

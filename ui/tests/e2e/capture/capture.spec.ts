@@ -114,6 +114,34 @@ test.describe('quick capture', () => {
     await expect(dialog(page)).toBeHidden();
   });
 
+  test('New worktree in the project on screen keeps the active tab and the field focused', async ({
+    page,
+  }) => {
+    const tab = () => page.evaluate(() => window.__kelta!.stores.layout.get('shop')?.active_tab);
+    const tabBefore = await tab();
+    await page.keyboard.press('Meta+N');
+    await submitTask(page, 'shop', 'worktree', 'Refactor the tax module');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    expect(await callsOf(page, 'work_start')).toHaveLength(1);
+    expect(await tab()).toBe(tabBefore);
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.type('next');
+    await expect(text(page)).toHaveValue('next');
+  });
+
+  test('a task typed while the first one starts is queued, not lost', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-where').selectOption('worktree');
+    await text(page).focus();
+    await page.keyboard.type('first');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('second');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(2);
+    await expect(text(page)).toHaveValue('');
+    expect(await callsOf(page, 'work_start')).toHaveLength(2);
+  });
+
   test('keyboard only: mode, project, where, text; @ jumps to the project; Shift+Enter adds a line', async ({
     page,
   }) => {

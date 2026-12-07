@@ -4,10 +4,10 @@
   import type { ProjectId, SessionId } from '$lib/gen';
   import { sessionSpawnTemplate, workPlan, workStart } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { projects, sessions, toasts, work } from '$lib/stores';
-  import { Icon, ICON_FOR, Select, Sheet, Tabs, TextInput } from '$lib/ui';
+  import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
+  import { Icon, ICON_FOR, Select, Sheet, Spinner, Tabs, TextInput } from '$lib/ui';
 
-  import { railProjects, revealSession } from '../../shell/nav';
+  import { currentTab, focusedPane, focusPaneById, railProjects, revealSession } from '../../shell/nav';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -18,7 +18,7 @@
   // shortcut: no per-project worktree setting exists yet, so Project folder is the default; read it here once Settings › Projects has one.
   let where = $state<'folder' | 'worktree'>('folder');
   let text = $state('');
-  let busy = $state(false);
+  let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ text: string; sessionId: SessionId | null }[]>([]);
 
@@ -27,26 +27,41 @@
     if (repos.length === 0) where = 'folder';
   });
 
-  async function submit(): Promise<void> {
+  // Submits run one after another: a second task typed while the first starts is queued, never dropped.
+  let queue: Promise<void> = Promise.resolve();
+
+  function submit(): void {
     const task = text.trim();
-    if (task === '' || busy) return;
-    busy = true;
+    if (task === '') return;
+    text = '';
     failure = null;
+    pending += 1;
+    const target = { projectId, where };
+    queue = queue.then(() => start(task, target.projectId, target.where));
+  }
+
+  async function start(task: string, projectId: ProjectId, where: 'folder' | 'worktree'): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
-      if (where === 'worktree' && repos.length > 0) {
+      if (where === 'worktree' && (projects.byId(projectId)?.repos.length ?? 0) > 0) {
         const plan = await workPlan({
           project_id: projectId,
           source: { kind: 'branch', name: '', task, repo: null },
         });
+        // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
+        const before = currentTab(projectId);
+        const pane = focusedPane(projectId);
         const item = await workStart({ plan });
         work.upsert(item);
         if (item.state.kind === 'failed') {
           toasts.warn(t('{branch}: start failed at {step}', { branch: item.branch, step: item.state.step }));
           return;
         }
-        // shortcut: the work_start saga focuses its new tab inside its project, so New worktree in the project on screen switches to that tab; pass a background flag through WorkPlan if that matters.
+        if (before && pane && projects.activeId === projectId && ui.view === null) {
+          await layout.load(projectId).catch(() => null);
+          focusPaneById(projectId, before.id, pane.id);
+        }
         sessionId = item.session_ids[0] ?? null;
       } else {
         const created = await sessionSpawnTemplate({
@@ -67,11 +82,11 @@
         sessionId = created[0]?.id ?? null;
       }
       log = [...log, { text: t('Started Claude in {project}', { project: name }), sessionId }];
-      text = '';
     } catch (err) {
       failure = toIpcError('work_start', err).message;
+      if (text === '') text = task;
     } finally {
-      busy = false;
+      pending -= 1;
     }
   }
 
@@ -93,7 +108,7 @@
 </script>
 
 <Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
-  <div class="capture" data-testid="capture">
+  <div class="capture" data-testid="capture" aria-busy={pending > 0}>
     <Tabs
       label={t('What to start')}
       items={[{ id: 'claude', label: t('Claude session'), icon: ICON_FOR.claude }]}
@@ -132,6 +147,11 @@
       {onkeydown}
     />
     {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
+    {#if pending > 0}
+      <p class="starting" data-testid="capture-pending">
+        <Spinner size={14} label={t('Starting…')} />{t('Starting…')}
+      </p>
+    {/if}
     {#if log.length > 0}
       <ul class="log" data-testid="capture-log" aria-live="polite">
         {#each log as entry, i (i)}
@@ -166,6 +186,25 @@
     flex: 1;
     align-items: flex-end;
     gap: var(--k-space-2);
+  }
+
+  .pick {
+    min-width: 0;
+  }
+
+  .pick :global(select) {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .starting {
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-2);
+    margin: 0;
+    color: var(--k-fg-subtle);
+    font-size: var(--k-font-size-xs);
   }
 
   .pick > :global(svg) {
