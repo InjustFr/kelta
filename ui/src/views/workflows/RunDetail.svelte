@@ -1,0 +1,174 @@
+<script lang="ts">
+  // The run detail (#583, DIRECTION §5.3): result, phases with their agents, last log lines and links, beside the line diagram.
+  import { t } from '$lib/i18n/index.svelte';
+  import type { SessionId, WorkflowBoardRun } from '$lib/gen';
+  import type { RunState } from '$lib/state';
+  import { sessions, settings } from '$lib/stores';
+  import { Button, Icon, IconButton, StateIcon } from '$lib/ui';
+
+  import { detailPhases } from './board';
+
+  interface Props {
+    run: WorkflowBoardRun;
+    state: RunState;
+    title: string;
+    /** The run's Kelta session: Claude's phases, agents and logs come from it. */
+    sessionId: SessionId | undefined;
+    /** Unset when no session can open. */
+    onsession?: () => void;
+    onticket: () => void;
+    onreview: () => void;
+    onclose: () => void;
+  }
+  let { run, state, title, sessionId, onsession, onticket, onreview, onclose }: Props = $props();
+
+  // Once per session; workflow.updated keeps the store current (as WorkflowRunsPane does).
+  $effect(() => void (sessionId && sessions.loadRuns(sessionId)));
+  const claude = $derived(
+    sessionId ? sessions.runs[sessionId]?.find((r) => r.run_id === run.run_id) : undefined,
+  );
+  const phases = $derived(detailPhases(run, claude));
+  const logs = $derived(claude?.logs.slice(-10) ?? []);
+  const browser = $derived(!settings.trackerViews);
+</script>
+
+<aside class="detail" data-testid="run-detail" aria-label={title}>
+  <header>
+    <StateIcon {state} label />
+    {#if run.result_status}<span class="result">{run.result_status}</span>{/if}
+    <span class="grow"></span>
+    <IconButton icon="x" label={t('Close')} size="sm" onclick={onclose} />
+  </header>
+  <h3 class="title" {title}>{title}</h3>
+  <ol class="phases">
+    {#each phases as p (p.title)}
+      <li data-phase={p.title}>
+        <span class="phase">{p.title}</span>
+        {#each p.agents as a (a.id)}
+          <span class="agent">
+            <Icon
+              name={a.done ? 'circle-check' : 'circle-dot'}
+              size={14}
+              label={a.done ? t('done') : t('running')}
+            />
+            <span class="label" title={a.label}>{a.label}</span>
+          </span>
+        {/each}
+      </li>
+    {/each}
+  </ol>
+  {#if logs.length}<pre class="logs">{logs.join('\n')}</pre>{/if}
+  <div class="links">
+    {#if onsession}<Button size="sm" variant="ghost" icon="bot" onclick={onsession}
+        >{t('Open session')}</Button
+      >{/if}
+    {#if run.ticket}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="ticket"
+        title={browser ? t('Open in browser') : undefined}
+        onclick={onticket}
+      >
+        {t('Ticket')}{#if browser}<Icon name="external-link" size={12} />{/if}
+      </Button>
+    {/if}
+    {#if run.review}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="git-pull-request"
+        title={browser ? t('Open in browser') : undefined}
+        onclick={onreview}
+      >
+        {t('Pull request')}{#if browser}<Icon name="external-link" size={12} />{/if}
+      </Button>
+    {/if}
+  </div>
+</aside>
+
+<style>
+  .detail {
+    width: 360px;
+    height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-space-3);
+    padding: var(--k-space-3) var(--k-space-4);
+    border-left: 1px solid var(--k-line);
+    background: var(--k-bg);
+    animation: k-sheet-in var(--k-dur-panel) var(--k-ease);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-2);
+  }
+
+  .grow {
+    flex: 1;
+  }
+
+  .result {
+    font-family: var(--k-font-mono);
+    font-size: var(--k-font-size-xs);
+    color: var(--k-fg-muted);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--k-font-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phases {
+    list-style: none;
+    margin: 0 0 0 var(--k-space-1);
+    padding: 0 0 0 var(--k-space-3);
+    border-left: 2px solid var(--k-line-strong);
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-space-2);
+  }
+
+  .phase {
+    display: block;
+    font-size: var(--k-font-size-sm);
+    color: var(--k-fg-muted);
+  }
+
+  .agent {
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-1);
+    min-width: 0;
+  }
+
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .logs {
+    margin: 0;
+    padding: var(--k-space-2);
+    border-radius: var(--k-r-control);
+    background: var(--k-bg-sunken);
+    font-family: var(--k-font-mono);
+    font-size: var(--k-font-size-xs);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--k-space-2);
+  }
+</style>
