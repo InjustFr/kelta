@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.21.0](https://github.com/InjustFr/kelta/compare/v1.20.0...v1.21.0) (2026-12-07)
+
+### Features
+
+* **workflows:** a kanban board of runs, a card per pass moving across the steps ([#635](https://github.com/InjustFr/kelta/issues/635)) ([50097f0](https://github.com/InjustFr/kelta/commit/50097f08a50f07c24dbb0bf4d8b56083cd877757))
+
 ## [1.20.0](https://github.com/InjustFr/kelta/compare/v1.19.0...v1.20.0) (2026-12-07)
 
 ### Features
