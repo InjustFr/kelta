@@ -242,6 +242,29 @@ describe('WorkflowBoardPane', () => {
     expect(document.querySelectorAll('[data-run][aria-current]')).toHaveLength(1);
   });
 
+  it('after switching workflow the default card stays selected, with its detail, when it moves column', async () => {
+    render(WorkflowBoardPane, { props: props() });
+    const pane = await screen.findByTestId('workflow-board');
+    // The next board has no run of the old board's first card: the old pin must not stick.
+    mock.state.workflowBoard.workflow = 'feature-build';
+    mock.state.workflowBoard.runs = mock.state.workflowBoard.runs.slice(1);
+    await fireEvent.keyDown(pane, { key: ']' });
+    await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'feature-build' }));
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-run]')).toHaveLength(mock.state.workflowBoard.runs.length),
+    );
+    const first = document.querySelector<HTMLElement>('[data-run][aria-current]')!.dataset.run!;
+    await fireEvent.keyDown(pane, { key: ' ' });
+    expect(await screen.findByTestId('run-detail')).toBeTruthy();
+    const run = mock.state.workflowBoard.runs.find((r) => r.run_id === first)!;
+    run.status = 'completed';
+    run.ended_at_ms = Date.now();
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Finished')).toContain(first));
+    expect(row(first).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+  });
+
   it("clicking a run opens its detail with Claude's phases, agents and last 10 log lines; Esc closes it, then passes", async () => {
     await settings.load();
     const uuid = mock.state.sessions[0]!.claude!.session_uuid;

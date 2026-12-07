@@ -153,9 +153,9 @@
   // Column order, so the default is the first card of the leftmost non-empty column.
   const cards = $derived(cols.flatMap((c) => c.cards));
   const cur = $derived(cards.find((p) => p.run.run_id === sel) ?? cards[0] ?? null);
-  // Pin the default: a card that moves column must not hand the selection (and the open detail) to the new first card.
+  // Pin what is shown (default, stale after a workflow switch, or gone from the 24 h window): a card that moves column must not hand the selection (and the open detail) to the new first card.
   $effect(() => {
-    if (sel === null && cur) sel = cur.run.run_id;
+    if (cur && sel !== cur.run.run_id) sel = cur.run.run_id;
   });
   // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
   const curId = $derived(cur?.run.run_id);
