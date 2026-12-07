@@ -8,6 +8,7 @@
   import { settings, tickets, toasts } from '$lib/stores';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import { Button, Icon } from '$lib/ui';
+  import { ICON_FOR } from '$lib/ui/icons';
 
   import { prLabel, reviewWord } from '../../tickets/prs';
   import { readCriteria } from '../../tickets/spec';
@@ -52,7 +53,7 @@
 </script>
 
 {#if item.ticket}
-  <Section title={t('Ticket')} {summary} {open} testid="story-ticket">
+  <Section title={t('Ticket')} icon={ICON_FOR.ticket} {summary} {open} testid="story-ticket">
     {#if detail}
       <div class="head">
         <span class="key num">{detail.ticket.ref.key}</span>
@@ -110,7 +111,7 @@
     <StatusPicker tickets={[detail.ticket]} anchor={picking} onclose={() => (picking = null)} />
   {/if}
 {:else}
-  <Section title={t('Ticket')} summary={t('No ticket')} {open} testid="story-ticket" />
+  <Section title={t('Ticket')} icon={ICON_FOR.ticket} summary={t('No ticket')} {open} testid="story-ticket" />
 {/if}
 
 <style>

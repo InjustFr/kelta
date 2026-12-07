@@ -43,6 +43,7 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   await expect.poll(() => activeProject(page)).toBe('shop');
   const header = page.getByTestId('work-header');
   await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
+  await dispatch(page, 'info.toggle');
 
   // Claude stops with changes: review_due (the backend's Stop hook) and a fresh diffstat.
   await page.evaluate(() => {
@@ -85,7 +86,7 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
 test('the work menu opens from a terminal with its chord; letters never move', async ({ page }) => {
   await boot(page);
   // The shop tab hosts SHOP-142 (Claude + nvim); focus is in a terminal.
-  await expect(page.getByTestId('work-header')).toBeVisible();
+  await expect(page.getByTestId('view-header-branch')).toBeVisible();
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
   await page.keyboard.press('Control+Shift+Period');
   const menu = page.getByRole('menu', { name: 'Work' });
@@ -107,7 +108,7 @@ test('the work menu opens from a terminal with its chord; letters never move', a
 
 test('Start Claude gives a work item whose Claude is gone a new one in its tab', async ({ page }) => {
   await boot(page);
-  await expect(page.getByTestId('work-header')).toBeVisible();
+  await expect(page.getByTestId('view-header-branch')).toBeVisible();
   const panes = page.locator('[data-testid="terminal-pane"]:visible');
   const before = await panes.count();
   await page.evaluate(() => {

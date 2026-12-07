@@ -61,14 +61,13 @@ nvim, the desk. One piece of work (a branch, a worktree, a Claude conversation, 
    already briefed on the ticket, next to nvim. No ticket? `Shift+Cmd+N` starts a work item from one sentence.
 2. **Let Claude work.** The work item's tab is the desk. Its header names the item and says, in one sentence,
    whose move it is and why (`Your move: To review, +212 −3` once Claude stops); the stage track under it runs Ticket, Claude, PR, Review,
-   Merge, Deploy. The **Story panel** on the right (`Cmd+I`) tells the item's story in that order: since you left,
-   the ticket and its acceptance criteria, Claude's tasks and last message, the changes file by file, the pull
-   request, the start log. You can go elsewhere: the item keeps its place in the sidebar.
+   Merge, Deploy. The **Info drawer** (`Cmd+I`) shows Claude's tasks, the files it touched, its workflow runs, the worktree, model and spend;
+   with tickets on, the stage track, the ticket, the changes and the pull request. You can go elsewhere: the item keeps its place in the sidebar.
 3. **Come back when it needs you.** When Claude stops, asks or finishes, the item moves to **Your move** in the
    Queue (`Cmd+0`). `Cmd+J` goes straight to the next thing that needs you, wherever it is. A Claude that asks a
    question can be answered from the Queue: `1`–`9` pick an option, or type in **Reply to Claude**.
 4. **Review.** `Enter` runs the item's next step, here **Review changes**: the diff of what Claude changed since you
-   last looked, in nvim. `Shift+R` marks it reviewed; send fixes back to Claude from the Story panel's Changes.
+   last looked, in nvim. `Shift+R` marks it reviewed; send fixes back to Claude from the Info drawer's Changes.
 5. **Ship.** `p` pushes the branch and opens the pull request; the ticket moves to review. The item now waits on
    others (reviewers, checks) in the Queue, and comes back to Your move when a review asks for changes or checks
    fail. Once merged, **Finish** removes the worktree.
@@ -140,7 +139,7 @@ work item or a session.
 
 The needs you chip is the one thing in the window that calls you. A Claude that finished does not send a desktop
 notification by default (it can wait in the Queue), and a toast closes when you leave the view it came from. To
-work without interruptions, **focus mode** (`Shift+Cmd+F`) hides the sidebar and the Story panel and holds the
+work without interruptions, **focus mode** (`Shift+Cmd+F`) hides the sidebar and the Info drawer and holds the
 rest until you leave it ([focus mode](keyring-and-notifications.md#focus-mode)).
 
 ## Projects

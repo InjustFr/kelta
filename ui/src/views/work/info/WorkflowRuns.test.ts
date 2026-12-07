@@ -6,7 +6,7 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { applyUiEvent, sessions } from '$lib/stores';
 
-import WorkflowRunsPane from './WorkflowRunsPane.svelte';
+import WorkflowRuns from './WorkflowRuns.svelte';
 
 let mock: MockControls;
 let sid: string;
@@ -28,15 +28,6 @@ const run = (patch: Partial<ClaudeRun> = {}): ClaudeRun => ({
   ...patch,
 });
 
-const paneProps = () => ({
-  projectId: 'shop',
-  tabId: 't',
-  paneId: 'p',
-  content: { kind: 'claude_runs' as const, session_id: sid },
-  visible: true,
-  focused: true,
-});
-
 beforeEach(async () => {
   const created = createMockTransport();
   mock = created.controls;
@@ -46,10 +37,10 @@ beforeEach(async () => {
   sessions.runs = {};
 });
 
-describe('WorkflowRunsPane', () => {
+describe('WorkflowRuns (Info drawer section)', () => {
   it('shows phases and agents live, the selected agent tail, then the final totals', async () => {
     applyUiEvent({ type: 'workflow.updated', run: run() });
-    render(WorkflowRunsPane, { props: paneProps() });
+    render(WorkflowRuns, { props: { sessionId: sid } });
     const agents = screen.getAllByTestId('workflow-agent');
     expect(agents.map((a) => [a.textContent, a.dataset.state])).toEqual([
       ['✓implement-#7', 'done'],
@@ -89,7 +80,7 @@ describe('WorkflowRunsPane', () => {
 
   it('a run with nothing known yet still renders', () => {
     applyUiEvent({ type: 'workflow.updated', run: run({ name: null, phases: [] }) });
-    render(WorkflowRunsPane, { props: paneProps() });
+    render(WorkflowRuns, { props: { sessionId: sid } });
     expect(screen.getByTestId('workflow-run').textContent).toContain('wf_1');
   });
 

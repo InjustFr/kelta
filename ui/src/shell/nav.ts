@@ -25,9 +25,7 @@ import {
   allPanes,
   closePaneInLayout,
   closeTab,
-  contentEquals,
   detachPane,
-  findContent,
   findPane,
   findSession,
   focusPane,
@@ -47,6 +45,7 @@ import { layout, projects, sessions, settings, toasts, tools, ui, work, type Glo
 import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
+import { info } from '../views/work/info.svelte';
 import { phaseNow, unfinishedWork } from '../views/work/live';
 import { maxLamp, type Lamp } from '../views/work/phase';
 
@@ -422,27 +421,14 @@ export async function revealSession(sessionId: SessionId): Promise<boolean> {
   return true;
 }
 
-/** A session's workflow runs (#392): a pane split right of its terminal, in its tab; open again = focus it. */
+/** A session's workflow runs (#392): its tab, with the Info drawer open there (#582). */
 export async function openRuns(sessionId: SessionId): Promise<boolean> {
   const projectId = sessions.get(sessionId)?.project_id;
   if (!projectId || !(await revealSession(sessionId))) return false;
   const l = layout.get(projectId);
   const loc = l ? findSession(l, sessionId) : null;
-  if (!l || !loc) return false;
-  const content: PaneContent = { kind: 'claude_runs', session_id: sessionId };
-  const hit = findContent(l, (c) => contentEquals(c, content));
-  // Un-zoom the tab: a zoomed terminal would hide the runs pane.
-  const unzoom = (cur: Layout, tabId: TabId) => updateTab(cur, tabId, (t) => ({ ...t, zoomed_pane: null }));
-  layout.update(projectId, (cur) => {
-    if (hit) return focusPane(unzoom(cur, hit.tabId), hit.tabId, hit.paneId);
-    const node = makePane(content);
-    const split = updateTab(cur, loc.tabId, (t) => ({
-      ...t,
-      zoomed_pane: null,
-      root: splitPane(t.root, loc.paneId, 'row', node),
-    }));
-    return focusPane(split, loc.tabId, node.id);
-  });
+  if (!loc) return false;
+  info.setOpen(loc.tabId, true);
   return true;
 }
 
@@ -664,6 +650,22 @@ export function liveSessionsOfTab(tab: Tab): SessionInfo[] {
     .filter((s): s is SessionId => s !== null)
     .map((s) => sessions.get(s))
     .filter((s): s is SessionInfo => s !== null && s.lifecycle === 'live');
+}
+
+/** The tab's Claude session, live or not: an exited one still has its runs and tasks (#582). */
+export function claudeOfTab(tab: Tab): SessionInfo | null {
+  return (
+    allPanes(tab.root)
+      .map((p) => paneSession(p))
+      .filter((s): s is SessionId => s !== null)
+      .map((s) => sessions.get(s))
+      .find((s) => s?.kind.type === 'claude') ?? null
+  );
+}
+
+/** Tabs the Info drawer serves (#582): a work item's, or one with a Claude session. */
+export function hasInfo(tab: Tab): boolean {
+  return !!tab.work_item_id || claudeOfTab(tab) !== null;
 }
 
 /**

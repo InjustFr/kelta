@@ -173,7 +173,7 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `nav.back` / `nav.forward` (jumplist of every focus change, 100 places) | Cmd+Ctrl+← / → | Ctrl+Alt+Shift+[ / ] | `-` / `=` |
 | `work.menu` (the action menu of what has the keys: the selected row of the Queue, Tickets or Pull requests, a ticket detail's More menu, else the work menu of the focused tab's work item, from any pane; with none of these, the palette) | Cmd+. | Ctrl+Shift+. | `.` |
 | `work.next`, `work.review_delta`, `work.review_diff`, `work.ship`, `work.mark_reviewed`, `work.edit_note`, `work.fix`, `work.rebase`, `work.rebase_continue`, `work.rebase_abort`, `work.rebase_ask_claude`, `work.conflicts`, `work.skip_step`, `work.force_push`, `work.rerequest_review`, `work.resolve_threads`, `work.go_claude`, `work.open_ticket`, `work.open_pr`, `work.finish`, `work.park`, `work.finish_merged` (palette "Work: …" on the focused item; `work.finish_merged` = "Finish all merged") | unbound | unbound | `work.next` `Enter`, `work.go_claude` `g`, `work.review_delta` `v`, `work.ship` `d`, `work.edit_note` `e`; the rest unbound |
-| `work.story` ("Work: Story panel": shows or hides the focused work tab's Story panel, DESIGN §6.4) | Cmd+I | Ctrl+Shift+I | |
+| `info.toggle` ("Info": shows or hides the focused tab's Info drawer, DIRECTION §5.2) | Cmd+I | Ctrl+Shift+I | i |
 | `work.start` (anywhere but text fields; on a work tab with no ticket, the next step) | Cmd+Enter | Ctrl+Shift+Enter | `s` |
 | `capture.open` (New: quick capture, Claude in a project folder or a new worktree; FLOW §4.3) | Cmd+N | Ctrl+Shift+N | `w` |
 | `work.link` (Link to ticket… for the focused scratch item; palette only) | — | — | — |
@@ -189,7 +189,7 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `terminal.copy` / `terminal.paste` | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V | `[` / `]` |
 | `settings.open` | Cmd+, | Ctrl+Shift+, | `,` |
 | `rail.toggle` ("Toggle sidebar": the rail between full width and the icon column) | Cmd+B | Ctrl+Shift+B | `b` |
-| `view.focus` ("Focus mode", #421: hides the sidebar and the docked Story panel, the desk header stays; background info toasts and desktop notifications are held, a blocked Claude still shows in the "needs you" chip and notifies while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal, or the chord again, leaves with one toast summing up what was held; the layout comes back as it was) | Cmd+Shift+F | Ctrl+Alt+Shift+F | `f` |
+| `view.focus` ("Focus mode", #421: hides the sidebar and the Info drawer, the desk header stays; background info toasts and desktop notifications are held, a blocked Claude still shows in the "needs you" chip and notifies while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal, or the chord again, leaves with one toast summing up what was held; the layout comes back as it was) | Cmd+Shift+F | Ctrl+Alt+Shift+F | `f` |
 | `app.restart` (update banner Restart; asks first when a working Claude session would stop) | unbound | unbound | |
 | `window.toggle` (global) | via `kelta-ctl toggle` bound in the compositor/system | | |
 
