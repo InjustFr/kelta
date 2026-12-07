@@ -270,6 +270,8 @@ export interface Commands {
     result: Ticket;
   };
   tracker_comment: { args: { ticket: TicketRef; markdown: string }; result: null };
+  /** Files a ticket in the first view of the project's tracker (quick capture, #584). */
+  tracker_create: { args: { project_id: ProjectId; title: string; body_md: string }; result: Ticket };
   tracker_assign: { args: { ticket: TicketRef; assignee: Assignee }; result: Ticket };
   tracker_assignable_users: { args: { ticket: TicketRef; query: string }; result: User[] };
   tracker_priorities: { args: { ticket: TicketRef }; result: string[] };
@@ -279,9 +281,15 @@ export interface Commands {
   tracker_refine: { args: { ticket: TicketRef; project_id?: ProjectId | null }; result: string };
   /** Saved Claude workflows a run on the ticket can use (#233): its project's primary repo, then home. */
   workflows_list: { args: { ticket: TicketRef }; result: WorkflowInfo[] };
+  /** `workflows_list` keyed by project: the Then list before the ticket exists (#584). */
+  workflows_in: { args: { project_id: ProjectId }; result: WorkflowInfo[] };
   /** Claims the ticket, then runs the workflow in a background Claude session (new tab, no focus);
-   * `running`: a run already held the ticket, returned instead. */
-  workflow_run: { args: { ticket: TicketRef; workflow: string }; result: WorkflowStart };
+   * `running`: a run already held the ticket, returned instead. `project_id`: the project to run in (quick
+   * capture), else where start work would put the ticket; refused when it cannot host a run. */
+  workflow_run: {
+    args: { ticket: TicketRef; workflow: string; project_id?: ProjectId | null };
+    result: WorkflowStart;
+  };
   /** A config workflow (#355): `on = "pr"` on `review`, `on = "global"` with none; one run per PR. */
   workflow_run_on: {
     args: { project_id: ProjectId; workflow: string; review: ReviewRef | null };
@@ -510,6 +518,7 @@ export const COMMAND_NAMES = [
   'tracker_transition',
   'tracker_move',
   'tracker_comment',
+  'tracker_create',
   'tracker_assign',
   'tracker_assignable_users',
   'tracker_priorities',
@@ -517,6 +526,7 @@ export const COMMAND_NAMES = [
   'tracker_set_blocked',
   'tracker_refine',
   'workflows_list',
+  'workflows_in',
   'workflow_run',
   'workflow_run_on',
   'tracker_search',
@@ -761,6 +771,7 @@ export const trackerTransitions = wrap('tracker_transitions');
 export const trackerTransition = wrap('tracker_transition');
 export const trackerMove = wrap('tracker_move');
 export const trackerComment = wrap('tracker_comment');
+export const trackerCreate = wrap('tracker_create');
 export const trackerAssign = wrap('tracker_assign');
 export const trackerAssignableUsers = wrap('tracker_assignable_users');
 export const trackerPriorities = wrap('tracker_priorities');
@@ -768,6 +779,7 @@ export const trackerSetPriority = wrap('tracker_set_priority');
 export const trackerSetBlocked = wrap('tracker_set_blocked');
 export const trackerRefine = wrap('tracker_refine');
 export const workflowsList = wrap('workflows_list');
+export const workflowsIn = wrap('workflows_in');
 export const workflowRun = wrap('workflow_run');
 export const workflowRunOn = wrap('workflow_run_on');
 export const trackerSearch = wrap('tracker_search');

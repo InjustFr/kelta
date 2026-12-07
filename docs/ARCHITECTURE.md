@@ -606,6 +606,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `tracker_transition` | `{ticket, transition_id, fields?: Value}` | `Ticket` (`NeedsFields` error carries `detail.fields`) | |
 | `tracker_move` | `{ticket, column_id, source_id?}` (no `source_id`: the board of the project bound to the ticket's account) | `Ticket` (resolves column → transition; `Conflict` + candidates if ambiguous) | |
 | `tracker_comment` | `{ticket, markdown}` | `()` | |
+| `tracker_create` | `{project_id, title, body_md}` | `Ticket` (filed in the first view of the project's tracker, no work item; `invalid_argument` "<Project> has no tracker. Add one in Settings › Projects." without one; quick capture, #584) | |
 | `tracker_assign` | `{ticket, assignee: Assignee /*Me|User{id}|None*/}` | `Ticket` | |
 | `tracker_assignable_users` | `{ticket, query}` | `Vec<User>` (assignee picker; `Unsupported` if the provider cannot list) | |
 | `tracker_priorities` | `{ticket}` | `Vec<String>` (priority names, highest first; `Unsupported` where priorities cannot be set) | |
@@ -614,6 +615,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `tracker_refine` | `{ticket, project_id?}` | `String` (Markdown proposal of a one-shot `claude -p` in the project's primary repo: acceptance criteria, open questions, sub-tasks; MCP `get_ticket` resolves to the ticket for that run) | |
 | `tracker_sources` | `{account_id, query}` | `Vec<SourceHit>` (source picker; `Unsupported` if the provider cannot list) | |
 | `workflows_list` | `{ticket}` | `Vec<WorkflowInfo>` (`name`, `label`, `description`, `path`, `source`: `repo`, `home` or `config`; MCP "Launch from Kelta") | |
+| `workflows_in` | `{project_id}` | `Vec<WorkflowInfo>` (what `workflows_list` gives for a ticket of that project; quick capture's Then list, #584) | |
 | `workflow_run` | `{ticket, workflow}` | `WorkflowStart` (`session`, `running`: claims the ticket, then a background Claude session; the live run already holding it with `running: true`; `Conflict` when a work item holds it) | |
 | `workflow_run_on` | `{project_id, workflow, review}` | `WorkflowStart` (a `[[workflows]]` entry, `on = "pr"` on `review` or `on = "global"` with `null`; one run per PR, #355) | |
 | `tracker_search` | `{scope, text}` | `Vec<TicketItem>` (palette; searched by each tracker) | |
