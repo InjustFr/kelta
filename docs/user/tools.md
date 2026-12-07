@@ -98,7 +98,7 @@ Tools: **One instance**); its key brings that copy into the tab you are on. A we
 `project` as its own tab per project, `user` as one tab in Home; pressing its key again while it is in front
 takes you back where you were, the Queue included, and a web tool that takes a project asks for another
 project instead. When the program is not installed, the pane says so with its install hint and a **Check
-again** button; Settings > Tools > **Check** runs the same check.
+again** button; Settings > Integrations > Tools > **Check** runs the same check.
 
 A tab made only of tools from an earlier version stays a tab under the project's "n more" row; the tool's
 key moves its program into the tab you are on and the empty tab closes.

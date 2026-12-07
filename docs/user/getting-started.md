@@ -22,7 +22,7 @@ notification daemon) and offers the first steps:
 1. Open a project: **Add project** in the sidebar, or `kelta-ctl open ~/code/shop`. Type the folder or pick it
    with **Browse...**; Kelta detects the repositories, remotes and tracker. A folder holding several repositories
    becomes one project.
-2. Add an account (Settings > Accounts) for your tracker and code host. Tokens go to the OS keyring; if you have
+2. Add an account (Settings > Integrations > Accounts) for your tracker and code host. Tokens go to the OS keyring; if you have
    none, use `env:` or `command:` references ([keyring setup](keyring-and-notifications.md)). GitHub and GitLab can
    also reuse your `gh` / `glab` login or sign in with the browser ([oauth](oauth.md)).
 3. Pick a ticket source: **Pick a board** in Tickets or in the Queue, or **Set up with Claude**
@@ -190,7 +190,7 @@ are.
 | Data (state, `secrets.enc`, `bin/current`) | `~/.local/share/kelta/` | `~/Library/Application Support/dev.kelta.Kelta/` |
 | Logs (`kelta.log`, `keltad.log`) | `~/.local/state/kelta/logs/` | `~/Library/Logs/Kelta/` |
 
-Settings > Edit TOML edits the file of the layer you are on. `KELTA_LOG=debug` raises the log level for one run.
+Settings > Edit settings file (bottom of the section list) edits the file of the layer you are on. `KELTA_LOG=debug` raises the log level for one run.
 To report a bug, see [reporting bugs](../../CONTRIBUTING.md#reporting-bugs-and-requesting-features).
 
 ## Window behaviour

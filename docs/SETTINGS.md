@@ -274,7 +274,7 @@ Multi-line inline tables are TOML 1.1 (parsed by `toml` 1.1.8 / `toml_edit` 0.25
 |---|---|---|---|
 | `client_ids` | map<str,str> | `{}` | web host (`github.com`, `gitlab.com`, `gitlab.acme.example`) → OAuth App client id / GitLab application id. Public values. A host without one offers no "Sign in with GitHub / GitLab" (docs/user/oauth.md). |
 
-### [themes.<id>]  (map; scope global only; category General)
+### [themes.<id>]  (map; scope global only; category Terminal)
 A theme is a named, **partial** set of colour overrides on top of a Bezel base: unset tokens keep the Bezel value. The UI sets the overrides as inline custom properties on `<html>` (`ui/src/lib/theme`), tokens.css stays the base. Built-ins: `bezel-dark`, `bezel-light`; a user theme with a built-in id wins. Every colour is `#rrggbb` (schema `pattern`; a bad value rejects the whole file like any schema error, and the UI also ignores a non-hex value per token and lowercases the rest).
 
 | Key | Type | Notes |
@@ -290,7 +290,7 @@ A theme is a named, **partial** set of colour overrides on top of a Bezel base: 
 A build without themes rejects a config that has `themes` (`deny_unknown_fields`). First paint shows Bezel until settings load.
 
 ### [[session_templates]]  (by_id; scope global+project+repo; x-kelta-exec)
-`{ id, label, layout: TemplateNode, enabled = true, options = [StartOption], claude_host = "builtin"|"terminal"|"multiplexer" }` where `TemplateNode = { split = "row"|"column", ratios = [f32], children = [TemplateNode] } | { session = "claude"|"editor"|"shell"|"setup"|"tool:<id>", name?: str, profile?: str /*claude profile*/, command?: Template /*shell: run this then stay interactive*/ }`. Settings → Work items (the `worktree` section) lists them under Advanced (add, disable, override); the `layout` tree is edited as TOML.
+`{ id, label, layout: TemplateNode, enabled = true, options = [StartOption], claude_host = "builtin"|"terminal"|"multiplexer" }` where `TemplateNode = { split = "row"|"column", ratios = [f32], children = [TemplateNode] } | { session = "claude"|"editor"|"shell"|"setup"|"tool:<id>", name?: str, profile?: str /*claude profile*/, command?: Template /*shell: run this then stay interactive*/ }`. Settings → Projects › Work items (the `worktree` section) lists them under Advanced (add, disable, override); the `layout` tree is edited as TOML.
 
 `StartOption = { label, values = [str] }` (#357): options picked per work start in the Start sheet, under the prompt. One value is a checkbox, several a single choice (or none). The picked values replace the Claude prompt's `{options}` (`claude.prompt_templates`), else go after it, in the declared order. A source route with `options` (below) replaces the options of the template the plan starts with (`work.default_template`). A Resume shows none. The last picks are remembered per route or template (kept in Kelta's state database, not in TOML) and pre-selected next time; a start without the sheet (`S`, `kelta-ctl start`) uses them.
 
@@ -657,12 +657,17 @@ repo = "web"
 
 ## 9. Settings UI
 
-`Mod+,` opens the Settings pane: layer selector (Global / Project ▾ / Repo ▾; Repo is read-only until trusted), section list with a search over key, title and description, and a schema-generated form (bool → toggle, enum → select with descriptions, int/float → number with min/max, str → text, Template → text with placeholder help, list<str> → chips, keyed lists → list editor with add/disable/override, map → key/value editor, SecretRef → source picker + "Set token…" + "Test"). Each key shows a **source badge** (Default/Plugin/Global/Project/Repo/Runtime), "reset at this layer", a restart marker and inline validation errors from Rust. Rarely changed keys sit under a collapsed Advanced block of their section, still searchable. A banner lists errors (the last good configuration stays active) and warnings (entries ignored, the rest applies), and names keys that need a restart. **Edit TOML** in the header switches the pane to a raw editor with validation; keys no form edits say so and link to it.
+`Mod+,` opens the Settings pane: a section list with a search on top (over key, title and description) and a schema-generated form (bool → toggle, enum → select with descriptions, int/float → number with min/max, str → text, Template → text with placeholder help, list<str> → chips, keyed lists → list editor with add/disable/override, map → key/value editor, SecretRef → source picker + "Set token…" + "Test"). There is no toolbar. Typing `changed` in the search lists every setting that differs from the defaults and where it is set; the rest of the query narrows that list. A project's scope (the project file or one of its repositories; a repository is read-only until trusted) is picked on its card in Projects; the banner's **Back to All projects** returns to the global file. Each key shows a **source badge** (Default/Plugin/Global/Project/Repo/Runtime), "reset at this layer", a restart marker and inline validation errors from Rust. Rarely changed keys sit under a collapsed Advanced block of their section, still searchable. A banner lists errors (the last good configuration stays active) and warnings (entries ignored, the rest applies), and names keys that need a restart. **Edit settings file**, a link at the bottom of the section list and a ⌘K command, switches the pane to a raw editor with validation; keys no form edits say so and link to it.
 
-Sections, in nav order:
-- Basics: General (theme picker, `app.*`, `window.*`, `themes` as TOML, updates and "Check now"), Terminal, Keys (recorder, conflict checker, per-action prefix key, reset, compositor snippets for `kelta-ctl toggle`), Notifications, Linux graphics (Linux only).
-- Work: Projects (create from folder, name, icon, colour, remove; "Fed by …" per project; `env`), Sources (§2 `[[sources]]`, `polling` under Refresh), Work items (`worktree`, `work`, `tickets`, `ports`, `session_templates`), Reviews, Tags, Claude (also Install / Remove of Kelta's MCP and hook relay in Claude Code, and the remembered permission mode), Editors.
-- Integrations: Accounts (wizard, Test connection, browser sign-in, secret backend status), Tools, Triggers (list, origin, run log, test with a sample payload; `commands` and `workflows` as TOML), Plugins (install, enable, grants, uninstall; `plugins.*` as form and TOML; `dev_paths` takes folders from a Browse… picker).
-- Advanced: Performance (`performance`, `web`; live memory per component and per session, optional overlay).
+Sections, in nav order (DIRECTION §9):
+- General: Light or dark, language, startup and quit, window (`app.*`, `window.*`), updates and "Check now", Workspace.
+- Projects: create from folder, name, icon, colour, remove; "Fed by …" and the file scope per project; `env`; Work items (`worktree`, `work`, `tickets`, `ports`, `session_templates`).
+- Claude (also Install / Remove of Kelta's MCP and hook relay in Claude Code, and the remembered permission mode).
+- Terminal: fonts, scrollback, keyboard; Colours with the theme picker and `themes` as TOML. Themes recolour the terminal only; the interface follows Light or dark.
+- Keys (recorder, conflict checker, per-action prefix key, reset, compositor snippets for `kelta-ctl toggle`).
+- Notifications.
+- Integrations, one page: Accounts (wizard, Test connection, browser sign-in, secret backend status), Tools, Plugins (install, enable, grants, uninstall; `plugins.*` as form and TOML; `dev_paths` takes folders from a Browse… picker), Triggers (list, origin, run log, test with a sample payload; `commands` and `workflows` as TOML), Editors.
+- Advanced: Performance (`performance`, `web`; live memory per component and per session, optional overlay), Health, Linux graphics (Linux only).
+- With `app.tracker_views` on, a "Tickets and pull requests" group: Sources (§2 `[[sources]]`, `polling` under Refresh), Reviews, Tags.
 
 **Tags** is not a setting: local tags (names and colours) live in Kelta's state database, not in TOML (SPEC §3.4c). Diagnostics is its own pane, not a Settings section.

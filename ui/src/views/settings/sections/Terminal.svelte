@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { SettingsSectionProps } from '$app/registry';
+  import { t } from '$lib/i18n/index.svelte';
 
+  import SettingsGroup from '../layout/SettingsGroup.svelte';
   import { useEditor } from '../lib/editor.svelte';
   import SectionForm from '../SectionForm.svelte';
+  import ThemePicker from '../ThemePicker.svelte';
 
   let props: SettingsSectionProps = $props();
 
@@ -30,15 +33,28 @@
       </p>
     {/if}
   {/snippet}
+  {#snippet after()}
+    <SettingsGroup heading={t('Colours')} data-testid="terminal-colours" data-group="Colours">
+      {#if props.layer === 'global'}<ThemePicker />{:else}<p class="note" data-testid="theme-note">
+          {t('Themes are chosen in global settings.')}
+        </p>{/if}
+    </SettingsGroup>
+  {/snippet}
 </SectionForm>
 
 <style>
+  .note {
+    margin: 0 0 var(--k-space-3);
+    color: var(--k-fg-muted);
+  }
+
   .preview {
     margin: 0 0 var(--k-space-2);
     padding: var(--k-space-3) var(--k-space-4);
     border: 1px solid var(--k-border);
     border-radius: var(--k-radius);
-    background: var(--k-bg-sunken);
+    background: var(--k-term-bg);
+    color: var(--k-term-fg);
     white-space: pre;
     overflow: hidden;
     text-overflow: ellipsis;

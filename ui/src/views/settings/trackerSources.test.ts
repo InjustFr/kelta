@@ -363,6 +363,14 @@ describe('settings.open toml', () => {
     expect(takeTomlRequest()).toBeNull();
   });
 
+  it('toml: true hands the All projects file to the next pane, once (#586)', async () => {
+    await import('./actions');
+    await dispatch('settings.open', { toml: true });
+    expect(takeTomlRequest()).toBe(true);
+    expect(takeTomlRequest()).toBeNull();
+    ui.settings = null;
+  });
+
   it('shows Settings over the window without a tab; ⌘, again closes it, a deep link retargets (#410)', async () => {
     await import('./actions');
     ui.settings = null;

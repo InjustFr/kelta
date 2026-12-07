@@ -698,12 +698,7 @@
   "Search settings": "Einstellungen durchsuchen",
   "Back to form": "Zurück zum Formular",
   "Applies to": "Gilt für",
-  "One project": "Ein Projekt",
   "One repository: its .kelta/config.toml sets tools, triggers, commands, env, worktree and prompt settings only": "Ein Repository: seine .kelta/config.toml setzt nur Tools, Trigger, Befehle, env, Worktree und Prompt",
-  "{n} changes": {
-    "one": "{n} Änderung",
-    "other": "{n} Änderungen"
-  },
   "Changes here apply to {where} only. {n} settings set here.": {
     "one": "Änderungen hier gelten nur für {where}. {n} Einstellung hier gesetzt.",
     "other": "Änderungen hier gelten nur für {where}. {n} Einstellungen hier gesetzt."
@@ -883,7 +878,6 @@
   "On start and when Kelta gets focus, at most every 6 hours. Check now works either way.": "Beim Start und wenn Kelta den Fokus erhält, höchstens alle 6 Stunden. „Jetzt prüfen“ funktioniert in jedem Fall.",
   "Theme id used in dark mode: bezel-dark or a [themes.<id>] with base = \"dark\".": "Theme-ID im dunklen Modus: bezel-dark oder ein [themes.<id>] mit base = \"dark\".",
   "Theme id used in light mode: bezel-light or a [themes.<id>] with base = \"light\".": "Theme-ID im hellen Modus: bezel-light oder ein [themes.<id>] mit base = \"light\".",
-  "Basics": "Grundlagen",
   "Work": "Arbeit",
   "Integrations": "Integrationen",
   "Advanced": "Erweitert",
@@ -2556,7 +2550,6 @@
   "Reconnect account": "Konto neu verbinden",
   "Open account": "Konto öffnen",
   "Open source": "Quelle öffnen",
-  "Open theme": "Design öffnen",
   "Showing cached tickets: the last refresh failed": "Zwischengespeicherte Tickets: die letzte Aktualisierung ist fehlgeschlagen",
   "Everything works.": "Alles funktioniert.",
   "Fixing failed": "Beheben fehlgeschlagen",
@@ -3068,6 +3061,11 @@
   "No matching session": "Keine passende Sitzung",
   "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden",
   "Open session": "Sitzung öffnen",
+  "Edit settings file": "Einstellungsdatei bearbeiten",
+  "Back to All projects": "Zurück zu Alle Projekte",
+  "Override settings": "Eigene Einstellungen",
+  "Colours": "Farben",
+  "changed": "geändert",
   "Workflow run": "Workflow-Lauf",
   "Phase {n} of {total}, {phase}": "Phase {n} von {total}, {phase}",
   "New (quick capture)": "Neu (Schnellerfassung)",

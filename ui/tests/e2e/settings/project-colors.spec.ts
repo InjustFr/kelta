@@ -19,7 +19,7 @@ const bar = (page: Page, id: string) =>
     );
 
 async function pickTheme(page: Page, id: string): Promise<void> {
-  await dispatch(page, 'settings.open', { section: 'general' });
+  await dispatch(page, 'settings.open', { section: 'terminal' });
   await page
     .getByRole('listbox', { name: /Dark theme/ })
     .locator(`[data-theme-id="${id}"]`)
