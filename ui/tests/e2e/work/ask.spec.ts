@@ -1,7 +1,7 @@
 // MCP `ask` (#356) on the IPC mock: the question's options as buttons on the ticket row, in Now and
 // in the answer panel; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
-// in the terminal clears the question too.
-import { expect, test, type Page } from '@playwright/test';
+// in the terminal clears the question too; long options wrap one per row and a multi-line question keeps its lines (#645).
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
 
@@ -9,21 +9,55 @@ test.beforeEach(({ page }) => withTracker(page));
 
 const SID = SESSIONS.shopClaude;
 
-async function ask(page: Page, status = 'working'): Promise<void> {
+async function ask(
+  page: Page,
+  status = 'working',
+  question = 'Which candidate?',
+  options = ['Alpha', 'Beta', 'Gamma'],
+): Promise<void> {
   await page.evaluate(
-    ([id, status]) => {
+    ([id, status, question, options]) => {
       const mock = window.__keltaMock!;
       const s = mock.state.sessions.find((x) => x.id === id)!;
       s.status = status as typeof s.status;
       s.claude!.question = {
-        question: 'Which candidate?',
-        options: ['Alpha', 'Beta', 'Gamma'],
+        question,
+        options: [...options],
         body_html: '<p>Three <strong>candidates</strong></p>',
       };
       mock.emit({ type: 'session.updated', session: structuredClone(s) });
     },
-    [SID, status] as const,
+    [SID, status, question, options] as const,
   );
+}
+
+// ~296 characters each: before #645 the buttons were one line, cut at the panel edge.
+const LONG = Array.from(
+  { length: 8 },
+  (_, i) => `Option ${i + 1}: ${'a long candidate answer that keeps going '.repeat(7).trim()}`,
+);
+
+/** Each option is shown whole: full label, no horizontal clip, inside the answer panel, fully in view once scrolled to. */
+async function expectWhole(scope: Locator): Promise<void> {
+  await expect(scope.locator('[data-testid="ask"] .label')).toHaveText(LONG);
+  const panel = scope.getByTestId('claude-answer');
+  const clipped = await panel.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll('[data-testid="ask"] button')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return (
+        r.left < box.left - 1 ||
+        r.right > box.right + 1 ||
+        b.scrollWidth > b.clientWidth + 1 ||
+        b.scrollHeight > b.clientHeight + 1
+      );
+    }).length;
+  });
+  expect(clipped).toBe(0);
+  for (const b of await panel.locator('[data-testid="ask"] button').all()) {
+    await b.scrollIntoViewIfNeeded();
+    await expect(b).toBeInViewport({ ratio: 0.95 });
+  }
 }
 
 const writes = (page: Page) =>
@@ -119,4 +153,39 @@ test('the Queue brief answers the question with 1 and the row leaves Your move (
     )
     .toEqual(['\x1b[200~Keep 3\x1b[201~', '\r']);
   await expect(now.locator(`.row.claude${row}`)).toBeVisible();
+});
+
+for (const [width, height] of [
+  [900, 600],
+  [1440, 900],
+] as const) {
+  test(`long options wrap whole in the Overview detail and the pane strip at ${width}x${height} (#645)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await ask(page, 'working', 'Which one?', LONG);
+    await page.getByTestId('sidebar-overview').click();
+    await page.locator(`[data-testid="overview-row"][data-id="${SID}"]`).click();
+    const detail = page.getByTestId('overview-detail');
+    await expect(detail).toHaveAttribute('data-id', SID);
+    await expectWhole(detail);
+
+    await dispatch(page, 'session.reveal', { session_id: SID });
+    const strip = page
+      .locator(`[data-testid="terminal-pane"][data-session-id="${SID}"]`)
+      .getByTestId('needs-strip');
+    await expectWhole(strip);
+  });
+}
+
+test('a 3-line question keeps its lines (#645)', async ({ page }) => {
+  await boot(page);
+  await ask(page, 'working', 'First line\nSecond line\nThird line');
+  await dispatch(page, 'session.reveal', { session_id: SID });
+  const q = page
+    .locator(`[data-testid="terminal-pane"][data-session-id="${SID}"]`)
+    .getByTestId('needs-strip')
+    .locator('[data-testid="ask"] .q');
+  expect(await q.innerText()).toBe('First line\nSecond line\nThird line');
 });
