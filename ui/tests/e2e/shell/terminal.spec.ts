@@ -250,7 +250,7 @@ test.describe('terminal pane', () => {
     await waitForAttached(page, 1);
   });
 
-  test('pane header shows the hooks-inactive badge for Claude sessions', async ({ page }) => {
+  test('the view header shows the hooks-inactive badge for the Claude tab', async ({ page }) => {
     await boot(page);
     await page.evaluate((id) => {
       const mock = window.__keltaMock!;
@@ -260,9 +260,9 @@ test.describe('terminal pane', () => {
         session: { ...s, claude: { ...s.claude!, hooks_active: false } },
       });
     }, SESSIONS.shopClaude);
-    const badge = page.getByTestId('hooks-badge').first();
+    const badge = page.getByTestId('view-header').getByTestId('hooks-badge');
     await expect(badge).toContainText('Live status off');
-    // Once, in the pane header: the status bar no longer repeats it (#248).
+    // Once, in the view header: the status bar no longer repeats it (#248).
     await expect(page.getByText('Live status off')).toHaveCount(1);
     const tabs = await page.getByTestId('sidebar-tab').count();
     await badge.getByRole('button', { name: 'Fix' }).click();

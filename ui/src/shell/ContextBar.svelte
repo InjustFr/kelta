@@ -150,7 +150,6 @@
 
   let plusMenu = $state<{ x: number; y: number } | null>(null);
   const PLUS: MenuItem[] = $derived([
-    { id: 'work.new', label: t('New work item'), icon: 'git-branch', kbd: chordFor('work.new') },
     { id: 'session.new', label: t('New session…'), icon: 'square-terminal', kbd: chordFor('session.new') },
   ]);
 

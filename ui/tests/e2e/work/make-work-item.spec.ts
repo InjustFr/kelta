@@ -48,7 +48,7 @@ test('with a ticket, the plain Claude becomes the claimed item’s Claude', asyn
   expect(await page.evaluate((id) => window.__kelta!.stores.sessions.get(id)?.work_item_id, sid)).toBe(
     item?.id,
   );
-  await expect(page.getByTestId('work-header-key')).toHaveText('SHOP-151');
+  await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);

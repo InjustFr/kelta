@@ -735,7 +735,7 @@
         else void dispatch('nav.back');
         break;
       case 'N':
-        void dispatch('work.new');
+        ui.openOverlay('capture');
         break;
       case 'S':
         if (cur && isNextUp(cur)) startNextUp(nextUpRows());
@@ -883,9 +883,9 @@
     <IconButton
       icon="plus"
       size="sm"
-      label={t('New work item')}
-      chord={chordFor('work.new')}
-      onclick={() => void dispatch('work.new')}
+      label={t('New')}
+      chord={chordFor('capture.open')}
+      onclick={() => ui.openOverlay('capture')}
     />
   </header>
   <FilterBar

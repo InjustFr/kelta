@@ -5,7 +5,6 @@ import type { CtlCommand, UiEvent } from '$lib/gen';
 export type SheetKey =
   | 'start_work'
   | 'start_batch'
-  | 'work_new'
   | 'make_work'
   | 'link_ticket'
   | 'create_ticket'
@@ -28,7 +27,7 @@ export type SheetKey =
   | 'workflow_run'
   | 'groom';
 /** `reopen`: the switcher listing closed projects only (#363). */
-export type OverlayKey = 'palette' | 'switcher' | 'reopen';
+export type OverlayKey = 'palette' | 'switcher' | 'reopen' | 'capture';
 /** The cross-project views (SPEC §1), shown outside any project. */
 export type GlobalView = 'tickets' | 'now' | 'reviews' | 'workflows' | 'overview';
 /** The global views' built-in layout (a tab per view) and `projectId` of their panes: never a real

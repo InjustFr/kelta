@@ -54,7 +54,6 @@ describe('registries', { timeout: 30_000 }, () => {
         'tool_picker',
         'tracker.source_picker',
         'work_dialog',
-        'work_new',
         'workflow_run',
       ].sort(),
     );

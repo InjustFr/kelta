@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Story panel (#423): docked from 1280px, floating over the panes below (#552), on the right of a work tab (`work.story`, ⌘I), the item's story in
+  // The Story panel (#423): closed by default (#576), docked from 1280px, floating over the panes below (#552), on the right of a work tab (`work.story`, ⌘I), the item's story in
   // stage order; the section of its current stage is open. Also the `work_item` pane, which the start
   // saga shows while the item has no session yet.
   import { t } from '$lib/i18n/index.svelte';

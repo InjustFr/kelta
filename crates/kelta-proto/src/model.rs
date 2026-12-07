@@ -614,6 +614,8 @@ pub enum Placement {
     ReplaceFocused,
     /// Focus an existing pane with the same content if any.
     Focused,
+    // A new tab that takes no focus and leaves the active tab as it is (quick capture, #578).
+    Background,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

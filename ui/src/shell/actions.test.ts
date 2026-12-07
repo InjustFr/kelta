@@ -19,6 +19,9 @@ const OWNED = ACTIONS.map((a) => a.id).filter(
     id === 'workflows.open' ||
     id.startsWith('tab.') ||
     id === 'session.new' ||
+    id === 'capture.open' ||
+    id === 'session.rename' ||
+    id === 'session.restart' ||
     id.startsWith('pane.') ||
     id.startsWith('attention.') ||
     id.startsWith('nav.') ||
@@ -71,6 +74,11 @@ describe('shell actions', () => {
   it('session.new opens the new-session sheet', async () => {
     await dispatch('session.new');
     expect(ui.sheet?.key).toBe('session_new');
+  });
+
+  it('capture.open opens quick capture', async () => {
+    await dispatch('capture.open');
+    expect(ui.overlay).toBe('capture');
   });
 
   it('project.goto.N (rail row N), project.next and inbox.open navigate', async () => {
@@ -163,5 +171,19 @@ describe('shell actions', () => {
     confirms.answer('restart');
     await confirmed;
     expect(restarts()).toBe(2);
+  });
+
+  it('session.restart asks before killing a live session, then restarts it', async () => {
+    const restarts = () => mock.calls.filter((c) => c.cmd === 'session_restart').length;
+    const cancelled = dispatch('session.restart');
+    await vi.waitFor(() => expect(confirms.current?.title).toContain('Restart'));
+    confirms.answer(null);
+    await cancelled;
+    expect(restarts()).toBe(0);
+
+    void dispatch('session.restart');
+    await vi.waitFor(() => expect(confirms.current).not.toBeNull());
+    confirms.answer('restart');
+    await vi.waitFor(() => expect(restarts()).toBe(1));
   });
 });

@@ -45,13 +45,14 @@ import {
 } from '$lib/layout';
 import { layout, projects, sessions, settings, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
 import { stateOf, type RunState } from '$lib/state';
-import { terminalPool } from '$lib/terminal';
+import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import { phaseNow, unfinishedWork } from '../views/work/live';
 import { maxLamp, type Lamp } from '../views/work/phase';
 
-import { confirms } from './confirm.svelte';
+import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
+import { paneIcon, sessionTitle } from './labels';
 import { sidebar } from './sidebar-state.svelte';
 
 // ---- projects -------------------------------------------------------------------------------
@@ -177,12 +178,52 @@ export async function requestStopSession(s: SessionInfo): Promise<void> {
   await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
+/** Renames a session after a prompt (pane label menu, `session.rename`). */
+export async function renameSession(s: SessionInfo): Promise<void> {
+  const name = await prompts.ask({ title: t('Rename session'), label: t('Name'), value: s.name });
+  if (name && name.trim() && name !== s.name) {
+    await sessions.rename(s.id, name.trim()).catch((err: unknown) => toasts.error(err, t('Rename failed')));
+  }
+}
+
+/**
+ * Restarts a session (pane label menu, `session.restart`). A live one asks first: the restart
+ * kills the process. Without an attached terminal view (nobody to reattach) it restarts the session alone.
+ */
+export async function restartSession(s: SessionInfo): Promise<void> {
+  if (s.lifecycle === 'live') {
+    // No primary action: Enter and ⌘↵ never pick one, Escape cancels.
+    const answer = await confirms.ask({
+      title: t('Restart “{name}”?', { name: s.name }),
+      body: t('The process is still running. Restarting kills it and starts it again.'),
+      actions: [{ id: 'restart', label: t('Restart'), variant: 'danger' }],
+    });
+    if (answer !== 'restart') return;
+  }
+  const view = terminalPool.get<TerminalView>(s.id);
+  if (view?.onRequest) return view.onRequest('restart');
+  await sessions.restart(s.id).catch((err: unknown) => toasts.error(err, t('Restarting the session failed')));
+}
+
 /** Rail label of a tab: `KEY title` for a work tab whose title lacks the key. */
 export function rowLabel(tab: Tab): string {
   const key = workItemOfTab(tab)?.ticket?.key;
   // Default titles are stored in English ("Settings"): shown in the interface language.
   const title = t(tab.title);
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;
+}
+
+/** The object icon of a tab: its first pane's (shell, editor, tool), else a square. */
+export function tabIcon(tab: Tab): string {
+  const p = allPanes(tab.root)[0];
+  const id = p ? paneSession(p) : null;
+  return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
+}
+
+/** Tab title: Claude tabs keep the conversation title (#450), else the rail label. */
+export function tabTitle(tab: Tab): string {
+  const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
+  return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
 }
 
 /** A rail row click: the project (leaving a global view), then the tab. */

@@ -540,6 +540,7 @@ export function openPane(
   ids: { tabId?: TabId; paneId?: PaneId } = {},
 ): { layout: Layout; location: PaneLocation } {
   const existing = findContent(layout, (c) => contentEquals(c, req.content));
+  const focus = req.focus && req.placement !== 'background';
   if (existing && req.placement === 'focused') {
     const next = req.focus ? focusPane(layout, existing.tabId, existing.paneId) : layout;
     return { layout: next, location: existing };
@@ -550,12 +551,18 @@ export function openPane(
   let next: Layout;
   let location: PaneLocation;
 
-  if (!current || !focused || req.placement === 'new_tab' || req.placement === 'focused') {
+  if (
+    !current ||
+    !focused ||
+    req.placement === 'new_tab' ||
+    req.placement === 'focused' ||
+    req.placement === 'background'
+  ) {
     const tab = makeTab(req.tab_title ?? defaultTitle(req.content), newPaneNode, {
       id: ids.tabId,
       work_item_id: req.work_item_id,
     });
-    next = addTab(layout, tab, { activate: req.focus || layout.tabs.length === 0 });
+    next = addTab(layout, tab, { activate: focus || layout.tabs.length === 0 });
     location = { tabId: tab.id, paneId: newPaneNode.id };
   } else if (req.placement === 'replace_focused') {
     next = updateTab(layout, current.id, (t) => ({
@@ -575,7 +582,7 @@ export function openPane(
   if (existing && !samePane && req.content.kind === 'terminal') {
     next = closePaneInLayout(next, existing.tabId, existing.paneId);
   }
-  if (req.focus) next = focusPane(next, location.tabId, location.paneId);
+  if (focus) next = focusPane(next, location.tabId, location.paneId);
   return { layout: next, location };
 }
 

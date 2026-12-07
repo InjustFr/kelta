@@ -18,7 +18,7 @@
   const track = $derived(stage(LOOP_STEPS.find((s) => s.id === current)?.at ?? 0, 'you'));
   /** The key that does the step, shown on steps 3 to 5. */
   const KEYS: Partial<Record<LoopStepId, string>> = { start: 's', review: 'enter', ship: 'p' };
-  const newWork = $derived(chordFor('work.new'));
+  const newWork = $derived(chordFor('capture.open'));
 </script>
 
 <section class="loop" data-testid="your-loop" aria-labelledby="loop-h">

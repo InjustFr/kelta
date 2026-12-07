@@ -39,7 +39,7 @@
   --k-contextbar-height: 30px; /* the bar above the panes; the window's title bar in custom chrome */
   --k-toolbar-height: var(--k-h-header); /* .k-toolbar: a view's filters */
   --k-statusbar-height: 28px;
-  --k-pane-header-height: 32px;
+  --k-pane-header-height: 24px;
   --k-control-height: var(--k-h-control);
   --k-control-height-sm: var(--k-h-control-sm); /* smallest target anywhere */
   --k-row-height: 32px; /* list rows, menu items, picker rows; mirrored by ROW_HEIGHT in lib/ui */

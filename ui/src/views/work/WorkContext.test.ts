@@ -21,9 +21,7 @@ import {
 import { idle } from '$lib/stores/loadable';
 import { currentPlatform, formatChord } from '$lib/ui';
 
-import { focus } from '../../shell/focus.svelte';
 import { chordFor } from '../../shell/labels';
-import { story } from './story/panel.svelte';
 import { workUi } from './ui.svelte';
 import WorkContext from './WorkContext.svelte';
 
@@ -52,27 +50,27 @@ async function mountSheet(key: RegisteredSheetKey) {
   return render(Sheet, { props: { ...ui.sheet!.props, onclose: () => ui.closeSheet(key) } });
 }
 
+let shown: WorkItem;
+
 function mountHeader(item: WorkItem) {
+  shown = item;
   return render(WorkContext, { props: { projectId: item.project_id, workItemId: item.id } });
 }
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
 
 async function openMenu(): Promise<HTMLElement> {
-  await fireEvent.click(await screen.findByTestId('work-menu-button'));
+  workUi.menu = shown.id;
   return screen.findByRole('menu', { name: 'Work' });
 }
 
 const glyphs = (chord: string): string => formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+');
 
 describe('work tab header', () => {
-  it('key, project and title, the stage track with whose move, and why in one sentence', async () => {
+  it('the stage strip: why and the stage track; key, title and Actions live in the view header (#576)', async () => {
     const w = item(0); // SHOP-142, Claude working
     mountHeader(w);
     const header = await screen.findByTestId('work-header');
-    expect(screen.getByTestId('work-header-key').textContent).toBe('SHOP-142');
-    expect(header.textContent).toContain('Shop');
-    await waitFor(() => expect(header.textContent).toContain('Rate-limit login attempts'));
     expect(header.dataset.phase).toBe('working');
     expect(header.querySelector('.track')?.getAttribute('data-mark')).toBe('wait');
     // All six stages named, the current one bold (#438).
@@ -86,27 +84,15 @@ describe('work tab header', () => {
     ]);
     expect(header.querySelector('.track .name.now')?.textContent).toBe('Claude');
     expect(screen.getByTestId('work-why').textContent).toBe('Waiting on others: Claude working');
-    // Status, PR, git and cost moved to the Story panel (#428).
-    for (const id of ['work-status', 'work-phase', 'work-pr', 'ahead', 'work-branch'])
+    for (const id of ['work-header-key', 'work-menu-button', 'work-status', 'work-phase', 'work-pr'])
       expect(screen.queryByTestId(id)).toBeNull();
   });
 
-  it('the primary shows the work.start chord; Leave focus shows the view.focus chord, not Esc Esc (#445)', async () => {
+  it('the primary shows the work.start chord', async () => {
     mountHeader(item(3));
     const primary = await screen.findByTestId('work-primary');
     expect(chordFor('work.start')).toBeTruthy();
     expect(primary.querySelector('kbd')?.textContent).toBe(glyphs(chordFor('work.start')!));
-    expect(screen.queryByTestId('work-leave-focus')).toBeNull();
-
-    focus.on = true;
-    try {
-      const leave = await screen.findByTestId('work-leave-focus');
-      const keys = [...leave.querySelectorAll('kbd')].map((k) => k.textContent);
-      expect(keys).toEqual([glyphs(chordFor('view.focus')!)]);
-      expect(leave.title).toContain('or Esc Esc outside a terminal');
-    } finally {
-      focus.on = false;
-    }
   });
 
   it('the mark follows the phase: to review is my move, a failed start is broken', async () => {
@@ -154,14 +140,12 @@ describe('work tab header', () => {
     await waitFor(() => expect(work.get(w.id)?.review_due).toBe(false));
   });
 
-  it('the sentence opens the Story panel of its tab, and no pane', async () => {
-    const w = item(0);
-    await layout.ensure('shop');
-    story.setOpen('shop-t1', false);
-    mountHeader(w);
-    await fireEvent.click(await screen.findByTestId('work-why'));
-    expect(story.isOpen('shop-t1')).toBe(true);
-    expect(findContent(layout.get('shop')!, (c) => c.kind === 'work_item')).toBeNull();
+  it('tracker views off: nothing under the view header, ⌘. still opens the work menu', async () => {
+    setTransport(createMockTransport().transport);
+    await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
+    mountHeader(item(0));
+    expect(screen.queryByTestId('work-header')).toBeNull();
+    expect(await openMenu()).toBeTruthy();
   });
 
   it('⌘. o opens the PR', async () => {

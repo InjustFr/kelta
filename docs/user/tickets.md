@@ -268,7 +268,7 @@ replace `{options}` in the Claude prompt, or follow it when the prompt has no `{
 picks for that route or template and starts a sheet-less `S` with them. The TOML is in
 [Settings](../SETTINGS.md).
 
-No ticket? **New work item** (`Cmd+Shift+N`, `Ctrl+Shift+N` on Linux, or `kelta-ctl start --task "..."`) starts
+No ticket? **New** (`Cmd+N`, `Ctrl+Shift+N` on Linux, with Where set to New worktree, or `kelta-ctl start --task "..."`) starts
 Claude and nvim from a task text, on a `wip/` branch (`work.scratch_branch_template`).
 
 When other work is still unfinished (work items, or your tickets in progress or in review), starting a new ticket
