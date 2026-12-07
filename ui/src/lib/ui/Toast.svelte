@@ -71,7 +71,7 @@
     animation: k-toast-in var(--k-duration) var(--k-ease);
   }
 
-  /* Lamp shapes: info = dot, warn and error = diamond. */
+  /* Level marks: info = dot, warn and error = diamond. */
   .mark {
     flex: none;
     width: 7px;

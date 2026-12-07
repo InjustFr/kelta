@@ -1,5 +1,5 @@
 // Run a saved workflow on a ticket (#233) on the IPC mock: `w` in the detail, the picker, the run in
-// a background tab, the toast's Open and Peek, the ticket row's run chip, and the run's live view (#272),
+// a background tab, the toast's Open, the ticket row's run chip, and the run's live view (#272),
 // in the Info drawer of its session's tab (#582).
 import { expect, test } from '@playwright/test';
 
@@ -7,7 +7,7 @@ import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
-test('detail w: the run opens a background tab, the toast opens and peeks its session', async ({ page }) => {
+test('detail w: the run opens a background tab, the toast opens its session', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: 'List' }).click(); // the mock layout opens the board
@@ -41,11 +41,6 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
     const args = window.__kelta!.stores.toasts.list.at(-1)!.toast.action!.args as { session_id: string };
     return args.session_id;
   });
-  await toast.getByRole('button', { name: 'Peek' }).click();
-  await expect(page.getByTestId('peek')).toHaveAttribute('data-session-id', sid);
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('peek')).toHaveCount(0);
-
   // Open (the toast's action, now dismissed) reveals the session's pane.
   await dispatch(page, 'session.reveal', { session_id: sid });
   await expect(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectMenu } from './peekMenu';
+import { detectMenu } from './claudeAnswer';
 
 // Screen tails as `session_text_tail` returns them (Claude Code 2.x).
 const BOXED = `╭──────────────────────────────────────────────────────────╮

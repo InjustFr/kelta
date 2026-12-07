@@ -31,7 +31,7 @@ test('picking Dracula in Terminal › Colours recolours the terminal, not the UI
   await expect(dark.locator('[data-theme-id="dracula"]')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => inline('--k-term-bg')).toBe('#282a36');
   expect(await css('--k-ground')).toBe(ground);
-  expect(await inline('--k-well')).toBe('');
+  expect(await inline('--k-ground')).toBe('');
 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-pane')).toHaveCount(0);
@@ -113,5 +113,5 @@ test('an imported theme with one flat surface adds no UI floor notes and recolou
   const css = (name: string) =>
     page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
   await expect.poll(() => css('--k-term-bg')).toBe(flat);
-  expect(await css('--k-well')).toBe('');
+  expect(await css('--k-ground')).toBe('');
 });

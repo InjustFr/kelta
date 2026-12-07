@@ -158,7 +158,7 @@
     padding-block: var(--k-space-2);
     padding-inline: var(--k-space-4);
     white-space: normal;
-    --track-bg: var(--k-well);
+    --track-bg: var(--k-ground);
   }
 
   .tk.has-source {

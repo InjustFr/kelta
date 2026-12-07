@@ -31,7 +31,7 @@
     font-variant-numeric: tabular-nums;
     line-height: 1;
     white-space: nowrap;
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-fg-muted);
   }
 

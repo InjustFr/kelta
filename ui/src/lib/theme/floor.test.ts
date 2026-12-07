@@ -83,19 +83,15 @@ describe('contrast floor', () => {
     expect(notes).toContain('Some text or borders stay below the contrast floor');
   });
 
-  it('resolveTheme applies the fixes and keeps Bezel clean', () => {
+  it('resolveTheme keeps the floor notes, sets only terminal vars and keeps Bezel clean', () => {
     const s = {
       ...settingsDefault,
       app: { ...settingsDefault.app, dark_theme: 'moon' },
       themes: { moon: { name: 'Moon', base: 'dark' as const, ui: moon, terminal: {} } },
     };
     const r = resolveTheme(s as unknown as typeof settingsDefault, 'dark');
-    const { fixed, notes } = floor(moon);
-    expect(r.vars).toMatchObject({
-      '--k-bezel': fixed.bezel,
-      '--k-fg-subtle': fixed.fg_subtle,
-      '--k-well': moon.well,
-    });
+    const { notes } = floor(moon);
+    expect(Object.keys(r.vars).every((k) => k.startsWith('--k-term-'))).toBe(true);
     expect(r.notes).toEqual(notes);
     expect(resolveTheme(settingsDefault, 'dark').notes).toEqual([]);
   });

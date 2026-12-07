@@ -15,6 +15,7 @@
     Who,
   } from '$lib/gen';
   import { openExternal, trackerAssign } from '$lib/ipc/commands';
+  import { LAMP_STATE } from '$lib/state';
   import { GLOBAL, projects, sessions, settings, tags, tickets, toasts, ui, work } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
@@ -24,10 +25,10 @@
     EmptyState,
     ErrorState,
     Icon,
-    Lamp,
     LoadBar,
     Menu,
     ROW_HEIGHT,
+    StateIcon,
     VirtualList,
     relativeTime,
     type MenuItem,
@@ -1254,7 +1255,9 @@
                 >
                   <span class="card-row first">
                     <span class="key">{item.ticket.ref.key}</span>
-                    <Lamp level={shownPhase(item)?.lamp ?? 'none'} title={shownPhase(item)?.label} />
+                    <span title={shownPhase(item)?.label}
+                      ><StateIcon state={LAMP_STATE[shownPhase(item)?.lamp ?? 'none']} size={14} /></span
+                    >
                     {#if hasWork(item)}<Badge tone="accent" title={t('Local work in progress')}
                         >{t('work')}</Badge
                       >{/if}
@@ -1499,7 +1502,7 @@
     display: flex;
     gap: var(--k-space-3);
     padding: var(--k-space-3);
-    background: var(--k-well);
+    background: var(--k-ground);
     overflow: auto;
   }
 
@@ -1509,7 +1512,7 @@
     flex-direction: column;
     min-height: 0;
     border-radius: var(--k-radius-sm);
-    background: var(--k-bezel);
+    background: var(--k-sunken);
   }
 
   .lane.over {
@@ -1544,7 +1547,7 @@
     padding: var(--k-space-3);
     border: 1px solid var(--k-border);
     border-radius: var(--k-radius-sm);
-    background: var(--k-well);
+    background: var(--k-ground);
     color: inherit;
     text-align: left;
     cursor: grab;

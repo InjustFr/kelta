@@ -6,9 +6,10 @@
   import { dispatch } from '$lib/actions';
   import { openExternal, reviewApprove, reviewComment, reviewRequestChanges } from '$lib/ipc/commands';
   import { isIpcError } from '$lib/ipc/transport';
+  import { LAMP_STATE } from '$lib/state';
   import { reviews, toasts } from '$lib/stores';
   import { reviewKey } from '$lib/stores/reducers';
-  import { Badge, Button, EmptyState, ErrorState, HtmlContent, Icon, Lamp } from '$lib/ui';
+  import { Badge, Button, EmptyState, ErrorState, HtmlContent, Icon, StateIcon } from '$lib/ui';
 
   import { reviewCtx } from '../plugins/actions';
   import PluginActions from '../plugins/PluginActions.svelte';
@@ -381,7 +382,9 @@
               {#each detail.checks as c, i (i)}
                 {@const g = ciGlyph(c.state)}
                 <li>
-                  <span class="k-row-lamp"><Lamp level={g.lamp} title={g.label} /></span>
+                  <span class="k-row-lamp" title={g.label}
+                    ><StateIcon state={LAMP_STATE[g.lamp]} size={12} /></span
+                  >
                   {#if c.url}
                     {@const url = c.url}
                     <button
@@ -474,7 +477,7 @@
     align-items: center;
     gap: var(--k-space-3);
     padding: var(--k-space-2) var(--k-space-4);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-warn);
   }
 

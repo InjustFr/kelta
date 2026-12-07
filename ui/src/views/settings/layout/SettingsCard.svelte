@@ -34,7 +34,7 @@
     margin-top: var(--k-space-3);
     border: 1px solid var(--k-border);
     border-radius: var(--k-radius);
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 
   header {

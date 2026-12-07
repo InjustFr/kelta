@@ -1,7 +1,6 @@
 <script lang="ts">
   // The Overview (DIRECTION #570 §5.1): every Claude session and workflow run across open projects, by state.
   import type { PaneProps } from '$app/registry';
-  import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch } from '$lib/actions';
@@ -18,10 +17,8 @@
 
   import { chordFor, elapsed } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
-  import { answer } from '../../shell/peek.svelte';
-  import { detectMenu } from '../../shell/peekMenu';
+  import { answer, detectMenu } from '$lib/claudeAnswer';
   import { questionOf } from '../work/phase';
-  import { REFRESH_MS } from '../workflows/board';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
@@ -42,14 +39,9 @@
   );
   const rows = $derived(base.map((r) => ({ ...r, at: clock.since.get(r.id)?.at ?? r.first })));
 
-  // The runs (#579): a re-armed one-shot while Overview shows (no intervals, ARCHITECTURE §13), the board's interval.
-  let tick = $state(0);
+  // The runs (#579): the store refreshes them while Overview or Workflows shows.
   $effect(() => {
-    if (!shown) return;
-    void tick;
-    untrack(() => void workflowRuns.load());
-    const timer = setTimeout(() => (tick += 1), REFRESH_MS);
-    return () => clearTimeout(timer);
+    if (shown) return workflowRuns.watch();
   });
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
@@ -181,7 +173,7 @@
         break;
       default: {
         // `1`–`9` answer the selected session's question (#580). Behind Claude's own prompt (needs_input) the
-        // digit goes raw to its menu, as the peek does, and only when the tail shows that option.
+        // digit goes raw to its menu, as Claude's prompt takes it, and only when the tail shows that option.
         const s = cur?.session;
         if (!s || !/^[1-9]$/.test(e.key)) return;
         const key = e.key;

@@ -48,7 +48,6 @@
     VIEW_NAMES,
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
-  import { peekHover, peekTarget } from './peek.svelte';
   import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
   import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
@@ -473,7 +472,6 @@
                     data-tab-id={tab.id}
                     data-work-id={tab.work_item_id ?? undefined}
                     data-state={st ?? undefined}
-                    use:peekHover={() => peekTarget(liveSessionsOfTab(tab))}
                     draggable="true"
                     onclick={() => selectRow(p.id, tab.id)}
                     onauxclick={(e) => {

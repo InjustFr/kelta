@@ -15,8 +15,17 @@
   import type { TerminalView, ViewState } from '$lib/terminal/view';
   import { dispatch } from '$lib/actions';
   import { outsideJump, sessionTextTail } from '$lib/ipc/commands';
-  import { stateOf } from '$lib/state';
-  import { Button, currentPlatform, EmptyState, ErrorState, Kbd, Lamp, Menu, type MenuItem } from '$lib/ui';
+  import { LAMP_STATE, stateOf } from '$lib/state';
+  import {
+    Button,
+    currentPlatform,
+    EmptyState,
+    ErrorState,
+    Kbd,
+    Menu,
+    StateIcon,
+    type MenuItem,
+  } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte'; // by path: the $lib/ui index would make a cycle
 
   import { phaseNow } from '../work/live';
@@ -248,9 +257,8 @@
       <ul class="claims" data-testid="run-claims" aria-label={t("Tickets held by this session's runs")}>
         {#each claims as w (w.id)}
           <li title={w.run?.note ?? undefined}>
-            <Lamp level={phaseNow(w).lamp} />{workKey(w)} · {w.run?.phase ?? t('claimed')} · {runStatusLabel(
-              w.run?.state ?? '',
-            )}
+            <StateIcon state={LAMP_STATE[phaseNow(w).lamp]} size={14} />{workKey(w)} · {w.run?.phase ??
+              t('claimed')} · {runStatusLabel(w.run?.state ?? '')}
           </li>
         {/each}
       </ul>
@@ -385,7 +393,7 @@
     margin: 0;
     padding: var(--k-space-1) var(--k-space-2);
     list-style: none;
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-fg-muted);
     font-size: var(--k-font-size-xs);
     border-radius: var(--k-radius-sm);
@@ -407,7 +415,7 @@
     align-items: center;
     gap: var(--k-space-3);
     padding: var(--k-space-2) var(--k-space-3);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-fg);
     z-index: 3;
   }
@@ -416,7 +424,7 @@
     width: 7px;
     height: 7px;
     transform: rotate(45deg);
-    background: var(--k-lamp-error);
+    background: var(--k-state-failed);
   }
 
   .mark.parked {
@@ -457,6 +465,6 @@
     position: absolute;
     inset: 0;
     z-index: 3;
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 </style>

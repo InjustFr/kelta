@@ -96,7 +96,7 @@ export async function runWorkflowOn(
   }
 }
 
-/** A new run: a toast to open or peek it. One already running on the ticket or PR: opened. */
+/** A new run: a toast to open it. One already running on the ticket or PR: opened. */
 function announce(start: WorkflowStart, text: string): void {
   const args = { session_id: start.session.id };
   if (start.running) {
@@ -109,6 +109,5 @@ function announce(start: WorkflowStart, text: string): void {
     level: 'info',
     text,
     action: { label: t('Open'), command: 'session.reveal', args },
-    secondary: { label: t('Peek'), command: 'session.peek', args },
   });
 }
