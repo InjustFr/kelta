@@ -26,12 +26,12 @@ export type Placed = { run: WorkflowBoardRun; state: RunState };
 
 export type Column = { title: string; detail: string; declared: boolean; finished: boolean; cards: Placed[] };
 
-/** Needs you, then Failed, then Working at the top of a phase column (#627). */
+/** Needs you, then Failed, then Working at the top of every column, Finished included (#627, #638). */
 const RANK: Record<RunState, number> = { needs: 0, failed: 1, working: 2, done: 3, idle: 3 };
 
 /**
  * The board's columns (#627): its phases in order (declared, then those its runs report), then Finished.
- * A completed run is Finished (newest end first); any other run stays in its phase's column, so a failed or stalled run shows where it stopped (Needs you, Failed, Working, oldest start first).
+ * A completed run is Finished (Needs you first, then newest end first); any other run stays in its phase's column, so a failed or stalled run shows where it stopped (Needs you, Failed, Working, oldest start first).
  */
 export function columns(b: WorkflowBoard, all: readonly SessionInfo[], now: number): Column[] {
   const placed = b.runs.map((run) => ({ run, state: stateOfRun(run, all, now) }));
@@ -50,7 +50,7 @@ export function columns(b: WorkflowBoard, all: readonly SessionInfo[], now: numb
       detail: '',
       declared: true,
       finished: true,
-      cards: placed.filter(done).sort((a, c) => end(c) - end(a)),
+      cards: placed.filter(done).sort((a, c) => RANK[a.state] - RANK[c.state] || end(c) - end(a)),
     },
   ];
 }
@@ -76,6 +76,11 @@ export function moveOnBoard(
 export function cardKey(r: WorkflowBoardRun): string {
   if (r.ticket_number != null) return `#${r.ticket_number}`;
   return r.ticket_key ?? r.run_id.split('-')[0]!;
+}
+
+/** The card's and the detail's title: the run's, else "{name} run". */
+export function titleOf(r: Pick<WorkflowBoardRun, 'title'>, name: string): string {
+  return r.title ?? t('{name} run', { name });
 }
 
 /** "12 min" / "3 h" of a span. */

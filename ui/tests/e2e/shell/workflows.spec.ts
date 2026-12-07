@@ -31,7 +31,7 @@ const emitClaudeRun = (page: Page) =>
 /** Under motion a leaving card stays in the DOM for a moment: scope card locators by column. */
 const cards = (host: Locator, column: string) => host.locator(`[data-column="${column}"] [data-run]`);
 
-/** Moves wf_a1b2c3d4 from Spec to Code through the mock; the most Web Animations its card in Code ran over 10 frames (-1: never arrived). */
+/** Moves wf_a1b2c3d4 from Spec to Code through the mock; the most animations (its own, or the flying copy) its card in Code ran over 10 frames (-1: never arrived). */
 const moveRun = (page: Page) =>
   page.evaluate(async () => {
     const mock = window.__keltaMock!;
@@ -45,11 +45,52 @@ const moveRun = (page: Page) =>
     }
     let most = 0;
     for (let i = 0; i < 10 && el; i++) {
-      most = Math.max(most, el.getAnimations().length);
+      most = Math.max(most, el.getAnimations().length + document.querySelectorAll('[data-travel]').length);
       await frame();
     }
     return el ? most : -1;
   });
+
+/** Moves wf_a1b2c3d4 from Spec to `phase` and freezes the flying copy `ms` into its flight (#638): its centre, the two lanes' edges, its opacity, and how many lanes scroll sideways. */
+const flyRun = (page: Page, phase: string, ms: number) =>
+  page.evaluate(
+    async ([phase, ms]) => {
+      const seen = new Promise<HTMLElement>((resolve) => {
+        const mo = new MutationObserver(() => {
+          const g = document.querySelector<HTMLElement>('[data-travel]');
+          if (g) {
+            mo.disconnect();
+            resolve(g);
+          }
+        });
+        mo.observe(document.body, { childList: true });
+      });
+      const mock = window.__keltaMock!;
+      mock.state.workflowBoard.runs[0]!.phase = phase!;
+      mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_a1b2c3d4' } as never });
+      const ghost = await seen;
+      const a = ghost.getAnimations()[0]!;
+      a.pause();
+      a.currentTime = Number(ms);
+      const lane = (c: string) =>
+        document.querySelector(`[data-column="${c}"] .lane`)!.getBoundingClientRect();
+      const g = ghost.getBoundingClientRect();
+      return {
+        mid: (g.left + g.right) / 2,
+        fromRight: lane('Spec').right,
+        toLeft: lane(phase!).left,
+        opacity: getComputedStyle(ghost).opacity,
+        wide: [...document.querySelectorAll('.lane')].filter((l) => l.scrollWidth > l.clientWidth).length,
+      };
+    },
+    [phase, ms] as const,
+  );
+
+/** Lands the frozen copy. */
+const land = (page: Page) =>
+  page.evaluate(() =>
+    document.querySelectorAll('[data-travel]').forEach((g) => g.getAnimations().forEach((a) => a.finish())),
+  );
 
 async function globalSave(page: Page): Promise<unknown> {
   const saves = await callsOf(page, 'layout_save');
@@ -245,6 +286,23 @@ test.describe('with motion on', () => {
     expect(await moveRun(page)).toBeGreaterThan(0);
     await expect(cards(host, 'Spec')).toHaveCount(0);
   });
+
+  test('a run that skips a phase flies over the board, outside the lanes (#638)', async ({ page }) => {
+    await boot(page);
+    await page.getByTestId('sidebar-workflows').click();
+    const host = page.getByTestId('global-host');
+    await expect(cards(host, 'Spec')).toHaveCount(1);
+    const f = await flyRun(page, 'Review', 20);
+    expect(f.mid).toBeGreaterThan(f.fromRight);
+    expect(f.mid).toBeLessThan(f.toLeft);
+    expect(f.opacity).toBe('1');
+    expect(f.wide).toBe(0);
+    await land(page);
+    await expect(page.locator('[data-travel]')).toHaveCount(0);
+    await expect(cards(host, 'Review')).toHaveCount(1);
+    await expect(cards(host, 'Review')).toHaveCSS('opacity', '1');
+    await expect(cards(host, 'Spec')).toHaveCount(0);
+  });
 });
 
 test('under reduced motion the card is simply in its new column', async ({ page }) => {
@@ -291,6 +349,25 @@ test('no run in 24 h: every column is drawn with an empty lane and one line abov
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
+
+    test.describe('with motion on', () => {
+      test.use({ reducedMotion: 'no-preference' });
+
+      test(`workflows move screenshot ${colorScheme}, a card flying from Spec to Review`, async ({
+        page,
+      }) => {
+        await boot(page);
+        await page.getByTestId('sidebar-workflows').click();
+        const host = page.getByTestId('global-host');
+        await expect(cards(host, 'Spec')).toHaveCount(1);
+        await flyRun(page, 'Review', 40);
+        const path = test.info().outputPath(`workflows-move-${colorScheme}.png`);
+        // No `animations: 'disabled'`: it would finish the copy.
+        await page.screenshot({ path, caret: 'hide' });
+        await test.info().attach(`workflows-move-${colorScheme}`, { path, contentType: 'image/png' });
+        await land(page);
+      });
+    });
 
     test(`workflows screenshot ${colorScheme}, detail open on a running run`, async ({ page }) => {
       await boot(page);

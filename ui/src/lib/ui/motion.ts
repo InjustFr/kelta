@@ -63,29 +63,81 @@ export function glide(
 }
 
 const still: TransitionConfig = { duration: 0 };
-// No counterpart (first load, a new run, another workflow): the card just shows or goes.
-const [sendPair, receivePair] = crossfade({
-  duration: DURATION.move,
-  easing: cubicOut,
-  fallback: () => still,
-});
+/** `--k-ease` (tokens.css) for Web Animations, which take no CSS variable. */
+const EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
 
-/** A Workflows card leaving its column (`out:moveOut={{ key }}`, #627): it travels to its new column; still when off. Reduced still registers it, so `moveIn` can tell a move from a new card. */
-export function moveOut(node: Element, params: { key: string }): TransitionConfig | (() => TransitionConfig) {
-  const m = motion();
-  if (m === 'off') return still;
-  const paired = sendPair(node, params);
-  return m === 'on' ? paired : () => (paired(), still);
+type Move = (node: Element, params: { key: string }) => TransitionConfig | (() => TransitionConfig);
+
+/**
+ * A Workflows card changing column (#627, #638): `const { moveOut, moveIn } = movePair()` once per board, so two panes never pair
+ * each other's cards, then `out:moveOut={{ key }}` / `in:moveIn={{ key }}`. On: a copy flies from the old place to the new one over
+ * the board, since the lanes clip their own cards. Reduced: the card fades in where it lands (90ms, opacity only). Off, or no
+ * counterpart (first load, a new run, another workflow): it just shows or goes.
+ */
+export function movePair(): { moveOut: Move; moveIn: Move } {
+  const [send, receive] = crossfade({ duration: DURATION.move, easing: cubicOut, fallback: () => still });
+  // Where each leaving card was, read before Svelte removes it; its arriving counterpart takes it.
+  const from = new Map<string, DOMRect>();
+  return {
+    moveOut(node, params) {
+      const m = motion();
+      if (m === 'off') return still;
+      // Reduced still registers it, so `moveIn` can tell a move from a new card.
+      const paired = send(node, params);
+      if (m === 'on') from.set(params.key, node.getBoundingClientRect());
+      return () => {
+        if (!paired().duration) from.delete(params.key);
+        return still;
+      };
+    },
+    moveIn(node, params) {
+      const m = motion();
+      if (m === 'off') return still;
+      const paired = receive(node, params);
+      if (m === 'reduced')
+        return () =>
+          paired().duration
+            ? { duration: DURATION.fast, easing: cubicOut, css: (t: number) => `opacity: ${t}` }
+            : still;
+      return () => {
+        const rect = from.get(params.key);
+        from.delete(params.key);
+        // paired() first: it also clears crossfade's own maps.
+        if (paired().duration && rect) travel(rect, node as HTMLElement);
+        return still;
+      };
+    },
+  };
 }
 
-/** The same card arriving in its new column: moves from its old place in 160ms; when reduced, fades in where it lands (90ms, opacity only). */
-export function moveIn(node: Element, params: { key: string }): TransitionConfig | (() => TransitionConfig) {
-  const m = motion();
-  if (m === 'off') return still;
-  const paired = receivePair(node, params);
-  if (m === 'on') return paired;
-  return () =>
-    paired().duration
-      ? { duration: DURATION.fast, easing: cubicOut, css: (t: number) => `opacity: ${t}` }
-      : still;
+/** The flight (#638): a copy of the arriving card over everything but menus, from `rect` to where the card landed; the card shows when the copy lands. */
+function travel(rect: DOMRect, card: HTMLElement): void {
+  const at = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('data-run');
+  ghost.removeAttribute('aria-current');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  ghost.dataset.travel = '';
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    left: `${at.left}px`,
+    top: `${at.top}px`,
+    width: `${at.width}px`,
+    height: `${at.height}px`,
+    margin: '0',
+    zIndex: 'var(--k-z-drawer)',
+    pointerEvents: 'none',
+  });
+  // Clone first: the copy must not inherit the hidden card's opacity.
+  card.style.opacity = '0';
+  document.body.append(ghost);
+  const a = ghost.animate(
+    [{ transform: `translate(${rect.left - at.left}px, ${rect.top - at.top}px)` }, { transform: 'none' }],
+    { duration: DURATION.move, easing: EASE },
+  );
+  a.onfinish = a.oncancel = () => {
+    ghost.remove();
+    card.style.opacity = '';
+  };
 }

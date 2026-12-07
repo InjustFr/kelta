@@ -13,23 +13,13 @@
   import { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { isStalled } from '$lib/state';
-  import {
-    DURATION,
-    EmptyState,
-    ErrorState,
-    Icon,
-    Spinner,
-    StateIcon,
-    glide,
-    moveIn,
-    moveOut,
-  } from '$lib/ui';
+  import { DURATION, EmptyState, ErrorState, Icon, Spinner, StateIcon, glide, movePair } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
-  import { cardKey, columns, moveOnBoard, span, workflowList } from './board';
+  import { cardKey, columns, moveOnBoard, span, titleOf, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
@@ -44,6 +34,8 @@
   let tick = $state(0);
   let now = $state(Date.now());
   let seq = 0;
+  // One pair per pane (#638): two Workflows panes never pair a card with the other's.
+  const { moveOut, moveIn } = movePair();
 
   async function load(): Promise<void> {
     const n = ++seq;
@@ -309,7 +301,7 @@
         <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
       {/if}
       <div class="board" style:--n={cols.length}>
-        {#each cols as col (col.finished ? '\u0000finished' : col.title)}
+        {#each cols as col (col.finished ? 'finished' : 'p:' + col.title)}
           <section
             class="col"
             class:finished={col.finished}
@@ -330,7 +322,7 @@
             </h3>
             <div class="lane">
               {#each col.cards as { run: r, state } (r.run_id)}
-                {@const title = r.title ?? t('{name} run', { name })}
+                {@const title = titleOf(r, name)}
                 {@const stalled = state === 'failed' && isStalled(r, now)}
                 {@const detail = stalled ? t('Stalled') : col.finished ? r.result_status : r.agent}
                 <button
@@ -384,7 +376,7 @@
       <RunDetail
         run={cur.run}
         state={cur.state}
-        title={cur.run.title ?? t('{name} run', { name })}
+        title={titleOf(cur.run, name)}
         sessionId={sessionOf(cur.run)?.id}
         onsession={canSession(cur.run) ? () => openSession(cur!.run) : undefined}
         onticket={() => openTicket(cur!.run)}
@@ -668,10 +660,11 @@
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
+  /* A long key (PLATFORM-12345) ellipsizes at half the line, full key in its title (#627 spec). */
   .key {
     grid-area: key;
     justify-self: start;
-    max-width: 100%;
+    max-width: 50%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
