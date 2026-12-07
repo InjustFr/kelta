@@ -680,6 +680,8 @@ async fn workflow_runs_follow_hooks_and_files() {
 
     hook("PostToolUse", Some("Workflow"), serde_json::json!({"tool_response": {"runId": "wf_t1-1"}}));
     assert_eq!(runs(), [("running".to_owned(), vec![])]);
+    let ran = || h.ui.notifications().into_iter().filter(|n| n.run_id.is_some()).collect::<Vec<_>>();
+    assert!(ran().is_empty(), "a running run does not notify");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].name.as_deref(), Some("demo"));
 
     std::fs::write(
@@ -694,9 +696,18 @@ async fn workflow_runs_follow_hooks_and_files() {
     assert_eq!(r[1].1, [("implement-#1".to_owned(), false)]);
     assert_eq!(r[2].1, [("implement-#1".to_owned(), true)]);
 
+    h.cfg.update(|s| {
+        s.notifications.claude_done = true;
+        s.notifications.only_when_unfocused = false;
+    });
     std::fs::write(sess.join("workflows/wf_t1-1.json"), r#"{"status":"completed","totalTokens":9}"#).unwrap();
     hook("Stop", None, serde_json::json!({}));
     hook("Stop", None, serde_json::json!({}));
+    let ran = ran();
+    assert_eq!(ran.len(), 1, "a run's end notifies once");
+    assert_eq!(ran[0].run_id.as_deref(), Some("wf_t1-1"));
+    assert_eq!(ran[0].session_id.as_ref(), Some(&s.id));
+    assert_eq!(ran[0].title, "demo finished");
     assert_eq!(runs().len(), 4, "a finished run is not read again");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].total_tokens, Some(9));
 
@@ -728,6 +739,7 @@ async fn focus_mode_holds_notifications_but_blocked_ones() {
         urgency,
         project_id: None,
         session_id: None,
+        run_id: None,
     };
     assert!(h.core.notify_focus(true).is_empty());
     h.core.notify(n("SHOP-1 ready to review", Urgency::Normal)).await.unwrap();
@@ -777,6 +789,7 @@ async fn notification_fallback_toast_links_settings_as_secondary() {
         urgency: Urgency::Normal,
         project_id: None,
         session_id: None,
+        run_id: None,
     };
     h.core.notify(n).await.unwrap();
     let toast = first_toast(&h);

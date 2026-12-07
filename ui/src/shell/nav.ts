@@ -16,6 +16,7 @@ import type {
   Tab,
   TabId,
   ToolInfo,
+  UiEvent,
   WorkItem,
 } from '$lib/gen';
 import { sessionSpawn, windowDetach, workCheckPrs } from '$lib/ipc/commands';
@@ -423,6 +424,15 @@ export async function openRuns(sessionId: SessionId): Promise<boolean> {
   if (!loc) return false;
   info.setOpen(loc.tabId, true);
   return true;
+}
+
+/** A clicked desktop notification (#647): a run opens its card on the Workflows board, a session its tab with the pane (and its Needs you strip) focused, else the project. */
+export async function openNotification(
+  ev: Pick<Extract<UiEvent, { type: 'notification.clicked' }>, 'project_id' | 'session_id' | 'run_id'>,
+): Promise<void> {
+  if (ev.run_id) return openView('workflows', ev.run_id);
+  if (ev.session_id && (await revealSession(ev.session_id))) return;
+  if (ev.project_id) await activateProject(ev.project_id);
 }
 
 // ---- opening content ------------------------------------------------------------------------

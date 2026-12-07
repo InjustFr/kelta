@@ -22,6 +22,7 @@ import {
   focusedSessionId,
   gotoRailRow,
   openContent,
+  openNotification,
   openRuns,
   openView,
   railProjects,
@@ -396,6 +397,23 @@ describe('sessions', () => {
     expect(layout.get('shop')!.tabs).toHaveLength(tabs + 1);
     expect(focusedSessionId()).toBe(SHOP_CLAUDE);
     expect(calls('session_kill')).toEqual([]);
+  });
+
+  it('a clicked notification with a run opens its card on the Workflows board (#647)', async () => {
+    await openNotification({ project_id: 'shop', session_id: SHOP_CLAUDE, run_id: 'wf_b2c3d4e5' });
+    expect(ui.view).toBe('workflows');
+    expect(ui.select).toEqual({ view: 'workflows', key: 'wf_b2c3d4e5' });
+  });
+
+  it('a clicked notification with a session reveals it (#647)', async () => {
+    await openNotification({ project_id: 'billing', session_id: BILLING_CLAUDE, run_id: null });
+    expect(projects.activeId).toBe('billing');
+    expect(focusedSessionId()).toBe(BILLING_CLAUDE);
+  });
+
+  it('a clicked notification for a gone session opens its project (#647)', async () => {
+    await openNotification({ project_id: 'billing', session_id: 'gone', run_id: null });
+    expect(projects.activeId).toBe('billing');
   });
 });
 

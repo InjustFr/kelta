@@ -11,13 +11,15 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use kelta_proto::error::KeltaError;
-use kelta_proto::events::UiEvent;
+use kelta_proto::events::{Notification, UiEvent};
+use kelta_proto::ext::Urgency;
 use kelta_proto::hooks::{HookPayload, names};
 use kelta_proto::ids::SessionId;
 use kelta_proto::model::{ClaudeRun, ClaudeRunAgent, ClaudeRunPhase, TranscriptLine};
 use serde_json::Value;
 
 use crate::Core;
+use crate::status::NotifyKind;
 
 const RUNNING: &str = "running";
 const RESULT_CHARS: usize = 4000;
@@ -76,6 +78,10 @@ impl Core {
                 changed
             };
             if changed {
+                // `todo` holds unfinished runs only: a run's end notifies once.
+                if run.status != RUNNING {
+                    self.notify_run_end(&run);
+                }
                 self.emit(UiEvent::WorkflowUpdated { run });
             }
         }
@@ -106,6 +112,36 @@ impl Core {
         .ok_or_else(|| KeltaError::not_found(format!("workflow run {run_id}")))?;
         let path = dir.join("subagents/workflows").join(run_id).join(format!("agent-{agent_id}.jsonl"));
         Ok(transcript_tail(&read_tail(&path)?))
+    }
+
+    /// A run ended (#647): completed notifies as Claude done, killed (stopped on purpose) never, any other
+    /// end as blocked; the click opens its card on the Workflows board.
+    fn notify_run_end(&self, run: &ClaudeRun) {
+        let (kind, en) = match run.status.as_str() {
+            "completed" => (NotifyKind::ClaudeDone, "{} finished"),
+            "killed" => return,
+            _ => (NotifyKind::ClaudeNeedsInput, "{} failed"),
+        };
+        let Some(info) = self.sessions.lock().get(&run.session_id).map(|e| e.info.clone()) else { return };
+        let settings = self.cfg.effective(Some(&info.project_id));
+        if !crate::notifier::should_notify(
+            kind,
+            &settings.notifications,
+            self.bridge.window_state(),
+            self.is_visible(&run.session_id),
+            crate::notifier::local_minute_of_day(),
+        ) {
+            return;
+        }
+        let name = run.name.as_deref().unwrap_or(&run.run_id);
+        self.deliver(Notification {
+            title: kelta_proto::i18n::tr(settings.app.language, en).replace("{}", name),
+            body: Some(info.name),
+            urgency: Urgency::Normal,
+            project_id: Some(info.project_id),
+            session_id: Some(run.session_id.clone()),
+            run_id: Some(run.run_id.clone()),
+        });
     }
 }
 

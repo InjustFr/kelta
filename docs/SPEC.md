@@ -255,7 +255,7 @@ Terminal key handling: programs that enable the kitty keyboard protocol get kitt
 
 ## 7. Notifications
 
-Desktop notifications (`tauri-plugin-notification`) fire only when the related pane is not visible or the window is unfocused (`notifications.only_when_unfocused`), outside `quiet_hours`: Claude needs input, Claude done, new review request, CI failed on my PR, my PR approved / changes requested, bell in a background project. Click → focus window, project, tab and pane (macOS: focus app if click routing unsupported). Dock badge (macOS) / urgency hint (Linux) = number of sessions needing input.
+Desktop notifications (notify-rust on macOS/Linux, `tauri-plugin-notification` elsewhere) fire only when the related pane is not visible or the window is unfocused (`notifications.only_when_unfocused`), outside `quiet_hours`: Claude needs input, Claude done, new review request, CI failed on my PR, my PR approved / changes requested, bell in a background project, a Claude `Workflow` run of a Kelta session that ends (completed: `claude_done`; failed: `claude_blocked`; killed: none). Click (#647) → Kelta comes to the front; a run's notification opens Workflows with its card selected, a session's opens its tab with the pane focused (the Needs you strip shows the question), else its project. Linux: the click arrives only where the notification server supports the `default` action (GNOME, KDE, mako, dunst, swaync do; others show the notification but the click does nothing). At most 16 notifications wait for a click at once; past that they show without a target. Dock badge (macOS) / urgency hint (Linux) = number of sessions needing input.
 
 ## 8. Platform behaviour
 

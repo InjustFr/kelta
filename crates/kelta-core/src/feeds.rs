@@ -1787,6 +1787,7 @@ impl Core {
             urgency: Urgency::Normal,
             project_id: project,
             session_id: None,
+            run_id: None,
         });
     }
 
