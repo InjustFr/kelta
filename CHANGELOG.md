@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.21.1](https://github.com/InjustFr/kelta/compare/v1.21.0...v1.21.1) (2026-12-07)
+
+### Bug Fixes
+
+* **shell:** footer gear alignment does not depend on CSS order ([#639](https://github.com/InjustFr/kelta/issues/639)) ([bfd9803](https://github.com/InjustFr/kelta/commit/bfd980335b20ef2760c2bd5d37f56a6cb5b653ea))
+
 ## [1.21.0](https://github.com/InjustFr/kelta/compare/v1.20.0...v1.21.0) (2026-12-07)
 
 ### Features
