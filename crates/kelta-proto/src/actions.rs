@@ -299,9 +299,10 @@ mod tests {
             parts.push(key);
             parts.join("+")
         }
-        let mac = |a: &ActionMeta| a.mac.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>();
-        let modes: [(&str, &dyn Fn(&ActionMeta) -> Vec<String>); 2] =
-            [("macos and linux super", &mac), ("linux ctrl_shift", &ActionMeta::linux)];
+        type Chords = fn(&ActionMeta) -> Vec<String>;
+        let mac: Chords = |a| a.mac.iter().map(|c| (*c).to_owned()).collect();
+        let modes: [(&str, Chords); 2] =
+            [("macos and linux super", mac), ("linux ctrl_shift", ActionMeta::linux)];
         for (mode, chords) in modes {
             let mut seen = BTreeMap::new();
             for a in ACTIONS {
