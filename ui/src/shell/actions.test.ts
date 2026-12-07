@@ -75,7 +75,8 @@ describe('shell actions', () => {
 
   it('project.goto.N (rail row N), project.next and inbox.open navigate', async () => {
     await layout.ensure('billing');
-    await dispatch('project.goto.2'); // work rows: one per open work tab
+    await layout.ensure('shop');
+    await dispatch('project.goto.4'); // sidebar rows: shop's 3 tabs, then billing's
     expect(projects.activeId).toBe('billing');
     await dispatch('project.next');
     expect(projects.activeId).toBe('kelta-tools');

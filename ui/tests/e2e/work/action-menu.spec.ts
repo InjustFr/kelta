@@ -68,7 +68,7 @@ test('Tickets board: ⌘. on the card opens its menu, Start work first', async (
 
 test('Reviews: ⌘. opens the selected PR’s menu, ↵ opens the review', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('rail-reviews').click();
+  await page.getByTestId('sidebar-reviews').click();
   const pane = page.getByTestId('reviews-pane');
   await expect(pane.locator('.row.selected')).toBeVisible();
   await pane.focus();

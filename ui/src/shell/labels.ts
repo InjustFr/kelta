@@ -86,6 +86,8 @@ export function paneIcon(content: PaneContent, session: SessionInfo | null): str
       return 'activity';
     case 'workflow_board':
       return 'kanban';
+    case 'overview':
+      return 'radar';
     case 'welcome':
       return 'house';
     case 'empty':
@@ -203,6 +205,12 @@ export function toolIcon(tool: Pick<ToolInfo, 'id' | 'label' | 'icon'>): string 
 /** The user's first effective chord for an action (bindings override ⊕ platform default). */
 export function chordFor(actionId: string): string | undefined {
   return effectiveChords(actionId, settings.value()?.keys ?? null)[0];
+}
+
+/** "<1m", "4m", "2h": how long a sidebar row has been Working or Needs you (#573); minutes, as it ticks every 30 s. */
+export function elapsed(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  return m < 1 ? '<1m' : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h`;
 }
 
 /** "2m 5s" / "40s" of a run's duration. */

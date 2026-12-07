@@ -31,7 +31,7 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
   expect(run?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, workflow: 'kelta-ticket-pass' });
   await expect(detail).toBeFocused();
   // The run's Claude has no work item: a row of its own (#435).
-  const tab = page.locator('[data-testid="rail-row"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
+  const tab = page.locator('[data-testid="sidebar-tab"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
   await expect(tab).toHaveCount(1);
   // The row puts the run with Claude and names it in its tooltip (#400); the detail names it too.
   await expect(row).toHaveAttribute('title', /kelta-ticket-pass · Starting/);
@@ -53,10 +53,9 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
   ).toHaveCount(1);
 
   // #272: the run's hooks show in the context bar; its pane lists phases and agents, live.
-  // #392: the run claimed the ticket, whose row has no tab (#452), so the rail shows no run line:
+  // #392: the run claimed the ticket, whose row has no tab (#452), so the sidebar shows no run line:
   // the run's own row names it and the context bar below opens its runs.
   await expect(tab).toHaveCount(1);
-  await expect(page.getByTestId('rail-run')).toHaveCount(0);
   const chip = page.getByTestId('context-workflow');
   await expect(chip).toHaveText('⚙ kelta-ticket-pass · Pick');
   await chip.click();
@@ -115,11 +114,11 @@ test("the claimed item adopts the run: opening it moves the run into the item's 
     return { id: w.id, sid: w.run!.session_id! };
   });
   await dispatch(page, 'work.go_claude', { id });
-  const runRow = page.locator('[data-testid="rail-row"]:not([data-work-id])', {
+  const runRow = page.locator('[data-testid="sidebar-tab"]:not([data-work-id])', {
     hasText: 'kelta-ticket-pass · SHOP-151',
   });
   await expect(runRow).toHaveCount(0);
-  await expect(page.locator(`[data-testid="rail-row"][data-work-id="${id}"]`)).toHaveCount(1);
+  await expect(page.locator(`[data-testid="sidebar-tab"][data-work-id="${id}"]`)).toHaveCount(1);
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);

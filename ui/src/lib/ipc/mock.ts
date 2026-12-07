@@ -9,6 +9,7 @@ import * as samples from '$lib/gen/fixtures';
 import type {
   ClaudeRun,
   WorkflowBoard,
+  WorkflowRecentRun,
   Column,
   DeltaFile,
   EffectiveSettings,
@@ -136,6 +137,8 @@ export interface MockState {
   claudeRuns: ClaudeRun[];
   /** The Workflows view (`workflow_board`, #564). */
   workflowBoard: WorkflowBoard;
+  /** `workflow_runs_recent` (#598): the runs of the last 24 h of every workflow. */
+  workflowRuns: WorkflowRecentRun[];
   /** Config workflow runs on a PR (#355): `repo#number` → session id. */
   prRuns: Record<string, string>;
   /** Claude sessions Kelta did not start (`outside_list`, #345). */
@@ -249,6 +252,45 @@ function mockBoard(): WorkflowBoard {
       },
     ],
   };
+}
+/** The board's ticket-pass runs (working, stalled = failed, ended 2 h ago = idle) and two feature-build runs (done, needs). */
+function mockRecentRuns(): WorkflowRecentRun[] {
+  const ago = (min: number) => Date.now() - min * 60_000;
+  const pass = mockBoard().runs.map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
+  const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
+  return [
+    ...pass,
+    // Its session (...0001) is unseen: Done.
+    {
+      ...pass[2]!,
+      ...build,
+      run_id: 'wf_d4e5f6a7',
+      phase: 'Review',
+      agent: 'review-shop#141',
+      started_at_ms: ago(50),
+      last_activity_ms: ago(15),
+      ended_at_ms: ago(15),
+      duration_ms: 2_100_000,
+      ticket_number: 141,
+      title: 'Export orders as CSV',
+      review: null,
+    },
+    // Its session (...0005, sessions.json) waits on a permission prompt: Needs you.
+    {
+      ...pass[0]!,
+      ...build,
+      run_id: 'wf_e5f6a7b8',
+      session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0005',
+      phase: 'Backend',
+      agent: 'backend-shop#143',
+      started_at_ms: ago(6),
+      last_activity_ms: ago(2),
+      ticket_key: null,
+      ticket_number: 143,
+      title: 'Retry failed webhooks',
+      ticket: null,
+    },
+  ];
 }
 const MOCK_WORKFLOWS: WorkflowInfo[] = [
   {
@@ -393,6 +435,7 @@ function freshState(): MockState {
     workflows: clone(MOCK_WORKFLOWS),
     claudeRuns: [],
     workflowBoard: mockBoard(),
+    workflowRuns: mockRecentRuns(),
     prRuns: {},
     outside: [],
     update: { ...clone(samples.updateStatus), state: { type: 'up_to_date' } },
@@ -635,14 +678,16 @@ export function createMockTransport(options: MockOptions = {}): {
   transport: IpcTransport;
   controls: MockControls;
 } {
+  const keep = options.keepGlobalLayout === true;
   const seeded = (): MockState => {
     const s = freshState();
     for (const [path, value] of Object.entries(options.settings ?? {}))
       s.settings.value = setPath(s.settings.value, path, value);
+    // A returning user (the app's mock, e2e): the views' layout exists and says "the project", so boot lands on Shop, not on Overview (#573). Unit tests start fresh.
+    if (keep) s.layouts.global = { project_id: 'global', tabs: [], active_tab: null, rev: 1 };
     return s;
   };
   let state = seeded();
-  const keep = options.keepGlobalLayout === true;
   try {
     const saved = keep ? sessionStorage.getItem(GLOBAL_LAYOUT_KEY) : null;
     if (saved) state.layouts.global = JSON.parse(saved) as Layout;
@@ -1285,6 +1330,7 @@ export function createMockTransport(options: MockOptions = {}): {
           }
         : b;
     },
+    workflow_runs_recent: () => clone(state.workflowRuns),
     // Any run and agent: e2e specs emit runs the state does not hold.
     claude_run_tail: ({ agent_id }) => [
       { kind: 'text', text: `${agent_id}: reading the code` },

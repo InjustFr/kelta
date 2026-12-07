@@ -57,7 +57,7 @@ test('with a ticket, the plain Claude becomes the claimed item’s Claude', asyn
 test('without a ticket, from the sidebar row menu, it makes a scratch item', async ({ page }) => {
   await boot(page, 'macos');
   const sid = await plainClaude(page);
-  await page.locator(`[data-testid="rail-row"][data-session-id="${sid}"]`).click({ button: 'right' });
+  await page.locator('[data-testid="sidebar-tab"][aria-current="page"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Make this a work item' }).click();
   await page.getByTestId('make-work-submit').click();
   await expect(page.getByTestId('make-work')).toBeHidden();
@@ -69,7 +69,7 @@ test('without a ticket, from the sidebar row menu, it makes a scratch item', asy
 
 test('not offered on a Claude in a work item, nor on a shell', async ({ page }) => {
   await boot(page, 'macos');
-  await page.locator('[data-testid="rail-row"][data-work-id]').first().click({ button: 'right' });
+  await page.locator('[data-testid="sidebar-tab"][data-work-id]').first().click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Close' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Make this a work item' })).toHaveCount(0);
   await page.keyboard.press('Escape');

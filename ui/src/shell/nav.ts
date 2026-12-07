@@ -44,6 +44,7 @@ import {
   type PaneNode,
 } from '$lib/layout';
 import { layout, projects, sessions, settings, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
+import { stateOf, type RunState } from '$lib/state';
 import { terminalPool } from '$lib/terminal';
 
 import { phaseNow, unfinishedWork } from '../views/work/live';
@@ -51,6 +52,7 @@ import { maxLamp, type Lamp } from '../views/work/phase';
 
 import { confirms } from './confirm.svelte';
 import { detached } from './detached';
+import { sidebar } from './sidebar-state.svelte';
 
 // ---- projects -------------------------------------------------------------------------------
 
@@ -229,10 +231,10 @@ export async function activateProject(id: ProjectId): Promise<void> {
   await pending.catch(() => {});
 }
 
-/** `project.goto.N`: work row N, counted across bands. */
+/** `project.goto.N`: sidebar tab row N (#573). */
 export function gotoRailRow(n: number): void {
-  const row = workRows()[n - 1];
-  if (row) openRow(row);
+  const r = sidebarRows()[n - 1];
+  if (r) selectRow(r.project, r.tab.id);
 }
 
 export function cycleProject(delta: 1 | -1): void {
@@ -262,6 +264,9 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
   },
   get workflows() {
     return t('Workflows');
+  },
+  get overview() {
+    return t('Overview');
   },
 };
 
@@ -574,12 +579,9 @@ export async function toggleFocusedPaneWindow(): Promise<void> {
   if (projectId && tab && p) await detachPaneToWindow(projectId, tab.id, p.id);
 }
 
-/** `tab.next/prev`: walks the rail rows that show a tab, across bands; from a global view, next is the first. */
+/** `tab.next/prev`: walks the sidebar rows (`sidebarRows`, folded groups skipped); from a global view, next is the first and prev the last. */
 export function cycleTab(delta: 1 | -1): void {
-  // A tab shown by two rows (a plain Claude split into a work tab) is walked once.
-  const rows = railRows()
-    .flatMap((r) => (r.tab ? [{ project: r.project, tab: r.tab }] : []))
-    .filter((r, i, all) => all.findIndex((x) => x.tab.id === r.tab.id) === i);
+  const rows = sidebarRows();
   if (rows.length === 0) return;
   const cur = ui.view ? null : currentTab();
   const at = cur ? rows.findIndex((r) => r.project === projects.activeId && r.tab.id === cur.id) : -1;
@@ -589,6 +591,29 @@ export function cycleTab(delta: 1 | -1): void {
 
 export function selectTab(projectId: ProjectId, tabId: TabId): void {
   layout.update(projectId, (l) => activateTab(l, tabId));
+}
+
+/** Most urgent first (DIRECTION §7). */
+const URGENCY: readonly RunState[] = ['needs', 'failed', 'working', 'done', 'idle'];
+
+/** A sidebar row's state (#573): its Claude sessions' most urgent one; without Claude, Failed when a session exited with an error; else null (the row shows its object icon). */
+export function tabState(tab: Tab): RunState | null {
+  const all = allPanes(tab.root)
+    .map((p) => paneSession(p))
+    .filter((id): id is SessionId => id !== null)
+    .map((id) => sessions.get(id))
+    .filter((s): s is SessionInfo => s !== null);
+  const claude = all.filter((s) => s.kind.type === 'claude');
+  const states = (claude.length > 0 ? claude : all).map(stateOf);
+  if (claude.length > 0) return URGENCY.find((s) => states.includes(s)) ?? 'idle';
+  return states.includes('failed') ? 'failed' : null;
+}
+
+/** The sidebar's tab rows (#573): each open project's tabs in layout order, Home last, folded groups skipped. `project.goto.N` opens row N. */
+export function sidebarRows(): { project: ProjectId; tab: Tab }[] {
+  return railProjects()
+    .filter((p) => !sidebar.folded[p.id])
+    .flatMap((p) => (layout.get(p.id)?.tabs ?? []).map((tab) => ({ project: p.id, tab })));
 }
 
 /** Sessions of a tab that still have a live process. */

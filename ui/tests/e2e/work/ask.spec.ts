@@ -39,7 +39,7 @@ test('Now and the ticket row show the options; a button answers and clears the q
   await boot(page);
   await ask(page);
 
-  await page.getByTestId('rail-inbox').click();
+  await page.getByTestId('sidebar-inbox').click();
   // The row's bar (the selected row's brief has its own, #414).
   const bar = page.locator(`.askline [data-testid="ask"][data-session-id="${SID}"]`);
   await expect(bar.getByRole('button')).toHaveText(['Alpha', 'Beta', 'Gamma']);
@@ -72,7 +72,9 @@ test('Now and the ticket row show the options; a button answers and clears the q
 test('Peek shows the body; typing in the terminal clears the question', async ({ page }) => {
   await boot(page);
   await ask(page);
-  await page.locator('[data-testid="rail-row"][data-tab-id="shop-t1"]').hover({ position: { x: 20, y: 10 } });
+  await page
+    .locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]')
+    .hover({ position: { x: 20, y: 10 } });
   const peek = page.getByTestId('peek');
   await expect(peek).toHaveAttribute('data-session-id', SID);
   await expect(peek.getByTestId('ask')).toContainText('Three candidates');

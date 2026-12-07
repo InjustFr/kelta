@@ -35,6 +35,7 @@ describe('seedGlobalLayout (#270)', () => {
       ['now', 'now', { kind: 'inbox' }],
       ['reviews', 'reviews', { kind: 'reviews', scope: { kind: 'all' }, tab: 'team' }],
       ['workflows', 'workflows', { kind: 'workflow_board', workflow: null }],
+      ['overview', 'overview', { kind: 'overview' }],
     ]);
     expect(l.active_tab).toBe('reviews');
     expect(seedGlobalLayout(l)).toBe(l);
@@ -49,6 +50,7 @@ describe('seedGlobalLayout (#270)', () => {
       { kind: 'inbox' },
       { kind: 'reviews', scope: { kind: 'all' }, tab: null },
       { kind: 'workflow_board', workflow: null },
+      { kind: 'overview' },
     ]);
   });
 
@@ -56,6 +58,11 @@ describe('seedGlobalLayout (#270)', () => {
     localStorage.setItem('kelta.place', 'reviews');
     expect(seedGlobalLayout(empty(3)).active_tab).toBeNull();
     localStorage.setItem('kelta.place', 'bogus');
-    expect(seedGlobalLayout(empty(0)).active_tab).toBeNull();
+    expect(seedGlobalLayout(empty(0)).active_tab).toBe('overview');
+  });
+
+  it('a first start opens on Overview; a saved layout keeps none (#573)', () => {
+    expect(seedGlobalLayout(empty(0)).active_tab).toBe('overview');
+    expect(seedGlobalLayout(empty(3)).active_tab).toBeNull();
   });
 });

@@ -108,6 +108,14 @@
   --k-sign-ink-2: #9a9da5;
   --k-sign-hover: rgba(255, 255, 255, 0.06);
   --k-sign-selected: rgba(255, 255, 255, 0.11);
+  /* On the sign panel the dark-theme primary and state marks are used in both themes (§6.2): light --k-primary (#17181b) would vanish on --k-sign */
+  --k-sign-primary: #ededef;
+  --k-sign-primary-ink: #141518;
+  --k-sign-working: #6aa8ff;
+  --k-sign-needs: #ffc53d;
+  --k-sign-done: #4cc58a;
+  --k-sign-failed: #ff6e61;
+  --k-sign-idle: #6f727a;
   --k-ground: #fbfaf7;
   --k-raised: #ffffff;
   --k-sunken: #f3f2ee;

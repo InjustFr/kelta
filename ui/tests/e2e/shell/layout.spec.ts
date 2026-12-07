@@ -8,7 +8,6 @@ import {
   callsOf,
   cssColor,
   dispatch,
-  unfold,
   waitForAttached,
   withTracker,
 } from './helpers';
@@ -135,8 +134,7 @@ test.describe('layout', () => {
     const last = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await last;
-    await unfold(page, 'shop');
-    await expect(page.locator('[data-testid="rail-row"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
   });
 
   test('closed sessions stay in the palette and reopen in a new tab', async ({ page }) => {
@@ -148,8 +146,7 @@ test.describe('layout', () => {
     await page.getByTestId('palette-input').fill('shop claude');
     await expect(page.getByTestId('palette-item').first()).toContainText('claude');
     await page.keyboard.press('Enter');
-    await unfold(page, 'shop');
-    await expect(page.locator('[data-testid="rail-row"][data-project-id="shop"]')).toHaveCount(4);
+    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(4);
     await waitForAttached(page, 1);
   });
 
@@ -183,8 +180,7 @@ test.describe('layout', () => {
     // Move to background from the ✕ button: the tab closes, the session keeps running.
     await page.getByTestId('pane-close').first().click();
     await page.getByTestId('confirm-background').click();
-    await unfold(page, 'shop');
-    await expect(page.locator('[data-testid="rail-row"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
     expect((await callsOf(page, 'session_kill')).length).toBe(1);
   });
 
@@ -236,8 +232,7 @@ test.describe('layout', () => {
 
   test('rail rows: next/prev, middle click closes, live sessions ask first', async ({ page }) => {
     await boot(page);
-    await unfold(page, 'shop');
-    const tabs = page.locator('[data-testid="rail-row"][data-project-id="shop"]');
+    const tabs = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
     await expect(tabs).toHaveCount(3);
     await dispatch(page, 'tab.next');
     await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
@@ -293,7 +288,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
         );
         expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
         await expect(page.getByTestId('statusbar'), name).toBeInViewport({ ratio: 1 });
-        for (const id of ['context-sidebar', 'context-back', 'context-forward', 'context-search', 'tab-plus'])
+        for (const id of ['context-back', 'context-forward', 'context-search', 'tab-plus'])
           await expect(page.getByTestId(id), `${name}: ${id}`).toBeInViewport({ ratio: 1 });
       }
     });

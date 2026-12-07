@@ -98,7 +98,7 @@ export async function openFrom(
 }
 
 const ALL = { kind: 'all' } as const;
-export const GLOBAL_VIEWS: readonly GlobalView[] = ['tickets', 'now', 'reviews', 'workflows'];
+export const GLOBAL_VIEWS: readonly GlobalView[] = ['tickets', 'now', 'reviews', 'workflows', 'overview'];
 type TicketsContent = Extract<PaneContent, { kind: 'tickets' }>;
 type TicketsState = Partial<Omit<TicketsContent, 'kind' | 'scope' | 'mode'>>;
 
@@ -132,6 +132,7 @@ const reviewsContent = (tab: ReviewKind | null): PaneContent => ({ kind: 'review
 
 /** A view's first pane; the pre-#270 state only on the layout's first fill (`fresh`), never later. */
 function seedContent(view: GlobalView, fresh: boolean): PaneContent {
+  if (view === 'overview') return { kind: 'overview' };
   if (view === 'now') return { kind: 'inbox' };
   if (view === 'workflows') return { kind: 'workflow_board', workflow: null };
   if (view === 'reviews')
@@ -163,7 +164,9 @@ export function seedGlobalLayout(l: Layout): Layout {
     detached: false,
   }));
   const place = stored('kelta.place');
-  const active = l.rev === 0 && GLOBAL_VIEWS.includes(place as GlobalView) ? place : l.active_tab;
+  // A first start (never saved) opens on Overview (#573); a saved layout keeps its place.
+  const active =
+    l.rev === 0 ? (GLOBAL_VIEWS.includes(place as GlobalView) ? place : 'overview') : l.active_tab;
   return { ...l, tabs: [...l.tabs, ...tabs], active_tab: active };
 }
 

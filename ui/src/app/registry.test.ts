@@ -11,6 +11,7 @@ describe('registries', { timeout: 30_000 }, () => {
         'claude_runs',
         'diagnostics',
         'inbox',
+        'overview',
         'plugin_screen',
         'review_detail',
         'reviews',

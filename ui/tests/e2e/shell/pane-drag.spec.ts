@@ -1,11 +1,11 @@
 // Drag a pane by its header to reorganise the layout (ticket #341).
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, bootSettled, callsOf, unfold } from './helpers';
+import { boot, bootSettled, callsOf } from './helpers';
 
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const header = (page: Page, i: number) => panes(page).nth(i).getByTestId('pane-header');
-const rows = (page: Page) => page.locator('[data-testid="rail-row"][data-project-id="shop"]');
+const rows = (page: Page) => page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
 const paneIds = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('[data-testid="workspace"] [data-testid="pane"]')].map((e) =>
@@ -85,7 +85,6 @@ test.describe('pane drag and drop', () => {
   test('dropping on a rail row moves the pane to that tab, on the band to a new tab', async ({ page }) => {
     await boot(page);
     const [a, b] = await paneIds(page);
-    await unfold(page, 'shop');
     await header(page, 0).dragTo(rows(page).nth(2));
     await expect(rows(page).nth(2)).toHaveAttribute('aria-current', 'page');
     await expect(page.locator(`[data-pane-id="${a}"]`)).toHaveAttribute('data-focused', 'true');
@@ -96,7 +95,7 @@ test.describe('pane drag and drop', () => {
     await page
       .locator(`[data-pane-id="${a}"]`)
       .getByTestId('pane-header')
-      .dragTo(page.locator('[data-testid="rail-project"][data-project-id="shop"]'));
+      .dragTo(page.locator('[data-testid="sidebar-project"][data-project-id="shop"]'));
     await expect(rows(page)).toHaveCount(4);
     await expect(rows(page).nth(3)).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => paneIds(page)).toEqual([a]);

@@ -1,16 +1,7 @@
 // Project switching keeps sessions alive and re-uses pooled terminal views (ARCH §9.1, SPEC §1).
 import { expect, type Page, test } from '@playwright/test';
 
-import {
-  activeProject,
-  boot,
-  callLog,
-  callsOf,
-  SESSIONS,
-  unfold,
-  waitForAttached,
-  withTracker,
-} from './helpers';
+import { activeProject, boot, callLog, callsOf, SESSIONS, waitForAttached, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -23,13 +14,13 @@ test.describe('project switching', () => {
     for (const id of shopSessions) expect(await attachesOf(id)).toBe(1);
 
     // shop → billing (three panes: Claude, nvim, an exited shell)
-    await page.locator('[data-testid="rail-row"][data-tab-id="billing-t1"]').click();
+    await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
     await expect.poll(() => activeProject(page)).toBe('billing');
     await expect(page.locator('[data-testid="workspace"][data-project-id="billing"]')).toBeVisible();
     await waitForAttached(page, 3);
 
     // billing → shop: the two shop views come back from the pool.
-    await page.locator('[data-testid="rail-project"][data-project-id="shop"]').click();
+    await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]').click();
     await expect.poll(() => activeProject(page)).toBe('shop');
     await waitForAttached(page, 2);
 
@@ -66,7 +57,7 @@ test.describe('project switching', () => {
       page.evaluate(() =>
         document.querySelectorAll('.xterm').forEach((x) => x.setAttribute('data-warm', '')),
       );
-    await goto(2); // billing's work tab (work rows: one per open work tab)
+    await goto(4); // billing's first tab (sidebar rows: shop's 3, then billing's)
     await expect(page.locator('[data-testid="workspace"][data-project-id="billing"] .xterm')).toHaveCount(3);
     await tag();
     await goto(1); // shop's work tab
@@ -93,7 +84,7 @@ test.describe('project switching', () => {
         });
       const ms: number[] = [];
       for (let i = 0; i < 8; i += 1) {
-        window.__switchTo = i % 2 === 0 ? 'project.goto.2' : 'project.goto.1';
+        window.__switchTo = i % 2 === 0 ? 'project.goto.4' : 'project.goto.1';
         const sel =
           i % 2 === 0
             ? '[data-testid="workspace"][data-project-id="billing"] .xterm'
@@ -129,27 +120,13 @@ test.describe('project switching', () => {
     for (const t of measures.slice(-8)) expect(t).toBeLessThanOrEqual(50);
   });
 
-  test('rail: row lamps, Now count and caption menu reorder', async ({ page }) => {
+  test('sidebar: row states and caption menu reorder', async ({ page }) => {
     await boot(page);
-    const row = (tab: string) => page.locator(`[data-testid="rail-row"][data-tab-id="${tab}"]`);
-    const billing = page.locator('[data-testid="rail-project"][data-project-id="billing"]');
-    await expect(row('billing-t1')).toHaveAttribute('data-attention', 'needs_input');
-    await expect(row('billing-t1')).toHaveClass(/lit/);
-    await expect(row('shop-t1')).toHaveAttribute('data-attention', 'working');
-    // kelta-tools' Claude finished long ago: "done" comes from review_due, not the seen flag.
-    const tools = row('kt-t1');
-    await expect(tools).toHaveAttribute('data-attention', 'none');
-    // One count on the sub line (#430): what is my move (#399).
-    await expect(page.getByTestId('rail-inbox')).toHaveAttribute('title', /^Queue: \d+ your move$/);
-
-    // A Claude stop with changes lights the row.
-    await page.evaluate(() => {
-      const mock = window.__keltaMock!;
-      const w = mock.state.work.find((x) => x.project_id === 'kelta-tools')!;
-      w.review_due = true;
-      mock.emit({ type: 'work.updated', work: structuredClone(w) });
-    });
-    await expect(tools).toHaveAttribute('data-attention', 'done');
+    const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
+    const billing = page.locator('[data-testid="sidebar-project"][data-project-id="billing"]');
+    await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
+    await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
+    await expect(row('kt-t1')).toHaveAttribute('data-state', 'done');
 
     // Context menu: Move up reorders the rail without touching sessions.
     await billing.click({ button: 'right' });
@@ -157,29 +134,29 @@ test.describe('project switching', () => {
     await expect
       .poll(() =>
         page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid="rail-project"]')].map((e) =>
+          [...document.querySelectorAll('[data-testid="sidebar-project"]')].map((e) =>
             e.getAttribute('data-project-id'),
           ),
         ),
       )
-      .toEqual(['billing', 'shop', 'kelta-tools']);
+      .toEqual(['billing', 'shop', 'kelta-tools', 'home']);
     expect((await callsOf(page, 'project_reorder')).length).toBe(1);
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
   test('dragging a project on the rail reorders it', async ({ page }) => {
     await boot(page);
-    const item = (id: string) => page.locator(`[data-testid="rail-project"][data-project-id="${id}"]`);
+    const item = (id: string) => page.locator(`[data-testid="sidebar-project"][data-project-id="${id}"]`);
     await item('kelta-tools').dragTo(item('shop'));
     await expect
       .poll(() =>
         page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid="rail-project"]')].map((e) =>
+          [...document.querySelectorAll('[data-testid="sidebar-project"]')].map((e) =>
             e.getAttribute('data-project-id'),
           ),
         ),
       )
-      .toEqual(['kelta-tools', 'shop', 'billing']);
+      .toEqual(['kelta-tools', 'shop', 'billing', 'home']);
     const order = (await callsOf(page, 'project_reorder'))[0]!.args as { ids: string[] };
     expect(order.ids.indexOf('kelta-tools')).toBeLessThan(order.ids.indexOf('shop'));
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
@@ -201,18 +178,18 @@ test.describe('project switching', () => {
       }),
     );
     await expect.poll(() => activeProject(page)).toBe('billing');
-    // Not a work tab: it folds under billing's "n more", which wears the selection.
-    await expect(page.locator('[data-testid="rail-more"][data-project-id="billing"]')).toHaveClass(/active/);
-    await unfold(page, 'billing');
-    await expect(page.getByTestId('rail-row').filter({ hasText: 'Diagnostics' })).toHaveCount(1);
+    await expect(page.getByTestId('sidebar-tab').filter({ hasText: 'Diagnostics' }).last()).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
   test('a rail row of another project opens from Now, with its pane focused', async ({ page }) => {
     await boot(page);
-    await page.getByTestId('rail-inbox').click();
+    await page.getByTestId('sidebar-inbox').click();
     await expect(page.getByTestId('global-host')).toBeVisible();
-    const row = page.locator('[data-testid="rail-row"][data-tab-id="billing-t1"]');
+    const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]');
     await row.click();
     await expect(page.getByTestId('global-host')).toBeHidden();
     await expect.poll(() => activeProject(page)).toBe('billing');
@@ -226,7 +203,7 @@ test.describe('project switching', () => {
 
   test('closing a project keeps its sessions running unless stop is chosen', async ({ page }) => {
     await boot(page);
-    const tools = page.locator('[data-testid="rail-project"][data-project-id="kelta-tools"]');
+    const tools = page.locator('[data-testid="sidebar-project"][data-project-id="kelta-tools"]');
     await tools.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
     await expect(tools).toHaveCount(0);
@@ -237,29 +214,15 @@ test.describe('project switching', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
-  test('a closed project reopens from the rail and from the palette', async ({ page }) => {
+  test('a closed project reopens from the palette', async ({ page }) => {
     await boot(page);
-    const reopen = page.getByTestId('rail-reopen');
-    await expect(reopen).toHaveCount(0);
-    const tools = page.locator('[data-testid="rail-project"][data-project-id="kelta-tools"]');
+    const tools = page.locator('[data-testid="sidebar-project"][data-project-id="kelta-tools"]');
+    const items = page.getByTestId('switcher-item');
     const close = async () => {
       await tools.click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
       await expect(tools).toHaveCount(0);
     };
-    await close();
-
-    // Rail: the picker lists only the closed project; picking it opens and activates it.
-    await reopen.click();
-    const items = page.getByTestId('switcher-item');
-    await expect(items).toHaveCount(1);
-    await expect(items).toContainText('not open');
-    await items.click();
-    await expect(tools).toHaveCount(1);
-    await expect.poll(() => activeProject(page)).toBe('kelta-tools');
-    expect((await callsOf(page, 'project_open'))[0]?.args).toMatchObject({ id: 'kelta-tools' });
-    await expect(reopen).toHaveCount(0);
-
     // Palette: the "Open project" action opens the same closed-only picker.
     await close();
     await page.keyboard.press('Control+Shift+K');

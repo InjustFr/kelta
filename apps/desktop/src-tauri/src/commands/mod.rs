@@ -173,6 +173,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         session::claude_runs_list,
         session::claude_run_tail,
         session::workflow_board,
+        session::workflow_runs_recent,
         session::terminal_set_palette,
         // tickets
         tracker::tracker_list,
