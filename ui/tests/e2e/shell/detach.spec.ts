@@ -22,7 +22,7 @@ test.describe('detached windows', () => {
   test('a pane moves to a new window and comes back', async ({ page }) => {
     await boot(page);
     const moved = await panes(page).first().getAttribute('data-pane-id');
-    await page.getByRole('button', { name: 'Pane menu' }).first().click();
+    await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Move to new window' }).click();
 
     // The pane left the main window in a tab of its own, saved before the window opens.
@@ -61,7 +61,7 @@ test.describe('detached windows', () => {
     await expect(page.getByTestId('workspace')).toHaveAttribute('data-project-id', 'shop');
     await waitForAttached(page, 2);
     await expect(page.getByTestId('sidebar-tab')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Pane menu' }).first().click();
+    await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Move back to main window' })).toBeVisible();
   });
 });

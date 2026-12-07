@@ -139,8 +139,9 @@ test.describe('layout', () => {
 
   test('closed sessions stay in the palette and reopen in a new tab', async ({ page }) => {
     await boot(page);
-    await page.getByTestId('pane-close').first().click();
+    const closing = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
+    await closing;
     await expect(panes(page)).toHaveCount(1);
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette-input').fill('shop claude');
@@ -171,15 +172,19 @@ test.describe('layout', () => {
     expect(await live()).toEqual(before);
 
     // Kill from the pane menu Close: the pane closes and its session is stopped.
-    await page.getByRole('button', { name: 'Pane menu' }).first().click();
-    await page.getByRole('menuitem', { name: 'Close pane' }).click();
+    await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
+    await page
+      .getByRole('menuitem')
+      .filter({ has: page.locator('.label', { hasText: /^Close$/ }) })
+      .click();
     await page.getByTestId('confirm-kill').click();
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await callsOf(page, 'session_kill')).length).toBe(1);
 
-    // Move to background from the ✕ button: the tab closes, the session keeps running.
-    await page.getByTestId('pane-close').first().click();
+    // Move to background from the keyboard action: the tab closes, the session keeps running.
+    const closeTab = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
+    await closeTab;
     await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
     expect((await callsOf(page, 'session_kill')).length).toBe(1);
   });
@@ -193,7 +198,7 @@ test.describe('layout', () => {
     await expect(panes(page).nth(0)).toHaveAttribute('data-focused', 'true');
   });
 
-  test('panes sit flush: radius 0, no ring, one 1px line between neighbours; the focused header has the accent top line', async ({
+  test('panes sit flush: radius 0, no ring, one 1px line between neighbours; the focused label row has the project colour top line', async ({
     page,
   }) => {
     await boot(page);
@@ -217,7 +222,11 @@ test.describe('layout', () => {
     expect((await edge(0)).w).toBe('0px');
     const [b0, b1] = await Promise.all([sections.nth(0).boundingBox(), sections.nth(1).boundingBox()]);
     expect(b1!.x - (b0!.x + b0!.width)).toBe(1);
-    const accentLine = `${await cssColor(page, 'var(--k-accent)')} 0px 2px 0px 0px inset`;
+    const projectColor = await panes(page)
+      .first()
+      .getByTestId('pane-header')
+      .evaluate((e) => getComputedStyle(e).getPropertyValue('--project-color').trim());
+    const accentLine = `${await cssColor(page, projectColor)} 0px 2px 0px 0px inset`;
     const shadow = (i: number) =>
       panes(page)
         .nth(i)

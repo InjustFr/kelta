@@ -4,7 +4,7 @@ const KEY = 'kelta.story.v1';
 export const STORY_MIN = 260;
 export const STORY_MAX = 640;
 export const STORY_DEFAULT = 340;
-/** From this window width a tab without a saved state starts with the panel open. */
+/** Below this window width the panel floats over the panes instead of docking. */
 const WIDE = '(min-width: 1280px)';
 
 const clamp = (w: number): number => Math.round(Math.min(STORY_MAX, Math.max(STORY_MIN, w)));
@@ -40,7 +40,7 @@ class StoryStore {
 
   isOpen(tabId: string): boolean {
     if (!this.wide) return this.#floating === tabId;
-    return this.#revealed === tabId || (this.#open[tabId] ?? true);
+    return this.#revealed === tabId || (this.#open[tabId] ?? false);
   }
 
   setOpen(tabId: string, open: boolean): void {

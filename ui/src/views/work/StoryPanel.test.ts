@@ -68,14 +68,13 @@ describe('Story panel', () => {
     expect((await screen.findByTestId('story-changes')).textContent).toContain('+1890 −122, 9 files');
   });
 
-  it('a closed tab keeps the panel mounted but hidden; toggling persists per tab', async () => {
-    story.setOpen('tab-x', false);
+  it('a tab starts closed, the panel mounted but hidden (#576); toggling persists per tab', async () => {
     mount(item(0));
     const panel = await screen.findByTestId('story-panel');
     expect(panel.classList.contains('closed')).toBe(true);
     story.toggle('tab-x');
     await waitFor(() => expect(panel.classList.contains('closed')).toBe(false));
-    expect(story.isOpen('tab-y')).toBe(story.wide);
+    expect(story.isOpen('tab-y')).toBe(false);
     expect(JSON.parse(localStorage.getItem('kelta.story.v1')!).open['tab-x']).toBe(true);
   });
 

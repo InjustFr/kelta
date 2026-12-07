@@ -26,10 +26,21 @@
   import { findTab } from '$lib/layout';
   import { configFromSettings, terminalPool } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
-  import { resolveTheme } from '$lib/theme';
+  import type { RunState } from '$lib/state';
+  import { resolveProjectColor, resolveTheme } from '$lib/theme';
   import { ICON_FOR } from '$lib/ui/icons';
-  import { Button, currentPlatform, EmptyState, resolveMotion, setMotion } from '$lib/ui';
+  import {
+    Badge,
+    Button,
+    currentPlatform,
+    EmptyState,
+    Icon,
+    IconButton,
+    resolveMotion,
+    setMotion,
+  } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
+  import { story } from '../views/work/story/panel.svelte';
 
   import { confirms, prompts } from './confirm.svelte';
   import { closeDetachedWindow, detached } from './detached';
@@ -48,12 +59,18 @@
     currentTab,
     focusedPane,
     focusedSessionId,
+    liveSessionsOfTab,
+    openContent,
     openView,
     railToolsOf,
-    rowLabel,
+    tabIcon,
+    tabState,
+    tabTitle,
     viewHidden,
     VIEW_NAMES,
+    workItemOfTab,
   } from './nav';
+  import { ctxHot, itemCost, overBudget, usd } from './usage';
   import { refreshNow } from '../views/inbox/now';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
@@ -369,20 +386,38 @@
       ? (projects.byId(listScope.project)?.name ?? null)
       : null,
   );
-  // shortcut: the project tab gets a title-only header; #576 gives the tab its own.
-  const header = $derived.by((): { icon: string; title: string; description?: string } => {
-    if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
-    if (ui.view === 'workflows' && ui.workflowHeader)
-      return {
-        icon: VIEW_ICONS.workflows,
-        title: ui.workflowHeader.name,
-        description: ui.workflowHeader.description,
-      };
-    if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
-    if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
-    const tab = currentTab(active.id);
-    return { icon: ICON_FOR.project, title: tab ? `${active.name} › ${rowLabel(tab)}` : active.name };
-  });
+  // The session tab header (#576, DIRECTION §5.2).
+  const tab = $derived(!ui.settings && !ui.view && active ? currentTab(active.id) : null);
+  const tabItem = $derived(tab ? workItemOfTab(tab) : null);
+  const claude = $derived(
+    tab ? (liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null) : null,
+  );
+  const usage = $derived(claude?.claude?.usage ?? null);
+  // The budget is per work item: compare the item's whole spend, else this session's.
+  const overBudgetNow = $derived(
+    !!usage &&
+      !!active &&
+      overBudget(
+        tabItem ? itemCost(tabItem, sessions.all) : usage.cost_usd,
+        settings.value(active.id)?.claude.budget_usd,
+      ),
+  );
+  const header = $derived.by(
+    (): { icon: string; title: string; state?: RunState | null; description?: string } => {
+      if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
+      if (ui.view === 'workflows' && ui.workflowHeader)
+        return {
+          icon: VIEW_ICONS.workflows,
+          title: ui.workflowHeader.name,
+          description: ui.workflowHeader.description,
+        };
+      if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
+      if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
+      return tab
+        ? { icon: tabIcon(tab), title: tabTitle(tab), state: tabState(tab) }
+        : { icon: ICON_FOR.project, title: active.name };
+    },
+  );
 </script>
 
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
@@ -398,13 +433,86 @@
         <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
       {/if}
     {:else}
-      <ViewHeader icon={header.icon} title={header.title} description={header.description}>
+      <ViewHeader
+        icon={header.icon}
+        title={header.title}
+        runState={header.state}
+        description={header.description}
+      >
+        {#snippet meta()}
+          {#if tab && active}
+            <span
+              class="project"
+              data-testid="view-header-project"
+              style:--project-color={resolveProjectColor(active.color) ?? 'var(--k-line-strong)'}
+              ><span class="chip" aria-hidden="true"></span>{active.name}</span
+            >
+            {#if tabItem}
+              <span class="branch" data-testid="view-header-branch"
+                ><Icon name={ICON_FOR.branch} size={14} />{tabItem.branch}</span
+              >
+            {/if}
+          {/if}
+        {/snippet}
         {#if scoped}
           <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
             {scoped} · {t('Show all projects')}
           </Button>
         {/if}
         {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
+        {#if usage}
+          <span class="usage" data-testid="view-header-usage"
+            >{#if usage.context_pct !== null}<span
+                class:hot={ctxHot(usage)}
+                title={ctxHot(usage) ? t('Compacts soon') : t('Context window used')}
+                >{t('ctx')} {Math.round(usage.context_pct)}%</span
+              >&nbsp;·&nbsp;{/if}<span
+              class:over={overBudgetNow}
+              title={overBudgetNow ? t('Over budget') : t('Spent by this session')}
+              >{usd(usage.cost_usd)}</span
+            ></span
+          >
+        {/if}
+        {#if active && claude?.claude?.hooks_active === false}
+          <span class="hooks" data-testid="hooks-badge"
+            ><Badge
+              tone="warn"
+              title={t(
+                "Kelta can't tell when Claude is working or waiting. Fix installs the Claude Code status hooks.",
+              )}>{t('Live status off')}</Badge
+            >
+            <Button
+              size="sm"
+              variant="secondary"
+              onclick={() =>
+                openContent(active.id, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
+              >{t('Fix')}</Button
+            ></span
+          >
+        {/if}
+        {#if focus.on}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t('Leave focus')}
+            title={`${t('Leave focus')} ${t('or Esc Esc outside a terminal')}`}
+            data-testid="work-leave-focus"
+            chord={chordFor('view.focus')}
+            onclick={() => void focus.leave()}>{t('Leave focus')}</Button
+          >
+        {/if}
+        <!-- shortcut: Info toggles the work tab's Story panel only; plain tabs get it with the Info drawer (#582). -->
+        {#if tab?.work_item_id}
+          <IconButton
+            icon={ICON_FOR.info}
+            label={t('Info')}
+            chord={chordFor('work.story')}
+            size="sm"
+            active={story.isOpen(tab.id)}
+            data-testid="view-header-info"
+            onclick={() => void dispatch('work.story')}
+          />
+        {/if}
       </ViewHeader>
       {#if ui.settings}
         <GlobalHost view="settings" />
@@ -480,6 +588,58 @@
 
   .grow {
     flex: 1;
+  }
+
+  .project {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
+    flex: none;
+    color: var(--k-fg-muted);
+    font-weight: normal;
+  }
+
+  .chip {
+    flex: none;
+    width: 4px;
+    height: 14px;
+    border-radius: 1px;
+    background: var(--project-color);
+  }
+
+  .branch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
+    min-width: 0;
+    overflow: hidden;
+    color: var(--k-fg-muted);
+    font-family: var(--k-font-mono);
+    font-size: 12px;
+    font-weight: normal;
+  }
+
+  .usage {
+    flex: none;
+    color: var(--k-fg-muted);
+    font-size: 12px;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hot {
+    color: var(--k-state-needs);
+  }
+
+  .over {
+    color: var(--k-danger);
+  }
+
+  .hooks {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-space-3);
+    flex: none;
   }
 
   /* Focus mode (#442): what leaving will sum up, quiet at the bottom right, under the toasts. */

@@ -52,6 +52,20 @@ describe('ViewHeader', () => {
     expect(header().hasAttribute('data-tauri-drag-region')).toBe(true);
   });
 
+  it('a state shows its word in place of the icon; meta renders after the title, before the right slot', () => {
+    const meta = createRawSnippet(() => ({ render: () => '<span data-testid="m">Shop</span>' }));
+    render(ViewHeader, { icon: 'radar', title: 'SHOP-142', runState: 'working', meta, children });
+    const title = screen.getByTestId('view-header-title');
+    expect(title.textContent).toContain('Working');
+    expect(title.textContent).toContain('SHOP-142');
+    expect(title.querySelector('[data-state="working"]')).not.toBeNull();
+    const m = screen.getByTestId('m');
+    expect(title.compareDocumentPosition(m)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(m.compareDocumentPosition(screen.getByRole('button', { name: 'Act' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('native decorations: the window title follows the header, no window buttons', async () => {
     const r = render(ViewHeader, { icon: 'radar', title: 'Overview' });
     await waitFor(() => expect(win.setTitle).toHaveBeenLastCalledWith('Overview'));
