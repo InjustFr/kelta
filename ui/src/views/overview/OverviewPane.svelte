@@ -136,7 +136,6 @@
   async function open(r: Row): Promise<void> {
     if (r.session) await revealSession(r.session.id);
     else if (!r.run) await jumpOutside(r.id);
-    else if (r.run.session_uuid in sessions.outside) await jumpOutside(r.run.session_uuid);
     else openView('workflows', r.run.run_id);
   }
 

@@ -47,6 +47,8 @@
         if (b.runs.some((x) => x.run_id === run)) {
           sel = run;
           detailOpen = true;
+          // An older finished run sits past the first FINISHED_SHOWN: show them all so `cur` is that run.
+          if (g.finished.findIndex((x) => x.run.run_id === run) >= FINISHED_SHOWN) allFinished = true;
         }
         landing = null;
       }

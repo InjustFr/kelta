@@ -165,6 +165,25 @@ describe('WorkflowBoardPane', () => {
     expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' });
   });
 
+  it('ui.select on a finished run past the first 8 selects that run, not the first one', async () => {
+    const done = mock.state.workflowBoard.runs[2]!;
+    for (let i = 0; i < 11; i++) {
+      const run_id = `wf_d${i}`;
+      mock.state.workflowBoard.runs.push({ ...done, run_id });
+    }
+    const last = mock.state.workflowBoard.runs.at(-1)!;
+    mock.state.workflowRuns.push({
+      ...mock.state.workflowRuns[0]!,
+      run_id: last.run_id,
+      workflow: 'ticket-pass',
+    });
+    await workflowRuns.load();
+    ui.select = { view: 'workflows', key: last.run_id };
+    render(WorkflowBoardPane, { props: props() });
+    await waitFor(() => expect(row(last.run_id)?.getAttribute('aria-current')).toBe('true'));
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+  });
+
   it("clicking a run opens its detail with Claude's phases, agents and last 10 log lines; Esc closes it, then passes", async () => {
     await settings.load();
     const uuid = mock.state.sessions[0]!.claude!.session_uuid;
