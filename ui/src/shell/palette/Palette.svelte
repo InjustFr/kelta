@@ -98,7 +98,9 @@
     : t('Command palette')}
   placeholder={projectsOnly
     ? (projectsOnly.placeholder ?? t('Project name…'))
-    : t('Search actions, projects, sessions, tickets…')}
+    : settings.trackerViews
+      ? t('Search actions, projects, sessions, tickets…')
+      : t('Search actions, projects, sessions…')}
   items={results.map((r) => ({
     id: r.id,
     label: r.label,

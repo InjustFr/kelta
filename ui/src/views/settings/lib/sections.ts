@@ -129,7 +129,7 @@ export const SECTION_BLURB: Partial<Record<SettingsSectionId, string>> = {
   editors: msg(
     'Editors Kelta can open files in. A preset set here replaces the one with the same name from a broader level.',
   ),
-  worktree: msg('What Kelta does to tickets, branches and pull requests as work moves from start to merge.'),
+  worktree: msg('What Kelta does to branches and branch folders as work moves from start to merge.'),
   reviews: msg('Which pull / merge requests appear in the review lists.'),
   tags: msg(
     'Local tags: reminders you put on tickets and pull requests. Kept in Kelta, never sent to a tracker or code host.',

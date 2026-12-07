@@ -7,8 +7,7 @@
 // - Letters and punctuation match the character of the active layout, digits and named keys the
 //   physical key (`eventCode`). After the prefix, the next key is matched on `KeyboardEvent.key`
 //   (characters such as `%`, `"`, `(`, `N`).
-// - `Esc` `Esc` in a tool's terminal hides the tool (`tools.hide`); the first `Esc` reaches it. Outside
-//   terminals, fields and overlays it leaves focus mode (`view.unfocus`, registered only while it is on).
+// - `Esc` `Esc` in a tool's terminal hides the tool (`tools.hide`); the first `Esc` reaches it.
 // - Linux, keys.linux_modifier = "ctrl_shift" (default): every default chord holds Ctrl+Shift (catalog `linux`), so a plain
 //   Ctrl key reaches a focused terminal; a user/tool plain Ctrl+letter gets a Ctrl+Shift twin and yields to the terminal unless
 //   keys.linux_terminal = "kelta_first". Ctrl+Shift+C/X/V edit text fields.
@@ -119,7 +118,7 @@ export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]
     { actions: ['tickets.open'], label: msg('Tickets') },
     { actions: ['reviews.open'], label: msg('Pull requests') },
     { actions: ['palette.open'], label: msg('Search') },
-    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Work row') },
+    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Tab') },
   ],
   work: [
     { actions: ['work.next'], label: msg('Next step') },
@@ -132,7 +131,6 @@ export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]
     { actions: ['pane.split_down'], label: msg('Split down') },
     { actions: ['pane.zoom'], label: msg('Zoom pane') },
     { actions: ['pane.close'], label: msg('Close pane') },
-    { actions: ['view.focus'], label: msg('Focus mode') },
   ],
   tools: [{ actions: ['settings.open'], label: msg('Settings') }],
 };
@@ -259,7 +257,7 @@ export class KeyManager {
     return this.#hint;
   }
 
-  /** Listens to prefix state changes (status bar indicator, which-key panel). Returns an unsubscribe fn. */
+  /** Listens to prefix state changes (prefix indicator, which-key panel). Returns an unsubscribe fn. */
   onPrefixChange(listener: (armed: boolean, hint: boolean) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -377,19 +375,14 @@ export class KeyManager {
   }
 
   /**
-   * `Esc` `Esc` in a tool's terminal runs `tools.hide` (#412), outside terminals and fields
-   * `view.unfocus` (#421); the first `Esc` still reaches the program or the page.
+   * `Esc` `Esc` in a tool's terminal runs `tools.hide` (#412); the first `Esc` still reaches the program.
    */
   #escapeTwice(event: KeyboardEvent): boolean {
     const plain =
       event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
     const ctx = plain ? this.#context(event) : null;
     const binding: Binding | null =
-      ctx?.kind === 'tool'
-        ? { action: 'tools.hide', context: 'terminal' }
-        : ctx && !ctx.terminal && !ctx.textInput && !ctx.overlay
-          ? { action: 'view.unfocus', context: 'global' }
-          : null;
+      ctx?.kind === 'tool' ? { action: 'tools.hide', context: 'terminal' } : null;
     const armed = binding !== null && this.#runnable(binding, ctx!);
     const now = Date.now();
     const twice = armed && now - this.#lastEscape <= ESCAPE_TWICE_MS;

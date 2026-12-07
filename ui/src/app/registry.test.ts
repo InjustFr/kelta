@@ -8,7 +8,6 @@ describe('registries', { timeout: 30_000 }, () => {
     const kinds = Object.keys(paneRegistry).sort();
     expect(kinds).toEqual(
       [
-        'claude_runs',
         'diagnostics',
         'inbox',
         'overview',

@@ -51,12 +51,6 @@ export default {
     group: QUIET,
     order: 21,
   },
-  'notifications.focus_allow_blocked': {
-    label: msg('In focus mode, still tell me when Claude is blocked'),
-    help: msg('Focus mode holds the other notifications.'),
-    group: QUIET,
-    order: 22,
-  },
   // Advanced (lib/sections.ts ADVANCED): no group.
   'notifications.bell_background': { label: msg('A bell in a background terminal notifies') },
 } satisfies CopyTable;

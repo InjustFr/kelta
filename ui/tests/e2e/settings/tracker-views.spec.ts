@@ -44,6 +44,34 @@ test('off by default: no tracker rows, commands or keys; the toggle brings them 
   await expect.poll(() => view(page)).toBe('tickets');
 });
 
+test('off: the empty project, the palette and Settings › Projects never mention tickets, pull requests or the Queue (#646)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  const tracker = /ticket|pull request|queue/i;
+  await page.evaluate(() => {
+    const { layout, projects } = window.__kelta!.stores;
+    layout.update(projects.activeId!, (l) => ({ ...l, tabs: [], active_tab: null }));
+  });
+  const ws = page.getByTestId('workspace');
+  await expect(ws).toContainText('Nothing open in');
+  await expect(ws).not.toContainText(tracker);
+
+  await page.keyboard.press('Meta+K');
+  await expect(page.getByTestId('palette-input')).toHaveAttribute(
+    'placeholder',
+    'Search actions, projects, sessions…',
+  );
+  await page.keyboard.press('Escape');
+
+  await dispatch(page, 'settings.open', { section: 'projects' });
+  const main = page.getByTestId('settings-pane').locator('main');
+  await expect(main.getByTestId('project-list')).toBeVisible();
+  await expect(main.getByTestId('field').and(main.locator('[data-path="work.plan_preview"]'))).toBeVisible();
+  // innerText: the collapsed Advanced block and the mock's template data do not count.
+  await expect(main).not.toContainText(tracker, { useInnerText: true });
+});
+
 test('turning it off leaves a hidden view for the project', async ({ page }) => {
   await withTracker(page);
   await boot(page, 'macos');

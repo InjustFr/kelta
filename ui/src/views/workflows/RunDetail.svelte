@@ -22,7 +22,7 @@
   }
   let { run, state: runState, title, sessionId, onsession, onticket, onreview, onclose }: Props = $props();
 
-  // Once per session; workflow.updated keeps the store current (as WorkflowRunsPane does).
+  // Once per session; workflow.updated keeps the store current.
   $effect(() => void (sessionId && sessions.loadRuns(sessionId)));
   const claude = $derived(
     sessionId ? sessions.runs[sessionId]?.find((r) => r.run_id === run.run_id) : undefined,

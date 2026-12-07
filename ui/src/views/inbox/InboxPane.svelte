@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Queue (FLOW §3): one screen across projects answering "review Claude's work, or grab a feature?".
-  // It keeps the Inbox slot (rail top tile, ⌘0, `inbox.open`, pane kind `inbox`).
+  // It keeps the Inbox slot (`inbox.open`, ⇧⌘0 with `app.tracker_views` on; pane kind `inbox`).
   import { t, tn } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 

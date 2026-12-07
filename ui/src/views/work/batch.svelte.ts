@@ -1,5 +1,5 @@
-// Batch start (#141): Space marks ticket rows in Tickets, Board and Now; Mod+Enter opens the batch
-// sheet. Also the Claude slot count the status bar and the sheet show.
+// Batch start (#141): Space marks ticket rows in Tickets, Board and the Queue; Mod+Enter opens the batch
+// sheet. Also the Claude slot count the sidebar footer and the sheet show.
 
 import type { ProjectId, TicketRef } from '$lib/gen';
 import { sessions, settings, ui, work } from '$lib/stores';

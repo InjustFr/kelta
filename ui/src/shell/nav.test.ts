@@ -1,15 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { workItem } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { activeTab, allPanes, closeTab } from '$lib/layout';
+import { activeTab } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work } from '$lib/stores';
 
-import { zoneOf } from '../views/inbox/groups';
 import { info } from '../views/work/info.svelte';
-import { phaseNow } from '../views/work/live';
 import { confirms } from './confirm.svelte';
 import { sidebar } from './sidebar-state.svelte';
 import NewSessionSheet from './NewSessionSheet.svelte';
@@ -25,13 +22,8 @@ import {
   openRuns,
   openView,
   railProjects,
-  railRows,
-  backgroundRows,
   backgroundSessions,
-  bandTabs,
-  openRow,
   requestCloseTab,
-  requestStopSession,
   revealSession,
   selectRow,
   sidebarRows,
@@ -39,8 +31,6 @@ import {
   tabState,
   toggleZoomFocused,
   viewKey,
-  workRows,
-  type RailRow,
 } from './nav';
 
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
@@ -62,9 +52,6 @@ beforeEach(async () => {
 });
 
 const calls = (cmd: string) => mock.calls.filter((c) => c.cmd === cmd);
-/** A row's tab id, else the end of its work item or session id. */
-const rowId = (r: RailRow) => r.tab?.id ?? (r.item ?? r.session)!.id.slice(-4);
-
 describe('projects', () => {
   it('rail order: open projects in list order, Home last', () => {
     expect(railProjects().map((p) => p.id)).toEqual(['shop', 'billing', 'kelta-tools', 'home']);
@@ -141,21 +128,8 @@ describe('projects', () => {
     expect(performance.getEntriesByName('kelta.project_switch').length).toBeGreaterThan(0);
   });
 
-  it('rail rows: goto N counts work rows across bands, tab next/prev walk every row and wrap around', async () => {
+  it('goto N follows the sidebar tab rows, tab next/prev walk every row and wrap around', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
-    // Unfinished work items with a tab, in start order (#452); then the folded tabs.
-    expect(railRows().map(rowId)).toEqual([
-      'shop-t1',
-      'shop-t2',
-      'shop-t3',
-      'billing-t1',
-      'billing-t2',
-      'kt-t1',
-      'kt-t2',
-      'home-t1',
-      'home-t2',
-    ]);
-    expect(workRows().map(rowId)).toEqual(['shop-t1', 'billing-t1', 'kt-t1']);
     const at = () => [projects.activeId, currentTab()!.id];
     gotoRailRow(4); // sidebar rows: shop's 3 tabs, then billing-t1
     expect(at()).toEqual(['billing', 'billing-t1']);
@@ -178,132 +152,7 @@ describe('projects', () => {
     expect([ui.view, ...at()]).toEqual([null, 'shop', 'shop-t1']);
   });
 
-  it('work rows (#430): a band lists its work by start time, and a phase change does not move a row', async () => {
-    const started = '0199a6b2-0000-7000-8000-00000000a004'; // SHOP-155, started before SHOP-142
-    layout.update('shop', (l) => ({
-      ...l,
-      tabs: [...l.tabs, { ...l.tabs[2]!, id: 'shop-t4', title: 'SHOP-155 Coupons', work_item_id: started }],
-    }));
-    const order = () => workRows().map(rowId).slice(0, 2);
-    expect(order()).toEqual(['shop-t4', 'shop-t1']);
-    expect(railRows().map(rowId).slice(0, 4)).toEqual(['shop-t4', 'shop-t1', 'shop-t2', 'shop-t3']);
-    work.apply({ type: 'work.updated', work: { ...work.get(started)!, state: { kind: 'pr_open' } } });
-    expect(order()).toEqual(['shop-t4', 'shop-t1']);
-    gotoRailRow(4); // layout order
-    expect(currentTab()!.id).toBe('shop-t4');
-  });
-
-  it('no tab, no main row, whatever the phase (#452): live sessions go to Background, dormant ones nowhere', async () => {
-    await layout.ensure('home');
-    const rows = () => bandTabs('shop').work.map((r) => r.tab!.id);
-    const bg = () => backgroundRows().map((r) => [r.session!.id.slice(-4), r.item?.id.slice(-4)]);
-    // SHOP-155 is your move (dormant Claude), SHOP-120 waits on a reviewer: no tab, no row anywhere.
-    expect(zoneOf(phaseNow(work.get(A('a007'))!).section)).toBe('waiting');
-    expect(rows()).toEqual(['shop-t1']);
-    expect(bg()).toEqual([]);
-    layout.update('shop', (l) => ({
-      ...l,
-      tabs: [
-        ...l.tabs,
-        { ...l.tabs[2]!, id: 'shop-t4', title: 'SHOP-120 Payment SDK', work_item_id: A('a007') },
-      ],
-    }));
-    expect(rows()).toEqual(['shop-t4', 'shop-t1']);
-    layout.update('shop', (l) => closeTab(l, 'shop-t4'));
-    // The reviewer requests changes (the mock's PR #305): its move, still no tab, still no row.
-    await reviews.load({ kind: 'all' }, 'authored');
-    expect(phaseNow(work.get(A('a007'))!).id).toBe('changes_requested');
-    expect(rows()).toEqual(['shop-t1']);
-
-    // Close tab, keep sessions: SHOP-142's Claude and nvim leave the band for Background, once each.
-    const keep = requestCloseTab('shop', 'shop-t1');
-    await Promise.resolve();
-    confirms.answer('keep');
-    await keep;
-    expect(rows()).toEqual([]);
-    expect(bg()).toEqual([
-      ['0001', 'a001'],
-      ['0002', 'a001'],
-    ]);
-    expect(railRows().some((r) => r.session)).toBe(false);
-    // A click opens a tab on the session: the work row is back in its band.
-    openRow(backgroundRows()[0]!);
-    await expect.poll(() => rows().length).toBe(1);
-    expect(bg()).toEqual([['0002', 'a001']]);
-    // Close and stop sessions: gone from the sidebar.
-    const stop = requestCloseTab('shop', rows()[0]!);
-    await Promise.resolve();
-    confirms.answer('stop');
-    await stop;
-    expect(rows()).toEqual([]);
-    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_CLAUDE]);
-    sessions.apply({ type: 'session.removed', id: SHOP_CLAUDE }); // the backend's answer to the kill
-    expect(bg()).toEqual([['0002', 'a001']]);
-  });
-
-  it("a Background row's × stops its session after the confirm (#452)", async () => {
-    const shell = sessions.get('0199a6b2-0000-7000-8000-000000000003')!;
-    const cancel = requestStopSession(shell);
-    await Promise.resolve();
-    expect(confirms.current?.actions.map((a) => a.id)).toEqual(['stop']);
-    confirms.answer(null);
-    await cancel;
-    expect(calls('session_kill')).toEqual([]);
-    const stop = requestStopSession(shell);
-    await Promise.resolve();
-    confirms.answer('stop');
-    await stop;
-    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([shell.id]);
-  });
-
-  it('a Claude session without a work item is a row of its own (#435), not a folded tab', async () => {
-    const plain = (id: string, lifecycle: 'live' | 'exited') =>
-      sessions.upsert({
-        ...sessions.get(SHOP_CLAUDE)!,
-        id,
-        name: `claude ${id}`,
-        work_item_id: null,
-        lifecycle,
-        attention: 'needs_input',
-      });
-    plain('plain-tab', 'live');
-    plain('plain-bg', 'live');
-    plain('plain-gone', 'exited');
-    layout.open('shop', {
-      content: { kind: 'terminal', session_id: 'plain-tab' },
-      placement: 'new_tab',
-      focus: false,
-      tab_title: 'claude',
-      work_item_id: null,
-    });
-    const band = bandTabs('shop');
-    expect(band.claude.map((r) => [r.session!.id, !!r.tab])).toEqual([['plain-tab', true]]);
-    expect(band.more.map((t) => t.id)).toEqual(['shop-t2', 'shop-t3']);
-    // Live with no tab: a Background row (#452); a click shows it in a new tab.
-    const bg = backgroundRows().find((r) => r.session!.id === 'plain-bg')!;
-    expect([bg.tab, bg.item]).toEqual([null, undefined]);
-    expect(backgroundRows().map((r) => r.session!.id)).not.toContain('plain-gone');
-    openRow(bg);
-    await expect.poll(() => bandTabs('shop').claude.map((r) => r.session!.id)).toContain('plain-bg');
-    expect(backgroundRows().map((r) => r.session!.id)).not.toContain('plain-bg');
-  });
-
-  it("a run's Claude in its work item's tab is that item's row, not a Claude row too (#491)", () => {
-    work.upsert({ ...workItem, id: 'run-item', project_id: 'shop', state: { kind: 'active' } });
-    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, id: 'run-s', work_item_id: null, lifecycle: 'live' });
-    layout.open('shop', {
-      content: { kind: 'terminal', session_id: 'run-s' },
-      placement: 'new_tab',
-      focus: false,
-      tab_title: 'SHOP-142',
-      work_item_id: 'run-item',
-    });
-    const band = bandTabs('shop');
-    expect(band.claude.map((r) => r.session!.id)).not.toContain('run-s');
-    expect(band.work.some((r) => r.item!.id === 'run-item')).toBe(true);
-  });
-
-  it('a live Claude whose work item is finished, tab closed, is a Background row without its item', () => {
+  it('a live Claude whose work item is finished, tab closed, is a background session', () => {
     const item = work.get('0199a6b2-0000-7000-8000-00000000a004')!;
     work.apply({ type: 'work.updated', work: { ...item, state: { kind: 'finished' } } as typeof item });
     sessions.upsert({
@@ -314,8 +163,6 @@ describe('projects', () => {
       attention: 'needs_input',
     });
     expect(backgroundSessions('shop').map((s) => s.id)).toContain('orphan');
-    expect(backgroundRows().find((r) => r.session!.id === 'orphan')?.item).toBeUndefined();
-    expect(bandTabs('shop').claude.map((r) => r.session!.id)).not.toContain('orphan');
   });
 
   it('project cycling follows the rail order and wraps around', async () => {
@@ -449,10 +296,9 @@ describe('panes and tabs', () => {
     expect(currentTab()!.zoomed_pane).toBeNull();
   });
 
-  it('opening runs reveals the session tab with its Info drawer open, no runs pane', async () => {
+  it('opening runs reveals the session tab with its Info drawer open', async () => {
     await openRuns(SHOP_CLAUDE);
     expect(info.isOpen(currentTab()!.id)).toBe(true);
-    expect(allPanes(currentTab()!.root).some((p) => p.content.kind === 'claude_runs')).toBe(false);
   });
 
   it('closing the last pane of a tab closes the tab, never a process', async () => {

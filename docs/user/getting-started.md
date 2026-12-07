@@ -145,8 +145,7 @@ palette.
 
 Overview's badge in the sidebar, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
 does not send a desktop notification by default (it can wait on Overview), and a toast closes when you leave the view
-it came from. To work without interruptions, **focus mode** (palette: "Focus mode") hides the sidebar and the Info
-drawer and holds the rest until you leave it ([focus mode](keyring-and-notifications.md#focus-mode)).
+it came from.
 
 ## Projects
 

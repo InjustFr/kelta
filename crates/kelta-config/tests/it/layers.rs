@@ -618,6 +618,18 @@ tracker = { account = "gh", pipeline = [{ id = "y" }], status_map = { done = { n
 }
 
 #[test]
+fn a_config_with_focus_allow_blocked_loads_with_a_warning() {
+    let e = env();
+    e.global("[notifications]\nfocus_allow_blocked = false\nclaude_done = true\n");
+    let svc = e.load();
+    let issues = svc.issues();
+    assert!(issues.iter().all(|i| i.issue.severity == Severity::Warning), "{issues:?}");
+    let got: Vec<_> = issues.iter().map(|i| i.issue.path.as_str()).collect();
+    assert_eq!(got, ["notifications.focus_allow_blocked"]);
+    assert!(svc.effective(None).notifications.claude_done);
+}
+
+#[test]
 fn a_default_template_from_an_untrusted_repo_is_not_an_error() {
     let e = env();
     e.project("shop", "[work]\ndefault_template = \"repo-tpl\"\n");

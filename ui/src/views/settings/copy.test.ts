@@ -11,6 +11,7 @@ import { settings, ui } from '$lib/stores';
 
 import schemaJson from '../../../../schema/settings.schema.json';
 import { COPY, COPY_DONE, SECTION_COPY } from './copy';
+import { TRACKER_KEYS } from './copy/worktree';
 import { SettingsEditor } from './lib/editor.svelte';
 import { joinPath, splitPath } from './lib/paths';
 import { enumOptions, fieldKind, leafFields, nodeAt, type SchemaNode } from './lib/schema';
@@ -168,7 +169,6 @@ describe('Settings → Notifications (#472)', () => {
       ...EVENTS,
       'notifications.quiet_hours',
       'notifications.only_when_unfocused',
-      'notifications.focus_allow_blocked',
     ]);
     expect(
       [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
@@ -233,7 +233,7 @@ describe('SECTION_ROWS anchors (#482)', () => {
 
 describe('Settings → Work items', () => {
   it('stage links, groups in the order work happens, no ticket move outside Advanced', async () => {
-    const { transport } = createMockTransport();
+    const { transport } = createMockTransport({ settings: { 'app.tracker_views': true } });
     setTransport(transport);
     await settings.load();
     await import('./actions');
@@ -275,6 +275,39 @@ describe('Settings → Work items', () => {
 
     await fireEvent.click(nav.getByRole('button', { name: 'After merge' }));
     expect((seen.mock.contexts[0] as HTMLElement).dataset.group).toBe('After merge');
+    unmount();
+  });
+
+  it('with app.tracker_views off, no ticket or pull request key, group or stage (#646)', async () => {
+    const { transport } = createMockTransport();
+    setTransport(transport);
+    await settings.load();
+    const { container, unmount } = render(Worktree, { layer: 'global', projectId: null, repoId: null });
+    await waitFor(() => expect(container.querySelector('[data-path]')).toBeTruthy());
+    const fields = [...container.querySelectorAll('[data-testid="field"]')];
+    expect(
+      fields.filter((f) => !f.closest('[data-testid="advanced"]')).map((f) => f.getAttribute('data-path')),
+    ).toEqual([
+      'work.plan_preview',
+      'work.finish_first',
+      'work.default_template',
+      'worktree.branch_template',
+      'worktree.root',
+      'worktree.include',
+      'worktree.setup',
+      'worktree.setup_blocking',
+      'worktree.teardown',
+      'work.on_merge.offer_cleanup',
+      'work.return_brief_after_mins',
+    ]);
+    const stages = ['Starting', 'Branch folder', 'After merge', 'Limits'];
+    expect(
+      [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
+    ).toEqual(stages);
+    const nav = within(container.querySelector('[data-testid="work-stages"]') as HTMLElement);
+    expect(nav.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(stages);
+    const advanced = container.querySelector('[data-testid="advanced"]');
+    for (const p of TRACKER_KEYS) expect(advanced?.querySelector(`[data-path="${p}"]`), p).toBeNull();
     unmount();
   });
 
@@ -395,7 +428,7 @@ describe('Settings → Claude', () => {
 
 describe('I work alone (#551)', () => {
   it('shows in Work items, and turning it on for one project writes work.solo to that project only', async () => {
-    const created = createMockTransport();
+    const created = createMockTransport({ settings: { 'app.tracker_views': true } });
     setTransport(created.transport);
     await settings.load();
     const { unmount } = render(Worktree, { layer: 'global', projectId: null, repoId: null });

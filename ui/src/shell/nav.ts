@@ -16,7 +16,6 @@ import type {
   Tab,
   TabId,
   ToolInfo,
-  WorkItem,
 } from '$lib/gen';
 import { sessionSpawn, windowDetach, workCheckPrs } from '$lib/ipc/commands';
 import {
@@ -46,7 +45,6 @@ import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import { info } from '../views/work/info.svelte';
-import { unfinishedWork } from '../views/work/live';
 
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
@@ -59,67 +57,6 @@ import { sidebar } from './sidebar-state.svelte';
 export function railProjects(): ProjectInfo[] {
   const open = projects.list.filter((p) => p.open);
   return [...open.filter((p) => !p.builtin), ...open.filter((p) => p.builtin)];
-}
-
-/**
- * A rail row of an open project: an unfinished work item's tab, a Claude session without a work item
- * in its tab, a folded tab, or (no tab) a live session in the Background section (#452).
- */
-export interface RailRow {
-  project: ProjectId;
-  tab: Tab | null;
-  item?: WorkItem;
-  session?: SessionInfo;
-}
-
-/**
- * A band (#435): its unfinished work items whose tab is open, by start time, so a phase change never
- * moves a row; then its Claude sessions without a work item shown in a tab; then every other tab
- * (shells, tools, lists), folded under "n more". Phase plays no part (#452): a closed tab drops its row.
- */
-export function bandTabs(projectId: ProjectId): { work: RailRow[]; claude: RailRow[]; more: Tab[] } {
-  const l = layout.get(projectId);
-  const tabs = l?.tabs ?? [];
-  const work = unfinishedWork()
-    .filter((w) => w.project_id === projectId)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .flatMap((item) => {
-      const tab = tabs.find((tab) => tab.work_item_id === item.id);
-      return tab ? [{ project: projectId, tab, item }] : [];
-    });
-  const workTabs = new Set(work.map((r) => r.tab?.id));
-  const claude = sessions
-    .forProject(projectId)
-    .filter((s) => s.kind.type === 'claude' && !s.work_item_id)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .flatMap((session) => {
-      const loc = l ? findSession(l, session.id) : null;
-      // A run's Claude adopted by a work item (#491) shows as that item's row.
-      return loc && l && !workTabs.has(loc.tabId)
-        ? [{ project: projectId, tab: findTab(l, loc.tabId), session }]
-        : [];
-    });
-  const shown = new Set([...work, ...claude].map((r) => r.tab?.id));
-  return { work, claude, more: tabs.filter((tab) => !shown.has(tab.id)) };
-}
-
-/** The rail's rows in rail order: each band's work rows, its Claude rows, then its folded tabs (not Background). */
-export function railRows(): RailRow[] {
-  return railProjects().flatMap((p) => {
-    const { work, claude, more } = bandTabs(p.id);
-    return [...work, ...claude, ...more.map((tab) => ({ project: p.id, tab }))];
-  });
-}
-
-/** The work rows `project.goto.N` jumps to, across bands. */
-export function workRows(): RailRow[] {
-  return railRows().filter((r) => r.item);
-}
-
-/** A rail row click: a session is revealed (a Background one in a new tab), else its tab shown. */
-export function openRow(r: RailRow): void {
-  if (r.session) void revealSession(r.session.id);
-  else if (r.tab) selectRow(r.project, r.tab.id);
 }
 
 // shortcut: the active project's tool list (Home's in a global view) until #237 slice 6 makes the
@@ -141,33 +78,6 @@ export function backgroundSessions(projectId: ProjectId): SessionInfo[] {
     .forProject(projectId)
     .filter((s) => s.lifecycle === 'live' && s.kind.type !== 'tool' && !findSession(l, s.id))
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-
-/** The Background section (#452): every project's background sessions in rail order, with their unfinished work item. */
-export function backgroundRows(): RailRow[] {
-  return railProjects().flatMap((p) =>
-    backgroundSessions(p.id).map((session) => {
-      const item = session.work_item_id ? work.get(session.work_item_id) : null;
-      return {
-        project: p.id,
-        tab: null,
-        session,
-        item: item && item.state.kind !== 'finished' ? item : undefined,
-      };
-    }),
-  );
-}
-
-/** A Background row's `×`: asks, then stops its session, as "Close and stop sessions" does. */
-export async function requestStopSession(s: SessionInfo): Promise<void> {
-  const answer = await confirms.ask({
-    title: t('Close “{name}”?', { name: s.name }),
-    body: tn('{n} running session will be terminated.', '{n} running sessions will be terminated.', 1),
-    tone: 'danger',
-    actions: [{ id: 'stop', label: t('Close and stop sessions'), variant: 'danger' }],
-  });
-  if (answer !== 'stop') return;
-  await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
 /** Renames a session after a prompt (pane label menu, `session.rename`). */
@@ -212,13 +122,13 @@ export function tabIcon(tab: Tab): string {
   return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
 }
 
-/** Tab title: Claude tabs keep the conversation title (#450), else the rail label. */
+/** Tab title: Claude tabs keep the conversation title (#450), else the sidebar label. */
 export function tabTitle(tab: Tab): string {
   const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
   return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
 }
 
-/** A rail row click: the project (leaving a global view), then the tab. */
+/** A sidebar row click: the project (leaving a global view), then the tab. */
 export function selectRow(project: ProjectId, tabId: TabId): void {
   void activateProject(project);
   selectTab(project, tabId);
@@ -515,7 +425,7 @@ export async function requestClosePane(projectId: ProjectId, tabId: TabId, paneI
     const answer = await confirms.ask({
       title: t('Close “{name}”?', { name: session.name }),
       body: t(
-        'The process is still running. It can keep running in the background (listed in the command palette) or be killed with the pane.',
+        'The process is still running. It can keep running in the background (listed in the sidebar) or be killed with the pane.',
       ),
       actions: [
         { id: 'background', label: t('Move to background') },
@@ -675,8 +585,8 @@ export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promi
     const answer = await confirms.ask({
       title: t('Close “{name}”?', { name: tab.title }),
       body: tn(
-        '{n} session is still running. They can keep running in the background (listed in the command palette) or be stopped with the tab.',
-        '{n} sessions are still running. They can keep running in the background (listed in the command palette) or be stopped with the tab.',
+        '{n} session is still running. They can keep running in the background (listed in the sidebar) or be stopped with the tab.',
+        '{n} sessions are still running. They can keep running in the background (listed in the sidebar) or be stopped with the tab.',
         live.length,
       ),
       details: live.map((s) => s.name),
