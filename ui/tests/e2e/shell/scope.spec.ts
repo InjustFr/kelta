@@ -14,6 +14,18 @@ test('no scope select on screen', async ({ page }) => {
   await expect(page.getByTestId('list-scope')).toHaveCount(0);
 });
 
+test('a set scope shows in the header and its button clears it', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('sidebar-tickets').click();
+  await expect(page.getByTestId('scope-clear')).toHaveCount(0);
+  await dispatch(page, 'tickets.open', { project_id: 'shop' });
+  const clear = page.getByTestId('scope-clear');
+  await expect(clear).toContainText('Show all projects');
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await expect(host(page).locator('[data-key="redmine-corp:4567"]')).toBeVisible();
+});
+
 test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that scope', async ({ page }) => {
   await boot(page);
   await page.getByTestId('sidebar-tickets').click();

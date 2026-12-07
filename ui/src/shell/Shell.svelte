@@ -59,6 +59,7 @@
   import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
   import ToastHost from './ToastHost.svelte';
+  import { listScope } from './scope.svelte';
   import { startupUnlock } from './unlock';
   import { updates } from './updates.svelte';
   import ViewHeader from './ViewHeader.svelte';
@@ -360,6 +361,13 @@
     tickets: ICON_FOR.ticket,
     reviews: ICON_FOR.pullRequest,
   };
+  // Queue, Tickets and Reviews follow the project scope; while one is set the header says so and clears it.
+  const SCOPED: GlobalView[] = ['now', 'tickets', 'reviews'];
+  const scoped = $derived(
+    ui.view && !ui.settings && SCOPED.includes(ui.view) && listScope.project
+      ? (projects.byId(listScope.project)?.name ?? null)
+      : null,
+  );
   // shortcut: the project tab gets a title-only header; #576 gives the tab its own.
   const header = $derived.by((): { icon: string; title: string } => {
     if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
@@ -383,7 +391,13 @@
         <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
       {/if}
     {:else}
-      <ViewHeader icon={header.icon} title={header.title} />
+      <ViewHeader icon={header.icon} title={header.title}>
+        {#if scoped}
+          <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
+            {scoped} · {t('Show all projects')}
+          </Button>
+        {/if}
+      </ViewHeader>
       {#if ui.settings}
         <GlobalHost view="settings" />
       {:else if ui.view}
