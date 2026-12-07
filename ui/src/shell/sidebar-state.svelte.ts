@@ -4,7 +4,7 @@
 const KEY = 'kelta.sidebar.v1';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 360;
-export const SIDEBAR_DEFAULT = 240;
+export const SIDEBAR_DEFAULT = 264;
 
 const clamp = (w: number): number => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)));
 
@@ -21,7 +21,8 @@ class SidebarStore {
         width?: unknown;
         collapsed?: unknown;
       } | null;
-      if (typeof saved?.width === 'number') this.width = clamp(saved.width);
+      // 240 was the old default, saved by the first ⌘B without a resize: it reads as the new default (#626).
+      if (typeof saved?.width === 'number' && saved.width !== 240) this.width = clamp(saved.width);
       if (typeof saved?.collapsed === 'boolean') this.collapsed = saved.collapsed;
     } catch {
       // storage unavailable or corrupt: defaults

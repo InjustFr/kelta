@@ -1,6 +1,6 @@
 // The sidebar (#573, DIRECTION §4): New, Overview, Workflows, the Tracker group with the setting, and one
 // row per tab; ⌘B hides it. Also: Settings stays reachable and uncut at 1920×1080 and 640×400.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { activeProject, boot, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
 
@@ -87,16 +87,16 @@ test.describe('sidebar', () => {
     page,
   }) => {
     await boot(page);
-    expect(await width(page)).toBe(240);
+    expect(await width(page)).toBe(264);
 
     const edge = page.getByTestId('sidebar-edge');
     const box = (await edge.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + 300);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 100, box.y + 300, { steps: 5 });
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 5 });
     await page.mouse.up();
     // The edge follows the pointer (to the pixel).
-    await expect.poll(async () => Math.abs((await width(page)) - 340)).toBeLessThanOrEqual(1);
+    await expect.poll(async () => Math.abs((await width(page)) - 324)).toBeLessThanOrEqual(1);
     const dragged = await width(page);
 
     await edge.focus();
@@ -127,6 +127,64 @@ test.describe('sidebar', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
     await expect.poll(() => width(page)).toBe(264);
+  });
+
+  test.describe('spacing (#626)', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    const box = async (loc: Locator) => (await loc.boundingBox())!;
+
+    test('every row is 32px tall', async ({ page }) => {
+      await withTracker(page);
+      await boot(page);
+      const rows = page.getByTestId('sidebar').locator('[data-nav], .note');
+      expect(await rows.count()).toBeGreaterThan(12);
+      for (const row of await rows.all()) expect((await box(row)).height).toBe(32);
+    });
+
+    test('rows are 2px apart, groups 12px, captions 24px below and New 8px above', async ({ page }) => {
+      await boot(page);
+      const sidebar = await box(page.getByTestId('sidebar'));
+      const groups = page.getByTestId('sidebar-group');
+      const tabs = groups.first().getByTestId('sidebar-tab');
+      const [a, b] = [await box(tabs.nth(0)), await box(tabs.nth(1))];
+      expect(b.y - (a.y + a.height)).toBe(2);
+
+      const last = await box(groups.first().locator('li button').last());
+      const next = await box(groups.nth(1).getByTestId('sidebar-project'));
+      expect(next.y - (last.y + last.height)).toBe(12);
+
+      const workflows = await box(page.getByTestId('sidebar-workflows'));
+      const caption = await box(page.locator('.caption-text'));
+      expect(caption.y - (workflows.y + workflows.height)).toBe(24);
+
+      const nu = await box(page.getByTestId('sidebar-new'));
+      const overview = await box(page.getByTestId('sidebar-overview'));
+      expect(overview.y - (nu.y + nu.height)).toBe(8);
+      expect(nu.x - sidebar.x).toBe(12);
+    });
+
+    test('a project with no rows keeps the 12px group gap', async ({ page }) => {
+      await boot(page);
+      const groups = page.getByTestId('sidebar-group');
+      // The empty ul a tabless project renders: its rows are gone, the list stays.
+      await groups
+        .first()
+        .locator('li')
+        .evaluateAll((els) => els.forEach((e) => e.remove()));
+      const caption = await box(groups.first().getByTestId('sidebar-project'));
+      const next = await box(groups.nth(1).getByTestId('sidebar-project'));
+      expect(next.y - (caption.y + caption.height)).toBe(12);
+    });
+
+    test('a tab icon starts where its project name starts', async ({ page }) => {
+      await boot(page);
+      const group = page.getByTestId('sidebar-group').first();
+      const left = (loc: Locator) => loc.evaluate((e) => e.getBoundingClientRect().left);
+      const name = await left(group.getByTestId('sidebar-project').locator('.name'));
+      const icon = await left(group.getByTestId('sidebar-tab').first().locator('svg').first());
+      expect(Math.abs(icon - name)).toBeLessThanOrEqual(1);
+    });
   });
 
   test('a project caption folds its rows', async ({ page }) => {
