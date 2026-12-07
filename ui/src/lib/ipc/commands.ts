@@ -284,8 +284,12 @@ export interface Commands {
   /** `workflows_list` keyed by project: the Then list before the ticket exists (#584). */
   workflows_in: { args: { project_id: ProjectId }; result: WorkflowInfo[] };
   /** Claims the ticket, then runs the workflow in a background Claude session (new tab, no focus);
-   * `running`: a run already held the ticket, returned instead. */
-  workflow_run: { args: { ticket: TicketRef; workflow: string }; result: WorkflowStart };
+   * `running`: a run already held the ticket, returned instead. `project_id`: the project to run in (quick
+   * capture), else where start work would put the ticket; refused when it cannot host a run. */
+  workflow_run: {
+    args: { ticket: TicketRef; workflow: string; project_id?: ProjectId | null };
+    result: WorkflowStart;
+  };
   /** A config workflow (#355): `on = "pr"` on `review`, `on = "global"` with none; one run per PR. */
   workflow_run_on: {
     args: { project_id: ProjectId; workflow: string; review: ReviewRef | null };

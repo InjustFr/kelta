@@ -138,6 +138,48 @@ async fn tracker_create_without_a_tracker_is_invalid_and_names_the_project() {
 }
 
 #[tokio::test]
+async fn a_run_started_from_capture_stays_in_the_project_the_ticket_was_filed_in() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut s = Settings::defaults();
+    s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
+    s.workflows = vec![WorkflowDef {
+        id: "brief".into(),
+        prompt: "/brief {ticket.key}".into(),
+        on: WorkflowOn::Ticket,
+        ..WorkflowDef::default()
+    }];
+    // Two projects on one account, `alpha` first: a fresh ticket is in no feed cache, so the rules alone pick it.
+    let mut alpha = project("alpha", tmp.path());
+    alpha.tracker = Some(samples::tracker_binding());
+    let mut shop = project("shop", tmp.path());
+    shop.tracker = Some(samples::tracker_binding());
+    let shop_repo = PathBuf::from(&shop.repos[0].path);
+    std::fs::remove_dir_all(shop_repo.join(".git")).unwrap();
+    git(&shop_repo, &["init", "-q", "-b", "main"]);
+    git(&shop_repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    // No repository: cannot host a run.
+    let mut bare = project("bare", tmp.path());
+    bare.tracker = Some(samples::tracker_binding());
+    bare.repos.clear();
+    let factory = Arc::new(Factory::default());
+    let tracker: Arc<dyn Tracker> = Arc::new(FakeTracker::new());
+    factory.trackers.lock().insert(AccountId::new("jira-acme"), tracker);
+    let h =
+        start_in(tmp.path(), MemConfig::new(s, vec![alpha, shop, bare]), FakeTerminalHost::new(), factory);
+    let (alpha, shop, bare) = (ProjectId::new("alpha"), ProjectId::new("shop"), ProjectId::new("bare"));
+    for p in [&alpha, &shop, &bare] {
+        h.core.project_open(p).unwrap();
+    }
+    let t = h.core.tracker_create(&shop, "Add dark mode", "").await.unwrap().r#ref;
+    let err = h.core.workflow_run_in(Some(&bare), t.clone(), "brief").await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidArgument);
+    let start = h.core.workflow_run_in(Some(&shop), t, "brief").await.unwrap();
+    let cwd = h.term.with_session(&start.session.id, |s| s.spec.cwd.clone()).unwrap();
+    assert_eq!(cwd, shop_repo, "the run is in shop, not in alpha (the first source on the account)");
+    assert_eq!(h.core.work_list(None).await.unwrap()[0].project_id, shop);
+}
+
+#[tokio::test]
 async fn run_claims_then_starts_claude_in_a_background_tab() {
     let tmp = tempfile::tempdir().unwrap();
     let (h, repo) = env(tmp.path());

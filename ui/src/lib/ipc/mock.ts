@@ -1545,7 +1545,7 @@ export function createMockTransport(options: MockOptions = {}): {
     },
     workflows_in: () => clone(state.workflows),
     // Like `Core::workflow_run`: claim (`Starting`), then a Claude session in a background tab.
-    workflow_run: ({ ticket, workflow }) => {
+    workflow_run: ({ ticket, workflow, project_id }) => {
       const t = ticketItem(ticket);
       if (!state.workflows.some((w) => w.name === workflow)) throw err('not_found', `workflow ${workflow}`);
       const held = state.work.find(
@@ -1554,7 +1554,7 @@ export function createMockTransport(options: MockOptions = {}): {
       const running = held?.run?.session_id ? liveSession(held.run.session_id) : null;
       if (running) return { session: clone(running), running: true };
       if (held) throw err('conflict', `${ticket.key} is held by work item ${held.id} (started in Kelta)`);
-      const projectId = t.project_ids[0] ?? state.projects.find((p) => p.active)?.id ?? 'shop';
+      const projectId = project_id ?? t.project_ids[0] ?? state.projects.find((p) => p.active)?.id ?? 'shop';
       const title = `${workflow} · ${ticket.key}`;
       const s = spawn(projectId, { type: 'claude' }, title, null);
       // #491: the item adopts the run's Claude (Core: WorkService::adopt_run).

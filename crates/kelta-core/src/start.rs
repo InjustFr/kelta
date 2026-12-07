@@ -113,8 +113,25 @@ impl Core {
 
     /// The project a ticket's background run goes to (#233): the start-work rules, no plan built.
     pub(crate) async fn ticket_project(&self, ticket: &TicketRef) -> Result<ProjectId, KeltaError> {
+        self.ticket_project_in(ticket, None).await
+    }
+
+    /// `ticket_project` with the caller's pick (quick capture files a ticket in a project: a ticket filed a
+    /// moment ago is in no feed cache, so the rules alone could pick another). A pick that cannot host a
+    /// start (closed, no repository) is refused instead of silently replaced.
+    pub(crate) async fn ticket_project_in(
+        &self,
+        ticket: &TicketRef,
+        pick: Option<&ProjectId>,
+    ) -> Result<ProjectId, KeltaError> {
         let source = WorkSource::Ticket { ticket: ticket.clone() };
-        Ok(self.plan_target(None, &source, None).await?.0.0)
+        let ((project, _, _), choices, _) = self.plan_target(pick, &source, None).await?;
+        if let Some(p) = pick.filter(|p| !choices.contains(p)) {
+            return Err(KeltaError::invalid(format!(
+                "{p} cannot run a workflow: open it and add a repository to it first"
+            )));
+        }
+        Ok(project)
     }
 
     /// SPEC §3.1 for a ticket or a PR: the default (project, route repo, guessed), the choices and

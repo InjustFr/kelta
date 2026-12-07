@@ -188,6 +188,20 @@ test.describe('quick capture', () => {
     await expect(page.getByText(/Could not start Claude in .*: one: no claude/)).toBeVisible();
   });
 
+  test('the mode shortcuts follow the physical digit keys (AZERTY types & and é)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const press = (key: string, code: string) =>
+      page.evaluate(
+        ([key, code]) =>
+          window.dispatchEvent(new KeyboardEvent('keydown', { key, code, metaKey: true, bubbles: true })),
+        [key, code],
+      );
+    await press('é', 'Digit2');
+    await expect(page.getByRole('tab', { name: 'Ticket' })).toHaveAttribute('aria-selected', 'true');
+    await press('&', 'Digit1');
+    await expect(page.getByRole('tab', { name: 'Claude session' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('five tickets in a row with Then = kelta-ticket-pass: five files, five runs, five pairs of log lines', async ({
     page,
   }) => {
@@ -214,7 +228,10 @@ test.describe('quick capture', () => {
     const runs = await callsOf(page, 'workflow_run');
     expect(runs).toHaveLength(5);
     expect(
-      runs.every((r) => (r.args as { workflow?: string } | undefined)?.workflow === 'kelta-ticket-pass'),
+      runs.every((r) => {
+        const a = r.args as { workflow?: string; project_id?: string } | undefined;
+        return a?.workflow === 'kelta-ticket-pass' && a.project_id === 'shop';
+      }),
     ).toBe(true);
     for (let i = 0; i < 5; i++) {
       await expect(lines.nth(2 * i)).toHaveText(/^\s*Filed SHOP-\d+ in Shop$/);

@@ -141,7 +141,11 @@
       ];
       if (!wf) return;
       try {
-        const run = await workflowRun({ ticket: ticket.ref, workflow: wf.name });
+        const run = await workflowRun({
+          ticket: ticket.ref,
+          workflow: wf.name,
+          project_id: projectId,
+        });
         log = [
           ...log,
           {
@@ -247,9 +251,11 @@
   }
 
   function modeKeys(e: KeyboardEvent): void {
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === '1' || e.key === '2')) {
+    // Physical keys (like the keymap): the AZERTY digit row types `&` and `é`.
+    const digit = /^(?:Digit|Numpad)([12])$/.exec(e.code)?.[1];
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && digit) {
       e.preventDefault();
-      setMode(e.key === '1' ? 'claude' : 'ticket');
+      setMode(digit === '1' ? 'claude' : 'ticket');
     }
   }
 

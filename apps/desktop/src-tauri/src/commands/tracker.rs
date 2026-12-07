@@ -145,8 +145,9 @@ pub async fn workflow_run(
     core: State<'_, Arc<Core>>,
     ticket: TicketRef,
     workflow: String,
+    project_id: Option<ProjectId>,
 ) -> Res<WorkflowStart> {
-    core.workflow_run(ticket, &workflow).await
+    core.workflow_run_in(project_id.as_ref(), ticket, &workflow).await
 }
 
 #[tauri::command(rename_all = "snake_case")]

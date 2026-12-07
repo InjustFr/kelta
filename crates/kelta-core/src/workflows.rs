@@ -64,8 +64,19 @@ impl Core {
     /// in a new tab that does not take focus, told to run `workflow` with `args.json` (a `*.js` one) or
     /// given the config prompt. A run already holding the ticket is returned instead (`running`).
     pub async fn workflow_run(&self, ticket: TicketRef, workflow: &str) -> Result<WorkflowStart, KeltaError> {
+        self.workflow_run_in(None, ticket, workflow).await
+    }
+
+    /// `workflow_run` in `project` (quick capture: the project the ticket was just filed in), else where
+    /// start work would put the ticket.
+    pub async fn workflow_run_in(
+        &self,
+        project: Option<&ProjectId>,
+        ticket: TicketRef,
+        workflow: &str,
+    ) -> Result<WorkflowStart, KeltaError> {
         self.rt.capture();
-        let project = self.ticket_project(&ticket).await?;
+        let project = self.ticket_project_in(&ticket, project).await?;
         let wf = self
             .workflows_in(&project)
             .into_iter()
