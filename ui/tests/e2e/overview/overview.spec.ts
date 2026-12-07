@@ -14,6 +14,34 @@ const rowsOf = (p: Page) => p.getByTestId('overview-row');
 const row = (p: Page, id: string) => p.locator(`[data-testid="overview-row"][data-id="${id}"]`);
 const group = (p: Page, s: string) => p.locator(`[data-testid="overview-group"][data-state="${s}"]`);
 const chip = (p: Page) => p.getByTestId('overview-filter-chip');
+const detail = (p: Page) => p.getByTestId('overview-detail');
+
+/** Gives NEEDS an MCP `ask` question (not Claude's own prompt) and a task list. */
+async function ask(page: Page): Promise<void> {
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    s.status = 'working';
+    s.claude!.question = {
+      question: 'Which candidate?',
+      options: ['Alpha', 'Beta', 'Gamma'],
+      body_html: null,
+    };
+    s.claude!.tasks = [
+      { id: '1', title: 'Read the rounding code', state: 'completed' },
+      { id: '2', title: 'Fix invoice rounding', state: 'in_progress' },
+      { id: '3', title: 'Add a regression test', state: 'pending' },
+    ];
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, NEEDS);
+}
+
+const writes = (page: Page) =>
+  callsOf(page, 'session_write').then((calls) =>
+    calls
+      .filter((c) => c.args?.id === NEEDS)
+      .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
+  );
 
 /** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Overview. */
 async function open(page: Page): Promise<void> {
@@ -266,6 +294,92 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const path = test.info().outputPath(`overview-${colorScheme}.png`);
       await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
       await test.info().attach(`overview-${colorScheme}`, { path, contentType: 'image/png' });
+    });
+  });
+}
+
+test('`2` answers the selected Needs you row from the detail; the row leaves Needs you', async ({ page }) => {
+  await open(page);
+  await ask(page);
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await expect(detail(page)).toHaveAttribute('data-id', NEEDS);
+  await expect(detail(page)).toContainText('Which candidate?');
+  await page.keyboard.press('2');
+  await expect.poll(() => writes(page)).toEqual(['\x1b[200~Beta\x1b[201~', '\r']);
+  await expect(row(page, NEEDS)).toHaveAttribute('data-state', 'working');
+  await expect(group(page, 'needs')).toHaveCount(0);
+});
+
+test('`r` focuses the reply field; text then Enter sends it', async ({ page }) => {
+  await open(page);
+  await ask(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('claude-reply')).toBeFocused();
+  await page.keyboard.type('use postgres');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes(page)).toEqual(['\x1b[200~use postgres\x1b[201~', '\r']);
+  await expect(pane(page)).toBeFocused();
+});
+
+test('detail icons: question, tasks, branch and a Send button with an accessible name', async ({ page }) => {
+  await open(page);
+  await ask(page);
+  const d = detail(page);
+  for (const icon of ['message-circle-question-mark', 'list-checks', 'git-branch'])
+    await expect(d.locator(`use[href="#i-${icon}"]`).first()).toBeAttached();
+  await expect(page.getByTestId('overview-detail-branch')).toContainText('fix/4567-invoice-rounding');
+  const send = d.getByRole('button', { name: 'Send' });
+  await expect(send).toBeVisible();
+  await expect(send.locator('use[href="#i-send"]')).toBeAttached();
+  await expect(page.getByTestId('overview-tail')).toContainText('claude line 1');
+});
+
+// Claude's own permission prompt (needs_input, no MCP question): a digit goes raw, and only when the tail shows it.
+for (const [name, tail, sent] of [
+  ['a menu option in the tail', 'Do you want to proceed?\n❯ 1. Yes\n  2. No', ['2']],
+  ['no menu in the tail', 'Reading the invoice code\nStill working', []],
+] as const) {
+  test(`\`2\` behind Claude's own prompt: ${name} writes ${JSON.stringify(sent)}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate(
+      ([id, tail]) => {
+        const mock = window.__keltaMock!;
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        s.status = 'needs_input';
+        s.claude!.question = null;
+        mock.state.tails[id!] = tail!;
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      },
+      [NEEDS, tail],
+    );
+    await expect(row(page, NEEDS)).toHaveAttribute('data-state', 'needs');
+    await expect(detail(page)).toHaveAttribute('data-id', NEEDS);
+    await page.keyboard.press('2');
+    if (sent.length) await expect.poll(() => writes(page)).toEqual(sent);
+    else {
+      // The tail is read before any write: wait for that call, then assert nothing was sent.
+      await expect.poll(async () => (await callsOf(page, 'session_text_tail')).length).toBeGreaterThan(0);
+      expect(await writes(page)).toEqual([]);
+    }
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} detail`, () => {
+    test.use({ colorScheme });
+    test(`overview detail screenshots ${colorScheme}`, async ({ page }) => {
+      await open(page);
+      await ask(page);
+      await expect(detail(page)).toContainText('Which candidate?');
+      const shot = async (name: string) => {
+        const path = test.info().outputPath(`${name}-${colorScheme}.png`);
+        await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        await test.info().attach(`${name}-${colorScheme}`, { path, contentType: 'image/png' });
+      };
+      await shot('overview-detail-needs');
+      await row(page, DONE).click();
+      await expect(detail(page)).toHaveAttribute('data-id', DONE);
+      await shot('overview-detail-done');
     });
   });
 }

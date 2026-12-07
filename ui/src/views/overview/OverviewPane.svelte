@@ -5,19 +5,25 @@
   import { SvelteSet } from 'svelte/reactivity';
 
   import { t, tn } from '$lib/i18n/index.svelte';
+  import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
   import { STATE_WORD, stateOfOutside, stateOfRun, stateOf, type RunState } from '$lib/state';
   import { projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
+  import { inflight } from '$lib/stores/inflight.svelte';
   import { Button, Icon, Menu } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { elapsed, sessionTitle } from '../../shell/labels';
   import { openView, revealSession } from '../../shell/nav';
+  import { answer } from '../../shell/peek.svelte';
+  import { detectMenu } from '../../shell/peekMenu';
   import { jumpOutside } from '../inbox/now';
+  import { questionOf } from '../work/phase';
   import { REFRESH_MS } from '../workflows/board';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, listedSessions, projectOfCwd, type OverviewRow as Row } from './overview';
+  import OverviewDetail from './OverviewDetail.svelte';
   import OverviewRow from './OverviewRow.svelte';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
@@ -155,7 +161,7 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if ((e.target as HTMLElement).closest('input, [role="menu"]')) return;
+    if ((e.target as HTMLElement).closest('input, [role="menu"], [data-testid="overview-detail"]')) return;
     switch (e.key) {
       case 'j':
       case 'ArrowDown':
@@ -185,13 +191,37 @@
       case 'p':
         openProjectMenu();
         break;
+      case 'r':
+        root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
+        break;
       case 'Escape':
         // Nothing to clear: leave Esc to the view's own unfocus.
         if (!overviewFilter.text && !overviewFilter.project) return;
         clearOverviewFilter();
         break;
-      default:
-        return;
+      default: {
+        // `1`–`9` answer the selected session's question (#580). Behind Claude's own prompt (needs_input) the
+        // digit goes raw to its menu, as the peek does, and only when the tail shows that option.
+        const s = cur?.session;
+        if (!s || !/^[1-9]$/.test(e.key)) return;
+        const key = e.key;
+        // One answer at a time: a held or repeated key must not type the option again.
+        if (inflight.has(s.id)) break;
+        if (s.status === 'needs_input') {
+          if (!questionOf(s))
+            void inflight.track(s.id, async () => {
+              const menu = detectMenu(await sessionTextTail({ id: s.id, max_lines: 20 }).catch(() => ''));
+              if (menu?.some((o) => o.key === key))
+                await sessionWrite(s.id, key).catch((err: unknown) =>
+                  toasts.error(err, t('Sending to the session failed')),
+                );
+            });
+        } else {
+          const option = questionOf(s)?.options[Number(key) - 1];
+          if (option) void inflight.track(s.id, () => answer(s.id, option));
+          else return;
+        }
+      }
     }
     e.preventDefault();
   }
@@ -265,6 +295,14 @@
       {/if}
     {/if}
   </div>
+  {#if cur?.session}
+    <OverviewDetail
+      row={cur}
+      session={cur.session}
+      onopen={() => cur && void open(cur)}
+      onleave={() => root?.focus()}
+    />
+  {/if}
 </section>
 {#if menu}
   <Menu
@@ -288,7 +326,15 @@
 {/if}
 
 <style>
+  /* List left, the selection's detail right (#580). */
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
   .list {
+    grid-column: 1;
+    grid-row: 2;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -311,6 +357,8 @@
     text-align: left;
   }
   .filter {
+    grid-column: 1;
+    grid-row: 1;
     margin: var(--k-s2) var(--k-s3) 0;
   }
   .empty {
