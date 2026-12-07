@@ -130,7 +130,7 @@ docs/** (these five docs)     owned by the merge owner, read-only for lanes (exc
 | pane `web` | `views/web-tool/WebToolPane.svelte` | L8 |
 | pane `plugin_screen` | `views/plugin-screen/PluginScreenPane.svelte` | L8 |
 | sheet `plugin_install`, `tool_picker` | `views/plugins/InstallSheet.svelte`, `views/tools/ToolPicker.svelte` | L8 |
-| shell root | `shell/Shell.svelte` (rail, tabbar, layout renderer, palette, switcher, new-session sheet, statusbar, toasts host) | L2 |
+| shell root | `shell/Shell.svelte` (sidebar, view header, layout renderer, palette, capture, sheets, toasts host) | L2 |
 
 **Action handler ownership** (handlers registered with `registerAction` from the owner's modules, loaded at startup by the shell's eager imports of `ui/src/*/actions.ts` files — each lane owns `ui/src/views/<dir>/actions.ts`, scaffold `main.ts` imports all of them): `palette.*, project.*, inbox.open, tab.*, session.new, pane.*, attention.next, terminal.*, editor.send_selection` → L2; `tickets.open, reviews.open, work.start` → L9; `settings.open` → L4; `tools.open, plugin.command.*` → L8.
 

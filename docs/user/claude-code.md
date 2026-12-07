@@ -30,7 +30,7 @@ Kelta's MCP server gives Claude its ticket tools, also in a `claude` you start i
 ## Questions from Claude
 
 In a session Kelta starts, Claude has an `ask` tool: a question with up to nine fixed answers and an optional
-Markdown body. Kelta shows one button per answer on the session's row in the Queue, in Peek and in a strip above the session's
+Markdown body. Kelta shows one button per answer on the session's row on Overview (and in the Queue with tickets on) and in a strip above the session's
 terminal. A click types the answer into the session and presses Enter, so Claude gets it as your
 next message. Typing something else works too. While the session shows one of Claude's own prompts (a permission
 request), the buttons are off until you answer that prompt, so the click cannot answer it by mistake.
@@ -60,7 +60,7 @@ moves up to **Claude needs you**. If the session has a ticket, its row shows the
 - if it runs in tmux (the default tmux server), Kelta selects its window and pane, and switches the client to it;
 - Kelta then raises the terminal window that owns it: on Hyprland and Sway the window of the closest parent
   process, on macOS the terminal app (not one window of it).
-- When it cannot, Peek opens and says where the session runs.
+- When it cannot, a toast says where the session runs.
 
 ## Claude in your own terminal
 
@@ -100,10 +100,9 @@ A workflow is a task for Claude that runs in the background in its own tab. Kelt
 `~/.claude/workflows/`. On a ticket, `w` runs one: Kelta claims the ticket for it, starts Claude in a new tab and
 tells it to run that workflow on the ticket. The run reports its phase, and the ticket's row shows it.
 
-A run that claimed a ticket shows its phase on that ticket: its row in the Queue, and its tab's row in the sidebar. Any
-other running run shows under its session's row in the sidebar (`<workflow> · <phase>`, `+N` when the session runs
-several). Click that line, or the `⚙` chip of the top bar, for the session's runs: they open beside its
-terminal, in the same tab, so you can follow the run and talk to Claude at once.
+Every run shows as a row on Overview and as a card on the Workflows board. A run that claimed a ticket shows its phase
+on that ticket (its row in the Queue, with tickets on). The session's runs are also in its Info drawer (`Cmd+I`), beside
+its terminal, so you can follow the run and talk to Claude at once.
 
 ### Workflow board
 
@@ -140,5 +139,5 @@ workflow with the same name wins over a config one. Set `enabled = false` to hid
 
 A workflow that picks, claims and hands off tickets itself is an orchestrator: see [Orchestrators](orchestrators.md).
 
-When a run starts, a toast offers **Open** (shows the session) and **Peek** (its last lines). `[[workflows]]` is a
+When a run starts, a toast offers **Open** (shows the session). `[[workflows]]` is a
 global setting: a project or repository file cannot define one.

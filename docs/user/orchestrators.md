@@ -53,7 +53,7 @@ Every tool name and field below is the one Kelta's MCP server lists. Errors star
    `Conflict` (another `done` is a no-op) until `claim_ticket` claims the ticket again, so a Claude that goes back
    to work after review feedback claims first.
 4. **Ask and notify.** `ask{question, options, body_md?}` (1 to 9 options) shows buttons on the ticket row, in the
-   Queue and in Peek, and returns at once: end your turn, the chosen option arrives as your next message.
+   Overview and in the Queue, and returns at once: end your turn, the chosen option arrives as your next message.
    `notify{message}` sends a desktop notification. Both exist only on sessions Kelta starts.
 5. **Open the PR.** `create_pr{title?, body?, draft?}` pushes the work branch and opens the PR of the session's
    work item, so it needs the session to be in the item (see Adoption). Without it, push and open the PR

@@ -1,8 +1,7 @@
 # Pull requests
 
 **Pull requests** in the sidebar (`Cmd+Shift+R`, `Ctrl+Shift+R` on Linux) lists pull requests (merge requests on
-GitLab) across every open project, next to your tickets. `All projects ▾` in the top bar narrows it to one
-project. Pull requests come from the code host account bound to each repository: GitHub, GitLab, Bitbucket Cloud
+GitLab) across every open project, next to your tickets. Opened for one project, it narrows to that project, and the view header shows "Shop · Show all projects" to widen it again. Pull requests come from the code host account bound to each repository: GitHub, GitLab, Bitbucket Cloud
 and Gitea/Forgejo ([Bitbucket](bitbucket.md), [Gitea](gitea.md)).
 
 ## Sections

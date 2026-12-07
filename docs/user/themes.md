@@ -89,3 +89,5 @@ ansi = ["#073642", "#dc322f", "#859900", "#b58900", "#268bd2", "#d33682", "#2aa1
 UI tokens: `bezel`, `bezel_raised`, `well`, `bg_float`, `fg`, `fg_muted`, `fg_subtle`, `fg_chrome`, `border`,
 `border_strong`, `danger`, `warn`, `ok`, `info`, `accent`. Terminal: `background`, `foreground`, `cursor`,
 `selection`, `ansi`.
+
+Since #586 themes recolour the terminal only: the UI tokens feed the contrast notes on the theme card and the terminal fallbacks, and the window itself is light or dark.

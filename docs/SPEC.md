@@ -2,34 +2,42 @@
 
 Kelta lets a developer take a ticket from their tracker (Jira, Redmine, GitHub Issues, GitLab Issues, Gitea Issues, Linear) and build it in a git worktree with **Claude Code and a terminal editor (nvim) side by side** in built-in terminals; review the PRs/MRs they are asked to review; move tickets; run tools (lazydocker, lazygit, sl web) inside the app; work on **several projects in one window**; extend everything with tools, triggers and plugin screens; configure everything through settings. Open source (MIT). macOS 13+ and Ubuntu 24.04+ (Hyprland, Sway, GNOME). It must be **fast and small** (ARCHITECTURE §13).
 
-Glossary: **Project** = named set of local repos + tracker binding + code-host bindings + defaults. **Session** = one PTY process (Claude, nvim, shell, tool). **Tab** = split layout of panes within a project. **WorkItem** = ticket/review/branch ↔ worktree ↔ branch ↔ sessions ↔ PR link. **Queue** (the `inbox` pane) = one list across all open projects, ranked by whose move it is (FLOW §3). **Desk** = a work item's tab. **Library** = the Tickets and Pull requests lists (DESIGN §1.1).
+Glossary: **Project** = named set of local repos + tracker binding + code-host bindings + defaults. **Session** = one PTY process (Claude, nvim, shell, tool). **Tab** = split layout of panes within a project. **WorkItem** = ticket/review/branch ↔ worktree ↔ branch ↔ sessions ↔ PR link. **Overview** = every Claude session and workflow run, by state. **Workflows** = the run board. **New** = quick capture. Queue, Tickets and Pull requests exist only with `app.tracker_views` on (DESIGN §1.2).
 
 ---
 
 ## 1. Window and navigation
 
 ```
-┌────────────────────────────────────────────────────────────────────┐
-│‹ › ▌shop    [Search or run… ⌘K]  All projects▾  1 needs you  + New │ ← top bar
-├───────────┬────────────────────────────────────────────┬───────────┤
-│Queue    9 │ SHOP-142 ▌shop Rate limit login attempts   │ Story     │
-│Tickets 10 │ Your move: To review, +212 −3   ●──●──○    │ Since you │
-│Pull req 3 │ ┌ claude ───────────┬ nvim ─────────────┐  │  left     │
-│Open       │ │                   │                   │  │ Ticket    │
-│ shop      │ │                   │                   │  │ Claude    │
-│ ● SHOP-142│ │                   │                   │  │ Changes   │
-│ ○ SHOP-150│ │                   │                   │  │ Pull req. │
-│ ▸ 2 more  │ └───────────────────┴───────────────────┘  │ Log       │
-└───────────┴ status strip: prefix · Claude 3/4 · 5h 41% ┴───────────┘
+┌──────────────────┬───────────────────────────────────────────────────────┐
+│ ● ● ●            │ ◎ Overview                                    Shop ×  │ ← view header, 40px
+│                  ├───────────────────────────────────────────────────────┤
+│ +  New       ⌘N  │ NEEDS YOU  2                                          │
+│ ◎  Overview   2  │ ? SHOP-142 Rate-limit login   ▍Shop        bot   4m   │
+│ ⌇  Workflows  3  │   Allow Bash(cargo test -p auth)?                     │
+│                  │ ? Invoice rounding            ▍Billing     bot  12m   │
+│ PROJECTS         │   Which ledger is the source of truth? 1 2 3          │
+│ ▍Shop            │ WORKING  3                                            │
+│  ? SHOP-142 Rat… │ ◉ #142 Rate-limit login       ▍Shop   ●─●─◉─○─○  8m   │
+│  ◉ cache warmup  │   Code › implement-#142                               │
+│  ▭ shell         │ ◉ Bump vite to 8              ▍Kelta       bot   2m   │
+│ ▍Billing         │   Running the unit tests                              │
+│  ? Invoice roun… │ DONE  1                                               │
+│ ▍Kelta           │ ✓ Add --json to kt status     ▍Kelta       bot  20m   │
+│  ◉ Bump vite to 8│   Added the flag and two tests. Ready for review.     │
+│                  │ IDLE  6                                          ›    │
+│ ◔ Claude 3/4 5h… │                                                       │
+│ ⚙                │                                                       │
+└──────────────────┴───────────────────────────────────────────────────────┘
 ```
 
-- **Sidebar of work** (`ProjectRail`, left; DESIGN §6.2): the three places in the order of the loop, **Queue** (`9 your move`), **Tickets** (`10 assigned to you`), **Pull requests** (`3 ask for your review`); then one band per open project (Home last): a caption over the project's work rows (`[lamp] KEY title stage`, in the order the work started; `⌘1`–`⌘9`) and one **n more** row folding every other tab and the background sessions; then **Other Claude sessions** and Settings. 272 px by default, 200–480 px by dragging its edge, `rail.toggle` collapses it to the 64 px icon column, which a window below 1400 px starts in. A place renders outside any project and does not change the active project; anything it opens leaves it for the item's first project, else the active one. Kelta reopens on the last place, a global one or a project. Tools are not in the sidebar: a terminal tool opens zoomed in the current tab (§3.5).
+- **Sidebar** (`Sidebar.svelte`, left; DESIGN §6.2): **New** (`⌘N`); **Overview** with the needs and failed badges; **Workflows** with the running count; with the tracker setting on, a TRACKER group (Queue, Tickets, Pull requests); then **PROJECTS**, one group per open project with its tab rows (`⌘1`–`⌘9`) and an "n in background" row; a footer with the Claude usage line, "Restart needed" or "Update ready · Restart", and Settings. 264 px by default, 200–360 px by dragging its edge, `rail.toggle` hides it; there is no icon column. A global view renders outside any project and does not change the active project. Kelta reopens on the last place, a global one or a project. Tools are not in the sidebar: a terminal tool opens zoomed in the current tab (§3.5).
+- **View header** (`ViewHeader`, 40 px, top of the content; DESIGN §6.3): the view or tab name with its icon or state, the project and branch, and at most two controls. It is the only bar above content. With custom decorations it is the window's title bar (macOS: traffic lights over its inset; Linux: Kelta's window buttons); with native ones the window title follows the view.
 - **Switching projects** never stops or pauses sessions; attention keeps updating in the sidebar. Target ≤ 50 ms warm.
-- **Top bar** (`ContextBar`, 30 px, across the top of the window; DESIGN §6.3): `‹ ›` (`nav.back` / `nav.forward`), the breadcrumb of the selected sidebar row (a drag region), the search field (opens the palette), the project scope of the Queue, Tickets and Pull requests, the "needs you" chip (Claudes blocked on you, `⌘J`) and `+ New` (new work item, new session). On a work tab the **desk header** above its panes names the item instead: key, project, title, why, the stage track, the primary action and **Actions ⌘.** (FLOW §2.4). With custom decorations it is the window's title bar (macOS: traffic lights over its inset; Linux: Kelta's window buttons); with native ones the window title follows its breadcrumb.
-- **Panes** contain: terminal, web tool, plugin screen, Tickets (list/board), Ticket detail, Pull requests, Review detail, Queue (`inbox`), WorkItem, Settings, Diagnostics. Drag the gutter to resize; zoom a pane; move a pane to its own window (`pane.detach`, #342) and back; close a pane (a live session asks first: kill the process, move it to the background, or cancel; **background sessions** stay listed in the palette and the project's session list).
-- **Command palette** (fuzzy): actions, projects, sessions across all projects (with status), tickets (cached), PRs, tools, plugin commands, settings sections.
+- **Panes** contain: terminal, web tool, plugin screen, Workflows, Overview, WorkItem, Settings, Diagnostics, and with the tracker setting on Tickets (list/board), Ticket detail, Pull requests, Review detail and Queue (`inbox`). Drag the gutter to resize; zoom a pane; move a pane to its own window (`pane.detach`, #342) and back. A pane gets a label row only when its tab has two or more panes; pane actions are in the palette, the keys and the label row's right-click menu. Closing a pane with a live session asks first: kill the process, move it to the background, or cancel. **Background sessions** stay listed in the palette and as the project's "n in background" row.
+- **Info drawer** (`⌘I`, 320 px, per tab; DESIGN §6.4): the Claude task list, files touched, workflow runs, worktree, model and spend; with the tracker setting on, also Ticket, Changes and Pull request.
+- **Command palette** (fuzzy): actions, projects, sessions across all projects (with status), workflow runs, tools, plugin commands, settings sections; with the tracker setting on, tickets (cached) and PRs.
 - **Project switcher**: fuzzy list of configured projects (open or not); Enter opens/activates.
-- **StatusBar**: app-wide state only: prefix, restart needed, Claude slots, rate limits, optional perf HUD (Kelta memory, separately from child processes). Hooks health ("Live status off") is in the pane header only.
 
 ## 2. Projects (multi-project)
 
@@ -75,7 +83,7 @@ The project belongs to the work item (where the session runs), not to the ticket
    7. Tracker side effects **after** sessions are up, in parallel, each non-fatal: assign me; transition to `status_map.start` (resolved by category or name from `transitions()`; `NeedsFields` → small form built from the field errors, or "Open in browser"); optional comment.
    8. Persist WorkItem; emit `ticket.started`, `worktree.created`; ticket card shows a "local work" badge.
 3. **While working:** Claude status in pane header/tab/rail; notifications when Claude needs input or finishes while its pane is hidden or the window unfocused. Claude edits → nvim `:checktime` (`editor.follow_claude_edits = reload`; `open` also opens the file without stealing focus). `Mod+Shift+L` in nvim sends the visual selection to Claude as `@path#Lx-y` (bracketed paste when enabled). Claude can call MCP tools tied to its work item (`get_ticket`, `transition_ticket`, `add_ticket_comment`, `open_in_editor`, `create_pr`, `get_review_feedback`, `add_review_comment`, `notify`, `ask`) and board-wide ones (`list_tickets` with `project`, `view`, `status`, `assignee`, `label` and `tag` filters, `get_ticket_by_key`, `list_review_requests`, `claim_ticket`, `report_progress`, `release_ticket`, `link_pr` (its `status`, a role `start` / `review` / `done` or a status name, moves the ticket after linking, and needs `claude.mcp_board_writes`), and with `claude.mcp_board_writes` `transition_ticket_by_key`, `comment_ticket_by_key`, `update_ticket_body`, `close_ticket`); the setup tools (`get_setup`, `add_project`, `set_setting`, `test_account`, `request_token`) configure Kelta itself, as in "Set up with Claude" (`claude.setup`, onboarding and palette).
-4. **Desk header** (above the work tab's panes, §1) and **Story panel** (`Mod+I`): the header names the item, its stage and the phase's one primary action, with the **Actions** menu (`Mod+.`); the Story panel holds the ticket status (click → Move to…), Claude, the changes, the PR and the start log (FLOW §2.4). The menu: Ship / Push, Review diff, Fix with Claude, Rebase, Open ticket, Open PR, Merge when ready, Mark ready / Convert to draft, Park, Finish and the other steps of FLOW §2.5.
+4. **View header** (above the work tab's panes, §1) and **Info drawer** (`Mod+I`): with the tracker setting on, the drawer shows the item's stage track and primary action and holds the ticket status (click → Move to…), Claude, the changes and the PR (FLOW §2.4); the **Actions** menu is `Mod+.`. The menu: Ship / Push, Review diff, Fix with Claude, Rebase, Open ticket, Open PR, Merge when ready, Mark ready / Convert to draft, Park, Finish and the other steps of FLOW §2.5.
 5. **Ship** (FLOW §4.5): title (`work.pr.title_template`, `{ticket.key}: {ticket.title}`), description (`work.pr.body_template`: ticket link, `Closes #n` for GitHub issues) and a Draft switch (`work.pr.draft`); refused while Claude is working or when no commit is ahead. It runs `git push -u origin <branch>` in a transient visible pane (credential prompts work) → if a PR already exists for the branch (Claude may have used `gh`), link it; else create it via CodeHost → transition the ticket to `status_map.review` (else `work.on_pr.transition_to`), optional comment with the PR URL (`work.on_pr.comment`) → `pr.created`. With a PR open, the same key is a plain Push.
 6. **Finish** (offered when PR merged or ticket Done, or manually): kill sessions (confirm if Claude is working), `git worktree remove` (refused if dirty or unpushed unless **Force**), optionally delete local branch, transition to `status_map.done` if configured, mark WorkItem finished. `git worktree prune` runs at app start.
 7. **Resume:** opening the ticket again or the WorkItem from the palette focuses or recreates its tab; Dormant sessions respawn on show (`claude --resume <uuid>`; when no conversation has that uuid, a fresh `--session-id <new uuid>` Claude, stored on the item, never `--continue`).
@@ -96,7 +104,7 @@ The project belongs to the work item (where the session runs), not to the ticket
 - New review requests detected via `seen_reviews` (never on the first poll after start) → desktop notification (toggle) + rail/Inbox badge.
 
 ### 3.4 Move ticket status
-- **Status picker:** one component (`StatusPicker`) for every place a status changes: list `m`, the detail header, the Story panel's Ticket section and the palette. Fed by `tracker_transitions` (cached per ticket and current status for the focused polling interval, dropped when the ticket is written): the ticket's own workflow as a line of native status names, then its legal transitions numbered `1`-`9` (`m` `2` moves), fuzzy filter, a needs-fields form, and on a conflict or tracker error the tracker's message with Open in browser.
+- **Status picker:** one component (`StatusPicker`) for every place a status changes: list `m`, the detail header, the Info drawer's Ticket section and the palette. Fed by `tracker_transitions` (cached per ticket and current status for the focused polling interval, dropped when the ticket is written): the ticket's own workflow as a line of native status names, then its legal transitions numbered `1`-`9` (`m` `2` moves), fuzzy filter, a needs-fields form, and on a conflict or tracker error the tracker's message with Open in browser.
 - **Several tickets:** `x` marks the current ticket, `Shift+j` / `Shift+k` extend, `m` moves them all. The picker offers the transitions every marked ticket can take, matched by target status name (transition ids differ between workflows); a ticket already in that status is skipped.
 - **Board:** columns from `tracker_columns {source_id}` (the source's `tracker.columns` override; default by status category: To do / In progress / In review / Done). Drag a card (or select + `m`) → `tracker_move {ticket, column_id, source_id?}`: resolves column → transition by category or names; several candidates → small picker; none → toast "No transition to <column> — Open in browser"; `NeedsFields` → field form or browser. Optimistic move with rollback on error.
 - **Detail:** the status chip opens the picker; assign (Me / none), comment box (Markdown). Layout and actions in §3.4b.
@@ -126,7 +134,7 @@ The project belongs to the work item (where the session runs), not to the ticket
 - Action bar: Move `m`, Start / Resume work `s`, Open PR `p`, Assign `a` (Unassign `A` once assigned), Comment `c`, Block / Unblock `b` (the source's `blocked` marker, SETTINGS §2), Refine `r`, Run workflow `w`, Copy branch `y`, Open in browser `o`, Tags `t`, Start another PR `N` (once the ticket has work, FLOW §2.1; with several items Resume work opens a picker), Next step `e`, Move to step… `E` (once the ticket has work, FLOW §4.9) (the bar shows Start / Resume as the primary, then Move and Comment, and Open PR only when a PR is linked, each with its key; Assign to me and the rest are under More, `Mod+.`). `u` picks an assignee, `!` a priority, `R` reloads. Each carries its key; an action that cannot run stays visible and dimmed with its reason as the tooltip and as the toast when its key is pressed: the tracker lacks the capability (`TrackerCaps.assign`, `comment`, `block`, carried on `TicketItem.caps` / `TicketDetail.caps`), no PR is linked, no branch yet. The selected or hovered row (and a row with focus inside) shows a compact Move / PR / Start.
 - Sub-tasks (`TicketDetail.children`: Jira subtasks, Linear children, GitHub sub-issues, GitLab child items, Redmine children; Gitea has none) list under the pull requests with their status chip. `Enter` on one opens its detail, `s` starts work on it (`S` with no sheet).
 - **Refine with Claude** (`r`): a one-shot `claude -p` in the project's primary repo (its Claude settings: binary, default profile model and effort, env; edits disallowed) reads the ticket body and recent comments on stdin, with MCP `get_ticket` resolving to the ticket for that run, and proposes acceptance criteria, open questions and an optional split into sub-tasks. The proposal shows as a preview in the detail: Post as comment, Copy, Discard. A kept proposal's acceptance criteria are appended to Claude's first prompt when work starts on the ticket. Editing the description and creating sub-tasks from the proposal are not offered (Claude can rewrite a body through MCP `update_ticket_body`).
-- **Run workflow…** (`w`, also `w` on a list row and the palette's `Run workflow on <key>…`): a picker of the saved Claude workflows (`*.js` with an `export const meta` in the project's primary repo `.claude/workflows/` or `~/.claude/workflows/`; name, description, `repo` / `home`). Enter claims the ticket for the run and starts Claude in the primary repo in a new tab `<workflow> · <key>` that does not take focus, told to run the workflow with the ticket as its args; the row and detail show `<workflow> · Starting` at once, and a toast offers Open and Peek. A held ticket is refused with its holder. Off with its reason when the ticket has no project or no workflow is found.
+- **Run workflow…** (`w`, also `w` on a list row and the palette's `Run workflow on <key>…`): a picker of the saved Claude workflows (`*.js` with an `export const meta` in the project's primary repo `.claude/workflows/` or `~/.claude/workflows/`; name, description, `repo` / `home`). Enter claims the ticket for the run and starts Claude in the primary repo in a new tab `<workflow> · <key>` that does not take focus, told to run the workflow with the ticket as its args; the row and detail show `<workflow> · Starting` at once, and a toast offers Open. A held ticket is refused with its holder. Off with its reason when the ticket has no project or no workflow is found.
 - Not in the detail yet: lifecycle lamp.
 
 ### 3.4c Local tags (#349)
@@ -151,13 +159,13 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 |---|---|---|---|
 | `palette.open` | Cmd+K | Ctrl+Shift+K | `:` |
 | `project.switcher` (the palette filtered to projects) | Cmd+P | Ctrl+Shift+P | `p` |
-| `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it; also the rail's "Open project…" entry while a project is closed) | unbound | unbound | |
-| `project.goto.1..9` (label "Go to rail row N": work row N of the rail across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
+| `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it) | unbound | unbound | |
+| `project.goto.1..9` (label "Go to rail row N": row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
 | `tool.goto.1..9` (tool N in config order: opens it zoomed in the current tab, pressed again while in front hides it; a web tool in front goes back with `nav.back`, one that takes a project asks for another project) | Cmd+Alt+1..9 | Ctrl+Alt+Shift+1..9 | |
 | `overview.open` (label "Open Overview") | Cmd+0 | Ctrl+Shift+0 | `0` |
 | `inbox.open` (label "Open Queue"; only with `app.tracker_views` on; on the Queue the chord goes back, FLOW §7) | Cmd+Shift+0 | Ctrl+Alt+Shift+0 | |
 | `project.next` / `project.prev` (the next band's last row; from a global view: first / last project) | Cmd+Ctrl+] / [ | Ctrl+Shift+PageDown / PageUp | `)` / `(` |
-| `tab.next` / `tab.prev` (every rail row, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
+| `tab.next` / `tab.prev` (every sidebar row, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
 | `session.new` | Cmd+T | Ctrl+Shift+T | `c` |
 | `pane.split_right` / `pane.split_down` | Cmd+D / Cmd+Shift+D | Ctrl+Shift+D / Ctrl+Alt+Shift+D | `%` / `"` |
 | `pane.focus_left/down/up/right` | Cmd+Opt+←↓↑→ | Ctrl+Alt+Shift+←↓↑→ | `h j k l` / arrows |
@@ -189,9 +197,9 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `terminal.search` | Cmd+F | Ctrl+Shift+F | `/` |
 | `terminal.copy` / `terminal.paste` | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V | `[` / `]` |
 | `settings.open` | Cmd+, | Ctrl+Shift+, | `,` |
-| `rail.toggle` ("Toggle sidebar": the rail between full width and the icon column) | Cmd+B | Ctrl+Shift+B | `b` |
-| `view.focus` ("Focus mode", #421: hides the sidebar and the Info drawer, the desk header stays; background info toasts and desktop notifications are held, a blocked Claude still shows in the "needs you" chip and notifies while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal leaves with one toast summing up what was held; the layout comes back as it was; palette only, no chord) | unbound | unbound | `f` |
-| `app.restart` (update banner Restart; asks first when a working Claude session would stop) | unbound | unbound | |
+| `rail.toggle` ("Toggle sidebar": hides or shows the sidebar; no icon column) | Cmd+B | Ctrl+Shift+B | `b` |
+| `view.focus` ("Focus mode", #421: hides the sidebar and the Info drawer; background info toasts and desktop notifications are held, a blocked Claude still notifies and still counts on Overview's badge while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal leaves with one toast summing up what was held; the layout comes back as it was; palette and prefix `f` only, no chord) | unbound | unbound | `f` |
+| `app.restart` (the sidebar footer's Update ready · Restart; asks first when a working Claude session would stop) | unbound | unbound | |
 | `window.toggle` (global) | via `kelta-ctl toggle` bound in the compositor/system | | |
 
 With `keys.linux_modifier = "super"` the Linux column is the macOS one with Super for Cmd.
@@ -199,10 +207,12 @@ With `keys.linux_modifier = "super"` the Linux column is the macOS one with Supe
 The palette (`Cmd+K`) lists recent places, sessions and workflow runs first with their state icon, then commands with their chord; every row shows its object or state icon, commands without an object none.
 
 In-view single keys (only when a list or board has focus, never in terminals; `keys.list_keys = false` turns the printable ones off, SETTINGS §2 `[keys]`). Where a key does not apply, nothing happens.
-- **Every list** (Queue, Tickets, Pull requests): `j` `k` or arrows move, `Home` `End`, `Enter` opens or acts, `/` filters, `R` refreshes.
-- **Tickets:** `Space` split, `Shift+Enter` standalone detail, `g` focus the detail, `1` `2` `3` Who, `v` source menu, `G` group by, `f` `s` current sprint, `x` select (`Shift+j` / `Shift+k` extend, `Esc` clears), `b` mark for batch start (`Mod+Enter` starts the marked; the row says `marked`), `m` move, `E` move to step, `a` assign me, `A` unassign, `c` comment, `o` browser, `p` / `P` PR in Kelta / browser, `s` / `S` start work with / without the sheet, `w` Run workflow, `t` Tags; board: `h` `l` or arrows between columns, `Shift+←` `Shift+→` move the card. The detail has its own keys (§3.4b).
-- **Pull requests:** §3.3.
-- **Queue:** `Enter` runs the row's one next action, `g` goes to it without acting; one verb per letter as in Tickets and Pull requests (`s` `v` `o` `m` `c` `e`, `Shift+R` Mark reviewed), `1`–`9` answer Claude's question from the brief, `.` shows every action; `N` New (quick capture); `P` parks a work row; on Next up rows `S` starts the top ones and `J` `K` reorder them. The full table is FLOW §3.3.
+- **Overview:** `j` `k` or arrows move, `Enter` opens, `1`–`9` answer an option, `r` focuses the reply field, `e` marks seen, `i` folds Idle, `/` filters by text, `p` by project, `Esc` clears the filter.
+- **Workflows:** `j` `k` or arrows move between cards in a column, `h` `l` or arrows between columns, `[` `]` switch workflow, `Enter` opens the run's session (its detail when it has none), `Space` opens the detail, `o` its ticket, `Esc` closes the detail.
+- **Every tracker list** (with `app.tracker_views` on: Queue, Tickets, Pull requests): `j` `k` or arrows move, `Home` `End`, `Enter` opens or acts, `/` filters, `R` refreshes.
+- (with `app.tracker_views` on) **Tickets:** `Space` split, `Shift+Enter` standalone detail, `g` focus the detail, `1` `2` `3` Who, `v` source menu, `G` group by, `f` `s` current sprint, `x` select (`Shift+j` / `Shift+k` extend, `Esc` clears), `b` mark for batch start (`Mod+Enter` starts the marked; the row says `marked`), `m` move, `E` move to step, `a` assign me, `A` unassign, `c` comment, `o` browser, `p` / `P` PR in Kelta / browser, `s` / `S` start work with / without the sheet, `w` Run workflow, `t` Tags; board: `h` `l` or arrows between columns, `Shift+←` `Shift+→` move the card. The detail has its own keys (§3.4b).
+- (with `app.tracker_views` on) **Pull requests:** §3.3.
+- (with `app.tracker_views` on) **Queue:** `Enter` runs the row's one next action, `g` goes to it without acting; one verb per letter as in Tickets and Pull requests (`s` `v` `o` `m` `c` `e`, `Shift+R` Mark reviewed), `1`–`9` answer Claude's question from the brief, `.` shows every action; `N` New (quick capture); `P` parks a work row; on Next up rows `S` starts the top ones and `J` `K` reorder them. The full table is FLOW §3.3.
 
 Terminal key handling: programs that enable the kitty keyboard protocol get kitty-encoded keys (`terminal.keyboard_protocol`, default `kitty`; Shift+Enter → `CSI 13;2u`). Otherwise Shift+Enter in Claude sessions sends `ESC CR` (newline in Claude Code); passthrough elsewhere. macOS Option-as-Meta: `both` default (`left`, `right`, `none`). Copy-on-select off (Linux: selection always goes to PRIMARY; middle-click and Shift+Insert paste PRIMARY, Shift+Insert pastes CLIPBOARD when `terminal.primary_selection` is off). Paste uses bracketed paste when the app enabled `?2004`; multi-line paste into a shell prompt without bracketed paste asks for confirmation (`terminal.confirm_multiline_paste`). Every paste (shortcut, Edit › Paste, Shift+Insert, middle click, input method) drops bracketed-paste markers and turns control bytes other than tab, CR and LF into spaces.
 
@@ -212,17 +222,22 @@ Terminal key handling: programs that enable the kitty keyboard protocol get kitt
 |---|---|
 | First run | Overview: "Add a project to start." with **Add project...** (the project sheet) and a **Set up with Claude** link (`claude.setup`); the dependency checks are in Settings > Diagnostics (DIRECTION #570 §11). |
 | No projects | Same as First run. |
-| No ticket source (for the pane's scope) | Tickets: "Add a ticket source: pick a board" + **Pick a board**, in every scope, Home included. |
-| No ticket source at all | Queue: "No ticket source yet · Pick a board" above its rows; with none, Your loop (first run) or "Add a ticket source: pick a board". |
+| (tracker views on) No ticket source (for the pane's scope) | Tickets: "Add a ticket source: pick a board" + **Pick a board**, in every scope, Home included. |
+| (tracker views on) No ticket source at all | Queue: "No ticket source yet · Pick a board" above its rows; with none, Your loop (first run) or "Add a ticket source: pick a board". |
+| Projects, nothing running | Overview: "Nothing running." with the open projects as rows. |
+| Overview filter with no match | "No session matches "foo"." + **Clear filter**. |
+| Workflows, none found | "No workflows yet." + where Kelta looks. |
+| Workflows, no run in 24 h | The column headers and "No run in the last 24 hours.". |
+| Capture, Ticket mode without a tracker | Mode disabled with "Shop has no tracker. Add one in Settings › Projects.". |
 | No accounts | Accounts wizard CTA. |
-| Account `NeedsAuth` (401) | Banner on affected panes + rail warning; "Re-authenticate" opens account settings; polling paused. |
+| Account `NeedsAuth` (401) | Banner on affected panes; "Re-authenticate" opens account settings; polling paused. |
 | Rate-limited | Stale data + "rate limited, retrying at hh:mm". |
 | Offline | Stale data + "offline"; manual retry. |
 | Empty ticket list | "Nothing assigned to you on <source>." + switch Who or source. |
 | Empty review list | "No review requests." |
 | Tool not installed | Install hint + "Check again". |
 | Claude/nvim missing | Pane shows "`claude` not found in your login PATH" + Diagnostics link. |
-| Hooks inactive | Pane header badge "status hooks inactive · Fix". |
+| Hooks inactive | View header badge "Live status off" + **Fix** (opens Diagnostics). |
 | Session exited | Banner with code, Enter = restart, `x` = close. |
 | Worktree dirty on Finish | Dialog listing files; "Force remove" (destructive style) / Cancel. |
 | Repo-local config untrusted | Banner "This repo's .kelta/config.toml wants to run commands — Review & trust". |
