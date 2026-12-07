@@ -72,6 +72,8 @@
     if (repos.length === 0) where = 'folder';
   });
   $effect(() => {
+    // another project has other workflows: drop the old list (and with it the chosen one) at once
+    workflows = [];
     if (mode !== 'ticket' || noTracker) return;
     const id = projectId;
     workflowsIn({ project_id: id }).then(
