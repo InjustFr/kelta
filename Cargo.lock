@@ -3026,6 +3026,7 @@ dependencies = [
  "kelta-proto-testing",
  "kelta-workspace-hack",
  "libc",
+ "notify-rust",
  "objc2",
  "objc2-foundation",
  "parking_lot",

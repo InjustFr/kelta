@@ -680,6 +680,8 @@ async fn workflow_runs_follow_hooks_and_files() {
 
     hook("PostToolUse", Some("Workflow"), serde_json::json!({"tool_response": {"runId": "wf_t1-1"}}));
     assert_eq!(runs(), [("running".to_owned(), vec![])]);
+    let ran = || h.ui.notifications().into_iter().filter(|n| n.run_id.is_some()).collect::<Vec<_>>();
+    assert!(ran().is_empty(), "a running run does not notify");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].name.as_deref(), Some("demo"));
 
     std::fs::write(
@@ -694,11 +696,39 @@ async fn workflow_runs_follow_hooks_and_files() {
     assert_eq!(r[1].1, [("implement-#1".to_owned(), false)]);
     assert_eq!(r[2].1, [("implement-#1".to_owned(), true)]);
 
+    h.cfg.update(|s| {
+        s.notifications.claude_done = true;
+        s.notifications.only_when_unfocused = false;
+    });
     std::fs::write(sess.join("workflows/wf_t1-1.json"), r#"{"status":"completed","totalTokens":9}"#).unwrap();
     hook("Stop", None, serde_json::json!({}));
     hook("Stop", None, serde_json::json!({}));
+    let ran = ran();
+    assert_eq!(ran.len(), 1, "a run's end notifies once");
+    assert_eq!(ran[0].run_id.as_deref(), Some("wf_t1-1"));
+    assert_eq!(ran[0].session_id.as_ref(), Some(&s.id));
+    assert_eq!(ran[0].title, "demo finished");
     assert_eq!(runs().len(), 4, "a finished run is not read again");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].total_tokens, Some(9));
+    // The other ends pick their kind: failed pings as blocked, completed obeys `claude_done`, killed never pings.
+    let end = |id: &str, status: &str| {
+        hook("PostToolUse", Some("Workflow"), serde_json::json!({"tool_response": {"runId": id}}));
+        std::fs::write(sess.join(format!("workflows/{id}.json")), format!(r#"{{"status":"{status}"}}"#))
+            .unwrap();
+        hook("Stop", None, serde_json::json!({}));
+    };
+    h.cfg.update(|s| s.notifications.claude_done = false);
+    end("wf_t1-2", "failed");
+    let run_notes = || h.ui.notifications().into_iter().filter(|n| n.run_id.is_some()).collect::<Vec<_>>();
+    let failed = run_notes();
+    assert_eq!(failed.len(), 2, "a failed run notifies even with claude_done off");
+    assert_eq!(failed[1].title, "wf_t1-2 failed");
+    assert_eq!(failed[1].run_id.as_deref(), Some("wf_t1-2"));
+    end("wf_t1-3", "completed");
+    assert_eq!(run_notes().len(), 2, "claude_done = false silences a completed run");
+    h.cfg.update(|s| s.notifications.claude_done = true);
+    end("wf_t1-4", "killed");
+    assert_eq!(run_notes().len(), 2, "a killed run raises nothing");
 
     std::fs::write(
         run_dir.join("agent-a1.jsonl"),
@@ -728,6 +758,7 @@ async fn focus_mode_holds_notifications_but_blocked_ones() {
         urgency,
         project_id: None,
         session_id: None,
+        run_id: None,
     };
     assert!(h.core.notify_focus(true).is_empty());
     h.core.notify(n("SHOP-1 ready to review", Urgency::Normal)).await.unwrap();
@@ -777,6 +808,7 @@ async fn notification_fallback_toast_links_settings_as_secondary() {
         urgency: Urgency::Normal,
         project_id: None,
         session_id: None,
+        run_id: None,
     };
     h.core.notify(n).await.unwrap();
     let toast = first_toast(&h);

@@ -48,6 +48,10 @@ A Claude that is ready for review or finished does not notify by default: it can
 `notifications.claude_done` (Settings > Notifications) to be told anyway; `notifications.claude_blocked` turns off
 the blocked ones.
 
+Clicking a notification brings Kelta to the front on what raised it: the session's tab with its question, or the
+Workflows board with the run's card selected. A Claude `Workflow` run that finishes notifies like a finished Claude
+(`notifications.claude_done`), and one that fails like a blocked one.
+
 ### Focus mode
 
 `⇧⌘F` (`Ctrl+Alt+Shift+F` on Linux, or the prefix then `f`) hides the sidebar and the Info drawer so only the work in
@@ -67,6 +71,9 @@ sudo apt install mako-notifier            # or dunst, swaync
 
 and start it from your compositor config (`exec-once = mako`). Diagnostics calls `GetServerInformation` and
 shows the daemon name; if it fails, no daemon owns the bus name.
+
+The click needs a daemon that supports actions (the `default` action); with one that does not, the notification still
+shows but clicking it does nothing.
 
 ### macOS
 
