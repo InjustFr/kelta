@@ -1,0 +1,225 @@
+// Overview (#575, DIRECTION §5.1): every Claude session by state, across open projects, with the keys.
+import { expect, test, type Page } from '@playwright/test';
+
+import { activeProject, boot, callsOf, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const FAILED = '0199a6b2-0000-7000-8000-0000000000f1';
+const DONE = '0199a6b2-0000-7000-8000-000000000008';
+const NEEDS = SESSIONS.billingClaude;
+
+const pane = (p: Page) => p.getByTestId('overview-pane');
+const rowsOf = (p: Page) => p.getByTestId('overview-row');
+const row = (p: Page, id: string) => p.locator(`[data-testid="overview-row"][data-id="${id}"]`);
+const group = (p: Page, s: string) => p.locator(`[data-testid="overview-group"][data-state="${s}"]`);
+const chip = (p: Page) => p.getByTestId('overview-filter-chip');
+
+/** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Overview. */
+async function open(page: Page): Promise<void> {
+  await boot(page);
+  await page.evaluate(
+    ([id]) => {
+      const mock = window.__keltaMock!;
+      const failed = {
+        ...structuredClone(mock.state.sessions.find((s) => s.id.endsWith('0011'))!),
+        id: id!,
+        project_id: 'kelta-tools',
+        name: 'migrate',
+        title: 'Migrate ledger',
+        exit_code: 1,
+        work_item_id: null,
+      };
+      mock.state.sessions.push(failed);
+      mock.emit({ type: 'session.updated', session: structuredClone(failed) });
+      const o = {
+        id: 'out-1',
+        cwd: '/Users/ada/code/shop-web',
+        title: 'Fix checkout',
+        status: 'working' as const,
+        pid: 42,
+        branch: null,
+        ticket: null,
+        preview: 'Reading files',
+        updated_at: '2026-10-09T08:00:00Z',
+      };
+      mock.state.outside = [o];
+      mock.emit({ type: 'outside.updated', session: o });
+    },
+    [FAILED],
+  );
+  await page.getByTestId('sidebar-overview').click();
+  await expect(pane(page)).toBeFocused();
+}
+
+test('groups and counts match the mock sessions; the sidebar badge reads the same counts', async ({
+  page,
+}) => {
+  await open(page);
+  expect(
+    await page
+      .getByTestId('overview-group')
+      .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.state)),
+  ).toEqual(['needs', 'failed', 'done', 'working', 'idle']);
+  await expect(group(page, 'working')).toContainText('Working 2');
+  await expect(group(page, 'idle')).toHaveText('2 idle');
+  await expect(page.getByTestId('overview-needs')).toHaveText('Needs you 1');
+  await expect(page.getByTestId('overview-failed')).toHaveText('Failed 1');
+  const outside = row(page, 'out-1');
+  await expect(outside.locator('.two')).toHaveText(/outside Kelta$/);
+  await expect(outside).toHaveAttribute('data-project', 'shop');
+});
+
+test('icons: each row shows its state icon and the 14px bot icon named Claude session; captions carry the state word', async ({
+  page,
+}) => {
+  await open(page);
+  const words = { needs: 'Needs you', failed: 'Failed', done: 'Done', working: 'Working' } as const;
+  for (const r of await rowsOf(page).all()) {
+    const state = (await r.getAttribute('data-state')) as keyof typeof words;
+    await expect(r.getByRole('img', { name: words[state] })).toBeVisible();
+    const bot = r.getByRole('img', { name: 'Claude session' });
+    expect(await bot.evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([14, 14]);
+  }
+  for (const [state, word] of Object.entries(words)) await expect(group(page, state)).toContainText(word);
+});
+
+test('a session switched to needs_input through the mock moves to Needs you', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  });
+  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('data-state', 'needs');
+  await expect(group(page, 'needs')).toContainText('2');
+});
+
+test("Enter opens the selected session's tab", async ({ page }) => {
+  await open(page);
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeProject(page)).toBe('billing');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+});
+
+test('`e` moves a Done row to Idle', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('j');
+  await page.keyboard.press('j');
+  await expect(row(page, DONE)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('e');
+  await expect(group(page, 'done')).toHaveCount(0);
+  await expect(group(page, 'idle')).toHaveText('3 idle');
+  await expect
+    .poll(async () => (await callsOf(page, 'session_mark_seen')).map((c) => (c.args as { id: string }).id))
+    .toContain(DONE);
+});
+
+test('`/` filters by text and Esc clears', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('/');
+  await expect(page.getByTestId('overview-filter')).toBeFocused();
+  await page.keyboard.type('Rate-limit');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(row(page, SESSIONS.shopClaude)).toBeVisible();
+  await expect(chip(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rowsOf(page)).toHaveCount(5);
+  await expect(chip(page)).toHaveCount(0);
+  await expect(pane(page)).toBeFocused();
+});
+
+test('`p` filters by project and the chip clears it', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('p');
+  await page.getByRole('menuitem', { name: 'Billing' }).click();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(rowsOf(page).first()).toHaveAttribute('data-project', 'billing');
+  await expect(chip(page)).toContainText('Billing');
+  await chip(page).getByRole('button', { name: 'Clear filter' }).click();
+  await expect(rowsOf(page)).toHaveCount(5);
+});
+
+test('worst case: 80-character titles and a 40-character project name ellipsize, 200 sessions scroll without layout shift', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 }); // narrow enough for 80 characters to overflow
+  await open(page);
+  const list = page.getByTestId('overview-list');
+  const w0 = await list.evaluate((e) => e.clientWidth);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const shop = JSON.parse(JSON.stringify(window.__kelta!.stores.projects.byId('shop')));
+    shop.name = 'Northwind Logistics Shipping Platform UI';
+    mock.emit({ type: 'project.updated', project: shop });
+    const title = 'Refactor the payment retry pipeline so that ledger writes stay idempotent '.padEnd(
+      80,
+      'x',
+    );
+    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    for (let i = 0; i < 200; i++) {
+      const s = {
+        ...structuredClone(src),
+        id: `w-${i}`,
+        title,
+        name: title,
+        work_item_id: null,
+        status: 'working' as const,
+      };
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: s });
+    }
+  });
+  await expect(group(page, 'working')).toContainText('202');
+  expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  expect(
+    await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+  ).toEqual([44]);
+  const first = row(page, 'w-0');
+  expect(await first.locator('.title').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(await first.locator('.project').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
+  const header = page.getByTestId('view-header');
+  const before = await header.boundingBox();
+  await list.evaluate((e) => (e.scrollTop = e.scrollHeight));
+  expect(await header.boundingBox()).toEqual(before);
+  expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
+});
+
+test('audit: at most 15 visible controls with one row selected', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('j');
+  const n = await page.evaluate(() => {
+    const roots = [
+      document.querySelector('[data-testid="view-header"]'),
+      document.querySelector('[data-testid="overview-pane"]'),
+    ];
+    return roots
+      .flatMap((r) => [
+        ...(r?.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]') ?? []),
+      ])
+      .filter((e) => e.offsetParent !== null).length;
+  });
+  expect(n).toBeLessThanOrEqual(15);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme });
+    test(`overview screenshot ${colorScheme}`, async ({ page }) => {
+      await open(page);
+      await group(page, 'idle').click();
+      await expect(page.getByTestId('overview-group')).toHaveCount(5);
+      const path = test.info().outputPath(`overview-${colorScheme}.png`);
+      await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+      await test.info().attach(`overview-${colorScheme}`, { path, contentType: 'image/png' });
+    });
+  });
+}

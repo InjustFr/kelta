@@ -3067,5 +3067,17 @@
   "Comment posted when work starts.": "Kommentar, der beim Start der Arbeit gepostet wird.",
   "Overview": "Übersicht",
   "Sidebar": "Seitenleiste",
-  "{n} in background": "{n} im Hintergrund"
+  "{n} in background": "{n} im Hintergrund",
+  "Claude session": "Claude-Sitzung",
+  "Clear filter": "Filter löschen",
+  "outside Kelta": "außerhalb von Kelta",
+  "{n} idle": {
+    "one": "{n} untätig",
+    "other": "{n} untätig"
+  },
+  "Filter sessions": "Sitzungen filtern",
+  "Filter by title, ticket or project (/)": "Nach Titel, Ticket oder Projekt filtern (/)",
+  "Filter by project": "Nach Projekt filtern",
+  "No Claude session": "Keine Claude-Sitzung",
+  "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden"
 }

@@ -16,7 +16,7 @@
   import { ICON_FOR } from '$lib/ui/icons';
   import { SvelteMap } from 'svelte/reactivity';
 
-  import { currentSections } from '../views/inbox/now';
+  import { stateCounts } from '../views/overview/overview';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
@@ -49,11 +49,12 @@
   // `project.goto.N` index of each tab row.
   const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
 
-  // The badges: Claude sessions that need you or failed, and running workflow runs.
-  const claude = $derived(sessions.all.filter((s) => s.kind.type === 'claude').map(stateOf));
-  // The rows of Now's "needs you" section, outside-Kelta Claude sessions included.
-  const needs = $derived(currentSections().find((s) => s.id === 'needs_you')?.rows.length ?? 0);
-  const failed = $derived(claude.filter((s) => s === 'failed').length);
+  // The badges: Needs you and Failed of the rows Overview lists (#575), and running workflow runs.
+  const counts = $derived(
+    stateCounts(sessions.all, sessions.elsewhere, (id) => projects.byId(id)?.open === true),
+  );
+  const needs = $derived(counts.needs);
+  const failed = $derived(counts.failed);
   const running = $derived(
     Object.values(sessions.runs)
       .flat()
