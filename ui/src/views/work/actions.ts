@@ -585,16 +585,6 @@ registerAction('work.start', async (args) => {
   await startWorkOnTicket(ticket, args?.project_id as string | undefined);
 });
 
-// Preloaded: ⇧⌘N then typing at once must not lose the first keys to the focused terminal.
-void import('./NewWorkSheet.svelte');
-
-/** New work item sheet (FLOW §4.3): task, wip/ branch, Claude. */
-export function newWorkItem(): void {
-  ui.openSheet('work_new');
-}
-
-registerAction('work.new', newWorkItem);
-
 /** Make this a work item (#502): `args.session_id` (sidebar row menu), else the focused session. */
 registerAction('session.make_work', (args) => {
   const id = args?.session_id as string | undefined;

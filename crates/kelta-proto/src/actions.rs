@@ -149,7 +149,8 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("nav.forward", "Go forward", ["cmd+ctrl+right"], linux["ctrl+alt+shift+]"], Some("="), Global),
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),
     a!("toast.run_last", "Run last toast action", ["cmd+shift+o"], Some("o"), Global),
-    a!("work.new", "New work item", ["cmd+shift+n"], Some("w"), Global),
+    // Quick capture (DIRECTION §5.4, #578); Linux derives ctrl+shift+n.
+    a!("capture.open", "New (quick capture)", ["cmd+n"], Some("w"), Global),
     a!("editor.send_selection", "Send selection to Claude", ["cmd+shift+l"], Some("@"), Editor),
     a!("editor.quickfix_claude", "Quickfix: files Claude touched", [], None, Global),
     // Linux: ctrl+shift+f, the GNOME Terminal / Konsole / Ghostty search chord (#525).
@@ -258,11 +259,14 @@ mod tests {
             ("terminal.paste", "ctrl+shift+v"),
             ("terminal.search", "ctrl+shift+f"),
             ("view.focus", "ctrl+alt+shift+f"),
+            ("capture.open", "ctrl+shift+n"),
         ] {
             assert_eq!(linux(id), [want], "{id}");
         }
         assert_eq!(find("view.focus").unwrap().mac, ["cmd+shift+f"]);
         assert_eq!(find("terminal.search").unwrap().mac, ["cmd+f"]);
+        assert_eq!(find("capture.open").unwrap().mac, ["cmd+n"]);
+        assert!(find("work.new").is_none());
         // Every Mac chord has a Linux one holding Ctrl+Shift, no chord repeats a modifier and none is shared.
         let mut seen = std::collections::BTreeSet::new();
         for a in ACTIONS {

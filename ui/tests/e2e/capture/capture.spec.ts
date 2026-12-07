@@ -1,0 +1,177 @@
+// Quick capture (DIRECTION §5.4, #578) on the IPC mock: ⌘N from anywhere, tasks in several projects, the log, keys only.
+import { expect, test, type Page } from '@playwright/test';
+
+import { activeProject, boot, callsOf } from '../shell/helpers';
+
+const dialog = (page: Page) => page.getByTestId('capture');
+const text = (page: Page) => page.locator('#capture-text');
+const activeTestId = (page: Page) =>
+  page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+
+async function submitTask(page: Page, project: string, where: string, task: string): Promise<void> {
+  await page.locator('#capture-project').selectOption(project);
+  await page.locator('#capture-where').selectOption(where);
+  await text(page).focus();
+  await page.keyboard.type(task);
+  await page.keyboard.press('Enter');
+  await expect(text(page)).toHaveValue('');
+  await expect(text(page)).toBeFocused();
+}
+
+const projectName = (page: Page, id: string) =>
+  page.evaluate((i) => window.__kelta!.stores.projects.byId(i)?.name ?? i, id);
+
+test.describe('quick capture', () => {
+  test.beforeEach(({ page }) => boot(page, 'macos'));
+
+  test('⌘N opens it from Overview and Esc gives focus and view back', async ({ page }) => {
+    await page.getByTestId('sidebar-overview').click();
+    await page.getByTestId('overview-pane').waitFor();
+    expect(await activeTestId(page)).toBe('sidebar-overview');
+    await page.keyboard.press('Meta+N');
+    await expect(dialog(page)).toBeVisible();
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    expect(await page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
+    expect(await activeTestId(page)).toBe('sidebar-overview');
+  });
+
+  test('⌘N from a session tab: Esc gives the keyboard back to the same pane', async ({ page }) => {
+    const focused = page.locator('[data-testid="workspace"] [data-testid="pane"][data-focused="true"]');
+    const paneId = await focused.getAttribute('data-pane-id');
+    const project = await activeProject(page);
+    await page.keyboard.press('Meta+N');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(focused).toHaveAttribute('data-pane-id', paneId ?? '');
+    await expect
+      .poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="pane"]')))
+      .toBe(true);
+    expect(await activeProject(page)).toBe(project);
+  });
+
+  test('icons: bot mode, folder-git-2 project, git-branch where, bot log lines', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const tab = page.getByRole('tab', { name: 'Claude session' });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(tab.locator('use[href="#i-bot"]')).toHaveCount(1);
+    await expect(dialog(page).locator('use[href="#i-folder-git-2"]')).toHaveCount(1);
+    await expect(dialog(page).locator('use[href="#i-git-branch"]')).toHaveCount(1);
+    await text(page).focus();
+    await page.keyboard.type('Fix the login flake');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    await expect(page.getByTestId('capture-log-line').locator('use[href="#i-bot"]')).toHaveCount(1);
+  });
+
+  test('three tasks in two projects make three calls and three log lines; the view does not move', async ({
+    page,
+  }) => {
+    const project = await activeProject(page);
+    expect(project).toBe('shop');
+    const tab = () => page.evaluate(() => window.__kelta!.stores.layout.get('shop')?.active_tab);
+    const tabBefore = await tab();
+    const billing = await projectName(page, 'billing');
+    await page.keyboard.press('Meta+N');
+    await submitTask(page, 'shop', 'folder', 'Fix the login flake');
+    await submitTask(page, 'billing', 'folder', 'Update invoice totals');
+    await submitTask(page, 'billing', 'worktree', 'Refactor the tax module');
+
+    const lines = page.getByTestId('capture-log-line');
+    await expect(lines).toHaveCount(3);
+    await expect(lines).toHaveText([
+      'Started Claude in Shop',
+      `Started Claude in ${billing}`,
+      `Started Claude in ${billing}`,
+    ]);
+    const spawns = await callsOf(page, 'session_spawn_template');
+    expect(spawns).toHaveLength(2);
+    expect(spawns[0]?.args).toMatchObject({
+      project_id: 'shop',
+      template_id: 'claude',
+      placement: 'background',
+      ctx: { extra: { task: 'Fix the login flake' } },
+    });
+    expect(spawns[1]?.args).toMatchObject({
+      project_id: 'billing',
+      template_id: 'claude',
+      placement: 'background',
+      ctx: { extra: { task: 'Update invoice totals' } },
+    });
+    const starts = await callsOf(page, 'work_start');
+    expect(starts).toHaveLength(1);
+    expect((starts[0]?.args?.plan as { project_id: string }).project_id).toBe('billing');
+    expect((await callsOf(page, 'work_plan'))[0]?.args?.source).toMatchObject({
+      kind: 'branch',
+      name: '',
+      task: 'Refactor the tax module',
+    });
+    expect(await activeProject(page)).toBe('shop');
+    expect(await tab()).toBe(tabBefore);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('keyboard only: mode, project, where, text; @ jumps to the project; Shift+Enter adds a line', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tab', { name: 'Claude session' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#capture-project')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#capture-where')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.type('@');
+    await expect(page.locator('#capture-project')).toBeFocused();
+    await expect(text(page)).toHaveValue('');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.type('a');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('b');
+    await expect(text(page)).toHaveValue('a\nb');
+    expect(await callsOf(page, 'session_spawn_template')).toHaveLength(0);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    const [spawn] = await callsOf(page, 'session_spawn_template');
+    expect(spawn?.args).toMatchObject({ ctx: { extra: { task: 'a\nb' } } });
+    await page.keyboard.press('Escape');
+  });
+
+  test('⌘⇧N no longer opens the New work item sheet', async ({ page }) => {
+    await page.keyboard.press('Meta+Shift+N');
+    await expect(page.getByRole('dialog', { name: 'New work item' })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.sheets.length)).toBe(0);
+    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.overlay)).toBeNull();
+  });
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
+
+    test(`screenshots ${colorScheme}, empty and with a three-line log`, async ({ page }) => {
+      await boot(page, 'macos');
+      await page.keyboard.press('Meta+N');
+      await expect(dialog(page)).toBeVisible();
+      const shot = async (name: string): Promise<void> => {
+        const path = test.info().outputPath(`${name}.png`);
+        await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        await test.info().attach(name, { path, contentType: 'image/png' });
+      };
+      await shot(`capture-${colorScheme}-empty`);
+      await submitTask(page, 'shop', 'folder', 'Fix the login flake');
+      await submitTask(page, 'billing', 'folder', 'Update invoice totals');
+      await submitTask(page, 'billing', 'worktree', 'Refactor the tax module');
+      await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
+      await shot(`capture-${colorScheme}-log`);
+    });
+  });
+}

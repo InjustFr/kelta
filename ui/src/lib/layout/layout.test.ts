@@ -323,6 +323,13 @@ describe('openPane', () => {
     expect(layout.tabs[1]?.title).toBe('Queue');
   });
 
+  it('background adds a tab without activating or focusing it', () => {
+    const { layout, location } = openPane(base(), req({ kind: 'inbox' }, 'background'));
+    expect(layout.tabs).toHaveLength(2);
+    expect(layout.active_tab).toBe(base().active_tab);
+    expect(location.tabId).not.toBe(layout.active_tab);
+  });
+
   it('split_right / split_down split the focused pane', () => {
     const right = openPane(base(), req({ kind: 'inbox' }, 'split_right'));
     expect(right.layout.tabs[0]?.root).toMatchObject({ type: 'split', dir: 'row' });

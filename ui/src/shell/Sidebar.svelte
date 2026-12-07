@@ -380,9 +380,9 @@
     type="button"
     data-nav
     class="item new"
-    title={tip(t('New'), 'session.new')}
+    title={tip(t('New'), 'capture.open')}
     data-testid="sidebar-new"
-    onclick={() => void dispatch('session.new')}
+    onclick={() => void dispatch('capture.open')}
   >
     <Icon name={ICON_FOR.new} size={16} />
     <span class="name">{t('New')}</span>
