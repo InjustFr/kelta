@@ -6,7 +6,7 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { projects, sessions, work } from '$lib/stores';
 
-import { HOVER_MS, peek, peekHover, peekWaiting } from './peek.svelte';
+import { HOVER_MS, peek, peekHover } from './peek.svelte';
 import PeekPopover from './PeekPopover.svelte';
 
 const ASKING = '0199a6b2-0000-7000-8000-000000000005'; // billing Claude, needs_input
@@ -40,12 +40,12 @@ const writes = (): string[] =>
     .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data));
 
 describe('PeekPopover', () => {
-  it('opens on the key with the tail, answers a menu with a raw digit and gives focus back', async () => {
+  it('opens focused with the tail, answers a menu with a raw digit and gives focus back', async () => {
     const pane = document.createElement('button');
     document.body.append(pane);
     pane.focus();
     render(PeekPopover);
-    peekWaiting();
+    peek.open(ASKING, null, true);
     flushSync();
     await waitFor(() => expect(screen.getByTestId('peek-menu').textContent).toContain('Yes'));
     expect(screen.getByTestId('peek-tail').textContent).toContain('Do you want to proceed?');

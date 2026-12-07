@@ -32,7 +32,7 @@ import {
 } from './nav';
 import { navStep, toggleNow } from './jumplist';
 import { focus } from './focus.svelte';
-import { peek, peekWaiting } from './peek.svelte';
+import { peek } from './peek.svelte';
 import { listScope } from './scope.svelte'; // also wires the layout migration's scope (#409) before any layout loads
 import { sidebar } from './sidebar-state.svelte';
 import { restartApp } from './updates.svelte';
@@ -189,7 +189,6 @@ registerAction('session.restart', () => {
 // Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
 registerAction('attention.next', async () => (await import('../views/overview/rows')).nextAttention(1));
 registerAction('attention.prev', async () => (await import('../views/overview/rows')).nextAttention(-1));
-registerAction('attention.peek', () => peekWaiting());
 // Toast actions of a started workflow run (#233).
 registerAction('session.reveal', async (args) => {
   if (typeof args?.session_id === 'string') await revealSession(args.session_id);

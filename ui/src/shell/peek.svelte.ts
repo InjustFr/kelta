@@ -1,5 +1,5 @@
-// Peek & reply (ticket #139): a popover over a waiting session, opened by hovering a lamp or a Now row,
-// or by `attention.peek`. It reads `session_text_tail` and writes through `session_write`: no terminal
+// Peek & reply (ticket #139): a popover over a waiting session, opened by hovering a lamp or a Now row
+// or by `session.peek`. It reads `session_text_tail` and writes through `session_write`: no terminal
 // view is attached, so a hidden pane stays unmounted.
 
 import { t } from '$lib/i18n/index.svelte';
@@ -8,7 +8,6 @@ import { sessionWrite } from '$lib/ipc/commands';
 import { sessions, toasts } from '$lib/stores';
 import { attentionRank } from '$lib/stores/reducers';
 
-import { hud } from './hud.svelte';
 import { railProjects } from './nav';
 
 export const HOVER_MS = 350;
@@ -96,18 +95,6 @@ class PeekStore {
 }
 
 export const peek = new PeekStore();
-
-/** `attention.peek`: the first session needing input, with the keyboard. */
-export function peekWaiting(): void {
-  if (peek.id && !peek.focused) return peek.hold();
-  if (peek.id) return peek.next();
-  const s = sessions.next(
-    railProjects().map((p) => p.id),
-    null,
-  );
-  if (s) peek.open(s.id, null, true);
-  else hud.show(t('nothing waiting'));
-}
 
 /** The session a lamp stands for: the most urgent one that lights it (working counts). */
 export function peekTarget(list: readonly (SessionInfo | null)[]): SessionId | null {

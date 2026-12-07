@@ -18,8 +18,10 @@
     onleave?: () => void;
     /** The session's last lines: Claude's own numbered prompt (needs_input) is read from them. */
     tail?: string;
+    /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
+    numbered?: boolean;
   }
-  let { session, onleave, tail = '' }: Props = $props();
+  let { session, onleave, tail = '', numbered = true }: Props = $props();
 
   let draft = $state('');
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
@@ -56,7 +58,7 @@
 </script>
 
 <div class="answer" data-testid="claude-answer" data-session-id={session.id}>
-  <AskBar {session} full numbered onanswer={onleave} />
+  <AskBar {session} full {numbered} onanswer={onleave} />
   {#if menu}
     <div class="menu" data-testid="claude-menu">
       <p class="q"><Icon name={ICON_FOR.needs} size={16} />{t('Asks you')}</p>

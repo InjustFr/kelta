@@ -2184,7 +2184,6 @@ export const settingsDefault: Settings = {
     "prefix": "ctrl+shift+space",
     "prefix_bindings": {
       "attention.next": "u",
-      "attention.peek": "y",
       "attention.prev": "U",
       "capture.open": "w",
       "editor.send_selection": "@",
