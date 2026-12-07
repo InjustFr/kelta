@@ -3059,5 +3059,6 @@
   "Where": "Où",
   "New worktree": "Nouveau worktree",
   "Started Claude in {project}": "Claude démarré dans {project}",
+  "Could not start Claude in {project}: {task}": "Impossible de démarrer Claude dans {project} : {task}",
   "Starting…": "Démarrage…"
 }

@@ -84,7 +84,9 @@
       log = [...log, { text: t('Started Claude in {project}', { project: name }), sessionId }];
     } catch (err) {
       failure = toIpcError('work_start', err).message;
-      if (text === '') text = task;
+      // The overlay may be gone (Esc) or hold newer tasks: the toast names the task, and the text is appended, never lost.
+      toasts.error(err, t('Could not start Claude in {project}: {task}', { project: name, task }));
+      text = text ? `${text}\n${task}` : task;
     } finally {
       pending -= 1;
     }

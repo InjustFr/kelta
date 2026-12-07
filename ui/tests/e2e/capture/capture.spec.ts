@@ -173,6 +173,20 @@ test.describe('quick capture', () => {
     await page.keyboard.press('Escape');
   });
 
+  test('a failed start still reports its task in a toast after Esc', async ({ page }) => {
+    await page.evaluate(() =>
+      window.__keltaMock!.failAlways('session_spawn_template', { code: 'network', message: 'no claude' }),
+    );
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-where').selectOption('folder');
+    await text(page).focus();
+    await page.keyboard.type('one');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.getByText(/Could not start Claude in .*: one: no claude/)).toBeVisible();
+  });
+
   test('⌘⇧N no longer opens the New work item sheet', async ({ page }) => {
     await page.keyboard.press('Meta+Shift+N');
     await expect(page.getByRole('dialog', { name: 'New work item' })).toHaveCount(0);
