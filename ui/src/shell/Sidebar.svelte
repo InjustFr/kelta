@@ -659,6 +659,9 @@
     --k-fg-chrome: var(--k-sign-ink-2);
     --k-bg-hover: var(--k-sign-hover);
     --k-fg: var(--k-sign-ink);
+    /* Focus and accent are ink-1, near-black on the light theme, so the dark panel re-points them. */
+    --k-focus: var(--k-sign-ink);
+    --k-accent: var(--k-sign-ink);
     /* Between consecutive rows; below the 4px scale on purpose (#626). Bigger gaps subtract it from their margin. */
     --row-gap: 2px;
     position: relative;

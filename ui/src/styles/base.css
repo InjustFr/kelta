@@ -109,6 +109,11 @@ pre,
   font-family: var(--k-font-mono);
 }
 
+/* The UA stylesheet gives kbd its own monospace; keep chords in the UI font. */
+kbd {
+  font-family: inherit;
+}
+
 /* Counts, ages, diffstats: digits line up. */
 .k-num {
   font-variant-numeric: tabular-nums;
