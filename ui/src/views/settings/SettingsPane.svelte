@@ -571,7 +571,7 @@
     padding: var(--k-space-2) var(--k-space-4);
     font-size: var(--k-font-size-sm);
     color: var(--k-fg-muted);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     display: flex;
     align-items: center;
     gap: var(--k-space-3);
@@ -583,7 +583,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 
   .side {
@@ -610,7 +610,7 @@
     height: var(--k-control-height-sm);
     border: 1px solid var(--k-border);
     border-radius: var(--k-radius);
-    background: var(--k-well);
+    background: var(--k-ground);
     color: var(--k-fg-subtle);
   }
 

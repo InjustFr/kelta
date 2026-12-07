@@ -506,7 +506,6 @@ const LAMP_RANK: Record<Lamp, number> = {
   needs_input: 5,
 };
 
-/** Aggregate lamp (DESIGN §6.1): needs input > error > working > done > activity. */
 /** A Claude session Kelta did not start (#345): its lamp and words, in Now and on its ticket's row. */
 export function outsidePhase(s: Pick<OutsideSession, 'status' | 'preview'>): Phase {
   const [lamp, label]: [Lamp, string] =
@@ -521,12 +520,6 @@ export function outsidePhase(s: Pick<OutsideSession, 'status' | 'preview'>): Pha
             : ['none', t('Claude open outside Kelta')];
   const section = s.status === 'needs_input' ? 'needs_you' : 'elsewhere';
   return p('elsewhere', label, s.preview ?? '', lamp, null, '', section);
-}
-
-export function maxLamp(lamps: Iterable<Lamp>): Lamp {
-  let best: Lamp = 'none';
-  for (const l of lamps) if (LAMP_RANK[l] > LAMP_RANK[best]) best = l;
-  return best;
 }
 
 /** Short id of an item: ticket key, `#n` for a review checkout, `wip` for scratch work. */

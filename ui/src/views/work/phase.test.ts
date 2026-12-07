@@ -4,7 +4,6 @@ import * as samples from '$lib/gen/fixtures';
 
 import {
   deltaChip,
-  maxLamp,
   outsidePhase,
   phaseOf,
   phaseWord,
@@ -321,14 +320,6 @@ describe('review checkouts', () => {
   });
 });
 
-describe('maxLamp', () => {
-  it('ranks needs input > error > working > done > activity', () => {
-    expect(maxLamp(['done', 'working', 'activity'])).toBe('working');
-    expect(maxLamp(['error', 'needs_input'])).toBe('needs_input');
-    expect(maxLamp([])).toBe('none');
-  });
-});
-
 describe('delta chip', () => {
   const d = { lines: 212, files: 9, tests: 0, generated: 1800, insertions: 1890, deletions: 122 };
   it('reads lines, files, tests and generated lines apart', () => {
@@ -354,8 +345,6 @@ describe('phaseOf: parked (#142)', () => {
   it('keeps the phase, the quiet lamp turns parked', () => {
     const got = phaseOf(parked, dormant, null, null);
     expect([got.id, got.lamp]).toEqual(['to_review', 'parked']);
-    expect(maxLamp(['none', 'parked'])).toBe('parked');
-    expect(maxLamp(['parked', 'activity'])).toBe('activity');
   });
 
   it('a louder lamp or a running Claude wins', () => {

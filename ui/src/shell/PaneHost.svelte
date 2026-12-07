@@ -294,7 +294,7 @@
     width: 100%;
     height: 100%;
     min-width: 0;
-    background: var(--k-well);
+    background: var(--k-ground);
     overflow: hidden;
   }
 
@@ -305,7 +305,7 @@
     height: var(--k-pane-header-height);
     flex: none;
     padding: 0 var(--k-space-2);
-    background: var(--k-bezel);
+    background: var(--k-sunken);
     box-shadow: inset 0 -1px 0 var(--k-border);
     color: var(--k-fg-chrome);
     font-size: var(--k-font-size-xs);
@@ -317,20 +317,17 @@
       inset 0 -1px 0 var(--k-border);
   }
 
-  /* Call light (section 4.4): tint plus a leading bar, focused or not (focus is the top line). */
+  /* Call light (section 4.4): the needs tint, focused or not (focus is the top line). */
   header.asks {
     --k-fg-subtle: var(--k-fg-muted);
-    background: var(--k-lit);
+    background: var(--k-state-needs-tint);
     color: var(--k-fg);
-    box-shadow:
-      inset 3px 0 0 var(--k-lamp-needs-input),
-      inset 0 -1px 0 var(--k-border);
+    box-shadow: inset 0 -1px 0 var(--k-border);
   }
 
   .pane.focused header.asks {
     box-shadow:
       inset 0 2px 0 var(--project-color, var(--k-accent)),
-      inset 3px 0 0 var(--k-lamp-needs-input),
       inset 0 -1px 0 var(--k-border);
   }
 

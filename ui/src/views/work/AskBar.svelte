@@ -5,12 +5,12 @@
   import type { SessionInfo } from '$lib/gen';
   import { Button, HtmlContent, Icon, ICON_FOR } from '$lib/ui';
 
-  import { answer } from '../../shell/peek.svelte';
+  import { answer } from '$lib/claudeAnswer';
   import { questionOf } from './phase';
 
   interface Props {
     session: SessionInfo;
-    /** Peek: the question and its Markdown body above the buttons. Rows: the buttons alone. */
+    /** Detail and answer panel: the question and its Markdown body above the buttons. Rows: the buttons alone. */
     full?: boolean;
     /** The Queue's brief: `1`–`9` on the first nine buttons (the pane handles the keys). */
     numbered?: boolean;

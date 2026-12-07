@@ -8,7 +8,6 @@ import { projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/sto
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
 import { revealSession } from '../../shell/nav';
-import { peek } from '../../shell/peek.svelte';
 import { runPrimary } from '../work/actions';
 import { batch, claudeSlots, startsNow } from '../work/batch.svelte';
 import { phaseNow, unfinishedWork } from '../work/live';
@@ -151,11 +150,16 @@ export async function goToRow(row: NowRow): Promise<void> {
   }
 }
 
-/** A Claude session Kelta did not start: its pane and window, else Peek with where it runs (#346). */
+/** A Claude session Kelta did not start: its pane and window, else a toast with where it runs (#346). */
 export async function jumpOutside(id: string): Promise<void> {
   try {
     const place = await outsideJump({ id });
-    if (place !== null) peek.openOutside(id, place);
+    if (place !== null)
+      toasts.info(
+        place
+          ? t('Kelta cannot bring its window forward: it runs in {place}.', { place })
+          : t('Kelta cannot bring its window forward.'),
+      );
   } catch (err) {
     toasts.error(err, t('Could not reach that Claude session'));
   }

@@ -48,7 +48,6 @@
     VIEW_NAMES,
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
-  import { peekHover, peekTarget } from './peek.svelte';
   import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
   import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
@@ -360,243 +359,248 @@
   bind:this={nav}
   onkeydown={onNavKey}
 >
+  <!-- Outside the scrolling body: the traffic lights never scroll away and the strip stays a drag handle. -->
   {#if lights}<div class="lights" data-tauri-drag-region></div>{/if}
-  <button
-    type="button"
-    data-nav
-    class="item new"
-    title={tip(t('New'), 'capture.open')}
-    data-testid="sidebar-new"
-    onclick={() => void dispatch('capture.open')}
-  >
-    <Icon name={ICON_FOR.new} size={16} />
-    <span class="name">{t('New')}</span>
-  </button>
-  {@render place('overview', ICON_FOR.overview, 'overview')}
-  {@render place('workflows', ICON_FOR.workflow, 'workflows')}
+  <!-- The body scrolls as a whole when the rows do not fit; the edge stays outside it, full height. -->
+  <div class="body">
+    <button
+      type="button"
+      data-nav
+      class="item new"
+      title={tip(t('New'), 'capture.open')}
+      data-testid="sidebar-new"
+      onclick={() => void dispatch('capture.open')}
+    >
+      <Icon name={ICON_FOR.new} size={16} />
+      <span class="name">{t('New')}</span>
+    </button>
+    {@render place('overview', ICON_FOR.overview, 'overview')}
+    {@render place('workflows', ICON_FOR.workflow, 'workflows')}
 
-  {#if settings.trackerViews}
-    <h2 class="caption-text">{t('Tracker')}</h2>
-    {@render place('now', ICON_FOR.queue, 'inbox')}
-    {@render place('tickets', ICON_FOR.ticket, 'tickets')}
-    {@render place('reviews', ICON_FOR.pullRequest, 'reviews')}
-  {/if}
+    {#if settings.trackerViews}
+      <h2 class="caption-text">{t('Tracker')}</h2>
+      {@render place('now', ICON_FOR.queue, 'inbox')}
+      {@render place('tickets', ICON_FOR.ticket, 'tickets')}
+      {@render place('reviews', ICON_FOR.pullRequest, 'reviews')}
+    {/if}
 
-  <h2 class="caption-text">{t('Projects')}</h2>
-  <div class="scroll">
-    {#each rail as p (p.id)}
-      {@const tabs = layout.get(p.id)?.tabs ?? []}
-      {@const bg = backgroundSessions(p.id)}
-      <section
-        class="group"
-        class:pane-target={groupOver === p.id && paneDrag.current}
-        aria-label={p.name}
-        data-testid="sidebar-group"
-        data-project-id={p.id}
-        style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
-        ondragover={(e) => {
-          if (paneDrag.current?.projectId !== p.id) return;
-          groupOver = e.defaultPrevented ? null : p.id; // a row took it
-          e.preventDefault();
-        }}
-        ondragleave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) groupOver = null;
-        }}
-        ondrop={(e) => {
-          groupOver = null;
-          if (paneDrag.current?.projectId !== p.id) return;
-          e.preventDefault();
-          paneDrag.drop(p.id, { tabId: null });
-        }}
-      >
-        <!-- The caption: click folds the group, right-click = project menu, drag = reorder. -->
-        <button
-          type="button"
-          data-nav
-          class="item caption"
-          class:over={overId === p.id && dragId !== p.id}
-          title={p.name}
-          aria-expanded={!sidebar.folded[p.id]}
-          data-testid="sidebar-project"
+    <h2 class="caption-text">{t('Projects')}</h2>
+    <div class="scroll">
+      {#each rail as p (p.id)}
+        {@const tabs = layout.get(p.id)?.tabs ?? []}
+        {@const bg = backgroundSessions(p.id)}
+        <section
+          class="group"
+          class:pane-target={groupOver === p.id && paneDrag.current}
+          aria-label={p.name}
+          data-testid="sidebar-group"
           data-project-id={p.id}
-          draggable={!p.builtin}
-          onclick={() => (sidebar.folded[p.id] = !sidebar.folded[p.id])}
-          oncontextmenu={(e) => openMenu(e, p)}
-          ondragstart={(e) => {
-            dragId = p.id;
-            e.dataTransfer?.setData('text/plain', p.id);
-            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-          }}
+          style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
           ondragover={(e) => {
-            if (!dragId) return;
+            if (paneDrag.current?.projectId !== p.id) return;
+            groupOver = e.defaultPrevented ? null : p.id; // a row took it
             e.preventDefault();
-            overId = p.id;
           }}
-          ondragleave={() => (overId = null)}
+          ondragleave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) groupOver = null;
+          }}
           ondrop={(e) => {
+            groupOver = null;
+            if (paneDrag.current?.projectId !== p.id) return;
             e.preventDefault();
-            void onDrop(p.id);
-          }}
-          ondragend={() => {
-            dragId = null;
-            overId = null;
+            paneDrag.drop(p.id, { tabId: null });
           }}
         >
-          <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
-        </button>
-        {#if !sidebar.folded[p.id]}
-          <ul>
-            {#each tabs as tab (tab.id)}
-              {@const st = states.get(`${p.id}/${tab.id}`) ?? null}
-              {@const n = index.get(`${p.id}/${tab.id}`)}
-              {@const text = tabTitle(tab)}
-              {@const active = isFront(p.id, tab.id)}
-              <li
-                class:pane-over={rowOver === tab.id && paneDrag.current && paneDrag.current.tabId !== tab.id}
-              >
-                <button
-                  type="button"
-                  data-nav
-                  class="item tab-row"
-                  class:active
-                  title={n && n <= 9
-                    ? tip(`${p.name} › ${text}`, `project.goto.${n}`)
-                    : `${p.name} › ${text}`}
-                  aria-current={active ? 'page' : undefined}
-                  data-testid="sidebar-tab"
-                  data-project-id={p.id}
-                  data-tab-id={tab.id}
-                  data-work-id={tab.work_item_id ?? undefined}
-                  data-state={st ?? undefined}
-                  use:peekHover={() => peekTarget(liveSessionsOfTab(tab))}
-                  draggable="true"
-                  onclick={() => selectRow(p.id, tab.id)}
-                  onauxclick={(e) => {
-                    if (e.button !== 1) return;
-                    e.preventDefault();
-                    void requestCloseTab(p.id, tab.id);
-                  }}
-                  onmousedown={(e) => {
-                    if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
-                  }}
-                  oncontextmenu={(e) => {
-                    e.preventDefault();
-                    rowMenu = {
-                      project: p.id,
-                      tab,
-                      session: liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null,
-                      x: e.clientX,
-                      y: e.clientY,
-                    };
-                  }}
-                  ondragstart={(e) => {
-                    rowDrag = { project: p.id, tab: tab.id };
-                    e.dataTransfer?.setData('text/plain', tab.id);
-                  }}
-                  ondragover={(e) => {
-                    if (paneDrag.current?.projectId !== p.id) return;
-                    e.preventDefault();
-                    rowOver = tab.id;
-                  }}
-                  ondragleave={() => (rowOver = null)}
-                  ondrop={(e) => {
-                    e.preventDefault();
-                    rowOver = null;
-                    if (paneDrag.current) paneDrag.drop(p.id, { tabId: tab.id });
-                  }}
-                  ondragend={(e) => {
-                    if (rowDrag && droppedOutside(e)) void detachTab(p.id, tab.id);
-                    rowDrag = null;
-                    rowOver = null;
-                  }}
+          <!-- The caption: click folds the group, right-click = project menu, drag = reorder. -->
+          <button
+            type="button"
+            data-nav
+            class="item caption"
+            class:over={overId === p.id && dragId !== p.id}
+            title={p.name}
+            aria-expanded={!sidebar.folded[p.id]}
+            data-testid="sidebar-project"
+            data-project-id={p.id}
+            draggable={!p.builtin}
+            onclick={() => (sidebar.folded[p.id] = !sidebar.folded[p.id])}
+            oncontextmenu={(e) => openMenu(e, p)}
+            ondragstart={(e) => {
+              dragId = p.id;
+              e.dataTransfer?.setData('text/plain', p.id);
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+            }}
+            ondragover={(e) => {
+              if (!dragId) return;
+              e.preventDefault();
+              overId = p.id;
+            }}
+            ondragleave={() => (overId = null)}
+            ondrop={(e) => {
+              e.preventDefault();
+              void onDrop(p.id);
+            }}
+            ondragend={() => {
+              dragId = null;
+              overId = null;
+            }}
+          >
+            <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
+          </button>
+          {#if !sidebar.folded[p.id]}
+            <ul>
+              {#each tabs as tab (tab.id)}
+                {@const st = states.get(`${p.id}/${tab.id}`) ?? null}
+                {@const n = index.get(`${p.id}/${tab.id}`)}
+                {@const text = tabTitle(tab)}
+                {@const active = isFront(p.id, tab.id)}
+                <li
+                  class:pane-over={rowOver === tab.id &&
+                    paneDrag.current &&
+                    paneDrag.current.tabId !== tab.id}
                 >
-                  {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
-                  <span class="name">{text}</span>
-                  {#if st === 'working' || st === 'needs'}
-                    <span class="time k-num"
-                      >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
-                    >
-                  {/if}
-                </button>
-              </li>
-            {/each}
-            {#if bg.length}
-              <!-- Live sessions with no tab (#452). -->
-              <li>
-                <button
-                  type="button"
-                  data-nav
-                  class="item tab-row"
-                  aria-expanded={!!openBg[p.id]}
-                  data-testid="sidebar-background"
-                  data-project-id={p.id}
-                  onclick={() => (openBg[p.id] = !openBg[p.id])}
-                >
-                  <Icon name={ICON_FOR.background} size={16} />
-                  <span class="name">{t('{n} in background', { n: bg.length })}</span>
-                </button>
-              </li>
-              {#if openBg[p.id]}
-                {#each bg as s (s.id)}
-                  {@const st = stateOf(s)}
-                  <li>
-                    <button
-                      type="button"
-                      data-nav
-                      class="item tab-row sub"
-                      data-testid="sidebar-background-row"
-                      data-session-id={s.id}
-                      onclick={() => openRow({ project: p.id, tab: null, session: s })}
-                    >
-                      {#if s.kind.type === 'claude'}<StateIcon state={st} />{:else}<Icon
-                          name={sessionIcon(s.kind)}
-                          size={16}
-                        />{/if}
-                      <span class="name">{sessionTitle(s)}</span>
-                    </button>
-                  </li>
-                {/each}
+                  <button
+                    type="button"
+                    data-nav
+                    class="item tab-row"
+                    class:active
+                    title={n && n <= 9
+                      ? tip(`${p.name} › ${text}`, `project.goto.${n}`)
+                      : `${p.name} › ${text}`}
+                    aria-current={active ? 'page' : undefined}
+                    data-testid="sidebar-tab"
+                    data-project-id={p.id}
+                    data-tab-id={tab.id}
+                    data-work-id={tab.work_item_id ?? undefined}
+                    data-state={st ?? undefined}
+                    draggable="true"
+                    onclick={() => selectRow(p.id, tab.id)}
+                    onauxclick={(e) => {
+                      if (e.button !== 1) return;
+                      e.preventDefault();
+                      void requestCloseTab(p.id, tab.id);
+                    }}
+                    onmousedown={(e) => {
+                      if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
+                    }}
+                    oncontextmenu={(e) => {
+                      e.preventDefault();
+                      rowMenu = {
+                        project: p.id,
+                        tab,
+                        session: liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null,
+                        x: e.clientX,
+                        y: e.clientY,
+                      };
+                    }}
+                    ondragstart={(e) => {
+                      rowDrag = { project: p.id, tab: tab.id };
+                      e.dataTransfer?.setData('text/plain', tab.id);
+                    }}
+                    ondragover={(e) => {
+                      if (paneDrag.current?.projectId !== p.id) return;
+                      e.preventDefault();
+                      rowOver = tab.id;
+                    }}
+                    ondragleave={() => (rowOver = null)}
+                    ondrop={(e) => {
+                      e.preventDefault();
+                      rowOver = null;
+                      if (paneDrag.current) paneDrag.drop(p.id, { tabId: tab.id });
+                    }}
+                    ondragend={(e) => {
+                      if (rowDrag && droppedOutside(e)) void detachTab(p.id, tab.id);
+                      rowDrag = null;
+                      rowOver = null;
+                    }}
+                  >
+                    {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
+                    <span class="name">{text}</span>
+                    {#if st === 'working' || st === 'needs'}
+                      <span class="time k-num"
+                        >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
+                      >
+                    {/if}
+                  </button>
+                </li>
+              {/each}
+              {#if bg.length}
+                <!-- Live sessions with no tab (#452). -->
+                <li>
+                  <button
+                    type="button"
+                    data-nav
+                    class="item tab-row"
+                    aria-expanded={!!openBg[p.id]}
+                    data-testid="sidebar-background"
+                    data-project-id={p.id}
+                    onclick={() => (openBg[p.id] = !openBg[p.id])}
+                  >
+                    <Icon name={ICON_FOR.background} size={16} />
+                    <span class="name">{t('{n} in background', { n: bg.length })}</span>
+                  </button>
+                </li>
+                {#if openBg[p.id]}
+                  {#each bg as s (s.id)}
+                    {@const st = stateOf(s)}
+                    <li>
+                      <button
+                        type="button"
+                        data-nav
+                        class="item tab-row sub"
+                        data-testid="sidebar-background-row"
+                        data-session-id={s.id}
+                        onclick={() => openRow({ project: p.id, tab: null, session: s })}
+                      >
+                        {#if s.kind.type === 'claude'}<StateIcon state={st} />{:else}<Icon
+                            name={sessionIcon(s.kind)}
+                            size={16}
+                          />{/if}
+                        <span class="name">{sessionTitle(s)}</span>
+                      </button>
+                    </li>
+                  {/each}
+                {/if}
               {/if}
-            {/if}
-          </ul>
-        {/if}
-      </section>
-    {/each}
-  </div>
+            </ul>
+          {/if}
+        </section>
+      {/each}
+    </div>
 
-  <div class="footer" data-testid="sidebar-footer">
-    {#if usage}
-      <span
-        class="note k-num"
-        data-testid="sidebar-usage"
-        title={t('Live Claude processes / claude.max_live, and work items waiting for a slot')}
-        ><Icon name={ICON_FOR.usage} size={16} /><span class="name">{usage}</span></span
-      >
-    {/if}
-    {#if settings.pendingRestart.length > 0}
-      <span class="note warn" data-testid="sidebar-restart" title={t('Some settings need a restart')}
-        >{t('Restart needed')}</span
-      >
-    {/if}
-    {#if updates.banner}
-      <button
-        type="button"
-        class="item"
-        data-testid="sidebar-update"
-        title={t('Kelta {version} is installed. Restart to use it.', { version: updates.banner })}
-        onclick={() => void dispatch('app.restart')}
-        ><Icon name={ICON_FOR.restart} size={16} /><span class="name">{t('Update ready · Restart')}</span
-        ></button
-      >
-    {/if}
-    <IconButton
-      icon={ICON_FOR.settings}
-      label={t('Settings')}
-      chord={chordFor('settings.open')}
-      active={ui.settings !== null}
-      data-testid="sidebar-settings"
-      onclick={() => void dispatch('settings.open')}
-    />
+    <div class="footer" data-testid="sidebar-footer">
+      {#if usage}
+        <span
+          class="note k-num"
+          data-testid="sidebar-usage"
+          title={t('Live Claude processes / claude.max_live, and work items waiting for a slot')}
+          ><Icon name={ICON_FOR.usage} size={16} /><span class="name">{usage}</span></span
+        >
+      {/if}
+      {#if settings.pendingRestart.length > 0}
+        <span class="note warn" data-testid="sidebar-restart" title={t('Some settings need a restart')}
+          >{t('Restart needed')}</span
+        >
+      {/if}
+      {#if updates.banner}
+        <button
+          type="button"
+          class="item"
+          data-testid="sidebar-update"
+          title={t('Kelta {version} is installed. Restart to use it.', { version: updates.banner })}
+          onclick={() => void dispatch('app.restart')}
+          ><Icon name={ICON_FOR.restart} size={16} /><span class="name">{t('Update ready · Restart')}</span
+          ></button
+        >
+      {/if}
+      <IconButton
+        icon={ICON_FOR.settings}
+        label={t('Settings')}
+        chord={chordFor('settings.open')}
+        active={ui.settings !== null}
+        data-testid="sidebar-settings"
+        onclick={() => void dispatch('settings.open')}
+      />
+    </div>
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -660,15 +664,29 @@
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: var(--row-gap);
     min-height: 0;
     /* never wider than 30% of the window; the saved width is kept */
     width: min(var(--w), 30vw);
-    padding: var(--k-s3) var(--k-s3) var(--k-s4);
     background: var(--k-sign);
     color: var(--k-sign-ink);
     font-size: 13px;
     border-right: 1px solid var(--k-line);
+  }
+
+  .body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--row-gap);
+    padding: var(--k-s3) var(--k-s3) var(--k-s4);
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* Rows keep their 32px when the window is short: only .scroll shrinks, then .body scrolls. */
+  .body > :not(.scroll) {
+    flex-shrink: 0;
   }
 
   button {
@@ -765,14 +783,16 @@
     color: var(--k-sign-failed);
   }
 
+  /* In a window too short for everything, the list keeps two rows and .body scrolls. */
   .scroll {
     flex: 1;
-    min-height: 0;
+    min-height: calc(2 * var(--k-h-sidebar-row));
     overflow: auto;
   }
 
+  /* Padding, not margin: the gap between groups is part of the drop target and its ring. */
   .group + .group {
-    margin-top: var(--k-s3);
+    padding-top: var(--k-s3);
   }
 
   ul {
@@ -812,6 +832,12 @@
     align-items: flex-start;
     gap: var(--row-gap);
     padding-top: var(--k-s3);
+  }
+
+  /* The gear's icon lines up with the row icons: the row's 12px padding, not a centred 32px box. */
+  .footer :global(.k-icon-button) {
+    width: auto;
+    padding: 0 var(--k-s3);
   }
 
   .note {

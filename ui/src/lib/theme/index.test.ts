@@ -42,9 +42,6 @@ describe('resolveTheme', () => {
     );
     expect(r.id).toBe('x');
     expect(r.vars).toEqual({
-      '--k-well': '#002b36',
-      '--k-fg': '#93a1a1',
-      '--k-bezel-raised': '#073642',
       '--k-term-bg': '#002b36',
       '--k-term-fg': '#93a1a1',
       '--k-term-cursor': '#abcdef',
@@ -69,7 +66,7 @@ describe('resolveTheme', () => {
       }),
       'dark',
     );
-    expect(r.vars['--k-well']).toBe('#111111');
+    expect(r.vars['--k-term-bg']).toBe('#222222');
     expect(r.terminal.background).toBe('#222222');
     expect(r.terminal.ansi[3]).toBe(terminalPalette('dark').ansi[3]);
     expect(r.terminal.ansi[4]).toBe(ansi[4]);
@@ -96,6 +93,6 @@ describe('resolveTheme', () => {
     );
     const r = resolveTheme(s, 'light');
     expect(r.def.name).toBe('Mine');
-    expect(r.vars).toEqual({ '--k-bezel': '#eeeeee' });
+    expect(r.vars).toEqual({});
   });
 });

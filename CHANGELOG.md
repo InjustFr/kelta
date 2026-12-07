@@ -2,6 +2,17 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.20.0](https://github.com/InjustFr/kelta/compare/v1.19.0...v1.20.0) (2026-12-07)
+
+### Features
+
+* **shell:** give the sidebar more air ([#629](https://github.com/InjustFr/kelta/issues/629)) ([d04a786](https://github.com/InjustFr/kelta/commit/d04a786db451f4f1aa3efcabc0973ab1e912b766))
+
+### Bug Fixes
+
+* **shell:** sidebar footer fits small windows, gear aligns, no dead drop gap ([#632](https://github.com/InjustFr/kelta/issues/632)) ([6712abe](https://github.com/InjustFr/kelta/commit/6712abe379baaa3fde8035ed9d6015ffe6d2c2c5))
+* **ui:** selected rows use the tint only, no side bar ([#625](https://github.com/InjustFr/kelta/issues/625)) ([3efc272](https://github.com/InjustFr/kelta/commit/3efc272f1d251a187b6a7250d72e32d09e2f9802))
+
 ## [1.19.0](https://github.com/InjustFr/kelta/compare/v1.18.0...v1.19.0) (2026-12-07)
 
 ### Features

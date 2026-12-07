@@ -1,5 +1,5 @@
 // MCP `ask` (#356) on the IPC mock: the question's options as buttons on the ticket row, in Now and
-// in Peek; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
+// in the answer panel; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
 // in the terminal clears the question too.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -69,19 +69,9 @@ test('Now and the ticket row show the options; a button answers and clears the q
   await expect(page.getByTestId('ask')).toHaveCount(0);
 });
 
-test('Peek shows the body; typing in the terminal clears the question', async ({ page }) => {
+test('typing in the terminal clears the question', async ({ page }) => {
   await boot(page);
   await ask(page);
-  await page
-    .locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]')
-    .hover({ position: { x: 20, y: 10 } });
-  const peek = page.getByTestId('peek');
-  await expect(peek).toHaveAttribute('data-session-id', SID);
-  await expect(peek.getByTestId('ask')).toContainText('Three candidates');
-  await expect(peek.getByTestId('ask').getByRole('button')).toHaveText(['Alpha', 'Beta', 'Gamma']);
-  await page.mouse.move(0, 0);
-  await page.mouse.click(1, 400);
-
   await dispatch(page, 'session.reveal', { session_id: SID });
   const term = page.locator(
     `[data-testid="pane"][data-focused="true"] [data-session-id="${SID}"] .xterm-helper-textarea`,

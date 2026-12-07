@@ -326,9 +326,9 @@ test.describe('terminal pane', () => {
       }, SESSIONS.shopClaude);
     await set('app.theme', 'dark');
     await expect.poll(lastPalette).toBe('#18191c');
-    const bezel = await css('--k-bezel');
+    const sunken = await css('--k-sunken');
     const fg = await css('--k-fg');
-    const well = await css('--k-well');
+    const ground = await css('--k-ground');
     const before = await inline();
 
     await set('themes.x', {
@@ -340,15 +340,15 @@ test.describe('terminal pane', () => {
     await set('app.dark_theme', 'x');
     await expect.poll(lastPalette).toBe('#002b36');
     expect(await css('--k-term-bg')).toBe('#002b36');
-    expect(await css('--k-well')).toBe(well); // UI tokens stay light / dark (#586)
+    expect(await css('--k-ground')).toBe(ground); // UI tokens stay light / dark (#586)
     expect(await css('--k-fg')).toBe(fg);
-    expect(await css('--k-bezel')).toBe(bezel);
+    expect(await css('--k-sunken')).toBe(sunken);
     await expect.poll(viewBg).toBe('#002b36');
 
     await set('app.dark_theme', 'bezel-dark');
     await expect.poll(lastPalette).toBe('#18191c');
     expect(await inline()).toBe(before); // every inline var the theme set is gone
-    expect(await css('--k-well')).toBe('#141518'); // the dark --k-ground
+    expect(await css('--k-ground')).toBe('#141518');
     await expect.poll(viewBg).toBe('#18191c');
   });
 

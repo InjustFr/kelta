@@ -64,12 +64,11 @@ const LIFTS = [
 /** The note of a theme the floor could not fully fix (Settings › Health lists it). */
 export const BELOW_FLOOR = msg('Some text or borders stay below the contrast floor');
 
-/** The tokens `ui` must change to meet the floor, and the English notes saying why. */
-export function floor(ui: FloorUi): { fixed: Partial<FloorUi>; notes: string[] } {
-  const fixed: Partial<FloorUi> = {};
+/** The English notes saying what `ui` needed to meet the floor and why. */
+export function floor(ui: FloorUi): { notes: string[] } {
   const notes: string[] = [];
   const out = { ...ui };
-  const set = (key: keyof FloorUi, v: string) => (out[key] = fixed[key] = v);
+  const set = (key: keyof FloorUi, v: string) => (out[key] = v);
 
   const near = (k: keyof FloorUi) => distance(ui[k], ui.well) < COLLAPSED;
   if (near('bezel') && near('bezel_raised')) {
@@ -98,5 +97,5 @@ export function floor(ui: FloorUi): { fixed: Partial<FloorUi>; notes: string[] }
     else short = true;
   }
   if (short) notes.push(BELOW_FLOOR);
-  return { fixed, notes };
+  return { notes };
 }

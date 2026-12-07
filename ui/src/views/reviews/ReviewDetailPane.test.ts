@@ -211,6 +211,12 @@ describe('ReviewDetailPane', () => {
     expect(await screen.findByTestId('head-sha')).toBeTruthy();
   });
 
+  it('names a check icon by its CI state, not the generic state word', async () => {
+    mountDetail();
+    const checks = within(await screen.findByRole('region', { name: 'Checks' }));
+    expect(checks.getByRole('img', { name: 'CI passed' })).toBeTruthy();
+  });
+
   it('renders two checks with the same name (check run + commit status) without crashing', async () => {
     const saved = structuredClone(reviewDetail);
     const check = reviewDetail.checks[0]!;

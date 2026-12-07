@@ -22,6 +22,7 @@
     trackerSetPriority,
     workPlan,
   } from '$lib/ipc/commands';
+  import { LAMP_STATE } from '$lib/state';
   import { projects, settings, tickets, toasts, work } from '$lib/stores';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import {
@@ -29,9 +30,9 @@
     Button,
     HtmlContent,
     Icon,
-    Lamp,
     Menu,
     type MenuItem,
+    StateIcon,
     TextInput,
     relativeTime,
   } from '$lib/ui';
@@ -513,7 +514,7 @@
         </button>
       {/if}
       {#if runPhase?.id === 'run'}<span class="run" data-run title={runPhase.detail}
-          ><Lamp level={runPhase.lamp} />{runPhase.label}</span
+          ><StateIcon state={LAMP_STATE[runPhase.lamp]} size={14} />{runPhase.label}</span
         >{:else if workItem}<Badge tone="accent">{t('local work')}</Badge>{/if}
     </div>
     <h1>{ticket.title}</h1>
@@ -608,7 +609,7 @@
             <span class="pr-meta">
               <span>{reviewWord(pr)}</span>
               {#if pr.ci !== 'none'}<span class="ci"
-                  ><Lamp level={ciLamp(pr.ci)} title={CI_WORDS[pr.ci]} />{CI_WORDS[pr.ci]}</span
+                  ><StateIcon state={LAMP_STATE[ciLamp(pr.ci)]} size={14} />{CI_WORDS[pr.ci]}</span
                 >{/if}
               {#if pr.branch}<code class="k-mono">{pr.branch}</code>{/if}
             </span>
@@ -830,7 +831,7 @@
     min-height: 0;
     container-type: inline-size;
     outline: none;
-    background: var(--k-well);
+    background: var(--k-ground);
     color: var(--k-fg);
   }
 
@@ -886,7 +887,7 @@
     max-width: var(--k-measure);
     padding: var(--k-space-2) var(--k-space-3);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
   }
 
   .callout b {
@@ -898,7 +899,7 @@
   }
 
   .callout.open {
-    background: color-mix(in oklab, var(--k-warn) 14%, var(--k-well));
+    background: color-mix(in oklab, var(--k-warn) 14%, var(--k-ground));
   }
 
   .callout.open b {
@@ -938,7 +939,7 @@
     padding: 1px var(--k-space-2);
     border: 1px solid var(--k-border);
     border-radius: var(--k-radius-sm);
-    background: var(--k-well);
+    background: var(--k-ground);
     color: var(--k-fg);
     text-decoration: none;
   }
@@ -1112,7 +1113,7 @@
 
   .child:hover,
   .child:focus-visible {
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
   }
 
   /* The description is content inside the ticket: an indented block keeps its headings inside it. */
@@ -1160,7 +1161,7 @@
     font-size: var(--k-font-size-sm);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     border-radius: var(--k-radius-sm);
   }
 

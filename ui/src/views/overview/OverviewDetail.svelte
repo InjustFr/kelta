@@ -25,7 +25,7 @@
 
   let tail = $state({ id: '', text: '' });
   $effect(() => {
-    // Reloaded on status and lifecycle changes, not on each output frame (as the peek).
+    // Reloaded on status and lifecycle changes, not on each output frame.
     const id = session.id;
     void session.status;
     void session.lifecycle;
@@ -80,7 +80,7 @@
     gap: var(--k-s3);
     padding: var(--k-s3) var(--k-s4);
     border-left: 1px solid var(--k-line);
-    background: var(--k-bezel);
+    background: var(--k-sunken);
     animation: k-sheet-in var(--k-dur-move) var(--k-ease);
   }
   .title {

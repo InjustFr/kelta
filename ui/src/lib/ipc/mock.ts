@@ -975,7 +975,7 @@ export function createMockTransport(options: MockOptions = {}): {
       return null;
     },
     outside_list: () => clone(state.outside),
-    // No window control in the browser: Peek with a note.
+    // No window control in the browser: a fixed app name.
     outside_jump: () => 'Terminal',
     claude_mcp_install: () => {
       claudeMcp = true;

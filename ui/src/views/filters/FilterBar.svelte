@@ -47,7 +47,7 @@
     align-items: center;
     gap: var(--k-space-2);
     padding: var(--k-space-2) var(--k-space-4);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     font-size: var(--k-font-size-sm);
   }
 

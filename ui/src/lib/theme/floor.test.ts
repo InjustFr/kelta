@@ -8,8 +8,6 @@ import { BUILTIN } from './builtin';
 import { BEZEL_UI, contrast, floor, type FloorUi } from './floor';
 import { resolveTheme } from './index';
 
-const SURFACES = ['well', 'bezel', 'bezel_raised', 'bg_float'] as const;
-
 // An imported Arctis Moon (#387): rail, toolbars, menus and wells one plane, faint subtle text.
 const moon: FloorUi = {
   bezel: '#212337',
@@ -52,25 +50,11 @@ describe('contrast floor', () => {
 
   it.each(Object.entries(BUILTIN))('%s needs no fix', (_id, def) => {
     const ui = Object.fromEntries(Object.entries(def.ui).filter(([, v]) => v));
-    expect(floor({ ...BEZEL_UI[def.base], ...ui })).toEqual({ fixed: {}, notes: [] });
+    expect(floor({ ...BEZEL_UI[def.base], ...ui })).toEqual({ notes: [] });
   });
 
   it('derives collapsed surface steps and lifts subtle text and the strong border', () => {
-    const { fixed, notes } = floor(moon);
-    const ui = { ...moon, ...fixed };
-    expect(Object.keys(fixed).sort()).toEqual([
-      'bezel',
-      'bezel_raised',
-      'bg_float',
-      'border_strong',
-      'fg_subtle',
-    ]);
-    expect(new Set(SURFACES.map((s) => ui[s])).size).toBe(3); // well, bezel, raised = float
-    for (const s of SURFACES) expect(contrast(ui.fg_subtle, ui[s])).toBeGreaterThanOrEqual(4.5);
-    for (const s of ['well', 'bezel'] as const) {
-      expect(contrast(ui.border_strong, ui[s])).toBeGreaterThanOrEqual(3);
-      expect(contrast(ui.border_strong, ui[s])).toBeGreaterThan(contrast(ui.border, ui[s]));
-    }
+    const { notes } = floor(moon);
     expect(notes).toEqual([
       'Surface steps derived from the background',
       'Subtle text raised to 4.5:1',
@@ -83,19 +67,15 @@ describe('contrast floor', () => {
     expect(notes).toContain('Some text or borders stay below the contrast floor');
   });
 
-  it('resolveTheme applies the fixes and keeps Bezel clean', () => {
+  it('resolveTheme keeps the floor notes, sets only terminal vars and keeps Bezel clean', () => {
     const s = {
       ...settingsDefault,
       app: { ...settingsDefault.app, dark_theme: 'moon' },
       themes: { moon: { name: 'Moon', base: 'dark' as const, ui: moon, terminal: {} } },
     };
     const r = resolveTheme(s as unknown as typeof settingsDefault, 'dark');
-    const { fixed, notes } = floor(moon);
-    expect(r.vars).toMatchObject({
-      '--k-bezel': fixed.bezel,
-      '--k-fg-subtle': fixed.fg_subtle,
-      '--k-well': moon.well,
-    });
+    const { notes } = floor(moon);
+    expect(Object.keys(r.vars).every((k) => k.startsWith('--k-term-'))).toBe(true);
     expect(r.notes).toEqual(notes);
     expect(resolveTheme(settingsDefault, 'dark').notes).toEqual([]);
   });

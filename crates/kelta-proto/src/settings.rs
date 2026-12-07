@@ -260,8 +260,8 @@ pub struct ThemeDef {
     pub terminal: ThemeTerminal,
 }
 
-/// Chrome tokens (`well` -> `--k-well`); unset ones keep the Bezel value. `accent` is only a hue
-/// for the project colour fallback.
+/// Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours
+/// and `accent` is only a hue for the project colour fallback.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct ThemeUi {
@@ -1372,7 +1372,7 @@ pub struct WebSettings {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct PerformanceSettings {
-    /// StatusBar memory HUD.
+    /// Memory HUD.
     pub hud: bool,
 }
 
