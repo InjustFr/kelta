@@ -232,7 +232,7 @@ function mockBoard(): WorkflowBoard {
         phase: 'PR',
         agent: 'pr-shop#140',
         started_at_ms: ago(90),
-        last_activity_ms: ago(40),
+        last_activity_ms: ago(3),
         ticket_number: 140,
         title: 'Cache product images',
         review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
