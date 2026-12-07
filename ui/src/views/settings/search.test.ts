@@ -172,7 +172,7 @@ describe('settings search results', () => {
     );
     expect((box as HTMLInputElement).value).toBe('');
     expect(document.querySelector('nav [aria-current="page"]')?.getAttribute('data-section')).toBe(
-      'worktree',
+      'projects',
     );
     ui.settings = null;
   });
@@ -183,6 +183,15 @@ describe('settings search results', () => {
     await screen.findByRole('button', { name: /Search actions in/ });
     await fireEvent.click(screen.getByRole('button', { name: 'Open the TOML file' }));
     expect(screen.getByTestId('edit-toml-toggle').textContent).toContain('Back to form');
+  });
+
+  it('typing changed lists Changed by you, the rest of the query narrows it (#586)', async () => {
+    const box = await pane();
+    await fireEvent.input(box, { target: { value: 'changed' } });
+    await screen.findByTestId('changed-settings');
+    expect(screen.queryByTestId('search-results')).toBeNull();
+    await fireEvent.input(box, { target: { value: 'changed zzqqxxkk' } });
+    await screen.findByText('No matching setting');
   });
 });
 
@@ -262,16 +271,22 @@ describe('Applies to banner and pending keys (#482)', () => {
       paneId: 'p1',
       visible: true,
       focused: true,
-      content: { kind: 'settings', section: 'general' },
+      content: { kind: 'settings', section: 'projects' },
     });
   };
+  const scope = () =>
+    waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-project-id="shop"] [data-testid="applies-to"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
 
   it('the banner names the project before its file is read and counts settings set here', async () => {
     await mount((c) => c.failAlways('settings_layer_get', { code: 'internal' }));
-    await fireEvent.click(screen.getByTestId('applies-to'));
+    await fireEvent.click(await scope());
     await fireEvent.click(screen.getByRole('menuitem', { name: /^Shop(?! ›)/ }));
     await waitFor(() =>
-      expect(screen.getByTestId('layer-help').textContent?.trim()).toBe(
+      expect(screen.getByTestId('layer-help').textContent?.trim()).toContain(
         'Changes here apply to Shop only. 0 settings set here.',
       ),
     );
@@ -279,7 +294,7 @@ describe('Applies to banner and pending keys (#482)', () => {
 
   it('settings.open { key } a repository layer does not show lands in the search', async () => {
     const r = await mount();
-    await fireEvent.click(screen.getByTestId('applies-to'));
+    await fireEvent.click(await scope());
     await fireEvent.click(screen.getAllByRole('menuitem', { name: /^Shop ›/ })[0]!);
     await waitFor(() =>
       expect(document.querySelector('[data-testid="settings-section"]')?.getAttribute('data-layer')).toBe(

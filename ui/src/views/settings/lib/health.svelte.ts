@@ -115,7 +115,7 @@ export function healthProblems(h: HealthInput): Problem[] {
       what: t(BELOW_FLOOR),
       where: t('Theme'),
       since: null,
-      fix: { label: t('Open theme'), ...open('general') },
+      fix: { label: t('Open theme'), ...open('terminal') },
     });
   }
   return out;

@@ -55,7 +55,7 @@ describe('healthProblems', () => {
       ['source:all', 'Open source', 'settings.open', 'sources'],
       ['restart', 'Restart', 'app.restart', null],
       ['update', 'Restart', 'app.restart', null],
-      ['theme', 'Open theme', 'settings.open', 'general'],
+      ['theme', 'Open theme', 'settings.open', 'terminal'],
     ]);
     const source = problems.find((p) => p.id === 'source:board')!;
     expect(source).toMatchObject({ what: 'boom', where: 'My board', since: 40 });

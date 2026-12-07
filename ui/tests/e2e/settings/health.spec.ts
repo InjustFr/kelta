@@ -65,10 +65,10 @@ test('Health lists what is broken and each button fixes it or opens its setting'
   await expect.poll(async () => (await callsOf(page, 'app_restart')).length).toBe(2);
 
   const opens: [string, string, string][] = [
-    ['account:jira-acme', 'Reconnect account', 'accounts'],
+    ['account:jira-acme', 'Reconnect account', 'integrations'],
     ['source:board', 'Open source', 'sources'],
     ['source:all', 'Open source', 'sources'],
-    ['theme', 'Open theme', 'general'],
+    ['theme', 'Open theme', 'terminal'],
   ];
   for (const [id, label, section] of opens) {
     await dispatch(page, 'settings.open', { section: 'health' });

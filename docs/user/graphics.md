@@ -27,7 +27,7 @@ reduces animations to fades and loaders; `app.animations = "off"` (Settings > Ge
 
 ## Settings
 
-`[linux.graphics]` in `config.toml` (Settings > Linux graphics):
+`[linux.graphics]` in `config.toml` (Settings > Advanced > Linux graphics):
 
 | Key | Effect |
 |---|---|

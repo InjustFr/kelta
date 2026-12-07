@@ -12,7 +12,7 @@ narrows it to one project. Opening a ticket, its PR or its work from there switc
 board needs one project's columns: palette **Open project board** opens Tickets scoped to the active project, as a
 board.
 
-Working alone on a project? Turn on **I work alone** in Settings → Work items (per project with Applies to): an open
+Working alone on a project? Turn on **I work alone** in Settings → Projects › Work items (per project with Applies to): an open
 pull request with passing checks then reads Ready to merge.
 
 ## Sources

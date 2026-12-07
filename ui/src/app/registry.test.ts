@@ -85,6 +85,8 @@ describe('registries', { timeout: 30_000 }, () => {
       'tools',
       'triggers',
       'plugins',
+      'integrations',
+      'advanced',
     ]);
     for (const s of settingsSections) expect(typeof (await s.load()).default).toBe('function');
   }, 120_000); // cold-transforms every settings chunk: > 5 s on a loaded machine

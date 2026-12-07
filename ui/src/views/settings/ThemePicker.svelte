@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → General (global layer): one card grid per mode for `app.dark_theme` / `app.light_theme`.
+  // Settings › Terminal › Colours (global layer): one card grid per mode for `app.dark_theme` / `app.light_theme`.
   // Arrows only move focus; Enter, Space or a click writes the slot (no write per focused card).
   // Import theme... converts a VS Code (#231) or terminal (#232) theme file and makes it the theme of its base slot.
   import { t } from '$lib/i18n/index.svelte';
@@ -7,7 +7,7 @@
 
   import type { JsonValue, ThemeDef } from '$lib/gen';
   import { settings, toasts } from '$lib/stores';
-  import { colors, type ThemeMode } from '$lib/terminal/theme';
+  import type { ThemeMode } from '$lib/terminal/theme';
   import { resolveTheme } from '$lib/theme';
   import { BUILTIN } from '$lib/theme/builtin';
   import { Badge, Button, Icon, IconButton } from '$lib/ui';
@@ -37,13 +37,10 @@
 
   function preview(id: string, mode: ThemeMode) {
     const r = resolveTheme(s && { ...s, app: { ...s.app, [SLOT[mode]]: id } }, mode);
-    const base = colors(mode);
     return {
-      well: r.vars['--k-well'] ?? base.background,
-      fg: r.vars['--k-fg'] ?? base.foreground,
+      well: r.terminal.background,
+      fg: r.terminal.foreground,
       ansi: r.terminal.ansi.slice(1, 7),
-      // Bezel's accent follows the project hue, so the live one is its honest preview.
-      accent: r.accent ?? 'var(--k-accent)',
       notes: r.notes,
     };
   }
@@ -182,7 +179,6 @@
                 {#each c.preview.ansi as color, n (n)}<i style:background={color}></i>{/each}
               </span>
             </div>
-            <div class="bar" style:background={c.preview.accent}></div>
             {#each c.preview.notes as note (note)}
               <span class="note" data-testid="theme-note">{t(note)}</span>
             {/each}
@@ -299,11 +295,6 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-  }
-
-  .bar {
-    height: 3px;
-    border-radius: 2px;
   }
 
   .note {

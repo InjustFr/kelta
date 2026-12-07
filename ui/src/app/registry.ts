@@ -133,7 +133,9 @@ export type SettingsSectionId =
   | 'performance'
   | 'tools'
   | 'triggers'
-  | 'plugins';
+  | 'plugins'
+  | 'integrations'
+  | 'advanced';
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -194,7 +196,7 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: 'projects',
     label: msg('Projects'),
-    icon: 'folder',
+    icon: 'folder-git-2',
     owner: 'L4',
     load: () => import('../views/settings/sections/Projects.svelte'),
   },
@@ -281,6 +283,20 @@ export const settingsSections: readonly SettingsSection[] = [
     icon: 'puzzle',
     owner: 'L8',
     load: () => import('../views/plugins/sections/Plugins.svelte'),
+  },
+  {
+    id: 'integrations',
+    label: msg('Integrations'),
+    icon: 'plug',
+    owner: 'L4',
+    load: () => import('../views/settings/sections/Integrations.svelte'),
+  },
+  {
+    id: 'advanced',
+    label: msg('Advanced'),
+    icon: 'gauge',
+    owner: 'L4',
+    load: () => import('../views/settings/sections/Advanced.svelte'),
   },
 ];
 

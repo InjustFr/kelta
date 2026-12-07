@@ -1,6 +1,7 @@
 <script lang="ts">
   // Projects: create from a folder, rename / recolour, remove (the config file moves to
-  // projects/.trash/), the sources feeding each, plus the environment variables of the layer being edited.
+  // projects/.trash/), the sources feeding each, which file one project's settings edit (#586),
+  // the environment variables of the layer being edited, and the worktree settings (Work items).
   import { t, tn } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
@@ -16,11 +17,16 @@
   import Toggle from '$lib/ui/Toggle.svelte';
 
   import ColorPicker from '../../onboarding/ColorPicker.svelte';
+  import AppliesTo from '../AppliesTo.svelte';
   import SettingsCard from '../layout/SettingsCard.svelte';
   import SettingsGroup from '../layout/SettingsGroup.svelte';
+  import { useEditor } from '../lib/editor.svelte';
+  import { PAGE_PARTS } from '../lib/sections';
+  import Parts from '../Parts.svelte';
   import SectionForm from '../SectionForm.svelte';
 
   let props: SettingsSectionProps = $props();
+  const editor = useEditor();
 
   const fedBy = (id: string) => (settings.value()?.sources ?? []).filter((s) => s.projects.includes(id));
 
@@ -123,6 +129,7 @@
               {/snippet}
               {#snippet actions()}
                 {#if editing !== p.id}
+                  <AppliesTo {editor} project={p} />
                   <IconButton
                     icon="pencil"
                     label={t('Edit {name}', { name: p.name })}
@@ -195,6 +202,7 @@
     </SettingsGroup>
   {/snippet}
 </SectionForm>
+<Parts ids={PAGE_PARTS.projects!} {...props} />
 
 {#if removing}
   <Dialog title={t('Remove project')} tone="danger" onclose={() => (removing = null)}>
