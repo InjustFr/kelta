@@ -1,5 +1,5 @@
 // The five states (DIRECTION #570 §7): the one place their rules live. Every surface calls stateOf / stateOfRun.
-import type { SessionInfo, WorkflowBoardRun } from '$lib/gen';
+import type { OutsideSession, SessionInfo, WorkflowBoardRun } from '$lib/gen';
 import { msg } from '$lib/i18n/index.svelte';
 import { ICON_FOR, type IconName } from '$lib/ui/icons';
 
@@ -37,6 +37,14 @@ export function stateOf(s: SessionInfo): RunState {
   if (s.status === 'starting' || s.status === 'working') return 'working';
   const ended = s.status === 'waiting_user' || s.status === 'done' || s.attention === 'done';
   return ended && !s.seen ? 'done' : 'idle';
+}
+
+/** A Claude session Kelta did not start (#345): no seen flag and no tab, so an ended turn is Idle, never Done. */
+export function stateOfOutside(o: Pick<OutsideSession, 'status'>): RunState {
+  if (o.status === 'needs_input') return 'needs';
+  if (o.status === 'error') return 'failed';
+  if (o.status === 'starting' || o.status === 'working') return 'working';
+  return 'idle';
 }
 
 /** A running run with no activity for STALL_MS. */

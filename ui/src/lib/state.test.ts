@@ -10,6 +10,7 @@ import {
   STATE_ICON,
   STATE_WORD,
   stateOf,
+  stateOfOutside,
   stateOfRun,
   type RunState,
 } from './state';
@@ -45,6 +46,20 @@ const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   ticket: null,
   review: null,
   ...over,
+});
+
+describe('stateOfOutside', () => {
+  it.each<[SessionInfo['status'], RunState]>([
+    ['needs_input', 'needs'],
+    ['error', 'failed'],
+    ['starting', 'working'],
+    ['working', 'working'],
+    ['done', 'idle'],
+    ['waiting_user', 'idle'],
+    ['unknown', 'idle'],
+  ])('%s is %s', (status, expected) => {
+    expect(stateOfOutside({ status })).toBe(expected);
+  });
 });
 
 describe('stateOf', () => {

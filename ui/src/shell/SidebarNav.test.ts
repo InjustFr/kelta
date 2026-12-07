@@ -38,6 +38,7 @@ const row = (r: R, tab: string) =>
 describe('Sidebar', () => {
   beforeEach(() => {
     projects.list = [];
+    sessions.outside = {};
   });
 
   it('one group per open project, Home last, one row per tab in layout order', async () => {
