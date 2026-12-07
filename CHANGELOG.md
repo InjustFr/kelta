@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.19.0](https://github.com/InjustFr/kelta/compare/v1.18.0...v1.19.0) (2026-12-07)
+
+### Features
+
+* **keys:** one palette and the new keyboard model ([#619](https://github.com/InjustFr/kelta/issues/619)) ([9c75f44](https://github.com/InjustFr/kelta/commit/9c75f448c8fb1ff3d566dac4bc675e91320b6efc))
+
 ## [1.18.0](https://github.com/InjustFr/kelta/compare/v1.17.0...v1.18.0) (2026-12-07)
 
 ### Features
