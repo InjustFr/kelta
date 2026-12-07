@@ -192,6 +192,23 @@ describe('WorkflowBoardPane', () => {
     expect(await fireEvent.keyDown(pane, { key: 'Escape' })).toBe(true);
   });
 
+  it('Space toggles the detail from the keyboard and moves the keys into it; Enter opens it when no session can', async () => {
+    mock.state.workflowBoard.runs[1]!.session_uuid = 'elsewhere';
+    render(WorkflowBoardPane, { props: props() });
+    const pane = await screen.findByTestId('workflow-board');
+    await fireEvent.keyDown(pane, { key: ' ' });
+    const d = await screen.findByTestId('run-detail');
+    await waitFor(() => expect(document.activeElement).toBe(d));
+    // Space on a detail button is the button's own.
+    const link = within(d).getByRole('button', { name: 'Close' });
+    expect(await fireEvent.keyDown(link, { key: ' ' })).toBe(true);
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+    await fireEvent.keyDown(d, { key: ' ' });
+    expect(screen.queryByTestId('run-detail')).toBeNull();
+    await fireEvent.keyDown(pane, { key: 'Enter' });
+    expect(await screen.findByTestId('run-detail')).toBeTruthy();
+  });
+
   it('a run whose session is not in Kelta shows its board phase and agent, no Open session', async () => {
     mock.state.workflowBoard.runs[1]!.session_uuid = 'elsewhere';
     render(WorkflowBoardPane, { props: props() });

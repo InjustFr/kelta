@@ -20,7 +20,7 @@
     onreview: () => void;
     onclose: () => void;
   }
-  let { run, state, title, sessionId, onsession, onticket, onreview, onclose }: Props = $props();
+  let { run, state: runState, title, sessionId, onsession, onticket, onreview, onclose }: Props = $props();
 
   // Once per session; workflow.updated keeps the store current (as WorkflowRunsPane does).
   $effect(() => void (sessionId && sessions.loadRuns(sessionId)));
@@ -30,11 +30,14 @@
   const phases = $derived(detailPhases(run, claude));
   const logs = $derived(claude?.logs.slice(-10) ?? []);
   const browser = $derived(!settings.trackerViews);
+  let el = $state<HTMLElement | null>(null);
+  // The keys follow the detail on open; Esc hands them back to the pane.
+  $effect(() => el?.focus({ preventScroll: true }));
 </script>
 
-<aside class="detail" data-testid="run-detail" aria-label={title}>
+<aside class="detail" data-testid="run-detail" aria-label={title} tabindex="-1" bind:this={el}>
   <header>
-    <StateIcon {state} label />
+    <StateIcon state={runState} label />
     {#if run.result_status}<span class="result">{run.result_status}</span>{/if}
     <span class="grow"></span>
     <IconButton icon="x" label={t('Close')} size="sm" onclick={onclose} />
@@ -100,6 +103,7 @@
     border-left: 1px solid var(--k-line);
     background: var(--k-bg);
     animation: k-sheet-in var(--k-dur-panel) var(--k-ease);
+    outline: none;
   }
 
   header {

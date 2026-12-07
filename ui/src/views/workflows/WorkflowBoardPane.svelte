@@ -171,8 +171,13 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement) return;
-    // A button that is not a run row (a workflow, "n more", a detail link) keeps its own Enter.
-    if (e.key === 'Enter' && e.target instanceof HTMLButtonElement && !e.target.dataset.run) return;
+    // A button that is not a run row (a workflow, "n more", a detail link) keeps its own Enter and Space.
+    if (
+      (e.key === 'Enter' || e.key === ' ') &&
+      e.target instanceof HTMLButtonElement &&
+      !e.target.dataset.run
+    )
+      return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const r = cur?.run;
     if (e.key === ']' || e.key === '[') cycle(e.key === ']' ? 1 : -1);
@@ -183,8 +188,11 @@
     } else if (!r) return;
     else if (e.key === 'j' || e.key === 'ArrowDown') step(1);
     else if (e.key === 'k' || e.key === 'ArrowUp') step(-1);
+    // Space shows or hides the detail (as in the Tickets list); the keyboard's way in to phases, agents, logs and the PR link.
+    else if (e.key === ' ') detailOpen = !detailOpen;
     else if (e.key === 'Enter') {
       if (canSession(r)) openSession(r);
+      else detailOpen = true;
     } else if (e.key === 'o') openTicket(r);
     else return;
     e.preventDefault();
