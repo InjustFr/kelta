@@ -291,5 +291,23 @@ for (const colorScheme of ['dark', 'light'] as const) {
         await expect(page.getByTestId('sidebar-settings'), name).toBeInViewport({ ratio: 1 });
       }
     });
+
+    test('tracker views and the usage note on: the sidebar scrolls to the Settings button (#630)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 640, height: 240 }); // shorter than the fixed rows: the mock has fewer of them than a real session
+      await boot(page, 'macos');
+      await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
+      await expect(page.getByTestId('sidebar-inbox')).toBeVisible();
+      const settings = page.getByTestId('sidebar-settings');
+      await expect(settings).not.toBeInViewport({ ratio: 1 });
+      await settings.scrollIntoViewIfNeeded();
+      await expect(settings).toBeInViewport({ ratio: 1 });
+      // The edge stays on the sidebar's full height while its body scrolls.
+      const [edge, sidebar] = await Promise.all(
+        ['sidebar-edge', 'sidebar'].map((id) => page.getByTestId(id).boundingBox()),
+      );
+      expect(edge!.height).toBe(sidebar!.height);
+    });
   });
 }
