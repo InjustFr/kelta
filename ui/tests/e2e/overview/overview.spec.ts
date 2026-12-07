@@ -67,7 +67,8 @@ test('groups and counts match the mock sessions; the sidebar badge reads the sam
   ).toEqual(['needs', 'failed', 'done', 'working', 'idle']);
   await expect(group(page, 'working')).toContainText('Working 3');
   await expect(group(page, 'idle')).toHaveText('3 idle');
-  await expect(page.getByTestId('overview-needs')).toHaveText('Needs you 2');
+  // The blocked session and its run row are one Needs you in the badge (#612).
+  await expect(page.getByTestId('overview-needs')).toHaveText('Needs you 1');
   await expect(page.getByTestId('overview-failed')).toHaveText('Failed 2');
   const outside = row(page, 'out-1');
   await expect(outside.locator('.two')).toHaveText(/outside Kelta$/);
@@ -112,6 +113,59 @@ test('workflow runs: Working, Done and Failed rows with the workflow icon, Phase
       .evaluate((e) => [e.clientWidth, e.clientHeight]),
   ).toEqual([6, 6]);
   await expect(row(page, 'wf_e5f6a7b8').getByRole('img', { name: 'Phase 1 of 3, Backend' })).toBeVisible();
+});
+
+test('mini lines end at the row edge so the lines line up; a run with no declared phases has none', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const bare = {
+      ...structuredClone(mock.state.workflowRuns[0]!),
+      run_id: 'wf_bare0001',
+      phases: [],
+      phase: 'Other',
+      title: 'No declared phases',
+    };
+    mock.state.workflowRuns.push(bare);
+    mock.emit({ type: 'workflow.updated', run: bare as never });
+  });
+  await expect(row(page, 'wf_bare0001')).toBeVisible();
+  await expect(row(page, 'wf_bare0001').locator('.mini')).toHaveCount(0);
+  await expect(row(page, 'wf_bare0001').locator('.two')).toContainText('Other');
+  const edges = await pane(page)
+    .locator('.mini')
+    .evaluateAll((l) =>
+      l.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right, dots: e.children.length };
+      }),
+    );
+  expect(edges.length).toBeGreaterThan(2);
+  // Every mini line ends at the same x; those with as many stations also start there.
+  expect(new Set(edges.map((e) => Math.round(e.right))).size).toBe(1);
+  for (const dots of new Set(edges.map((e) => e.dots)))
+    expect(new Set(edges.filter((e) => e.dots === dots).map((e) => Math.round(e.left))).size).toBe(1);
+});
+
+test('empty states: nothing matches a filter; nothing running or waiting', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('/');
+  await page.keyboard.type('zzzz-no-such-row');
+  await expect(pane(page).getByText('Nothing matches')).toBeVisible();
+  await expect(pane(page).getByLabel('Filter', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
+    mock.state.sessions.length = 0;
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    mock.state.workflowRuns.length = 0;
+    mock.emit({ type: 'workflow.updated', run: {} as never });
+  });
+  await expect(rowsOf(page)).toHaveCount(0);
+  await expect(pane(page).getByText('Nothing running or waiting')).toBeVisible();
 });
 
 test('Enter on a run without a session opens Workflows with that run selected', async ({ page }) => {

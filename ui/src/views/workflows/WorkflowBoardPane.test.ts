@@ -35,7 +35,8 @@ beforeEach(async () => {
   mock = created.controls;
   setTransport(created.transport);
   initial = structuredClone(mock.state.workflowBoard);
-  await Promise.all([projects.load(), sessions.load()]);
+  // The app loads the runs at boot (stores/index.ts); the pane no longer does.
+  await Promise.all([projects.load(), sessions.load(), workflowRuns.load()]);
   await layout.ensure('shop');
 });
 

@@ -9,7 +9,7 @@
   import { onUiEvent } from '$lib/ipc/events';
   import { openExternal, reviewGet, trackerGet, workflowBoard } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
+  import { GLOBAL, projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
   import { resolveProjectColor } from '$lib/theme';
   import { Badge, Button, EmptyState, ErrorState, Icon, Spinner, StateIcon } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
@@ -36,8 +36,7 @@
   async function load(): Promise<void> {
     const n = ++seq;
     try {
-      // The list's counts are the shared store's (never throws: a failed read keeps the last ones).
-      const [b] = await Promise.all([workflowBoard({ workflow: chosen }), workflowRuns.load()]);
+      const b = await workflowBoard({ workflow: chosen });
       if (n !== seq) return;
       board = b;
       // Keep the default core picked, so a busier run elsewhere cannot flip the board on later refreshes.
@@ -124,7 +123,7 @@
   let landing: { workflow: string; run: string } | null = null;
   $effect(() => {
     const want = ui.select;
-    if (want?.view !== 'workflows') return;
+    if (want?.view !== 'workflows' || projectId !== GLOBAL) return;
     ui.select = null;
     const workflow = untrack(() => workflowRuns.list.find((r) => r.run_id === want.key)?.workflow);
     if (!workflow) return;

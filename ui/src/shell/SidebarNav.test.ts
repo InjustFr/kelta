@@ -89,7 +89,7 @@ describe('Sidebar', () => {
     await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed 1');
     expect(r.queryByTestId('workflows-running')).toBeNull();
     await workflowRuns.load();
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working 2');
+    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Running 2');
   });
 
   it('the Tracker group shows only with app.tracker_views', async () => {

@@ -39,6 +39,9 @@ export function stateOf(s: SessionInfo): RunState {
   return ended && !s.seen ? 'done' : 'idle';
 }
 
+/** Running: Working or Needs you. The sidebar's Workflows badge and the Workflows list count by it. */
+export const isRunning = (s: RunState): boolean => s === 'working' || s === 'needs';
+
 /** A Claude session Kelta did not start (#345): no seen flag and no tab, so an ended turn is Idle, never Done. */
 export function stateOfOutside(o: Pick<OutsideSession, 'status'>): RunState {
   if (o.status === 'needs_input') return 'needs';

@@ -3061,11 +3061,10 @@
     "one": "{n} inactive",
     "other": "{n} inactives"
   },
-  "Filter sessions": "Filtrer les sessions",
   "Filter by title, ticket or project (/)": "Filtrer par titre, ticket ou projet (/)",
   "Filter by project": "Filtrer par projet",
-  "No Claude session": "Aucune session Claude",
-  "No matching session": "Aucune session correspondante",
+  "Nothing running or waiting": "Rien en cours ni en attente",
+  "Nothing matches": "Aucun résultat",
   "Marking the session seen failed": "Impossible de marquer la session comme vue",
   "Open session": "Ouvrir la session",
   "Workflow run": "Exécution de workflow",

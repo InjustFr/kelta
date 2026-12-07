@@ -149,6 +149,28 @@ describe('WorkflowRunsStore', () => {
     store.apply({ type: 'workflow.updated', run: { run_id: 'wf_1' } as never });
     await vi.waitFor(() => expect(store.list).toHaveLength(5));
   });
+
+  const reads = () => mock.calls.filter((c) => c.cmd === 'workflow_runs_recent').length;
+
+  it('coalesces a burst of events into two reads', async () => {
+    const store = new WorkflowRunsStore();
+    const release = mock.holdNext('workflow_runs_recent');
+    for (let i = 0; i < 20; i++) store.apply({ type: 'workflow.updated', run: { run_id: 'wf_1' } as never });
+    expect(reads()).toBe(1);
+    release();
+    await vi.waitFor(() => expect(store.list).toHaveLength(5));
+    await flush();
+    expect(reads()).toBe(2);
+  });
+
+  it('a failed newer read keeps the older successful list', async () => {
+    const store = new WorkflowRunsStore();
+    await store.load();
+    mock.failNext('workflow_runs_recent', { code: 'internal' });
+    await store.load();
+    expect(reads()).toBe(2);
+    expect(store.list).toHaveLength(5);
+  });
 });
 
 describe('LayoutStore', () => {
