@@ -11,12 +11,14 @@
     /** Side panel on the right (default) or a centered top sheet (palette-like). */
     side?: 'right' | 'top';
     width?: number;
+    /** Distance from the window top of a `top` sheet (CSS length; default 14vh). */
+    top?: string;
     onclose: () => void;
     children: Snippet;
     actions?: Snippet;
   }
 
-  let { title, side = 'right', width = 560, onclose, children, actions }: Props = $props();
+  let { title, side = 'right', width = 560, top, onclose, children, actions }: Props = $props();
 
   const uid = $props.id();
   const titleId = `k-sheet-${uid}`;
@@ -37,6 +39,7 @@
   aria-labelledby={titleId}
   tabindex="-1"
   style:width="min({width}px, calc(100vw - 32px))"
+  style:top
   {onkeydown}
   out:fadeMove|global={side === 'right' ? { x: 24 } : { y: -4 }}
 >

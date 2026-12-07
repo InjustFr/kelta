@@ -377,7 +377,7 @@ impl Core {
             .with("base", repo.as_ref().map(|r| r.base.clone()).unwrap_or_else(|| "main".into()))
             .with("repo", repo_id.clone())
             .with("repo.id", repo_id)
-            .with("task", ""); // plain sessions have no task: `{task}` renders empty
+            .with("task", ctx.extra.get("task").cloned().unwrap_or_default()); // quick capture passes the task (#578); plain sessions render `{task}` empty
         for (k, v) in &ctx.extra {
             if ["key", "title", "url"].contains(&k.as_str()) {
                 vars.set(k, v.clone());

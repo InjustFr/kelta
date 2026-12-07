@@ -497,7 +497,7 @@ pub enum PaneContent {                       // serde tag = "kind"
   Reviews{ scope: Scope, tab: Option<ReviewKind>, density: Option<RowDensity> /*Comfortable|Compact; None = Comfortable*/ }, ReviewDetail{ review: ReviewRef }, Inbox{ density: Option<RowDensity> }, WorkItem{ id: WorkItemId },
   Settings{ section: Option<String> }, Diagnostics, Welcome, Empty }
 pub struct OpenPaneRequest { content: PaneContent, placement: Placement, focus: bool, tab_title: Option<String>, work_item_id: Option<WorkItemId> }
-pub enum Placement { NewTab, SplitRight, SplitDown, ReplaceFocused, Focused /*focus existing pane with same content if any*/ }
+pub enum Placement { NewTab, SplitRight, SplitDown, ReplaceFocused, Focused /*focus existing pane with same content if any*/, Background /*new tab, no focus*/ }
 ```
 
 - Window = ProjectRail (Inbox, open projects, Home, "+") + active project workspace (LayoutNode tree) + StatusBar, under the ContextBar.

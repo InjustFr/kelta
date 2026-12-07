@@ -198,6 +198,22 @@ async fn template_spawns_a_tab_with_claude_hooks() {
     );
 }
 
+#[tokio::test]
+async fn capture_task_is_the_prompt_in_a_background_tab() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let shop = ProjectId::new("shop");
+    h.core.session_spawn_template(&shop, "shell", TemplateCtx::default(), Placement::NewTab).await.unwrap();
+    let before = h.core.layout_get(&shop).unwrap().active_tab;
+    let ctx = TemplateCtx { extra: map(&[("task", "Fix the login flake")]), ..TemplateCtx::default() };
+    let spawned = h.core.session_spawn_template(&shop, "claude", ctx, Placement::Background).await.unwrap();
+    let args = h.term.with_session(&spawned[0].id, |s| s.spec.args.clone()).unwrap();
+    assert_eq!(args[args.len() - 2..], ["--".to_owned(), "Fix the login flake".to_owned()]);
+    let layout = h.core.layout_get(&shop).unwrap();
+    assert_eq!(layout.tabs.len(), 2);
+    assert_eq!(layout.active_tab, before);
+}
+
 /// #496: a `⌘T` Claude has its own `mcp.json` (its MCP calls reach `/mcp/<sid>`); off with `claude.mcp`.
 #[tokio::test]
 async fn a_plain_claude_tab_gets_its_own_mcp_json() {

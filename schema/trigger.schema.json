@@ -179,7 +179,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -252,7 +253,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -297,7 +299,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -875,7 +878,8 @@
                           "new_tab",
                           "split_right",
                           "split_down",
-                          "replace_focused"
+                          "replace_focused",
+                          "background"
                         ],
                         "type": "string"
                       },
@@ -948,7 +952,8 @@
                           "new_tab",
                           "split_right",
                           "split_down",
-                          "replace_focused"
+                          "replace_focused",
+                          "background"
                         ],
                         "type": "string"
                       },
@@ -993,7 +998,8 @@
                           "new_tab",
                           "split_right",
                           "split_down",
-                          "replace_focused"
+                          "replace_focused",
+                          "background"
                         ],
                         "type": "string"
                       },
