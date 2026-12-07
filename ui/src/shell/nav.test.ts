@@ -101,6 +101,41 @@ describe('projects', () => {
     }
   });
 
+  it('cycleTab follows sidebarRows across projects, wraps at both ends and skips a folded project', async () => {
+    await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
+    const at = () => [projects.activeId, currentTab()!.id];
+    const ids = () => sidebarRows().map((r) => [r.project, r.tab.id]);
+    const walk = (delta: 1 | -1) => {
+      const seen = [at()];
+      for (let i = 1; i < sidebarRows().length; i++) {
+        cycleTab(delta);
+        seen.push(at());
+      }
+      return seen;
+    };
+    const first = sidebarRows()[0]!;
+    const last = sidebarRows().at(-1)!;
+    selectRow(first.project, first.tab.id);
+    expect(walk(1)).toEqual(ids());
+    cycleTab(1); // wraps to the first
+    expect(at()).toEqual([first.project, first.tab.id]);
+    cycleTab(-1); // wraps to the last
+    expect(at()).toEqual([last.project, last.tab.id]);
+    expect(walk(-1)).toEqual(ids().reverse());
+
+    sidebar.folded.billing = true;
+    try {
+      const rows = ids();
+      expect(rows.some(([p]) => p === 'billing')).toBe(false);
+      selectRow('shop', 'shop-t3');
+      cycleTab(1);
+      expect(at()).toEqual(rows[rows.findIndex((r) => r[1] === 'shop-t3') + 1]);
+      expect(at()[0]).toBe('kelta-tools');
+    } finally {
+      sidebar.folded.billing = false;
+    }
+  });
+
   it('records the project switch measure', async () => {
     await activateProject('billing');
     await Promise.resolve();
