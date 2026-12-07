@@ -41,7 +41,7 @@ Types: `str`, `bool`, `int`, `float`, `enum(a|b)`, `list<T>`, `map<K,V>`, `Secre
 | `light_theme` | str | `bezel-light` | scope global; same for light mode, fallback `bezel-light` |
 | `updates` | bool | `true` | scope global; check for updates after start and on focus (at most every 6 h); `false` stops automatic checks, Settings → General "Check now" still works |
 | `animations` | enum(auto\|on\|reduced\|off) | `auto` | scope global; motion that explains (DESIGN §8, #398): `auto` = `on`, `reduced` in safe graphics mode; `reduced` keeps fades and loaders, nothing moves or pulses; `off` ends every animation. The OS "reduce motion" preference always means `off`. Applies at once |
-| `tracker_views` | bool | `false` | scope global; Settings → General → Workspace "Tickets and pull requests". `true` shows Queue, Tickets and Pull requests in the sidebar with their keys and palette commands; the work tab's stage track and step action; the Story panel's Ticket, Changes and Pull request sections; the Sources, Reviews and Tags settings sections; the PR feedback, red CI and review request stops of `attention.next`; and PR, CI and review notifications. `false` hides them, deletes nothing, and leaves MCP tools, background runs and work items as they are. Applies at once (DIRECTION §3, #572) |
+| `tracker_views` | bool | `false` | scope global; Settings → General → Workspace "Tickets and pull requests". `true` shows Queue, Tickets and Pull requests in the sidebar with their keys and palette commands; the work tab's stage track and step action; the Info drawer's Ticket, Changes and Pull request sections; the Sources, Reviews and Tags settings sections; the PR feedback, red CI and review request stops of `attention.next`; and PR, CI and review notifications. `false` hides them, deletes nothing, and leaves MCP tools, background runs and work items as they are. Applies at once (DIRECTION §3, #572) |
 
 ### [window]  (scope global)
 | Key | Type | Default | Notes |
@@ -221,7 +221,7 @@ Multi-line inline tables are TOML 1.1 (parsed by `toml` 1.1.8 / `toml_edit` 0.25
 | `pr.merge_method` | `"squash"` \| `"merge"` \| `"rebase"` | `"squash"` | default of the Merge when ready picker (`M`); GitLab takes squash or merge |
 | `pr.body_template` | Template | `"{ticket.url}\n\n{closes}"` | `{closes}` = `Closes #n` for GitHub issues |
 | `pr.draft` | bool | `false` | default of the Ship dialog's Draft switch (and of MCP `create_pr` without `draft`) |
-| `return_brief_after_mins` | int | `20` | refocusing a work item after this long away shows the return brief in the Story panel (`next:` note, Claude's last message, `+N/−M since you reviewed`); never while Claude is working; `0` = off |
+| `return_brief_after_mins` | int | `20` | no effect since #582: the Story panel and its return brief are gone (it was: refocusing a work item after this long away showed the brief); `0` = off |
 
 ### [tickets]
 | Key | Type | Default | Notes |
@@ -248,7 +248,7 @@ Multi-line inline tables are TOML 1.1 (parsed by `toml` 1.1.8 / `toml_edit` 0.25
 ### [performance]
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `hud` | bool | `false` | StatusBar memory |
+| `hud` | bool | `false` | the performance HUD (memory), Settings › Advanced › Performance |
 
 ### [env]  (scope global+project+repo; x-kelta-exec; category Projects)
 | Key | Type | Default | Notes |
@@ -275,14 +275,14 @@ Multi-line inline tables are TOML 1.1 (parsed by `toml` 1.1.8 / `toml_edit` 0.25
 | `client_ids` | map<str,str> | `{}` | web host (`github.com`, `gitlab.com`, `gitlab.acme.example`) → OAuth App client id / GitLab application id. Public values. A host without one offers no "Sign in with GitHub / GitLab" (docs/user/oauth.md). |
 
 ### [themes.<id>]  (map; scope global only; category Terminal)
-A theme is a named, **partial** set of colour overrides on top of a Bezel base: unset tokens keep the Bezel value. The UI sets the overrides as inline custom properties on `<html>` (`ui/src/lib/theme`), tokens.css stays the base. Built-ins: `bezel-dark`, `bezel-light`; a user theme with a built-in id wins. Every colour is `#rrggbb` (schema `pattern`; a bad value rejects the whole file like any schema error, and the UI also ignores a non-hex value per token and lowercases the rest).
+A theme is a named, **partial** set of colour overrides on top of a Bezel base: unset tokens keep the Bezel value. Since #586 a theme recolours the terminal only: the `ui.*` keys no longer paint the chrome. `ui.well` and `ui.fg` are terminal fallbacks and the rest feed the contrast notes on the theme card (`ui/src/lib/theme`); tokens.css is the whole UI. Built-ins: `bezel-dark`, `bezel-light`; a user theme with a built-in id wins. Every colour is `#rrggbb` (schema `pattern`; a bad value rejects the whole file like any schema error, and the UI also ignores a non-hex value per token and lowercases the rest).
 
 | Key | Type | Notes |
 |---|---|---|
 | `name` | str | required, display name |
 | `base` | enum(dark\|light) | required; the slot of the other mode ignores the theme |
-| `ui.<token>` | `#rrggbb` | `bezel`, `bezel_raised`, `well`, `bg_float`, `fg`, `fg_muted`, `fg_subtle`, `fg_chrome`, `border`, `border_strong`, `danger`, `warn`, `ok`, `info` → `--k-<token>` (`_` → `-`). Not themable: lamps, hover/active/overlay/shadow, `*_fg` |
-| `ui.accent` | `#rrggbb` | never writes `--k-accent`: the `--k-project` hue when the active project has no colour (red and grey are still dropped, DESIGN §9) |
+| `ui.<token>` | `#rrggbb` | `bezel`, `bezel_raised`, `well`, `bg_float`, `fg`, `fg_muted`, `fg_subtle`, `fg_chrome`, `border`, `border_strong`, `danger`, `warn`, `ok`, `info` |
+| `ui.accent` | `#rrggbb` | read but unused since #586 |
 | `terminal.background` / `terminal.foreground` | `#rrggbb` | fallback `ui.well` / `ui.fg`, then the Bezel palette; also sets `--k-term-bg` / `--k-term-fg` |
 | `terminal.cursor` / `terminal.selection` | `#rrggbb` | fallback the Bezel palette; also sets `--k-term-cursor` / `--k-term-selection` |
 | `terminal.ansi` | list<`#rrggbb`> | exactly 16 (black..white, then the brights) or omitted |

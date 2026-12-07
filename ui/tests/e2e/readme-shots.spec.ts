@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, SESSIONS, withTracker } from './shell/helpers';
-
-test.beforeEach(({ page }) => withTracker(page));
+import { boot, callsOf, SESSIONS } from './shell/helpers';
 
 test.skip(!process.env.README_SHOTS, 'set README_SHOTS=1 to recapture the README screenshots');
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+// The mock sessions start at 2026-10-09T08:00Z: pin "now" 20 minutes later so every elapsed reads in minutes.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-10-09T08:20:00Z')));
 
 const ESC = '\x1b[';
 const [dim, bold, orange, green, blue, reset] = ['90m', '1m', '38;5;209m', '32m', '34m', '0m'].map(
@@ -126,24 +126,68 @@ test('work-item: SHOP-142 with Claude and nvim side by side, under the desk head
   await shoot(page, 'work-item');
 });
 
-test('tickets: the Tickets view grouped by flow, with the ticket detail', async ({ page }) => {
+/** A believable output tail for the Billing Claude (the mock's default reads "claude line 1..5"). */
+async function tailBilling(page: Page): Promise<void> {
+  await page.evaluate((id) => {
+    window.__keltaMock!.state.tails[id] = [
+      '● Read(src/invoice/rounding.rs)',
+      '  ⎿  Read 112 lines',
+      '● Update(src/invoice/rounding.rs)',
+      '  ⎿  Updated with 6 additions and 2 removals',
+      '✻ Waiting for your answer on the ledger…',
+    ].join('\n');
+  }, SESSIONS.billingClaude);
+}
+
+/** Gives the Billing Claude an MCP question and a task list, so it lands under Needs you (as overview.spec.ts). */
+async function ask(page: Page): Promise<void> {
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    s.status = 'working';
+    s.claude!.question = {
+      question: 'Which ledger is the source of truth?',
+      options: ['Billing DB', 'Stripe', 'Both, reconciled nightly'],
+      body_html: null,
+    };
+    s.claude!.tasks = [
+      { id: '1', title: 'Read the rounding code', state: 'completed' },
+      { id: '2', title: 'Fix invoice rounding', state: 'in_progress' },
+      { id: '3', title: 'Add a regression test', state: 'pending' },
+    ];
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.billingClaude);
+}
+
+test('overview: sessions and runs by state, the detail of one that needs you', async ({ page }) => {
   await boot(page, 'macos');
-  await page.getByTestId('sidebar-tickets').click();
-  const host = page.getByTestId('global-host');
-  await host.locator('[data-key="redmine-corp:4567"] .k-row-key').click();
-  await expect(host.getByTestId('ticket-detail')).toBeVisible();
-  await shoot(page, 'tickets');
+  await tailBilling(page);
+  await ask(page);
+  await page.getByTestId('sidebar-overview').click();
+  await page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.billingClaude}"]`).click();
+  await expect(page.getByTestId('overview-detail')).toBeVisible();
+  await shoot(page, 'overview');
 });
 
-test('reviews: the Pull requests view with a pull request detail', async ({ page }) => {
+test('workflows: the ticket-pass board at rest', async ({ page }) => {
   await boot(page, 'macos');
-  await page.getByTestId('sidebar-reviews').click();
+  await page.getByTestId('sidebar-workflows').click();
   const host = page.getByTestId('global-host');
-  await host.locator('.row .ttl', { hasText: 'SHOP-150: cache product images' }).click();
-  await expect(
-    host
-      .getByTestId('review-brief')
-      .getByRole('heading', { level: 3, name: 'SHOP-150: cache product images' }),
-  ).toBeVisible();
-  await shoot(page, 'reviews');
+  await expect(host).toHaveAttribute('data-view', 'workflows');
+  await expect(host.locator('[data-column="Spec"] [data-run]')).toHaveCount(1);
+  await shoot(page, 'workflows');
+});
+
+test('capture: New over the Overview, one task started, the next typed', async ({ page }) => {
+  await boot(page, 'macos');
+  await tailBilling(page);
+  await page.getByTestId('sidebar-overview').click();
+  await expect(page.getByTestId('overview-pane')).toBeFocused();
+  await page.keyboard.press('Meta+N');
+  await expect(page.locator('#capture-text')).toBeFocused();
+  await page.keyboard.type('Add a Retry-After header to the 429 response');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+  await page.keyboard.type('Bump vite to 8');
+  await shoot(page, 'capture');
 });

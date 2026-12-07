@@ -1,24 +1,24 @@
 # Kelta
 
-Pick a ticket, get Claude Code and nvim side by side in its own worktree, review the pull requests waiting on
-you, all in one light desktop window.
+Start Claude Code sessions and workflow runs in any of your projects, then watch them in one list until each one
+needs you or is done. nvim and a shell sit beside Claude, in one light desktop window.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/InjustFr/kelta)](https://github.com/InjustFr/kelta/releases)
 ![Platforms: macOS 13+, Linux](https://img.shields.io/badge/platforms-macOS%2013%2B%20%7C%20Linux-lightgrey.svg)
 
-![A work item: Claude Code and nvim side by side in the SHOP-142 worktree](docs/images/readme/work-item.webp)
+![Overview: every Claude session and workflow run across projects, grouped by state, with the detail of one that needs you](docs/images/readme/overview.webp)
 
-| Tickets, from every project | Pull requests, list and detail |
-|---|---|
-| ![The Tickets view grouped by flow, with the ticket detail on the right](docs/images/readme/tickets.webp) | ![The Pull requests view with a pull request's detail on the right](docs/images/readme/reviews.webp) |
+| A Claude session with nvim | Workflows, a card per run | New: start Claude in any project |
+|---|---|---|
+| ![Claude Code and nvim side by side in the SHOP-142 worktree](docs/images/readme/work-item.webp) | ![The Workflows board: a column per phase, a card per run](docs/images/readme/workflows.webp) | ![New over the Overview: one task started, the next typed](docs/images/readme/capture.webp) |
 
 ## Why Kelta
 
-- **One key from ticket to code.** Select a ticket, press `s`: Kelta creates the worktree and branch, moves the
-  ticket to In progress, and opens Claude (already briefed on the ticket) next to nvim.
-- **Review without leaving the app.** The pull requests you are asked to review sit next to your tickets: read,
-  approve, request changes, or check one out in a worktree with Claude and a diff in nvim.
+- **One list for every Claude.** Overview groups every session and workflow run across your projects as Needs you,
+  Failed, Done, Working and Idle. Answer Claude's question from the list, without opening its terminal.
+- **Start many things fast.** `Cmd+N` opens quick capture over whatever you are doing: pick a project, start Claude
+  in its folder or in a new worktree, or file a ticket and hand it to a workflow. It stays open for the next one.
 - **Many projects, one light window.** Every project and session stays live when you switch. Memory budget: under
   220 MB on macOS (250 MB on Linux) for 3 projects and 10 live sessions, 60 MB with the window closed.
 
@@ -27,58 +27,52 @@ you, all in one light desktop window.
 Kelta 1.0 runs on macOS 13+ and on Ubuntu 24.04+ (Hyprland, Sway, GNOME). Desktop app built with Tauri v2,
 Svelte 5 and Rust. The [user guide](docs/user/README.md) covers everything below.
 
-**Tickets & work items**
+**Claude sessions**
 
-- Jira, Redmine, GitHub Issues and Projects v2, GitLab, Gitea/Forgejo and Linear, several sources per project:
-  [working with tickets](docs/user/tickets.md#sources).
-- The **Queue** shows where all your work waits, across projects, by whose move it is; **Tickets** and **Pull
-  requests** list what to pick from; each work item gets its own tab with Claude, nvim and its story:
-  [the loop](docs/user/getting-started.md#the-loop).
-- A keyboard-first list grouped by flow (Doing, Waiting, Ready), with a detail column, status moves and bulk
-  moves, or a board: [keys](docs/user/tickets.md#keys).
-- Start work in the right project: Kelta proposes the ticket's project and remembers your pick; per-ticket options
-  in the plan sheet; a list of unfinished work before you start another ticket:
-  [starting a session](docs/user/tickets.md#starting-a-session).
-- Per source: a Jira board and status filters, status colours, tracker fields as chips on the rows, a blocked
-  marker, grouping by parent: [per-source settings](docs/user/tickets.md#per-source-settings),
-  [blocked tickets](docs/user/tickets.md#blocked-tickets).
-- Local tags, kept in Kelta, on tickets and pull requests, with a filter in the toolbar:
-  [local tags](docs/user/tickets.md#local-tags).
-
-**Pull requests**
-
-- Review requests and your own PRs (GitHub, GitLab, Bitbucket Cloud, Gitea/Forgejo) with CI, review state and
-  linked tickets: [pull requests](docs/user/tickets.md#pull-requests),
-  [Bitbucket](docs/user/bitbucket.md), [Gitea](docs/user/gitea.md).
-- Approve, comment, request changes, or review locally in a worktree; mark your own draft ready, or convert it
-  back; nudge slow reviewers: [reviews](docs/user/reviews.md).
-
-**Claude integration**
-
-- Claude's state (working, needs you, done) on every pane, tab and project, from Claude Code hooks:
+- **Overview** lists every Claude session in every project, started in Kelta or outside it, by state. Five states
+  (working, needs you, done, failed, idle) come from Claude Code hooks:
   [status on every pane](docs/user/claude-code.md#status-on-every-pane).
-- Kelta's MCP ticket tools in any Claude session, not only the ones Kelta starts:
-  [tickets from any Claude session](docs/user/tickets.md#tickets-from-any-claude-session).
-- Refine a ticket with Claude (`r`): acceptance criteria, open questions and sub-tasks to post or keep:
-  [keys](docs/user/tickets.md#keys).
-- Set Kelta up by asking Claude (**Set up with Claude**), answer a workflow's questions with buttons, and run
-  prompt or slash-command workflows on a ticket, a pull request or on their own:
-  [Claude](docs/user/claude-code.md).
-- Claude sessions you start in another terminal show in the Queue, and Kelta jumps to their tmux pane or window; a
-  session template can run Claude in your own terminal or in tmux: [Claude](docs/user/claude-code.md).
+- Answer a question or a permission prompt from Overview or from the strip above the pane, with number keys:
+  [questions from Claude](docs/user/claude-code.md#questions-from-claude).
+- The Info drawer (`Cmd+I`) shows the task list, files touched, workflow runs, worktree, model and spend.
+- Sessions you start in another terminal show on Overview, and Kelta can run Claude in your own terminal or tmux:
+  [sessions started outside Kelta](docs/user/claude-code.md#sessions-started-outside-kelta),
+  [Claude in your own terminal](docs/user/claude-code.md#claude-in-your-own-terminal).
+- Kelta's MCP tools work in any Claude session. Set Kelta up by asking Claude (**Set up with Claude**):
+  [set up with Claude](docs/user/claude-code.md#set-up-with-claude).
 
-**Tools**
+**Workflows**
 
+- A board of workflow runs: a column per phase, a card per run, stalled and failed runs on top, and a run detail
+  with its phases, log and links: [workflow board](docs/user/claude-code.md#workflow-board).
+- Hand a ticket to a workflow from quick capture; write your own orchestrator: [orchestrators](docs/user/orchestrators.md).
+
+**Panes and tools**
+
+- Split panes, open nvim or a shell beside Claude, drag a pane out into its own window.
 - lazygit, lazydocker, k9s, `sl web` or an app like Fork, defined once in Global settings and opened in the tab
   you are on, from their key or the palette: [tools](docs/user/tools.md).
 
+**Tickets and pull requests (optional)**
+
+Behind Settings › General › Workspace › **Tickets and pull requests** (`app.tracker_views`), off by default.
+
+- Jira, Redmine, GitHub Issues and Projects v2, GitLab, Gitea/Forgejo and Linear, several sources per project:
+  [working with tickets](docs/user/tickets.md#sources).
+- The **Queue** shows where your work waits, **Tickets** and **Pull requests** list what to pick from, and each
+  work item gets its own tab: [the loop](docs/user/getting-started.md#the-loop).
+- Start work from a ticket in the right project, with tags, grouping and bulk moves:
+  [starting a session](docs/user/tickets.md#starting-a-session), [keys](docs/user/tickets.md#keys).
+- Review requests and your own PRs (GitHub, GitLab, Bitbucket Cloud, Gitea/Forgejo) with CI and review state;
+  approve, comment, request changes, or review locally in a worktree: [reviews](docs/user/reviews.md),
+  [Bitbucket](docs/user/bitbucket.md), [Gitea](docs/user/gitea.md).
+
 **Interface**
 
-- English, French and German (`app.language`); a sidebar you can resize and collapse (`Cmd+B`, `Ctrl+Shift+B`);
-  panes you drag to rearrange, or out of the window to open them in their own window; closed projects you can
-  reopen: [getting started](docs/user/getting-started.md#the-sidebar).
-- Dark and light theme slots, and import from VS Code, iTerm2, Ghostty, Kitty, Alacritty or base16:
-  [themes](docs/user/themes.md).
+- English, French and German (`app.language`); a sidebar you can resize and hide (`Cmd+B`, `Ctrl+Shift+B`);
+  panes you drag to rearrange: [getting started](docs/user/getting-started.md#the-sidebar).
+- Light and dark. Themes recolour the terminal, with import from VS Code, iTerm2, Ghostty, Kitty, Alacritty or
+  base16: [themes](docs/user/themes.md).
 
 **Plugins**
 
