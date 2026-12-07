@@ -7,6 +7,7 @@
 # QA_KEEP_GOING=1 (set by ci-local.sh --keep-going): a failing step does not stop the run; every step runs and
 # the run fails at the end, so one run lists every failure.
 # QA_CLIPPY=0: no clippy (CI runs it in its own job); QA_CLIPPY=only: the rust part runs clippy alone, in the foreground.
+# QA_UI_BUILD=0: the rust part writes a placeholder ui/dist instead of building the UI (CI's Rust jobs).
 # With `all`, the UI checks run in the background during the Rust steps; their log prints when they end.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -28,12 +29,17 @@ fail() { # fail <exit code> <command>
   qa_failed=1
 }
 
-# The UI build runs for every part: tauri::generate_context! needs ui/dist.
-section "pnpm install --frozen-lockfile"
-step pnpm install --frozen-lockfile
+# tauri::generate_context! needs ui/dist. QA_UI_BUILD=0 (CI's Rust jobs; the `ui` job builds and checks the UI): with
+# the rust part, a placeholder page instead of pnpm install + the UI build (#596).
+if [[ "$part" == rust && "${QA_UI_BUILD:-1}" == 0 ]]; then
+  [ -e ui/dist/index.html ] || { mkdir -p ui/dist && echo '<!doctype html><title>Kelta</title>' >ui/dist/index.html; }
+else
+  section "pnpm install --frozen-lockfile"
+  step pnpm install --frozen-lockfile
 
-section "pnpm --filter @kelta/ui run build"
-step pnpm --filter @kelta/ui run build
+  section "pnpm --filter @kelta/ui run build"
+  step pnpm --filter @kelta/ui run build
+fi
 
 # check, lint and test are independent: run them at once, wait for all three, then print each log in order.
 ui_checks() {

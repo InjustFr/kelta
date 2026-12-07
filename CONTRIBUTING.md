@@ -70,7 +70,8 @@ bash scripts/ci-local.sh          # what the diff against origin/main affects; -
 bash scripts/qa.sh [all|ui|rust] [package...]   # the QA steps alone (default: everything)
 ```
 
-`QA_CLIPPY=0` skips clippy and `QA_CLIPPY=only` runs it alone (CI runs it in its own job). `qa.sh` runs the UI build, `svelte-check`, ESLint, vitest, the timer check, the gate self-test
+`QA_CLIPPY=0` skips clippy and `QA_CLIPPY=only` runs it alone (CI runs it in its own job). `QA_UI_BUILD=0` (CI's Rust jobs) writes a placeholder
+`ui/dist` instead of running `pnpm install` and the UI build with the `rust` part; the `ui` job builds and checks the UI. `qa.sh` runs the UI build, `svelte-check`, ESLint, vitest, the timer check, the gate self-test
 (`scripts/affected_test.py`), `cargo fmt --check`, clippy with `-D warnings` (in the background alongside the test build, in its own target dir `target/clippy`; its log prints after the tests), the Rust tests (the codegen
 drift check is the xtask test `generated_files_are_up_to_date`). With `all` the UI checks run in the background during the Rust steps and their log prints when
 they end. Packages limit the Rust steps to those workspace packages. Rust tests run with
@@ -127,7 +128,11 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
    - `rust (<os>, tests)` and `rust (<os>, clippy)` run on the affected packages only, on Linux and macOS, so `gate`
      catches a macOS-only break before the merge. Clippy has its own job because it competes with the test build for
      the 3 vCPUs of a macOS runner.
-   - `ui` runs svelte-check, ESLint and vitest; `e2e (n/2)` is Playwright in two shards, run when the UI,
+     The Rust jobs set up no Node (the runner or CI image `node` serves the KPP tests; the job prints its version) and
+     build no UI (`QA_UI_BUILD=0`). The tests part compiles through [sccache](https://github.com/mozilla/sccache) on the
+     GitHub Actions cache (`scripts/sccache-rustc.sh` is its `RUSTC_WRAPPER`), so the workspace crates a PR did not
+     change come from `main`.
+   - `ui` runs svelte-check, ESLint and vitest; `e2e (n/3)` is Playwright in three shards, run when the UI,
      `apps/desktop` or `kelta-proto` changed.
    - `cargo-deny` runs on every PR that runs Rust (a new advisory can hit a lock that did not change; no other workflow runs it), `packaging-meta` when `packaging/` changed.
    - `gate` needs every job: a skipped one passes. Docs-only PRs and release PRs (`release/v*`, opened by
@@ -139,8 +144,9 @@ GitHub Actions is the confirmation, not the test bench. Do not push to see wheth
    (`strict_required_status_checks_policy` is false), so `gate` tests the PR tree, not the merged tree, and `main`
    is not tested again: two PRs that are green alone but conflict semantically can break `main`, and only the
    `gate` of the next PR (or a manual `ci` run) shows it. On each push
-   to `main`, `.github/workflows/cache.yml` builds the Rust jobs' dependencies on both OSes without running tests
-   (only when the cache key changed), so PRs restore a warm cache (rust-cache saves only from `main`). There is no CI on pushes to other branches. The
+   to `main`, `.github/workflows/cache.yml` builds on both OSes without running tests: clippy and the dependencies only
+   when the rust-cache key changed (PRs restore a warm cache; rust-cache saves only from `main`), the test binaries
+   through sccache every time (PRs reuse the workspace crates they did not change). There is no CI on pushes to other branches. The
    Linux jobs (ci, cache, nightly, release) and `scripts/linux-check.sh` run in the same image,
    `ghcr.io/injustfr/kelta-ci` (`docker/ubuntu-build.Dockerfile`: system packages, pinned Neovim, Rust, nextest),
    which `.github/workflows/ci-image.yml` publishes when the
