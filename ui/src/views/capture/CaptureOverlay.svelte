@@ -255,6 +255,7 @@
     const digit = /^(?:Digit|Numpad)([12])$/.exec(e.code)?.[1];
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && digit) {
       e.preventDefault();
+      if (digit === '2' && noTracker) return;
       setMode(digit === '1' ? 'claude' : 'ticket');
     }
   }

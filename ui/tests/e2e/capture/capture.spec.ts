@@ -252,7 +252,13 @@ test.describe('quick capture', () => {
     const tab = page.getByRole('tab', { name: 'Ticket' });
     await expect(tab).toBeDisabled();
     await expect(tab).toHaveAttribute('title', reason);
+    // ⌘2 does not select the disabled mode.
     await page.keyboard.press('Meta+2');
+    await expect(page.getByRole('tab', { name: 'Claude session' })).toHaveAttribute('aria-selected', 'true');
+    // A remembered Ticket mode on a project that lost its tracker shows the reason and files nothing.
+    await page.locator('#capture-project').selectOption({ index: 0 });
+    await page.keyboard.press('Meta+2');
+    await page.locator('#capture-project').selectOption('home');
     await expect(page.getByTestId('capture-no-tracker')).toHaveText(reason);
     await text(page).focus();
     await page.keyboard.type('x');
