@@ -51,6 +51,8 @@ test('a question shows a strip above the terminal, which loses rows; an option a
   await expect(strip(page).getByTestId('claude-answer')).toBeVisible();
   await expect(strip(page).locator('use[href="#i-message-circle-question-mark"]')).toHaveCount(1);
   await expect(strip(page).getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  // The xterm owns the digits: the options advertise none.
+  await expect(strip(page).getByRole('button', { name: 'Beta' })).not.toContainText('2');
 
   await expect.poll(() => rows(page)).toBeLessThan(before);
   const box = (await strip(page).boundingBox())!;

@@ -233,102 +233,106 @@
 >
   {#if session && needs}
     <section class="needs" data-testid="needs-strip" aria-label={t('Needs you')}>
-      <ClaudeAnswer {session} {tail} onleave={() => view?.focus()} />
+      <ClaudeAnswer {session} {tail} numbered={false} onleave={() => view?.focus()} />
     </section>
   {/if}
-  <div class="host" bind:this={container}></div>
+  <!-- The overlays anchor here, below the strip, so none of them covers it. -->
+  <div class="body">
+    <div class="host" bind:this={container}></div>
 
-  {#if searching && view}
-    <SearchBar {view} onclose={closeSearch} />
-  {/if}
+    {#if searching && view}
+      <SearchBar {view} onclose={closeSearch} />
+    {/if}
 
-  {#if claims.length > 0}
-    <ul class="claims" data-testid="run-claims" aria-label={t("Tickets held by this session's runs")}>
-      {#each claims as w (w.id)}
-        <li title={w.run?.note ?? undefined}>
-          <Lamp level={phaseNow(w).lamp} />{workKey(w)} · {w.run?.phase ?? t('claimed')} · {runStatusLabel(
-            w.run?.state ?? '',
-          )}
-        </li>
-      {/each}
-    </ul>
-  {/if}
+    {#if claims.length > 0}
+      <ul class="claims" data-testid="run-claims" aria-label={t("Tickets held by this session's runs")}>
+        {#each claims as w (w.id)}
+          <li title={w.run?.note ?? undefined}>
+            <Lamp level={phaseNow(w).lamp} />{workKey(w)} · {w.run?.phase ?? t('claimed')} · {runStatusLabel(
+              w.run?.state ?? '',
+            )}
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
-  {#if missing}
-    <div class="overlay" data-testid="terminal-missing">
-      <EmptyState
-        icon="square-terminal"
-        title={t('This session is gone')}
-        body={t('Its process was stopped or removed.')}
-      >
-        {#snippet actions()}
-          <Button icon="x" onclick={close}>{t('Close pane')}</Button>
-        {/snippet}
-      </EmptyState>
-    </div>
-  {:else if viewState.error}
-    <div class="overlay" data-testid="terminal-error">
-      <ErrorState
-        error={viewState.error.message}
-        title={viewState.error.code === 'not_found'
-          ? t('Program not found')
-          : t('Could not start this session')}
-        onretry={retryAttach}
-      >
-        {#snippet actions()}
-          {#if viewState.error?.code === 'not_found'}
-            <Button icon="settings" onclick={() => void dispatch('settings.open', { section: 'editors' })}
-              >{t('Open editor settings')}</Button
+    {#if missing}
+      <div class="overlay" data-testid="terminal-missing">
+        <EmptyState
+          icon="square-terminal"
+          title={t('This session is gone')}
+          body={t('Its process was stopped or removed.')}
+        >
+          {#snippet actions()}
+            <Button icon="x" onclick={close}>{t('Close pane')}</Button>
+          {/snippet}
+        </EmptyState>
+      </div>
+    {:else if viewState.error}
+      <div class="overlay" data-testid="terminal-error">
+        <ErrorState
+          error={viewState.error.message}
+          title={viewState.error.code === 'not_found'
+            ? t('Program not found')
+            : t('Could not start this session')}
+          onretry={retryAttach}
+        >
+          {#snippet actions()}
+            {#if viewState.error?.code === 'not_found'}
+              <Button icon="settings" onclick={() => void dispatch('settings.open', { section: 'editors' })}
+                >{t('Open editor settings')}</Button
+              >
+            {/if}
+            <Button
+              icon="activity"
+              onclick={() =>
+                openContent(projectId, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
+              >{t('Open diagnostics')}</Button
             >
-          {/if}
-          <Button
-            icon="activity"
-            onclick={() => openContent(projectId, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
-            >{t('Open diagnostics')}</Button
-          >
-        {/snippet}
-      </ErrorState>
-    </div>
-  {:else if dormant}
-    <div class="banner" role="status" data-testid="parked-banner">
-      <span class="mark parked" aria-hidden="true"></span>
-      {#if viewState.attaching}
-        <span class="what">{t('Resuming…')}</span>
-      {:else}
-        <span class="what">{t('Parked.')}</span>
-        <Button size="sm" variant="primary" icon="play" onclick={retryAttach}>{t('Resume')}</Button>
-      {/if}
-    </div>
-  {:else if exited}
-    <div class="banner" role="status" data-testid="exit-banner">
-      <span class="mark" aria-hidden="true"></span>
-      <span class="what"
-        >{exitCode === null
-          ? t('Exited.')
-          : exitCode === -1
-            ? t('Exited on a signal.')
-            : t('Exited with code {code}.', { code: exitCode })}</span
-      >
-      <!-- The buttons carry the actions; the key hints drop out first when the pane is narrow. -->
-      <span class="keys" aria-hidden="true">
-        <span class="key"><Kbd chord="enter" /> {t('Restart')}</span>
-        <span class="key"><Kbd chord="x" /> {t('Close')}</span>
-      </span>
-      <Button size="sm" variant="primary" icon="refresh-cw" onclick={restart}>{t('Restart')}</Button>
-      <Button size="sm" icon="x" onclick={close}>{t('Close')}</Button>
-    </div>
-  {:else if host}
-    <div class="banner" role="status" data-testid="host-banner">
-      <span class="what"
-        >{host === 'multiplexer'
-          ? t('Claude runs in tmux.')
-          : t('Claude runs in an external terminal.')}</span
-      >
-      <Button size="sm" variant="primary" icon="external-link" onclick={() => void focusHost()}
-        >{t('Focus')}</Button
-      >
-    </div>
-  {/if}
+          {/snippet}
+        </ErrorState>
+      </div>
+    {:else if dormant}
+      <div class="banner" role="status" data-testid="parked-banner">
+        <span class="mark parked" aria-hidden="true"></span>
+        {#if viewState.attaching}
+          <span class="what">{t('Resuming…')}</span>
+        {:else}
+          <span class="what">{t('Parked.')}</span>
+          <Button size="sm" variant="primary" icon="play" onclick={retryAttach}>{t('Resume')}</Button>
+        {/if}
+      </div>
+    {:else if exited}
+      <div class="banner" role="status" data-testid="exit-banner">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="what"
+          >{exitCode === null
+            ? t('Exited.')
+            : exitCode === -1
+              ? t('Exited on a signal.')
+              : t('Exited with code {code}.', { code: exitCode })}</span
+        >
+        <!-- The buttons carry the actions; the key hints drop out first when the pane is narrow. -->
+        <span class="keys" aria-hidden="true">
+          <span class="key"><Kbd chord="enter" /> {t('Restart')}</span>
+          <span class="key"><Kbd chord="x" /> {t('Close')}</span>
+        </span>
+        <Button size="sm" variant="primary" icon="refresh-cw" onclick={restart}>{t('Restart')}</Button>
+        <Button size="sm" icon="x" onclick={close}>{t('Close')}</Button>
+      </div>
+    {:else if host}
+      <div class="banner" role="status" data-testid="host-banner">
+        <span class="what"
+          >{host === 'multiplexer'
+            ? t('Claude runs in tmux.')
+            : t('Claude runs in an external terminal.')}</span
+        >
+        <Button size="sm" variant="primary" icon="external-link" onclick={() => void focusHost()}
+          >{t('Focus')}</Button
+        >
+      </div>
+    {/if}
+  </div>
 </div>
 
 {#if menu}
@@ -353,10 +357,15 @@
     overflow: hidden;
   }
 
-  .host {
+  .body {
     position: relative;
     flex: 1;
     min-height: 0;
+  }
+
+  .host {
+    position: absolute;
+    inset: 0;
   }
 
   .needs {
