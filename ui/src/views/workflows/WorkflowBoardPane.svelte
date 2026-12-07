@@ -660,11 +660,10 @@
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
-  /* A long key (PLATFORM-12345) ellipsizes at half the line, full key in its title (#627 spec). */
+  /* A long key (PLATFORM-12345) ellipsizes in its track, full key in its title (#627 spec). */
   .key {
     grid-area: key;
     justify-self: start;
-    max-width: 50%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

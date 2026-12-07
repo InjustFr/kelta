@@ -205,6 +205,13 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
     runs[3]!.title = '🚀✨🔥'.repeat(30);
     runs[4]!.agent = 'a-very-long-agent-label-for-the-code-pass';
     runs[5]!.project = 'mossyleaf-studio-accounts-and-billing-service-v2';
+    // A Failed card shows a state word beside the icon (like Needs you): its key must still fit (#638).
+    Object.assign(runs[6]!, {
+      ticket_number: null,
+      ticket_key: 'KELTA-638',
+      status: 'failed',
+      ended_at_ms: Date.now() - 60_000,
+    });
     mock.state.workflowBoard.runs = runs;
     mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never });
   });
@@ -236,6 +243,10 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
     }));
     expect(fit).toEqual({ clipped: true, inside: true });
   }
+
+  const key = code.locator('[data-run="wf_6"][data-state="failed"] .key');
+  expect(await key.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await code.locator('.lane').boundingBox())!.width).toBeLessThan(250);
 
   const lane = code.locator('.lane');
   const head = code.locator('h3');
