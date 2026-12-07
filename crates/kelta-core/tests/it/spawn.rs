@@ -207,7 +207,16 @@ async fn capture_task_is_the_prompt_in_a_background_tab() {
     h.core.session_spawn_template(&shop, "shell", TemplateCtx::default(), Placement::NewTab).await.unwrap();
     let before = h.core.layout_get(&shop).unwrap().active_tab;
     let ctx = TemplateCtx { extra: map(&[("task", "Fix the login flake")]), ..TemplateCtx::default() };
+    let mut bus = h.core.subscribe();
     let spawned = h.core.session_spawn_template(&shop, "claude", ctx, Placement::Background).await.unwrap();
+    let mut seen = Vec::new();
+    while let Ok(e) = bus.try_recv() {
+        seen.push(e);
+    }
+    assert!(
+        seen.iter().any(|e| e.name == "session.status_changed" && e.payload["status"] == "working"),
+        "{seen:?}"
+    );
     let args = h.term.with_session(&spawned[0].id, |s| s.spec.args.clone()).unwrap();
     assert_eq!(args[args.len() - 2..], ["--".to_owned(), "Fix the login flake".to_owned()]);
     assert_eq!(spawned[0].name, "Fix the login flake");

@@ -55,6 +55,11 @@ impl Decision {
     }
 }
 
+/// A Claude spawned with a prompt works on it from the start (#653), not Idle until UserPromptSubmit.
+pub fn started_working(prev: &SessState) -> Decision {
+    Decision { status: SessionStatus::Working, ..Decision::keep(prev) }
+}
+
 /// Attention for a state the user may not have looked at: none while visible.
 fn unless_visible(prev: &SessState, a: Attention) -> (Attention, bool) {
     if prev.visible { (Attention::None, true) } else { (a, false) }

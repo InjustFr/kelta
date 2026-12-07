@@ -235,9 +235,7 @@ impl Core {
         }
         // A Claude given a prompt is working on it from the start (#653), not Idle until UserPromptSubmit.
         match info {
-            Ok(i) if prompt.is_some_and(|p| !p.trim().is_empty()) => {
-                self.update_info(&i.id, |e| e.info.status = SessionStatus::Working)
-            }
+            Ok(i) if prompt.is_some_and(|p| !p.trim().is_empty()) => self.start_working(&i.id),
             other => other,
         }
     }
