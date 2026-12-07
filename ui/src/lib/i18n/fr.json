@@ -3068,6 +3068,8 @@
   "No matching session": "Aucune session correspondante",
   "Marking the session seen failed": "Impossible de marquer la session comme vue",
   "Open session": "Ouvrir la session",
+  "Workflow run": "Exécution de workflow",
+  "Phase {n} of {total}, {phase}": "Phase {n} sur {total}, {phase}",
   "New (quick capture)": "Nouveau (capture rapide)",
   "Where": "Où",
   "New worktree": "Nouveau worktree",

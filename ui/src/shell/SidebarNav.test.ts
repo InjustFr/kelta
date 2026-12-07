@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, settings, ui, work } from '$lib/stores';
+import { layout, projects, sessions, settings, ui, work, workflowRuns } from '$lib/stores';
 
 import '../views/tools/actions';
 import './actions';
@@ -39,6 +39,7 @@ describe('Sidebar', () => {
   beforeEach(() => {
     projects.list = [];
     sessions.outside = {};
+    workflowRuns.list = [];
   });
 
   it('one group per open project, Home last, one row per tab in layout order', async () => {
@@ -87,23 +88,8 @@ describe('Sidebar', () => {
     sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'error' });
     await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed 1');
     expect(r.queryByTestId('workflows-running')).toBeNull();
-    sessions.runs = {
-      [SHOP_CLAUDE]: [
-        {
-          run_id: 'wf_1',
-          session_id: SHOP_CLAUDE,
-          name: 'pass',
-          status: 'running',
-          phases: [],
-          duration_ms: null,
-          total_tokens: null,
-          total_tool_calls: null,
-          result: null,
-          logs: [],
-        },
-      ],
-    };
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working 1');
+    await workflowRuns.load();
+    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working 2');
   });
 
   it('the Tracker group shows only with app.tracker_views', async () => {

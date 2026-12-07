@@ -1,12 +1,12 @@
 <script lang="ts">
-  // One Overview row (DIRECTION §5.1): state icon, title, project, Claude icon, elapsed; a second line by state.
+  // One Overview row (DIRECTION §5.1): state icon, title, project, Claude or workflow icon, elapsed; a second line by state.
   import { t } from '$lib/i18n/index.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { Icon, StateIcon } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { questionOf } from '../work/phase';
-  import type { OverviewRow } from './overview';
+  import { runTrack, type OverviewRow } from './overview';
 
   interface Props {
     row: OverviewRow;
@@ -22,6 +22,7 @@
   let { row, selected, tint, elapsed, onselect, onopen, ontinted }: Props = $props();
 
   const second = $derived.by(() => {
+    if (row.run) return [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
     const { session: s, outside: o } = row;
     if (o) return o.preview ?? '';
     if (!s) return '';
@@ -38,6 +39,7 @@
         return s.claude?.preview ?? '';
     }
   });
+  const track = $derived(row.run ? runTrack(row.run) : null);
 </script>
 
 <button
@@ -65,13 +67,27 @@
         style:--project-color={resolveProjectColor(row.project.color) ?? 'var(--k-line)'}
         title={row.project.name}>{row.project.name}</span
       >{/if}
-    <span class="obj"><Icon name={ICON_FOR.claude} size={14} label={t('Claude session')} /></span>
+    <span class="obj"
+      >{#if row.run}<Icon name={ICON_FOR.workflow} size={14} label={t('Workflow run')} />{:else}<Icon
+          name={ICON_FOR.claude}
+          size={14}
+          label={t('Claude session')}
+        />{/if}</span
+    >
     <span class="elapsed k-num">{elapsed}</span>
   </span>
   <span class="two" title={[second, row.outside && t('outside Kelta')].filter(Boolean).join(' · ')}>
-    <span class="preview">{second}</span>{#if row.outside}<span class="outside"
-        >{second ? '· ' : ''}{t('outside Kelta')}</span
-      >{/if}
+    <span class="preview">{second}</span>{#if row.run && track}<span
+        class="mini"
+        role="img"
+        aria-label={t('Phase {n} of {total}, {phase}', {
+          n: track.indexOf('current') + 1,
+          total: track.length,
+          phase: row.run.phase,
+        })}
+        style:--dot={`var(--k-state-${row.state})`}
+        >{#each track as s, i (i)}<i class={s}></i>{/each}</span
+      >{/if}{#if row.outside}<span class="outside">{second ? '· ' : ''}{t('outside Kelta')}</span>{/if}
   </span>
 </button>
 
@@ -151,6 +167,25 @@
   }
   .outside {
     flex: none;
+  }
+  .mini {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
+  }
+  .mini i {
+    width: var(--k-dot-mini);
+    height: var(--k-dot-mini);
+    border-radius: 50%;
+    background: var(--k-fg-muted);
+  }
+  .mini .current {
+    background: var(--dot);
+  }
+  .mini .ahead {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--k-line-strong);
   }
   .row.tint {
     animation: needs-tint var(--k-dur-tint) var(--k-ease) 1;
