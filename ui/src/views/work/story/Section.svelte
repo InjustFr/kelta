@@ -21,7 +21,9 @@
 <details class="section" class:bodyless={!children} {open} data-testid={testid}>
   <!-- A summary-only section has nothing to unfold. -->
   <summary onclick={(e) => !children && e.preventDefault()}>
-    <span class="title">{#if icon}<Icon name={icon} size={14} />{/if}{title}</span>
+    <span class="title"
+      >{#if icon}<Icon name={icon} size={14} />{/if}{title}</span
+    >
     <span class="sum">{summary}</span>
   </summary>
   {#if children}<div class="body">{@render children()}</div>{/if}

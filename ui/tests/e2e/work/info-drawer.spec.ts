@@ -79,7 +79,9 @@ test('tracker views on: the stage track and the Ticket section', async ({ page }
 
 // Screenshots for the PR: CHROME_SHOTS=1 pnpm exec playwright test info-drawer.spec.ts -g shots
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`shots: the drawer on a Claude tab with tasks and a workflow run, ${colorScheme}`, async ({ page }) => {
+  test(`shots: the drawer on a Claude tab with tasks and a workflow run, ${colorScheme}`, async ({
+    page,
+  }) => {
     test.skip(!process.env.CHROME_SHOTS, 'set CHROME_SHOTS=1 to capture the screenshots');
     await page.emulateMedia({ colorScheme });
     await boot(page, 'macos');

@@ -1,15 +1,7 @@
 // Split, resize, zoom and close on the mock layout (ARCH §5.1).
 import { expect, test, type Page } from '@playwright/test';
 
-import {
-  boot,
-  callLog,
-  callsOf,
-  cssColor,
-  dispatch,
-  waitForAttached,
-  withTracker,
-} from './helpers';
+import { boot, callLog, callsOf, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
