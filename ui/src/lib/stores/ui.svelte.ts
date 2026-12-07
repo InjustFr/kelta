@@ -1,6 +1,6 @@
 // Overlays and sheets (palette, switcher, sheet stack) and ctl.command routing.
 
-import type { CtlCommand, UiEvent } from '$lib/gen';
+import type { CtlCommand, ProjectId, UiEvent } from '$lib/gen';
 
 export type SheetKey =
   | 'start_work'
@@ -8,7 +8,6 @@ export type SheetKey =
   | 'make_work'
   | 'link_ticket'
   | 'create_ticket'
-  | 'onboarding'
   | 'project_new'
   | 'plugin_install'
   | 'tool_picker'
@@ -56,6 +55,8 @@ export class UiStore {
   settings = $state<{ section: string | null } | null>(null);
   /** A cross link's target in a global view (row key), read once by that view's pane on mount, then cleared. */
   select = $state<{ view: GlobalView; key: string } | null>(null);
+  /** Quick capture's project, read once when the overlay mounts (Overview's project rows, #587); null = the active project. */
+  captureProject = $state<ProjectId | null>(null);
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive listener list
   #ctlListeners = new Set<(cmd: CtlCommand) => void>();
@@ -74,6 +75,7 @@ export class UiStore {
     this.#settlePick(null);
     this.overlay = null;
     this.paletteQuery = '';
+    this.captureProject = null;
   }
 
   /** The switcher as a project picker (no Home): the picked project id, or null when closed. */

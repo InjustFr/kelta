@@ -76,9 +76,14 @@ describe('shell actions', () => {
     expect(ui.sheet?.key).toBe('session_new');
   });
 
-  it('capture.open opens quick capture', async () => {
+  it('capture.open opens quick capture, on a given project when passed one', async () => {
     await dispatch('capture.open');
     expect(ui.overlay).toBe('capture');
+    expect(ui.captureProject).toBeNull();
+    await dispatch('capture.open', { project: 'billing' });
+    expect(ui.captureProject).toBe('billing');
+    ui.closeOverlay();
+    expect(ui.captureProject).toBeNull();
   });
 
   it('project.goto.N (rail row N), project.next and inbox.open navigate', async () => {

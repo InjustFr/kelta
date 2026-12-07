@@ -133,7 +133,7 @@ registerAction('settings.restore', async (args) => {
     toasts.error(editor.errors[path] ?? '', t('Undo'));
 });
 
-// "Set up with Claude" (#343), from the onboarding and the palette: core installs Kelta's MCP when
+// "Set up with Claude" (#343), from Overview's first-run state and the palette: core installs Kelta's MCP when
 // needed and opens the setup session in Home.
 registerAction('claude.setup', async () => {
   try {

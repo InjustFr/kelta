@@ -1,25 +1,9 @@
-// First boot (#343): a fresh install opens the onboarding sheet, which offers "Set up with Claude"
-// next to the manual steps.
+// First run (#422): Your loop and its checks.
 
 import { msg } from '$lib/i18n/index.svelte';
 import type { ProjectInfo, WorkItem } from '$lib/gen';
-import { projects, ui } from '$lib/stores';
 
 import { CLAUDE, PR, TICKET } from '../work/stage';
-
-/** Set when the onboarding sheet is closed. */
-export const ONBOARDING_DONE = 'kelta.onboarding.done';
-
-/** Opens the onboarding on a fresh install: no project of its own and the sheet never closed. */
-export function offerOnboarding(): void {
-  let done = false;
-  try {
-    done = localStorage.getItem(ONBOARDING_DONE) === '1';
-  } catch {
-    // storage can be unavailable: offered again, as the sheet says
-  }
-  if (!done && projects.loaded && projects.list.every((p) => p.builtin)) ui.openSheet('onboarding');
-}
 
 /** Set once a first item has shipped (#422): Your loop never shows again. */
 export const LOOP_SHIPPED = 'kelta.loop.shipped';

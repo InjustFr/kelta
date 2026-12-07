@@ -235,11 +235,9 @@
   <ErrorState {error} title={t('Could not read the workflow runs')} onretry={() => (tick += 1)} />
 {:else if board && board.workflows.length === 0}
   <EmptyState
-    icon="kanban"
-    title={t('No workflows')}
-    body={t(
-      "Kelta reads Claude Code workflows from .claude/workflows/ in a project's repo and from ~/.claude/workflows/.",
-    )}
+    icon="workflow"
+    title={t('No workflows yet.')}
+    body={t("Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows.")}
   />
 {:else if board}
   {@const phases = board.phases}
@@ -285,11 +283,6 @@
           })}
         </p>
       {/if}
-      {#if board.runs.length === 0}
-        <p class="notice" data-testid="board-notice">
-          {t('No run of {name} in the last 24 hours.', { name })}
-        </p>
-      {/if}
       {#if stale}
         <p class="notice" data-testid="board-notice">
           {t('Could not refresh: {message}', { message: stale })}
@@ -309,6 +302,9 @@
             {/each}
             <span class="when"></span>
           </div>
+          {#if board.runs.length === 0}
+            <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
+          {/if}
           {#each [{ id: 'progress', label: t('In progress'), runs: g.progress, total: g.progress.length }, { id: 'finished', label: t('Finished'), runs: shownFinished, total: g.finished.length }] as grp (grp.id)}
             {#if grp.total}
               <section aria-label={grp.label} data-group={grp.id}>

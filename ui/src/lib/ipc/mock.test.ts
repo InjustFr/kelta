@@ -48,7 +48,7 @@ const PANE_KINDS = [
   'work_item',
   'settings',
   'diagnostics',
-  'welcome',
+  'overview',
   'empty',
 ];
 

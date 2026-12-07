@@ -20,12 +20,12 @@ describe('registries', { timeout: 30_000 }, () => {
         'ticket_detail',
         'tickets',
         'web',
-        'welcome',
         'work_item',
         'workflow_board',
       ].sort(),
     );
     expect(paneComponent('empty')).toBeNull();
+    expect(paneComponent('welcome')).toBeNull();
     for (const load of Object.values(paneRegistry)) {
       expect(typeof (await load()).default).toBe('function');
     }
@@ -42,7 +42,6 @@ describe('registries', { timeout: 30_000 }, () => {
         'link_ticket',
         'make_work',
         'merge',
-        'onboarding',
         'plugin_install',
         'project_new',
         'reviews.comment',
