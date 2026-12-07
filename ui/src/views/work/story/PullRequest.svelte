@@ -8,9 +8,10 @@
 
   import type { FeedbackThread, WorkItem } from '$lib/gen';
   import { workFeedback } from '$lib/ipc/commands';
+  import { LAMP_STATE } from '$lib/state';
   import { reviews, settings } from '$lib/stores';
   import { reviewKey } from '$lib/stores/reducers';
-  import { Button, Lamp } from '$lib/ui';
+  import { Button, StateIcon } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { checksFirst, prWait, REVIEWER_STATE } from '../../reviews/pullRequest';
@@ -99,7 +100,7 @@
       <ul class="plain" aria-label={t('Checks')} data-testid="story-pr-checks">
         {#each checks as c, i (i)}
           {@const g = ciGlyph(c.state)}
-          <li><Lamp level={g.lamp} title={g.label} />{c.name}</li>
+          <li title={g.label}><StateIcon state={LAMP_STATE[g.lamp]} size={14} />{c.name}</li>
         {/each}
       </ul>
     {/if}

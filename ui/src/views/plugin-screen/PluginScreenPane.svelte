@@ -155,7 +155,7 @@
     flex: 1;
     width: 100%;
     border: 0;
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 
   iframe.hidden {

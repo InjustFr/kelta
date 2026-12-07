@@ -131,7 +131,7 @@
     gap: var(--k-space-2);
     min-height: var(--k-toolbar-height);
     padding: 0 var(--k-space-3);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
   }
 
   .label {
@@ -160,7 +160,7 @@
     overflow: auto;
     padding: var(--k-space-3);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
     white-space: pre-wrap;

@@ -46,7 +46,7 @@ const action = (name: string) =>
   within(screen.getByRole('toolbar', { name: 'Ticket actions' })).getByRole('button', { name });
 
 describe('TicketDetail', () => {
-  it('w opens the workflow picker; Enter runs the workflow on the ticket and toasts Open and Peek', async () => {
+  it('w opens the workflow picker; Enter runs the workflow on the ticket and toasts Open', async () => {
     const ref = itemOf('SHOP-151').ticket.ref;
     const detail = mount('SHOP-151');
     await fireEvent.keyDown(detail, { key: 'w' });
@@ -66,7 +66,7 @@ describe('TicketDetail', () => {
     expect(ui.sheet).toBeNull();
     await waitFor(() => expect(toasts.list.at(-1)?.toast.text).toBe('kelta-ticket-pass started on SHOP-151'));
     const toast = toasts.list.at(-1)!.toast;
-    expect([toast.action?.command, toast.secondary?.command]).toEqual(['session.reveal', 'session.peek']);
+    expect([toast.action?.command, toast.secondary]).toEqual(['session.reveal', undefined]);
   });
 
   it('says why when no workflow is found, then turns Run workflow off with the reason', async () => {

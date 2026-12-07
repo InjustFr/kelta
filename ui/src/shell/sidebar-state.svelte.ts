@@ -46,14 +46,6 @@ class SidebarStore {
       // storage unavailable: the state lives for this window only
     }
   }
-
-  // shortcut: the unmounted ProjectRail (deleted in #588) still reads the old bands; drop these with it.
-  readonly narrow = false;
-  readonly hidden = false;
-  overlay = false;
-  get compact(): boolean {
-    return this.collapsed;
-  }
 }
 
 export const sidebar = new SidebarStore();

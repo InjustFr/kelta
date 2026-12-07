@@ -121,7 +121,7 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.08em;
     padding: var(--k-space-1) var(--k-space-3);
-    background: var(--k-well);
+    background: var(--k-ground);
     border: 1px solid var(--k-border);
     border-radius: 4px;
     user-select: all;

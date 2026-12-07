@@ -1,6 +1,7 @@
 // The five states (DIRECTION #570 §7): the one place their rules live. Every surface calls stateOf / stateOfRun.
 import type { OutsideSession, SessionInfo, WorkflowBoardRun } from '$lib/gen';
 import { msg } from '$lib/i18n/index.svelte';
+import type { LampLevel } from '$lib/stores/reducers';
 import { ICON_FOR, type IconName } from '$lib/ui/icons';
 
 export type RunState = 'working' | 'needs' | 'done' | 'failed' | 'idle';
@@ -26,6 +27,17 @@ export const STATE_ICON = {
   failed: ICON_FOR.failed,
   idle: ICON_FOR.idle,
 } satisfies Record<RunState, IconName>;
+
+/** A phase or CI lamp level (views/work/phase.ts `Lamp`, reducers `LampLevel`) as its state icon; `none` draws nothing. */
+export const LAMP_STATE: Record<LampLevel, RunState | null> = {
+  none: null,
+  activity: 'idle',
+  parked: 'idle',
+  done: 'done',
+  working: 'working',
+  error: 'failed',
+  needs_input: 'needs',
+};
 
 /** Hosted Claudes (claude.host, #347) need no branch: their wrapper relays status and exit code. */
 export function stateOf(s: SessionInfo): RunState {

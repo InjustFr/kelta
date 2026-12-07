@@ -253,7 +253,7 @@
     width: 28px;
     height: 16px;
     border-radius: 8px;
-    background: var(--k-bezel);
+    background: var(--k-sunken);
     box-shadow: inset 0 0 0 1px var(--k-border-strong);
   }
 
@@ -276,7 +276,7 @@
 
   .switch.on::after {
     translate: 12px 0;
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 
   .row :global(.k-kbd) {

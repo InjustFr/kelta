@@ -42,7 +42,7 @@
     width: 36px;
     height: 20px;
     border-radius: 10px;
-    background: var(--k-bezel);
+    background: var(--k-sunken);
     box-shadow: inset 0 0 0 1px var(--k-border-strong);
     transition: background var(--k-duration-fast) var(--k-ease);
     flex: none;
@@ -55,7 +55,7 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: var(--k-well);
+    background: var(--k-ground);
     box-shadow: 0 0 0 1px var(--k-border-strong);
     transition: transform var(--k-duration-fast) var(--k-ease);
   }

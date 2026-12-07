@@ -49,7 +49,6 @@
   import JumpHud from './JumpHud.svelte';
   import GlobalHost from './GlobalHost.svelte';
   import { noteFocus } from './jumplist';
-  import PeekPopover from './PeekPopover.svelte';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
@@ -573,7 +572,6 @@
     </div>
   {/if}
   <JumpHud />
-  <PeekPopover />
 </main>
 
 <style>
@@ -583,7 +581,7 @@
     display: flex;
     min-height: 0;
     min-width: 0;
-    background: var(--k-bezel);
+    background: var(--k-sunken);
   }
 
   .main {
