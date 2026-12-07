@@ -3079,5 +3079,6 @@
   "Filter by title, ticket or project (/)": "Nach Titel, Ticket oder Projekt filtern (/)",
   "Filter by project": "Nach Projekt filtern",
   "No Claude session": "Keine Claude-Sitzung",
+  "No matching session": "Keine passende Sitzung",
   "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden"
 }

@@ -23,7 +23,7 @@
 
   const second = $derived.by(() => {
     const { session: s, outside: o } = row;
-    if (o) return [o.preview, t('outside Kelta')].filter(Boolean).join(' · ');
+    if (o) return o.preview ?? '';
     if (!s) return '';
     switch (row.state) {
       case 'needs':
@@ -68,7 +68,11 @@
     <span class="obj"><Icon name={ICON_FOR.claude} size={14} label={t('Claude session')} /></span>
     <span class="elapsed k-num">{elapsed}</span>
   </span>
-  <span class="two" title={second}>{second}</span>
+  <span class="two" title={[second, row.outside && t('outside Kelta')].filter(Boolean).join(' · ')}>
+    <span class="preview">{second}</span>{#if row.outside}<span class="outside"
+        >{second ? '· ' : ''}{t('outside Kelta')}</span
+      >{/if}
+  </span>
 </button>
 
 <style>
@@ -131,12 +135,20 @@
     color: var(--k-fg-muted);
   }
   .two {
+    display: flex;
     padding-left: 24px; /* the 16px state icon and its 8px gap */
-    overflow: hidden;
-    text-overflow: ellipsis;
+    gap: var(--k-s1);
     white-space: nowrap;
     font-size: var(--k-text-meta);
     color: var(--k-fg-muted);
+  }
+  .preview {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .outside {
+    flex: none;
   }
   .row.tint {
     animation: needs-tint var(--k-dur-tint) var(--k-ease) 1;

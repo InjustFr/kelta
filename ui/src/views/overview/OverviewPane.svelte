@@ -1,14 +1,15 @@
 <script lang="ts">
   // The Overview (DIRECTION #570 §5.1): every Claude session across open projects, by state.
   import type { PaneProps } from '$app/registry';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import { t, tn } from '$lib/i18n/index.svelte';
   import type { ProjectId } from '$lib/gen';
   import { STATE_WORD, stateOfOutside, stateOf, type RunState } from '$lib/state';
   import { projects, sessions, toasts, work } from '$lib/stores';
-  import { Icon, Menu } from '$lib/ui';
+  import { Button, Icon, Menu } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
+  import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { elapsed, sessionTitle } from '../../shell/labels';
   import { revealSession } from '../../shell/nav';
@@ -49,29 +50,14 @@
     })),
   ]);
 
-  // shortcut: copied from Sidebar.svelte; at = when this window saw the state change (first sight: created_at/updated_at); upgrade when SessionInfo carries its status time.
-  const since = new SvelteMap<string, { state: RunState; at: number }>();
   // Rows that just entered Needs you: the tint plays once.
   const fresh = new SvelteSet<string>();
-  $effect(() => {
-    for (const r of base) {
-      const was = since.get(r.id);
-      if (was?.state === r.state) continue;
-      since.set(r.id, { state: r.state, at: was ? Date.now() : r.first });
-      if (was && r.state === 'needs') fresh.add(r.id);
-    }
-  });
-  const rows = $derived(base.map((r) => ({ ...r, at: since.get(r.id)?.at ?? r.first })));
-
-  let now = $state(Date.now());
-  const timed = $derived(rows.some((r) => r.state === 'working' || r.state === 'needs'));
-  // Re-armed one-shot (no intervals, ARCHITECTURE §13), only while a row shows its elapsed time: nothing runs at idle.
-  $effect(() => {
-    void now;
-    if (!timed) return;
-    const timer = setTimeout(() => (now = Date.now()), 30_000);
-    return () => clearTimeout(timer);
-  });
+  const clock = stateClock(
+    () => base.map((r) => [r.id, r.state, r.first] as const),
+    (id, state) => state === 'needs' && fresh.add(id),
+    60_000,
+  );
+  const rows = $derived(base.map((r) => ({ ...r, at: clock.since.get(r.id)?.at ?? r.first })));
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
   let idleOpen = $state(false);
@@ -92,7 +78,15 @@
   const visible = $derived(lines.flatMap((l) => (l.type === 'row' ? [l.row] : [])));
 
   let selId = $state<string | null>(null);
-  const cur = $derived(visible.find((r) => r.id === selId) ?? visible[0] ?? null);
+  // A selected row that leaves the list (`e` on a Done row) hands the selection to the row now at its index.
+  let lastIdx = 0;
+  const cur = $derived(
+    visible.find((r) => r.id === selId) ?? visible[Math.min(lastIdx, visible.length - 1)] ?? null,
+  );
+  $effect(() => {
+    const i = visible.findIndex((r) => r.id === selId);
+    if (i >= 0) lastIdx = i;
+  });
 
   let root = $state<HTMLElement>();
   let filtering = $state(false);
@@ -146,6 +140,7 @@
         step(-1);
         break;
       case 'Enter':
+        if ((e.target as HTMLElement).closest('button.fold')) return; // the fold toggles itself
         if (cur) void open(cur);
         break;
       case 'e':
@@ -153,6 +148,9 @@
           sessions
             .markSeen(cur.session.id)
             .catch((err: unknown) => toasts.error(err, t('Marking the session seen failed')));
+        break;
+      case 'i':
+        idleOpen = !idleOpen;
         break;
       case '/':
         filtering = true;
@@ -219,7 +217,7 @@
             row={l.row}
             selected={cur?.id === l.row.id}
             tint={fresh.has(l.row.id)}
-            elapsed={elapsed(now - l.row.at)}
+            elapsed={elapsed(clock.now - l.row.at)}
             onselect={() => {
               selId = l.row.id;
               root?.focus();
@@ -230,7 +228,16 @@
         {/if}
       </div>
     {/each}
-    {#if lines.length === 0}<p class="empty">{t('No Claude session')}</p>{/if}
+    {#if lines.length === 0}
+      {#if overviewFilter.text || overviewFilter.project}
+        <p class="empty">
+          {t('No matching session')}
+          <Button size="sm" chord="Escape" onclick={clearOverviewFilter}>{t('Clear filter')}</Button>
+        </p>
+      {:else}
+        <p class="empty">{t('No Claude session')}</p>
+      {/if}
+    {/if}
   </div>
 </section>
 {#if menu}

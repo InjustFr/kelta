@@ -7,14 +7,14 @@
   import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
   import { allPanes, paneSession } from '$lib/layout';
   import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
-  import { STATE_WORD, stateOf, type RunState } from '$lib/state';
+  import { STATE_WORD, stateOf } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
   import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
   import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
   import { ICON_FOR } from '$lib/ui/icons';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { stateCounts } from '../views/overview/overview';
   import { claudeSlots } from '../views/work/batch.svelte';
@@ -85,8 +85,6 @@
 
   // ---- elapsed time of a Working or Needs you row ----
 
-  // shortcut: elapsed counts from when this window saw the row enter its state, not from the core; upgrade when SessionInfo carries its status time.
-  const since = new SvelteMap<string, { state: RunState | null; at: number }>();
   const states = $derived(
     new Map(
       railProjects().flatMap((p) =>
@@ -94,18 +92,7 @@
       ),
     ),
   );
-  $effect(() => {
-    for (const [id, s] of states) if (since.get(id)?.state !== s) since.set(id, { state: s, at: Date.now() });
-  });
-  let now = $state(Date.now());
-  const timed = $derived([...states.values()].some((s) => s === 'working' || s === 'needs'));
-  // Re-armed one-shot (no intervals, ARCHITECTURE §13), only while a row shows its elapsed time: nothing runs at idle.
-  $effect(() => {
-    void now;
-    if (!timed) return;
-    const timer = setTimeout(() => (now = Date.now()), 30_000);
-    return () => clearTimeout(timer);
-  });
+  const clock = stateClock(() => states);
 
   // ---- menus and drags (the rail's) ----
 
@@ -530,7 +517,7 @@
                   <span class="name">{text}</span>
                   {#if st === 'working' || st === 'needs'}
                     <span class="time k-num"
-                      >{elapsed(now - (since.get(`${p.id}/${tab.id}`)?.at ?? now))}</span
+                      >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
                     >
                   {/if}
                 </button>
