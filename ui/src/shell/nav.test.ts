@@ -30,14 +30,12 @@ import {
   backgroundSessions,
   bandTabs,
   openRow,
-  rowLamp,
   requestCloseTab,
   requestStopSession,
   revealSession,
   selectRow,
   sidebarRows,
   splitFocused,
-  tabAttention,
   tabState,
   toggleZoomFocused,
   viewKey,
@@ -281,10 +279,9 @@ describe('projects', () => {
     const band = bandTabs('shop');
     expect(band.claude.map((r) => [r.session!.id, !!r.tab])).toEqual([['plain-tab', true]]);
     expect(band.more.map((t) => t.id)).toEqual(['shop-t2', 'shop-t3']);
-    expect(rowLamp(band.claude[0]!)).toBe('needs_input');
-    // Live with no tab: a Background row (#452), its lamp live; a click shows it in a new tab.
+    // Live with no tab: a Background row (#452); a click shows it in a new tab.
     const bg = backgroundRows().find((r) => r.session!.id === 'plain-bg')!;
-    expect([bg.tab, bg.item, rowLamp(bg)]).toEqual([null, undefined, 'needs_input']);
+    expect([bg.tab, bg.item]).toEqual([null, undefined]);
     expect(backgroundRows().map((r) => r.session!.id)).not.toContain('plain-gone');
     openRow(bg);
     await expect.poll(() => bandTabs('shop').claude.map((r) => r.session!.id)).toContain('plain-bg');
@@ -399,23 +396,6 @@ describe('sessions', () => {
     expect(layout.get('shop')!.tabs).toHaveLength(tabs + 1);
     expect(focusedSessionId()).toBe(SHOP_CLAUDE);
     expect(calls('session_kill')).toEqual([]);
-  });
-
-  it('a work tab shows done from review_due, not from the session seen flag', () => {
-    const tab = layout.get('shop')!.tabs[0]!;
-    const item = work.get(tab.work_item_id!)!;
-    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'done', attention: 'done', seen: false });
-    expect(tabAttention(tab)).toBe('none');
-    work.upsert({ ...item, review_due: true });
-    expect(tabAttention(tab)).toBe('done');
-  });
-
-  it('computes tab attention from the sessions shown in the tab', async () => {
-    const tab = layout.get('shop')!.tabs[0]!;
-    // A work tab: the item's phase (Claude working) outranks its sessions' activity.
-    expect(tabAttention(tab)).toBe('working');
-    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, attention: 'needs_input' });
-    expect(tabAttention(tab)).toBe('needs_input');
   });
 });
 

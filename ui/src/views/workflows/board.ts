@@ -11,8 +11,6 @@ import type {
 import { t } from '$lib/i18n/index.svelte';
 import { isRunning, stateOfRun, type RunState } from '$lib/state';
 
-export { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
-
 /** Finished rows shown before "n more". */
 export const FINISHED_SHOWN = 8;
 

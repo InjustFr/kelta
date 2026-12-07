@@ -53,6 +53,24 @@ test('a Claude + nvim tab: one header with state, title, project, branch, ctx ·
   }
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`an asking pane label has the needs tint and no side stripe, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await boot(page, 'macos');
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      mock.emit({ type: 'session.updated', session: { ...s, attention: 'needs_input' } });
+    }, SESSIONS.shopClaude);
+    const asking = page.locator('[data-testid="pane-header"].asks');
+    await expect(asking).toHaveCount(1);
+    await expect(asking).toHaveCSS('background-color', await cssColor(page, 'var(--k-state-needs-tint)'));
+    // only the 1px bottom rule (and the focused top line) remain: no 3px inset stripe
+    expect(await asking.evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('3px');
+    await page.screenshot({ path: test.info().outputPath(`pane-asks-${colorScheme}.png`) });
+  });
+}
+
 test('ctx above 85% takes the needs colour', async ({ page }) => {
   await boot(page);
   await setUsage(page, 90, 1.2);

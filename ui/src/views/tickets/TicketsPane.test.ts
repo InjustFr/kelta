@@ -949,6 +949,16 @@ describe('TicketsPane split view', () => {
     await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toContain('"ticket_detail"'));
   });
 
+  it('a board card names its phase icon by the phase label, not the generic state word', async () => {
+    await work.load();
+    const w = work.forTicket({ account: 'jira-acme', key: 'SHOP-142', id: '10142' })!;
+    work.upsert({ ...w, review_due: true });
+    const { container } = mountBoard('board');
+    const icon = (await ready(container, 'SHOP-142')).querySelector('.card-row.first [role="img"]')!;
+    expect(icon.getAttribute('aria-label')).toBe(icon.closest('[title]')?.getAttribute('title'));
+    expect(icon.getAttribute('aria-label')).not.toMatch(/^(Done|Working|Needs you|Failed|Idle)$/);
+  });
+
   it('a row with work sits on the stage track; Enter runs the next step, g opens the detail (#417)', async () => {
     await work.load();
     const w = work.forTicket({ account: 'jira-acme', key: 'SHOP-142', id: '10142' })!;

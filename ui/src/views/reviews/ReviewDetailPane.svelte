@@ -382,9 +382,11 @@
               {#each detail.checks as c, i (i)}
                 {@const g = ciGlyph(c.state)}
                 <li>
-                  <span class="k-row-lamp" title={g.label}
-                    ><StateIcon state={LAMP_STATE[g.lamp]} size={12} /></span
-                  >
+                  {#if LAMP_STATE[g.lamp]}
+                    <span class="k-row-lamp" title={g.label}
+                      ><StateIcon state={LAMP_STATE[g.lamp]} name={g.label} size={12} /></span
+                    >
+                  {/if}
                   {#if c.url}
                     {@const url = c.url}
                     <button

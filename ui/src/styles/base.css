@@ -173,8 +173,8 @@ pre,
   container-type: inline-size;
   background: var(--k-ground);
 }
-/* The detail sits a step down on the bezel, so list and detail read as two surfaces (#381); the
-   bezel-raised fill of its badges and buttons still steps up from it. */
+/* The detail sits a step down on the list, so list and detail read as two surfaces (#381); the
+   raised fill of its badges and buttons still steps up from it. */
 .k-split-side {
   flex: 0 0 clamp(320px, 44%, 640px);
   min-width: 0;

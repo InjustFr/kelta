@@ -100,7 +100,7 @@
       <ul class="plain" aria-label={t('Checks')} data-testid="story-pr-checks">
         {#each checks as c, i (i)}
           {@const g = ciGlyph(c.state)}
-          <li title={g.label}><StateIcon state={LAMP_STATE[g.lamp]} size={14} />{c.name}</li>
+          <li title={g.label}><StateIcon state={LAMP_STATE[g.lamp]} name={g.label} size={14} />{c.name}</li>
         {/each}
       </ul>
     {/if}

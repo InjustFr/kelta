@@ -1255,9 +1255,15 @@
                 >
                   <span class="card-row first">
                     <span class="key">{item.ticket.ref.key}</span>
-                    <span title={shownPhase(item)?.label}
-                      ><StateIcon state={LAMP_STATE[shownPhase(item)?.lamp ?? 'none']} size={14} /></span
-                    >
+                    {#if LAMP_STATE[shownPhase(item)?.lamp ?? 'none']}
+                      <span title={shownPhase(item)?.label}
+                        ><StateIcon
+                          state={LAMP_STATE[shownPhase(item)?.lamp ?? 'none']}
+                          name={shownPhase(item)?.label}
+                          size={14}
+                        /></span
+                      >
+                    {/if}
                     {#if hasWork(item)}<Badge tone="accent" title={t('Local work in progress')}
                         >{t('work')}</Badge
                       >{/if}
@@ -1495,7 +1501,7 @@
     align-items: center;
   }
 
-  /* Lanes are bezel trays on the well, so each lane (and an empty drop target) has an edge. */
+  /* Lanes are trays on the ground, so each lane (and an empty drop target) has an edge. */
   .board {
     flex: 1;
     min-height: 0;

@@ -46,8 +46,7 @@ import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import { info } from '../views/work/info.svelte';
-import { phaseNow, unfinishedWork } from '../views/work/live';
-import { maxLamp, type Lamp } from '../views/work/phase';
+import { unfinishedWork } from '../views/work/live';
 
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
@@ -121,12 +120,6 @@ export function workRows(): RailRow[] {
 export function openRow(r: RailRow): void {
   if (r.session) void revealSession(r.session.id);
   else if (r.tab) selectRow(r.project, r.tab.id);
-}
-
-/** A row's lamp: its session's (a Claude or Background row), else its tab's. */
-export function rowLamp(r: RailRow): Lamp {
-  if (r.session) return sessionLamp(r.session);
-  return r.tab ? tabAttention(r.tab) : 'none';
 }
 
 // shortcut: the active project's tool list (Home's in a global view) until #237 slice 6 makes the
@@ -713,26 +706,6 @@ export function layoutSessionsOfTab(tab: Tab): SessionId[] {
 /** Work item linked to a tab (for the tab header). */
 export function workItemOfTab(tab: Tab) {
   return tab.work_item_id ? work.get(tab.work_item_id) : null;
-}
-
-// ---- attention ------------------------------------------------------------------------------
-
-/** Lamp of a session; a work item's sessions leave "done" to the item's phase (`review_due`). */
-function sessionLamp(s: SessionInfo | null): Lamp {
-  if (!s) return 'none';
-  if (s.work_item_id && s.attention === 'done') return 'none';
-  return s.attention;
-}
-
-/** Tab lamp: its sessions, and for a work tab the item's phase (FLOW §2.3). */
-export function tabAttention(tab: Tab): Lamp {
-  const lamps = allPanes(tab.root)
-    .map((p) => paneSession(p))
-    .filter((s): s is SessionId => s !== null)
-    .map((s) => sessionLamp(sessions.get(s)));
-  const item = tab.work_item_id ? work.get(tab.work_item_id) : null;
-  if (item && item.state.kind !== 'finished') lamps.push(phaseNow(item).lamp);
-  return maxLamp(lamps);
 }
 
 export type { PaneContent };

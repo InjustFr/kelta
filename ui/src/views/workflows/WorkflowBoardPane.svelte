@@ -10,6 +10,7 @@
   import { openExternal, reviewGet, trackerGet, workflowBoard } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { GLOBAL, projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
+  import { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { Badge, Button, EmptyState, ErrorState, Icon, Spinner, StateIcon } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
@@ -17,7 +18,7 @@
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
-  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, span, stations, workflowList } from './board';
+  import { FINISHED_SHOWN, cardKey, groups, span, stations, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();

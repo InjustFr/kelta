@@ -9,16 +9,18 @@
     state: RunState | null;
     /** Shows the state word beside the icon, which is then decorative. */
     label?: boolean;
+    /** Accessible name when no word sits beside the icon, in place of the generic state word. */
+    name?: string;
     size?: number;
   }
 
-  let { state, label = false, size = 16 }: Props = $props();
+  let { state, label = false, name, size = 16 }: Props = $props();
   const word = $derived(state ? t(STATE_WORD[state]) : '');
 </script>
 
 {#if state}
   <span class="k-state {state}" data-state={state}>
-    <Icon name={STATE_ICON[state]} {size} label={label ? undefined : word} />
+    <Icon name={STATE_ICON[state]} {size} label={label ? undefined : (name ?? word)} />
     {#if label}<span class="word">{word}</span>{/if}
   </span>
 {/if}
