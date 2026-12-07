@@ -109,7 +109,9 @@ terminal, in the same tab, so you can follow the run and talk to Claude at once.
 
 **Workflows** in the sidebar (or "Open Workflows" in the palette) shows one workflow's runs on this machine from the
 last 24 hours, one column per phase the script declares in its `meta.phases`. A card sits in the phase its run is in
-now (a pull request waiting on CI stays in PR) and shows its outcome once it ends. Session, Ticket and PR open the run's
+now (a pull request waiting on CI stays in PR) and moves to the next column when the run does; a finished run goes to
+**Finished**, and a failed or stalled run stays where it stopped. The arrows (or `h` `j` `k` `l`) move between cards and
+columns, Space shows the run's detail and Enter opens its session. Session, Ticket and PR open the run's
 session, the ticket and the pull request. The board reads Claude's files and changes nothing; it is not linked to the
 Tickets view.
 

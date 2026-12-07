@@ -1,4 +1,4 @@
-// Pure helpers of the Workflows view (#564, #577): run groups, track geometry, key, ages.
+// Pure helpers of the Workflows view (#564, #577, #627): board columns and moves, track geometry, key, ages.
 import type {
   ClaudeRun,
   ClaudeRunPhase,
@@ -10,9 +10,6 @@ import type {
 } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { isRunning, stateOfRun, type RunState } from '$lib/state';
-
-/** Finished rows shown before "n more". */
-export const FINISHED_SHOWN = 8;
 
 export type Station = 'passed' | 'current' | 'ahead';
 
@@ -27,19 +24,52 @@ export function stations(
 
 export type Placed = { run: WorkflowBoardRun; state: RunState };
 
-/** In progress (Needs you, Working: oldest start first, so rows do not jump), Finished (Done, Failed, Idle: newest end first). */
-export function groups(
-  b: WorkflowBoard,
-  all: readonly SessionInfo[],
-  now: number,
-): { progress: Placed[]; finished: Placed[] } {
+export type Column = { title: string; detail: string; declared: boolean; finished: boolean; cards: Placed[] };
+
+/** Needs you, then Failed, then Working at the top of a phase column (#627). */
+const RANK: Record<RunState, number> = { needs: 0, failed: 1, working: 2, done: 3, idle: 3 };
+
+/**
+ * The board's columns (#627): its phases in order (declared, then those its runs report), then Finished.
+ * A completed run is Finished (newest end first); any other run stays in its phase's column, so a failed or stalled run shows where it stopped (Needs you, Failed, Working, oldest start first).
+ */
+export function columns(b: WorkflowBoard, all: readonly SessionInfo[], now: number): Column[] {
   const placed = b.runs.map((run) => ({ run, state: stateOfRun(run, all, now) }));
-  const live = (p: Placed) => isRunning(p.state);
+  const done = (p: Placed) => p.run.status === 'completed';
   const end = (p: Placed) => p.run.ended_at_ms ?? p.run.last_activity_ms;
-  return {
-    progress: placed.filter(live).sort((a, c) => a.run.started_at_ms - c.run.started_at_ms),
-    finished: placed.filter((p) => !live(p)).sort((a, c) => end(c) - end(a)),
-  };
+  return [
+    ...b.phases.map((p) => ({
+      ...p,
+      finished: false,
+      cards: placed
+        .filter((x) => !done(x) && x.run.phase === p.title)
+        .sort((a, c) => RANK[a.state] - RANK[c.state] || a.run.started_at_ms - c.run.started_at_ms),
+    })),
+    {
+      title: t('Finished'),
+      detail: '',
+      declared: true,
+      finished: true,
+      cards: placed.filter(done).sort((a, c) => end(c) - end(a)),
+    },
+  ];
+}
+
+/** Arrow moves (#627): `dy` within a column, clamped; `dx` to the nearest non-empty column that way, same index clamped to its last card. Null: nowhere to go. */
+export function moveOnBoard(
+  sizes: readonly number[],
+  col: number,
+  card: number,
+  dx: -1 | 0 | 1,
+  dy: -1 | 0 | 1,
+): [number, number] | null {
+  if (dy) {
+    const next = Math.min(sizes[col]! - 1, Math.max(0, card + dy));
+    return next === card ? null : [col, next];
+  }
+  for (let c = col + dx; dx && c >= 0 && c < sizes.length; c += dx)
+    if (sizes[c]) return [c, Math.min(card, sizes[c]! - 1)];
+  return null;
 }
 
 /** `#564`, else the full ticket key, else the short run id. */
