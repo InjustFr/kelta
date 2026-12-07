@@ -332,7 +332,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, ke
 `views/workflows/WorkflowBoardPane.svelte`, `board.ts`, `RunDetail.svelte` (#627).
 
 - A left list, 220px: every workflow found, its name and "2 running · 1 failed" under it, state colours on the numbers only. Workflows with a run in the last 24 hours come first.
-- Columns: one per phase in `meta.phases` (a phase not declared there gets a dashed header and the note "Not in meta.phases"), then Finished. Each is 232-320px wide and scrolls on its own. An empty column shows its header only.
+- Columns: one per phase in `meta.phases` (a phase not declared there gets a dashed header and the note "Not in meta.phases"), then Finished. Each is 248-320px wide and scrolls on its own. An empty column shows its header only.
 - A card is one run in the column of its current phase. Line 1: state icon, key (mono), elapsed. Line 2: title, two lines at most. Line 3: project chip, then the current agent, "Stalled", or the result. Needs you and Failed cards carry the word and the tint and sit at the top of their column. Failed and stalled runs stay in the phase where they stopped.
 - When a run changes phase, its card crossfades to the new column in 160ms. Under reduced motion it fades only, with motion off it jumps.
 - The run detail is 360px (`RunDetail.svelte`): the result status, each phase as a vertical line with its agents, the last 10 log lines, and links (Open session, Ticket, Pull request).

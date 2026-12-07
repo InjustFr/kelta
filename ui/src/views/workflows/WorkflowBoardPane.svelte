@@ -482,7 +482,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(var(--n), minmax(232px, 320px));
+    grid-template-columns: repeat(var(--n), minmax(248px, 320px));
     grid-template-rows: minmax(0, 1fr);
     justify-content: start;
     column-gap: var(--k-s2);
