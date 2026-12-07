@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClaudeRun, SessionInfo, WorkflowBoard, WorkflowBoardRun, WorkflowRecentRun } from '$lib/gen';
 import { STALL_MS } from '$lib/state';
 
-import { cardKey, columns, detailPhases, moveOnBoard, span, stations, workflowList } from './board';
+import { cardKey, columns, detailPhases, moveOnBoard, span, stations, titleOf, workflowList } from './board';
 
 const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   run_id: 'wf_e40221e5',
@@ -100,16 +100,17 @@ describe('columns', () => {
     expect(cols.at(-1)!.finished).toBe(true);
   });
 
+  const needs = {
+    kind: { type: 'claude' },
+    lifecycle: 'live',
+    status: 'needs_input',
+    exit_code: null,
+    seen: false,
+    claude: { session_uuid: 'n', question: null },
+  } as unknown as SessionInfo;
+
   it('phase column: Needs you, Failed, Working, oldest start first; a completed run is Finished, newest end first', () => {
     const now = 10 * 60_000 + 1;
-    const needs = {
-      kind: { type: 'claude' },
-      lifecycle: 'live',
-      status: 'needs_input',
-      exit_code: null,
-      seen: false,
-      claude: { session_uuid: 'n', question: null },
-    } as unknown as SessionInfo;
     const cols = columns(
       {
         ...base,
@@ -130,6 +131,23 @@ describe('columns', () => {
     expect(code.map((p) => p.run.run_id)).toEqual(['asks', 'stalled', 'failed', 'old', 'new']);
     expect(code.map((p) => p.state)).toEqual(['needs', 'failed', 'failed', 'working', 'working']);
     expect(cols.at(-1)!.cards.map((p) => p.run.run_id)).toEqual(['done-new', 'done-old']);
+  });
+
+  it('Finished: a completed run whose session still needs you sorts first, then newest end first (#638)', () => {
+    const now = 10 * 60_000 + 1;
+    const cards = columns(
+      {
+        ...base,
+        runs: [
+          run({ run_id: 'done-new', status: 'completed', ended_at_ms: 8 }),
+          run({ run_id: 'asks-done', status: 'completed', session_uuid: 'n', ended_at_ms: 1 }),
+        ],
+      },
+      [needs],
+      now,
+    ).at(-1)!.cards;
+    expect(cards.map((p) => p.run.run_id)).toEqual(['asks-done', 'done-new']);
+    expect(cards[0]!.state).toBe('needs');
   });
 
   it('no phases and no runs: only Finished', () => {
@@ -161,6 +179,11 @@ describe('cardKey and span', () => {
     expect(cardKey(run({ ticket_number: 564, ticket_key: 'a/b#564' }))).toBe('#564');
     expect(cardKey(run({ ticket_key: 'SHOP-1' }))).toBe('SHOP-1');
     expect(cardKey(run({}))).toBe('wf_e40221e5');
+  });
+
+  it('titles a run by its title, else "{name} run"', () => {
+    expect(titleOf(run({}), 'w')).toBe('w run');
+    expect(titleOf(run({ title: 'T' }), 'w')).toBe('T');
   });
 
   it('counts minutes then hours', () => {

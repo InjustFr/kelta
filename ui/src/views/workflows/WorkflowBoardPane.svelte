@@ -1,7 +1,7 @@
 <script lang="ts">
   // Pane workflow_board (#564, #577, #627): the Workflows view, a board of one Claude Code workflow's runs, a column per phase and a card per run, read from the
   // script and Claude's run files on each refresh; nothing is stored in Kelta (ARCHITECTURE §7.7).
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
 
   import { t } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
@@ -13,23 +13,13 @@
   import { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { isStalled } from '$lib/state';
-  import {
-    DURATION,
-    EmptyState,
-    ErrorState,
-    Icon,
-    Spinner,
-    StateIcon,
-    glide,
-    moveIn,
-    moveOut,
-  } from '$lib/ui';
+  import { DURATION, EmptyState, ErrorState, Icon, Spinner, StateIcon, glide, movePair } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
-  import { cardKey, columns, moveOnBoard, span, workflowList } from './board';
+  import { cardKey, columns, moveOnBoard, span, titleOf, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
@@ -44,6 +34,9 @@
   let tick = $state(0);
   let now = $state(Date.now());
   let seq = 0;
+  // One pair per pane (#638): two Workflows panes never pair a card with the other's.
+  const { moveOut, moveIn, dispose } = movePair();
+  onDestroy(dispose);
 
   async function load(): Promise<void> {
     const n = ++seq;
@@ -308,8 +301,8 @@
       {#if board.runs.length === 0}
         <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
       {/if}
-      <div class="board" style:--n={cols.length}>
-        {#each cols as col (col.finished ? '\u0000finished' : col.title)}
+      <div class="board" data-flight-bounds style:--n={cols.length}>
+        {#each cols as col (col.finished ? 'finished' : 'p:' + col.title)}
           <section
             class="col"
             class:finished={col.finished}
@@ -330,7 +323,7 @@
             </h3>
             <div class="lane">
               {#each col.cards as { run: r, state } (r.run_id)}
-                {@const title = r.title ?? t('{name} run', { name })}
+                {@const title = titleOf(r, name)}
                 {@const stalled = state === 'failed' && isStalled(r, now)}
                 {@const detail = stalled ? t('Stalled') : col.finished ? r.result_status : r.agent}
                 <button
@@ -384,7 +377,7 @@
       <RunDetail
         run={cur.run}
         state={cur.state}
-        title={cur.run.title ?? t('{name} run', { name })}
+        title={titleOf(cur.run, name)}
         sessionId={sessionOf(cur.run)?.id}
         onsession={canSession(cur.run) ? () => openSession(cur!.run) : undefined}
         onticket={() => openTicket(cur!.run)}
@@ -489,7 +482,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(var(--n), minmax(232px, 320px));
+    grid-template-columns: repeat(var(--n), minmax(248px, 320px));
     grid-template-rows: minmax(0, 1fr);
     justify-content: start;
     column-gap: var(--k-s2);
@@ -650,6 +643,20 @@
     background: var(--k-state-failed-tint);
   }
 
+  /* The flying copy (#638) crosses other columns: opaque (the dark tints are translucent) and lifted. */
+  .card:global([data-travel]) {
+    background-color: var(--k-raised);
+    box-shadow: var(--k-shadow);
+  }
+
+  .card:global([data-travel])[data-state='needs'] {
+    background-image: linear-gradient(var(--k-state-needs-tint), var(--k-state-needs-tint));
+  }
+
+  .card:global([data-travel])[data-state='failed'] {
+    background-image: linear-gradient(var(--k-state-failed-tint), var(--k-state-failed-tint));
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .card:not(.selected):hover {
       box-shadow: inset 0 0 0 1px var(--k-line-strong);
@@ -668,6 +675,7 @@
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
+  /* A long key (PLATFORM-12345) ellipsizes in its track, full key in its title (#627 spec). */
   .key {
     grid-area: key;
     justify-self: start;
