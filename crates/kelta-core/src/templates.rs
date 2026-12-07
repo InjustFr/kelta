@@ -11,7 +11,7 @@ use kelta_proto::ext::ToolHandle;
 use kelta_proto::ids::{ProjectId, SessionId, ToolId};
 use kelta_proto::model::{
     LayoutNode, OpenPaneRequest, PaneContent, Placement, RestorePolicy, SessionInfo, SessionKind,
-    SessionStatus, SpawnRequest, TemplateCtx,
+    SpawnRequest, TemplateCtx,
 };
 use kelta_proto::settings::{ClaudeSettings, EditorPreset, PermissionMode, Settings, TemplateNode};
 use kelta_work::template::{Ctx, Mode, render, render_shell};
