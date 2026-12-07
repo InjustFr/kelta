@@ -61,6 +61,7 @@
     margin: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 
   .q :global(.k-icon) {
@@ -79,7 +80,21 @@
     overflow: hidden;
   }
 
+  /* One option per row (#645): a long option wraps instead of being cut at the panel edge. */
   .ask.full .opts {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+  }
+
+  /* Button is one line and fixed height everywhere else; here the label wraps, left-aligned, digit on the right. */
+  .ask.full .opts :global(.k-button) {
+    justify-content: space-between;
+    height: auto;
+    min-height: var(--k-control-height-sm);
+    padding-block: var(--k-space-2);
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
 </style>
