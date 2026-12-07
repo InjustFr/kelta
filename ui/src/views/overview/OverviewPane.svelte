@@ -244,7 +244,7 @@
       bind:this={filterEl}
       bind:value={overviewFilter.text}
       placeholder={t('Filter by title, ticket or project (/)')}
-      aria-label={t('Filter sessions')}
+      aria-label={t('Filter')}
       onkeydown={filterKeys}
       onblur={() => (filtering = false)}
     />
@@ -287,11 +287,11 @@
     {#if lines.length === 0}
       {#if overviewFilter.text || overviewFilter.project}
         <p class="empty">
-          {t('No matching session')}
+          {t('Nothing matches')}
           <Button size="sm" chord="Escape" onclick={clearOverviewFilter}>{t('Clear filter')}</Button>
         </p>
       {:else}
-        <p class="empty">{t('No Claude session')}</p>
+        <p class="empty">{t('Nothing running or waiting')}</p>
       {/if}
     {/if}
   </div>

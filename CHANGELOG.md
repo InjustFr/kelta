@@ -2,6 +2,18 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.16.0](https://github.com/InjustFr/kelta/compare/v1.15.0...v1.16.0) (2026-12-07)
+
+### Features
+
+* **settings:** eight sections, no toolbar, themes recolour the terminal only ([#609](https://github.com/InjustFr/kelta/issues/609)) ([d447758](https://github.com/InjustFr/kelta/commit/d447758b05c80ae45e42583a4bfcb164ab09dd69))
+* **ui:** answer Claude from the Overview detail ([#613](https://github.com/InjustFr/kelta/issues/613)) ([f186695](https://github.com/InjustFr/kelta/commit/f1866957fb8b9d9ded52ffa8bbb05e25cdb4b47d)), closes [#580](https://github.com/InjustFr/kelta/issues/580) [#580](https://github.com/InjustFr/kelta/issues/580)
+* **ui:** Overview lists workflow runs next to sessions ([#611](https://github.com/InjustFr/kelta/issues/611)) ([a1d9356](https://github.com/InjustFr/kelta/commit/a1d93565d8b0b3b6c120582a3b95d5f59a9b464c))
+
+### Bug Fixes
+
+* **ui:** Overview run rows read once per event, count a blocked session once and align their lines ([#614](https://github.com/InjustFr/kelta/issues/614)) ([65e6279](https://github.com/InjustFr/kelta/commit/65e62795d8b9573eb5af59b9822ce47d8f127cd0))
+
 ## [1.15.0](https://github.com/InjustFr/kelta/compare/v1.14.0...v1.15.0) (2026-12-07)
 
 ### Features
