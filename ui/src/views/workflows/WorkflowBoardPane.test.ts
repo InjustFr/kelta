@@ -25,11 +25,9 @@ const props = (over: { visible?: boolean; workflow?: string | null } = {}) => ({
 });
 
 const row = (run: string) => document.querySelector<HTMLElement>(`[data-run="${run}"]`)!;
-const group = (name: string) => screen.getByRole('region', { name });
-const track = (run: string) =>
-  [...row(run).querySelectorAll('.st')].map((s) =>
-    [...s.classList].find((c) => ['passed', 'current', 'ahead'].includes(c)),
-  );
+const col = (title: string) => document.querySelector<HTMLElement>(`[data-column="${title}"]`)!;
+const ids = (title: string) =>
+  [...col(title).querySelectorAll<HTMLElement>('[data-run]')].map((b) => b.dataset.run);
 
 beforeEach(async () => {
   const created = createMockTransport();
@@ -44,67 +42,95 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 describe('WorkflowBoardPane', () => {
-  it('draws the stations and one line per run, in progress then finished', async () => {
+  it('one column per phase then Finished, each card in its phase column, counts with 0', async () => {
     render(WorkflowBoardPane, { props: props() });
     await screen.findByTestId('workflow-board');
-    const stations = [...document.querySelectorAll<HTMLElement>('[data-station]')].map(
-      (s) => s.dataset.station,
+    expect([...document.querySelectorAll<HTMLElement>('[data-column]')].map((c) => c.dataset.column)).toEqual(
+      ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy', 'Finished'],
     );
-    expect(stations).toEqual(['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy']);
-    const progress = within(group('In progress')).getAllByRole('button');
-    expect(progress.map((b) => b.dataset.run)).toEqual(['wf_b2c3d4e5', 'wf_a1b2c3d4']);
-    const finished = within(group('Finished')).getAllByRole('button');
-    expect(finished.map((b) => b.dataset.run)).toEqual(['wf_c3d4e5f6']);
-
-    expect(track('wf_a1b2c3d4')).toEqual(['passed', 'current', 'ahead', 'ahead', 'ahead', 'ahead', 'ahead']);
-    expect(row('wf_a1b2c3d4').querySelector('.current [data-state]')!.getAttribute('data-state')).toBe(
-      'working',
+    expect(ids('Spec')).toEqual(['wf_a1b2c3d4']);
+    expect(ids('PR')).toEqual(['wf_b2c3d4e5']);
+    expect(ids('Finished')).toEqual(['wf_c3d4e5f6']);
+    expect(col('Triage').querySelector('.count')!.textContent).toBe('0');
+    expect(col('Spec').querySelector('.count')!.textContent).toBe('1');
+    expect(screen.getByRole('button', { name: /^Working #142 Rate-limit login Shop spec-shop#142/ })).toBe(
+      row('wf_a1b2c3d4'),
     );
-    // No aria-label: the content names the row, state word and phase included.
-    expect(row('wf_a1b2c3d4').getAttribute('aria-label')).toBeNull();
-    expect(screen.getByRole('button', { name: /^Working #142 Rate-limit login/ })).toBe(row('wf_a1b2c3d4'));
-    expect(within(row('wf_a1b2c3d4')).getByText('Shop')).toBeTruthy();
-    expect(within(row('wf_a1b2c3d4')).getAllByRole('img', { name: 'Working' })).toHaveLength(2);
+    expect(row('wf_a1b2c3d4').querySelector('.word')).toBeNull();
+    expect(within(row('wf_a1b2c3d4')).getAllByRole('img', { name: 'Working' })).toHaveLength(1);
     expect(screen.queryByTestId('card-session')).toBeNull();
   });
 
-  it('an undeclared phase is a dashed station after the declared ones', async () => {
+  it('Needs you and Failed cards show their word and sit at the top of their column', async () => {
+    const { runs } = mock.state.workflowBoard;
+    const at = Date.now();
+    runs.push(
+      {
+        ...runs[0]!,
+        run_id: 'wf_ask',
+        session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0005',
+        started_at_ms: at,
+      },
+      { ...runs[0]!, run_id: 'wf_bad', status: 'failed', ended_at_ms: at, started_at_ms: at },
+    );
+    render(WorkflowBoardPane, { props: props() });
+    await screen.findByTestId('workflow-board');
+    expect(ids('Spec')).toEqual(['wf_ask', 'wf_bad', 'wf_a1b2c3d4']);
+    expect(within(row('wf_ask')).getByText('Needs you')).toBeTruthy();
+    expect(within(row('wf_bad')).getByText('Failed')).toBeTruthy();
+  });
+
+  it('a Needs you run quiet for 15 min is not shown as Stalled', async () => {
+    const { runs } = mock.state.workflowBoard;
+    runs.push({
+      ...runs[0]!,
+      run_id: 'wf_ask',
+      session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0005',
+      last_activity_ms: Date.now() - 15 * 60_000,
+    });
+    render(WorkflowBoardPane, { props: props() });
+    await screen.findByTestId('workflow-board');
+    expect(within(row('wf_ask')).getByText('Needs you')).toBeTruthy();
+    expect(within(row('wf_ask')).queryByText('Stalled')).toBeNull();
+    expect(within(row('wf_ask')).getByText('spec-shop#142')).toBeTruthy();
+  });
+
+  it('an undeclared phase is a dashed column after the declared ones', async () => {
     mock.state.workflowBoard.phases.push({ title: 'Fix', detail: '', declared: false });
     mock.state.workflowBoard.runs[0]!.phase = 'Fix';
     render(WorkflowBoardPane, { props: props() });
     await screen.findByTestId('workflow-board');
-    const fix = document.querySelector('[data-station="Fix"]')!;
-    expect(fix.classList.contains('undeclared')).toBe(true);
-    expect(fix.getAttribute('title')).toBe('Not in meta.phases');
-    expect(track('wf_a1b2c3d4')).toEqual([...Array(7).fill('passed'), 'current']);
+    expect(col('Fix').classList.contains('undeclared')).toBe(true);
+    expect(col('Fix').querySelector('.ptitle')!.getAttribute('title')).toBe('Not in meta.phases');
+    expect(ids('Fix')).toEqual(['wf_a1b2c3d4']);
+    expect([...document.querySelectorAll<HTMLElement>('[data-column]')].at(-2)).toBe(col('Fix'));
   });
 
-  it('Finished shows 8 rows, then n more shows the rest', async () => {
-    const done = mock.state.workflowBoard.runs[2]!;
-    for (let i = 0; i < 11; i++) mock.state.workflowBoard.runs.push({ ...done, run_id: `wf_d${i}` });
-    render(WorkflowBoardPane, { props: props() });
-    await screen.findByTestId('workflow-board');
-    const shown = () => within(group('Finished')).getAllByRole('button', { name: /#\d+/ });
-    expect(shown()).toHaveLength(8);
-    const more = screen.getByTestId('finished-more');
-    expect(more.textContent?.trim()).toBe('4 more');
-    // Enter on the button is its own: the selected run's session must not open.
-    expect(await fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
-    await fireEvent.click(more);
-    expect(shown()).toHaveLength(12);
-  });
-
-  it('j and k move, Enter opens the run session, o opens the ticket in the browser with the tracker views off', async () => {
-    mock.state.workflowBoard.runs[0]!.session_uuid = mock.state.sessions[0]!.claude!.session_uuid;
+  it('arrows and hjkl move across cards and columns, Enter opens the session, o the ticket', async () => {
+    const { runs } = mock.state.workflowBoard;
+    runs.push({ ...runs[0]!, run_id: 'wf_s2', started_at_ms: Date.now() });
+    runs[0]!.session_uuid = mock.state.sessions[0]!.claude!.session_uuid;
     render(WorkflowBoardPane, { props: props() });
     const pane = await screen.findByTestId('workflow-board');
-    expect(row('wf_b2c3d4e5').getAttribute('aria-current')).toBe('true');
-    await fireEvent.keyDown(pane, { key: 'j' });
-    expect(row('wf_a1b2c3d4').getAttribute('aria-current')).toBe('true');
+    const current = () => document.querySelector('[aria-current][data-run]')!.getAttribute('data-run');
+    expect(current()).toBe('wf_a1b2c3d4');
+    for (const [key, want] of [
+      ['j', 'wf_s2'],
+      ['ArrowDown', 'wf_s2'],
+      ['k', 'wf_a1b2c3d4'],
+      ['ArrowUp', 'wf_a1b2c3d4'],
+      ['ArrowLeft', 'wf_a1b2c3d4'],
+      ['j', 'wf_s2'],
+      ['l', 'wf_b2c3d4e5'],
+      ['ArrowRight', 'wf_c3d4e5f6'],
+      ['ArrowRight', 'wf_c3d4e5f6'],
+      ['h', 'wf_b2c3d4e5'],
+      ['ArrowLeft', 'wf_a1b2c3d4'],
+    ] as const) {
+      await fireEvent.keyDown(pane, { key });
+      expect(current(), key).toBe(want);
+    }
     await fireEvent.keyDown(pane, { key: 'k' });
-    expect(row('wf_b2c3d4e5').getAttribute('aria-current')).toBe('true');
-    await fireEvent.keyDown(pane, { key: 'j' });
-
     await fireEvent.keyDown(pane, { key: 'o' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'open_external')).toBe(true));
     await fireEvent.keyDown(pane, { key: 'Enter' });
@@ -130,9 +156,14 @@ describe('WorkflowBoardPane', () => {
     await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'feature-build' }));
     const notices = await screen.findAllByTestId('board-notice');
     expect(notices.map((n) => n.textContent?.trim())).toEqual([
-      'feature-build declares no phases in its meta. Stations come from the phases its runs report.',
+      'feature-build declares no phases in its meta. Columns come from the phases its runs report.',
     ]);
     expect(screen.getByTestId('board-norun').textContent?.trim()).toBe('No run in the last 24 hours.');
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll<HTMLElement>('[data-column]')].map((c) => c.dataset.column),
+      ).toEqual(['Finished']),
+    );
   });
 
   it('lists each workflow with its counts of 24 h; ] and [ switch the board', async () => {
@@ -174,7 +205,7 @@ describe('WorkflowBoardPane', () => {
     expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' });
   });
 
-  it('ui.select on a finished run past the first 8 selects that run, not the first one', async () => {
+  it('ui.select on the 12th finished run selects it and opens its detail', async () => {
     const done = mock.state.workflowBoard.runs[2]!;
     for (let i = 0; i < 11; i++) {
       const run_id = `wf_d${i}`;
@@ -190,6 +221,62 @@ describe('WorkflowBoardPane', () => {
     ui.select = { view: 'workflows', key: last.run_id };
     render(WorkflowBoardPane, { props: props() });
     await waitFor(() => expect(row(last.run_id)?.getAttribute('aria-current')).toBe('true'));
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+  });
+
+  it('a run that changes phase moves its card there and stays selected; completed, it is in Finished', async () => {
+    render(WorkflowBoardPane, { props: props() });
+    await screen.findByTestId('workflow-board');
+    await fireEvent.click(row('wf_a1b2c3d4'));
+    const run = mock.state.workflowBoard.runs[0]!;
+    run.phase = 'Code';
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Code')).toEqual(['wf_a1b2c3d4']));
+    expect(ids('Spec')).toEqual([]);
+    expect(row('wf_a1b2c3d4').getAttribute('aria-current')).toBe('true');
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+    run.status = 'completed';
+    run.ended_at_ms = Date.now();
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Finished')).toContain('wf_a1b2c3d4'));
+    expect(ids('Code')).toEqual([]);
+  });
+
+  it('the default selection and its open detail stay on the run when it moves column', async () => {
+    render(WorkflowBoardPane, { props: props() });
+    const pane = await screen.findByTestId('workflow-board');
+    const first = document.querySelector<HTMLElement>('[data-run][aria-current]')!.dataset.run!;
+    await fireEvent.keyDown(pane, { key: ' ' });
+    expect(await screen.findByTestId('run-detail')).toBeTruthy();
+    const run = mock.state.workflowBoard.runs.find((r) => r.run_id === first)!;
+    run.status = 'completed';
+    run.ended_at_ms = Date.now();
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Finished')).toContain(first));
+    expect(row(first).getAttribute('aria-current')).toBe('true');
+    expect(document.querySelectorAll('[data-run][aria-current]')).toHaveLength(1);
+  });
+
+  it('after switching workflow the default card stays selected, with its detail, when it moves column', async () => {
+    render(WorkflowBoardPane, { props: props() });
+    const pane = await screen.findByTestId('workflow-board');
+    // The next board has no run of the old board's first card: the old pin must not stick.
+    mock.state.workflowBoard.workflow = 'feature-build';
+    mock.state.workflowBoard.runs = mock.state.workflowBoard.runs.slice(1);
+    await fireEvent.keyDown(pane, { key: ']' });
+    await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'feature-build' }));
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-run]')).toHaveLength(mock.state.workflowBoard.runs.length),
+    );
+    const first = document.querySelector<HTMLElement>('[data-run][aria-current]')!.dataset.run!;
+    await fireEvent.keyDown(pane, { key: ' ' });
+    expect(await screen.findByTestId('run-detail')).toBeTruthy();
+    const run = mock.state.workflowBoard.runs.find((r) => r.run_id === first)!;
+    run.status = 'completed';
+    run.ended_at_ms = Date.now();
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Finished')).toContain(first));
+    expect(row(first).getAttribute('aria-current')).toBe('true');
     expect(screen.getByTestId('run-detail')).toBeTruthy();
   });
 
@@ -231,7 +318,7 @@ describe('WorkflowBoardPane', () => {
   });
 
   it('Space toggles the detail from the keyboard and moves the keys into it; Enter opens it when no session can', async () => {
-    mock.state.workflowBoard.runs[1]!.session_uuid = 'elsewhere';
+    mock.state.workflowBoard.runs[0]!.session_uuid = 'elsewhere';
     render(WorkflowBoardPane, { props: props() });
     const pane = await screen.findByTestId('workflow-board');
     await fireEvent.keyDown(pane, { key: ' ' });
@@ -268,7 +355,7 @@ describe('WorkflowBoardPane', () => {
     expect(within(d).getByRole('button', { name: 'Pull request' })).toBeTruthy();
   });
 
-  it('with no workflow it says so, with no run in 24 h the stations stay', async () => {
+  it('with no workflow it says so, with no run in 24 h every column has an empty lane', async () => {
     mock.state.workflowBoard = {
       ...mock.state.workflowBoard,
       workflows: [],
@@ -285,7 +372,9 @@ describe('WorkflowBoardPane', () => {
     expect((await screen.findByTestId('board-norun')).textContent?.trim()).toBe(
       'No run in the last 24 hours.',
     );
-    expect(document.querySelectorAll('[data-station]')).toHaveLength(7);
+    expect(document.querySelectorAll('[data-column]')).toHaveLength(8);
+    for (const lane of document.querySelectorAll('.lane')) expect(lane.childElementCount).toBe(0);
+    for (const c of document.querySelectorAll('.count')) expect(c.textContent).toBe('0');
     expect(document.querySelectorAll('[data-run]')).toHaveLength(0);
   });
 
