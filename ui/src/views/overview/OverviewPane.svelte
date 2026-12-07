@@ -335,8 +335,8 @@
             <Button variant="primary" onclick={() => ui.openSheet('project_new')}
               >{t('Add project...')}</Button
             >
-            <Button variant="ghost" onclick={() => void dispatch('claude.setup')}
-              >{t('Set up with Claude')}</Button
+            <button type="button" class="k-link" onclick={() => void dispatch('claude.setup')}
+              >{t('Set up with Claude')}</button
             >
           {/snippet}
         </EmptyState>
