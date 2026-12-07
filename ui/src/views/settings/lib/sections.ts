@@ -6,6 +6,8 @@ import { msg, t } from '$lib/i18n/index.svelte';
 import { settings } from '$lib/stores';
 import type { SettingsSectionId } from '$app/registry';
 
+import { TRACKER_KEYS } from '../copy/worktree';
+
 export const SECTION_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>> = {
   general: ['app', 'window'],
   keys: ['keys'],
@@ -53,6 +55,9 @@ export const pageOf = (id: SettingsSectionId): SettingsSectionId =>
 const TRACKER_SECTIONS: readonly SettingsSectionId[] = ['sources', 'reviews', 'tags'];
 export const sectionShown = (id: SettingsSectionId): boolean =>
   settings.trackerViews || !TRACKER_SECTIONS.includes(id);
+
+/** A key with a row to show: ticket and PR keys have none while `app.tracker_views` is off. */
+export const keyShown = (path: string): boolean => settings.trackerViews || !TRACKER_KEYS.includes(path);
 
 /** Rarely changed keys: rendered under the section's collapsed "Advanced" block, still searchable. */
 export const ADVANCED: readonly string[] = [

@@ -28,7 +28,7 @@ import {
   type LeafField,
   type SchemaNode,
 } from '../../views/settings/lib/schema';
-import { SECTION_ROOTS, sectionShown } from '../../views/settings/lib/sections';
+import { keyShown, SECTION_ROOTS, sectionShown } from '../../views/settings/lib/sections';
 import { configWorkflows, pickWorkflow, runWorkflowOn } from '../../views/tickets/workflow.svelte';
 import { focusedWorkItem } from '../../views/work/actions';
 import { canMakeWorkItem, phaseNow, sessionLabel, unfinishedWork, workTitle } from '../../views/work/live';
@@ -346,23 +346,25 @@ export function settingsItems(): PaletteItem[] {
   const current = settings.value() as unknown as JsonValue | null; // All projects: the layer ⌘K's switch writes
   const keys = schema
     ? sections.flatMap((s) =>
-        leafFields(schema, SECTION_ROOTS[s.id] ?? []).map((f): PaletteItem => {
-          const label = labelOf(f.path);
-          const open = (): void => void dispatch('settings.open', { section: s.id, key: f.path });
-          const v = getAt(current ?? undefined, splitPath(f.path));
-          return {
-            id: `setting-key:${f.path}`,
-            group: 'Settings',
-            label,
-            detail: [f.path, helpOf(f.path, f.node)].filter(Boolean).join(SEP),
-            keywords: keywordsOf(f.path).join(' '),
-            icon: 'settings',
-            open,
-            ...(f.kind === 'bool'
-              ? { checked: v === true, run: () => toggleSetting(f.path, label) }
-              : { value: valueText(f, v), run: open }),
-          };
-        }),
+        leafFields(schema, SECTION_ROOTS[s.id] ?? [])
+          .filter((f) => keyShown(f.path))
+          .map((f): PaletteItem => {
+            const label = labelOf(f.path);
+            const open = (): void => void dispatch('settings.open', { section: s.id, key: f.path });
+            const v = getAt(current ?? undefined, splitPath(f.path));
+            return {
+              id: `setting-key:${f.path}`,
+              group: 'Settings',
+              label,
+              detail: [f.path, helpOf(f.path, f.node)].filter(Boolean).join(SEP),
+              keywords: keywordsOf(f.path).join(' '),
+              icon: 'settings',
+              open,
+              ...(f.kind === 'bool'
+                ? { checked: v === true, run: () => toggleSetting(f.path, label) }
+                : { value: valueText(f, v), run: open }),
+            };
+          }),
       )
     : [];
   return [

@@ -10,6 +10,7 @@ import { projects, settings, ui } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 
 import schemaJson from '../../../../schema/settings.schema.json';
+import { TRACKER_KEYS } from './copy/worktree';
 import { effectiveBindings } from './lib/chords';
 import type { LayerFile } from './lib/editor.svelte';
 import type { SchemaNode } from './lib/schema';
@@ -18,7 +19,14 @@ import './actions';
 import SettingsPane from './SettingsPane.svelte';
 
 const schema = schemaJson as unknown as SchemaNode;
-beforeEach(() => vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel'));
+const withTracker = async (on: boolean): Promise<void> => {
+  setTransport(createMockTransport({ settings: { 'app.tracker_views': on } }).transport);
+  await settings.load();
+};
+beforeEach(async () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  await withTracker(true);
+});
 afterEach(() => vi.restoreAllMocks());
 
 // built per test: the platform is read at build time
@@ -33,6 +41,13 @@ const first = (q: string) => searchSettings(index(), q)[0]!;
 it('indexes the theme slots under Terminal › Colours, where the picker is', () => {
   const e = index().find((x) => x.id === 'key:app.dark_theme')!;
   expect(e).toMatchObject({ section: 'terminal', anchor: 'theme-picker', crumb: 'Terminal › Colours' });
+});
+
+it('with app.tracker_views off, no ticket or pull request key is indexed (#646)', async () => {
+  await withTracker(false);
+  const ids = index().map((e) => e.id);
+  expect(ids).toContain('key:worktree.branch_template');
+  for (const p of TRACKER_KEYS) expect(ids).not.toContain(`key:${p}`);
 });
 
 const TABLE: [string, string | RegExp][] = [

@@ -639,7 +639,7 @@ describe('which-key panel', () => {
     expect(off.groups.map((g) => g.group)).toEqual(['goto', 'panes', 'tools']);
     const goto = off.groups.find((g) => g.group === 'goto')!.hints;
     expect(goto).toContainEqual({ key: 't', action: 'tickets.open', label: 'Tickets' });
-    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Tab' }); // one line
+    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Tab 1–9' }); // one line
     const keys = off.groups.flatMap((g) => g.hints.map((h) => h.key));
     expect(keys).not.toContain('ArrowLeft');
     expect(keys).not.toContain('h'); // bound, not listed
