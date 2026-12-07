@@ -7,7 +7,19 @@ import type { ActionButtonDef, PaneContent, PluginInfo, ScreenDef, TemplateCtx }
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, plugins, projects, reviews, sessions, settings, tools, toasts, ui, work } from '$lib/stores';
+import {
+  layout,
+  plugins,
+  projects,
+  reviews,
+  sessions,
+  settings,
+  tools,
+  toasts,
+  ui,
+  work,
+  workflowRuns,
+} from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 
 import '../actions';
@@ -15,7 +27,7 @@ import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
 import { flushJump, noteFocus, noteRecent, RECENT_CAP, recentPlaces } from '../jumplist';
 import { rank } from './fuzzy';
-import Switcher from './Switcher.svelte';
+import Palette from './Palette.svelte';
 import {
   actionItems,
   buildItems,
@@ -25,6 +37,7 @@ import {
   parseQuery,
   projectItems,
   recentItems,
+  runItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -216,17 +229,18 @@ describe('palette sources', () => {
     // Sessions of a work item are told apart by its key.
     expect(items.map((i) => i.label)).toContain('SHOP-155 claude');
     expect(items[0]!.detail).toContain('Needs input');
+    expect(items[0]!.state).toBe('needs');
     expect(items[0]!.detail).toContain('Billing');
     expect(items.every((i) => i.group === 'Sessions')).toBe(true);
   });
 
-  it('lists unfinished work items with their lamp and phase', () => {
+  it('lists unfinished work items with their phase', () => {
     const items = workItems();
     expect(items.map((i) => i.label)).toContain('SHOP-155 feat/SHOP-155-flaky-cart-test');
     const toReview = items.find((i) => i.label.startsWith('SHOP-155'))!;
-    expect([toReview.group, toReview.lamp, toReview.detail]).toEqual([
+    expect([toReview.group, toReview.icon, toReview.detail]).toEqual([
       'Work items',
-      'done',
+      'git-branch',
       'To review\u2002\u2002feat/SHOP-155-flaky-cart-test',
     ]);
   });
@@ -264,14 +278,13 @@ describe('palette sources', () => {
     ui.closeOverlay();
   });
 
-  it('the switcher as a project picker leaves Home out and hands the pick over', async () => {
+  it('the palette as a project picker leaves Home out and hands the pick over', async () => {
     Element.prototype.scrollIntoView ??= () => {}; // not in jsdom
     const picked: string[] = [];
     const active = projects.activeId;
-    render(Switcher, {
+    render(Palette, {
       onclose: () => {},
-      placeholder: 'Open x for project…',
-      onpick: (id: string) => picked.push(id),
+      projectsOnly: { placeholder: 'Open x for project…', onpick: (id: string) => picked.push(id) },
     });
     expect(screen.getByPlaceholderText('Open x for project…')).toBeTruthy();
     const options = screen.getAllByRole('option').map((o) => o.querySelector('.label')!.textContent);
@@ -409,6 +422,16 @@ describe('palette sources', () => {
     const labels = ticketItems([hit]).map((i) => i.label);
     expect(labels).toContain(`Move ${hit.ticket.ref.key} to…`);
     expect(labels).not.toContain(`Assign ${hit.ticket.ref.key} to me`);
+  });
+
+  it('every row shows an object or state icon, actions none (#585)', async () => {
+    await workflowRuns.load();
+    for (const i of buildItems().filter((i) => i.group !== 'Actions' && i.group !== 'Commands'))
+      expect(Boolean(i.icon || i.state), i.id).toBe(true);
+    expect(actionItems().every((i) => !i.icon && !i.state)).toBe(true);
+    const runs = runItems();
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.every((i) => i.icon === 'workflow' && i.state)).toBe(true);
   });
 
   it('ranks across groups and keeps the display group order', () => {

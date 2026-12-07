@@ -114,7 +114,7 @@ const HINT_GROUPS: readonly HintGroup[] = ['goto', 'work', 'panes', 'tools'];
  */
 export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]; label: string }[]> = {
   goto: [
-    { actions: ['inbox.open'], label: msg('Queue') },
+    { actions: ['overview.open'], label: msg('Overview') },
     { actions: ['attention.next'], label: msg('Next that needs you') },
     { actions: ['tickets.open'], label: msg('Tickets') },
     { actions: ['reviews.open'], label: msg('Pull requests') },
@@ -126,7 +126,6 @@ export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]
     { actions: ['work.go_claude'], label: msg('Claude pane') },
     { actions: ['work.review_delta'], label: msg('Changes since you looked') },
     { actions: ['work.ship'], label: msg('Ship / Push') },
-    { actions: ['work.edit_note'], label: msg('Note for later') },
   ],
   panes: [
     { actions: ['pane.split_right'], label: msg('Split right') },

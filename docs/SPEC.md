@@ -150,11 +150,12 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | Action id | macOS | Linux | Prefix then |
 |---|---|---|---|
 | `palette.open` | Cmd+K | Ctrl+Shift+K | `:` |
-| `project.switcher` | Cmd+P | Ctrl+Shift+P | `p` |
-| `project.open` ("Open project": the switcher listing only closed projects; picking one opens and activates it; also the rail's "Open project…" entry while a project is closed) | unbound | unbound | |
+| `project.switcher` (the palette filtered to projects) | Cmd+P | Ctrl+Shift+P | `p` |
+| `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it; also the rail's "Open project…" entry while a project is closed) | unbound | unbound | |
 | `project.goto.1..9` (label "Go to rail row N": work row N of the rail across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
 | `tool.goto.1..9` (tool N in config order: opens it zoomed in the current tab, pressed again while in front hides it; a web tool in front goes back with `nav.back`, one that takes a project asks for another project) | Cmd+Alt+1..9 | Ctrl+Alt+Shift+1..9 | |
-| `inbox.open` (label "Open Queue"; on the Queue the chord goes back, FLOW §7) | Cmd+0 | Ctrl+Shift+0 | `0` |
+| `overview.open` (label "Open Overview") | Cmd+0 | Ctrl+Shift+0 | `0` |
+| `inbox.open` (label "Open Queue"; only with `app.tracker_views` on; on the Queue the chord goes back, FLOW §7) | Cmd+Shift+0 | Ctrl+Alt+Shift+0 | |
 | `project.next` / `project.prev` (the next band's last row; from a global view: first / last project) | Cmd+Ctrl+] / [ | Ctrl+Shift+PageDown / PageUp | `)` / `(` |
 | `tab.next` / `tab.prev` (every rail row, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
 | `session.new` | Cmd+T | Ctrl+Shift+T | `c` |
@@ -163,17 +164,18 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `pane.zoom` | Cmd+Shift+Enter | Ctrl+Alt+Shift+Enter | `z` |
 | `pane.close` | Cmd+W | Ctrl+Shift+W | `x` |
 | `pane.detach` ("Move pane to new window": the focused pane alone in its own OS window, a lone pane with its tab; in a detached window, its tab back to the main one; closing a detached window does the same, and detached windows come back with their geometry after a restart) | unbound | unbound | |
+| `workflows.open` ("Open Workflows") | Cmd+E | Ctrl+Shift+E | `W` |
 | `tickets.open` (the Tickets view; with `project_id`, that project's Tickets tab) | Cmd+Shift+B | Ctrl+Alt+Shift+B | `t` |
 | `tickets.board` ("Open project board": the active project's Tickets tab as a board; palette only) | — | — | — |
 | `tickets.groom` ("Groom tickets": one ticket at a time across every bound tracker, mine and unassigned, triaged into my Next up list; palette only) | — | — | — |
 | `reviews.open` (the Pull requests view; with `project_id`, scoped to that project) | Cmd+Shift+R | Ctrl+Shift+R | `r` |
 | `tickets.overview` ("Open tickets and pull requests side by side": a tab of the active project, my Tickets beside Pull requests; focused when already open; palette only) | — | — | — |
-| `attention.next` / `attention.prev` ("Next waiting", Mod+J: any project, cycling, in priority bands: Claude needs input, error or rate-limited, ready for review, feedback or red CI on my PRs, review requests blocking first; oldest first within a band; HUD `2/7 · needs input · SHOP-142`, or `nothing waiting` with `Enter` opening Up next / Tickets) | Cmd+J / Cmd+Shift+J | Ctrl+Shift+J / Ctrl+Alt+Shift+J | `u` / `U` |
+| `attention.next` / `attention.prev` ("Next waiting", Mod+J: Needs you, then Failed, across Claude sessions (outside Kelta too) and workflow runs, each oldest first, cycling, focusing the session's tab; HUD `2 of 5 · Needs you · SHOP-142`, or `nothing waiting`) | Cmd+J / Cmd+Shift+J | Ctrl+Shift+J / Ctrl+Alt+Shift+J | `u` / `U` |
 | `attention.peek` ("Peek waiting session": popover with the last 15 lines, a detected permission menu as `1`/`2`/`3` buttons and a reply field; `Tab` next needs-input session, `Mod+Enter` go to it, `Esc` back; also on hovering a rail row, a tab lamp or a Now row) | Cmd+Shift+Y | Ctrl+Shift+Y | `y` |
 | `nav.back` / `nav.forward` (jumplist of every focus change, 100 places) | Cmd+Ctrl+← / → | Ctrl+Alt+Shift+[ / ] | `-` / `=` |
 | `work.menu` (the action menu of what has the keys: the selected row of the Queue, Tickets or Pull requests, a ticket detail's More menu, else the work menu of the focused tab's work item, from any pane; with none of these, the palette) | Cmd+. | Ctrl+Shift+. | `.` |
-| `work.next`, `work.review_delta`, `work.review_diff`, `work.ship`, `work.mark_reviewed`, `work.edit_note`, `work.fix`, `work.rebase`, `work.rebase_continue`, `work.rebase_abort`, `work.rebase_ask_claude`, `work.conflicts`, `work.skip_step`, `work.force_push`, `work.rerequest_review`, `work.resolve_threads`, `work.go_claude`, `work.open_ticket`, `work.open_pr`, `work.finish`, `work.park`, `work.finish_merged` (palette "Work: …" on the focused item; `work.finish_merged` = "Finish all merged") | unbound | unbound | `work.next` `Enter`, `work.go_claude` `g`, `work.review_delta` `v`, `work.ship` `d`, `work.edit_note` `e`; the rest unbound |
-| `work.story` ("Work: Story panel": shows or hides the focused work tab's Story panel, DESIGN §6.4) | Cmd+I | Ctrl+Shift+I | |
+| `work.next`, `work.review_delta`, `work.review_diff`, `work.ship`, `work.mark_reviewed`, `work.edit_note`, `work.fix`, `work.rebase`, `work.rebase_continue`, `work.rebase_abort`, `work.rebase_ask_claude`, `work.conflicts`, `work.skip_step`, `work.force_push`, `work.rerequest_review`, `work.resolve_threads`, `work.go_claude`, `work.open_ticket`, `work.open_pr`, `work.finish` ("Finish worktree"), `work.park`, `work.finish_merged` (palette "Work: …" on the focused item; `work.finish_merged` = "Finish all merged") | unbound | unbound | `work.next` `Enter`, `work.go_claude` `g`, `work.review_delta` `v`, `work.ship` `d`; the rest unbound |
+| `work.story` ("Work: Story panel": shows or hides the focused work tab's Story panel, DESIGN §6.4) | Cmd+I | Ctrl+Shift+I | `i` |
 | `work.start` (anywhere but text fields; on a work tab with no ticket, the next step) | Cmd+Enter | Ctrl+Shift+Enter | `s` |
 | `capture.open` (New: quick capture, Claude in a project folder or a new worktree; FLOW §4.3) | Cmd+N | Ctrl+Shift+N | `w` |
 | `work.link` (Link to ticket… for the focused scratch item; palette only) | — | — | — |
@@ -189,11 +191,13 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `terminal.copy` / `terminal.paste` | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V | `[` / `]` |
 | `settings.open` | Cmd+, | Ctrl+Shift+, | `,` |
 | `rail.toggle` ("Toggle sidebar": the rail between full width and the icon column) | Cmd+B | Ctrl+Shift+B | `b` |
-| `view.focus` ("Focus mode", #421: hides the sidebar and the docked Story panel, the desk header stays; background info toasts and desktop notifications are held, a blocked Claude still shows in the "needs you" chip and notifies while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal, or the chord again, leaves with one toast summing up what was held; the layout comes back as it was) | Cmd+Shift+F | Ctrl+Alt+Shift+F | `f` |
+| `view.focus` ("Focus mode", #421: hides the sidebar and the docked Story panel, the desk header stays; background info toasts and desktop notifications are held, a blocked Claude still shows in the "needs you" chip and notifies while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal leaves with one toast summing up what was held; the layout comes back as it was; palette only, no chord) | unbound | unbound | `f` |
 | `app.restart` (update banner Restart; asks first when a working Claude session would stop) | unbound | unbound | |
 | `window.toggle` (global) | via `kelta-ctl toggle` bound in the compositor/system | | |
 
 With `keys.linux_modifier = "super"` the Linux column is the macOS one with Super for Cmd.
+
+The palette (`Cmd+K`) lists recent places, sessions and workflow runs first with their state icon, then commands with their chord; every row shows its object or state icon, commands without an object none.
 
 In-view single keys (only when a list or board has focus, never in terminals; `keys.list_keys = false` turns the printable ones off, SETTINGS §2 `[keys]`). Where a key does not apply, nothing happens.
 - **Every list** (Queue, Tickets, Pull requests): `j` `k` or arrows move, `Home` `End`, `Enter` opens or acts, `/` filters, `R` refreshes.

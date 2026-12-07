@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { LampLevel } from '$lib/stores';
+  import type { RunState } from '$lib/state';
 
   export interface PickerItem {
     id: string;
@@ -8,7 +8,7 @@
     icon?: string;
     kbd?: string;
     group?: string;
-    lamp?: LampLevel;
+    state?: RunState;
     value?: string;
     /** An on/off setting: a switch, ↵ flips it, ⌘↵ opens it in Settings. */
     checked?: boolean;
@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
-  import { Icon, Kbd, Lamp, Sheet, Spinner } from '$lib/ui';
+  import { Icon, Kbd, Sheet, Spinner, StateIcon } from '$lib/ui';
 
   interface Props {
     title: string;
@@ -116,10 +116,12 @@
           onpointermove={() => (selected = i)}
           onclick={(e) => onpick(item.id, e.metaKey || e.ctrlKey)}
         >
-          <span class="lamp-slot"
-            >{#if item.lamp}<Lamp level={item.lamp} />{/if}</span
+          <span class="mark"
+            >{#if item.state}<StateIcon state={item.state} />{:else if item.icon}<Icon
+                name={item.icon}
+                size={16}
+              />{/if}</span
           >
-          <Icon name={item.icon ?? 'command'} size={16} />
           <span class="label">{item.label}</span>
           {#if item.detail}<span class="detail">{item.detail}</span>{/if}
           {#if item.value}<span class="value">{item.value}</span>{/if}
@@ -206,14 +208,11 @@
     cursor: pointer;
   }
 
-  .lamp-slot {
+  .mark {
     display: inline-flex;
     flex: none;
-    width: 12px;
-  }
-
-  .row > :global(.k-icon) {
-    color: var(--k-fg-subtle);
+    justify-content: center;
+    width: 16px;
   }
 
   .row.selected {

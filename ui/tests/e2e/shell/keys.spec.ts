@@ -161,7 +161,9 @@ test.describe('keys', () => {
 
   test('which-key panel: the next step is labelled by the phase (SHOP-155 to review)', async ({ page }) => {
     await boot(page);
-    for (let i = 0; i < 3; i++) await dispatch(page, 'attention.next'); // billing, billing error, then SHOP-155
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette-input').fill('SHOP-155');
+    await page.getByTestId('palette-item').filter({ hasText: 'To review' }).first().click();
     await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
@@ -172,7 +174,9 @@ test.describe('keys', () => {
 
   test('⌘↵ in the Claude pane runs the next step (SHOP-155: Review changes, #441)', async ({ page }) => {
     await boot(page);
-    for (let i = 0; i < 3; i++) await dispatch(page, 'attention.next'); // billing, billing error, then SHOP-155
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette-input').fill('SHOP-155');
+    await page.getByTestId('palette-item').filter({ hasText: 'To review' }).first().click();
     await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
     await expect(page.locator('.work-header span.primary')).toHaveAttribute(
       'title',

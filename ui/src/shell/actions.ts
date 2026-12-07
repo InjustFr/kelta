@@ -151,6 +151,7 @@ registerAction('project.open', () => ui.toggleOverlay('reopen'));
 registerAction('project.new', () => ui.openSheet('project_new'));
 for (let n = 1; n <= 9; n += 1) registerAction(`project.goto.${n}`, () => gotoRailRow(n));
 registerAction('inbox.open', (args) => (args?.chord ? toggleNow() : openView('now')));
+registerAction('overview.open', () => openView('overview'));
 registerAction('scope.clear', () => listScope.set(null));
 registerAction('workflows.open', () => openView('workflows'));
 registerAction('rail.toggle', () => sidebar.toggle());
@@ -185,9 +186,9 @@ registerAction('session.restart', () => {
   const s = focusedSession();
   if (s) void restartSession(s);
 });
-// Mod+J / Mod+Shift+J walk the jump queue (ticket #136); loaded on first use.
-registerAction('attention.next', async () => (await import('../views/inbox/now')).nextWaiting(1));
-registerAction('attention.prev', async () => (await import('../views/inbox/now')).nextWaiting(-1));
+// Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
+registerAction('attention.next', async () => (await import('../views/overview/rows')).nextAttention(1));
+registerAction('attention.prev', async () => (await import('../views/overview/rows')).nextAttention(-1));
 registerAction('attention.peek', () => peekWaiting());
 // Toast actions of a started workflow run (#233).
 registerAction('session.reveal', async (args) => {

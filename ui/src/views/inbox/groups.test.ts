@@ -5,9 +5,7 @@ import * as samples from '$lib/gen/fixtures';
 
 import type { Phase, PhaseId, NowSection } from '../work/phase';
 import {
-  jumpQueue,
   nowSections,
-  rowKey,
   scopeSections,
   waitingCount,
   zoneCount,
@@ -516,78 +514,6 @@ describe('Ready for review', () => {
   });
 });
 
-describe('jumpQueue', () => {
-  const session = (id: string, patch: Partial<SessionInfo>): SessionInfo => ({
-    ...samples.sessionInfo,
-    id,
-    work_item_id: null,
-    lifecycle: 'live',
-    ...patch,
-  });
-
-  it('keeps only the Claude bands without tracker views', () => {
-    const sections = nowSections({
-      ...empty,
-      work: [
-        entry('needs_you', 'needs_you'),
-        entry('to_review', 'to_review'),
-        entry('failed', 'fix'),
-        entry('checks_failed', 'fix'),
-      ],
-      requested: [review(1)],
-    });
-    expect(new Set(jumpQueue(sections, [], false).map((j) => j.band))).toEqual(new Set([0, 1, 2]));
-    expect(jumpQueue(sections, []).map((j) => j.band)).toEqual(expect.arrayContaining([3, 4]));
-  });
-
-  it('orders the five bands, oldest first within a band, blocking requests first', () => {
-    const at = (key: string, day: number): Partial<WorkItem> => ({
-      ticket: { account: 'jira', key, id: key },
-      claude_at: `2026-10-0${day}T00:00:00Z`,
-    });
-    const sections = nowSections({
-      ...empty,
-      work: [
-        entry('to_review', 'to_review', at('REVIEW', 1)),
-        entry('checks_failed', 'fix', at('RED', 1)),
-        entry('failed', 'fix', at('FAILED', 5)),
-        entry('needs_you', 'needs_you', at('ASKS', 4)),
-        entry('replied', 'needs_you', at('REPLIED', 2)),
-      ],
-      sessions: [session('asking', { status: 'needs_input', created_at: '2026-10-03T00:00:00Z' })],
-      requested: [
-        review(1, { requested_at: '2026-10-01T00:00:00Z' }),
-        review(2, { requested_at: '2026-10-02T00:00:00Z', blocking: true }),
-      ],
-      authored: [review(3, { decision: 'changes_requested', updated_at: '2026-10-02T00:00:00Z' })],
-    });
-    const errored = session('broke', { status: 'error', created_at: '2026-10-09T00:00:00Z' });
-    const gone = session('gone', { status: 'error', lifecycle: 'exited' });
-    const queue = jumpQueue(sections, [errored, gone]);
-    expect(queue.map((j) => `${j.label}:${rowKey(j.row)}`)).toEqual([
-      'needs input:REPLIED', // day 2
-      `needs input:${samples.sessionInfo.name}`, // day 3
-      'needs input:ASKS', // day 4
-      'error:FAILED', // failed start, day 5
-      `error:${samples.sessionInfo.name}`, // StopFailure (API error or rate limit), day 9
-      'ready for review:REVIEW',
-      'feedback:RED', // day 1
-      'feedback:#3', // day 2
-      'review request:#2', // blocking beats older
-      'review request:#1',
-    ]);
-  });
-
-  it('is empty when nothing waits (In flight and Up next do not count)', () => {
-    const sections = nowSections({
-      ...empty,
-      work: [entry('no_changes', 'in_flight')],
-      tickets: [ticket('T-1', 'todo')],
-    });
-    expect(jumpQueue(sections, [])).toEqual([]);
-  });
-});
-
 describe('Claude sessions Kelta did not start (#345)', () => {
   const outside = (id: string, status: OutsideSession['status']): OutsideSession => ({
     ...(samples.uiEventOutsideUpdated as Extract<UiEvent, { type: 'outside.updated' }>).session,
@@ -596,7 +522,7 @@ describe('Claude sessions Kelta did not start (#345)', () => {
     status,
   });
 
-  it('asks in Claude needs you (badge, Mod+J), the others in Elsewhere', () => {
+  it('asks in Claude needs you (badge), the others in Elsewhere', () => {
     const sections = nowSections({
       ...empty,
       outside: [outside('a', 'needs_input'), outside('b', 'working'), outside('c', 'done')],
@@ -606,8 +532,6 @@ describe('Claude sessions Kelta did not start (#345)', () => {
       ['elsewhere', ['o:b', 'o:c']],
     ]);
     expect(waitingCount(sections)).toBe(1);
-    const queue = jumpQueue(sections, []);
-    expect(queue.map((j) => [j.label, rowKey(j.row)])).toEqual([['needs input', 't-a']]);
   });
 });
 

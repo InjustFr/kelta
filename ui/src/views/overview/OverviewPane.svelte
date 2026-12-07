@@ -6,70 +6,28 @@
 
   import { t, tn } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
-  import type { ProjectId } from '$lib/gen';
-  import { STATE_WORD, stateOfOutside, stateOfRun, stateOf, type RunState } from '$lib/state';
-  import { projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
+  import { STATE_WORD, type RunState } from '$lib/state';
+  import { projects, sessions, toasts, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { Button, Icon, Menu } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
-  import { elapsed, sessionTitle } from '../../shell/labels';
-  import { openView, revealSession } from '../../shell/nav';
+  import { elapsed } from '../../shell/labels';
   import { answer } from '../../shell/peek.svelte';
   import { detectMenu } from '../../shell/peekMenu';
-  import { jumpOutside } from '../inbox/now';
   import { questionOf } from '../work/phase';
   import { REFRESH_MS } from '../workflows/board';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
-  import { filterRows, groupRows, listedSessions, projectOfCwd, type OverviewRow as Row } from './overview';
+  import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
   import OverviewRow from './OverviewRow.svelte';
+  import { openRow, overviewRows } from './rows';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
-  const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
-
   // The rows without their state clock: `first` is the fallback when this window never saw another state.
-  const base = $derived<(Omit<Row, 'at'> & { first: number })[]>([
-    ...listedSessions(sessions.all, isOpen).map((s) => {
-      const key = (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
-      const name = sessionTitle(s);
-      return {
-        id: s.id,
-        state: stateOf(s),
-        title: key && name.startsWith(key) ? name.slice(key.length).trim() || name : name,
-        key,
-        project: projects.byId(s.project_id),
-        first: Date.parse(s.created_at),
-        session: s,
-        outside: null,
-        run: null,
-      };
-    }),
-    ...sessions.elsewhere.map((o) => ({
-      id: o.id,
-      state: stateOfOutside(o),
-      title: o.title,
-      key: o.ticket?.key ?? null,
-      project: projectOfCwd(projects.list, o.cwd),
-      first: Date.parse(o.updated_at),
-      session: null,
-      outside: o,
-      run: null,
-    })),
-    ...workflowRuns.list.map((run) => ({
-      id: run.run_id, // `wf_…`: never a session id or uuid
-      state: stateOfRun(run, sessions.all),
-      title: run.title ?? run.workflow,
-      key: run.ticket_key ?? (run.ticket_number != null ? `#${run.ticket_number}` : null),
-      project: run.project_id ? projects.byId(run.project_id) : null,
-      first: run.ended_at_ms ?? run.started_at_ms,
-      session: sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null,
-      outside: null,
-      run,
-    })),
-  ]);
+  const base = $derived(overviewRows());
 
   // Rows that just entered Needs you: the tint plays once.
   const fresh = new SvelteSet<string>();
@@ -138,13 +96,6 @@
     root?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  // revealSession leaves the view (activateProject) and focuses the session's pane; a run with no session lands on Workflows, that run selected (#579).
-  async function open(r: Row): Promise<void> {
-    if (r.session) await revealSession(r.session.id);
-    else if (!r.run) await jumpOutside(r.id);
-    else openView('workflows', r.run.run_id);
-  }
-
   function filterKeys(e: KeyboardEvent): void {
     if (e.key === 'Escape') overviewFilter.text = '';
     else if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
@@ -173,7 +124,7 @@
         break;
       case 'Enter':
         if ((e.target as HTMLElement).closest('button.fold')) return; // the fold toggles itself
-        if (cur) void open(cur);
+        if (cur) void openRow(cur);
         break;
       case 'e':
         if (cur?.session)
@@ -278,7 +229,7 @@
               selId = l.row.id;
               root?.focus();
             }}
-            onopen={() => void open(l.row)}
+            onopen={() => void openRow(l.row)}
             ontinted={() => fresh.delete(l.row.id)}
           />
         {/if}
@@ -299,7 +250,7 @@
     <OverviewDetail
       row={cur}
       session={cur.session}
-      onopen={() => cur && void open(cur)}
+      onopen={() => cur && void openRow(cur)}
       onleave={() => root?.focus()}
     />
   {/if}

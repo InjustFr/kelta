@@ -10,10 +10,22 @@ import { ACTIONS } from '$lib/gen/actions';
 import { effectiveChords } from '$lib/keys/manager';
 import { paneSession } from '$lib/layout';
 import { trackerAssign } from '$lib/ipc/commands';
-import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
-import { attentionRank, lampOf, type LampLevel } from '$lib/stores/reducers';
+import {
+  plugins,
+  projects,
+  reviews,
+  sessions,
+  settings,
+  tickets,
+  toasts,
+  ui,
+  work,
+  workflowRuns,
+} from '$lib/stores';
+import { stateOf, stateOfRun, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
+import { GROUPS } from '../../views/overview/overview';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -35,12 +47,21 @@ import { startAnotherPr, startWorkOnTicket, ticketWork } from '../../views/work/
 import { workKey } from '../../views/work/phase';
 import { recentPlaces } from '../jumplist';
 import { sessionIcon, sessionKindName, statusLabel, toolIcon } from '../labels';
-import { activateProject, focusedPane, focusedSession, openContent, railTools, revealSession } from '../nav';
+import {
+  activateProject,
+  focusedPane,
+  focusedSession,
+  openContent,
+  openView,
+  railTools,
+  revealSession,
+} from '../nav';
 
 export type PaletteGroup =
   | 'Recent'
   | 'Work items'
   | 'Sessions'
+  | 'Workflow runs'
   | 'Projects'
   | 'Actions'
   | 'Tools'
@@ -57,8 +78,9 @@ export interface PaletteItem {
   /** Extra words matched by the query, not shown. */
   keywords?: string;
   kbd?: string;
-  icon: string;
-  lamp?: LampLevel;
+  icon?: string;
+  /** Shown as a StateIcon in place of the object icon. */
+  state?: RunState;
   /** A settings key's current value (All projects), shown at the row's end. */
   value?: string;
   /** An on/off setting: drawn as a switch, ↵ flips it. */
@@ -71,10 +93,11 @@ export interface PaletteItem {
 /** Display order of the groups when the query is empty (headers are translated where shown). */
 export const GROUP_ORDER: readonly PaletteGroup[] = [
   msg('Recent'),
-  msg('Work items'),
   msg('Sessions'),
-  msg('Projects'),
+  msg('Workflow runs'),
+  msg('Work items'),
   msg('Actions'),
+  msg('Projects'),
   msg('Tools'),
   msg('Commands'),
   msg('Tickets'),
@@ -121,7 +144,7 @@ export function sessionItems(): PaletteItem[] {
   return [...sessions.all]
     .sort(
       (a, b) =>
-        attentionRank(b.attention) - attentionRank(a.attention) || a.created_at.localeCompare(b.created_at),
+        GROUPS.indexOf(stateOf(a)) - GROUPS.indexOf(stateOf(b)) || a.created_at.localeCompare(b.created_at),
     )
     .map((s) => ({
       id: `session:${s.id}`,
@@ -129,12 +152,32 @@ export function sessionItems(): PaletteItem[] {
       label: sessionLabel(s),
       detail: sessionDetail(s),
       icon: sessionIcon(s.kind),
-      lamp: lampOf(s.attention, s.status === 'working'),
+      // Shells and editors show their object icon unless they failed (DIRECTION §7).
+      state: s.kind.type === 'claude' || s.exit_code ? stateOf(s) : undefined,
       run: () => void revealSession(s.id),
     }));
 }
 
-/** Every unfinished work item: `[lamp] KEY title`, the phase as meta; matches key, title, branch. */
+/** The runs of the last 24 h (#598), by state like sessions; a run opens its Claude session, else its row in Workflows. */
+export function runItems(): PaletteItem[] {
+  return workflowRuns.list
+    .map((run) => ({ run, state: stateOfRun(run, sessions.all) }))
+    .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
+    .map(({ run, state }) => {
+      const session = sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid);
+      return {
+        id: `run:${run.run_id}`,
+        group: 'Workflow runs' as const,
+        label: run.title ?? run.workflow,
+        detail: [run.ticket_key, run.workflow, run.phase].filter(Boolean).join(SEP),
+        icon: 'workflow',
+        state,
+        run: () => void (session ? revealSession(session.id) : openView('workflows', run.run_id)),
+      };
+    });
+}
+
+/** Every unfinished work item: `KEY title`, the phase as meta; matches key, title, branch. */
 export function workItems(): PaletteItem[] {
   return unfinishedWork().map((w) => {
     const phase = phaseNow(w);
@@ -144,22 +187,36 @@ export function workItems(): PaletteItem[] {
       label: `${workKey(w)} ${workTitle(w)}`,
       detail: [phase.label, w.branch].join(SEP),
       icon: 'git-branch',
-      lamp: phase.lamp === 'none' ? undefined : phase.lamp,
       // work_resume recreates a closed tab and resumes Claude.
       run: () => void goToWork(w),
     };
   });
 }
 
-export function projectItems(): PaletteItem[] {
-  return projects.list.map((p) => ({
-    id: `project:${p.id}`,
-    group: 'Projects' as const,
-    label: p.name,
-    detail: p.builtin ? t('Home') : p.open ? t('open project') : t('closed project'),
-    icon: p.builtin ? 'house' : 'folder',
-    run: () => void activateProject(p.id),
-  }));
+/** `onpick` (ui.pickProject): no Home, the pick is handed over; `closed`: only the closed projects (#363). */
+export function projectItems(
+  only: { closed?: boolean; onpick?: (id: ProjectId) => void } = {},
+): PaletteItem[] {
+  return projects.list
+    .filter((p) => (!only.onpick || !p.builtin) && (!only.closed || !p.open))
+    .map((p) => ({
+      id: `project:${p.id}`,
+      group: 'Projects' as const,
+      label: p.name,
+      detail: p.builtin ? t('Home') : p.open ? t('open project') : t('closed project'),
+      keywords: p.id,
+      icon: p.builtin ? 'house' : 'folder-git-2',
+      run: () => void (only.onpick ? only.onpick(p.id) : openProject(p.id)),
+    }));
+}
+
+async function openProject(id: ProjectId): Promise<void> {
+  try {
+    if (!projects.byId(id)?.open) await projects.open(id);
+    await activateProject(id);
+  } catch (err) {
+    toasts.error(err, t('Opening the project failed'));
+  }
 }
 
 export function actionItems(): PaletteItem[] {
@@ -180,7 +237,6 @@ export function actionItems(): PaletteItem[] {
     group: 'Actions' as const,
     label: t(a.label),
     kbd: effectiveChords(a.id, keys, platform)[0],
-    icon: 'command',
     run: () => void dispatch(a.id),
   }));
 }
@@ -247,7 +303,6 @@ export function commandItems(): PaletteItem[] {
       label: cmd.title,
       detail: origin,
       kbd: cmd.keybinding ?? undefined,
-      icon: 'zap',
       run: () => void dispatch(`plugin.command.${cmd.id}`, { ctx }),
     });
   };
@@ -271,7 +326,6 @@ export function commandItems(): PaletteItem[] {
         group: 'Commands',
         label: t('Open {name}', { name: s.title }),
         detail: p.name,
-        icon: 'zap',
         run: () =>
           void dispatch(`plugin.command.${p.id}/open:${s.id}`, {
             ctx: project ? { extra: { project_id: project } } : {},
@@ -291,7 +345,7 @@ export function workflowItems(): PaletteItem[] {
     group: 'Commands' as const,
     label: t('Run {workflow}', { workflow: w.label }),
     detail: w.description || undefined,
-    icon: 'play',
+    icon: 'workflow',
     run: () => void runWorkflowOn(project, w, null),
   }));
 }
@@ -323,7 +377,7 @@ export function settingsItems(): PaletteItem[] {
             label,
             detail: [f.path, helpOf(f.path, f.node)].filter(Boolean).join(SEP),
             keywords: keywordsOf(f.path).join(' '),
-            icon: s.icon,
+            icon: 'settings',
             open,
             ...(f.kind === 'bool'
               ? { checked: v === true, run: () => toggleSetting(f.path, label) }
@@ -337,21 +391,21 @@ export function settingsItems(): PaletteItem[] {
       id: `setting:${s.id}`,
       group: 'Settings' as const,
       label: t('Settings: {section}', { section: t(s.label) }),
-      icon: s.icon,
+      icon: 'settings',
       run: () => void dispatch('settings.open', { section: s.id }),
     })),
     {
       id: 'settings:changed',
       group: 'Settings' as const,
       label: t('Settings: {section}', { section: t('Changed by you') }),
-      icon: 'rotate-ccw-clock',
+      icon: 'settings',
       run: () => void dispatch('settings.open', { changed: true }),
     },
     {
       id: 'settings:file',
       group: 'Settings' as const,
       label: t('Edit settings file'),
-      icon: 'file-code',
+      icon: 'settings',
       run: () => void dispatch('settings.open', { toml: true }),
     },
     ...keys,
@@ -405,34 +459,27 @@ function ticketVerbs(hit: TicketItem): PaletteItem[] {
   const id = `ticket:${ref.account}:${ref.key}`;
   const project = hit.project_ids[0] ?? projects.activeId;
   const detail = hit.ticket.title;
-  const verb = (name: string, label: string, icon: string, run: () => void | Promise<void>): PaletteItem => ({
+  const verb = (name: string, label: string, run: () => void | Promise<void>): PaletteItem => ({
     id: `${id}:${name}`,
     group: 'Tickets',
     label,
     detail,
-    icon,
+    icon: 'ticket',
     run,
   });
   return [
-    verb('start', t('Start work on {key}', { key: ref.key }), 'play', () => void startWorkOnTicket(ref)),
+    verb('start', t('Start work on {key}', { key: ref.key }), () => void startWorkOnTicket(ref)),
     ...(ticketWork(ref).length > 0
-      ? [
-          verb(
-            'another',
-            t('Start another PR on {key}', { key: ref.key }),
-            'plus',
-            () => void startAnotherPr(ref),
-          ),
-        ]
+      ? [verb('another', t('Start another PR on {key}', { key: ref.key }), () => void startAnotherPr(ref))]
       : []),
-    verb('workflow', t('Run workflow on {key}…', { key: ref.key }), 'play', () => void pickWorkflow(ref)),
-    verb('move', t('Move {key} to…', { key: ref.key }), 'arrow-right', () =>
+    verb('workflow', t('Run workflow on {key}…', { key: ref.key }), () => void pickWorkflow(ref)),
+    verb('move', t('Move {key} to…', { key: ref.key }), () =>
       ui.openSheet('tickets.move', { ticket: hit.ticket, project_id: project }),
     ),
     // A tracker that cannot assign from Kelta (caps) offers no assign verb.
     ...(hit.caps.assign
       ? [
-          verb('assign', t('Assign {key} to me', { key: ref.key }), 'user', async () => {
+          verb('assign', t('Assign {key} to me', { key: ref.key }), async () => {
             try {
               tickets.patch(await trackerAssign({ ticket: ref, assignee: { kind: 'me' } }));
               toasts.info(t('{key} assigned to you', { key: ref.key }));
@@ -445,7 +492,6 @@ function ticketVerbs(hit: TicketItem): PaletteItem[] {
     verb(
       'browser',
       t('Open {key} in browser', { key: ref.key }),
-      'external-link',
       () => void dispatch('tickets.open_in_browser', { url }),
     ),
   ];

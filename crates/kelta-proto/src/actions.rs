@@ -93,7 +93,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("palette.open", "Command palette", ["cmd+k"], Some(":"), Global),
     a!("project.switcher", "Switch project", ["cmd+p"], Some("p"), Global),
     // The switcher filtered to closed projects (#363).
-    a!("project.open", "Open project", [], None, Global),
+    a!("project.open", "Open project…", [], None, Global),
     a!("project.new", "Add project", [], None, Global),
     // shortcut: `project.goto.N` selects rail row N (any project); the id is misnamed but keeps
     // `[keys.bindings]` overrides valid. Rename it with an alias in `lib/keys/manager.ts` if that matters.
@@ -116,7 +116,9 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tool.goto.7", "Open tool 7", ["cmd+alt+7"], None, Global),
     a!("tool.goto.8", "Open tool 8", ["cmd+alt+8"], None, Global),
     a!("tool.goto.9", "Open tool 9", ["cmd+alt+9"], None, Global),
-    a!("inbox.open", "Open Queue", ["cmd+0"], Some("0"), Global),
+    a!("overview.open", "Open Overview", ["cmd+0"], Some("0"), Global),
+    // Only with app.tracker_views on (settings.hides); Linux derives ctrl+alt+shift+0 beside overview.open's cmd+0.
+    a!("inbox.open", "Open Queue", ["cmd+shift+0"], None, Global),
     // `cmd+ctrl` has no Linux twin: `ctrl+<arrow>` is word motion in shells and editors.
     a!("project.next", "Next project", ["cmd+ctrl+]"], linux["ctrl+shift+pagedown"], Some(")"), Global),
     a!("project.prev", "Previous project", ["cmd+ctrl+["], linux["ctrl+shift+pageup"], Some("("), Global),
@@ -141,7 +143,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tickets.groom", "Groom tickets", [], None, Global),
     a!("reviews.open", "Open pull requests", ["cmd+shift+r"], Some("r"), Global),
     a!("scope.clear", "Show all projects", [], None, Global),
-    a!("workflows.open", "Open Workflows", [], None, Global),
+    a!("workflows.open", "Open Workflows", ["cmd+e"], Some("W"), Global),
     // The active project's Tickets beside Reviews For me over Reviews Mine, in one tab (#374).
     a!("tickets.overview", "Open tickets and pull requests side by side", [], None, Global),
     a!("attention.next", "Next waiting", ["cmd+j"], Some("u"), Global),
@@ -162,19 +164,19 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("terminal.paste", "Paste", ["cmd+v"], Some("]"), Terminal),
     a!("settings.open", "Open settings", ["cmd+,"], Some(","), Global),
     a!("rail.toggle", "Toggle sidebar", ["cmd+b"], Some("b"), Global),
-    // Hides the rail and the docked Story panel, holds notifications about other work (#421).
-    a!("view.focus", "Focus mode", ["cmd+shift+f"], Some("f"), Global),
+    // Hides the rail and the docked Story panel, holds notifications about other work (#421). Palette only, no chord (DIRECTION §10).
+    a!("view.focus", "Focus mode", [], Some("f"), Global),
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
     // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
     a!("work.menu", "Work menu", ["cmd+."], Some("."), Global),
     a!("work.next", "Work: Next action", [], Some("Enter"), Global),
-    a!("work.story", "Work: Story panel", ["cmd+i"], None, Global),
+    a!("work.story", "Work: Story panel", ["cmd+i"], Some("i"), Global),
     a!("work.review_delta", "Work: Review changes since last look", [], Some("v"), Global),
     a!("work.review_diff", "Work: Review diff", [], None, Global),
     a!("work.ship", "Work: Ship / Push", [], Some("d"), Global),
     a!("work.mark_reviewed", "Work: Mark reviewed", [], None, Global),
-    a!("work.edit_note", "Work: Edit next: note", [], Some("e"), Global),
+    a!("work.edit_note", "Work: Edit next: note", [], None, Global),
     a!("work.fix", "Work: Fix with Claude", [], None, Global),
     a!("work.rebase", "Work: Rebase", [], None, Global),
     a!("work.rebase_continue", "Work: Continue rebase", [], None, Global),
@@ -187,7 +189,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("work.create_ticket", "Work: Create ticket", [], None, Global),
     a!("work.open_ticket", "Work: Open ticket", [], None, Global),
     a!("work.open_pr", "Work: Open PR", [], None, Global),
-    a!("work.finish", "Work: Finish", [], None, Global),
+    a!("work.finish", "Finish worktree", [], None, Global),
     a!("work.park", "Work: Park", [], None, Global),
     a!("work.force_push", "Work: Force push…", [], None, Global),
     a!("work.rebase_ask_claude", "Work: Ask Claude to resolve conflicts", [], None, Global),
@@ -248,7 +250,9 @@ mod tests {
             ("work.start", "ctrl+shift+enter"),
             ("pane.zoom", "ctrl+alt+shift+enter"),
             ("project.goto.1", "ctrl+shift+1"),
-            ("inbox.open", "ctrl+shift+0"),
+            ("inbox.open", "ctrl+alt+shift+0"),
+            ("overview.open", "ctrl+shift+0"),
+            ("workflows.open", "ctrl+shift+e"),
             ("tool.goto.1", "ctrl+alt+shift+1"),
             ("pane.focus_left", "ctrl+alt+shift+left"),
             ("settings.open", "ctrl+shift+,"),
@@ -260,17 +264,15 @@ mod tests {
             ("terminal.copy", "ctrl+shift+c"),
             ("terminal.paste", "ctrl+shift+v"),
             ("terminal.search", "ctrl+shift+f"),
-            ("view.focus", "ctrl+alt+shift+f"),
             ("capture.open", "ctrl+shift+n"),
         ] {
             assert_eq!(linux(id), [want], "{id}");
         }
-        assert_eq!(find("view.focus").unwrap().mac, ["cmd+shift+f"]);
+        assert!(find("view.focus").unwrap().mac.is_empty());
         assert_eq!(find("terminal.search").unwrap().mac, ["cmd+f"]);
         assert_eq!(find("capture.open").unwrap().mac, ["cmd+n"]);
         assert!(find("work.new").is_none());
-        // Every Mac chord has a Linux one holding Ctrl+Shift, no chord repeats a modifier and none is shared.
-        let mut seen = std::collections::BTreeSet::new();
+        // Every Mac chord has a Linux one holding Ctrl+Shift and no chord repeats a modifier.
         for a in ACTIONS {
             let chords = a.linux();
             assert_eq!(chords.is_empty(), a.mac.is_empty(), "{}", a.id);
@@ -282,7 +284,32 @@ mod tests {
                 assert_eq!(uniq.len(), mods.len(), "{}: {c}", a.id);
                 assert!(!c.contains("cmd"), "{}: {c}", a.id);
                 assert!(mods.contains(&"ctrl") && mods.contains(&"shift"), "{}: {c}", a.id);
-                assert!(seen.insert(c.clone()), "{}: {c} bound twice", a.id);
+            }
+        }
+    }
+
+    /// One action per chord on macOS, Linux `super` (the Mac set as is) and Linux `ctrl_shift` (#585). Global
+    /// actions fire in terminals and editors too, so a chord is unique across the catalog, whatever its context.
+    #[test]
+    fn no_chord_conflicts_on_any_platform() {
+        fn norm(chord: &str) -> String {
+            let mut parts: Vec<_> = chord.split('+').collect();
+            let key = parts.pop().unwrap();
+            parts.sort_unstable();
+            parts.push(key);
+            parts.join("+")
+        }
+        let mac = |a: &ActionMeta| a.mac.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>();
+        let modes: [(&str, &dyn Fn(&ActionMeta) -> Vec<String>); 2] =
+            [("macos and linux super", &mac), ("linux ctrl_shift", &ActionMeta::linux)];
+        for (mode, chords) in modes {
+            let mut seen = BTreeMap::new();
+            for a in ACTIONS {
+                for c in chords(a) {
+                    if let Some(other) = seen.insert(norm(&c), a.id) {
+                        panic!("{mode}: {c} bound to {other} and {}", a.id);
+                    }
+                }
             }
         }
     }

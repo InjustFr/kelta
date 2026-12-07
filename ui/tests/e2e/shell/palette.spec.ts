@@ -1,4 +1,4 @@
-// Command palette, project switcher, Next waiting (attention.next, Mod+J) and the jumplist across projects.
+// The one palette (⌘K, ⌘P on projects), the Overview and Workflows chords, ⌘J (attention.next) and the jumplist across projects.
 import { expect, test } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
@@ -27,6 +27,21 @@ test.describe('palette', () => {
       SESSIONS.billingClaude,
     );
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
+  });
+
+  test('empty query lists sessions with state icons first, actions without icons', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    const rows = page.getByTestId('palette-item');
+    const labels = await rows.locator('.label').allTextContents();
+    const firstState = await rows.evaluateAll((els) => els.findIndex((e) => e.querySelector('[data-state]')));
+    expect(firstState).toBeGreaterThanOrEqual(0);
+    expect(firstState).toBeLessThan(labels.indexOf('Split right'));
+    await expect(page.locator('[data-testid="palette-item"] [data-state="needs"]').first()).toBeVisible();
+    await page.getByTestId('palette-input').fill('split right');
+    await expect(rows.first()).toContainText('Split right');
+    await expect(rows.first().locator('.k-icon')).toHaveCount(0);
   });
 
   test('finds actions, projects, tools and settings sections', async ({ page }) => {
@@ -134,41 +149,37 @@ test.describe('palette', () => {
     await expect(page.getByTestId('new-session')).toBeVisible();
   });
 
-  test('project switcher opens and activates a project', async ({ page }) => {
+  test('⌘P opens the palette on projects', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+P');
-    // A load, not an assertion: the switcher chunk is lazy and takes seconds on a loaded machine (#485).
-    await page.getByTestId('switcher').waitFor();
-    await page.getByTestId('switcher-input').fill('kelta');
+    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
+    await page.getByTestId('palette').waitFor();
+    await expect(page.getByTestId('palette').locator('.group')).toHaveText(['Projects']);
+    await page.getByTestId('palette-input').fill('kelta');
     await page.keyboard.press('Enter');
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
     await expect(page.locator('[data-testid="workspace"][data-project-id="kelta-tools"]')).toBeVisible();
   });
 
-  test('Next waiting walks the jump queue across projects', async ({ page }) => {
+  test('⌘0 opens Overview, ⌘E Workflows', async ({ page }) => {
     await boot(page);
-    // First waiting row: Claude replied on the billing scratch item.
-    // The terminal has focus and keeps Ctrl+J: the prefix reaches attention.next.
-    await page.keyboard.press('Control+Shift+Space');
-    await page.keyboard.type('u');
+    await page.keyboard.press('Control+Shift+Digit0');
+    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
+    await page.keyboard.press('Control+Shift+E');
+    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
+  });
+
+  test('⌘J focuses the oldest Needs you session', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+J');
     await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(page.getByTestId('jump-hud')).toContainText(/^1\/\d+ · needs input · /);
-    // Showing its tab marks the reply seen (#489): it leaves the queue, so the failed start now leads.
-    await expect.poll(async () => (await callsOf(page, 'work_seen')).length).toBeGreaterThan(0);
-    // Then the failed start in billing (error band).
-    await dispatch(page, 'attention.next');
-    await expect(page.getByTestId('jump-hud')).toContainText(/^1\/\d+ · error · /);
+    await expect(page.getByTestId('jump-hud')).toContainText(/^1 of \d+ · Needs you · /);
     const focused = page.locator('[data-testid="pane"][data-focused="true"]');
-    const billingPane = await focused.getAttribute('data-pane-id');
-    // Then SHOP-155 to review: its closed work tab is recreated around its Claude session.
-    await dispatch(page, 'attention.next');
-    await expect.poll(() => activeProject(page)).toBe('shop');
-    await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
+    await expect(focused.locator('[data-testid="terminal-pane"]')).toHaveAttribute(
+      'data-session-id',
+      SESSIONS.billingClaude,
+    );
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
-    // Back skips shop's old tab, passed through while the work tab was recreated.
-    await dispatch(page, 'nav.back');
-    await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(focused).toHaveAttribute('data-pane-id', billingPane!);
   });
 
   test('nav.back returns to the exact pane after Mod+J, kelta-ctl next and kelta-ctl focus-project', async ({
@@ -191,8 +202,6 @@ test.describe('palette', () => {
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('u');
     await expect.poll(() => activeProject(page)).toBe('billing');
-    // Showing the replied item's tab clears its reply (#489) before the queue is walked again.
-    await expect.poll(async () => (await callsOf(page, 'work_seen')).length).toBeGreaterThan(0);
     await dispatch(page, 'nav.back');
     await backToNvim();
     await dispatch(page, 'nav.forward');
@@ -201,7 +210,7 @@ test.describe('palette', () => {
     await backToNvim();
 
     await ctl({ cmd: 'next' });
-    await expect(page.getByTestId('jump-hud')).toContainText(/^1\//);
+    await expect(page.getByTestId('jump-hud')).toContainText(/^2 of /);
     await expect(focused).not.toHaveAttribute('data-session-id', SESSIONS.shopNvim);
     await ctl({ cmd: 'back' });
     await backToNvim();
