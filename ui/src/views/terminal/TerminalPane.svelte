@@ -14,8 +14,10 @@
   import { terminalUi } from '$lib/terminal/ui.svelte';
   import type { TerminalView, ViewState } from '$lib/terminal/view';
   import { dispatch } from '$lib/actions';
-  import { outsideJump } from '$lib/ipc/commands';
+  import { outsideJump, sessionTextTail } from '$lib/ipc/commands';
+  import { stateOf } from '$lib/state';
   import { Button, currentPlatform, EmptyState, ErrorState, Kbd, Lamp, Menu, type MenuItem } from '$lib/ui';
+  import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte'; // by path: the $lib/ui index would make a cycle
 
   import { phaseNow } from '../work/live';
   import { workKey } from '../work/phase';
@@ -43,6 +45,24 @@
   const exitCode = $derived(viewState.exitCode ?? session?.exit_code ?? null);
   // Its Claude runs in an external terminal or tmux (#347): this pane only waits for it.
   const host = $derived(session?.claude?.host);
+
+  // Claude asks (DIRECTION §5.2, #581): its question in a strip above the terminal, which fits to the rest.
+  const needs = $derived(!!session && stateOf(session) === 'needs');
+  // Claude's own numbered prompt (needs_input, no MCP question) is read from the last lines, as in the Overview detail.
+  let tail = $state('');
+  $effect(() => {
+    if (!needs) return;
+    void session?.status; // reloaded on status changes, not on each output frame
+    let alive = true;
+    sessionTextTail({ id: sessionId, max_lines: 20 })
+      .then((text) => {
+        if (alive) tail = text;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  });
 
   async function focusHost(): Promise<void> {
     try {
@@ -196,7 +216,8 @@
 
   function oncontextmenu(e: MouseEvent): void {
     // Applications that track the mouse own the right click.
-    if (!view || view.term.modes.mouseTrackingMode !== 'none') return;
+    if (!view || view.term.modes.mouseTrackingMode !== 'none' || !container?.contains(e.target as Node))
+      return;
     e.preventDefault();
     menu = { x: e.clientX, y: e.clientY };
   }
@@ -210,6 +231,11 @@
   {oncontextmenu}
   role="presentation"
 >
+  {#if session && needs}
+    <section class="needs" data-testid="needs-strip" aria-label={t('Needs you')}>
+      <ClaudeAnswer {session} {tail} onleave={() => view?.focus()} />
+    </section>
+  {/if}
   <div class="host" bind:this={container}></div>
 
   {#if searching && view}
@@ -319,6 +345,8 @@
 <style>
   .terminal {
     position: relative;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     height: 100%;
     background: var(--k-term-bg);
@@ -326,8 +354,18 @@
   }
 
   .host {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .needs {
+    flex: none;
+    max-height: 50%;
+    overflow-y: auto;
+    padding: var(--k-space-2) var(--k-space-3);
+    background: var(--k-state-needs-tint);
+    color: var(--k-fg);
   }
 
   .claims {

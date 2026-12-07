@@ -146,7 +146,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tickets.overview", "Open tickets and pull requests side by side", [], None, Global),
     a!("attention.next", "Next waiting", ["cmd+j"], Some("u"), Global),
     a!("attention.prev", "Previous waiting", ["cmd+shift+j"], Some("U"), Global),
-    a!("attention.peek", "Peek waiting session", ["cmd+shift+y"], Some("y"), Global),
     a!("nav.back", "Go back", ["cmd+ctrl+left"], linux["ctrl+alt+shift+["], Some("-"), Global),
     a!("nav.forward", "Go forward", ["cmd+ctrl+right"], linux["ctrl+alt+shift+]"], Some("="), Global),
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),

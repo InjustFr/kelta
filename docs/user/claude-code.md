@@ -30,8 +30,8 @@ Kelta's MCP server gives Claude its ticket tools, also in a `claude` you start i
 ## Questions from Claude
 
 In a session Kelta starts, Claude has an `ask` tool: a question with up to nine fixed answers and an optional
-Markdown body. Kelta shows one button per answer on the session's row in the Queue and in Peek (`Cmd+Shift+Y`,
-`Ctrl+Shift+Y` on Linux). A click types the answer into the session and presses Enter, so Claude gets it as your
+Markdown body. Kelta shows one button per answer on the session's row in the Queue, in Peek and in a strip above the session's
+terminal. A click types the answer into the session and presses Enter, so Claude gets it as your
 next message. Typing something else works too. While the session shows one of Claude's own prompts (a permission
 request), the buttons are off until you answer that prompt, so the click cannot answer it by mistake.
 

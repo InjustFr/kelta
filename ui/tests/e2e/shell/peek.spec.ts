@@ -1,4 +1,4 @@
-// Peek & reply (ticket #139): the popover opens from a rail row, a Now row and the key,
+// Peek & reply (ticket #139): the popover opens from a rail row and a Now row,
 // answers through session_write and never attaches a terminal to the peeked session.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -30,24 +30,6 @@ test.describe('peek', () => {
     await page.keyboard.press('Escape');
     await expect(peek(page)).toHaveCount(0);
     await expect(textarea(page)).toBeFocused();
-  });
-
-  test('the key opens it from a terminal; a reply goes as a bracketed paste then Enter', async ({ page }) => {
-    await boot(page);
-    await textarea(page).focus();
-    await page.keyboard.press('Control+Shift+Y');
-    await expect(peek(page)).toHaveAttribute('data-session-id', SESSIONS.billingClaude);
-    await page.keyboard.type('yes');
-    await page.keyboard.press('Enter');
-    await expect(peek(page)).toHaveCount(0);
-    await expect
-      .poll(async () =>
-        (await callsOf(page, 'session_write'))
-          .filter((c) => c.args?.id === SESSIONS.billingClaude)
-          .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
-      )
-      .toEqual(['\x1b[200~yes\x1b[201~', '\r']);
-    expect(await attached(page, SESSIONS.billingClaude)).toBe(false);
   });
 
   test('another row and a Now row peek their own session', async ({ page }) => {
