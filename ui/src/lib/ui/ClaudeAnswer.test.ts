@@ -70,4 +70,14 @@ describe('ClaudeAnswer', () => {
     expect(container.querySelector('use[href="#i-message-circle-question-mark"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Send' }).querySelector('use[href="#i-send"]')).not.toBeNull();
   });
+
+  it("Claude's own prompt (needs_input, no question): its menu as buttons that write the raw digit", async () => {
+    const onleave = vi.fn();
+    const tail = 'Do you want to proceed?\n❯ 1. Yes\n  2. No, and tell Claude what to do\n\n Esc to cancel';
+    render(ClaudeAnswer, { session: { ...base, status: 'needs_input' }, tail, onleave });
+    expect(screen.getByTestId('claude-menu')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /No, and tell Claude/ }));
+    await waitFor(() => expect(writes()).toEqual(['2']));
+    await waitFor(() => expect(onleave).toHaveBeenCalled());
+  });
 });

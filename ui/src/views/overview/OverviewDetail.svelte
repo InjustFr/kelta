@@ -2,12 +2,13 @@
   // The selected session's detail beside the Overview list (#580): where it is, what Claude plans, the last
   // lines, and the question to answer when it needs you.
   import { t } from '$lib/i18n/index.svelte';
-  import type { ClaudeTaskState, SessionInfo } from '$lib/gen';
+  import type { SessionInfo } from '$lib/gen';
   import { sessionTextTail } from '$lib/ipc/commands';
   import { work } from '$lib/stores';
   import { Button, Icon, ICON_FOR } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
 
+  import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import type { OverviewRow } from './overview';
 
   interface Props {
@@ -22,21 +23,19 @@
   const branch = $derived((session.work_item_id && work.get(session.work_item_id)?.branch) || null);
   const tasks = $derived(session.claude?.tasks ?? []);
 
-  const MARK: Record<ClaudeTaskState, { icon: string; label: () => string }> = {
-    completed: { icon: 'circle-check', label: () => t('Completed') },
-    in_progress: { icon: 'circle-dot', label: () => t('In progress') },
-    pending: { icon: 'circle', label: () => t('Pending') },
-  };
-
   let tail = $state({ id: '', text: '' });
   $effect(() => {
     // Reloaded on status and lifecycle changes, not on each output frame (as the peek).
     const id = session.id;
     void session.status;
     void session.lifecycle;
+    // A late answer for a session no longer selected must not replace the current one.
+    const set = (text: string) => {
+      if (session.id === id) tail = { id, text };
+    };
     sessionTextTail({ id, max_lines: TAIL_LINES })
-      .then((text) => (tail = { id, text }))
-      .catch(() => (tail = { id, text: '' }));
+      .then(set)
+      .catch(() => set(''));
   });
 </script>
 
@@ -54,18 +53,16 @@
   </p>
   {#if tasks.length}
     <h4 class="k-caption caption"><Icon name={ICON_FOR.tasks} size={14} />{t('Tasks')}</h4>
-    <ul class="tasks" data-testid="overview-tasks">
-      {#each tasks as k, i (k.id ?? i)}
-        <li class={k.state} aria-current={k.state === 'in_progress' ? 'step' : undefined}>
-          <Icon name={MARK[k.state].icon} size={14} label={MARK[k.state].label()} /><span>{k.title}</span>
-        </li>
-      {/each}
-    </ul>
+    <ClaudeTasks {tasks} testid="overview-tasks" />
   {/if}
   {#if tail.id === session.id && tail.text}<pre
       class="tail"
       data-testid="overview-tail">{tail.text}</pre>{/if}
-  {#if row.state === 'needs'}{#key session.id}<ClaudeAnswer {session} {onleave} />{/key}{/if}
+  {#if row.state === 'needs'}{#key session.id}<ClaudeAnswer
+        {session}
+        tail={tail.id === session.id ? tail.text : ''}
+        {onleave}
+      />{/key}{/if}
   <div><Button variant="primary" size="sm" chord="Enter" onclick={onopen}>{t('Open')}</Button></div>
 </aside>
 
@@ -114,27 +111,6 @@
     gap: var(--k-s1);
     margin: 0;
     color: var(--k-fg-muted);
-  }
-  .tasks {
-    display: flex;
-    flex-direction: column;
-    gap: var(--k-s1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .tasks li {
-    display: flex;
-    align-items: baseline;
-    gap: var(--k-s2);
-    color: var(--k-fg-muted);
-  }
-  .tasks li.in_progress {
-    color: var(--k-fg);
-    font-weight: 600;
-  }
-  .tasks li.completed {
-    text-decoration: line-through;
   }
   .tail {
     margin: 0;

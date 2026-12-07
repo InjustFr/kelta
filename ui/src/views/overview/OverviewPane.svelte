@@ -4,6 +4,7 @@
   import { SvelteSet } from 'svelte/reactivity';
 
   import { t, tn } from '$lib/i18n/index.svelte';
+  import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
   import { STATE_WORD, stateOfOutside, stateOf, type RunState } from '$lib/state';
   import { projects, sessions, toasts, work } from '$lib/stores';
@@ -15,6 +16,7 @@
   import { elapsed, sessionTitle } from '../../shell/labels';
   import { revealSession } from '../../shell/nav';
   import { answer } from '../../shell/peek.svelte';
+  import { detectMenu } from '../../shell/peekMenu';
   import { jumpOutside } from '../inbox/now';
   import { questionOf } from '../work/phase';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
@@ -172,15 +174,27 @@
         clearOverviewFilter();
         break;
       default: {
-        // `1`–`9` answer the selected session's question (#580); never behind Claude's own prompt.
+        // `1`–`9` answer the selected session's question (#580). Behind Claude's own prompt (needs_input) the
+        // digit goes raw to its menu, as the peek does, and only when the tail shows that option.
         const s = cur?.session;
-        const option =
-          s && s.status !== 'needs_input' && /^[1-9]$/.test(e.key)
-            ? questionOf(s)?.options[Number(e.key) - 1]
-            : undefined;
-        if (!s || !option) return;
+        if (!s || !/^[1-9]$/.test(e.key)) return;
+        const key = e.key;
         // One answer at a time: a held or repeated key must not type the option again.
-        if (!inflight.has(s.id)) void inflight.track(s.id, () => answer(s.id, option));
+        if (inflight.has(s.id)) break;
+        if (s.status === 'needs_input') {
+          if (!questionOf(s))
+            void inflight.track(s.id, async () => {
+              const menu = detectMenu(await sessionTextTail({ id: s.id, max_lines: 20 }).catch(() => ''));
+              if (menu?.some((o) => o.key === key))
+                await sessionWrite(s.id, key).catch((err: unknown) =>
+                  toasts.error(err, t('Sending to the session failed')),
+                );
+            });
+        } else {
+          const option = questionOf(s)?.options[Number(key) - 1];
+          if (option) void inflight.track(s.id, () => answer(s.id, option));
+          else return;
+        }
       }
     }
     e.preventDefault();
