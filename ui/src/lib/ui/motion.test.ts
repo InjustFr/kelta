@@ -64,11 +64,13 @@ describe('motion (#398)', () => {
     expect(document.querySelector('[data-travel]')).toBeNull();
     setMotion('on');
     b.dataset.run = 'x';
+    b.className = 'selected';
     expect(pair('o').map((c) => c.duration)).toEqual([0, 0]);
     const ghost = document.querySelector('[data-travel]')!;
     expect(document.querySelectorAll('[data-travel]')).toHaveLength(1);
     expect(ghost.getAttribute('aria-hidden')).toBe('true');
     expect(ghost.hasAttribute('data-run')).toBe(false);
+    expect(ghost.classList.contains('selected')).toBe(false);
     expect(animate).toHaveBeenCalledWith(expect.any(Array), {
       duration: 160,
       easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)',
@@ -80,6 +82,28 @@ describe('motion (#398)', () => {
     expect(b.style.opacity).toBe('');
     expect(cfg(moveIn(b, { key: 'new' })).duration).toBe(0);
     expect(document.querySelector('[data-travel]')).toBeNull();
+    if (!had) delete proto.animate;
+  });
+
+  it('dispose lands the copy of a move in flight and shows the card (#638)', () => {
+    const proto = Element.prototype as { animate?: unknown };
+    const had = 'animate' in proto;
+    proto.animate = () => ({}) as Animation;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    setMotion('on');
+    const cfg = (c: TransitionConfig | (() => TransitionConfig)) => (typeof c === 'function' ? c() : c);
+    const { moveOut, moveIn, dispose } = movePair();
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    document.body.append(a, b);
+    const o = moveOut(a, { key: 'd' });
+    const i = moveIn(b, { key: 'd' });
+    cfg(o);
+    cfg(i);
+    expect(document.querySelector('[data-travel]')).not.toBeNull();
+    dispose();
+    expect(document.querySelector('[data-travel]')).toBeNull();
+    expect(b.style.opacity).toBe('');
     if (!had) delete proto.animate;
   });
 

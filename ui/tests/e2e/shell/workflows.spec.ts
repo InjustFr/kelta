@@ -212,6 +212,12 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
       status: 'failed',
       ended_at_ms: Date.now() - 60_000,
     });
+    Object.assign(runs[7]!, {
+      ticket_number: null,
+      ticket_key: 'PLATFORM-1234567890-VERYLONG',
+      status: 'failed',
+      ended_at_ms: Date.now() - 60_000,
+    });
     mock.state.workflowBoard.runs = runs;
     mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never });
   });
@@ -247,6 +253,15 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
   const key = code.locator('[data-run="wf_6"][data-state="failed"] .key');
   expect(await key.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect((await code.locator('.lane').boundingBox())!.width).toBeLessThan(250);
+  // A long key ellipsizes in its track: it stops before the time and the lane never scrolls sideways.
+  const long = await code.locator('[data-run="wf_7"]').evaluate((card) => ({
+    clipped: card.querySelector('.key')!.scrollWidth > card.querySelector('.key')!.clientWidth,
+    before:
+      card.querySelector('.key')!.getBoundingClientRect().right <=
+      card.querySelector('.when')!.getBoundingClientRect().left + 1,
+    wide: card.closest('.lane')!.scrollWidth > card.closest('.lane')!.clientWidth,
+  }));
+  expect(long).toEqual({ clipped: true, before: true, wide: false });
 
   const lane = code.locator('.lane');
   const head = code.locator('h3');

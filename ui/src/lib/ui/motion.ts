@@ -74,11 +74,14 @@ type Move = (node: Element, params: { key: string }) => TransitionConfig | (() =
  * the board, since the lanes clip their own cards. Reduced: the card fades in where it lands (90ms, opacity only). Off, or no
  * counterpart (first load, a new run, another workflow): it just shows or goes.
  */
-export function movePair(): { moveOut: Move; moveIn: Move } {
+export function movePair(): { moveOut: Move; moveIn: Move; dispose: () => void } {
   const [send, receive] = crossfade({ duration: DURATION.move, easing: cubicOut, fallback: () => still });
   // Where each leaving card was, read before Svelte removes it; its arriving counterpart takes it.
   const from = new Map<string, DOMRect>();
+  // The flights in the air: `dispose` lands them when the pane goes mid-move.
+  const flights = new Set<() => void>();
   return {
+    dispose: () => [...flights].forEach((end) => end()),
     moveOut(node, params) {
       const m = motion();
       if (m === 'off') return still;
@@ -103,41 +106,61 @@ export function movePair(): { moveOut: Move; moveIn: Move } {
         const rect = from.get(params.key);
         from.delete(params.key);
         // paired() first: it also clears crossfade's own maps.
-        if (paired().duration && rect) travel(rect, node as HTMLElement);
+        if (paired().duration && rect) travel(rect, node as HTMLElement, flights);
         return still;
       };
     },
   };
 }
 
-/** The flight (#638): a copy of the arriving card over everything but menus, from `rect` to where the card landed; the card shows when the copy lands. */
-function travel(rect: DOMRect, card: HTMLElement): void {
+/**
+ * The flight (#638): a copy of the arriving card, in a layer clipped to the `[data-flight-bounds]` ancestor (the board; the viewport
+ * if none), from `rect` to where the card landed; the card shows when the copy lands.
+ */
+function travel(rect: DOMRect, card: HTMLElement, flights: Set<() => void>): void {
   const at = card.getBoundingClientRect();
+  const box =
+    card.closest('[data-flight-bounds]')?.getBoundingClientRect() ??
+    new DOMRect(0, 0, innerWidth, innerHeight);
   const ghost = card.cloneNode(true) as HTMLElement;
   ghost.removeAttribute('data-run');
   ghost.removeAttribute('aria-current');
+  ghost.classList.remove('selected');
   ghost.setAttribute('aria-hidden', 'true');
-  ghost.inert = true;
   ghost.dataset.travel = '';
   Object.assign(ghost.style, {
-    position: 'fixed',
-    left: `${at.left}px`,
-    top: `${at.top}px`,
+    position: 'absolute',
+    left: `${at.left - box.left}px`,
+    top: `${at.top - box.top}px`,
     width: `${at.width}px`,
     height: `${at.height}px`,
     margin: '0',
+  });
+  const layer = document.createElement('div');
+  layer.inert = true;
+  Object.assign(layer.style, {
+    position: 'fixed',
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    overflow: 'hidden',
     zIndex: 'var(--k-z-drawer)',
     pointerEvents: 'none',
   });
+  layer.append(ghost);
   // Clone first: the copy must not inherit the hidden card's opacity.
   card.style.opacity = '0';
-  document.body.append(ghost);
+  document.body.append(layer);
+  const end = () => {
+    flights.delete(end);
+    layer.remove();
+    card.style.opacity = '';
+  };
+  flights.add(end);
   const a = ghost.animate(
     [{ transform: `translate(${rect.left - at.left}px, ${rect.top - at.top}px)` }, { transform: 'none' }],
     { duration: DURATION.move, easing: EASE },
   );
-  a.onfinish = a.oncancel = () => {
-    ghost.remove();
-    card.style.opacity = '';
-  };
+  a.onfinish = a.oncancel = end;
 }

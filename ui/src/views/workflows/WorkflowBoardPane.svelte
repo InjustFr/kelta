@@ -1,7 +1,7 @@
 <script lang="ts">
   // Pane workflow_board (#564, #577, #627): the Workflows view, a board of one Claude Code workflow's runs, a column per phase and a card per run, read from the
   // script and Claude's run files on each refresh; nothing is stored in Kelta (ARCHITECTURE §7.7).
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
 
   import { t } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
@@ -35,7 +35,8 @@
   let now = $state(Date.now());
   let seq = 0;
   // One pair per pane (#638): two Workflows panes never pair a card with the other's.
-  const { moveOut, moveIn } = movePair();
+  const { moveOut, moveIn, dispose } = movePair();
+  onDestroy(dispose);
 
   async function load(): Promise<void> {
     const n = ++seq;
@@ -300,7 +301,7 @@
       {#if board.runs.length === 0}
         <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
       {/if}
-      <div class="board" style:--n={cols.length}>
+      <div class="board" data-flight-bounds style:--n={cols.length}>
         {#each cols as col (col.finished ? 'finished' : 'p:' + col.title)}
           <section
             class="col"
@@ -642,6 +643,20 @@
     background: var(--k-state-failed-tint);
   }
 
+  /* The flying copy (#638) crosses other columns: opaque (the dark tints are translucent) and lifted. */
+  .card:global([data-travel]) {
+    background-color: var(--k-raised);
+    box-shadow: var(--k-shadow);
+  }
+
+  .card:global([data-travel])[data-state='needs'] {
+    background-image: linear-gradient(var(--k-state-needs-tint), var(--k-state-needs-tint));
+  }
+
+  .card:global([data-travel])[data-state='failed'] {
+    background-image: linear-gradient(var(--k-state-failed-tint), var(--k-state-failed-tint));
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .card:not(.selected):hover {
       box-shadow: inset 0 0 0 1px var(--k-line-strong);
@@ -664,6 +679,7 @@
   .key {
     grid-area: key;
     justify-self: start;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
