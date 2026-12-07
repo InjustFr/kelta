@@ -251,7 +251,8 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
   }
 
   const key = code.locator('[data-run="wf_6"][data-state="failed"] .key');
-  expect(await key.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // +1: Chromium rounds scrollWidth and clientWidth apart on fractional text widths (Linux fonts).
+  expect(await key.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect((await code.locator('.lane').boundingBox())!.width).toBeLessThan(250);
   // A long key ellipsizes in its track: it stops before the time and the lane never scrolls sideways.
   const long = await code.locator('[data-run="wf_7"]').evaluate((card) => ({
