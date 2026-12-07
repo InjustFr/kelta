@@ -83,4 +83,16 @@ describe('elapsed (#573)', () => {
   it('seconds, minutes, hours', () => {
     expect([0, 59_000, 60_000, 3_599_000, 3_600_000].map(elapsed)).toEqual(['<1m', '<1m', '1m', '59m', '1h']);
   });
+
+  it('hours up to 48 h, then days (#645)', () => {
+    const H = 3_600_000;
+    expect([30_000, 59 * 60_000, 47 * H, 48 * H, 49 * H, 72 * H].map(elapsed)).toEqual([
+      '<1m',
+      '59m',
+      '47h',
+      '48h',
+      '2d',
+      '3d',
+    ]);
+  });
 });

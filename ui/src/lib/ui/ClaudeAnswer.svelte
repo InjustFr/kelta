@@ -110,8 +110,18 @@
   }
   .opts {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--k-s1);
+  }
+  .opts :global(.k-button) {
+    justify-content: space-between;
+    height: auto;
+    min-height: var(--k-control-height-sm);
+    padding-block: var(--k-space-2);
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
   .reply {
     display: flex;
