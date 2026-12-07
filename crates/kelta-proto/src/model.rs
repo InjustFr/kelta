@@ -1066,6 +1066,16 @@ pub struct WorkflowBoardRun {
     pub review: Option<ReviewRef>,
 }
 
+/// `workflow_runs_recent` (#598): one run of the last 24 h, of any workflow, with that workflow's phase titles.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WorkflowRecentRun {
+    pub workflow: String,
+    /// The script's `meta.phases` titles, each once; empty when it declares none or is not found.
+    pub phases: Vec<String>,
+    #[serde(flatten)]
+    pub run: WorkflowBoardRun,
+}
+
 /// `next_up_list`: the list and snoozes, plus the tickets I have seen (`account:key`, the `New` badge).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct NextUp {

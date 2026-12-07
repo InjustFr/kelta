@@ -12,6 +12,7 @@ import type {
   WorkKind,
 } from '$lib/gen';
 import { allPanes, validateLayout } from '$lib/layout';
+import { stateOfRun } from '$lib/state';
 
 import { COMMAND_NAMES, call, eventsSubscribe } from './commands';
 import { MOCK_FIXTURES, createMockTransport, danglingSessions } from './mock';
@@ -530,6 +531,16 @@ describe('mock transport', () => {
     controls.state.work.find((w) => w.id === item.id)!.branch = 'feat/custom';
     const again = await call('work_plan', { project_id: 'shop', source: { kind: 'ticket', ticket } });
     expect([again.existing, again.branch]).toEqual([item.id, 'feat/custom']);
+  });
+
+  it('workflow_runs_recent spans two workflows and all five states', async () => {
+    const { transport, controls } = createMockTransport();
+    setTransport(transport);
+    const runs = await call('workflow_runs_recent', {});
+    expect(new Set(runs.map((r) => r.workflow))).toEqual(new Set(['ticket-pass', 'feature-build']));
+    expect(runs.every((r) => r.phases.length > 0)).toBe(true);
+    const states = new Set(runs.map((r) => stateOfRun(r, controls.state.sessions)));
+    expect(states).toEqual(new Set(['working', 'needs', 'done', 'failed', 'idle']));
   });
 
   it('reset restores the fixtures', async () => {
