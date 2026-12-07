@@ -1,0 +1,34 @@
+// Sentence case and no blue chrome (#649): blue lives only in the --line-azure and --line-cobalt project lines.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { oklab, parseHex } from '$lib/theme/hex';
+
+// Terminal palettes, imported themes and the pre-#253 project swatches are terminal colours, not chrome.
+const SKIP = /^lib\/(gen|terminal|theme)\/|\.test\.|(^|\/)mock\.ts$/;
+const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  .filter((f) => /\.(svelte|css|ts)$/.test(f) && !SKIP.test(f))
+  .map((f) => [f, readFileSync(join('src', f), 'utf8')] as const);
+
+const blue = (hex: string) => {
+  const [, a, b] = oklab(parseHex(hex)!);
+  const h = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  return Math.hypot(a, b) >= 0.04 && h >= 220 && h <= 280;
+};
+
+describe('chrome', () => {
+  it('never uppercases text', () =>
+    expect(files.filter(([, s]) => /text-transform:\s*uppercase/.test(s)).map(([f]) => f)).toEqual([]));
+
+  it('has no blue hex outside the project lines and the terminal tokens', () => {
+    const hits = files.flatMap(([f, s]) =>
+      s
+        .split('\n')
+        .filter((l) => !/--line-(azure|cobalt)|--k-term-/.test(l))
+        .flatMap((l) => (l.match(/#[0-9a-f]{6}\b/gi) ?? []).filter(blue).map((h) => `${f} ${h}`)),
+    );
+    expect(hits).toEqual([]);
+  });
+});

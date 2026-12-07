@@ -146,10 +146,10 @@
   }
 
   .ins {
-    color: var(--k-ok);
+    color: var(--diff-add-mark);
   }
 
   .del {
-    color: var(--k-danger);
+    color: var(--diff-del-mark);
   }
 </style>

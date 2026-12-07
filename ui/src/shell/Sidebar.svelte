@@ -378,13 +378,13 @@
     {@render place('workflows', ICON_FOR.workflow, 'workflows')}
 
     {#if settings.trackerViews}
-      <h2 class="caption-text">{t('Tracker')}</h2>
+      <h2 class="caption-text k-caption">{t('Tracker')}</h2>
       {@render place('now', ICON_FOR.queue, 'inbox')}
       {@render place('tickets', ICON_FOR.ticket, 'tickets')}
       {@render place('reviews', ICON_FOR.pullRequest, 'reviews')}
     {/if}
 
-    <h2 class="caption-text">{t('Projects')}</h2>
+    <h2 class="caption-text k-caption">{t('Projects')}</h2>
     <div class="scroll">
       {#each rail as p (p.id)}
         {@const tabs = layout.get(p.id)?.tabs ?? []}
@@ -741,9 +741,6 @@
 
   .caption-text {
     margin: calc(var(--k-s5) - var(--row-gap)) var(--k-s3) calc(var(--k-s2) - var(--row-gap));
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
     color: var(--k-sign-ink-2);
   }
 

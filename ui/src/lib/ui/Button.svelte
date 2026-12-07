@@ -55,7 +55,7 @@
     gap: var(--k-space-2);
     height: var(--k-control-height);
     padding: 0 var(--k-space-4);
-    border-radius: var(--k-radius);
+    border-radius: var(--k-r-button);
     border: 1px solid var(--k-border);
     font-size: var(--k-font-size);
     font-weight: var(--k-weight-medium);

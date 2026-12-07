@@ -61,7 +61,7 @@
   <span class="one">
     <StateIcon state={row.state} />
     <span class="title"
-      >{#if row.key}<span class="k-mono key">{row.key}</span>{/if}{row.title}</span
+      >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
     >
     {#if row.project}<span
         class="project"

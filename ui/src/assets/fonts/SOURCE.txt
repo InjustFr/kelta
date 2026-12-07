@@ -9,3 +9,14 @@ Every other glyph is unchanged (FontForge's private PfEd table is dropped).
 Licence: LICENSE (MIT). Served as the CSS family "Kelta Symbols" (ui/src/styles/base.css).
 Third-party glyph sets and their licences (CC BY 4.0 attribution, OFL, Apache 2.0): NOTICE.md, shipped in
 the app bundles under licenses/fonts/.
+
+Archivo variable (wght 100-900, wdth 62-125%), @fontsource-variable/archivo@5.3.1 (npm), upstream
+https://github.com/Omnibus-Type/Archivo. Files copied unchanged: archivo-latin-wdth-normal.woff2 ->
+Archivo-latin.woff2 and archivo-latin-ext-wdth-normal.woff2 -> Archivo-latin-ext.woff2 (Fontsource's Latin and
+Latin-ext subsets). Licence: SIL OFL 1.1 (NOTICE.md). Served as the CSS family "Archivo" (ui/src/styles/base.css).
+
+JetBrains Mono variable (wght 100-800), @fontsource-variable/jetbrains-mono@5.3.1 (npm), upstream
+https://github.com/JetBrains/JetBrainsMono. Files copied unchanged: jetbrains-mono-latin-wght-normal.woff2 ->
+JetBrainsMono-latin.woff2 and jetbrains-mono-latin-ext-wght-normal.woff2 -> JetBrainsMono-latin-ext.woff2.
+Licence: SIL OFL 1.1 (NOTICE.md). Served as the CSS family "Kelta Mono" (ui/src/styles/base.css), so terminals
+asking for "JetBrains Mono" keep the user's installed font.

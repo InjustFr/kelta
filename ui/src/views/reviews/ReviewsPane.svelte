@@ -1015,7 +1015,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--k-space-1);
-    font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
     color: var(--k-fg-muted);
   }

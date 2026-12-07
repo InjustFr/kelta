@@ -42,7 +42,7 @@
     height: var(--k-control-height);
     padding: 0;
     border: none;
-    border-radius: var(--k-radius);
+    border-radius: var(--k-r-button);
     background: transparent;
     color: var(--k-fg-chrome);
     cursor: pointer;

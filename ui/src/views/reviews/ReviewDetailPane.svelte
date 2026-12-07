@@ -363,7 +363,7 @@
                         style:width="{(f.deletions / big) * 100}%"
                       ></i></span
                     >
-                    <span class="k-mono k-num delta"
+                    <span class="k-num delta"
                       ><span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span></span
                     >
                   </li>
@@ -655,11 +655,11 @@
   }
 
   .fbar .a {
-    background: var(--k-ok);
+    background: var(--diff-add-mark);
   }
 
   .fbar .d {
-    background: var(--k-danger);
+    background: var(--diff-del-mark);
   }
 
   .delta {
@@ -683,11 +683,11 @@
   }
 
   .add {
-    color: var(--k-ok);
+    color: var(--diff-add-mark);
   }
 
   .del {
-    color: var(--k-danger);
+    color: var(--diff-del-mark);
   }
 
   .muted {
