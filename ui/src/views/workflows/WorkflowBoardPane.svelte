@@ -429,7 +429,6 @@
 
   .wf.selected {
     background: var(--k-bg-selected-row);
-    box-shadow: inset 2px 0 0 var(--k-accent);
   }
 
   .wf-name {
@@ -544,10 +543,6 @@
   .run.selected,
   .run.selected .left {
     background: var(--k-bg-selected-row);
-  }
-
-  .run.selected .left {
-    box-shadow: inset 2px 0 0 var(--k-accent);
   }
 
   .group-head {

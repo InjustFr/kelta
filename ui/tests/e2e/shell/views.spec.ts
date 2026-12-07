@@ -131,7 +131,7 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
   }
 });
 
-test('selected rows carry a 2px accent bar and keys are neutral in the Queue, Tickets and Pull requests', async ({
+test('selected rows carry no side bar and keys are neutral in the Queue, Tickets and Pull requests', async ({
   page,
 }) => {
   await boot(page);
@@ -149,7 +149,7 @@ test('selected rows carry a 2px accent bar and keys are neutral in the Queue, Ti
 
   await dispatch(page, 'inbox.open');
   await expect(page.getByTestId('inbox-pane').locator('.row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="inbox-pane"] .row.selected')).shadow).toContain(bar);
+  expect((await style('[data-testid="inbox-pane"] .row.selected')).shadow).not.toContain(bar);
   expect((await style('[data-testid="inbox-pane"] .row.grid:not(.selected) .id')).color).toBe(muted);
 
   await dispatch(page, 'tickets.open');
@@ -157,11 +157,11 @@ test('selected rows carry a 2px accent bar and keys are neutral in the Queue, Ti
   await expect(tickets.locator('.k-row-key').first()).toBeVisible();
   if (!(await tickets.locator('.k-row.selected').count())) await page.keyboard.press('ArrowDown');
   await expect(tickets.locator('.k-row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="tickets-pane"] .k-row.selected')).shadow).toContain(bar);
+  expect((await style('[data-testid="tickets-pane"] .k-row.selected')).shadow).not.toContain(bar);
   expect((await style('[data-testid="tickets-pane"] .k-row:not(.selected) .k-row-key')).color).toBe(muted);
 
   await dispatch(page, 'reviews.open');
   await expect(page.getByTestId('reviews-pane').locator('.row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="reviews-pane"] .row.selected')).shadow).toContain(bar);
+  expect((await style('[data-testid="reviews-pane"] .row.selected')).shadow).not.toContain(bar);
   expect((await style('[data-testid="reviews-pane"] .row.grid:not(.selected) .num')).color).toBe(muted);
 });
