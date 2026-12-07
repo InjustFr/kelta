@@ -155,6 +155,18 @@ describe('Overview rows', () => {
     });
   });
 
+  it('stateCounts counts a blocked session once, however many runs wait on it', () => {
+    const blocked = s({ id: 'b1', project_id: 'shop', status: 'needs_input' });
+    const uuid = blocked.claude!.session_uuid;
+    const runs = [
+      recent({ session_uuid: uuid, run_id: 'wf_1' }),
+      recent({ session_uuid: uuid, run_id: 'wf_2' }),
+    ];
+    expect(stateCounts([blocked], [], runs, () => true).needs).toBe(1);
+    // Its project is closed: the session row is not listed, so a run still counts.
+    expect(stateCounts([blocked], [], runs, () => false).needs).toBe(2);
+  });
+
   it('runTrack: stations up to the phase, a phase outside meta.phases last', () => {
     expect(runTrack({ phase: 'Code', phases: ['Spec', 'Code', 'PR'] })).toEqual([
       'passed',

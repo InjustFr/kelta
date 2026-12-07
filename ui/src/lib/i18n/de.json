@@ -3054,11 +3054,10 @@
     "one": "{n} untätig",
     "other": "{n} untätig"
   },
-  "Filter sessions": "Sitzungen filtern",
   "Filter by title, ticket or project (/)": "Nach Titel, Ticket oder Projekt filtern (/)",
   "Filter by project": "Nach Projekt filtern",
-  "No Claude session": "Keine Claude-Sitzung",
-  "No matching session": "Keine passende Sitzung",
+  "Nothing running or waiting": "Nichts läuft oder wartet",
+  "Nothing matches": "Keine Treffer",
   "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden",
   "Open session": "Sitzung öffnen",
   "Edit settings file": "Einstellungsdatei bearbeiten",

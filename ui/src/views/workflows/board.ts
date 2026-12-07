@@ -9,7 +9,7 @@ import type {
   WorkflowRecentRun,
 } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
-import { stateOfRun, type RunState } from '$lib/state';
+import { isRunning, stateOfRun, type RunState } from '$lib/state';
 
 /** The re-armed refresh while the view is visible (ARCHITECTURE §13: one-shot, no interval). */
 export const REFRESH_MS = 5_000;
@@ -37,7 +37,7 @@ export function groups(
   now: number,
 ): { progress: Placed[]; finished: Placed[] } {
   const placed = b.runs.map((run) => ({ run, state: stateOfRun(run, all, now) }));
-  const live = (p: Placed) => p.state === 'working' || p.state === 'needs';
+  const live = (p: Placed) => isRunning(p.state);
   const end = (p: Placed) => p.run.ended_at_ms ?? p.run.last_activity_ms;
   return {
     progress: placed.filter(live).sort((a, c) => a.run.started_at_ms - c.run.started_at_ms),
@@ -59,7 +59,7 @@ export function span(ms: number): string {
 
 export type ListedWorkflow = { name: string; runs: number; running: number; failed: number };
 
-/** The left list (#583): each workflow's runs of the last 24 h (running = Working or Needs you), those with a run first, each part in core order. */
+/** The left list (#583): each workflow's runs of the last 24 h (running = isRunning), those with a run first, each part in core order. */
 export function workflowList(
   names: readonly string[],
   recent: readonly WorkflowRecentRun[],
@@ -71,7 +71,7 @@ export function workflowList(
     return {
       name,
       runs: states.length,
-      running: states.filter((s) => s === 'working' || s === 'needs').length,
+      running: states.filter(isRunning).length,
       failed: states.filter((s) => s === 'failed').length,
     };
   });
