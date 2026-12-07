@@ -305,7 +305,7 @@ Gating is the work menu's (§2.5): disabled keys on review items do nothing and 
 
 ### 3.4 Next waiting, without opening the Queue
 
-`attention.next` ("Next waiting", `⌘J`, `⇧⌘J` back) walks the waiting rows of the Queue in priority bands (SPEC §4), *going* to each row's place (like `g`), cycling on repeat. The bands, most urgent first: needs input (including outside sessions), error (a broken item, or a Claude stopped by an API error), ready for review, feedback and red CI on my PRs, review requests (blocking first). From there `⌘.` `↵` runs the action. So the whole day can be driven as: `⌘J`, look, `⌘.` `↵`, repeat. `attention.peek` (`⇧⌘Y`) shows the waiting session in a popover to answer it without going there.
+`attention.next` ("Next waiting", `⌘J`, `⇧⌘J` back) walks the waiting rows of the Queue in priority bands (SPEC §4), *going* to each row's place (like `g`), cycling on repeat. The bands, most urgent first: needs input (including outside sessions), error (a broken item, or a Claude stopped by an API error), ready for review, feedback and red CI on my PRs, review requests (blocking first). From there `⌘.` `↵` runs the action. So the whole day can be driven as: `⌘J`, look, `⌘.` `↵`, repeat. Inside a Claude session that needs you, a strip above its terminal shows the question, its answers and a reply field; the terminal fits to the rows left.
 
 ### 3.5 Palette
 
@@ -564,7 +564,6 @@ The other window-level chords:
 | `tickets.open` ("Open tickets") | `⇧⌘B` | `Ctrl+Alt+Shift+B` | `t` | global, the Library's Tickets |
 | `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as `⌘.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist (the top bar's `‹ ›`) |
-| `attention.peek` ("Peek waiting session") | `⇧⌘Y` | `Ctrl+Shift+Y` | `y` | global, peek and reply without switching |
 | `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
 | `info.toggle` ("Info") | `⌘I` | `Ctrl+Shift+I` | `i` | global, on a tab with a Claude session or a work item: shows or hides the Info drawer |
 | `work.start` ("Start or continue work") | `⌘↵` | `Ctrl+Shift+Enter` | `s` | anywhere but text fields, terminals included: submits the open work sheet or dialog, starts the marked or selected tickets, else on a work tab runs the next step (§2.4) |
