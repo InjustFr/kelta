@@ -3075,5 +3075,7 @@
   "No Claude session": "Aucune session Claude",
   "No matching session": "Aucune session correspondante",
   "Marking the session seen failed": "Impossible de marquer la session comme vue",
-  "Open session": "Ouvrir la session"
+  "Open session": "Ouvrir la session",
+  "Workflow run": "Exécution de workflow",
+  "Phase {n} of {total}, {phase}": "Phase {n} sur {total}, {phase}"
 }

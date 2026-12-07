@@ -5,7 +5,7 @@ import type { WorkflowBoard } from '$lib/gen';
 import { deliverUiEvent } from '$lib/ipc/events';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { GLOBAL, layout, projects, sessions, settings } from '$lib/stores';
+import { GLOBAL, layout, projects, sessions, settings, ui, workflowRuns } from '$lib/stores';
 
 import WorkflowBoardPane from './WorkflowBoardPane.svelte';
 
@@ -153,6 +153,16 @@ describe('WorkflowBoardPane', () => {
     await waitFor(() => expect(item('feature-build').getAttribute('aria-current')).toBe('true'));
     await fireEvent.keyDown(pane, { key: '[' });
     await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' }));
+  });
+
+  it("ui.select from Overview (#579) picks the run's workflow, selects the run and opens its detail", async () => {
+    await workflowRuns.load();
+    ui.select = { view: 'workflows', key: 'wf_b2c3d4e5' };
+    render(WorkflowBoardPane, { props: props() });
+    await waitFor(() => expect(row('wf_b2c3d4e5').getAttribute('aria-current')).toBe('true'));
+    expect(screen.getByTestId('run-detail')).toBeTruthy();
+    expect(ui.select).toBeNull();
+    expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' });
   });
 
   it("clicking a run opens its detail with Claude's phases, agents and last 10 log lines; Esc closes it, then passes", async () => {

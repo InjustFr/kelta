@@ -5,11 +5,11 @@
 
   import { t } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
-  import type { WorkflowBoard, WorkflowBoardRun, WorkflowRecentRun } from '$lib/gen';
+  import type { WorkflowBoard, WorkflowBoardRun } from '$lib/gen';
   import { onUiEvent } from '$lib/ipc/events';
-  import { openExternal, reviewGet, trackerGet, workflowBoard, workflowRunsRecent } from '$lib/ipc/commands';
+  import { openExternal, reviewGet, trackerGet, workflowBoard } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { projects, sessions, settings, toasts, ui } from '$lib/stores';
+  import { projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
   import { resolveProjectColor } from '$lib/theme';
   import { Badge, Button, EmptyState, ErrorState, Icon, Spinner, StateIcon } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
@@ -25,8 +25,6 @@
   // Plain, not state: `load` rewrites it with the workflow core picked, and that must not re-run the effect.
   let chosen: string | null = untrack(() => content.workflow ?? null);
   let board = $state<WorkflowBoard | null>(null);
-  /** Every workflow's runs of the last 24 h: the list's counts (`board.runs` covers the chosen workflow only). */
-  let recent = $state<WorkflowRecentRun[]>([]);
   /** The first read failed: nothing to show yet. */
   let error = $state<Error | null>(null);
   /** A later refresh failed: the last board stays. */
@@ -38,16 +36,20 @@
   async function load(): Promise<void> {
     const n = ++seq;
     try {
-      const [b, r] = await Promise.all([
-        workflowBoard({ workflow: chosen }),
-        // The counts are extra: a failed read keeps the last ones.
-        workflowRunsRecent().catch(() => null),
-      ]);
+      // The list's counts are the shared store's (never throws: a failed read keeps the last ones).
+      const [b] = await Promise.all([workflowBoard({ workflow: chosen }), workflowRuns.load()]);
       if (n !== seq) return;
       board = b;
-      if (r) recent = r;
       // Keep the default core picked, so a busier run elsewhere cannot flip the board on later refreshes.
       chosen = b.workflow;
+      if (landing?.workflow === b.workflow) {
+        const { run } = landing;
+        if (b.runs.some((x) => x.run_id === run)) {
+          sel = run;
+          detailOpen = true;
+        }
+        landing = null;
+      }
       error = null;
       stale = null;
       now = Date.now();
@@ -85,7 +87,7 @@
     board
       ? workflowList(
           board.workflows.map((w) => w.name),
-          recent,
+          workflowRuns.list,
           sessions.all,
           now,
         )
@@ -116,6 +118,17 @@
     // The focused link goes away with the detail: keep the keys on the pane.
     root?.focus({ preventScroll: true });
   }
+  // Overview's Enter on a run without a session (#579, `ui.select`): its workflow is picked, then the run selected with its detail open once that board arrives.
+  let landing: { workflow: string; run: string } | null = null;
+  $effect(() => {
+    const want = ui.select;
+    if (want?.view !== 'workflows') return;
+    ui.select = null;
+    const workflow = untrack(() => workflowRuns.list.find((r) => r.run_id === want.key)?.workflow);
+    if (!workflow) return;
+    landing = { workflow, run: want.key };
+    untrack(() => (workflow === chosen ? (tick += 1) : pick(workflow)));
+  });
   let allFinished = $state(false);
   const g = $derived(board ? groups(board, sessions.all, now) : { progress: [], finished: [] });
   const shownFinished = $derived(allFinished ? g.finished : g.finished.slice(0, FINISHED_SHOWN));

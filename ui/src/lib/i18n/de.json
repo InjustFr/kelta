@@ -3075,5 +3075,7 @@
   "No Claude session": "Keine Claude-Sitzung",
   "No matching session": "Keine passende Sitzung",
   "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden",
-  "Open session": "Sitzung öffnen"
+  "Open session": "Sitzung öffnen",
+  "Workflow run": "Workflow-Lauf",
+  "Phase {n} of {total}, {phase}": "Phase {n} von {total}, {phase}"
 }

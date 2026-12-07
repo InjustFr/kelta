@@ -6,8 +6,17 @@
   import { dispatch } from '$lib/actions';
   import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
   import { allPanes, paneSession } from '$lib/layout';
-  import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
-  import { STATE_WORD, stateOf } from '$lib/state';
+  import {
+    layout,
+    projects,
+    sessions,
+    settings,
+    toasts,
+    ui,
+    workflowRuns,
+    type GlobalView,
+  } from '$lib/stores';
+  import { STATE_WORD, stateOf, stateOfRun } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
   import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
@@ -49,16 +58,19 @@
   // `project.goto.N` index of each tab row.
   const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
 
-  // The badges: Needs you and Failed of the rows Overview lists (#575), and running workflow runs.
+  // The badges: Needs you and Failed of the rows Overview lists (#575, its runs included #579), and the runs in Working or Needs you (the board's running, board.ts workflowList).
   const counts = $derived(
-    stateCounts(sessions.all, sessions.elsewhere, (id) => projects.byId(id)?.open === true),
+    stateCounts(
+      sessions.all,
+      sessions.elsewhere,
+      workflowRuns.list,
+      (id) => projects.byId(id)?.open === true,
+    ),
   );
   const needs = $derived(counts.needs);
   const failed = $derived(counts.failed);
   const running = $derived(
-    Object.values(sessions.runs)
-      .flat()
-      .filter((r) => r.status === 'running').length,
+    workflowRuns.list.filter((r) => ['working', 'needs'].includes(stateOfRun(r, sessions.all))).length,
   );
 
   // The footer line (DIRECTION §4.7): what the status bar said, `Claude 3/4 · 5h 41%`.

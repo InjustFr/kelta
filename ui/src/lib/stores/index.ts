@@ -16,10 +16,12 @@ import { TicketsStore } from './tickets.svelte';
 import { ToastsStore } from './toasts.svelte';
 import { ToolsStore } from './tools.svelte';
 import { UiStore } from './ui.svelte';
+import { WorkflowRunsStore } from './workflowRuns.svelte';
 import { WorkStore } from './work.svelte';
 
 export { AttentionStore, LayoutStore, PluginsStore, ProjectsStore, ReviewsStore, SessionsStore };
 export { SettingsStore, TagsStore, TicketsStore, ToastsStore, ToolsStore, UiStore, WorkStore };
+export { WorkflowRunsStore };
 export type { Loadable } from './loadable';
 export { GLOBAL, type GlobalView } from './ui.svelte';
 export * from './reducers';
@@ -36,6 +38,7 @@ export const toasts = new ToastsStore();
 export const ui = new UiStore();
 export const tools = new ToolsStore();
 export const plugins = new PluginsStore();
+export const workflowRuns = new WorkflowRunsStore();
 /** Local tags (#349): no UiEvent touches them, so they stay out of `ALL`. */
 export const tags = new TagsStore();
 
@@ -55,6 +58,7 @@ const ALL = [
   ui,
   tools,
   plugins,
+  workflowRuns,
 ];
 
 /** Routes one UiEvent to every store (each ignores the types it does not handle). */
@@ -99,6 +103,7 @@ export function bootstrap(): Promise<BootstrapResult> {
       ['tags_get', tags.load()],
       ['settings_effective', settings.load().then((r) => (r.error ? Promise.reject(r.error) : r))],
     ];
+    void workflowRuns.load(); // the sidebar badge; never rejects, so not a startup task
     const results = await Promise.allSettled(tasks.map(([, p]) => p));
     const failed = tasks.filter((_, i) => results[i]?.status === 'rejected').map(([name]) => name);
     const active = projects.active;
