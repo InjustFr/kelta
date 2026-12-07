@@ -159,6 +159,9 @@ test('worst case: 80-character titles and a 40-character project name ellipsize,
     const shop = JSON.parse(JSON.stringify(window.__kelta!.stores.projects.byId('shop')));
     shop.name = 'Northwind Logistics Shipping Platform UI';
     mock.emit({ type: 'project.updated', project: shop });
+    const out = { ...mock.state.outside[0], preview: 'Reading every file in the monorepo '.repeat(9) };
+    mock.state.outside = [out];
+    mock.emit({ type: 'outside.updated', session: out });
     const title = 'Refactor the payment retry pipeline so that ledger writes stay idempotent '.padEnd(
       80,
       'x',
@@ -186,6 +189,10 @@ test('worst case: 80-character titles and a 40-character project name ellipsize,
   expect(await first.locator('.title').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
   expect(await first.locator('.project').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
   expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
+  const out = row(page, 'out-1'); // a 300-char preview ellipsizes and leaves the row's width alone
+  await expect(out.locator('.outside')).toBeVisible();
+  expect(await out.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
+  expect(await list.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
   const header = page.getByTestId('view-header');
   const before = await header.boundingBox();
   await list.evaluate((e) => (e.scrollTop = e.scrollHeight));

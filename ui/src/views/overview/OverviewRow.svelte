@@ -135,6 +135,8 @@
     color: var(--k-fg-muted);
   }
   .two {
+    min-width: 0; /* a grid item: without it the nowrap preview widens the track for both lines */
+    overflow: hidden;
     display: flex;
     padding-left: 24px; /* the 16px state icon and its 8px gap */
     gap: var(--k-s1);
