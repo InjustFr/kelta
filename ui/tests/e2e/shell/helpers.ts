@@ -74,16 +74,6 @@ export async function dispatch(page: Page, id: string, args?: Record<string, unk
   ] as const);
 }
 
-/** Boots and waits for the work tab's lazy chunks: the stage strip (tracker views on) shrinks the pane
- * area (#483), so pane boxes read before it go stale (#487); the Story panel is closed and takes no room (#576). */
-export async function bootSettled(page: Page): Promise<void> {
-  await boot(page);
-  // Loads, not assertions: lazy chunks take seconds on a loaded machine (#485).
-  await page.getByTestId('story-panel').waitFor({ state: 'attached' });
-  if (await page.evaluate(() => window.__kelta!.stores.settings.trackerViews))
-    await page.getByTestId('work-header').waitFor();
-}
-
 /** Custom window decorations in the mock's app_info: Kelta draws the title bar. */
 export async function customChrome(page: Page): Promise<void> {
   await page.addInitScript(() => {

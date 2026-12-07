@@ -7,6 +7,7 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { GLOBAL, layout, projects, sessions, settings, ui, workflowRuns } from '$lib/stores';
 
+import { info } from '../work/info.svelte';
 import WorkflowBoardPane from './WorkflowBoardPane.svelte';
 
 let mock: MockControls;
@@ -107,7 +108,7 @@ describe('WorkflowBoardPane', () => {
     await fireEvent.keyDown(pane, { key: 'o' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'open_external')).toBe(true));
     await fireEvent.keyDown(pane, { key: 'Enter' });
-    await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toContain('"kind":"claude_runs"'));
+    await waitFor(() => expect(info.isOpen('shop-t1')).toBe(true));
   });
 
   it('o opens the ticket in Kelta with the tracker views on', async () => {

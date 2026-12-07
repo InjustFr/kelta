@@ -1,4 +1,4 @@
-// Focus mode (#421, `view.focus`): the rail and the docked Story panel hide, the work bar stays. While
+// Focus mode (#421, `view.focus`): the sidebar and the Info drawer hide, the work bar stays. While
 // it is on, background info toasts and the backend's desktop notifications about other work are held
 // (a blocked Claude still notifies and still lights the "needs you" chip); leaving sums them up in one toast.
 
@@ -6,7 +6,6 @@ import { registerAction } from '$lib/actions';
 import { t } from '$lib/i18n/index.svelte';
 import { notifyFocus } from '$lib/ipc/commands';
 import { toasts } from '$lib/stores';
-import { story } from '../views/work/story/panel.svelte';
 
 /** Items the summary names before "+N more". */
 const SHOWN = 4;
@@ -44,7 +43,6 @@ class FocusStore {
   async toggle(): Promise<void> {
     if (this.on) return this.leave();
     this.on = true;
-    story.unfloat();
     toasts.held = [];
     toasts.heldRemote = 0;
     // `Esc` `Esc` leaves (KeyManager): the action exists only while focus mode is on.
@@ -55,7 +53,6 @@ class FocusStore {
   async leave(): Promise<void> {
     if (!this.on) return;
     this.on = false;
-    story.unfloat(); // a floating Story opened while focused (header sentence) must not pop up on leave
     this.#unregister?.();
     this.#unregister = null;
     const local = toasts.held ?? [];

@@ -32,6 +32,7 @@ async function mergeShop120(page: Page): Promise<void> {
 test.describe('ship', () => {
   test('refused while Claude works, then ⌘↵ ships and the toast key opens the PR', async ({ page }) => {
     await boot(page);
+    await dispatch(page, 'info.toggle');
     const header = page.getByTestId('work-header');
     await dispatch(page, 'work.ship', { id: SHOP_142 });
     const dialog = page.getByRole('dialog', { name: /^Ship SHOP-142/ });
@@ -106,6 +107,7 @@ test.describe('finish', () => {
     page,
   }) => {
     await boot(page);
+    await dispatch(page, 'info.toggle');
     const header = page.getByTestId('work-header');
     await claudeStatus(page, 'done');
     await dispatch(page, 'work.ship', { id: SHOP_142 });

@@ -6,7 +6,6 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, settings, work } from '$lib/stores';
 
-import { story } from './story/panel.svelte';
 import StoryPanel from './StoryPanel.svelte';
 
 let mock: MockControls;
@@ -22,9 +21,18 @@ beforeEach(async () => {
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
 const mount = (w: WorkItem, tabId = 'tab-x') =>
-  render(StoryPanel, { props: { projectId: w.project_id, tabId, workItemId: w.id } });
+  render(StoryPanel, {
+    props: {
+      projectId: w.project_id,
+      tabId,
+      paneId: 'p',
+      content: { kind: 'work_item', id: w.id },
+      visible: true,
+      focused: true,
+    },
+  });
 
-describe('Story panel', () => {
+describe('Story panel (work_item pane)', () => {
   it('sections in stage order; the current stage (Claude for SHOP-142) is open, Log folded', async () => {
     mount(item(0));
     const panel = await screen.findByTestId('story-panel');
@@ -66,33 +74,5 @@ describe('Story panel', () => {
   it('the delta reads +a −b, n files', async () => {
     mount(item(3)); // SHOP-155
     expect((await screen.findByTestId('story-changes')).textContent).toContain('+1890 −122, 9 files');
-  });
-
-  it('a tab starts closed, the panel mounted but hidden (#576); toggling persists per tab', async () => {
-    mount(item(0));
-    const panel = await screen.findByTestId('story-panel');
-    expect(panel.classList.contains('closed')).toBe(true);
-    story.toggle('tab-x');
-    await waitFor(() => expect(panel.classList.contains('closed')).toBe(false));
-    expect(story.isOpen('tab-y')).toBe(false);
-    expect(JSON.parse(localStorage.getItem('kelta.story.v1')!).open['tab-x']).toBe(true);
-  });
-
-  it('below 1280 it floats: open is not saved, unfloat closes it', () => {
-    story.wide = false;
-    localStorage.removeItem('kelta.story.v1');
-    try {
-      story.setOpen('tab-f', true);
-      expect(story.isOpen('tab-f')).toBe(true);
-      expect(story.isOpen('tab-g')).toBe(false);
-      expect(localStorage.getItem('kelta.story.v1') ?? '').not.toContain('tab-f');
-      story.toggle('tab-f');
-      expect(story.isOpen('tab-f')).toBe(false);
-      story.setOpen('tab-f', true);
-      story.unfloat();
-      expect(story.isOpen('tab-f')).toBe(false);
-    } finally {
-      story.wide = true;
-    }
   });
 });

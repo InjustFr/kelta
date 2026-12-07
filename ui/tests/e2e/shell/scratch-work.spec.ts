@@ -74,6 +74,7 @@ test.describe('scratch work items', () => {
     const [link] = await callsOf(page, 'work_link');
     expect(link?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, apply_side_effects: true });
     await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
+    await dispatch(page, 'info.toggle');
     await expect(page.getByTestId('story-changes')).toContainText(/wip\/fix-the-login-flake/);
   });
 
