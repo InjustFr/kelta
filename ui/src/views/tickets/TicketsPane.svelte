@@ -1255,9 +1255,15 @@
                 >
                   <span class="card-row first">
                     <span class="key">{item.ticket.ref.key}</span>
-                    <span title={shownPhase(item)?.label}
-                      ><StateIcon state={LAMP_STATE[shownPhase(item)?.lamp ?? 'none']} size={14} /></span
-                    >
+                    {#if LAMP_STATE[shownPhase(item)?.lamp ?? 'none']}
+                      <span title={shownPhase(item)?.label}
+                        ><StateIcon
+                          state={LAMP_STATE[shownPhase(item)?.lamp ?? 'none']}
+                          name={shownPhase(item)?.label}
+                          size={14}
+                        /></span
+                      >
+                    {/if}
                     {#if hasWork(item)}<Badge tone="accent" title={t('Local work in progress')}
                         >{t('work')}</Badge
                       >{/if}

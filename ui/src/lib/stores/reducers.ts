@@ -22,14 +22,10 @@ import { openPane } from '$lib/layout';
 
 export const ATTENTION_ORDER: readonly Attention[] = ['none', 'activity', 'done', 'error', 'needs_input'];
 
-export function attentionRank(a: Attention): number {
-  return ATTENTION_ORDER.indexOf(a);
-}
-
 /** Max-aggregation of attention levels (ARCH §5: ordered enum). */
 export function maxAttention(levels: Iterable<Attention>): Attention {
   let best: Attention = 'none';
-  for (const l of levels) if (attentionRank(l) > attentionRank(best)) best = l;
+  for (const l of levels) if (ATTENTION_ORDER.indexOf(l) > ATTENTION_ORDER.indexOf(best)) best = l;
   return best;
 }
 

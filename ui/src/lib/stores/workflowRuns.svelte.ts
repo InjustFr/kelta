@@ -40,7 +40,10 @@ export class WorkflowRunsStore {
   watch(): () => void {
     void this.load();
     if (this.#watchers++ === 0) this.#arm();
+    let released = false;
     return () => {
+      if (released) return;
+      released = true;
       if (--this.#watchers === 0) clearTimeout(this.#timer);
     };
   }

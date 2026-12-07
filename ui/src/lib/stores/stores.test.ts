@@ -187,7 +187,19 @@ describe('WorkflowRunsStore', () => {
     b();
     await vi.advanceTimersByTimeAsync(3 * REFRESH_MS);
     expect(reads()).toBe(start + 2);
-    vi.useRealTimers();
+  });
+
+  it('watch: a second release is a no-op, the count never goes negative', async () => {
+    vi.useFakeTimers();
+    const store = new WorkflowRunsStore();
+    const a = store.watch();
+    a();
+    a();
+    expect(vi.getTimerCount()).toBe(0);
+    const b = store.watch();
+    expect(vi.getTimerCount()).toBe(1);
+    b();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

@@ -1,5 +1,5 @@
 // MCP `ask` (#356) on the IPC mock: the question's options as buttons on the ticket row, in Now and
-// in Peek; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
+// in the answer panel; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
 // in the terminal clears the question too.
 import { expect, test, type Page } from '@playwright/test';
 

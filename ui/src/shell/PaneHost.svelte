@@ -317,20 +317,17 @@
       inset 0 -1px 0 var(--k-border);
   }
 
-  /* Call light (section 4.4): tint plus a leading bar, focused or not (focus is the top line). */
+  /* Call light (section 4.4): the needs tint, focused or not (focus is the top line). */
   header.asks {
     --k-fg-subtle: var(--k-fg-muted);
     background: var(--k-state-needs-tint);
     color: var(--k-fg);
-    box-shadow:
-      inset 3px 0 0 var(--k-state-needs),
-      inset 0 -1px 0 var(--k-border);
+    box-shadow: inset 0 -1px 0 var(--k-border);
   }
 
   .pane.focused header.asks {
     box-shadow:
       inset 0 2px 0 var(--project-color, var(--k-accent)),
-      inset 3px 0 0 var(--k-state-needs),
       inset 0 -1px 0 var(--k-border);
   }
 
