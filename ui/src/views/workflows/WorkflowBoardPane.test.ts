@@ -80,6 +80,21 @@ describe('WorkflowBoardPane', () => {
     expect(within(row('wf_bad')).getByText('Failed')).toBeTruthy();
   });
 
+  it('a Needs you run quiet for 15 min is not shown as Stalled', async () => {
+    const { runs } = mock.state.workflowBoard;
+    runs.push({
+      ...runs[0]!,
+      run_id: 'wf_ask',
+      session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0005',
+      last_activity_ms: Date.now() - 15 * 60_000,
+    });
+    render(WorkflowBoardPane, { props: props() });
+    await screen.findByTestId('workflow-board');
+    expect(within(row('wf_ask')).getByText('Needs you')).toBeTruthy();
+    expect(within(row('wf_ask')).queryByText('Stalled')).toBeNull();
+    expect(within(row('wf_ask')).getByText('spec-shop#142')).toBeTruthy();
+  });
+
   it('an undeclared phase is a dashed column after the declared ones', async () => {
     mock.state.workflowBoard.phases.push({ title: 'Fix', detail: '', declared: false });
     mock.state.workflowBoard.runs[0]!.phase = 'Fix';

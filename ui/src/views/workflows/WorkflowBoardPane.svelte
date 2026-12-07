@@ -335,7 +335,7 @@
             <div class="lane">
               {#each col.cards as { run: r, state } (r.run_id)}
                 {@const title = r.title ?? t('{name} run', { name })}
-                {@const stalled = isStalled(r, now)}
+                {@const stalled = state === 'failed' && isStalled(r, now)}
                 {@const detail = stalled ? t('Stalled') : col.finished ? r.result_status : r.agent}
                 <button
                   type="button"
