@@ -20,15 +20,6 @@ import { openPane } from '$lib/layout';
 
 // ---- helpers --------------------------------------------------------------------------------
 
-export const ATTENTION_ORDER: readonly Attention[] = ['none', 'activity', 'done', 'error', 'needs_input'];
-
-/** Max-aggregation of attention levels (ARCH §5: ordered enum). */
-export function maxAttention(levels: Iterable<Attention>): Attention {
-  let best: Attention = 'none';
-  for (const l of levels) if (ATTENTION_ORDER.indexOf(l) > ATTENTION_ORDER.indexOf(best)) best = l;
-  return best;
-}
-
 /** What a lamp shows: an attention level, `working` derived from session status, or a parked work item (#142). */
 export type LampLevel = Attention | 'working' | 'parked';
 

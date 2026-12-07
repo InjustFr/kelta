@@ -6,7 +6,6 @@ import type { ProjectInfo, SessionInfo, UiEvent } from '$lib/gen';
 import {
   attentionFromProjects,
   lampOf,
-  maxAttention,
   nextNeedingInput,
   reduceAccounts,
   reduceAttention,
@@ -40,12 +39,6 @@ describe('helpers', () => {
     expect(lampOf('done', true)).toBe('working');
     expect(lampOf('none', true)).toBe('working');
     expect(lampOf('done', false)).toBe('done');
-  });
-
-  it('maxAttention follows the enum order', () => {
-    expect(maxAttention([])).toBe('none');
-    expect(maxAttention(['activity', 'done'])).toBe('done');
-    expect(maxAttention(['needs_input', 'error', 'activity'])).toBe('needs_input');
   });
 
   it('scope keys and overlap', () => {

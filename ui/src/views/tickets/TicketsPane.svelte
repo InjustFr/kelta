@@ -1501,7 +1501,7 @@
     align-items: center;
   }
 
-  /* Lanes are bezel trays on the well, so each lane (and an empty drop target) has an edge. */
+  /* Lanes are trays on the ground, so each lane (and an empty drop target) has an edge. */
   .board {
     flex: 1;
     min-height: 0;
