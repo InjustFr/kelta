@@ -2,6 +2,13 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.17.0](https://github.com/InjustFr/kelta/compare/v1.16.0...v1.17.0) (2026-12-07)
+
+### Features
+
+* **terminal:** a Needs you strip on top of a Claude pane ([#617](https://github.com/InjustFr/kelta/issues/617)) ([72d0d2c](https://github.com/InjustFr/kelta/commit/72d0d2c0c23579fb4ac5c55addc1634e0553bd0b))
+* **ui:** an Info drawer replaces the docked Story panel ([#616](https://github.com/InjustFr/kelta/issues/616)) ([3009cda](https://github.com/InjustFr/kelta/commit/3009cda3bbb344ae225149f935b95c385ada59c0)), closes [#582](https://github.com/InjustFr/kelta/issues/582) [#582](https://github.com/InjustFr/kelta/issues/582)
+
 ## [1.16.0](https://github.com/InjustFr/kelta/compare/v1.15.0...v1.16.0) (2026-12-07)
 
 ### Features
