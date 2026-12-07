@@ -29,7 +29,8 @@
 <div class="k-field" class:invalid={!!error}>
   {#if label}<label for={inputId}>{label}</label>{/if}
   {#if multiline}
-    <!-- svelte-ignore a11y_autofocus: a modal's field takes focus on open (focusModal looks for [autofocus]) -->
+    <!-- A modal's field takes focus on open (focusModal looks for [autofocus]). -->
+    <!-- svelte-ignore a11y_autofocus -->
     <textarea
       id={inputId}
       bind:value
