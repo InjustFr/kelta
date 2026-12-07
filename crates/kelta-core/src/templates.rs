@@ -11,7 +11,7 @@ use kelta_proto::ext::ToolHandle;
 use kelta_proto::ids::{ProjectId, SessionId, ToolId};
 use kelta_proto::model::{
     LayoutNode, OpenPaneRequest, PaneContent, Placement, RestorePolicy, SessionInfo, SessionKind,
-    SpawnRequest, TemplateCtx,
+    SessionStatus, SpawnRequest, TemplateCtx,
 };
 use kelta_proto::settings::{ClaudeSettings, EditorPreset, PermissionMode, Settings, TemplateNode};
 use kelta_work::template::{Ctx, Mode, render, render_shell};
@@ -103,6 +103,28 @@ pub(crate) fn launch_mode(
 ) -> Option<PermissionMode> {
     let p = profile.and_then(|p| claude.profiles.get(p)).or_else(|| claude.profiles.get("default"));
     p.and_then(|p| p.permission_mode).or(remembered)
+}
+
+/// A started Claude's name (#653): the task's first words, at most 40 chars cut between words (a longer
+/// first word is cut), else the ticket's `KEY title`, else `fallback` ("Claude in <project>").
+pub fn claude_name(task: &str, key: &str, title: &str, fallback: &str) -> String {
+    let mut name = String::new();
+    for w in task.split_whitespace() {
+        if name.chars().count() + usize::from(!name.is_empty()) + w.chars().count() > 40 {
+            break;
+        }
+        if !name.is_empty() {
+            name.push(' ');
+        }
+        name.push_str(w);
+    }
+    if name.is_empty() {
+        name = task.split_whitespace().next().unwrap_or_default().chars().take(40).collect();
+    }
+    if name.is_empty() {
+        name = format!("{key} {title}").trim().to_owned();
+    }
+    if name.is_empty() { fallback.to_owned() } else { name }
 }
 
 pub(crate) fn write_private(path: &Path, text: &str) -> Result<(), KeltaError> {
@@ -211,7 +233,13 @@ impl Core {
             // The spawned session holds its own reference.
             self.server.release_http();
         }
-        info
+        // A Claude given a prompt is working on it from the start (#653), not Idle until UserPromptSubmit.
+        match info {
+            Ok(i) if prompt.is_some_and(|p| !p.trim().is_empty()) => {
+                self.update_info(&i.id, |e| e.info.status = SessionStatus::Working)
+            }
+            other => other,
+        }
     }
 
     /// Spawn one template leaf; returns the pane content (+ the session) or `None` when skipped.
@@ -269,6 +297,16 @@ impl Core {
                 let prompt = match s.claude.prompt_templates.get("standalone") {
                     Some(t) => Some(render(t, vars, Mode::Lenient)?),
                     None => None,
+                };
+                let get = |k| vars.get(k).unwrap_or_default();
+                let project_name = self.project_info(project).map_or_else(|| project.to_string(), |p| p.name);
+                let fallback =
+                    kelta_proto::i18n::tr(s.app.language, "Claude in {}").replace("{}", &project_name);
+                let base = SpawnRequest {
+                    name: name
+                        .clone()
+                        .or_else(|| Some(claude_name(get("task"), get("key"), get("title"), &fallback))),
+                    ..base
                 };
                 let id = self.fresh_session_id();
                 let info = self.spawn_claude(id, base, s, profile.as_deref(), prompt.as_deref()).await?;
@@ -416,7 +454,13 @@ impl Core {
             content: first,
             placement,
             focus: true,
-            tab_title: Some(tpl.label.clone()),
+            // A Claude's tab carries its Claude's name (#653); other templates keep their label.
+            tab_title: Some(
+                spawned
+                    .iter()
+                    .find(|i| matches!(i.kind, SessionKind::Claude))
+                    .map_or_else(|| tpl.label.clone(), |i| i.name.clone()),
+            ),
             work_item_id: ctx.work_item_id.clone(),
         };
         self.open_node(project, node, &req)?;
@@ -432,6 +476,19 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_name_from_task_ticket_or_project() {
+        let n = |task: &str, key: &str, title: &str| claude_name(task, key, title, "Claude in Shop");
+        assert_eq!(
+            n("Rewrite the invoice totals so that rounding happens per line", "", ""),
+            "Rewrite the invoice totals so that"
+        );
+        assert_eq!(n("  Fix the\nlogin flake ", "SHOP-1", "Login"), "Fix the login flake");
+        assert_eq!(n(&"x".repeat(50), "", ""), "x".repeat(40));
+        assert_eq!(n("   ", "SHOP-142", "Payment SDK"), "SHOP-142 Payment SDK");
+        assert_eq!(n("", "", ""), "Claude in Shop");
+    }
 
     #[test]
     fn hooks_file_shape() {

@@ -26,12 +26,8 @@ import {
   openView,
   railProjects,
   railRows,
-  backgroundRows,
-  backgroundSessions,
   bandTabs,
-  openRow,
   requestCloseTab,
-  requestStopSession,
   revealSession,
   selectRow,
   sidebarRows,
@@ -193,14 +189,12 @@ describe('projects', () => {
     expect(currentTab()!.id).toBe('shop-t4');
   });
 
-  it('no tab, no main row, whatever the phase (#452): live sessions go to Background, dormant ones nowhere', async () => {
+  it('no tab, no main row, whatever the phase (#452): a session without a tab leaves the rail', async () => {
     await layout.ensure('home');
     const rows = () => bandTabs('shop').work.map((r) => r.tab!.id);
-    const bg = () => backgroundRows().map((r) => [r.session!.id.slice(-4), r.item?.id.slice(-4)]);
     // SHOP-155 is your move (dormant Claude), SHOP-120 waits on a reviewer: no tab, no row anywhere.
     expect(zoneOf(phaseNow(work.get(A('a007'))!).section)).toBe('waiting');
     expect(rows()).toEqual(['shop-t1']);
-    expect(bg()).toEqual([]);
     layout.update('shop', (l) => ({
       ...l,
       tabs: [
@@ -221,15 +215,10 @@ describe('projects', () => {
     confirms.answer('keep');
     await keep;
     expect(rows()).toEqual([]);
-    expect(bg()).toEqual([
-      ['0001', 'a001'],
-      ['0002', 'a001'],
-    ]);
     expect(railRows().some((r) => r.session)).toBe(false);
     // A click opens a tab on the session: the work row is back in its band.
-    openRow(backgroundRows()[0]!);
+    void revealSession(SHOP_CLAUDE);
     await expect.poll(() => rows().length).toBe(1);
-    expect(bg()).toEqual([['0002', 'a001']]);
     // Close and stop sessions: gone from the sidebar.
     const stop = requestCloseTab('shop', rows()[0]!);
     await Promise.resolve();
@@ -238,22 +227,6 @@ describe('projects', () => {
     expect(rows()).toEqual([]);
     expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_CLAUDE]);
     sessions.apply({ type: 'session.removed', id: SHOP_CLAUDE }); // the backend's answer to the kill
-    expect(bg()).toEqual([['0002', 'a001']]);
-  });
-
-  it("a Background row's × stops its session after the confirm (#452)", async () => {
-    const shell = sessions.get('0199a6b2-0000-7000-8000-000000000003')!;
-    const cancel = requestStopSession(shell);
-    await Promise.resolve();
-    expect(confirms.current?.actions.map((a) => a.id)).toEqual(['stop']);
-    confirms.answer(null);
-    await cancel;
-    expect(calls('session_kill')).toEqual([]);
-    const stop = requestStopSession(shell);
-    await Promise.resolve();
-    confirms.answer('stop');
-    await stop;
-    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([shell.id]);
   });
 
   it('a Claude session without a work item is a row of its own (#435), not a folded tab', async () => {
@@ -279,13 +252,11 @@ describe('projects', () => {
     const band = bandTabs('shop');
     expect(band.claude.map((r) => [r.session!.id, !!r.tab])).toEqual([['plain-tab', true]]);
     expect(band.more.map((t) => t.id)).toEqual(['shop-t2', 'shop-t3']);
-    // Live with no tab: a Background row (#452); a click shows it in a new tab.
-    const bg = backgroundRows().find((r) => r.session!.id === 'plain-bg')!;
-    expect([bg.tab, bg.item]).toEqual([null, undefined]);
-    expect(backgroundRows().map((r) => r.session!.id)).not.toContain('plain-gone');
-    openRow(bg);
+    // Live with no tab: no row; revealing it shows it in a new tab.
+    expect(band.claude.map((r) => r.session!.id)).not.toContain('plain-bg');
+    void revealSession('plain-bg');
     await expect.poll(() => bandTabs('shop').claude.map((r) => r.session!.id)).toContain('plain-bg');
-    expect(backgroundRows().map((r) => r.session!.id)).not.toContain('plain-bg');
+    expect(bandTabs('shop').claude.map((r) => r.session!.id)).not.toContain('plain-gone');
   });
 
   it("a run's Claude in its work item's tab is that item's row, not a Claude row too (#491)", () => {
@@ -303,7 +274,7 @@ describe('projects', () => {
     expect(band.work.some((r) => r.item!.id === 'run-item')).toBe(true);
   });
 
-  it('a live Claude whose work item is finished, tab closed, is a Background row without its item', () => {
+  it('a live Claude whose work item is finished, tab closed, is not a Claude row', () => {
     const item = work.get('0199a6b2-0000-7000-8000-00000000a004')!;
     work.apply({ type: 'work.updated', work: { ...item, state: { kind: 'finished' } } as typeof item });
     sessions.upsert({
@@ -313,8 +284,6 @@ describe('projects', () => {
       lifecycle: 'live',
       attention: 'needs_input',
     });
-    expect(backgroundSessions('shop').map((s) => s.id)).toContain('orphan');
-    expect(backgroundRows().find((r) => r.session!.id === 'orphan')?.item).toBeUndefined();
     expect(bandTabs('shop').claude.map((r) => r.session!.id)).not.toContain('orphan');
   });
 

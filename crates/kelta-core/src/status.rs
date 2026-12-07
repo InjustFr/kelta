@@ -82,7 +82,10 @@ pub fn apply_hook(prev: &SessState, change: &StatusChange) -> Decision {
         // PostToolUse & co: status unchanged.
         SessionStatus::Unknown => {}
         SessionStatus::Starting | SessionStatus::Running => {
-            d.status = SessionStatus::Running;
+            // SessionStart: a Claude already Working (given a prompt at spawn #653, or compacting mid-turn) stays Working.
+            if prev.status != SessionStatus::Working {
+                d.status = SessionStatus::Running;
+            }
             d.hooks_active = Some(true);
         }
         SessionStatus::Working => {

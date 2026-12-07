@@ -1329,7 +1329,7 @@ impl Core {
     // Metadata
     // =========================================================================================
 
-    fn update_info(
+    pub(crate) fn update_info(
         &self,
         id: &SessionId,
         f: impl FnOnce(&mut SessionEntry),
