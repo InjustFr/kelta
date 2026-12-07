@@ -3,7 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   boot,
-  bootSettled,
   callLog,
   callsOf,
   cssColor,
@@ -61,7 +60,7 @@ test.describe('layout', () => {
   });
 
   test('dragging a gutter resizes panes; ratios stay above 5 %', async ({ page }) => {
-    await bootSettled(page);
+    await boot(page);
     const gutter = page.getByTestId('gutter').first();
     // Actionability waits for a stable box over two frames: the area's bound width (px to ratio in Gutter) has caught up.
     await gutter.hover();
@@ -94,7 +93,7 @@ test.describe('layout', () => {
   });
 
   test('keyboard resize on the focused gutter', async ({ page }) => {
-    await bootSettled(page);
+    await boot(page);
     const [w0] = await paneWidths(page);
     const gutter = page.getByTestId('gutter').first();
     await gutter.press('ArrowRight');
@@ -107,7 +106,7 @@ test.describe('layout', () => {
     await dispatch(page, 'pane.zoom');
     await expect(page.locator('[data-testid="pane"]:visible')).toHaveCount(1);
     await expect(page.getByTestId('gutter')).toHaveCount(0);
-    // Polled: the Story panel's chunk may land and narrow the area meanwhile.
+    // Polled: the terminal refits after the zoom.
     await expect
       .poll(() =>
         page.evaluate(() => {

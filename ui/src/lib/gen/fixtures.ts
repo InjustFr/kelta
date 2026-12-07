@@ -2189,6 +2189,7 @@ export const settingsDefault: Settings = {
       "capture.open": "w",
       "editor.send_selection": "@",
       "inbox.open": "0",
+      "info.toggle": "i",
       "nav.back": "-",
       "nav.forward": "=",
       "palette.open": ":",

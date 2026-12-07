@@ -16,6 +16,7 @@ import '../views/tools/actions';
 import './actions';
 import { maxLamp } from '../views/work/phase';
 import { tabAttention } from './nav';
+import { info } from '../views/work/info.svelte';
 import ProjectRail from './ProjectRail.svelte';
 
 const SHOP_SHELL = '0199a6b2-0000-7000-8000-000000000003';
@@ -184,22 +185,15 @@ describe('ProjectRail', () => {
       sub(BILLING_CLAUDE)?.closest('li')?.previousElementSibling?.querySelector('[data-work-id]'),
     ).toHaveProperty('dataset.workId', A('a002'));
 
-    const runsPanes = () =>
-      allPanes(layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!.root).filter(
-        (p) => p.content.kind === 'claude_runs',
-      );
     await fireEvent.click(shop());
-    await expect.poll(() => runsPanes().length).toBe(1);
-    const tab = layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
-    expect(runsPanes()[0]!.content).toEqual({ kind: 'claude_runs', session_id: SHOP_CLAUDE });
-    expect(tab.focused_pane).toBe(runsPanes()[0]!.id);
+    await expect.poll(() => info.isOpen('shop-t1')).toBe(true);
     expect(layout.get('shop')!.active_tab).toBe('shop-t1');
     expect(ui.sheet).toBeNull();
-    // Open again: focuses the same pane.
+    // Open again: back on the tab, drawer still open.
     layout.update('shop', (l) => ({ ...l, active_tab: 'shop-t2' }));
     await fireEvent.click(shop());
     await expect.poll(() => layout.get('shop')!.active_tab).toBe('shop-t1');
-    expect(runsPanes()).toHaveLength(1);
+    expect(info.isOpen('shop-t1')).toBe(true);
   });
 
   it('views: Now, Tickets, Reviews, each with one count on its sub line and no red badge', async () => {

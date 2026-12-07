@@ -48,15 +48,15 @@ export function paneComponent(kind: PaneKind): LazyComponent | null {
   return kind === 'empty' ? null : paneRegistry[kind];
 }
 
-/** Work tab components (a tab linked to a work item): `work` = its header above the panes, `story` = the Story panel docked on its right. */
-export type TabHeaderKey = 'work' | 'story';
+/** Session tab components: `work` = a work tab's ⌘. menu host, `info` = the Info drawer on the right (#582). */
+export type TabHeaderKey = 'work' | 'info';
 export interface TabHeaderProps {
   projectId: string;
   workItemId: string;
 }
 export const tabHeaderRegistry: Record<TabHeaderKey, LazyComponent> = {
   work: () => import('../views/work/WorkContext.svelte'),
-  story: () => import('../views/work/StoryPanel.svelte'),
+  info: () => import('../views/work/InfoDrawer.svelte'),
 };
 
 /** Sheets (modal side panels) opened through `ui.openSheet(key, props)`. */

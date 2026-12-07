@@ -566,7 +566,7 @@ The other window-level chords:
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist (the top bar's `‹ ›`) |
 | `attention.peek` ("Peek waiting session") | `⇧⌘Y` | `Ctrl+Shift+Y` | `y` | global, peek and reply without switching |
 | `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
-| `work.story` ("Work: Story panel") | `⌘I` | `Ctrl+Shift+I` | | global, on the Desk: shows or hides the Story panel |
+| `info.toggle` ("Info") | `⌘I` | `Ctrl+Shift+I` | `i` | global, on a tab with a Claude session or a work item: shows or hides the Info drawer |
 | `work.start` ("Start or continue work") | `⌘↵` | `Ctrl+Shift+Enter` | `s` | anywhere but text fields, terminals included: submits the open work sheet or dialog, starts the marked or selected tickets, else on a work tab runs the next step (§2.4) |
 | `view.focus` ("Focus mode") | `⇧⌘F` | `Ctrl+Alt+Shift+F` | `f` | global (below) |
 | `rail.toggle` ("Toggle sidebar") | `⌘B` | `Ctrl+Shift+B` | `b` | global |
@@ -575,7 +575,7 @@ The other window-level chords:
 | `toast.run_last` ("Run last toast action") | `⇧⌘O` | `Ctrl+Shift+O` | `o` | global, runs the primary action of the most recent toast still shown |
 | `settings.open` | `⌘,` | `Ctrl+Shift+,` | `,` | global; Settings opens over the window, `Esc` or `⌘,` closes it |
 
-**Focus mode** (`view.focus`): the sidebar and the Story panel hide, the desk header stays. While it is on, background info toasts and the desktop notifications about other work are held; a blocked Claude still notifies and still lights the "needs you" chip (`notifications.focus_allow_blocked`). `Esc` `Esc` outside a terminal (inside one `Esc` belongs to the program; `view.unfocus` exists only while focus mode is on) or the chord again leaves it, the layout as it was, and one toast sums up what was held: "While you were focused: SHOP-12 ready to review, PR approved".
+**Focus mode** (`view.focus`): the sidebar and the Info drawer hide, the desk header stays. While it is on, background info toasts and the desktop notifications about other work are held; a blocked Claude still notifies and still lights the "needs you" chip (`notifications.focus_allow_blocked`). `Esc` `Esc` outside a terminal (inside one `Esc` belongs to the program; `view.unfocus` exists only while focus mode is on) or the chord again leaves it, the layout as it was, and one toast sums up what was held: "While you were focused: SHOP-12 ready to review, PR approved".
 
 The Queue's single keys are in §3.3, the work menu's in §2.5.
 

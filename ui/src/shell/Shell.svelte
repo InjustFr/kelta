@@ -40,7 +40,7 @@
     setMotion,
   } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
-  import { story } from '../views/work/story/panel.svelte';
+  import { info } from '../views/work/info.svelte';
 
   import { confirms, prompts } from './confirm.svelte';
   import { closeDetachedWindow, detached } from './detached';
@@ -59,6 +59,7 @@
     currentTab,
     focusedPane,
     focusedSessionId,
+    hasInfo,
     liveSessionsOfTab,
     openContent,
     openView,
@@ -502,16 +503,15 @@
             onclick={() => void focus.leave()}>{t('Leave focus')}</Button
           >
         {/if}
-        <!-- shortcut: Info toggles the work tab's Story panel only; plain tabs get it with the Info drawer (#582). -->
-        {#if tab?.work_item_id}
+        {#if tab && hasInfo(tab)}
           <IconButton
             icon={ICON_FOR.info}
             label={t('Info')}
-            chord={chordFor('work.story')}
+            chord={chordFor('info.toggle')}
             size="sm"
-            active={story.isOpen(tab.id)}
+            active={info.isOpen(tab.id)}
             data-testid="view-header-info"
-            onclick={() => void dispatch('work.story')}
+            onclick={() => void dispatch('info.toggle')}
           />
         {/if}
       </ViewHeader>

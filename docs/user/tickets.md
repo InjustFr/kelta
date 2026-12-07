@@ -247,7 +247,7 @@ transitions it allows, numbered. Type to filter; press a digit to move at once (
 more fields, Kelta asks for them or offers the browser; a refused move shows the tracker's message and Open in
 browser. Only moves the tracker allows are listed.
 
-The same picker opens from the status in the reading pane, the Story panel's Ticket section and the command palette ("Move SHOP-142
+The same picker opens from the status in the reading pane, the Info drawer's Ticket section and the command palette ("Move SHOP-142
 to...").
 
 To move several tickets, `x` marks the current one, `Shift+j` and `Shift+k` extend the selection, then `m`. The

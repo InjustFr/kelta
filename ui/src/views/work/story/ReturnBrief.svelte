@@ -1,12 +1,12 @@
 <script lang="ts">
   // Since you left (#248, in the Story panel since #423): where you left a work item, decided when the
-  // item is (re)focused; leaving it stamps `left_at` (no timers). A closed panel shows itself for it.
+  // item is (re)focused; leaving it stamps `left_at` (no timers).
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
   import type { TabHeaderProps } from '$app/registry';
-  import { workLeft, workSeen } from '$lib/ipc/commands';
-  import { settings, ui, work } from '$lib/stores';
+  import { workLeft } from '$lib/ipc/commands';
+  import { settings, work } from '$lib/stores';
   import { terminalPool } from '$lib/terminal';
   import { Button, relativeTime } from '$lib/ui';
 
@@ -14,10 +14,9 @@
   import { runWorkAction } from '../actions';
   import { claudeOf } from '../live';
   import { returnBrief } from '../phase';
-  import { story } from './panel.svelte';
   import Section from './Section.svelte';
 
-  let { workItemId, tabId }: TabHeaderProps & { tabId?: string } = $props();
+  let { workItemId }: TabHeaderProps = $props();
 
   const item = $derived(work.get(workItemId));
 
@@ -32,20 +31,10 @@
       const mins = settings.value()?.work.return_brief_after_mins ?? 20;
       briefFor = w && returnBrief(w, claudeOf(w)?.status ?? null, Date.now(), mins) ? id : null;
       briefFocus = briefFor !== null;
-      if (briefFor && tabId) story.reveal(tabId);
     });
     return () =>
       void workLeft({ id }).then(
         (w) => work.upsert(w),
-        () => {},
-      );
-  });
-  // Shown in the focused window = Claude's reply is read (#489): Go to Claude and its pane land on this tab.
-  $effect(() => {
-    const w = item;
-    if (w?.claude_replied && ui.focused)
-      void workSeen({ id: w.id }).then(
-        (x) => work.upsert(x),
         () => {},
       );
   });

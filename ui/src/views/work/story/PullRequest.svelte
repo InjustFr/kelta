@@ -11,6 +11,7 @@
   import { reviews, settings } from '$lib/stores';
   import { reviewKey } from '$lib/stores/reducers';
   import { Button, Lamp } from '$lib/ui';
+  import { ICON_FOR } from '$lib/ui/icons';
 
   import { checksFirst, prWait, REVIEWER_STATE } from '../../reviews/pullRequest';
   import { blockedReason, runWorkAction } from '../actions';
@@ -83,6 +84,7 @@
 
 <Section
   title={t('Pull request')}
+  icon={ICON_FOR.pullRequest}
   summary={item.pr_url || pr ? `${num ? `#${num} ` : ''}${word}` : t('No pull request')}
   {open}
   testid="story-pr"

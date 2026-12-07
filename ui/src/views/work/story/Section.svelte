@@ -2,8 +2,12 @@
   // A Story panel section (#423): a header with a one-line summary; the body folds under it.
   import type { Snippet } from 'svelte';
 
+  import { Icon } from '$lib/ui';
+
   interface Props {
     title: string;
+    /** DIRECTION §6.4 icon shown before the title. */
+    icon?: string;
     summary: string;
     /** Open when it is the item's current stage (or asks for attention); a click folds or unfolds it. */
     open?: boolean;
@@ -11,13 +15,13 @@
     children?: Snippet;
   }
 
-  let { title, summary, open = false, testid, children }: Props = $props();
+  let { title, icon, summary, open = false, testid, children }: Props = $props();
 </script>
 
 <details class="section" class:bodyless={!children} {open} data-testid={testid}>
   <!-- A summary-only section has nothing to unfold. -->
   <summary onclick={(e) => !children && e.preventDefault()}>
-    <span class="title">{title}</span>
+    <span class="title">{#if icon}<Icon name={icon} size={14} />{/if}{title}</span>
     <span class="sum">{summary}</span>
   </summary>
   {#if children}<div class="body">{@render children()}</div>{/if}
@@ -46,7 +50,10 @@
   }
 
   .title {
+    display: inline-flex;
     flex: none;
+    align-items: center;
+    gap: var(--k-space-1);
     color: var(--k-fg-muted);
     font-weight: 600;
   }

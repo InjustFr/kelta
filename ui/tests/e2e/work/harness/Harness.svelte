@@ -5,6 +5,7 @@
   import { layout, projects, toasts, ui } from '$lib/stores';
   import Toast from '$lib/ui/Toast.svelte';
 
+  import Stage from '../../../../src/views/work/info/Stage.svelte';
   import GlobalHost from '../../../../src/shell/GlobalHost.svelte';
 
   const projectId = $derived(projects.activeId ?? 'shop');
@@ -20,7 +21,10 @@
   {#if tab && headerWorkId}
     {#await tabHeaderRegistry.work() then mod}
       {@const Header = mod.default}
-      <div class="bar"><Header {projectId} tabId={tab.id} workItemId={headerWorkId} /></div>
+      <div class="bar">
+        <Header {projectId} tabId={tab.id} workItemId={headerWorkId} />
+        <Stage workItemId={headerWorkId} />
+      </div>
     {/await}
   {/if}
   <div class="panes">
@@ -77,7 +81,8 @@
   /* Stands in for the shell's context bar, which hosts the work segment. */
   .bar {
     display: flex;
-    height: 30px;
+    min-height: 30px;
+    flex-wrap: wrap;
     padding: 0 8px;
   }
 

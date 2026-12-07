@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { workItem } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { activeTab, closeTab } from '$lib/layout';
+import { activeTab, allPanes, closeTab } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work } from '$lib/stores';
 
 import { zoneOf } from '../views/inbox/groups';
+import { info } from '../views/work/info.svelte';
 import { phaseNow } from '../views/work/live';
 import { confirms } from './confirm.svelte';
 import { sidebar } from './sidebar-state.svelte';
@@ -468,15 +469,10 @@ describe('panes and tabs', () => {
     expect(currentTab()!.zoomed_pane).toBeNull();
   });
 
-  it('opening runs un-zooms the session tab, on first open and on re-open', async () => {
-    await revealSession(SHOP_CLAUDE);
-    toggleZoomFocused();
-    expect(currentTab()!.zoomed_pane).not.toBeNull();
+  it('opening runs reveals the session tab with its Info drawer open, no runs pane', async () => {
     await openRuns(SHOP_CLAUDE);
-    expect(currentTab()!.zoomed_pane).toBeNull();
-    toggleZoomFocused();
-    await openRuns(SHOP_CLAUDE);
-    expect(currentTab()!.zoomed_pane).toBeNull();
+    expect(info.isOpen(currentTab()!.id)).toBe(true);
+    expect(allPanes(currentTab()!.root).some((p) => p.content.kind === 'claude_runs')).toBe(false);
   });
 
   it('closing the last pane of a tab closes the tab, never a process', async () => {

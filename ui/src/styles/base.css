@@ -467,6 +467,14 @@ pre,
   }
 }
 
+/* The Info drawer slides 12px in with a fade (DIRECTION §6.5). */
+@keyframes k-drawer-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--k-shift) * 12px) 0;
+  }
+}
+
 /* Loaders: mounted only while their operation is in flight, so the loop stops with it. */
 @keyframes k-spin {
   to {
