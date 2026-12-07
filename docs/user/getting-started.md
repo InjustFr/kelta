@@ -117,7 +117,7 @@ the marks, then goes back.
 The sidebar on the left is the only navigation. Top to bottom:
 
 - **New** (`Cmd+N`) opens quick capture over whatever you are doing.
-- **Overview** (`Cmd+0`), with the number of Claudes that need you (and a red number when something failed), and
+- **Overview** (`Cmd+0`), with the number of decisions waiting for you (a Claude asks a question or waits for your next prompt), and a red number when something failed, and
   **Workflows** (`Cmd+E`), with the number of runs in progress.
 - With **Tickets and pull requests** on, a TRACKER group: the **Queue**, **Tickets** and **Pull requests**.
 - **PROJECTS**: one group per open project, with its tabs in the order you opened them, so a row never moves under

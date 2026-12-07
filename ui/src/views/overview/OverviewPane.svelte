@@ -48,7 +48,7 @@
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
   let idleOpen = $state(false);
-  // Only Idle rows left (all seen): the group unfolds by itself.
+  // Only Finished rows left: the group unfolds by itself.
   const idleShown = $derived(idleOpen || groups.every((g) => g.state === 'finished'));
 
   type Line = { key: string } & (

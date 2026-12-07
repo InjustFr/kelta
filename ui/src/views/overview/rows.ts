@@ -15,7 +15,8 @@ export type BaseRow = Omit<OverviewRow, 'at'> & { first: number };
 
 const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
-export function overviewRows(now = Date.now()): BaseRow[] {
+/** `asked` keeps the run rows that wait on a listed session (the palette finds every run). */
+export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   // A run waiting on a listed session is that session's decision: one row (#612, #651).
   const asking = new Set(
@@ -49,7 +50,7 @@ export function overviewRows(now = Date.now()): BaseRow[] {
       run: null,
     })),
     ...workflowRuns.list
-      .filter((run) => !asking.has(run.session_uuid))
+      .filter((run) => asked || !asking.has(run.session_uuid))
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
         state: stateOfRun(run, sessions.all, now),

@@ -147,7 +147,7 @@ export function sessionItems(): PaletteItem[] {
 
 /** The runs of the last 24 h (#598), by state like sessions; a run opens as Overview's row does (its Claude session, else Workflows). */
 export function runItems(): PaletteItem[] {
-  return overviewRows()
+  return overviewRows(Date.now(), true)
     .filter((r) => r.run)
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
     .map((r) => ({

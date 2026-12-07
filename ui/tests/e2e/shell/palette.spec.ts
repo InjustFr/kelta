@@ -15,7 +15,7 @@ test.describe('palette', () => {
     const first = page.getByTestId('palette-item').first();
     await expect(first).toContainText('claude');
     await expect(first).toContainText('Billing');
-    await expect(first).toContainText('Needs input');
+    await expect(first).toContainText('Needs you');
     await page.keyboard.press('Enter');
 
     await expect(page.getByTestId('palette')).toHaveCount(0);
