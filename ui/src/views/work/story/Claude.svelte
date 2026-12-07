@@ -9,7 +9,7 @@
   import { sessions, settings } from '$lib/stores';
   import { Button, relativeTime } from '$lib/ui';
 
-  import { statusLabel } from '../../../shell/labels';
+  import { elapsed, statusLabel } from '../../../shell/labels';
   import { ctxHot, itemCost, overBudget, usd } from '../../../shell/usage';
   import { blockedReason, runWorkAction } from '../actions';
   import { claudeOf } from '../live';
@@ -61,7 +61,7 @@
     if (claude.status === 'working') {
       const from = workingSince?.at;
       if (from == null) return label;
-      return `${label} ${t('{n} min', { n: Math.max(1, Math.round((now - from) / 60_000)) })}`;
+      return `${label} ${elapsed(now - from)}`;
     }
     return [label, item.claude_at ? relativeTime(Date.parse(item.claude_at), now) : null]
       .filter(Boolean)

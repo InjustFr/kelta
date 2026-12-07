@@ -61,16 +61,16 @@ describe('Story Claude section', () => {
   it('the working age keeps advancing without any other change', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     mount(item(0));
-    expect(screen.getByTestId('claude-status').textContent).toBe('Working 1 min');
+    expect(screen.getByTestId('claude-status').textContent).toBe('Working <1m');
     await vi.advanceTimersByTimeAsync(4 * 60_000);
-    expect(screen.getByTestId('claude-status').textContent).toBe('Working 4 min');
+    expect(screen.getByTestId('claude-status').textContent).toBe('Working 4m');
   });
 
   it('a panel mounted mid-work counts the age from claude_at; a live transition counts from now', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     const w = { ...item(0), claude_at: new Date(Date.now() - 10 * 60_000).toISOString() };
     const view = mount(w);
-    expect(screen.getByTestId('claude-status').textContent).toBe('Working 10 min');
+    expect(screen.getByTestId('claude-status').textContent).toBe('Working 10m');
     view.unmount();
 
     const s = claudeOf(w)!;
@@ -78,6 +78,6 @@ describe('Story Claude section', () => {
     mount(w);
     sessions.upsert({ ...s, status: 'working' });
     await vi.advanceTimersByTimeAsync(0);
-    expect(screen.getByTestId('claude-status').textContent).toBe('Working 1 min');
+    expect(screen.getByTestId('claude-status').textContent).toBe('Working <1m');
   });
 });

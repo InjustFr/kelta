@@ -204,10 +204,11 @@ export function chordFor(actionId: string): string | undefined {
   return effectiveChords(actionId, settings.value()?.keys ?? null)[0];
 }
 
-/** "<1m", "4m", "2h": how long a sidebar row has been Working or Needs you (#573); minutes, as it ticks every 30 s. */
+/** "<1m", "4m", "2h", "3d": how long a row, a card or a run has been going (#573, #645); hours up to 48 h, then days. */
 export function elapsed(ms: number): string {
   const m = Math.max(0, Math.floor(ms / 60_000));
-  return m < 1 ? '<1m' : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h`;
+  const h = Math.floor(m / 60);
+  return m < 1 ? '<1m' : m < 60 ? `${m}m` : h <= 48 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
 
 /** "2m 5s" / "40s" of a run's duration. */
