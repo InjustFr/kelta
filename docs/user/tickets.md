@@ -7,8 +7,7 @@ reading pane on the right follows the selection and opens on where the ticket st
 with the list/board toggle.
 
 **Tickets** in the sidebar (`Cmd+Shift+B`) shows this list across every source, outside any project: Mine is the
-default, and its tab, source, grouping, sort and person come back after a restart. **All projects** in the top bar
-narrows it to one project. Opening a ticket, its PR or its work from there switches to the ticket's project. The
+default, and its tab, source, grouping, sort and person come back after a restart. Opened for one project, it narrows to that project, and the view header shows "Shop · Show all projects" to widen it again. Opening a ticket, its PR or its work from there switches to the ticket's project. The
 board needs one project's columns: palette **Open project board** opens Tickets scoped to the active project, as a
 board.
 
@@ -303,7 +302,7 @@ to order and colour them.
 - **Support triage**: Unassigned, group by Status; `a` takes a ticket, `m` routes it.
 - **Hand a ticket to a workflow**: `w` lists your workflows and runs one on the ticket in the background
   ([workflows](claude-code.md#workflows)). The row shows the workflow and its phase (`kelta-ticket-pass · Starting`)
-  as it reports progress; the toast's **Open** shows the session and **Peek** its last lines. A ticket someone is
+  as it reports progress; the toast's **Open** shows the session. A ticket someone is
   already working on is refused.
 
 ## Tickets from any Claude session

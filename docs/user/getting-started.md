@@ -49,6 +49,8 @@ Settings > Diagnostics checks the things Kelta depends on: graphics, WebKitGTK, 
 
 ## The loop
 
+The loop needs **Tickets and pull requests** on (Settings › General › Workspace); it is off by default.
+
 Kelta has three places, listed at the top of the sidebar: the **Queue**, where all your work waits; **Tickets** and
 **Pull requests**, the lists you pick work from; and, for each piece of work you start, its own tab with Claude and
 nvim, the desk. One piece of work (a branch, a worktree, a Claude conversation, at most one pull request) is a
@@ -57,13 +59,13 @@ nvim, the desk. One piece of work (a branch, a worktree, a Claude conversation, 
 1. **Pick a ticket.** Open **Tickets** (`Cmd+Shift+B`, `Ctrl+Alt+Shift+B` on Linux). It lists your tickets from every
    open project (Mine); `2` and `3` switch to Unassigned and Team. Select one and press `s` (**Start work**).
    Kelta creates a worktree and a branch in the ticket's project, moves the ticket to In progress and opens Claude,
-   already briefed on the ticket, next to nvim. No ticket? `Shift+Cmd+N` starts a work item from one sentence.
+   already briefed on the ticket, next to nvim. No ticket? `Cmd+N` (New, Claude session in a new worktree) starts one from one sentence.
 2. **Let Claude work.** The work item's tab is the desk. Its header names the item and says, in one sentence,
    whose move it is and why (`Your move: To review, +212 −3` once Claude stops); the stage track under it runs Ticket, Claude, PR, Review,
    Merge, Deploy. The **Info drawer** (`Cmd+I`) shows Claude's tasks, the files it touched, its workflow runs, the worktree, model and spend;
    with tickets on, the stage track, the ticket, the changes and the pull request. You can go elsewhere: the item keeps its place in the sidebar.
 3. **Come back when it needs you.** When Claude stops, asks or finishes, the item moves to **Your move** in the
-   Queue (`Cmd+0`). `Cmd+J` goes straight to the next thing that needs you, wherever it is. A Claude that asks a
+   Queue (`Cmd+Shift+0`). `Cmd+J` goes straight to the next thing that needs you, wherever it is. A Claude that asks a
    question can be answered from the Queue: `1`–`9` pick an option, or type in **Reply to Claude**.
 4. **Review.** `Enter` runs the item's next step, here **Review changes**: the diff of what Claude changed since you
    last looked, in nvim. `Shift+R` marks it reviewed; send fixes back to Claude from the Info drawer's Changes.
@@ -82,7 +84,7 @@ locally in a worktree with Claude ([pull requests](reviews.md)).
 | `Cmd+.` | the actions of whatever is selected (a row, a detail, the work item on the desk), what can run now first |
 | `Cmd+K` | find anything: recent places, work items, sessions, tickets, pull requests, actions, settings. `#`, `!`, `>` and `,` narrow it to tickets, pull requests, commands or settings |
 | `Cmd+J` | the next thing that needs you (`Shift+Cmd+J` back) |
-| `Cmd+0` | the Queue, and from the Queue back where you were |
+| `Cmd+0` | Overview: every Claude session and workflow run by state |
 
 On Linux, `Ctrl+Shift` replaces `Cmd` (see Keyboard on Linux). The prefix key (`Ctrl+Shift+Space`, then one key) reaches every action; pause after
 it and a panel lists the keys that follow (`Esc` closes it, `?` opens the full list).
@@ -112,42 +114,46 @@ the marks, then goes back.
 
 ## The sidebar
 
-The sidebar on the left lists your work: the **Queue**, **Tickets** and **Pull requests**, then each open project
-with its work items, in the order you started them, so a row never moves under you. `Cmd+1` to `Cmd+9` jump to the
-first nine. Every other tab of a project (shells, diagnostics, details) and its background sessions fold into one
-**n more** row; click it to see them. A row whose Claude needs you is lit. **Settings** sits at the bottom.
+The sidebar on the left is the only navigation. Top to bottom:
 
-- **Width.** Drag the edge of the sidebar to resize it (200 to 480 px). With the edge focused, the arrow keys move
+- **New** (`Cmd+N`) opens quick capture over whatever you are doing.
+- **Overview** (`Cmd+0`), with the number of Claudes that need you (and a red number when something failed), and
+  **Workflows** (`Cmd+E`), with the number of runs in progress.
+- With **Tickets and pull requests** on, a TRACKER group: the **Queue**, **Tickets** and **Pull requests**.
+- **PROJECTS**: one group per open project, with its tabs in the order you opened them, so a row never moves under
+  you. `Cmd+1` to `Cmd+9` jump to the first nine. A row shows its state icon, and how long it has been working or
+  waiting. Background sessions fold into one **n in background** row; click it to see them.
+- The footer shows your Claude usage, "Restart needed" or "Update ready · Restart" when there is one, and
+  **Settings**.
+
+- **Width.** Drag the edge of the sidebar to resize it (200 to 360 px). With the edge focused, the arrow keys move
   it by 16 px (64 with Shift).
-- **Collapse.** `Cmd+B` (`Ctrl+Shift+B` on Linux), the button at the bottom of the sidebar, or `Enter` on the edge
-  folds it into an icon column. It starts folded when the window is narrower than 1400 px, and folds while the
-  Queue is shown (the Queue lists the same work); open it by hand and it stays open until you leave the Queue.
-  The width and the state are remembered.
-- A tab running a Claude workflow shows the run's phase under its row ([details](claude-code.md#workflows)).
-- **Other Claude sessions** lists Claude sessions started outside Kelta, once the relay is installed
-  ([details](claude-code.md#sessions-started-outside-kelta)).
+- **Hide.** `Cmd+B` (`Ctrl+Shift+B` on Linux) hides the sidebar entirely and brings it back. The width and the
+  state are remembered.
 - Tools (lazygit, lazydocker...) are not in the sidebar: their key or the palette opens them in the tab you are on
   ([tools](tools.md)).
 
-## The top bar
+## The view header
 
-Across the top of the window: `‹` `›` go back and forward through the places you visited, the search field opens
-the palette (`Cmd+K`), **All projects** narrows the Queue, Tickets and Pull requests to one project, the **needs
-you** chip counts the Claudes blocked on you (a click goes to one; `Cmd+J` does the same), and **+ New** starts a
-work item or a session.
+A 40 px strip across the top of the content, and the only bar in the window. It shows the view or tab name with its
+icon or state, the project and the branch, and at most two controls: the project filter on Overview, **Show all
+projects** on a tracker view opened for one project, the session's context and cost ("ctx 43% · $1.20"), a **Live
+status off** badge with **Fix** when Claude's hooks are missing, and the **Info** button (`Cmd+I`).
 
-The needs you chip is the one thing in the window that calls you. A Claude that finished does not send a desktop
-notification by default (it can wait in the Queue), and a toast closes when you leave the view it came from. To
-work without interruptions, **focus mode** (`Shift+Cmd+F`) hides the sidebar and the Info drawer and holds the
-rest until you leave it ([focus mode](keyring-and-notifications.md#focus-mode)).
+Back and forward are keys only (`Cmd+Ctrl+←` and `→`, `Ctrl+Alt+Shift+[` and `]` on Linux). `Cmd+K` opens the
+palette.
+
+Overview's badge in the sidebar, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
+does not send a desktop notification by default (it can wait on Overview), and a toast closes when you leave the view
+it came from. To work without interruptions, **focus mode** (palette: "Focus mode") hides the sidebar and the Info
+drawer and holds the rest until you leave it ([focus mode](keyring-and-notifications.md#focus-mode)).
 
 ## Projects
 
 - **Add project** opens the New project sheet; `kelta-ctl open <path>` does the same from a terminal.
 - A project's menu in the sidebar (right-click, or the button on its name) has **Close project** (its sessions keep
   running), **Close and stop sessions** and **Remove project...** (its file moves to `projects/.trash`).
-- A closed project leaves the sidebar. Bring it back with **Open project...** under the project list (shown while a
-  closed project exists), the palette action **Open project**, or the switcher (`Cmd+P`, `Ctrl+Shift+P`), which
+- A closed project leaves the sidebar. Bring it back with the palette action **Open project**, Settings › Projects, or the switcher (`Cmd+P`, `Ctrl+Shift+P`), which
   lists closed projects as "not open".
 
 ## Panes and windows
