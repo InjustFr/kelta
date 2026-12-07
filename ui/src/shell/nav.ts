@@ -76,7 +76,7 @@ export function railProjects(): ProjectInfo[] {
 
 /**
  * A rail row of an open project: an unfinished work item's tab, a Claude session without a work item
- * in its tab, a folded tab, or (no tab) a live session in the Background section (#452).
+ * in its tab, a folded tab.
  */
 export interface RailRow {
   project: ProjectId;
@@ -116,7 +116,7 @@ export function bandTabs(projectId: ProjectId): { work: RailRow[]; claude: RailR
   return { work, claude, more: tabs.filter((tab) => !shown.has(tab.id)) };
 }
 
-/** The rail's rows in rail order: each band's work rows, its Claude rows, then its folded tabs (not Background). */
+/** The rail's rows in rail order: each band's work rows, its Claude rows, then its folded tabs. */
 export function railRows(): RailRow[] {
   return railProjects().flatMap((p) => {
     const { work, claude, more } = bandTabs(p.id);
@@ -129,12 +129,6 @@ export function workRows(): RailRow[] {
   return railRows().filter((r) => r.item);
 }
 
-/** A rail row click: a session is revealed (a Background one in a new tab), else its tab shown. */
-export function openRow(r: RailRow): void {
-  if (r.session) void revealSession(r.session.id);
-  else if (r.tab) selectRow(r.project, r.tab.id);
-}
-
 // shortcut: the active project's tool list (Home's in a global view) until #237 slice 6 makes the
 // list global; then read that one.
 export function railToolsOf(): ProjectId {
@@ -144,43 +138,6 @@ export function railToolsOf(): ProjectId {
 /** The tools in config order: `tool.goto.N` opens tool N, the palette lists them. */
 export function railTools(): ToolInfo[] {
   return tools.list(railToolsOf());
-}
-
-/** Live sessions of a project that no pane shows (tools aside), by start time. */
-export function backgroundSessions(projectId: ProjectId): SessionInfo[] {
-  const l = layout.get(projectId);
-  if (!l) return [];
-  return sessions
-    .forProject(projectId)
-    .filter((s) => s.lifecycle === 'live' && s.kind.type !== 'tool' && !findSession(l, s.id))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-
-/** The Background section (#452): every project's background sessions in rail order, with their unfinished work item. */
-export function backgroundRows(): RailRow[] {
-  return railProjects().flatMap((p) =>
-    backgroundSessions(p.id).map((session) => {
-      const item = session.work_item_id ? work.get(session.work_item_id) : null;
-      return {
-        project: p.id,
-        tab: null,
-        session,
-        item: item && item.state.kind !== 'finished' ? item : undefined,
-      };
-    }),
-  );
-}
-
-/** A Background row's `×`: asks, then stops its session, as "Close and stop sessions" does. */
-export async function requestStopSession(s: SessionInfo): Promise<void> {
-  const answer = await confirms.ask({
-    title: t('Close “{name}”?', { name: s.name }),
-    body: tn('{n} running session will be terminated.', '{n} running sessions will be terminated.', 1),
-    tone: 'danger',
-    actions: [{ id: 'stop', label: t('Close and stop sessions'), variant: 'danger' }],
-  });
-  if (answer !== 'stop') return;
-  await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
 /** Renames a session after a prompt (pane label menu, `session.rename`). */
