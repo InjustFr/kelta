@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.21.2](https://github.com/InjustFr/kelta/compare/v1.21.1...v1.21.2) (2026-12-07)
+
+### Bug Fixes
+
+* **workflows:** board cards visibly travel between columns; Needs you first in Finished ([#641](https://github.com/InjustFr/kelta/issues/641)) ([4235979](https://github.com/InjustFr/kelta/commit/42359794f6e1c7a2e8019c2ec1d94cea397fdeb6))
+
 ## [1.21.1](https://github.com/InjustFr/kelta/compare/v1.21.0...v1.21.1) (2026-12-07)
 
 ### Bug Fixes
