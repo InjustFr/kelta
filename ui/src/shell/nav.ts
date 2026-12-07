@@ -17,7 +17,6 @@ import type {
   TabId,
   ToolInfo,
   UiEvent,
-  WorkItem,
 } from '$lib/gen';
 import { sessionSpawn, windowDetach, workCheckPrs } from '$lib/ipc/commands';
 import {
