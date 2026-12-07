@@ -40,10 +40,10 @@
 <aside class="detail" data-testid="run-detail" aria-label={title} tabindex="-1" bind:this={el}>
   <header>
     <StateIcon state={runState} label />
-    {#if reason}<span class="result" data-testid="run-reason">{reason}</span>{/if}
     <span class="grow"></span>
     <IconButton icon="x" label={t('Close')} size="sm" onclick={onclose} />
   </header>
+  {#if reason}<p class="result" data-testid="run-reason" title={reason}>{reason}</p>{/if}
   <h3 class="title" {title}>{title}</h3>
   <ol class="phases">
     {#each phases as p (p.title)}
@@ -119,9 +119,10 @@
   }
 
   .result {
+    margin: 0;
     font-family: var(--k-font-mono);
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
+    font-size: var(--k-font-size-sm);
+    overflow-wrap: anywhere;
   }
 
   .title {

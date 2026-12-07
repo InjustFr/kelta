@@ -445,6 +445,7 @@
                 {@const st = states.get(`${p.id}/${tab.id}`) ?? null}
                 {@const n = index.get(`${p.id}/${tab.id}`)}
                 {@const text = tabTitle(tab)}
+                {@const label = `${p.name} › ${text}${st ? ` · ${t(STATE_WORD[st])}` : ''}`}
                 {@const active = isFront(p.id, tab.id)}
                 <li
                   class:pane-over={rowOver === tab.id &&
@@ -456,9 +457,7 @@
                     data-nav
                     class="item tab-row"
                     class:active
-                    title={n && n <= 9
-                      ? tip(`${p.name} › ${text}`, `project.goto.${n}`)
-                      : `${p.name} › ${text}`}
+                    title={n && n <= 9 ? tip(label, `project.goto.${n}`) : label}
                     aria-current={active ? 'page' : undefined}
                     data-testid="sidebar-tab"
                     data-project-id={p.id}
@@ -508,7 +507,7 @@
                   >
                     {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
                     <span class="name">{text}</span>
-                    {#if st === 'working' || st === 'needs'}
+                    {#if st === 'working' || st === 'needs' || st === 'turn'}
                       <span class="time k-num"
                         >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
                       >
@@ -534,7 +533,7 @@
                 </li>
                 {#if openBg[p.id]}
                   {#each bg as s (s.id)}
-                    {@const st = stateOf(s)}
+                    {@const st = stateOf(s, clock.now)}
                     <li>
                       <button
                         type="button"
