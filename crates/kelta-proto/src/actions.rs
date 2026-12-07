@@ -138,6 +138,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tickets.board", "Open project board", [], None, Global),
     a!("tickets.groom", "Groom tickets", [], None, Global),
     a!("reviews.open", "Open pull requests", ["cmd+shift+r"], Some("r"), Global),
+    a!("scope.clear", "Show all projects", [], None, Global),
     a!("workflows.open", "Open Workflows", [], None, Global),
     // The active project's Tickets beside Reviews For me over Reviews Mine, in one tab (#374).
     a!("tickets.overview", "Open tickets and pull requests side by side", [], None, Global),

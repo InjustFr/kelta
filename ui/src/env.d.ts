@@ -23,6 +23,8 @@ interface Window {
   __keltaMock?: import('$lib/ipc/mock').MockControls;
   /** Mock settings overrides read at boot (VITE_IPC=mock only, e2e init scripts). */
   __keltaMockSettings?: Record<string, import('$lib/gen').JsonValue>;
+  /** Mock app_info overrides read at boot (VITE_IPC=mock only, e2e init scripts). */
+  __keltaMockAppInfo?: Partial<import('$lib/gen').AppInfo>;
   /** Debug handles for e2e tests (VITE_IPC=mock only). */
   __kelta?: {
     stores: typeof import('$lib/stores');

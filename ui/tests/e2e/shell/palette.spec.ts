@@ -223,5 +223,5 @@ test('Set up with Claude runs from the palette and opens the setup session in Ho
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await callsOf(page, 'claude_setup')).length).toBe(1);
   await expect.poll(() => activeProject(page)).toBe('home');
-  await expect(page.getByTestId('contextbar').getByTestId('context-crumb')).toContainText('Set up Kelta');
+  await expect(page.getByTestId('view-header-title')).toContainText('Set up Kelta');
 });

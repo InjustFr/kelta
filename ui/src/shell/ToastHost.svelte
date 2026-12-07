@@ -35,7 +35,7 @@
   .toasts {
     position: fixed;
     right: var(--k-space-5);
-    bottom: calc(var(--k-statusbar-height) + var(--k-space-4));
+    bottom: var(--k-space-4);
     z-index: var(--k-z-toast);
     display: flex;
     flex-direction: column;

@@ -29,6 +29,7 @@ async function start(): Promise<void> {
     const { transport, controls } = createMockTransport({
       keepGlobalLayout: true,
       settings: window.__keltaMockSettings,
+      appInfo: window.__keltaMockAppInfo,
     });
     setTransport(transport);
     window.__keltaMock = controls;

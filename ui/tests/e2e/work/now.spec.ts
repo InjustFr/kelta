@@ -177,9 +177,10 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   page,
 }) => {
   await boot(page);
-  const badge = page.getByTestId('context-asking').locator('.ask-n');
+  // The sidebar's Overview badge counts the "Claude needs you" rows of Now, outside sessions included.
+  const badge = page.getByTestId('overview-needs');
   const waiting = async (): Promise<number> =>
-    (await badge.count()) ? Number(await badge.textContent()) : 0;
+    (await badge.count()) ? Number((await badge.textContent())!.match(/\d+/)![0]) : 0;
   const before = await waiting();
   const emit = (status: string) =>
     page.evaluate((s) => {

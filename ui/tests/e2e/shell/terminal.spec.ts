@@ -378,7 +378,7 @@ test.describe('terminal pane', () => {
     await expect(page.getByText('This pane crashed')).toBeVisible();
     await expect(page.getByText('boom from diagnostics')).toBeVisible();
     // The app (and the terminals of other tabs) are unaffected.
-    await expect(page.getByTestId('contextbar')).toBeVisible();
+    await expect(page.getByTestId('view-header')).toBeVisible();
     await page.getByRole('button', { name: 'Close pane' }).last().click();
     await page.getByTestId('sidebar-tab').first().click();
     await waitForAttached(page, 2);

@@ -255,7 +255,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
   test.describe(`minimum window 640x400, ${colorScheme}`, () => {
     test.use({ viewport: { width: 640, height: 400 }, colorScheme });
 
-    test('every place fits: no horizontal scroll, status bar and the top bar controls in view', async ({
+    test('every place fits: no horizontal scroll, the view header and the Settings button in view', async ({
       page,
     }) => {
       await boot(page);
@@ -287,9 +287,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
-        await expect(page.getByTestId('statusbar'), name).toBeInViewport({ ratio: 1 });
-        for (const id of ['context-back', 'context-forward', 'context-search', 'tab-plus'])
-          await expect(page.getByTestId(id), `${name}: ${id}`).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId('sidebar-settings'), name).toBeInViewport({ ratio: 1 });
       }
     });
   });
