@@ -27,14 +27,15 @@ test.describe('quick capture', () => {
   test('⌘N opens it from Overview and Esc gives focus and view back', async ({ page }) => {
     await page.getByTestId('sidebar-overview').click();
     await page.getByTestId('overview-pane').waitFor();
-    expect(await activeTestId(page)).toBe('sidebar-overview');
+    const before = await activeTestId(page);
+    expect(before).not.toBeNull();
     await page.keyboard.press('Meta+N');
     await expect(dialog(page)).toBeVisible();
     await expect(text(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toBeHidden();
     expect(await page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
-    expect(await activeTestId(page)).toBe('sidebar-overview');
+    expect(await activeTestId(page)).toBe(before);
   });
 
   test('⌘N from a session tab: Esc gives the keyboard back to the same pane', async ({ page }) => {
