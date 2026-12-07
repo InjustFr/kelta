@@ -177,6 +177,17 @@ test.describe('sidebar', () => {
       expect(next.y - (caption.y + caption.height)).toBe(12);
     });
 
+    test('the Settings gear sits in the row icon column (#630)', async ({ page }) => {
+      await boot(page);
+      const left = (id: string) =>
+        page
+          .getByTestId(id)
+          .locator('svg')
+          .first()
+          .evaluate((e) => e.getBoundingClientRect().left);
+      expect(await left('sidebar-settings')).toBe(await left('sidebar-overview'));
+    });
+
     test('a tab icon starts where its project name starts', async ({ page }) => {
       await boot(page);
       const group = page.getByTestId('sidebar-group').first();

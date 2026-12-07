@@ -1,7 +1,16 @@
 // Split, resize, zoom and close on the mock layout (ARCH §5.1).
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callLog, callsOf, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
+import {
+  boot,
+  callLog,
+  callsOf,
+  cssColor,
+  customChrome,
+  dispatch,
+  waitForAttached,
+  withTracker,
+} from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -288,8 +297,32 @@ for (const colorScheme of ['dark', 'light'] as const) {
         );
         expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
         await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
+        // Reachable: the rows keep 32px, so a sidebar that does not fit scrolls (#630).
+        await page.getByTestId('sidebar-settings').scrollIntoViewIfNeeded();
         await expect(page.getByTestId('sidebar-settings'), name).toBeInViewport({ ratio: 1 });
       }
+    });
+
+    test('tracker views and the usage note on: the sidebar scrolls to the Settings button (#630)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 640, height: 240 }); // shorter than the fixed rows: the mock has fewer of them than a real session
+      await customChrome(page);
+      await boot(page, 'macos');
+      await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
+      await expect(page.getByTestId('sidebar-inbox')).toBeVisible();
+      const settings = page.getByTestId('sidebar-settings');
+      expect((await page.getByTestId('sidebar-new').boundingBox())!.height).toBe(32); // rows keep their height, the body scrolls
+      await expect(settings).not.toBeInViewport({ ratio: 1 });
+      await settings.scrollIntoViewIfNeeded();
+      await expect(settings).toBeInViewport({ ratio: 1 });
+      // The traffic-light strip does not scroll away with the body.
+      expect((await page.locator('.sidebar .lights').boundingBox())!.y).toBe(0);
+      // The edge stays on the sidebar's full height while its body scrolls.
+      const [edge, sidebar] = await Promise.all(
+        ['sidebar-edge', 'sidebar'].map((id) => page.getByTestId(id).boundingBox()),
+      );
+      expect(edge!.height).toBe(sidebar!.height);
     });
   });
 }
