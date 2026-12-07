@@ -197,7 +197,9 @@ test('with no workflow in the home, Workflows shows the none-found state', async
   const host = page.getByTestId('global-host');
   await expect(host.getByText('No workflows yet.')).toBeVisible();
   await expect(
-    host.getByText("Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows."),
+    host.getByText(
+      "Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows.",
+    ),
   ).toBeVisible();
   await expect(host.locator('use[href="#i-workflow"]')).toHaveCount(1);
 });
@@ -248,7 +250,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     ] as const)
       test(`workflows empty screenshot ${name} ${colorScheme}`, async ({ page }) => {
         await emptyBoard(page, none);
-        await expect(page.getByTestId('global-host').locator(none ? '.k-empty' : '[data-station]').first()).toBeVisible();
+        await expect(
+          page
+            .getByTestId('global-host')
+            .locator(none ? '.k-empty' : '[data-station]')
+            .first(),
+        ).toBeVisible();
         const path = test.info().outputPath(`workflows-${name}-${colorScheme}.png`);
         await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
         await test.info().attach(`workflows-${name}-${colorScheme}`, { path, contentType: 'image/png' });

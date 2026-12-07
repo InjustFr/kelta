@@ -282,7 +282,9 @@ describe('WorkflowBoardPane', () => {
 
     mock.state.workflowBoard = { ...initial, runs: [] };
     render(WorkflowBoardPane, { props: props() });
-    expect((await screen.findByTestId('board-norun')).textContent?.trim()).toBe('No run in the last 24 hours.');
+    expect((await screen.findByTestId('board-norun')).textContent?.trim()).toBe(
+      'No run in the last 24 hours.',
+    );
     expect(document.querySelectorAll('[data-station]')).toHaveLength(7);
     expect(document.querySelectorAll('[data-run]')).toHaveLength(0);
   });

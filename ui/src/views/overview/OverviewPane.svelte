@@ -120,7 +120,9 @@
   let projAt = $state(0);
   const projCur = $derived(emptyProjects[Math.min(projAt, emptyProjects.length - 1)] ?? null);
   const query = $derived(
-    overviewFilter.text.trim() || (overviewFilter.project && projects.byId(overviewFilter.project)?.name) || '',
+    overviewFilter.text.trim() ||
+      (overviewFilter.project && projects.byId(overviewFilter.project)?.name) ||
+      '',
   );
   const captureChord = $derived(chordFor('capture.open'));
   const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
@@ -149,7 +151,10 @@
   function step(delta: number): void {
     if (visible.length === 0) {
       if (emptyProjects.length)
-        projAt = Math.min(emptyProjects.length - 1, Math.max(0, (projCur ? emptyProjects.indexOf(projCur) : 0) + delta));
+        projAt = Math.min(
+          emptyProjects.length - 1,
+          Math.max(0, (projCur ? emptyProjects.indexOf(projCur) : 0) + delta),
+        );
       return;
     }
     const at = cur ? visible.indexOf(cur) : -1;
@@ -327,8 +332,12 @@
           body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
         >
           {#snippet actions()}
-            <Button variant="primary" onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
-            <Button variant="ghost" onclick={() => void dispatch('claude.setup')}>{t('Set up with Claude')}</Button>
+            <Button variant="primary" onclick={() => ui.openSheet('project_new')}
+              >{t('Add project...')}</Button
+            >
+            <Button variant="ghost" onclick={() => void dispatch('claude.setup')}
+              >{t('Set up with Claude')}</Button
+            >
           {/snippet}
         </EmptyState>
       {:else}

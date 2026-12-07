@@ -53,7 +53,9 @@ test('first run: Overview shows Add a project to start, Add project... opens the
   await firstRun(page);
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
   await expect(block(page)).toContainText('Add a project to start.');
-  await expect(block(page)).toContainText('Pick a folder with a git repository. Kelta finds its repos and remotes.');
+  await expect(block(page)).toContainText(
+    'Pick a folder with a git repository. Kelta finds its repos and remotes.',
+  );
   await expect(block(page).locator('use[href="#i-folder-git-2"]')).toHaveCount(1);
   await expect(block(page).locator('svg.k-icon').first()).toHaveAttribute('aria-hidden', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0); // no onboarding sheet any more
@@ -83,7 +85,9 @@ test('projects, nothing running: the open projects as rows; j then Enter opens c
 
 test('a filter with no match: No session matches, Clear filter brings the rows back', async ({ page }) => {
   await noMatch(page);
-  await pane(page).getByRole('button', { name: /Clear filter/ }).click();
+  await pane(page)
+    .getByRole('button', { name: /Clear filter/ })
+    .click();
   await expect(page.getByTestId('overview-row').first()).toBeVisible();
   await expect(page.getByTestId('overview-filter')).toBeHidden();
 });
