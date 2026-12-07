@@ -153,6 +153,10 @@
   // Column order, so the default is the first card of the leftmost non-empty column.
   const cards = $derived(cols.flatMap((c) => c.cards));
   const cur = $derived(cards.find((p) => p.run.run_id === sel) ?? cards[0] ?? null);
+  // Pin the default: a card that moves column must not hand the selection (and the open detail) to the new first card.
+  $effect(() => {
+    if (sel === null && cur) sel = cur.run.run_id;
+  });
   // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
   const curId = $derived(cur?.run.run_id);
   const desc = $derived(board?.description ?? '');
@@ -309,7 +313,7 @@
         <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
       {/if}
       <div class="board" style:--n={cols.length}>
-        {#each cols as col (col.title)}
+        {#each cols as col (col.finished ? '\u0000finished' : col.title)}
           <section
             class="col"
             class:finished={col.finished}
@@ -348,6 +352,8 @@
                   onclick={() => {
                     sel = r.run_id;
                     detailOpen = true;
+                    // The click focuses the card, which may leave the DOM when it changes column: keep the keys on the pane.
+                    root?.focus({ preventScroll: true });
                   }}
                 >
                   <StateIcon {state} label={state === 'needs' || state === 'failed'} />

@@ -227,6 +227,21 @@ describe('WorkflowBoardPane', () => {
     expect(ids('Code')).toEqual([]);
   });
 
+  it('the default selection and its open detail stay on the run when it moves column', async () => {
+    render(WorkflowBoardPane, { props: props() });
+    const pane = await screen.findByTestId('workflow-board');
+    const first = document.querySelector<HTMLElement>('[data-run][aria-current]')!.dataset.run!;
+    await fireEvent.keyDown(pane, { key: ' ' });
+    expect(await screen.findByTestId('run-detail')).toBeTruthy();
+    const run = mock.state.workflowBoard.runs.find((r) => r.run_id === first)!;
+    run.status = 'completed';
+    run.ended_at_ms = Date.now();
+    deliverUiEvent({ type: 'workflow.updated', run: runEvent() });
+    await waitFor(() => expect(ids('Finished')).toContain(first));
+    expect(row(first).getAttribute('aria-current')).toBe('true');
+    expect(document.querySelectorAll('[data-run][aria-current]')).toHaveLength(1);
+  });
+
   it("clicking a run opens its detail with Claude's phases, agents and last 10 log lines; Esc closes it, then passes", async () => {
     await settings.load();
     const uuid = mock.state.sessions[0]!.claude!.session_uuid;
