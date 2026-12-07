@@ -144,10 +144,10 @@ describe('WorkflowRunsStore', () => {
     const store = new WorkflowRunsStore();
     await store.load();
     expect(store.list.map((r) => r.workflow)).toContain('feature-build');
-    expect(store.list).toHaveLength(5);
+    expect(store.list).toHaveLength(6);
     store.list = [];
     store.apply({ type: 'workflow.updated', run: { run_id: 'wf_1' } as never });
-    await vi.waitFor(() => expect(store.list).toHaveLength(5));
+    await vi.waitFor(() => expect(store.list).toHaveLength(6));
   });
 
   const reads = () => mock.calls.filter((c) => c.cmd === 'workflow_runs_recent').length;
@@ -158,7 +158,7 @@ describe('WorkflowRunsStore', () => {
     for (let i = 0; i < 20; i++) store.apply({ type: 'workflow.updated', run: { run_id: 'wf_1' } as never });
     expect(reads()).toBe(1);
     release();
-    await vi.waitFor(() => expect(store.list).toHaveLength(5));
+    await vi.waitFor(() => expect(store.list).toHaveLength(6));
     await flush();
     expect(reads()).toBe(2);
   });
@@ -169,7 +169,7 @@ describe('WorkflowRunsStore', () => {
     mock.failNext('workflow_runs_recent', { code: 'internal' });
     await store.load();
     expect(reads()).toBe(2);
-    expect(store.list).toHaveLength(5);
+    expect(store.list).toHaveLength(6);
   });
 
   it('watch: one timer reloads while any consumer watches, none after the last release', async () => {

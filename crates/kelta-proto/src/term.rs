@@ -174,6 +174,8 @@ pub enum TerminalEvent {
     },
     /// First output since `mark_seen`.
     Activity,
+    /// Output arrived; at most one a second per session (#651), core stamps SessionInfo.last_output_ms.
+    Output,
     Exited {
         code: Option<i32>,
         signal: Option<i32>,

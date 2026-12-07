@@ -23,7 +23,7 @@ it('keeps ticking with only idle rows and bumps now on a state change', () => {
   expect(clock.since.get('a')?.at).toBe(995_000);
 
   vi.advanceTimersByTime(10_000);
-  state = 'done';
+  state = 'finished';
   flushSync();
   expect(changed).toEqual(['a']);
   expect(clock.now).toBeGreaterThanOrEqual(clock.since.get('a')!.at);

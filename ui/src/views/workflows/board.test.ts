@@ -109,7 +109,7 @@ describe('columns', () => {
     claude: { session_uuid: 'n', question: null },
   } as unknown as SessionInfo;
 
-  it('phase column: Needs you, Failed, Working, oldest start first; a completed run is Finished, newest end first', () => {
+  it('phase column: Needs you, Failed, Stalled, Working, oldest start first; a completed run is Finished, newest end first', () => {
     const now = 10 * 60_000 + 1;
     const cols = columns(
       {
@@ -128,8 +128,8 @@ describe('columns', () => {
       now,
     );
     const code = cols.find((c) => c.title === 'Code')!.cards;
-    expect(code.map((p) => p.run.run_id)).toEqual(['asks', 'stalled', 'failed', 'old', 'new']);
-    expect(code.map((p) => p.state)).toEqual(['needs', 'failed', 'failed', 'working', 'working']);
+    expect(code.map((p) => p.run.run_id)).toEqual(['asks', 'failed', 'stalled', 'old', 'new']);
+    expect(code.map((p) => p.state)).toEqual(['needs', 'failed', 'stalled', 'working', 'working']);
     expect(cols.at(-1)!.cards.map((p) => p.run.run_id)).toEqual(['done-new', 'done-old']);
   });
 
@@ -208,7 +208,7 @@ describe('workflowList', () => {
     );
     expect(list).toEqual([
       { name: 'ticket-pass', runs: 2, running: 1, failed: 1 },
-      { name: 'feature-build', runs: 1, running: 0, failed: 1 },
+      { name: 'feature-build', runs: 1, running: 1, failed: 0 },
       { name: 'idle-one', runs: 0, running: 0, failed: 0 },
     ]);
   });

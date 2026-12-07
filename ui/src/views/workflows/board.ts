@@ -27,15 +27,15 @@ export type Placed = { run: WorkflowBoardRun; state: RunState };
 export type Column = { title: string; detail: string; declared: boolean; finished: boolean; cards: Placed[] };
 
 /** Needs you, then Failed, then Working at the top of every column, Finished included (#627, #638). */
-const RANK: Record<RunState, number> = { needs: 0, failed: 1, working: 2, done: 3, idle: 3 };
+const RANK: Record<RunState, number> = { needs: 0, turn: 0, failed: 1, stalled: 2, working: 3, finished: 4 };
 
 /**
  * The board's columns (#627): its phases in order (declared, then those its runs report), then Finished.
- * A completed run is Finished (Needs you first, then newest end first); any other run stays in its phase's column, so a failed or stalled run shows where it stopped (Needs you, Failed, Working, oldest start first).
+ * A completed or stopped run is Finished (Needs you first, then newest end first); any other run stays in its phase's column, so a failed or stalled run shows where it stopped (Needs you, Failed, Working, oldest start first).
  */
 export function columns(b: WorkflowBoard, all: readonly SessionInfo[], now: number): Column[] {
   const placed = b.runs.map((run) => ({ run, state: stateOfRun(run, all, now) }));
-  const done = (p: Placed) => p.run.status === 'completed';
+  const done = (p: Placed) => p.run.status === 'completed' || p.run.status === 'killed';
   const end = (p: Placed) => p.run.ended_at_ms ?? p.run.last_activity_ms;
   return [
     ...b.phases.map((p) => ({

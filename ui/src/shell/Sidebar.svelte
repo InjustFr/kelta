@@ -24,7 +24,7 @@
   import { ICON_FOR } from '$lib/ui/icons';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
-  import { stateCounts } from '../views/overview/overview';
+  import { decisions, overviewRows } from '../views/overview/rows';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
@@ -57,17 +57,10 @@
   // `project.goto.N` index of each tab row.
   const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
 
-  // The badges: Needs you and Failed of the rows Overview lists (#575, its runs included #579), and the runs isRunning (the board's running, board.ts workflowList).
-  const counts = $derived(
-    stateCounts(
-      sessions.all,
-      sessions.elsewhere,
-      workflowRuns.list,
-      (id) => projects.byId(id)?.open === true,
-    ),
-  );
-  const needs = $derived(counts.needs);
-  const failed = $derived(counts.failed);
+  // The badges: the decisions waiting (Needs you + Your turn) and the Failed rows Overview lists (#575, #651), and the runs isRunning (the board's running, board.ts workflowList).
+  const rows = $derived(overviewRows());
+  const needs = $derived(decisions(rows).length);
+  const failed = $derived(rows.filter((r) => r.state === 'failed').length);
   const running = $derived(workflowRuns.list.filter((r) => isRunning(stateOfRun(r, sessions.all))).length);
 
   // The footer line (DIRECTION §4.7): what the status bar said, `Claude 3/4 · 5h 41%`.
@@ -97,7 +90,7 @@
   const states = $derived(
     new Map(
       railProjects().flatMap((p) =>
-        (layout.get(p.id)?.tabs ?? []).map((tab) => [`${p.id}/${tab.id}`, tabState(tab)] as const),
+        (layout.get(p.id)?.tabs ?? []).map((tab) => [`${p.id}/${tab.id}`, tabState(tab, clock.now)] as const),
       ),
     ),
   );
@@ -337,7 +330,7 @@
     <span class="name">{VIEW_NAMES[view]}</span>
     {#if view === 'overview'}
       {#if needs}<span class="badge needs k-num" data-testid="overview-needs"
-          ><span class="k-visually-hidden">{t(STATE_WORD.needs)}</span> {needs}</span
+          ><span class="k-visually-hidden">{t('Waiting for you')}</span> {needs}</span
         >{/if}
       {#if failed}<span class="badge failed k-num" data-testid="overview-failed"
           ><span class="k-visually-hidden">{t(STATE_WORD.failed)}</span> {failed}</span

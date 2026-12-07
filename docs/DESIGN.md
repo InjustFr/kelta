@@ -44,9 +44,9 @@ With the default setting you can start Claude anywhere (in the project folder or
 | `--k-sign-primary-ink` | `#141518` | `#141518` | text on it |
 | `--k-sign-working` | `#6aa8ff` | `#6aa8ff` | Working mark on the sign panel |
 | `--k-sign-needs` | `#ffc53d` | `#ffc53d` | Needs you mark on the sign panel |
-| `--k-sign-done` | `#4cc58a` | `#4cc58a` | Done mark on the sign panel |
+| `--k-sign-done` | `#4cc58a` | `#4cc58a` | Finished mark on the sign panel |
 | `--k-sign-failed` | `#ff6e61` | `#ff6e61` | Failed mark on the sign panel |
-| `--k-sign-idle` | `#6f727a` | `#6f727a` | Idle mark on the sign panel |
+| `--k-sign-idle` | `#6f727a` | `#6f727a` | Stalled mark on the sign panel |
 | `--k-ground` | `#fbfaf7` | `#141518` | content |
 | `--k-raised` | `#ffffff` | `#1a1b1f` | detail panels, Info drawer |
 | `--k-sunken` | `#f3f2ee` | `#101113` | pane label rows |
@@ -86,16 +86,16 @@ Marks are icons, dots and tints. The `--k-warn` and `--k-ok` rows are text colou
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
 | `--k-state-working` | `#2563c9` | `#6aa8ff` | Working mark |
-| `--k-state-needs` | `#b98500` | `#ffc53d` | Needs you mark |
-| `--k-state-done` | `#1e7f4e` | `#4cc58a` | Done mark |
+| `--k-state-needs` | `#b98500` | `#ffc53d` | Needs you and Your turn mark |
+| `--k-state-done` | `#1e7f4e` | `#4cc58a` | Finished mark |
 | `--k-state-failed` | `#c2362b` | `#ff6e61` | Failed mark |
-| `--k-state-idle` | `#8b8d93` | `#6f727a` | Idle mark |
+| `--k-state-idle` | `#8b8d93` | `#6f727a` | Stalled mark |
 | `--k-state-needs-tint` | `#fff3cc` | `rgba(255, 197, 61, 0.12)` | Needs you row and strip ground |
 | `--k-state-failed-tint` | `#fbe7e4` | `rgba(255, 110, 97, 0.1)` | Failed row and card ground |
 | `--k-warn` | `#915c08` | `var(--k-state-needs)` | warning text |
 | `--k-ok` | `#137738` | `var(--k-state-done)` | success text |
 
-Yellow belongs to Needs you and is never a project colour.
+Yellow belongs to Needs you and Your turn and is never a project colour.
 
 ### 2.4 Spacing, radius, heights
 
@@ -200,9 +200,10 @@ One meaning, one icon, used everywhere. Views ask `ICON_FOR` for the meaning, ne
 | `background` | Background sessions | `layers` |
 | `working` | Working | `circle-dot` |
 | `needs` | Needs you | `message-circle-question-mark` |
-| `done` | Done | `circle-check` |
+| `turn` | Your turn | `message-circle-reply` |
+| `stalled` | Stalled | `circle-pause` |
+| `finished` | Finished | `circle-check` |
 | `failed` | Failed | `circle-x` |
-| `idle` | Idle | `circle` |
 | `tasks` | Task list | `list-checks` |
 | `files` | Files touched | `files` |
 | `spend` | Spend | `coins` |
@@ -249,18 +250,20 @@ The cursor is neutral, never project-coloured.
 
 ### 6.1 State: `StateIcon` and the vocabulary
 
-`$lib/ui/StateIcon.svelte` (props `state`, `label`, `name`, `size`) draws the icon in its state mark colour and carries the word as its accessible name. Five states, the same icon, colour and word on every surface:
+`$lib/ui/StateIcon.svelte` (props `state`, `label`, `name`, `size`) draws the icon in its state mark colour and carries the word as its accessible name. Six states, the same icon, colour and word on every surface:
 
-| State | Word | Icon | When, for sessions | When, for workflow runs |
-| --- | --- | --- | --- | --- |
-| Working | "Working" | `circle-dot` | status `starting` or `working` | no final record, last activity under 10 min ago |
-| Needs you | "Needs you" | `message-circle-question-mark` | status `needs_input`, or an open MCP `ask` question | its Kelta session needs you |
-| Done | "Done" | `circle-check` | Claude ended its turn and you have not looked | final status `completed`, not opened, ended under 2 h ago |
-| Failed | "Failed" | `circle-x` | status `error`, or exited non-zero | final status other than `completed`, or no activity for 10 min without a final record ("Stalled") |
-| Idle | "Idle" | `circle` | seen and waiting for a prompt, dormant, exited 0, unknown | opened, or older than 2 h |
+| State | Word | Icon | Mark | When, for sessions | When, for workflow runs |
+| --- | --- | --- | --- | --- | --- |
+| Needs you | "Needs you" | `message-circle-question-mark` | amber | status `needs_input`, or an open MCP `ask` question | its Kelta session needs you |
+| Your turn | "Your turn" | `message-circle-reply` | amber | Claude ended its turn or waits for its first prompt (status `waiting_user`, `done` or `running`), seen or not; only a prompt clears it | n/a |
+| Working | "Working" | `circle-dot` | blue | status `starting` or `working`, output under 10 min ago | no final record, last activity under 10 min ago |
+| Stalled | "Stalled" | `circle-pause` | grey | running, no output for 10 min | no final record, no activity for 10 min |
+| Failed | "Failed" | `circle-x` | red | status `error`, or exited non-zero, with its reason ("Exited with code N." or the error preview) | final status other than `completed` or `killed`, with its reason ("Phase: error line") |
+| Finished | "Finished" | `circle-check` | green | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette | final status `completed`; `killed` reads "Stopped" |
 
-- `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes, `DONE_WINDOW_MS` is 2 hours.
-- Show the word where there is room (view header, detail, palette). A row may show the icon alone, because its group caption says the word.
+- `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes and `FINISHED_LIST_MS` is 24 hours. `STATE_MARK` sends each state to its mark colour: amber only for Needs you and Your turn, red only for Failed. `reasonOf` and `reasonOfRun` give a failed session's or run's reason.
+- A state is always a word; the icon may sit beside it but never replaces it.
+- Stalled comes from `SessionInfo.last_output_ms` (core stamps it at most once a second) compared with the clock at render; no timer runs for it.
 - Shells and editors have no Claude state: they show their object icon, or Failed when they exited with an error.
 - Desktop notifications use the same words: "Needs you: SHOP-142 Rate-limit login".
 
@@ -270,7 +273,7 @@ The cursor is neutral, never project-coloured.
 
 1. macOS traffic lights inset, a 40px drag region.
 2. New (`plus`, `⌘N`): the only filled row, `--k-sign-primary` ground.
-3. Overview (`radar`): badge with the Needs you count, plus a second red number when something failed.
+3. Overview (`radar`): badge with the decisions waiting (Needs you plus Your turn), plus a second red number when something failed.
 4. Workflows (`workflow`): badge with the running count, neutral.
 5. With the tracker setting on, the caption TRACKER, then Queue, Tickets, Pull requests, one line each.
 6. The caption PROJECTS, then a group per open project: the line chip and the name (13px, 600; a click folds it), then a row per tab. A tab row shows the state icon for a Claude tab or the object icon (`square-terminal`, `file-code`, `wrench`), the title, and elapsed time only when Working or Needs you. A row "n in background" (`layers`) appears only when n is above 0 and unfolds in place.
@@ -317,11 +320,11 @@ With custom decorations (Linux) it is the title bar and the window buttons sit a
 Overview rows (`views/overview/OverviewRow.svelte`) are 44px and two lines:
 
 - Line 1: state icon (16px), title (13px, 500; the ticket key in mono), project chip and name, then on the right the object icon (`bot` for a session, `workflow` for a run) and elapsed time.
-- Line 2 (12px muted, one line): what is happening now. Needs you shows the question or permission line. Working shows Claude's in-progress task, or for a run "Phase › agent" and the mini line (§6.10). Done shows Claude's last message. Failed shows the error or exit code. Idle shows the last message.
-- Groups, in order: Needs you, Failed, Done, Working, Idle, each with a caps caption and a count. Idle is folded by default. An empty group is not drawn.
-- Order inside a group: Needs you and Failed oldest first; Done newest first; Working by start time; Idle by last activity.
+- Line 2 (12px muted, one line): what is happening now. Needs you shows the question or permission line. Working and Stalled show Claude's in-progress task and "Last output 3 min ago", or for a run "Phase › agent" and the mini line (§6.10). Your turn and Finished show Claude's last message. Failed shows its reason: the exit code, the error, or "Phase: error line" for a run.
+- Groups, in order: Needs you, Your turn, Failed, Stalled, Working, Finished, each with a caps caption and a count. Finished is folded by default. An empty group is not drawn.
+- Order inside a group: Every group but Finished oldest first; Finished newest first.
 - A row entering Needs you moves with a 160ms FLIP and takes the needs tint once, fading over 600ms.
-- Done means finished and unseen. Opening the session, or `e`, marks it seen and it drops to Idle. A finished run goes to Idle after you open it, or after 2 hours.
+- Your turn stays until you send a prompt; opening the session does not clear it. A Finished session leaves the list 24 hours after its last output.
 
 The detail (`OverviewDetail.svelte`) opens on the right at `max(360px, 38cqi)`: title, project, branch, then for a session the task list, the last 20 terminal lines (mono, read-only) and, when it needs you, the question and reply. For a run it shows the phases as a vertical line. One primary button: **Open** (`Enter`).
 
@@ -395,7 +398,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | Overview | `⌘0` | `Ctrl+Shift+0` | `0` |
 | Workflows | `⌘E` | `Ctrl+Shift+E` | `W` |
 | Go to sidebar row 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
-| Next / previous that needs you | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
+| Next / previous decision (Needs you, Your turn) | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
 | Palette | `⌘K` | `Ctrl+Shift+K` | `:` |
 | Palette on projects | `⌘P` | `Ctrl+Shift+P` | `p` |
 | Actions of what has focus | `⌘.` | `Ctrl+Shift+.` | `.` |
@@ -409,7 +412,7 @@ Split, focus, zoom, close, search, copy and paste keep their chords. `view.focus
 
 In-view keys:
 
-- Overview: `j` `k` and the arrows move, `Enter` opens, `1`-`9` answer an option, `r` focuses the reply field, `e` marks seen, `i` folds Idle, `/` filters by text, `p` filters by project, `Esc` clears the filter.
+- Overview: `j` `k` and the arrows move, `Enter` opens, `1`-`9` answer an option, `r` focuses the reply field, `i` folds Finished, `/` filters by text, `p` filters by project, `Esc` clears the filter.
 - Workflows: `j` `k` and the arrows move between cards in a column, `h` `l` and the arrows between columns, `[` `]` switch workflow, `Enter` opens the run's session (its detail when it has none), `Space` opens the detail, `o` opens its ticket, `Esc` closes the detail.
 
 Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows on focus-visible.

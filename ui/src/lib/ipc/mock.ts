@@ -257,7 +257,7 @@ function mockBoard(): WorkflowBoard {
     ],
   };
 }
-/** The board's ticket-pass runs (working, stalled = failed, ended 2 h ago = idle) and two feature-build runs (done, needs). */
+/** The board's ticket-pass runs (working, stalled, finished 2 h ago), a failed one and two feature-build runs (finished, needs). */
 function mockRecentRuns(): WorkflowRecentRun[] {
   const ago = (min: number) => Date.now() - min * 60_000;
   const pass = mockBoard().runs.map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
@@ -265,7 +265,24 @@ function mockRecentRuns(): WorkflowRecentRun[] {
   const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
   return [
     ...pass,
-    // Its session (...0001) is unseen: Done.
+    // Failed in Code: its record's error is the reason (#651).
+    {
+      ...pass[0]!,
+      run_id: 'wf_f6a7b8c9',
+      phase: 'Code',
+      agent: 'code-shop#138',
+      started_at_ms: ago(70),
+      last_activity_ms: ago(30),
+      ended_at_ms: ago(30),
+      duration_ms: 2_400_000,
+      status: 'failed',
+      error: 'cargo nextest: 2 tests failed',
+      ticket_key: null,
+      ticket_number: 138,
+      title: 'Validate coupon codes',
+      ticket: null,
+    },
+    // Finished, its session (...0001) unseen.
     {
       ...pass[2]!,
       ...build,

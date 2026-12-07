@@ -614,18 +614,18 @@ export function selectTab(projectId: ProjectId, tabId: TabId): void {
 }
 
 /** Most urgent first (DIRECTION §7). */
-const URGENCY: readonly RunState[] = ['needs', 'failed', 'working', 'done', 'idle'];
+const URGENCY: readonly RunState[] = ['needs', 'turn', 'failed', 'stalled', 'working', 'finished'];
 
 /** A sidebar row's state (#573): its Claude sessions' most urgent one; without Claude, Failed when a session exited with an error; else null (the row shows its object icon). */
-export function tabState(tab: Tab): RunState | null {
+export function tabState(tab: Tab, now = Date.now()): RunState | null {
   const all = allPanes(tab.root)
     .map((p) => paneSession(p))
     .filter((id): id is SessionId => id !== null)
     .map((id) => sessions.get(id))
     .filter((s): s is SessionInfo => s !== null);
   const claude = all.filter((s) => s.kind.type === 'claude');
-  const states = (claude.length > 0 ? claude : all).map(stateOf);
-  if (claude.length > 0) return URGENCY.find((s) => states.includes(s)) ?? 'idle';
+  const states = (claude.length > 0 ? claude : all).map((s) => stateOf(s, now));
+  if (claude.length > 0) return URGENCY.find((s) => states.includes(s)) ?? 'finished';
   return states.includes('failed') ? 'failed' : null;
 }
 

@@ -8,7 +8,6 @@ import type {
   SessionId,
   SessionInfo,
   SessionKind,
-  SessionStatus,
   ToolInfo,
 } from '$lib/gen';
 import { effectiveChords } from '$lib/keys/manager';
@@ -16,22 +15,6 @@ import { defaultTitle } from '$lib/layout';
 import { settings } from '$lib/stores';
 import type { LampLevel } from '$lib/stores/reducers';
 import { isIconName } from '$lib/ui/icons';
-
-const STATUS_LABELS: Record<SessionStatus, string> = {
-  starting: msg('Starting'),
-  running: msg('Running'),
-  working: msg('Working'),
-  needs_input: msg('Needs input'),
-  waiting_user: msg('Waiting for you'),
-  done: msg('Done'),
-  error: msg('Error'),
-  exited: msg('Exited'),
-  unknown: '',
-};
-
-export function statusLabel(status: SessionStatus): string {
-  return t(STATUS_LABELS[status]);
-}
 
 export function sessionKindName(kind: SessionKind): string {
   switch (kind.type) {

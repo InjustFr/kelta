@@ -11,6 +11,7 @@
     "tool_id": "lazydocker",
     "type": "tool"
   },
+  "last_output_ms": null,
   "lifecycle": "dormant",
   "name": "Docker",
   "pid": null,

@@ -1,11 +1,18 @@
 // Overview's rows (DIRECTION #570 §5.1): which Claude sessions and workflow runs it lists, their groups and order. Pure.
 import type { OutsideSession, ProjectId, ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
-import { stateOf, stateOfOutside, stateOfRun, type RunState } from '$lib/state';
+import { FINISHED_LIST_MS, stateOf, type RunState } from '$lib/state';
 
 import { stations, type Station } from '../workflows/board';
 
 /** Group order: what needs you first. */
-export const GROUPS = ['needs', 'failed', 'done', 'working', 'idle'] as const satisfies readonly RunState[];
+export const GROUPS = [
+  'needs',
+  'turn',
+  'failed',
+  'stalled',
+  'working',
+  'finished',
+] as const satisfies readonly RunState[];
 
 export interface OverviewRow {
   /** SessionId, or the Claude session uuid of an outside-Kelta one. */
@@ -27,27 +34,18 @@ export interface OverviewRow {
 export function listedSessions(
   all: readonly SessionInfo[],
   isOpen: (id: ProjectId) => boolean,
+  now = Date.now(),
 ): SessionInfo[] {
-  return all.filter((s) => s.kind.type === 'claude' && isOpen(s.project_id));
-}
-
-/** The sidebar badge's counts per state: Claude sessions, outside-Kelta sessions and workflow runs, a run blocked on a listed session counted once with it. The Overview captions count their rows (rows.ts), so the two can differ. */
-export function stateCounts(
-  all: readonly SessionInfo[],
-  outside: readonly OutsideSession[],
-  runs: readonly WorkflowRecentRun[],
-  isOpen: (id: ProjectId) => boolean,
-): Record<RunState, number> {
-  const n: Record<RunState, number> = { needs: 0, failed: 0, done: 0, working: 0, idle: 0 };
-  for (const s of listedSessions(all, isOpen)) n[stateOf(s)] += 1;
-  for (const o of outside) n[stateOfOutside(o)] += 1;
-  // A run waiting on you is its session waiting: one Needs you when that session is listed already.
-  const listed = new Set(listedSessions(all, isOpen).map((s) => s.claude?.session_uuid));
-  for (const r of runs) {
-    const st = stateOfRun(r, all);
-    if (!(st === 'needs' && listed.has(r.session_uuid))) n[st] += 1;
-  }
-  return n;
+  // shortcut: a session with no output since launch ages from its creation; upgrade when SessionInfo carries its end time.
+  return all.filter(
+    (s) =>
+      s.kind.type === 'claude' &&
+      isOpen(s.project_id) &&
+      !(
+        stateOf(s, now) === 'finished' &&
+        now - (s.last_output_ms ?? Date.parse(s.created_at)) > FINISHED_LIST_MS
+      ),
+  );
 }
 
 /** A run row's mini line (#579): one station per meta phase, a phase it reports outside them last, as the board places undeclared ones. */
@@ -85,8 +83,8 @@ export function filterRows(
   );
 }
 
-// Needs you, Failed and Working: longest in the state first; Done and Idle: latest first.
-const NEWEST_FIRST: ReadonlySet<RunState> = new Set(['done', 'idle']);
+// Finished: latest first; the rest: longest in the state first.
+const NEWEST_FIRST: ReadonlySet<RunState> = new Set(['finished']);
 
 /** Non-empty groups in GROUPS order, each sorted (§5.1); ties by title, then id. */
 export function groupRows(rows: readonly OverviewRow[]): { state: RunState; rows: OverviewRow[] }[] {

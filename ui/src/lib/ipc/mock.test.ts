@@ -550,14 +550,14 @@ describe('mock transport', () => {
     expect([again.existing, again.branch]).toEqual([item.id, 'feat/custom']);
   });
 
-  it('workflow_runs_recent spans two workflows and all five states', async () => {
+  it('workflow_runs_recent spans two workflows and every run state', async () => {
     const { transport, controls } = createMockTransport();
     setTransport(transport);
     const runs = await call('workflow_runs_recent', {});
     expect(new Set(runs.map((r) => r.workflow))).toEqual(new Set(['ticket-pass', 'feature-build']));
     expect(runs.every((r) => r.phases.length > 0)).toBe(true);
     const states = new Set(runs.map((r) => stateOfRun(r, controls.state.sessions)));
-    expect(states).toEqual(new Set(['working', 'needs', 'done', 'failed', 'idle']));
+    expect(states).toEqual(new Set(['working', 'stalled', 'finished', 'needs', 'failed']));
   });
 
   it('reset restores the fixtures', async () => {

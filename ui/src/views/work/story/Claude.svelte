@@ -6,10 +6,10 @@
   import { t, tn } from '$lib/i18n/index.svelte';
 
   import type { WorkItem } from '$lib/gen';
+  import { STATE_WORD, stateOf } from '$lib/state';
   import { sessions, settings } from '$lib/stores';
   import { Button, relativeTime } from '$lib/ui';
 
-  import { statusLabel } from '../../../shell/labels';
   import { ctxHot, itemCost, overBudget, usd } from '../../../shell/usage';
   import { blockedReason, runWorkAction } from '../actions';
   import { claudeOf } from '../live';
@@ -57,7 +57,7 @@
   const status = $derived.by(() => {
     if (!claude) return t('Not started');
     if (questionOf(claude)) return t('Asks you');
-    const label = statusLabel(claude.status);
+    const label = t(STATE_WORD[stateOf(claude, now)]);
     if (claude.status === 'working') {
       const from = workingSince?.at;
       if (from == null) return label;

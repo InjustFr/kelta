@@ -30,8 +30,8 @@ impl Language {
 
 /// (English, French, German); `{}` is filled by the caller.
 const TABLE: &[(&str, &str, &str)] = &[
-    ("{} needs input", "{} attend une réponse", "{} wartet auf Eingabe"),
-    ("{} finished", "{} a terminé", "{} ist fertig"),
+    ("Needs you: {}", "Vous attend : {}", "Braucht Sie: {}"),
+    ("Your turn: {}", "À vous : {}", "Sie sind dran: {}"),
     ("Bell in {}", "Alerte dans {}", "Signalton in {}"),
     ("{} ready to review", "{} prêt pour la relecture", "{} bereit zur Prüfung"),
     ("{}: Claude replied", "{} : Claude a répondu", "{}: Claude hat geantwortet"),

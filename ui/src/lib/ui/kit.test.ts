@@ -423,9 +423,10 @@ describe('labelled primitives', () => {
     it.each([
       ['working', 'circle-dot', 'Working'],
       ['needs', 'message-circle-question-mark', 'Needs you'],
-      ['done', 'circle-check', 'Done'],
+      ['turn', 'message-circle-reply', 'Your turn'],
+      ['stalled', 'circle-pause', 'Stalled'],
+      ['finished', 'circle-check', 'Finished'],
       ['failed', 'circle-x', 'Failed'],
-      ['idle', 'circle', 'Idle'],
     ] as const)('%s draws %s named %s', (state, icon, word) => {
       render(StateIcon, { props: { state } });
       const img = screen.getByRole('img', { name: word });

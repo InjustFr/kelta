@@ -313,6 +313,10 @@ pub struct SessionInfo {
     pub lifecycle: Lifecycle,
     pub pid: Option<u32>,
     pub exit_code: Option<i32>,
+    /// Epoch ms of its last PTY output, stamped at most once a second (#651); in memory only, `None` until the first output since launch.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub last_output_ms: Option<u64>,
     pub work_item_id: Option<WorkItemId>,
     pub claude: Option<ClaudeMeta>,
     pub editor: Option<EditorMeta>,
@@ -1057,6 +1061,10 @@ pub struct WorkflowBoardRun {
     pub status: Option<String>,
     /// `result.status` (`merged`, `not-doable`, ...).
     pub result_status: Option<String>,
+    /// The final record's `error`, its first line without `Error: ` (#651): why a failed run failed.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub error: Option<String>,
     pub ticket_key: Option<String>,
     pub ticket_number: Option<u64>,
     pub title: Option<String>,

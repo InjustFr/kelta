@@ -227,7 +227,7 @@ describe('palette sources', () => {
     expect(items).toHaveLength(12);
     // Sessions of a work item are told apart by its key.
     expect(items.map((i) => i.label)).toContain('SHOP-155 claude');
-    expect(items[0]!.detail).toContain('Needs input');
+    expect(items[0]!.detail).toContain('Needs you');
     expect(items[0]!.state).toBe('needs');
     expect(items[0]!.detail).toContain('Billing');
     expect(items.every((i) => i.group === 'Sessions')).toBe(true);
