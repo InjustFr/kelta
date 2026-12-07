@@ -39,9 +39,9 @@ export function resolveTheme(settings: Settings | null | undefined, mode: ThemeM
     const v = hex(value);
     if (v && key !== 'accent') ui[key] = v;
   }
-  const { fixed, notes } = floor({ ...BEZEL_UI[mode], ...ui });
+  const { notes } = floor({ ...BEZEL_UI[mode], ...ui });
+  // Themes recolour the terminal only (DIRECTION §6.2, #586): the chrome colours feed the floor notes and the terminal fallbacks.
   const vars: Record<string, string> = {};
-  for (const [key, v] of Object.entries({ ...ui, ...fixed })) vars[`--k-${key.replace(/_/g, '-')}`] = v;
 
   const base = colors(mode);
   const t = def.terminal ?? {};

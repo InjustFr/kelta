@@ -2665,7 +2665,7 @@
       "properties": {
         "hud": {
           "default": false,
-          "description": "StatusBar memory HUD.",
+          "description": "Memory HUD.",
           "type": "boolean"
         }
       },
@@ -4671,7 +4671,7 @@
               "warn": null,
               "well": null
             },
-            "description": "Chrome tokens (`well` -> `--k-well`); unset ones keep the Bezel value. `accent` is only a hue\nfor the project colour fallback.",
+            "description": "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.",
             "properties": {
               "accent": {
                 "default": null,

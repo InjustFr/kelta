@@ -2,6 +2,6 @@
 
 export type PerformanceSettings = { 
 /**
- * StatusBar memory HUD.
+ * Memory HUD.
  */
 hud: boolean, };

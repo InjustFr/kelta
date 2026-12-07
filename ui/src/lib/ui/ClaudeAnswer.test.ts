@@ -47,7 +47,7 @@ describe('ClaudeAnswer', () => {
   it('the reply sends the text then Enter, from the key or the Send button', async () => {
     render(ClaudeAnswer, { session: asking() });
     const input = screen.getByTestId('claude-reply') as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: 'use postgres' } });
+    await fireEvent.input(input, { target: { value: 'use \x1bpostgres' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(writes()).toEqual(['\x1b[200~use postgres\x1b[201~', '\r']));
     expect(input.value).toBe('');

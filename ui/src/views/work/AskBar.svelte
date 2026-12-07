@@ -5,7 +5,7 @@
   import type { SessionInfo } from '$lib/gen';
   import { Button, HtmlContent, Icon, ICON_FOR } from '$lib/ui';
 
-  import { answer } from '../../shell/peek.svelte';
+  import { answer } from '$lib/claudeAnswer';
   import { questionOf } from './phase';
 
   interface Props {

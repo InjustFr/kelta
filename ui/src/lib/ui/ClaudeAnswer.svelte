@@ -1,14 +1,13 @@
 <script lang="ts">
   // Answer Claude (#580): its MCP `ask` question with one numbered button per option (AskBar) and a reply
-  // field. The Overview detail and the session (#581) share it; it sends what the peek sends (`answer`).
+  // field. The Overview detail and the session (#581) share it; it sends through `answer` (lib/claudeAnswer).
   import { t } from '$lib/i18n/index.svelte';
   import type { SessionInfo } from '$lib/gen';
   import { sessionWrite } from '$lib/ipc/commands';
   import { toasts } from '$lib/stores';
   import { Button, Icon, ICON_FOR, IconButton } from '$lib/ui';
 
-  import { answer } from '../../shell/peek.svelte';
-  import { detectMenu } from '../../shell/peekMenu';
+  import { answer, detectMenu } from '$lib/claudeAnswer';
   import AskBar from '../../views/work/AskBar.svelte';
   import { questionOf } from '../../views/work/phase';
 

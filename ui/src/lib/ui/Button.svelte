@@ -59,7 +59,7 @@
     border: 1px solid var(--k-border);
     font-size: var(--k-font-size);
     font-weight: var(--k-weight-medium);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-fg);
     white-space: nowrap;
     cursor: pointer;

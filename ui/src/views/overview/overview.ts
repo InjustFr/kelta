@@ -31,7 +31,7 @@ export function listedSessions(
   return all.filter((s) => s.kind.type === 'claude' && isOpen(s.project_id));
 }
 
-/** Rows per state, outside-Kelta sessions and workflow runs included: the sidebar badge and the pane read the same numbers. */
+/** The sidebar badge's counts per state: Claude sessions, outside-Kelta sessions and workflow runs, a run blocked on a listed session counted once with it. The Overview captions count their rows (rows.ts), so the two can differ. */
 export function stateCounts(
   all: readonly SessionInfo[],
   outside: readonly OutsideSession[],

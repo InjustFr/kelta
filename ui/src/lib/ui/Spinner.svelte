@@ -20,7 +20,7 @@
 <style>
   .k-spinner {
     display: inline-block;
-    border: 1.5px solid var(--k-lamp-working);
+    border: 1.5px solid var(--k-state-working);
     border-top-color: transparent;
     border-radius: 50%;
     flex: none;

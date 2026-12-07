@@ -1,4 +1,4 @@
-/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token until #588. No web fonts. */
+/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token (see the list below). No web fonts. */
 :root {
   --k-font-ui:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif;
@@ -31,13 +31,8 @@
   --k-radius-screen: 0; /* panes sit flush (#552); kept for themes and plugins */
   --k-radius-lg: var(--k-r-float); /* floating: menus, palette, dialogs, sheets, toasts */
 
-  --k-rail-width: 272px; /* labelled sidebar, default (resizable: shell/sidebar.svelte.ts) */
-  --k-rail-width-compact: 64px; /* collapsed sidebar, and the 800-1099px window band */
   --k-sidebar-row-height: 44px; /* two lines: name + status word (global views) */
-  --k-rail-item: 30px; /* sidebar work and session rows: one line */
-  --k-contextbar-height: 30px; /* the bar above the panes; the window's title bar in custom chrome */
   --k-toolbar-height: var(--k-h-header); /* .k-toolbar: a view's filters */
-  --k-statusbar-height: 28px;
   --k-pane-header-height: 24px;
   --k-control-height: var(--k-h-control);
   --k-control-height-sm: var(--k-h-control-sm); /* smallest target anywhere */
@@ -141,14 +136,13 @@
   --k-state-needs-tint: #fff3cc;
   --k-state-failed-tint: #fbe7e4;
 
-  /* Old names, aliased once here (the dark blocks only override the new tokens); removed in #588 */
-  --k-bezel: var(--k-sunken);
-  --k-bezel-raised: var(--k-select);
-  --k-well: var(--k-ground);
-  --k-bg: var(--k-well);
-  --k-bg-elev: var(--k-bezel-raised);
-  --k-bg-sunken: var(--k-bezel);
-  --k-rail: var(--k-bezel);
+  /* Old names kept for plugin screens (lib/plugin-host/bridge.ts THEME_TOKENS pushes --k-bg, --k-bg-elev,
+     --k-bg-sunken, --k-bg-hover, --k-bg-active, --k-bg-selected, --k-bg-selected-row, --k-fg, --k-fg-muted,
+     --k-fg-subtle, --k-border, --k-border-strong, --k-accent, --k-accent-fg, --k-danger, --k-warn, --k-ok,
+     --k-info) and still read by components; aliased once here (the dark blocks only override the new tokens). */
+  --k-bg: var(--k-ground);
+  --k-bg-elev: var(--k-select);
+  --k-bg-sunken: var(--k-sunken);
   --k-bg-float: var(--k-float);
   --k-bg-hover: rgba(24, 27, 31, 0.05);
   --k-bg-active: rgba(24, 27, 31, 0.09);
@@ -171,12 +165,6 @@
   --k-warn: #915c08;
   --k-ok: #137738;
   --k-info: var(--k-state-working);
-  --k-lamp-needs-input: var(--k-state-needs);
-  --k-lamp-working: var(--k-state-working);
-  --k-lamp-error: var(--k-state-failed);
-  --k-lamp-done: var(--k-state-done);
-  --k-lamp-activity: var(--k-state-idle);
-  --k-lit: var(--k-state-needs-tint);
 
   /* terminal (mirror of lib/terminal/theme.ts LIGHT, which is the source of truth) */
   --k-term-bg: #fcfdfd;

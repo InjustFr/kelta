@@ -1,4 +1,4 @@
-// Settings → General updates block and the restart banner (#74).
+// Settings → General updates block (#74).
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -6,7 +6,6 @@ import type { UpdateState } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 
-import UpdateBanner from '../../shell/UpdateBanner.svelte';
 import { updates } from '../../shell/updates.svelte';
 import Updates from './Updates.svelte';
 
@@ -61,28 +60,5 @@ describe('Updates block', () => {
       expect(screen.getByTestId('update-state').textContent).toBe('Last check failed: offline'),
     );
     expect(mock.calls.filter((c) => c.cmd === 'app_update_check')).toHaveLength(1);
-  });
-});
-
-describe('UpdateBanner', () => {
-  it('offers Restart once an update is installed; Later hides it for this version', async () => {
-    render(UpdateBanner);
-    await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'app_update_status')).toBe(true));
-    expect(screen.queryByTestId('update-banner')).toBeNull();
-
-    mock.state.update.state = { type: 'ready', version: '0.1.0-nightly.2' };
-    window.dispatchEvent(new Event('focus'));
-    await waitFor(() =>
-      expect(screen.getByTestId('update-banner').textContent).toContain(
-        'Kelta 0.1.0-nightly.2 is installed. Restart to use it.',
-      ),
-    );
-    await fireEvent.click(screen.getByRole('button', { name: 'Later' }));
-    expect(screen.queryByTestId('update-banner')).toBeNull();
-
-    // A newer build installed later in the session shows again.
-    mock.state.update.state = { type: 'ready', version: '0.1.0-nightly.3' };
-    window.dispatchEvent(new Event('focus'));
-    await waitFor(() => screen.getByTestId('update-banner'));
   });
 });

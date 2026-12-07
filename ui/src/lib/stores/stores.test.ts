@@ -18,7 +18,7 @@ import { ToastsStore } from './toasts.svelte';
 import { idle } from './loadable';
 import { UiStore } from './ui.svelte';
 import { LOOP_SHIPPED } from '../../views/onboarding/firstRun';
-import { WorkflowRunsStore } from './workflowRuns.svelte';
+import { REFRESH_MS, WorkflowRunsStore } from './workflowRuns.svelte';
 import { WorkStore } from './work.svelte';
 
 let mock: MockControls;
@@ -170,6 +170,24 @@ describe('WorkflowRunsStore', () => {
     await store.load();
     expect(reads()).toBe(2);
     expect(store.list).toHaveLength(5);
+  });
+
+  it('watch: one timer reloads while any consumer watches, none after the last release', async () => {
+    vi.useFakeTimers();
+    const store = new WorkflowRunsStore();
+    const a = store.watch();
+    const b = store.watch();
+    await vi.advanceTimersByTimeAsync(0);
+    const start = reads();
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    expect(reads()).toBe(start + 1);
+    a();
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    expect(reads()).toBe(start + 2);
+    b();
+    await vi.advanceTimersByTimeAsync(3 * REFRESH_MS);
+    expect(reads()).toBe(start + 2);
+    vi.useRealTimers();
   });
 });
 

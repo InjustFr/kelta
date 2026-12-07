@@ -40,7 +40,7 @@ beforeEach(async () => {
   layout.byProject = {};
   ui.sheets = [];
   Object.assign(workUi, { menu: null });
-  // ProjectRail reads git status at startup; the header itself never asks.
+  // Git status up front, as the shell loads it at startup; the header itself never asks.
   await Promise.all([work.load(), sessions.load(), projects.load(), work.refreshStatus(), settings.load()]);
 });
 

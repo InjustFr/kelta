@@ -11,7 +11,6 @@ import ErrorState from './ErrorState.svelte';
 import HtmlContent from './HtmlContent.svelte';
 import IconButton from './IconButton.svelte';
 import Kbd from './Kbd.svelte';
-import Lamp from './Lamp.svelte';
 import Menu from './Menu.svelte';
 import StateIcon from './StateIcon.svelte';
 import Tabs from './Tabs.svelte';
@@ -415,14 +414,12 @@ describe('labelled primitives', () => {
     expect(btn.getAttribute('title')).toMatch(/^Close pane \(.+\)$/);
   });
 
-  it('Lamp with a label shows the word and hides the lamp from the tree', () => {
-    const { container } = render(Lamp, { props: { level: 'needs_input', label: 'Needs input' } });
-    expect(screen.getByText('Needs input')).toBeTruthy();
-    expect(container.querySelector('.lamp')?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.queryByRole('img')).toBeNull();
-  });
-
   describe('StateIcon', () => {
+    it('draws nothing for a null state', () => {
+      const { container } = render(StateIcon, { props: { state: null } });
+      expect(container.querySelector('.k-state')).toBeNull();
+    });
+
     it.each([
       ['working', 'circle-dot', 'Working'],
       ['needs', 'message-circle-question-mark', 'Needs you'],

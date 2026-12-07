@@ -230,7 +230,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    background: var(--k-well);
+    background: var(--k-ground);
   }
 
   .drop-layer {

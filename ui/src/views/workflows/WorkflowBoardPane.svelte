@@ -76,14 +76,9 @@
     };
   });
 
-  // The list's counts are the shared store's; events reach it through `apply`, so only the timer reloads it here (runs of outside sessions fire no hook).
-  let runsTick = $state(0);
+  // The list's counts are the shared store's: it refreshes them while this or Overview shows.
   $effect(() => {
-    if (!visible) return;
-    void runsTick;
-    untrack(() => void workflowRuns.load());
-    const timer = setTimeout(() => (runsTick += 1), REFRESH_MS);
-    return () => clearTimeout(timer);
+    if (visible) return workflowRuns.watch();
   });
 
   function pick(v: string): void {

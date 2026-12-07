@@ -41,7 +41,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { openView } from '../../shell/nav';
-  import { answer, peekHover } from '../../shell/peek.svelte';
+  import { answer } from '$lib/claudeAnswer';
   import { listScope } from '../../shell/scope.svelte';
   import { ctxHot, itemCost, overBudget, usd } from '../../shell/usage';
   import {
@@ -764,12 +764,6 @@
   const QUEUE_MENU: WorkActionId[] = ['start_now', 'queue_front'];
   let queueMenu = $state<{ x: number; y: number; row: NowRow & { type: 'work' } } | null>(null);
 
-  /** The session a Now row peeks at: its own, or the work item's asking session or Claude. */
-  function rowSession(row: NowRow): string | null {
-    if (row.type === 'session') return row.session.id;
-    return row.type === 'work' ? ((askerOf(row.item) ?? claudeOf(row.item))?.id ?? null) : null;
-  }
-
   function rowAsker(row: NowRow): SessionInfo | null {
     if (row.type === 'session') return questionOf(row.session) ? row.session : null;
     return row.type === 'work' ? askerOf(row.item) : null;
@@ -1020,7 +1014,6 @@
                     onclick={() => (selId = l.row.id)}
                     ondblclick={() => void enterRow(l.row)}
                     oncontextmenu={(e) => rowMenu(e, l.row)}
-                    use:peekHover={() => rowSession(l.row)}
                   >
                     <span class="id">{v.id}</span>
                     <span class="what">

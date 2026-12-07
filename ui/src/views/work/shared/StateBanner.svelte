@@ -67,7 +67,7 @@
     gap: var(--k-space-2);
     padding: var(--k-space-1) var(--k-space-3);
     font-size: var(--k-font-size-sm);
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     color: var(--k-fg-muted);
   }
 

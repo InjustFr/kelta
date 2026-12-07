@@ -105,7 +105,7 @@
   .k-html :global(code) {
     font-family: var(--k-font-mono);
     font-size: 0.92em;
-    background: var(--k-bezel-raised);
+    background: var(--k-select);
     border-radius: var(--k-radius-sm);
   }
 
