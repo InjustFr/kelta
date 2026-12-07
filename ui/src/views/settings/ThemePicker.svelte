@@ -41,7 +41,6 @@
       well: r.terminal.background,
       fg: r.terminal.foreground,
       ansi: r.terminal.ansi.slice(1, 7),
-      notes: r.notes,
     };
   }
 
@@ -179,9 +178,6 @@
                 {#each c.preview.ansi as color, n (n)}<i style:background={color}></i>{/each}
               </span>
             </div>
-            {#each c.preview.notes as note (note)}
-              <span class="note" data-testid="theme-note">{t(note)}</span>
-            {/each}
           </div>
         {/each}
       </div>
@@ -295,10 +291,5 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-  }
-
-  .note {
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
   }
 </style>

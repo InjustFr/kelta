@@ -84,7 +84,9 @@ test('importing a VS Code theme adds its card, selects it and re-themes the wind
     .toBe('#011627');
 });
 
-test('an imported theme with one flat surface keeps its steps and says what it raised', async ({ page }) => {
+test('an imported theme with one flat surface adds no UI floor notes and recolours only the terminal', async ({
+  page,
+}) => {
   await boot(page);
   await dispatch(page, 'settings.open', { section: 'terminal' });
   const flat = '#212337';
@@ -107,11 +109,7 @@ test('an imported theme with one flat surface keeps its steps and says what it r
 
   const card = page.getByRole('listbox', { name: /Dark theme/ }).locator('[data-theme-id="flat-moon"]');
   await expect(card).toHaveAttribute('aria-selected', 'true');
-  await expect(card.getByTestId('theme-note')).toHaveText([
-    'Surface steps derived from the background',
-    'Subtle text raised to 4.5:1',
-    'Strong border raised to 3:1',
-  ]);
+  await expect(card.getByTestId('theme-note')).toHaveCount(0); // UI floor notes: the interface never takes theme colours
   const css = (name: string) =>
     page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
   await expect.poll(() => css('--k-term-bg')).toBe(flat);

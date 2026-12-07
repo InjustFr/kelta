@@ -88,7 +88,7 @@
       // a section drawn on another's page (Accounts on Integrations): that page, scrolled to it
       const page = pageOf(wanted);
       sectionId = page;
-      if (page !== wanted) void tick().then(() => reveal(`[data-subsection="${CSS.escape(wanted)}"]`));
+      if (page !== wanted) void tick().then(() => reveal(`[data-subsection="${CSS.escape(wanted)}"] > h2`));
     }
     const key = takeKeyRequest();
     if (key) pendingKey = key;
@@ -252,15 +252,17 @@
     editor.raw = !!h.toml; // TOML-only keys open Edit TOML
     if (h.toml) return;
     const sel =
-      h.kind === 'key'
-        ? `[data-path="${CSS.escape(h.path!)}"]`
-        : h.kind === 'action'
-          ? `[data-action="${CSS.escape(h.path!)}"]`
-          : h.anchor
-            ? `[data-testid="${h.anchor}"]`
-            : h.kind === 'section' && pageOf(h.section) !== h.section
-              ? `[data-subsection="${CSS.escape(h.section)}"]`
-              : null;
+      h.kind === 'key' && h.anchor
+        ? `[data-testid="${h.anchor}"]` // a key drawn as a widget (the theme picker)
+        : h.kind === 'key'
+          ? `[data-path="${CSS.escape(h.path!)}"]`
+          : h.kind === 'action'
+            ? `[data-action="${CSS.escape(h.path!)}"]`
+            : h.anchor
+              ? `[data-testid="${h.anchor}"]`
+              : h.kind === 'section' && pageOf(h.section) !== h.section
+                ? `[data-subsection="${CSS.escape(h.section)}"] > h2`
+                : null;
     const record =
       h.kind === 'action'
         ? (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="record"]')?.click()

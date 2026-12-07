@@ -30,6 +30,11 @@ const index = () =>
   );
 const first = (q: string) => searchSettings(index(), q)[0]!;
 
+it('indexes the theme slots under Terminal › Colours, where the picker is', () => {
+  const e = index().find((x) => x.id === 'key:app.dark_theme')!;
+  expect(e).toMatchObject({ section: 'terminal', anchor: 'theme-picker', crumb: 'Terminal › Colours' });
+});
+
 const TABLE: [string, string | RegExp][] = [
   ['clipboard', /^key:terminal\./],
   ['do not disturb', 'key:notifications.quiet_hours'],
