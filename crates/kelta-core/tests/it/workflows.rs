@@ -17,7 +17,7 @@ use kelta_proto::model::{
     StartWorkPlan, WorkKind, WorkSource, WorkflowSource,
 };
 use kelta_proto::samples;
-use kelta_proto::settings::{AccountKind, CodeHostBinding, Settings};
+use kelta_proto::settings::{AccountKind, CodeHostBinding, ProjectConfig, Settings};
 use kelta_proto::tracker::TicketRef;
 use kelta_proto_testing::{FakeTerminalHost, FakeTracker};
 
@@ -102,6 +102,81 @@ async fn lists_repo_and_home_workflows_and_the_repo_shadows_home() {
     );
     assert_eq!(list[0].path, Some(repo.join(".claude/workflows/shared.js")));
     assert_eq!(list[2].path, None);
+}
+
+#[tokio::test]
+async fn tracker_create_files_in_the_first_view_and_a_workflow_runs_on_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, _repo) = env(tmp.path());
+    let shop = ProjectId::new("shop");
+    let t = h.core.tracker_create(&shop, "  Add dark mode ", "Follow the system theme").await.unwrap();
+    assert_eq!(t.title, "Add dark mode");
+    assert_eq!(t.r#ref.account, AccountId::new("jira-acme"));
+    assert!(t.r#ref.key.starts_with("SHOP-9"), "{}", t.r#ref.key);
+    assert_eq!(h.core.tracker_get(&t.r#ref).await.unwrap().body_md, "Follow the system theme");
+    assert_eq!(h.core.workflows_in(&shop), h.core.workflows_list(&samples::ticket_ref()).await.unwrap());
+    let run = h.core.workflow_run(t.r#ref.clone(), "kelta-ticket-pass").await.unwrap();
+    assert!(!run.running);
+}
+
+#[tokio::test]
+async fn tracker_create_without_a_tracker_is_invalid_and_names_the_project() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shop = ProjectConfig { name: "Shop".into(), ..project("shop", tmp.path()) };
+    let h = start_in(
+        tmp.path(),
+        MemConfig::new(Settings::defaults(), vec![shop]),
+        FakeTerminalHost::new(),
+        Arc::new(Factory::default()),
+    );
+    let shop = ProjectId::new("shop");
+    let e = h.core.tracker_create(&shop, "Add dark mode", "").await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::InvalidArgument);
+    assert_eq!(e.message, "Shop has no tracker. Add one in Settings › Projects.");
+    let e = h.core.tracker_create(&shop, "  ", "").await.unwrap_err();
+    assert_eq!(e.message, "the ticket needs a title");
+}
+
+#[tokio::test]
+async fn a_run_started_from_capture_stays_in_the_project_the_ticket_was_filed_in() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut s = Settings::defaults();
+    s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
+    s.workflows = vec![WorkflowDef {
+        id: "brief".into(),
+        prompt: "/brief {ticket.key}".into(),
+        on: WorkflowOn::Ticket,
+        ..WorkflowDef::default()
+    }];
+    // Two projects on one account, `alpha` first: a fresh ticket is in no feed cache, so the rules alone pick it.
+    let mut alpha = project("alpha", tmp.path());
+    alpha.tracker = Some(samples::tracker_binding());
+    let mut shop = project("shop", tmp.path());
+    shop.tracker = Some(samples::tracker_binding());
+    let shop_repo = PathBuf::from(&shop.repos[0].path);
+    std::fs::remove_dir_all(shop_repo.join(".git")).unwrap();
+    git(&shop_repo, &["init", "-q", "-b", "main"]);
+    git(&shop_repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    // No repository: cannot host a run.
+    let mut bare = project("bare", tmp.path());
+    bare.tracker = Some(samples::tracker_binding());
+    bare.repos.clear();
+    let factory = Arc::new(Factory::default());
+    let tracker: Arc<dyn Tracker> = Arc::new(FakeTracker::new());
+    factory.trackers.lock().insert(AccountId::new("jira-acme"), tracker);
+    let h =
+        start_in(tmp.path(), MemConfig::new(s, vec![alpha, shop, bare]), FakeTerminalHost::new(), factory);
+    let (alpha, shop, bare) = (ProjectId::new("alpha"), ProjectId::new("shop"), ProjectId::new("bare"));
+    for p in [&alpha, &shop, &bare] {
+        h.core.project_open(p).unwrap();
+    }
+    let t = h.core.tracker_create(&shop, "Add dark mode", "").await.unwrap().r#ref;
+    let err = h.core.workflow_run_in(Some(&bare), t.clone(), "brief").await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidArgument);
+    let start = h.core.workflow_run_in(Some(&shop), t, "brief").await.unwrap();
+    let cwd = h.term.with_session(&start.session.id, |s| s.spec.cwd.clone()).unwrap();
+    assert_eq!(cwd, shop_repo, "the run is in shop, not in alpha (the first source on the account)");
+    assert_eq!(h.core.work_list(None).await.unwrap()[0].project_id, shop);
 }
 
 #[tokio::test]

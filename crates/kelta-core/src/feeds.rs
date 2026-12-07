@@ -1146,6 +1146,28 @@ impl Core {
         Ok(())
     }
 
+    /// `tracker_create` (quick capture, #584): files a ticket in the first view of `project`'s tracker,
+    /// like `work_create_ticket` without the link.
+    pub async fn tracker_create(
+        &self,
+        project: &ProjectId,
+        title: &str,
+        body_md: &str,
+    ) -> Result<Ticket, KeltaError> {
+        self.rt.capture();
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(KeltaError::invalid("the ticket needs a title"));
+        }
+        let p =
+            self.project_info(project).ok_or_else(|| KeltaError::not_found(format!("project {project}")))?;
+        let none =
+            || KeltaError::invalid(format!("{} has no tracker. Add one in Settings › Projects.", p.name));
+        let binding = p.tracker.as_ref().ok_or_else(none)?;
+        let view = binding.views.first().ok_or_else(none)?;
+        self.tracker_of(view.account.as_ref().unwrap_or(&binding.account))?.create(view, title, body_md).await
+    }
+
     /// Publish with the acting session (and its project) as event context.
     fn publish_from(&self, session: Option<&SessionId>, mut ev: BusEvent) {
         if let Some(sid) = session {

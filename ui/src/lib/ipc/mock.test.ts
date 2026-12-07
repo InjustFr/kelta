@@ -244,6 +244,7 @@ describe('mock transport', () => {
       tracker_transition: { ticket, transition_id: 'to-in_review' },
       tracker_move: { ticket, column_id: 'done' },
       tracker_comment: { ticket, markdown: 'hi' },
+      tracker_create: { project_id: 'shop', title: 'Add dark mode', body_md: '' },
       tracker_assign: { ticket, assignee: { kind: 'me' } },
       tracker_assignable_users: { ticket, query: 'gra' },
       tracker_priorities: { ticket },
@@ -251,6 +252,7 @@ describe('mock transport', () => {
       tracker_set_blocked: { ticket, blocked: true },
       tracker_refine: { ticket, project_id: null },
       workflows_list: { ticket },
+      workflows_in: { project_id: 'shop' },
       workflow_run: { ticket: s.tickets[1]!.ticket.ref, workflow: 'kelta-ticket-pass' },
       workflow_run_on: { project_id: 'shop', workflow: 'daily', review: null },
       tracker_search: { scope: { kind: 'all' }, text: 'rate' },
@@ -487,6 +489,21 @@ describe('mock transport', () => {
     expect(Math.round((Date.now() - Date.parse(since)) / 86_400_000)).toBe(3);
     const moved = await call('tracker_transition', { ticket: shop, transition_id: 'to-in_review' });
     expect(Date.now() - Date.parse(moved.status_since!)).toBeLessThan(60_000);
+  });
+
+  it('tracker_create files in the project and refuses a project without a tracker', async () => {
+    const { transport, controls } = createMockTransport();
+    setTransport(transport);
+    const t = await call('tracker_create', { project_id: 'shop', title: ' X ', body_md: '' });
+    expect(t.title).toBe('X');
+    expect(t.ref.key).toMatch(/^SHOP-9/);
+    expect(controls.state.tickets.some((x) => x.ticket.ref.key === t.ref.key)).toBe(true);
+    await expect(
+      call('tracker_create', { project_id: 'home', title: 'X', body_md: '' }),
+    ).rejects.toMatchObject({
+      code: 'invalid_argument',
+      message: 'Home has no tracker. Add one in Settings › Projects.',
+    });
   });
 
   it('tracker_sources filters fixture hits; accounts without hits are unsupported', async () => {

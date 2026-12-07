@@ -188,6 +188,85 @@ test.describe('quick capture', () => {
     await expect(page.getByText(/Could not start Claude in .*: one: no claude/)).toBeVisible();
   });
 
+  test('the mode shortcuts follow the physical digit keys (AZERTY types & and é)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const press = (key: string, code: string) =>
+      page.evaluate(
+        ([key, code]) =>
+          window.dispatchEvent(new KeyboardEvent('keydown', { key, code, metaKey: true, bubbles: true })),
+        [key, code],
+      );
+    await press('é', 'Digit2');
+    await expect(page.getByRole('tab', { name: 'Ticket' })).toHaveAttribute('aria-selected', 'true');
+    await press('&', 'Digit1');
+    await expect(page.getByRole('tab', { name: 'Claude session' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('five tickets in a row with Then = kelta-ticket-pass: five files, five runs, five pairs of log lines', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await page.keyboard.press('Meta+2');
+    const tab = page.getByRole('tab', { name: 'Ticket' });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(tab.locator('use[href="#i-ticket"]')).toHaveCount(1);
+    await page.locator('#capture-project').selectOption('shop');
+    await page.locator('#capture-then').selectOption('kelta-ticket-pass');
+    for (let n = 1; n <= 5; n++) {
+      await text(page).focus();
+      await page.keyboard.type(`Ticket ${n}`);
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type(`details ${n}`);
+      await page.keyboard.press('Enter');
+      await expect(text(page)).toHaveValue('');
+    }
+    const lines = page.getByTestId('capture-log-line');
+    await expect(lines).toHaveCount(10);
+    const files = await callsOf(page, 'tracker_create');
+    expect(files).toHaveLength(5);
+    expect(files[0]?.args).toMatchObject({ project_id: 'shop', title: 'Ticket 1', body_md: 'details 1' });
+    const runs = await callsOf(page, 'workflow_run');
+    expect(runs).toHaveLength(5);
+    expect(
+      runs.every((r) => {
+        const a = r.args as { workflow?: string; project_id?: string } | undefined;
+        return a?.workflow === 'kelta-ticket-pass' && a.project_id === 'shop';
+      }),
+    ).toBe(true);
+    for (let i = 0; i < 5; i++) {
+      await expect(lines.nth(2 * i)).toHaveText(/^\s*Filed SHOP-\d+ in Shop$/);
+      await expect(lines.nth(2 * i + 1)).toHaveText(/^\s*Started kelta-ticket-pass on SHOP-\d+$/);
+    }
+    await expect(lines.locator('use[href="#i-ticket"]')).toHaveCount(5);
+    await expect(lines.locator('use[href="#i-workflow"]')).toHaveCount(5);
+    // The last mode is remembered.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Meta+N');
+    await expect(page.getByRole('tab', { name: 'Ticket' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a project without a tracker disables Ticket with the reason', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-project').selectOption('home');
+    const reason = 'Home has no tracker. Add one in Settings › Projects.';
+    const tab = page.getByRole('tab', { name: 'Ticket' });
+    await expect(tab).toBeDisabled();
+    await expect(tab).toHaveAttribute('title', reason);
+    // ⌘2 does not select the disabled mode.
+    await page.keyboard.press('Meta+2');
+    await expect(page.getByRole('tab', { name: 'Claude session' })).toHaveAttribute('aria-selected', 'true');
+    // A remembered Ticket mode on a project that lost its tracker shows the reason and files nothing.
+    await page.locator('#capture-project').selectOption({ index: 0 });
+    await page.keyboard.press('Meta+2');
+    await page.locator('#capture-project').selectOption('home');
+    await expect(page.getByTestId('capture-no-tracker')).toHaveText(reason);
+    await text(page).focus();
+    await page.keyboard.type('x');
+    await page.keyboard.press('Enter');
+    await expect(text(page)).toHaveValue('x');
+    expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
+  });
+
   test('⌘⇧N no longer opens the New work item sheet', async ({ page }) => {
     await page.keyboard.press('Meta+Shift+N');
     await expect(page.getByRole('dialog', { name: 'New work item' })).toHaveCount(0);
@@ -200,7 +279,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
 
-    test(`screenshots ${colorScheme}, empty and with a three-line log`, async ({ page }) => {
+    test(`screenshots ${colorScheme}, empty, with a three-line log and in Ticket mode`, async ({ page }) => {
       await boot(page, 'macos');
       await page.keyboard.press('Meta+N');
       await expect(dialog(page)).toBeVisible();
@@ -215,6 +294,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await submitTask(page, 'billing', 'worktree', 'Refactor the tax module');
       await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
       await shot(`capture-${colorScheme}-log`);
+      await page.keyboard.press('Meta+2');
+      await page.locator('#capture-project').selectOption('shop');
+      await page.locator('#capture-then').selectOption('kelta-ticket-pass');
+      await text(page).focus();
+      await page.keyboard.type('Add dark mode');
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('Follow the system theme');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('capture-log-line')).toHaveCount(5);
+      await shot(`capture-${colorScheme}-ticket-log`);
     });
   });
 }
