@@ -86,6 +86,8 @@ test('right-click on a label row offers the pane actions; ⌘W still closes with
     .getByRole('menuitem')
     .filter({ has: page.locator('.label', { hasText: /^Restart$/ }) })
     .click();
+  // A live session asks first: the restart kills the process.
+  await page.getByTestId('confirm-restart').click();
   await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
