@@ -72,6 +72,7 @@
   } from './nav';
   import { ctxHot, itemCost, overBudget, usd } from './usage';
   import { refreshNow } from '../views/inbox/now';
+  import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
@@ -265,7 +266,7 @@
       queueMicrotask(() => {
         const pane = focusedPane();
         const id = focusedSessionId();
-        if (pane && id) terminalPool.focus(id);
+        if (pane && id && ui.view === null) terminalPool.focus(id);
       });
     }
     overlayWasOpen = open;
@@ -554,6 +555,8 @@
       placeholder={ui.pick?.placeholder}
       onpick={ui.pick ? (id: string) => ui.resolvePick(id) : undefined}
     />
+  {:else if ui.overlay === 'capture'}
+    <CaptureOverlay onclose={() => ui.closeOverlay()} />
   {/if}
   <SheetHost />
   <DialogHost />

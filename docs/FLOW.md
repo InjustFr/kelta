@@ -50,7 +50,7 @@ The loop runs through them: pick a ticket in the Library, start it (`s`), Claude
 | Kind | Created by | Branch | Title | Claude prompt |
 |---|---|---|---|---|
 | Ticket | Start work on a ticket, MCP `link_pr` | `worktree.branch_template`, or the head branch of my open PR naming the ticket (below) | ticket title | `claude.prompt_templates.ticket` |
-| Scratch (`WorkKind::Branch`) | New work item (`⇧⌘N`), `kelta-ctl start --task` | `work.scratch_branch_template`, default `wip/{slug}` (slug of the task's first line) | first line of the task, 72 chars max | `standalone`, default now `"{task}"` |
+| Scratch (`WorkKind::Branch`) | New (`⌘N`, Where = New worktree), `kelta-ctl start --task` | `work.scratch_branch_template`, default `wip/{slug}` (slug of the task's first line) | first line of the task, 72 chars max | `standalone`, default now `"{task}"` |
 | Review | Review locally on someone else's PR | `kelta/pr-<n>` | PR title | `review` |
 
 A scratch item behaves like a ticket item in every way except tracker side effects. It can be linked to a ticket later (§4.3).
@@ -291,7 +291,7 @@ The Queue's other keys:
 | `S` / `J` / `K` | Next up rows: start the top ones / move the row down / up |
 | `1`–`9` | answer the selected row's Claude question (§3.2) |
 | `.` | show every action of the brief |
-| `N` | New work item |
+| `N` | New (quick capture) |
 | `P` | Park the work row (same gate as the work menu's `P`) |
 | `/` | filter on id, title, project, branch |
 | `⇧⌘R` | refresh |
@@ -313,7 +313,7 @@ Gating is the work menu's (§2.5): disabled keys on review items do nothing and 
 
 - Groups, in this order with an empty query: **Recent** (the last places you were, from the jumplist), **Work items** (every unfinished work item, `[lamp] KEY title` with the phase label as meta; matches key, title, branch; `↵` goes to it, `work_resume` recreates a closed tab and resumes Claude), **Sessions** (a work item's are named `KEY claude`, `KEY nvim`), **Projects**, **Actions**, **Tools**, **Commands**, **Tickets** (searched in the trackers), **Pull requests**, **Settings** (every key, opening its section).
 - Prefixes narrow the groups: `#` tickets, `!` pull requests, `>` actions, commands and tools, `,` settings.
-- Work commands: New work item, Make this a work item (focused Claude session), Work: Review diff / Ship / Push / Fix with Claude / Rebase / Continue rebase / Abort rebase / Mark reviewed / Link to ticket / Create ticket / Finish (focused item), Finish all merged, Run last toast action.
+- Work commands: Make this a work item (focused Claude session), Work: Review diff / Ship / Push / Fix with Claude / Rebase / Continue rebase / Abort rebase / Mark reviewed / Link to ticket / Create ticket / Finish (focused item), Finish all merged, Run last toast action.
 
 ### 3.6 Freshness
 
@@ -391,23 +391,17 @@ Own PRs in the PR detail pane no longer offer Approve / Request changes; they of
 
 ### 4.3 Flow 3: ticket-free (scratch) work
 
-1. `⇧⌘N` anywhere (or `N` in the Queue, palette "New work item", `kelta-ctl start --task "…"`). **New work item** sheet (`NewWorkSheet.svelte`, mockup `f4-new-work.png`):
-   - "What should Claude do?" textarea, focused. This text is the first prompt (`{task}` in `standalone`).
-   - Project (active one), repo (only shown when the project has several), base, layout: prefilled, editable.
-   - Branch: `wip/{slug}` from the first line, updated live while typing, editable. Validated with `git check-ref-format`.
-   - Ticket: optional picker, default none.
-   ![New work item sheet](images/flow/f4-new-work.png)
-
-2. `⌘↵`: same saga as ticket work minus tracker steps (`WorkSource::Branch{name, task}`). The work tab opens focused, Claude starts on the task.
+1. `⌘N` anywhere (or the sidebar's New row, `N` in the Queue, `kelta-ctl start --task "…"`): quick capture (`CaptureOverlay.svelte`) with Where = New worktree, project defaulting to the active one; the text is the first prompt (`{task}` in `standalone`); the branch `wip/{slug}` comes from the first line.
+2. `Enter`: same saga as ticket work minus tracker steps (`WorkSource::Branch{name, task}`); capture stays open and logs "Started Claude in <project>", whose link opens the work tab.
 3. From here it is a normal work item: To review, Ship (PR title = item title, body includes the task text), Fix, Rebase, Finish.
 4. **Link to ticket** later (`⌘.` `l`, or palette): ticket picker over `tracker_search`, then `work_link`. The item becomes ticket-kind; the branch is never renamed. A checkbox (default on) applies `on_start` (assign me, move to In Progress), and if a PR exists, `on_pr` (move to In Review, comment the PR URL) and the ticket key is added to the PR title on the next Ship/Push only if the PR title has no key yet.
 5. **Create ticket** (`⌘.` `⇧T`, or palette), next to Link to ticket when no ticket exists yet: title, body (task and diffstat) prefilled from the item and editable, plus the tracker source to file it in when the project has several; `work_create_ticket` creates it, then links it as in step 4.
 
-`⌘T` (New session) stays the way to open a plain session with no branch. Its sheet gets one line: "Want a branch and a PR? New work item ⇧⌘N". **Make this a work item** (palette, or the sidebar row's right-click menu, on a live Claude session in no work item, #502) turns a running one into an item: pick a ticket (the item its MCP `claim_ticket` would make, §6) or none (a scratch item on the worktree's branch, never its base), and a worktree (default: the session's folder; any git worktree of the project's repos). The session keeps its conversation and cwd. The item's editor and git use the worktree, and opening the item moves the session beside the editor. Link to ticket and Create ticket work on the scratch item as on any.
+`⌘T` (New session) stays the way to open a plain session with no branch. **Make this a work item** (palette, or the sidebar row's right-click menu, on a live Claude session in no work item, #502) turns a running one into an item: pick a ticket (the item its MCP `claim_ticket` would make, §6) or none (a scratch item on the worktree's branch, never its base), and a worktree (default: the session's folder; any git worktree of the project's repos). The session keeps its conversation and cwd. The item's editor and git use the worktree, and opening the item moves the session beside the editor. Link to ticket and Create ticket work on the scratch item as on any.
 
 | | Before | After |
 |---|---|---|
-| Start an exploration | `⌘T`, template, project, directory, `Enter`: 5, in the main checkout, colliding with any other exploration | `⇧⌘N`, type, `⌘↵`: 3, own worktree and branch |
+| Start an exploration | `⌘T`, template, project, directory, `Enter`: 5, in the main checkout, colliding with any other exploration | `⌘N`, Where = New worktree, type, `Enter`: 3, own worktree and branch |
 | Turn it into a PR | shell: `git switch -c`, `git push -u`, `gh pr create`: 3 typed commands | `⌘.` `p` `⌘↵`: 3 |
 
 ### 4.4 Flow 4: rebase
@@ -571,7 +565,7 @@ The other window-level chords:
 | `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as `⌘.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist (the top bar's `‹ ›`) |
 | `attention.peek` ("Peek waiting session") | `⇧⌘Y` | `Ctrl+Shift+Y` | `y` | global, peek and reply without switching |
-| `work.new` | `⇧⌘N` | `Ctrl+Shift+N` | `w` | global |
+| `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
 | `work.story` ("Work: Story panel") | `⌘I` | `Ctrl+Shift+I` | | global, on the Desk: shows or hides the Story panel |
 | `work.start` ("Start or continue work") | `⌘↵` | `Ctrl+Shift+Enter` | `s` | anywhere but text fields, terminals included: submits the open work sheet or dialog, starts the marked or selected tickets, else on a work tab runs the next step (§2.4) |
 | `view.focus` ("Focus mode") | `⇧⌘F` | `Ctrl+Alt+Shift+F` | `f` | global (below) |
@@ -643,7 +637,7 @@ MCP: `get_review_feedback` (markdown of `Feedback` for the session's work item),
 
 kelta-ctl: `start --task "<text>" [--project <id>]`.
 
-Settings: `claude.prompt_templates.feedback`, `claude.prompt_templates.conflicts`, `standalone` default `"{task}"`; `work.scratch_branch_template = "wip/{slug}"`; key bindings `work.new`, `work.menu`, `toast.run_last`. `editor.review_args` now also applies to own work items' diff; its `{range}` placeholder renders `origin/{base}` for own items.
+Settings: `claude.prompt_templates.feedback`, `claude.prompt_templates.conflicts`, `standalone` default `"{task}"`; `work.scratch_branch_template = "wip/{slug}"`; key bindings `capture.open`, `work.menu`, `toast.run_last`. `editor.review_args` now also applies to own work items' diff; its `{range}` placeholder renders `origin/{base}` for own items.
 
 ---
 
@@ -670,7 +664,7 @@ All nine are built. Each ticket shipped with mock support for its states and an 
 2. **Phase model and work bar**: `phase.ts` + tests (including the Flow 2 ordering cases of §2.2), work bar (primary action, `⌘.` menu with all letters and review-item gating, phase → WorkItemPane), tab lamp. `work_status_all`, B4, `GitStatus` additions.
 3. **To review and Claude replied**: `review_due` and `claude_replied` (model, listener, clear rules, field-level writes + race test), Mark reviewed, `work_diff` (merge base to working tree, `dirty` tag), B3.
 4. **Now**: sections and in-flight sub-order, row grammar, expanded row, keys, split header and badge tooltip, Next waiting, §7.1 keyboard rules, `toast.run_last`.
-5. **Scratch work items**: New work item sheet, `WorkSource::Branch{task}`, slug template, `kelta-ctl start --task`, Link to ticket, `⌘T` hint line.
+5. **Scratch work items**: quick capture, `WorkSource::Branch{task}`, slug template, `kelta-ctl start --task`, Link to ticket.
 6. **Feedback loop**: `CodeHost::feedback` (GitHub, GitLab), GitLab changes-requested decision, `decision_head`, `work_feedback`, `work_send` (private run dir, hook-only paste), `LaunchMode` prompts (B8), Fix sheet, re-request review and resolve sent threads, MCP `get_review_feedback`, own-PR detail actions, B2 and PR adoption, PR-to-item join by branch.
 7. **Rebase**: `work_rebase` (base and remote branch), `RebaseState` with `pre_head`/`remote_sha`, conflicts state and prompt, `diverged`/`remote_new`, `work_push` with lease + `--force-if-includes`, Force push dialog, Remote has new commits phase. Single item only.
 8. **Ship and finish**: Ship dialog rename and preconditions (Claude busy, `origin`), drafts in Authored (B6), Authored subscription for open work-item PRs (B7), startup/Now-open `get` check, `pr.merged` / `pr.closed`, `WorkState::Merged`, guarded auto transition, Finish all merged.

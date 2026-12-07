@@ -1,12 +1,10 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import type { SheetProps } from '$app/registry';
-  import { dispatch } from '$lib/actions';
   import type { Placement, ProjectId, TemplateCtx } from '$lib/gen';
   import { sessionSpawnTemplate, toolOpen } from '$lib/ipc/commands';
-  import { effectiveChords } from '$lib/keys/manager';
   import { plugins, projects, sessions, settings, toasts, tools, work } from '$lib/stores';
-  import { Button, currentPlatform, Kbd, Select, Sheet, TextInput } from '$lib/ui';
+  import { Button, Select, Sheet, TextInput } from '$lib/ui';
 
   import BrowseButton from './BrowseButton.svelte';
   import { activateProject, focusedSessionId, railProjects } from './nav';
@@ -21,7 +19,6 @@
   ]);
 
   const rail = railProjects();
-  const newWorkChord = effectiveChords('work.new', settings.value()?.keys ?? null, currentPlatform())[0];
   let projectId = $state<ProjectId>(projects.activeId ?? rail[0]?.id ?? 'home');
   let picked = $state<string | null>(null);
   let placement = $state<Placement>('new_tab');
@@ -188,18 +185,6 @@
     />
     <button type="submit" class="k-visually-hidden" tabindex="-1">{t('Start')}</button>
   </form>
-  <p class="hint" data-testid="new-work-hint">
-    {t('Want a branch and a PR?')}
-    <button
-      type="button"
-      class="k-link"
-      onclick={() => {
-        onclose();
-        void dispatch('work.new');
-      }}>{t('New work item')}</button
-    >
-    {#if newWorkChord}<Kbd chord={newWorkChord} />{/if}
-  </p>
   {#snippet actions()}
     <Button onclick={onclose}>{t('Cancel')}</Button>
     <Button variant="primary" icon="play" loading={busy} onclick={start} data-testid="new-session-start"
@@ -209,15 +194,6 @@
 </Sheet>
 
 <style>
-  .hint {
-    display: flex;
-    align-items: center;
-    gap: var(--k-space-2);
-    margin: var(--k-space-5) 0 0;
-    color: var(--k-fg-subtle);
-    font-size: var(--k-font-size-sm);
-  }
-
   .form {
     display: flex;
     flex-direction: column;

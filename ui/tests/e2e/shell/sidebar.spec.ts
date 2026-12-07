@@ -53,10 +53,11 @@ test.describe('sidebar', () => {
     await expect(page.getByTestId('workflow-board')).toBeVisible();
   });
 
-  test('New opens the new session sheet', async ({ page }) => {
+  test('New opens quick capture', async ({ page }) => {
     await boot(page);
     await page.getByTestId('sidebar-new').click();
-    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.sheet?.key)).toBe('session_new');
+    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.overlay)).toBe('capture');
+    await expect(page.getByTestId('capture')).toBeVisible();
   });
 
   test('a tab row focuses its tab', async ({ page }) => {
