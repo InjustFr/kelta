@@ -1,11 +1,11 @@
 <script lang="ts">
-  // A Claude session's task list (#427), shared by the Story panel's Claude section and the Info drawer.
+  // Claude's task list with a state mark per task: the Story panel and the Overview detail (#580) share it,
+  // so a new ClaudeTaskState changes its icon and label in one place.
   import { t } from '$lib/i18n/index.svelte';
-
   import type { ClaudeTask, ClaudeTaskState } from '$lib/gen';
   import { Icon } from '$lib/ui';
 
-  let { tasks, testid }: { tasks: ClaudeTask[]; testid?: string } = $props();
+  let { tasks, testid }: { tasks: ClaudeTask[]; testid: string } = $props();
 
   const MARK: Record<ClaudeTaskState, { icon: string; label: () => string }> = {
     completed: { icon: 'circle-check', label: () => t('Completed') },
@@ -33,19 +33,19 @@
     list-style: none;
   }
 
-  li {
+  .tasks li {
     display: flex;
     align-items: baseline;
     gap: var(--k-space-2);
     color: var(--k-fg-muted);
   }
 
-  li.in_progress {
+  .tasks li.in_progress {
     color: var(--k-fg);
     font-weight: 600;
   }
 
-  li.completed {
+  .tasks li.completed {
     text-decoration: line-through;
   }
 </style>

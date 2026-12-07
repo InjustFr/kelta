@@ -1,6 +1,8 @@
-// Overview's rows (DIRECTION #570 §5.1): which Claude sessions it lists, their groups and order. Pure.
-import type { OutsideSession, ProjectId, ProjectInfo, SessionInfo } from '$lib/gen';
-import { stateOf, stateOfOutside, type RunState } from '$lib/state';
+// Overview's rows (DIRECTION #570 §5.1): which Claude sessions and workflow runs it lists, their groups and order. Pure.
+import type { OutsideSession, ProjectId, ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
+import { stateOf, stateOfOutside, stateOfRun, type RunState } from '$lib/state';
+
+import { stations, type Station } from '../workflows/board';
 
 /** Group order: what needs you first. */
 export const GROUPS = ['needs', 'failed', 'done', 'working', 'idle'] as const satisfies readonly RunState[];
@@ -17,6 +19,8 @@ export interface OverviewRow {
   at: number;
   session: SessionInfo | null; // null: outside Kelta
   outside: OutsideSession | null;
+  /** A workflow run's row (#579); its session is the Kelta one whose claude.session_uuid matches, else null. */
+  run: WorkflowRecentRun | null;
 }
 
 /** Kelta's Claude sessions Overview lists: those of open projects. */
@@ -27,16 +31,32 @@ export function listedSessions(
   return all.filter((s) => s.kind.type === 'claude' && isOpen(s.project_id));
 }
 
-/** Rows per state, outside-Kelta ones included: the sidebar badge and the pane read the same numbers. */
+/** Rows per state, outside-Kelta sessions and workflow runs included: the sidebar badge and the pane read the same numbers. */
 export function stateCounts(
   all: readonly SessionInfo[],
   outside: readonly OutsideSession[],
+  runs: readonly WorkflowRecentRun[],
   isOpen: (id: ProjectId) => boolean,
 ): Record<RunState, number> {
   const n: Record<RunState, number> = { needs: 0, failed: 0, done: 0, working: 0, idle: 0 };
   for (const s of listedSessions(all, isOpen)) n[stateOf(s)] += 1;
   for (const o of outside) n[stateOfOutside(o)] += 1;
+  // A run waiting on you is its session waiting: one Needs you when that session is listed already.
+  const listed = new Set(listedSessions(all, isOpen).map((s) => s.claude?.session_uuid));
+  for (const r of runs) {
+    const st = stateOfRun(r, all);
+    if (!(st === 'needs' && listed.has(r.session_uuid))) n[st] += 1;
+  }
   return n;
+}
+
+/** A run row's mini line (#579): one station per meta phase, a phase it reports outside them last, as the board places undeclared ones. */
+export function runTrack(run: Pick<WorkflowRecentRun, 'phase' | 'phases'>): Station[] {
+  const titles = run.phases.includes(run.phase) ? run.phases : [...run.phases, run.phase];
+  return stations(
+    run,
+    titles.map((title) => ({ title })),
+  );
 }
 
 /** The open project whose repo holds `cwd`, else null. */

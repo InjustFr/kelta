@@ -7,7 +7,7 @@ and use Bitbucket as the code host.
    App passwords were retired in 2026. A repository or workspace access token also works (`auth = "bearer"`), but
    it only sees one repository or workspace.
 2. Store it: `secret = "keyring:bitbucket-acme"`, `env:BITBUCKET_TOKEN` or `command:pass show bitbucket`.
-   (Settings > Accounts > Add account > Bitbucket does this for you.)
+   (Settings > Integrations > Accounts > Add account > Bitbucket does this for you.)
 
 ```toml
 [accounts.bitbucket-acme]

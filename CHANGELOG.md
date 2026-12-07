@@ -2,6 +2,37 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.16.0](https://github.com/InjustFr/kelta/compare/v1.15.0...v1.16.0) (2026-12-07)
+
+### Features
+
+* **settings:** eight sections, no toolbar, themes recolour the terminal only ([#609](https://github.com/InjustFr/kelta/issues/609)) ([d447758](https://github.com/InjustFr/kelta/commit/d447758b05c80ae45e42583a4bfcb164ab09dd69))
+* **ui:** answer Claude from the Overview detail ([#613](https://github.com/InjustFr/kelta/issues/613)) ([f186695](https://github.com/InjustFr/kelta/commit/f1866957fb8b9d9ded52ffa8bbb05e25cdb4b47d)), closes [#580](https://github.com/InjustFr/kelta/issues/580) [#580](https://github.com/InjustFr/kelta/issues/580)
+* **ui:** Overview lists workflow runs next to sessions ([#611](https://github.com/InjustFr/kelta/issues/611)) ([a1d9356](https://github.com/InjustFr/kelta/commit/a1d93565d8b0b3b6c120582a3b95d5f59a9b464c))
+
+### Bug Fixes
+
+* **ui:** Overview run rows read once per event, count a blocked session once and align their lines ([#614](https://github.com/InjustFr/kelta/issues/614)) ([65e6279](https://github.com/InjustFr/kelta/commit/65e62795d8b9573eb5af59b9822ce47d8f127cd0))
+
+## [1.15.0](https://github.com/InjustFr/kelta/compare/v1.14.0...v1.15.0) (2026-12-07)
+
+### Features
+
+* **core:** workflow_runs_recent lists the last 24 h of runs of every workflow ([#599](https://github.com/InjustFr/kelta/issues/599)) ([1b2b4ef](https://github.com/InjustFr/kelta/commit/1b2b4ef84c756e45d98c28ae4c15a13f4b152c88))
+* **settings:** hide Queue, Tickets and Pull requests behind one setting ([#594](https://github.com/InjustFr/kelta/issues/594)) ([fa88437](https://github.com/InjustFr/kelta/commit/fa88437f9c1623731989e9a0f0cb50b5aa5179a5))
+* **shell:** a 40px view header replaces the top bar and the status bar ([#602](https://github.com/InjustFr/kelta/issues/602)) ([4508a6d](https://github.com/InjustFr/kelta/commit/4508a6d1d4dfd91e3d1603d2f479bab679a7898a))
+* **shell:** one sidebar for New, Overview, Workflows and every project tabs ([#597](https://github.com/InjustFr/kelta/issues/597)) ([bd22984](https://github.com/InjustFr/kelta/commit/bd229848e1e9f12ed4c85062561a0b7815c954dc))
+* **ui:** Overview lists every Claude session by state across projects ([#606](https://github.com/InjustFr/kelta/issues/606)) ([99b8256](https://github.com/InjustFr/kelta/commit/99b82565376aa614200fe9418738f01dc11924e3))
+* **ui:** quick capture starts Claude sessions in any project and stays open ([#608](https://github.com/InjustFr/kelta/issues/608)) ([5d1e3e4](https://github.com/InjustFr/kelta/commit/5d1e3e4665b4d7922259b39959d6eee375d90b5a))
+* **ui:** session tabs get one header and quiet pane labels, no pane buttons ([#607](https://github.com/InjustFr/kelta/issues/607)) ([c57e0a6](https://github.com/InjustFr/kelta/commit/c57e0a6da93baa96efcd2e99e348800ceb6be66f)), closes [#576](https://github.com/InjustFr/kelta/issues/576) [#576](https://github.com/InjustFr/kelta/issues/576)
+* **ui:** wayfinding tokens, one Lucide icon mapping and one state vocabulary ([#593](https://github.com/InjustFr/kelta/issues/593)) ([70b600a](https://github.com/InjustFr/kelta/commit/70b600a55c7e3b799b5c3415959d462a258229e3))
+* **workflows:** a workflow list and a run detail beside the line diagram ([#605](https://github.com/InjustFr/kelta/issues/605)) ([8eefdef](https://github.com/InjustFr/kelta/commit/8eefdef05dbdeba08294b5a86a6c477bee259c7c))
+* **workflows:** draw each run as a line across the workflow's phases ([#604](https://github.com/InjustFr/kelta/issues/604)) ([6f523b1](https://github.com/InjustFr/kelta/commit/6f523b1fcf900ac15981ccf1282caa4990b23e74))
+
+### Bug Fixes
+
+* **shell:** tab.next and tab.prev follow the sidebar order ([#601](https://github.com/InjustFr/kelta/issues/601)) ([b2df78d](https://github.com/InjustFr/kelta/commit/b2df78ddb7ff361bcd259d0a206f3fc8e57aaab5)), closes [#600](https://github.com/InjustFr/kelta/issues/600)
+
 ## [1.14.0](https://github.com/InjustFr/kelta/compare/v1.13.0...v1.14.0) (2026-12-06)
 
 ### Features

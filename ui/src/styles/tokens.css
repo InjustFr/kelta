@@ -93,6 +93,7 @@
   --k-h-control: 32px;
   --k-h-control-sm: 28px;
   --k-h-menu-item: 28px;
+  --k-dot-mini: 6px; /* Overview's run mini line (#579) */
 
   /* Motion budget (§6.5) */
   --k-dur-overlay: 120ms;

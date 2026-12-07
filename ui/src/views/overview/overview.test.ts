@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OutsideSession, ProjectInfo, SessionInfo } from '$lib/gen';
+import type { OutsideSession, ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
 import { stateOf } from '$lib/state';
 
@@ -9,6 +9,7 @@ import {
   groupRows,
   listedSessions,
   projectOfCwd,
+  runTrack,
   stateCounts,
   type OverviewRow,
 } from './overview';
@@ -45,6 +46,7 @@ const rowOf = (x: SessionInfo, at: number): OverviewRow => ({
   at,
   session: x,
   outside: null,
+  run: null,
 });
 
 // 12 Claude sessions of 3 projects, every state: [session, entered its state at].
@@ -113,9 +115,65 @@ describe('Overview rows', () => {
       stateCounts(
         fixture.map(([x]) => x),
         [o],
+        [],
         () => true,
       ),
     ).toEqual({ needs: 3, failed: 2, done: 3, working: 3, idle: 2 });
+  });
+
+  const recent = (over: Partial<WorkflowRecentRun>): WorkflowRecentRun => ({
+    workflow: 'ticket-pass',
+    phases: [],
+    run_id: 'wf_e40221e5',
+    session_uuid: 'no-such-session',
+    phase: 'Code',
+    agent: null,
+    started_at_ms: 0,
+    last_activity_ms: 0,
+    ended_at_ms: null,
+    duration_ms: null,
+    status: null,
+    result_status: null,
+    ticket_key: null,
+    ticket_number: null,
+    title: null,
+    project: null,
+    project_id: null,
+    ticket: null,
+    review: null,
+    ...over,
+  });
+
+  it('stateCounts counts workflow runs by stateOfRun', () => {
+    const runs = [recent({ last_activity_ms: Date.now() }), recent({ status: 'failed', ended_at_ms: 1 })];
+    expect(stateCounts([], [], runs, () => true)).toEqual({
+      needs: 0,
+      failed: 1,
+      done: 0,
+      working: 1,
+      idle: 0,
+    });
+  });
+
+  it('stateCounts counts a blocked session once, however many runs wait on it', () => {
+    const blocked = s({ id: 'b1', project_id: 'shop', status: 'needs_input' });
+    const uuid = blocked.claude!.session_uuid;
+    const runs = [
+      recent({ session_uuid: uuid, run_id: 'wf_1' }),
+      recent({ session_uuid: uuid, run_id: 'wf_2' }),
+    ];
+    expect(stateCounts([blocked], [], runs, () => true).needs).toBe(1);
+    // Its project is closed: the session row is not listed, so a run still counts.
+    expect(stateCounts([blocked], [], runs, () => false).needs).toBe(2);
+  });
+
+  it('runTrack: stations up to the phase, a phase outside meta.phases last', () => {
+    expect(runTrack({ phase: 'Code', phases: ['Spec', 'Code', 'PR'] })).toEqual([
+      'passed',
+      'current',
+      'ahead',
+    ]);
+    expect(runTrack({ phase: 'Other', phases: ['Spec'] })).toEqual(['passed', 'current']);
   });
 
   it('filterRows matches key, title and project name, case-insensitive, and narrows to a project', () => {

@@ -14,8 +14,8 @@
   import { blockedReason, runWorkAction } from '../actions';
   import { claudeOf } from '../live';
   import { questionOf } from '../phase';
+  import ClaudeTasks from './ClaudeTasks.svelte';
   import Section from './Section.svelte';
-  import TaskList from './TaskList.svelte';
 
   let { item, open }: { item: WorkItem; open: boolean } = $props();
 
@@ -101,7 +101,7 @@
     <div class="body" role="group" aria-label={t('Claude')} tabindex="-1" onkeydown={onkey}>
       <div class="status" data-testid="claude-status">{status}</div>
       {#if tasks.length}
-        <TaskList {tasks} testid="claude-tasks" />
+        <ClaudeTasks {tasks} testid="claude-tasks" />
       {/if}
       {#if meta?.preview}
         <div class="msg">

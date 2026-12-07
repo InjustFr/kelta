@@ -143,6 +143,8 @@ export interface MockState {
   prRuns: Record<string, string>;
   /** Claude sessions Kelta did not start (`outside_list`, #345). */
   outside: OutsideSession[];
+  /** `session_text_tail` text per session id, over the generated lines (e2e: a Claude menu in the tail, #580). */
+  tails: Record<string, string>;
   /** `app_update_status`; `app_update_check` stamps `checked_at`. */
   update: UpdateStatus;
 }
@@ -441,6 +443,7 @@ function freshState(): MockState {
     workflowRuns: mockRecentRuns(),
     prRuns: {},
     outside: [],
+    tails: {},
     update: { ...clone(samples.updateStatus), state: { type: 'up_to_date' } },
   };
 }
@@ -1310,6 +1313,7 @@ export function createMockTransport(options: MockOptions = {}): {
     },
     session_text_tail: ({ id, max_lines }) => {
       const s = session(id);
+      if (state.tails[id] !== undefined) return state.tails[id];
       return Array.from({ length: Math.min(max_lines, 5) }, (_, i) => `${s.name} line ${i + 1}`).join('\n');
     },
     session_history_search: ({ project_id, session_id, query, limit }) =>

@@ -27,7 +27,7 @@ Kelta asks for the `repo read:org project` scopes. OAuth App tokens do not expir
 
 Register the application on each self-managed instance you use. GitLab access tokens last two hours: Kelta
 refreshes them with the refresh token shortly before they expire. If the refresh fails (token revoked,
-application deleted), the account shows "needs auth" and you sign in again from Settings > Accounts.
+application deleted), the account shows "needs auth" and you sign in again from Settings > Integrations > Accounts.
 
 ## Configure Kelta
 
@@ -40,7 +40,7 @@ Put the ids in the global `config.toml`, keyed by the web host (not `api.github.
 "gitlab.acme.example" = "fedcba9876543210…"
 ```
 
-Then Settings > Accounts > Add account > GitHub or GitLab > Next shows **Sign in with GitHub / GitLab**. The
+Then Settings > Integrations > Accounts > Add account > GitHub or GitLab > Next shows **Sign in with GitHub / GitLab**. The
 account is saved with `auth = "oauth"` and `secret = "keyring:<id>"` (or the `file:` reference you picked).
 
 ## Where the tokens live

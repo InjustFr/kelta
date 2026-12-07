@@ -15,9 +15,9 @@
   import { phaseNow, prOf } from './live';
   import { CLAUDE, PR, TICKET, workStage } from './stage';
   import Changes from './story/Changes.svelte';
+  import ClaudeTasks from './story/ClaudeTasks.svelte';
   import PullRequest from './story/PullRequest.svelte';
   import Section from './story/Section.svelte';
-  import TaskList from './story/TaskList.svelte';
   import Ticket from './story/Ticket.svelte';
 
   let { projectId, tab }: { projectId: string; tab: Tab } = $props();
@@ -46,7 +46,7 @@
       open
       summary={tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, { done })}
     >
-      <TaskList {tasks} />
+      <ClaudeTasks {tasks} testid="info-task-list" />
     </Section>
   {/if}
   {#if files.length}

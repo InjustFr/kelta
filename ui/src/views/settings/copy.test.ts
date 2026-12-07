@@ -27,10 +27,10 @@ const onOs = (p: 'MacIntel' | 'Linux x86_64') => vi.spyOn(navigator, 'platform',
 
 afterEach(() => vi.restoreAllMocks());
 
-async function renderForm(sectionId: SettingsSectionId) {
+async function renderForm(sectionId: SettingsSectionId, skip: string[] = []) {
   const { transport } = createMockTransport();
   setTransport(transport);
-  const r = render(SectionForm, { sectionId, layer: 'global' });
+  const r = render(SectionForm, { sectionId, layer: 'global', skip });
   await vi.waitFor(() => expect(r.container.querySelector('[data-path]')).toBeTruthy());
   return r;
 }
@@ -335,7 +335,7 @@ describe('Settings → Keys (#482)', () => {
 
 describe('Settings → General', () => {
   it('Window keys sit under Appearance and Startup & quit; settings.open { section: "window" } lands on General', async () => {
-    const { container, unmount } = await renderForm('general');
+    const { container, unmount } = await renderForm('general', ['app.dark_theme', 'app.light_theme']); // as General.svelte
     expect(
       [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
     ).toEqual(['Workspace', 'Appearance', 'Startup & quit', 'Updates']);
