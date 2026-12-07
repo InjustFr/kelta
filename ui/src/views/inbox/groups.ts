@@ -1,7 +1,7 @@
 // The Queue's sections (FLOW §3.1): one row per thing, a work item once (in its phase's section),
 // sections in the order to work in, each with its own order. Pure: the pane and the rail feed it.
 
-import { msg, t } from '$lib/i18n/index.svelte';
+import { msg } from '$lib/i18n/index.svelte';
 import type { OutsideSession, ReviewItem, SessionInfo, TicketItem, WorkItem } from '$lib/gen';
 
 import { reviewPhase } from '../work/common';
@@ -353,41 +353,6 @@ export function scopeSections(sections: readonly Section[], project: string | nu
 export const zoneCount = (sections: readonly Section[], zone: Zone): number =>
   sections.reduce((n, s) => (zoneOf(s.id) === zone ? n + s.rows.length + s.more : n), 0);
 
-// ---- Mod+J (ticket #136) ----------------------------------------------------------------------
-
-/** Mod+J's bands, most urgent first. */
-const BANDS = [
-  msg('needs input'),
-  msg('error'),
-  msg('ready for review'),
-  msg('feedback'),
-  msg('review request'),
-] as const;
-/** Fix rows that are broken work rather than PR feedback. */
-const BROKEN = new Set<PhaseId>(['failed', 'rebase_stopped']);
-
-export interface Jump {
-  row: NowRow;
-  band: number;
-  label: string;
-}
-
-/** When a row started waiting (oldest first within a band). */
-function waitingSince(row: NowRow): string {
-  switch (row.type) {
-    case 'work':
-      return row.item.claude_at ?? row.item.created_at;
-    case 'session':
-      return row.session.created_at;
-    case 'outside':
-      return row.session.updated_at;
-    case 'review':
-      return (row.mine ? null : row.review.review.requested_at) ?? row.review.review.updated_at;
-    case 'ticket':
-      return '';
-  }
-}
-
 /** The row's short name in the HUD: `SHOP-142`, `#57`, the session name. */
 export function rowKey(row: NowRow): string {
   switch (row.type) {
@@ -402,35 +367,4 @@ export function rowKey(row: NowRow): string {
     case 'ticket':
       return row.ticket.ticket.ref.key;
   }
-}
-
-/**
- * Mod+J's queue across projects: Claude needs input, error or rate-limited, ready for review, feedback
- * or red CI on my PRs, review requests (blocking first). Oldest first within a band. `tracker` false
- * (`app.tracker_views` off): the Claude bands only.
- */
-export function jumpQueue(
-  sections: readonly Section[],
-  sessions: readonly SessionInfo[],
-  tracker = true,
-): Jump[] {
-  const out: (Jump & { blocking: boolean; at: string })[] = [];
-  const add = (row: NowRow, band: number, blocking = false): void => {
-    if (!tracker && band >= 3) return;
-    out.push({ row, band, label: t(BANDS[band]!), blocking, at: waitingSince(row) });
-  };
-  for (const s of sections)
-    for (const row of s.rows) {
-      if (s.id === 'needs_you') add(row, 0);
-      else if (s.id === 'to_review') add(row, 2);
-      else if (s.id === 'fix') add(row, row.type === 'work' && BROKEN.has(row.phase.id) ? 1 : 3);
-      else if (s.id === 'requests') add(row, 4, row.type === 'review' && row.review.review.blocking);
-    }
-  // A Claude stopped by an API error, rate limits included (StopFailure hook).
-  for (const s of sessions)
-    if (s.status === 'error' && s.lifecycle === 'live')
-      add({ type: 'session', id: `e:${s.id}`, session: s }, 1);
-  return out
-    .sort((a, b) => a.band - b.band || Number(b.blocking) - Number(a.blocking) || a.at.localeCompare(b.at))
-    .map(({ row, band, label }) => ({ row, band, label }));
 }

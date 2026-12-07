@@ -16,7 +16,7 @@ const actionsKey = (page: Page) => page.keyboard.press('Control+Shift+Period');
 test('Queue: ⌘. opens the selected row’s actions, ↵ runs its next step', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   const now = page.getByTestId('inbox-pane');
   const row = 'w:0199a6b2-0000-7000-8000-00000000a004'; // SHOP-155, ready for review
   for (let i = 0; i < 30; i += 1) {

@@ -69,7 +69,7 @@ test('Reviews: scoping to Billing leaves its pull requests, scope.clear brings t
 test('Now: scoping to Billing hides Shop rows and the header counts follow', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   const now = host(page).getByTestId('inbox-pane');
   const shopTicket = now.locator('[data-row="t:jira-acme:SHOP-151"]');
   await expect(shopTicket).toBeVisible();
@@ -77,7 +77,7 @@ test('Now: scoping to Billing hides Shop rows and the header counts follow', asy
   const before = await header.textContent();
 
   await dispatch(page, 'tickets.open', { project_id: 'billing' });
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(shopTicket).toHaveCount(0);
   await expect(header).not.toHaveText(before ?? '');
 });

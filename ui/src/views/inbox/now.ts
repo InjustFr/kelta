@@ -1,14 +1,12 @@
-// The Queue, fed from the stores: sections, header, freshness, row actions and Next waiting (FLOW §3).
-// Used by the Queue pane, the rail tile (badge + tooltip) and `attention.next`.
+// The Queue, fed from the stores: sections, header, freshness, row actions (FLOW §3).
+// Used by the Queue pane and the rail tile (badge + tooltip).
 
 import { formatDate, t } from '$lib/i18n/index.svelte';
 import type { KeltaError, TicketRef } from '$lib/gen';
 import { outsideJump } from '$lib/ipc/commands';
-import { projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
+import { projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
-import { hud } from '../../shell/hud.svelte';
-import { flushJump } from '../../shell/jumplist';
 import { revealSession } from '../../shell/nav';
 import { peek } from '../../shell/peek.svelte';
 import { runPrimary } from '../work/actions';
@@ -16,7 +14,7 @@ import { batch, claudeSlots, startsNow } from '../work/batch.svelte';
 import { phaseNow, unfinishedWork } from '../work/live';
 import { goToWork, openFromNow, openReview } from '../work/nav';
 import { reviewLocally, startWorkOnTicket } from '../work/startWork';
-import { jumpQueue, nowSections, rowKey, waitingCount, zoneCount, type NowRow, type Section } from './groups';
+import { nowSections, waitingCount, zoneCount, type NowRow, type Section } from './groups';
 import { inFlightStatuses, loadPool, nextUp, ticketPool, waitingStatuses } from './nextUp.svelte';
 
 const ALL = { kind: 'all' } as const;
@@ -175,35 +173,4 @@ export async function enterRow(row: NowRow): Promise<void> {
 /** `s` on a Review requests row. */
 export function reviewRowLocally(row: Extract<NowRow, { type: 'review' }>): void {
   void reviewLocally(row.review.review.ref, row.review.project_ids[0]);
-}
-
-let lastJump: string | null = null;
-
-/**
- * `attention.next` / `attention.prev` (Mod+J / Mod+Shift+J): goes to the next or previous item of the
- * jump queue, cycling, and shows `2/7 · needs input · SHOP-142`. With nothing waiting, `Enter` on the
- * HUD opens Up next (in Now), or Tickets when Up next is empty.
- */
-export async function nextWaiting(delta: 1 | -1 = 1): Promise<void> {
-  flushJump();
-  const sections = currentSections();
-  const queue = jumpQueue(sections, sessions.all, settings.trackerViews);
-  if (queue.length === 0) {
-    const up = sections.find((s) => s.id === 'next_up') ?? sections.find((s) => s.id === 'up_next');
-    const queued = up ? up.rows.length + up.more : 0;
-    if (!settings.trackerViews) hud.show(t('nothing waiting'));
-    else if (up && queued)
-      hud.show(`${t('nothing waiting')} · ${queued} ${t(up.label).toLowerCase()}`, {
-        action: 'inbox.open',
-        label: t(up.label),
-      });
-    else hud.show(t('nothing waiting'), { action: 'tickets.open', label: t('Tickets') });
-    return;
-  }
-  const at = queue.findIndex((j) => j.row.id === lastJump);
-  const i = at < 0 ? (delta > 0 ? 0 : queue.length - 1) : (at + delta + queue.length) % queue.length;
-  const jump = queue[i]!;
-  lastJump = jump.row.id;
-  hud.show(`${i + 1}/${queue.length} · ${jump.label} · ${rowKey(jump.row)}`);
-  await goToRow(jump.row);
 }

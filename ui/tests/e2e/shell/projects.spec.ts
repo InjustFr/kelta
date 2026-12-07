@@ -217,7 +217,7 @@ test.describe('project switching', () => {
   test('a closed project reopens from the palette', async ({ page }) => {
     await boot(page);
     const tools = page.locator('[data-testid="sidebar-project"][data-project-id="kelta-tools"]');
-    const items = page.getByTestId('switcher-item');
+    const items = page.getByTestId('palette-item');
     const close = async () => {
       await tools.click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
@@ -229,10 +229,10 @@ test.describe('project switching', () => {
     await page.getByTestId('palette-input').fill('open project');
     await page
       .getByTestId('palette-item')
-      .filter({ has: page.locator('.label', { hasText: /^Open project$/ }) })
+      .filter({ has: page.locator('.label', { hasText: /^Open project…$/ }) })
       .click();
-    // A load, not an assertion: the switcher chunk is lazy and takes seconds on a loaded machine (#485).
-    await page.getByTestId('switcher').waitFor();
+    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
+    await page.getByTestId('palette').waitFor();
     await expect(items).toHaveCount(1);
     await page.keyboard.press('Enter');
     await expect(tools).toHaveCount(1);

@@ -28,10 +28,7 @@ import '../work/actions';
 import { ACTIONS_EVENT, askFocused, REFRESH_EVENT } from '../work/ui.svelte';
 import { batch, claudeSlots, startsNow } from '../work/batch.svelte';
 import InboxPane from './InboxPane.svelte';
-import { focusedSessionId } from '../../shell/nav';
-import { hud } from '../../shell/hud.svelte';
-import { jumpQueue, rowKey, type NowRow } from './groups';
-import { currentSections, nextWaiting, nowSummary, refreshNow } from './now';
+import { nowSummary, refreshNow } from './now';
 
 let mock: MockControls;
 
@@ -654,46 +651,4 @@ async function nextWaitingTo(container: HTMLElement, prefix: string): Promise<vo
     await fireEvent.keyDown(pane, { key: 'j' });
   }
   throw new Error(`no row ${prefix}`);
-}
-
-describe('Next waiting (Mod+J)', () => {
-  it('walks the jump queue across projects, focusing the row and counting in the HUD, cycling', async () => {
-    await Promise.all([
-      tickets.load({ kind: 'all' }, null, false, 'mine'),
-      reviews.load({ kind: 'all' }, 'review_requested'),
-      reviews.load({ kind: 'all' }, 'authored'),
-    ]);
-    const queue = jumpQueue(currentSections(), sessions.all);
-    expect(queue.length).toBeGreaterThan(2);
-    expect(new Set(queue.map((j) => rowProject(j.row))).size).toBeGreaterThan(1);
-    for (const [i, j] of queue.entries()) {
-      const before = projects.activeId; // a row without a project opens in the active one
-      await nextWaiting();
-      expect(hud.text).toBe(`${i + 1}/${queue.length} · ${j.label} · ${rowKey(j.row)}`);
-      expect(ui.view).toBeNull();
-      expect(projects.activeId).toBe(rowProject(j.row) ?? before);
-      if (j.row.type === 'session') expect(focusedSessionId()).toBe(j.row.session.id);
-    }
-    await nextWaiting(); // cycles back to the first
-    expect(hud.text.startsWith(`1/${queue.length} · `)).toBe(true);
-    await nextWaiting(-1); // Mod+Shift+J: the last
-    expect(hud.text.startsWith(`${queue.length}/${queue.length} · `)).toBe(true);
-  });
-
-  it('offers Tickets when nothing is waiting', async () => {
-    sessions.byId = {};
-    work.byId = {};
-    await nextWaiting();
-    expect(hud.text).toBe('nothing waiting');
-    expect(hud.enter).toEqual({ action: 'tickets.open', label: 'Tickets' });
-  });
-});
-
-/** The project a queue row lands in. */
-function rowProject(row: NowRow): string | null {
-  if (row.type === 'work') return row.item.project_id;
-  if (row.type === 'session') return row.session.project_id;
-  if (row.type === 'review') return row.review.project_ids[0] ?? null;
-  if (row.type === 'outside') return null;
-  return row.ticket.project_ids[0] ?? null;
 }

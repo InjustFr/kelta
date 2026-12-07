@@ -248,14 +248,11 @@
   // ---- overlays ----------------------------------------------------------------------------------
 
   $effect(() => {
-    if (ui.overlay === 'palette')
+    if (ui.overlay === 'palette' || ui.overlay === 'switcher' || ui.overlay === 'reopen')
       lazyComponents.ensure('overlay:palette', () => import('./palette/Palette.svelte'));
-    if (ui.overlay === 'switcher' || ui.overlay === 'reopen')
-      lazyComponents.ensure('overlay:switcher', () => import('./palette/Switcher.svelte'));
   });
 
   const Palette = $derived(lazyComponents.get('overlay:palette').component as AnyComponent | null);
-  const Switcher = $derived(lazyComponents.get('overlay:switcher').component as AnyComponent | null);
 
   let overlayWasOpen = false;
   $effect(() => {
@@ -549,15 +546,21 @@
     {/if}
   </div>
 
-  {#if ui.overlay === 'palette' && Palette}
-    <Palette initialQuery={ui.paletteQuery} onclose={() => ui.closeOverlay()} />
-  {:else if (ui.overlay === 'switcher' || ui.overlay === 'reopen') && Switcher}
-    <Switcher
-      closedOnly={ui.overlay === 'reopen'}
-      onclose={() => ui.closeOverlay()}
-      placeholder={ui.pick?.placeholder}
-      onpick={ui.pick ? (id: string) => ui.resolvePick(id) : undefined}
-    />
+  {#if (ui.overlay === 'palette' || ui.overlay === 'switcher' || ui.overlay === 'reopen') && Palette}
+    <!-- ⌘K and ⌘P share one palette; the key remounts it when one swaps for the other. -->
+    {#key ui.overlay}
+      <Palette
+        initialQuery={ui.paletteQuery}
+        onclose={() => ui.closeOverlay()}
+        projectsOnly={ui.overlay === 'palette'
+          ? undefined
+          : {
+              closed: ui.overlay === 'reopen',
+              placeholder: ui.pick?.placeholder,
+              onpick: ui.pick ? (id: string) => ui.resolvePick(id) : undefined,
+            }}
+      />
+    {/key}
   {:else if ui.overlay === 'capture'}
     <CaptureOverlay onclose={() => ui.closeOverlay()} />
   {/if}

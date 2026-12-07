@@ -2187,10 +2187,10 @@ export const settingsDefault: Settings = {
       "attention.prev": "U",
       "capture.open": "w",
       "editor.send_selection": "@",
-      "inbox.open": "0",
       "info.toggle": "i",
       "nav.back": "-",
       "nav.forward": "=",
+      "overview.open": "0",
       "palette.open": ":",
       "pane.close": "x",
       "pane.focus_down": "j",
@@ -2224,13 +2224,13 @@ export const settingsDefault: Settings = {
       "tickets.open": "t",
       "toast.run_last": "o",
       "view.focus": "f",
-      "work.edit_note": "e",
       "work.go_claude": "g",
       "work.menu": ".",
       "work.next": "Enter",
       "work.review_delta": "v",
       "work.ship": "d",
-      "work.start": "s"
+      "work.start": "s",
+      "workflows.open": "W"
     },
     "prefix_hint_ms": 400,
     "prefix_timeout_ms": 1000

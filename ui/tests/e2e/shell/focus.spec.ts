@@ -14,7 +14,7 @@ test('hides the rail, holds background toasts and restores the layout with one s
   await expect(bar).toHaveCount(0);
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Control+Alt+Shift+F');
+  await dispatch(page, 'view.focus');
   await expect(bar).toHaveCount(0);
   await expect(page.getByTestId('view-header')).toBeVisible();
   await expect(page.getByTestId('work-leave-focus')).toBeVisible();
@@ -42,10 +42,9 @@ test('Leave focus shows the focus chord and that chord leaves from a focused pan
   await boot(page);
   await dispatch(page, 'view.focus');
   const leave = page.getByTestId('work-leave-focus');
-  await expect(leave.locator('kbd')).toHaveCount(1);
-  await expect(leave.locator('kbd')).toHaveText(/Shift\+F$/);
+  await expect(leave.locator('kbd')).toHaveCount(0);
   await expect(leave).toHaveAttribute('title', /Esc Esc outside a terminal/);
-  await page.keyboard.press('Control+Alt+Shift+F');
+  await dispatch(page, 'view.focus');
   await expect(page.getByTestId('work-leave-focus')).toHaveCount(0);
   await expect(page.getByTestId('sidebar')).toBeVisible();
 });

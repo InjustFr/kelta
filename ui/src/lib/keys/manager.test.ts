@@ -85,7 +85,7 @@ describe('direct chords (Linux)', () => {
     manager.handleKeyDown(ctrlShift('Digit2', '@'));
     manager.handleKeyDown(ctrlShift('Digit0', ')'));
     manager.handleKeyDown(ctrlShift('PageDown', 'PageDown'));
-    expect(ids()).toEqual(['project.goto.2', 'inbox.open', 'project.next']);
+    expect(ids()).toEqual(['project.goto.2', 'overview.open', 'project.next']);
   });
 
   it('honours overrides and unbinding', () => {
@@ -348,7 +348,7 @@ describe('prefix state machine', () => {
       'pane.focus_left',
       'pane.focus_left',
       'project.goto.3',
-      'inbox.open',
+      'overview.open',
     ]);
   });
 
@@ -361,17 +361,11 @@ describe('prefix state machine', () => {
 
   it('runs the work keys after the prefix (Enter is the next step)', () => {
     const { manager, ids } = setup();
-    for (const key of ['Enter', 'g', 'v', 'd', 'e']) {
+    for (const key of ['Enter', 'g', 'v', 'd']) {
       manager.handleKeyDown(prefix());
       manager.handleKeyDown(press({ code: key === 'Enter' ? key : `Key${key.toUpperCase()}`, key }));
     }
-    expect(ids()).toEqual([
-      'work.next',
-      'work.go_claude',
-      'work.review_delta',
-      'work.ship',
-      'work.edit_note',
-    ]);
+    expect(ids()).toEqual(['work.next', 'work.go_claude', 'work.review_delta', 'work.ship']);
   });
 
   it('times out after prefix_timeout_ms', () => {

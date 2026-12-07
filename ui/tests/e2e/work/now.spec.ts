@@ -22,7 +22,7 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   // Two-line rows (#383): a taller window keeps every Now section rendered.
   await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(now(page)).toBeVisible();
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
   // SHOP-142's Claude is working: the Claude working zone (#413).
@@ -68,7 +68,7 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   await expect(header).toHaveAttribute('data-phase', 'to_review');
 
   // Now: the item's next step is Review changes, with Claude's last message; Enter opens the delta.
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   const id = await page.evaluate(
     () => window.__kelta!.stores.work.all.find((w) => w.ticket?.key === 'SHOP-151')!.id,
   );
@@ -152,7 +152,7 @@ test('Now open refreshes review items: a moved head reads Updated since your rev
     mock.emit({ type: 'work.updated', work: structuredClone(w) });
     return w.id;
   });
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   const row = now(page).locator(`[data-row="w:${id}"]`);
   await expect(row).toContainText('Reviewed');
   // #101's head moved after my review: back in Review requests.
@@ -168,7 +168,7 @@ test('Now open refreshes review items: a moved head reads Updated since your rev
   });
   await expect(now(page)).toBeHidden();
   const before = (await callsOf(page, 'review_get')).length;
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(row).toContainText('Updated since your review');
   const gets = (await callsOf(page, 'review_get')).slice(before);
   expect(gets.some((c) => (c.args as { review: { number: number } }).review.number === 309)).toBe(true);
@@ -206,11 +206,11 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
 
   await emit('needs_input');
   await expect.poll(waiting).toBe(before + 1);
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
   await expect(now(page).locator('[data-row="o:u1"]')).toContainText('Claude needs you, outside Kelta');
   await dispatch(page, 'attention.next');
-  await expect(page.getByTestId('jump-hud')).toContainText(/^1\/\d+ · needs input · Fix checkout/);
+  await expect(page.getByTestId('jump-hud')).toContainText(/^1 of \d+ · Needs you · SHOP-151/);
   // #346: no window control in the mock, so the jump degrades to Peek with where it runs.
   const peekBox = page.getByTestId('peek');
   await expect(page.getByTestId('peek-where')).toContainText('it runs in Terminal');
@@ -236,7 +236,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
 test('at 872px of content the brief stays beside the list, not under it', async ({ page }) => {
   await page.setViewportSize({ width: 936 + 176, height: 1000 }); // the sidebar takes 240px
   await boot(page);
-  await page.keyboard.press('Control+Shift+Digit0');
+  await page.keyboard.press('Control+Alt+Shift+Digit0');
   const list = await now(page).locator('.list').boundingBox();
   const side = await now(page).locator('.side').boundingBox();
   expect(side!.x).toBeGreaterThanOrEqual(list!.x + list!.width);
