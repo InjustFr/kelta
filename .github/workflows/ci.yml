@@ -4,7 +4,9 @@ name: ci
 # the run from scripts/affected.py (the rules of scripts/ci-local.sh): a PR runs the affected Rust packages on Linux and
 # macOS (tests and clippy in parallel), the UI checks and sharded e2e; docs-only and release/v* PRs run none, and `gate`
 # still reports. A manual run runs everything, or only the last commit's share with `affected`. main is not tested
-# again: every commit on it passed `gate` on its PR. cache.yml keeps main's Rust cache warm for the PRs.
+# again: every commit on it passed `gate` on its PR. cache.yml keeps main's Rust cache warm for the PRs. The Rust jobs skip
+# the UI build (a placeholder ui/dist; the `ui` job builds the real one) and the tests part reuses the workspace crates a
+# PR did not change through sccache.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -105,15 +107,19 @@ jobs:
           # macos-15 has rustup from Homebrew: $CARGO_HOME/bin is neither created nor on PATH.
           mkdir -p "$CARGO_HOME/bin" && echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
           tar -xzf nextest.tgz -C "$CARGO_HOME/bin" && rm nextest.tgz
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
+      # sccache (GitHub Actions cache) reuses the workspace crates a PR did not change: rust-cache never keeps them, and
+      # cache.yml writes them from main on every push. The tests part only (clippy-driver is not cached). Exported after
+      # rust-cache: RUSTC_WRAPPER in its env hash would change the key cache.yml saves.
+      - if: matrix.part == 'tests'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - if: matrix.part == 'tests'
+        run: printf 'RUSTC_WRAPPER=%s/scripts/sccache-rustc.sh\nSCCACHE_GHA_ENABLED=true\nSCCACHE_IGNORE_SERVER_IO_ERROR=1\n' "$PWD" >> "$GITHUB_ENV"
       - env:
           PKGS: ${{ needs.changes.outputs.rust }}
           QA_CLIPPY: ${{ matrix.part == 'clippy' && 'only' || '0' }}
+          QA_UI_BUILD: 0 # the `ui` job builds the UI; a placeholder ui/dist is enough for generate_context!
         run: |
+          [ "$QA_CLIPPY" = only ] || node --version # kelta-plugins' KPP tests return early, unreported, without node
           [ "$PKGS" != all ] || PKGS=
           # shellcheck disable=SC2086 # one argument per package
           bash scripts/qa.sh rust $PKGS
@@ -134,7 +140,7 @@ jobs:
       - run: bash scripts/qa.sh ui
 
   e2e:
-    name: e2e (${{ matrix.shard }}/2)
+    name: e2e (${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.e2e == '1'
     runs-on: ubuntu-24.04
@@ -142,7 +148,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -153,7 +159,7 @@ jobs:
       # Vite dev server on mock IPC: no ui/dist, no Rust (as ci-local.sh runs it beside qa.sh).
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kelta/ui exec playwright install chromium # the runner image has Chrome's system libraries
-      - run: pnpm --filter @kelta/ui run e2e --shard=${{ matrix.shard }}/2
+      - run: pnpm --filter @kelta/ui run e2e --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
