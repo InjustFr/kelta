@@ -32,7 +32,7 @@
       <GlobalHost view={ui.view} />
     {:else}
       {#each panes as p (p.id)}
-        {#if p.content.kind !== 'empty'}
+        {#if p.content.kind !== 'empty' && p.content.kind !== 'welcome'}
           <div class="pane" data-pane={p.content.kind}>
             {#await paneRegistry[p.content.kind]() then mod}
               {@const Pane = mod.default}

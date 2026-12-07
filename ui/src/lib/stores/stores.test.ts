@@ -291,7 +291,7 @@ describe('LayoutStore', () => {
     });
     expect(loc).not.toBeNull();
     expect(store.isDirty('home')).toBe(true);
-    const tab = makeTab('X', pane({ kind: 'welcome' }));
+    const tab = makeTab('X', pane({ kind: 'diagnostics' }));
     store.apply({
       type: 'layout.changed',
       project_id: 'home',
@@ -309,14 +309,14 @@ describe('LayoutStore', () => {
       type: 'ui.open',
       project_id: 'home',
       request: {
-        content: { kind: 'welcome' },
+        content: { kind: 'overview' },
         placement: 'focused',
         focus: true,
         tab_title: null,
         work_item_id: null,
       },
     });
-    // The Welcome tab already exists: it is focused, and the change is saved.
+    // The Overview tab already exists: it is focused, and the change is saved.
     expect(store.get('home')?.active_tab).toBe('home-t2');
     expect(store.isDirty('home')).toBe(true);
   });

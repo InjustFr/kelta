@@ -248,6 +248,14 @@ describe('dropListTabs (#409)', () => {
     expect(scope).toEqual({ kind: 'project', id: 'billing' });
   });
 
+  it('turns a saved Welcome pane into Overview (#587)', () => {
+    const l = addTab(layoutOf(p('a')), makeTab('Welcome', pane({ kind: 'welcome' }, 'w')));
+    const { layout, scope } = dropListTabs(l);
+    expect(findPane(layout.tabs[1]!.root, 'w')?.pane.content).toEqual({ kind: 'overview' });
+    expect(scope).toBeNull();
+    expect(layout).not.toBe(l);
+  });
+
   it('an Inbox tab scopes to all projects', () => {
     const l = addTab(layoutOf(p('a')), makeTab('Inbox', pane({ kind: 'inbox' }, 'i')));
     expect(dropListTabs(l).scope).toEqual({ kind: 'all' });
@@ -370,7 +378,7 @@ describe('openPane', () => {
   it('works on an empty layout', () => {
     const { layout } = openPane(
       { project_id: 'x', tabs: [], active_tab: null, rev: 0 },
-      req({ kind: 'welcome' }, 'split_right'),
+      req({ kind: 'overview' }, 'split_right'),
     );
     expect(layout.tabs).toHaveLength(1);
     expect(validateLayout(layout)).toEqual([]);

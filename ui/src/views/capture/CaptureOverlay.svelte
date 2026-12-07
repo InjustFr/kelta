@@ -12,9 +12,8 @@
   let { onclose }: { onclose: () => void } = $props();
 
   const rail = railProjects();
-  let projectId = $state<ProjectId>(
-    rail.find((p) => p.id === projects.activeId)?.id ?? rail[0]?.id ?? 'home',
-  );
+  const want = ui.captureProject ?? projects.activeId;
+  let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
   // shortcut: no per-project worktree setting exists yet, so Project folder is the default; read it here once Settings › Projects has one.
   let where = $state<'folder' | 'worktree'>('folder');
   let text = $state('');

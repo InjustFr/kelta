@@ -131,8 +131,8 @@ describe('WorkflowBoardPane', () => {
     const notices = await screen.findAllByTestId('board-notice');
     expect(notices.map((n) => n.textContent?.trim())).toEqual([
       'feature-build declares no phases in its meta. Stations come from the phases its runs report.',
-      'No run of feature-build in the last 24 hours.',
     ]);
+    expect(screen.getByTestId('board-norun').textContent?.trim()).toBe('No run in the last 24 hours.');
   });
 
   it('lists each workflow with its counts of 24 h; ] and [ switch the board', async () => {
@@ -277,15 +277,16 @@ describe('WorkflowBoardPane', () => {
       runs: [],
     };
     const first = render(WorkflowBoardPane, { props: props() });
-    expect(await screen.findByText('No workflows')).toBeTruthy();
+    expect(await screen.findByText('No workflows yet.')).toBeTruthy();
     first.unmount();
 
     mock.state.workflowBoard = { ...initial, runs: [] };
     render(WorkflowBoardPane, { props: props() });
-    expect((await screen.findByTestId('board-notice')).textContent).toBe(
-      'No run of ticket-pass in the last 24 hours.',
+    expect((await screen.findByTestId('board-norun')).textContent?.trim()).toBe(
+      'No run in the last 24 hours.',
     );
     expect(document.querySelectorAll('[data-station]')).toHaveLength(7);
+    expect(document.querySelectorAll('[data-run]')).toHaveLength(0);
   });
 
   it('a first read that fails shows Retry, a later failure keeps the board', async () => {

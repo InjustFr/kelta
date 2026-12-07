@@ -39,12 +39,12 @@
     gap: var(--k-space-3);
     margin: 0;
     color: var(--k-fg);
-    font-size: var(--k-font-size-lg);
+    font-size: var(--k-font-size-xl);
     font-weight: var(--k-weight-strong);
   }
 
   .title :global(.k-icon) {
-    color: var(--k-fg-subtle);
+    color: var(--k-ink-3);
   }
 
   .body {

@@ -12,8 +12,8 @@ export type AnyComponent = Component<any>;
 export type LazyComponent = () => Promise<{ default: AnyComponent }>;
 
 export type PaneKind = PaneContent['kind'];
-/** Pane kinds with a registered view (`empty` is rendered by the shell itself). */
-export type RegisteredPaneKind = Exclude<PaneKind, 'empty'>;
+/** Pane kinds with a registered view (`empty` is rendered by the shell itself; `welcome` is gone, #587, and loads as Overview). */
+export type RegisteredPaneKind = Exclude<PaneKind, 'empty' | 'welcome'>;
 
 /** Props every pane component receives from the shell's pane host. */
 export interface PaneProps<K extends PaneKind = PaneKind> {
@@ -29,7 +29,6 @@ export interface PaneProps<K extends PaneKind = PaneKind> {
 export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
   terminal: () => import('../views/terminal/TerminalPane.svelte'),
   claude_runs: () => import('../views/terminal/WorkflowRunsPane.svelte'),
-  welcome: () => import('../views/welcome/WelcomePane.svelte'),
   tickets: () => import('../views/tickets/TicketsPane.svelte'),
   ticket_detail: () => import('../views/tickets/TicketDetailPane.svelte'),
   reviews: () => import('../views/reviews/ReviewsPane.svelte'),
@@ -45,7 +44,7 @@ export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
 };
 
 export function paneComponent(kind: PaneKind): LazyComponent | null {
-  return kind === 'empty' ? null : paneRegistry[kind];
+  return kind === 'empty' || kind === 'welcome' ? null : paneRegistry[kind];
 }
 
 /** Session tab components: `work` = a work tab's ⌘. menu host, `info` = the Info drawer on the right (#582). */
@@ -66,7 +65,6 @@ export type RegisteredSheetKey =
   | 'make_work'
   | 'link_ticket'
   | 'create_ticket'
-  | 'onboarding'
   | 'project_new'
   | 'plugin_install'
   | 'tool_picker'
@@ -89,7 +87,6 @@ export const sheetRegistry: Record<RegisteredSheetKey, LazyComponent> = {
   make_work: () => import('../views/work/MakeWorkSheet.svelte'),
   link_ticket: () => import('../views/work/LinkTicketSheet.svelte'),
   create_ticket: () => import('../views/work/CreateTicketSheet.svelte'),
-  onboarding: () => import('../views/onboarding/OnboardingSheet.svelte'),
   project_new: () => import('../views/onboarding/ProjectNewSheet.svelte'),
   plugin_install: () => import('../views/plugins/InstallSheet.svelte'),
   tool_picker: () => import('../views/tools/ToolPicker.svelte'),

@@ -168,7 +168,10 @@ registerAction('session.new', () => {
   if (projects.activeId && layout.get(projects.activeId) === null) void layout.ensure(projects.activeId);
   ui.openSheet('session_new');
 });
-registerAction('capture.open', () => ui.openOverlay('capture'));
+registerAction('capture.open', (args) => {
+  ui.captureProject = typeof args?.project === 'string' ? args.project : null;
+  ui.openOverlay('capture');
+});
 registerAction('pane.split_right', () => splitFocused('row'));
 registerAction('pane.split_down', () => splitFocused('column'));
 registerAction('pane.focus_left', () => focusDirection('left'));

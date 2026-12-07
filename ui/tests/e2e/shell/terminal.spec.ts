@@ -1,5 +1,5 @@
-// Terminal panes: exit banner, clipboard, search, attach errors, hooks badge, theme push, welcome
-// pane and the per-pane error boundary.
+// Terminal panes: exit banner, clipboard, search, attach errors, hooks badge, theme push
+// and the per-pane error boundary.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, waitForAttached } from './helpers';
@@ -350,16 +350,6 @@ test.describe('terminal pane', () => {
     expect(await inline()).toBe(before); // every inline var the theme set is gone
     expect(await css('--k-well')).toBe('#141518'); // the dark --k-ground
     await expect.poll(viewBg).toBe('#18191c');
-  });
-
-  test('welcome pane lists the environment checks', async ({ page }) => {
-    await boot(page);
-    await openPane(page, { kind: 'welcome' });
-    const welcome = page.getByTestId('welcome-pane');
-    await expect(welcome).toBeVisible();
-    await expect(welcome.getByText('Your environment')).toBeVisible();
-    await expect(welcome.locator('li').first()).toBeVisible();
-    await expect(welcome.getByRole('button', { name: 'Create project from folder' })).toBeVisible();
   });
 
   test('a crashing pane shows an inline error and leaves the others running', async ({ page }) => {
