@@ -7,11 +7,9 @@
   import { pluginEnable } from '$lib/ipc/commands';
   import { lampOf, plugins, projects, sessions, toasts } from '$lib/stores';
   import { stateOf } from '$lib/state';
-  import { terminalPool, type TerminalView } from '$lib/terminal';
   import { resolveProjectColor } from '$lib/theme';
   import { Button, ErrorState, Icon, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
 
-  import { prompts } from './confirm.svelte';
   import { detached } from './detached';
   import EmptyPane from './EmptyPane.svelte';
   import { lazyComponents } from './lazy.svelte';
@@ -22,7 +20,9 @@
     closePaneAndStop,
     detachPaneToWindow,
     focusPaneById,
+    renameSession,
     requestClosePane,
+    restartSession,
     splitFocused,
     toggleZoomFocused,
   } from './nav';
@@ -122,18 +122,11 @@
       case 'window':
         await (detached ? attachTab(projectId, tabId) : detachPaneToWindow(projectId, tabId, node.id));
         break;
-      case 'rename': {
-        if (!session) break;
-        const name = await prompts.ask({ title: t('Rename session'), label: t('Name'), value: session.name });
-        if (name && name.trim() && name !== session.name) {
-          await sessions
-            .rename(session.id, name.trim())
-            .catch((err: unknown) => toasts.error(err, t('Rename failed')));
-        }
+      case 'rename':
+        if (session) await renameSession(session);
         break;
-      }
       case 'restart':
-        if (session) terminalPool.get<TerminalView>(session.id)?.onRequest?.('restart');
+        if (session) await restartSession(session);
         break;
       case 'font':
         await dispatch('settings.open', { key: 'terminal.font_size' });
