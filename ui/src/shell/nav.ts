@@ -52,6 +52,7 @@ import { maxLamp, type Lamp } from '../views/work/phase';
 
 import { confirms } from './confirm.svelte';
 import { detached } from './detached';
+import { paneIcon, sessionTitle } from './labels';
 import { sidebar } from './sidebar-state.svelte';
 
 // ---- projects -------------------------------------------------------------------------------
@@ -183,6 +184,19 @@ export function rowLabel(tab: Tab): string {
   // Default titles are stored in English ("Settings"): shown in the interface language.
   const title = t(tab.title);
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;
+}
+
+/** The object icon of a tab: its first pane's (shell, editor, tool), else a square. */
+export function tabIcon(tab: Tab): string {
+  const p = allPanes(tab.root)[0];
+  const id = p ? paneSession(p) : null;
+  return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
+}
+
+/** Tab title: Claude tabs keep the conversation title (#450), else the rail label. */
+export function tabTitle(tab: Tab): string {
+  const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
+  return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
 }
 
 /** A rail row click: the project (leaving a global view), then the tab. */

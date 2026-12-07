@@ -5,22 +5,23 @@
   import type { ProjectId, TabId } from '$lib/gen';
   import { dispatch } from '$lib/actions';
   import { pluginEnable } from '$lib/ipc/commands';
-  import { lampOf, plugins, sessions, settings, toasts, work } from '$lib/stores';
-  import { Badge, Button, ErrorState, Icon, IconButton, Lamp, Menu, Spinner, type MenuItem } from '$lib/ui';
+  import { lampOf, plugins, projects, sessions, toasts } from '$lib/stores';
+  import { stateOf } from '$lib/state';
+  import { terminalPool, type TerminalView } from '$lib/terminal';
+  import { resolveProjectColor } from '$lib/theme';
+  import { Button, ErrorState, Icon, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
 
   import { prompts } from './confirm.svelte';
   import { detached } from './detached';
-  import { ctxHot, itemCost, overBudget, usd } from './usage';
   import EmptyPane from './EmptyPane.svelte';
   import { lazyComponents } from './lazy.svelte';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
-  import { chordFor, paneIcon, paneTitle, statusLabel } from './labels';
+  import { chordFor, paneIcon, paneTitle } from './labels';
   import {
     attachTab,
     closePaneAndStop,
     detachPaneToWindow,
     focusPaneById,
-    openContent,
     requestClosePane,
     splitFocused,
     toggleZoomFocused,
@@ -34,28 +35,18 @@
     visible: boolean;
     focused: boolean;
     zoomed: boolean;
+    /** Two or more panes in the tab: the pane shows its label row. */
+    labelled: boolean;
   }
 
-  let { projectId, tabId, node, rect, visible, focused, zoomed }: Props = $props();
+  let { projectId, tabId, node, rect, visible, focused, zoomed, labelled }: Props = $props();
 
   const content = $derived(node.content);
   const session = $derived(content.kind === 'terminal' ? sessions.get(content.session_id) : null);
   const loader = $derived(paneComponent(content.kind));
   const entry = $derived(lazyComponents.get(`pane:${content.kind}`));
   const Component = $derived(entry.component as AnyComponent | null);
-  const hooksInactive = $derived(
-    session?.kind.type === 'claude' && session.lifecycle === 'live' && session.claude?.hooks_active === false,
-  );
-  const status = $derived(session ? statusLabel(session.status) : '');
   const level = $derived(session ? lampOf(session.attention, session.status === 'working') : 'none');
-  const usage = $derived(session?.claude?.usage ?? null);
-  // The budget is per work item: compare the item's whole spend, else this session's.
-  const overBudgetNow = $derived.by(() => {
-    if (!session || !usage) return false;
-    const item = session.work_item_id ? work.get(session.work_item_id) : null;
-    const cost = item ? itemCost(item, sessions.all) : usage.cost_usd;
-    return overBudget(cost, settings.value(projectId)?.claude.budget_usd);
-  });
 
   let menu = $state<{ x: number; y: number } | null>(null);
   let boundaryKey = $state(0);
@@ -93,7 +84,8 @@
           },
     ];
     if (session) {
-      items.push({ id: 'rename', label: t('Rename session…'), icon: 'pencil', separator: true });
+      items.push({ id: 'rename', label: t('Rename'), icon: 'pencil', separator: true });
+      items.push({ id: 'restart', label: t('Restart'), icon: 'refresh-cw' });
     }
     if (content.kind === 'terminal') {
       items.push(
@@ -104,7 +96,7 @@
     }
     items.push({
       id: 'close',
-      label: t('Close pane'),
+      label: t('Close'),
       icon: 'x',
       separator: true,
       kbd: chordFor('pane.close'),
@@ -140,6 +132,9 @@
         }
         break;
       }
+      case 'restart':
+        if (session) terminalPool.get<TerminalView>(session.id)?.onRequest?.('restart');
+        break;
       case 'font':
         await dispatch('settings.open', { key: 'terminal.font_size' });
         break;
@@ -194,98 +189,37 @@
   onpointerdowncapture={focus}
 >
   <section class="pane" class:focused aria-label={paneTitle(content, session)}>
-    <header
-      class:asks={level === 'needs_input'}
-      draggable="true"
-      data-testid="pane-header"
-      ondragstart={(e) => {
-        paneDrag.start(projectId, { tabId, paneId: node.id });
-        e.dataTransfer?.setData('text/plain', node.id);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-      }}
-      ondragend={(e) => {
-        // Still dragging: no drop target took it.
-        const out = paneDrag.current?.paneId === node.id && !detached && droppedOutside(e);
-        paneDrag.end();
-        if (out) void detachPaneToWindow(projectId, tabId, node.id);
-      }}
-      oncontextmenu={(e) => {
-        e.preventDefault();
-        focus();
-        menu = { x: e.clientX, y: e.clientY };
-      }}
-      ondblclick={toggleZoomFocused}
-    >
-      <Icon name={paneIcon(content, session)} size={16} />
-      <span class="title" data-testid="pane-title">{paneTitle(content, session)}</span>
-      {#if status}
-        <span class="status" data-testid="pane-status"
-          >{#if level !== 'none'}<Lamp {level} label={status} />{:else}{status}{/if}</span
-        >
-      {/if}
-      {#if usage}
-        <span class="usage" data-testid="pane-usage"
-          >{#if usage.context_pct !== null}<span
-              class:hot={ctxHot(usage)}
-              title={ctxHot(usage) ? t('Compacts soon') : t('Context window used')}
-              >{t('ctx')} {Math.round(usage.context_pct)}%</span
-            > ·
-          {/if}<span
-            class:over={overBudgetNow}
-            title={overBudgetNow ? t('Over budget') : t('Spent by this session')}>{usd(usage.cost_usd)}</span
-          >
-          · +{usage.lines_added}/−{usage.lines_removed}</span
-        >
-      {/if}
-      {#if hooksInactive}
-        <span class="hooks" data-testid="hooks-badge"
-          ><Badge
-            tone="warn"
-            title={t(
-              "Kelta can't tell when Claude is working or waiting. Fix installs the Claude Code status hooks.",
-            )}>{t('Live status off')}</Badge
-          >
-          <Button
-            size="sm"
-            variant="secondary"
-            onclick={() => openContent(projectId, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
-            >{t('Fix')}</Button
-          ></span
-        >
-      {/if}
-      <span class="spacer"></span>
-      <span class="controls">
-        <IconButton
-          icon={zoomed ? 'minimize-2' : 'maximize-2'}
-          label={zoomed ? t('Unzoom pane') : t('Zoom pane')}
-          chord={chordFor('pane.zoom')}
-          size="sm"
-          onclick={() => {
-            focus();
-            toggleZoomFocused();
-          }}
-        />
-        <IconButton
-          icon="ellipsis"
-          label={t('Pane menu')}
-          size="sm"
-          onclick={(e) => {
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            focus();
-            menu = { x: r.left, y: r.bottom + 2 };
-          }}
-        />
-        <span class="divider" aria-hidden="true"></span>
-        <IconButton
-          icon="x"
-          label={t('Close pane')}
-          chord={chordFor('pane.close')}
-          size="sm"
-          onclick={close}
-          data-testid="pane-close"
-        />
-      </span>
-    </header>
+    {#if labelled}
+      <header
+        style:--project-color={resolveProjectColor(projects.byId(projectId)?.color)}
+        class:asks={level === 'needs_input'}
+        draggable="true"
+        data-testid="pane-header"
+        ondragstart={(e) => {
+          paneDrag.start(projectId, { tabId, paneId: node.id });
+          e.dataTransfer?.setData('text/plain', node.id);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        }}
+        ondragend={(e) => {
+          // Still dragging: no drop target took it.
+          const out = paneDrag.current?.paneId === node.id && !detached && droppedOutside(e);
+          paneDrag.end();
+          if (out) void detachPaneToWindow(projectId, tabId, node.id);
+        }}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          focus();
+          menu = { x: e.clientX, y: e.clientY };
+        }}
+        ondblclick={toggleZoomFocused}
+      >
+        <Icon name={paneIcon(content, session)} size={14} />
+        <span class="title" data-testid="pane-title">{paneTitle(content, session)}</span>
+        {#if session && (session.kind.type === 'claude' || stateOf(session) === 'failed')}
+          <StateIcon state={stateOf(session)} size={14} />
+        {/if}
+      </header>
+    {/if}
     <div class="body">
       {#key boundaryKey}
         <svelte:boundary onerror={(e) => console.error(`[kelta] pane ${content.kind} crashed`, content, e)}>
@@ -360,7 +294,7 @@
     display: none;
   }
 
-  /* Flush: no rim, no ring. Focus is the accent line across the header (#552). */
+  /* Flush: no rim, no ring. Focus is the project-colour line across the label row (#552, #576). */
   .pane {
     display: flex;
     flex-direction: column;
@@ -374,19 +308,19 @@
   header {
     display: flex;
     align-items: center;
-    gap: var(--k-space-3);
+    gap: var(--k-space-2);
     height: var(--k-pane-header-height);
     flex: none;
-    padding: 0 6px 0 10px;
+    padding: 0 var(--k-space-2);
     background: var(--k-bezel);
     box-shadow: inset 0 -1px 0 var(--k-border);
     color: var(--k-fg-chrome);
-    font-size: var(--k-font-size-sm);
+    font-size: var(--k-font-size-xs);
   }
 
   .pane.focused header {
     box-shadow:
-      inset 0 2px 0 var(--k-accent),
+      inset 0 2px 0 var(--project-color, var(--k-accent)),
       inset 0 -1px 0 var(--k-border);
   }
 
@@ -402,7 +336,7 @@
 
   .pane.focused header.asks {
     box-shadow:
-      inset 0 2px 0 var(--k-accent),
+      inset 0 2px 0 var(--project-color, var(--k-accent)),
       inset 3px 0 0 var(--k-lamp-needs-input),
       inset 0 -1px 0 var(--k-border);
   }
@@ -418,55 +352,6 @@
   .pane.focused .title {
     color: var(--k-fg-strong);
     font-weight: var(--k-weight-strong);
-  }
-
-  .status {
-    display: inline-flex;
-    align-items: center;
-    min-width: 0;
-    color: var(--k-fg-muted);
-    white-space: nowrap;
-  }
-
-  .spacer {
-    flex: 1;
-  }
-
-  .usage {
-    overflow: hidden;
-    min-width: 0;
-    color: var(--k-fg-muted);
-    font-size: var(--k-font-size-xs);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .hot {
-    color: var(--k-warn);
-  }
-
-  .over {
-    color: var(--k-danger);
-  }
-
-  .hooks {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--k-space-3);
-    flex: none;
-  }
-
-  .controls {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-  }
-
-  .divider {
-    width: 1px;
-    height: 16px;
-    margin: 0 var(--k-space-3);
-    background: var(--k-border);
   }
 
   .body {

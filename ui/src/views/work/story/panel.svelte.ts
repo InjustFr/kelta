@@ -40,7 +40,7 @@ class StoryStore {
 
   isOpen(tabId: string): boolean {
     if (!this.wide) return this.#floating === tabId;
-    return this.#revealed === tabId || (this.#open[tabId] ?? true);
+    return this.#revealed === tabId || (this.#open[tabId] ?? false);
   }
 
   setOpen(tabId: string, open: boolean): void {
