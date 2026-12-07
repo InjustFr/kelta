@@ -1,4 +1,4 @@
-// Pure helpers of the Diagnostics pane and the onboarding checklist.
+// Pure helpers of the Diagnostics pane.
 
 import type { AppInfo, Check, CheckStatus, Diagnostics } from '$lib/gen';
 
@@ -48,9 +48,4 @@ export function reportText(info: AppInfo | null, diag: Diagnostics | null): stri
     if (c.fix) lines.push(`    fix: ${c.fix}`);
   }
   return lines.join('\n');
-}
-
-/** The first-run checklist needs attention when any check failed or warned. */
-export function needsAttention(diag: Diagnostics | null): boolean {
-  return !!diag && diag.checks.some((c) => c.status !== 'ok');
 }

@@ -4,18 +4,20 @@
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
+  import { dispatch } from '$lib/actions';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
   import { STATE_WORD, stateOfOutside, stateOfRun, stateOf, type RunState } from '$lib/state';
-  import { projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
+  import { projects, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
-  import { Button, Icon, Menu } from '$lib/ui';
+  import { resolveProjectColor } from '$lib/theme';
+  import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, Menu } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
-  import { elapsed, sessionTitle } from '../../shell/labels';
-  import { openView, revealSession } from '../../shell/nav';
+  import { chordFor, elapsed, sessionTitle } from '../../shell/labels';
+  import { openView, railProjects, revealSession } from '../../shell/nav';
   import { answer } from '../../shell/peek.svelte';
   import { detectMenu } from '../../shell/peekMenu';
   import { jumpOutside } from '../inbox/now';
@@ -92,6 +94,8 @@
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
   let idleOpen = $state(false);
+  // Only Idle rows left (all seen): the group unfolds by itself.
+  const idleShown = $derived(idleOpen || groups.every((g) => g.state === 'idle'));
 
   type Line = { key: string } & (
     | { type: 'caption'; state: RunState; count: number }
@@ -102,11 +106,24 @@
     groups.flatMap((g): Line[] => {
       const rs = g.rows.map((row): Line => ({ key: `r:${row.id}`, type: 'row', row }));
       return g.state === 'idle'
-        ? [{ key: 'fold', type: 'fold', count: g.rows.length }, ...(idleOpen ? rs : [])]
+        ? [{ key: 'fold', type: 'fold', count: g.rows.length }, ...(idleShown ? rs : [])]
         : [{ key: `c:${g.state}`, type: 'caption', state: g.state, count: g.rows.length }, ...rs];
     }),
   );
   const visible = $derived(lines.flatMap((l) => (l.type === 'row' ? [l.row] : [])));
+
+  const filtered = $derived(!!overviewFilter.text || !!overviewFilter.project);
+  // First run (DIRECTION §11): no project of Kelta's own yet, Home only.
+  const firstRun = $derived(projects.loaded && projects.list.every((p) => p.builtin));
+  // Nothing listed and no filter: the open projects as rows, Enter opens capture on one.
+  const emptyProjects = $derived(lines.length === 0 && !filtered && !firstRun ? railProjects() : []);
+  let projAt = $state(0);
+  const projCur = $derived(emptyProjects[Math.min(projAt, emptyProjects.length - 1)] ?? null);
+  const query = $derived(
+    overviewFilter.text.trim() || (overviewFilter.project && projects.byId(overviewFilter.project)?.name) || '',
+  );
+  const captureChord = $derived(chordFor('capture.open'));
+  const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
 
   let selId = $state<string | null>(null);
   // A selected row that leaves the list (`e` on a Done row) hands the selection to the row now at its index.
@@ -130,7 +147,11 @@
   });
 
   function step(delta: number): void {
-    if (visible.length === 0) return;
+    if (visible.length === 0) {
+      if (emptyProjects.length)
+        projAt = Math.min(emptyProjects.length - 1, Math.max(0, (projCur ? emptyProjects.indexOf(projCur) : 0) + delta));
+      return;
+    }
     const at = cur ? visible.indexOf(cur) : -1;
     const next = visible[Math.min(visible.length - 1, Math.max(0, at + delta))];
     if (!next) return;
@@ -172,8 +193,9 @@
         step(-1);
         break;
       case 'Enter':
-        if ((e.target as HTMLElement).closest('button.fold')) return; // the fold toggles itself
+        if ((e.target as HTMLElement).closest('button.fold, .k-empty')) return; // these act on their own Enter
         if (cur) void open(cur);
+        else if (projCur) startIn(projCur.id);
         break;
       case 'e':
         if (cur?.session)
@@ -262,10 +284,10 @@
             class="k-caption caption fold"
             data-testid="overview-group"
             data-state="idle"
-            aria-expanded={idleOpen}
+            aria-expanded={idleShown}
             onclick={() => (idleOpen = !idleOpen)}
           >
-            <Icon name={idleOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+            <Icon name={idleShown ? 'chevron-down' : 'chevron-right'} size={14} />
             {tn('{n} idle', '{n} idle', l.count)}
           </button>
         {:else}
@@ -285,13 +307,59 @@
       </div>
     {/each}
     {#if lines.length === 0}
-      {#if overviewFilter.text || overviewFilter.project}
-        <p class="empty">
-          {t('Nothing matches')}
-          <Button size="sm" chord="Escape" onclick={clearOverviewFilter}>{t('Clear filter')}</Button>
-        </p>
+      {#if filtered}
+        <EmptyState icon={ICON_FOR.overview} title={t('No session matches "{query}".', { query })}>
+          {#snippet actions()}
+            <Button
+              size="sm"
+              chord="Escape"
+              onclick={() => {
+                clearOverviewFilter();
+                root?.focus();
+              }}>{t('Clear filter')}</Button
+            >
+          {/snippet}
+        </EmptyState>
+      {:else if firstRun}
+        <EmptyState
+          icon={ICON_FOR.project}
+          title={t('Add a project to start.')}
+          body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
+        >
+          {#snippet actions()}
+            <Button variant="primary" onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
+            <Button variant="ghost" onclick={() => void dispatch('claude.setup')}>{t('Set up with Claude')}</Button>
+          {/snippet}
+        </EmptyState>
       {:else}
-        <p class="empty">{t('Nothing running or waiting')}</p>
+        <EmptyState
+          icon={ICON_FOR.overview}
+          title={t('Nothing running.')}
+          body={captureChord
+            ? t('Press {chord} to start Claude in a project.', {
+                chord: formatChord(captureChord).join(currentPlatform() === 'macos' ? '' : '+'),
+              })
+            : undefined}
+        />
+        <ul class="projects" aria-label={t('Projects')}>
+          {#each emptyProjects as p (p.id)}
+            <li>
+              <button
+                type="button"
+                tabindex="-1"
+                class="prow"
+                class:selected={p.id === projCur?.id}
+                aria-current={p.id === projCur?.id ? 'true' : undefined}
+                data-testid="overview-project"
+                data-project={p.id}
+                style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
+                onclick={() => startIn(p.id)}
+              >
+                <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
       {/if}
     {/if}
   </div>
@@ -361,8 +429,43 @@
     grid-row: 1;
     margin: var(--k-s2) var(--k-s3) 0;
   }
-  .empty {
-    padding: var(--k-s4);
-    color: var(--k-fg-muted);
+  .projects {
+    margin: 0;
+    padding: 0 var(--k-space-6);
+    max-width: 480px;
+    list-style: none;
+  }
+  .prow {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
+    width: 100%;
+    height: var(--k-h-sidebar-row);
+    padding: 0 var(--k-s3);
+    border: 0;
+    border-radius: var(--k-r-control);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+  }
+  .prow:hover {
+    background: var(--k-bg-hover);
+  }
+  .prow.selected {
+    background: var(--k-bg-selected-row);
+    box-shadow: inset 2px 0 0 var(--k-accent);
+  }
+  .chip {
+    flex: none;
+    width: 4px;
+    height: 14px;
+    border-radius: 1px;
+    background: var(--project-color);
+  }
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

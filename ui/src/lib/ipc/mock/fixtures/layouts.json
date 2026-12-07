@@ -132,13 +132,13 @@
       },
       {
         "id": "billing-t2",
-        "title": "Welcome",
+        "title": "Overview",
         "work_item_id": null,
         "root": {
           "type": "pane",
           "id": "billing-p4",
           "content": {
-            "kind": "welcome"
+            "kind": "overview"
           }
         },
         "focused_pane": "billing-p4",
@@ -205,13 +205,13 @@
       },
       {
         "id": "home-t2",
-        "title": "Welcome",
+        "title": "Overview",
         "work_item_id": null,
         "root": {
           "type": "pane",
           "id": "home-p2",
           "content": {
-            "kind": "welcome"
+            "kind": "overview"
           }
         },
         "focused_pane": "home-p2",

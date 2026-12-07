@@ -179,6 +179,37 @@ test('worst-case data: titles clamp to one line, labels ellipsize, 30 runs scrol
   expect(Math.abs(stations.y - edge.y)).toBeLessThanOrEqual(1);
 });
 
+/** The mock home with no workflow at all, or with workflows but no run in 24 h. */
+async function emptyBoard(page: Page, none: boolean): Promise<void> {
+  await boot(page);
+  await page.evaluate((n) => {
+    const m = window.__keltaMock!;
+    m.state.workflowBoard = n
+      ? { ...m.state.workflowBoard, workflows: [], workflow: null, phases: [], runs: [] }
+      : { ...m.state.workflowBoard, runs: [] };
+    m.state.workflowRuns = [];
+  }, none);
+  await page.getByTestId('sidebar-workflows').click();
+}
+
+test('with no workflow in the home, Workflows shows the none-found state', async ({ page }) => {
+  await emptyBoard(page, true);
+  const host = page.getByTestId('global-host');
+  await expect(host.getByText('No workflows yet.')).toBeVisible();
+  await expect(
+    host.getByText("Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows."),
+  ).toBeVisible();
+  await expect(host.locator('use[href="#i-workflow"]')).toHaveCount(1);
+});
+
+test('no run in 24 h: the station row stays with one line under it', async ({ page }) => {
+  await emptyBoard(page, false);
+  const host = page.getByTestId('global-host');
+  await expect(host.locator('[data-station]')).toHaveCount(7);
+  await expect(host.locator('[data-run]')).toHaveCount(0);
+  await expect(host.getByTestId('board-norun')).toHaveText('No run in the last 24 hours.');
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
@@ -210,5 +241,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
       await test.info().attach(`workflows-${colorScheme}`, { path, contentType: 'image/png' });
     });
+
+    for (const [name, none] of [
+      ['none', true],
+      ['norun', false],
+    ] as const)
+      test(`workflows empty screenshot ${name} ${colorScheme}`, async ({ page }) => {
+        await emptyBoard(page, none);
+        await expect(page.getByTestId('global-host').locator(none ? '.k-empty' : '[data-station]').first()).toBeVisible();
+        const path = test.info().outputPath(`workflows-${name}-${colorScheme}.png`);
+        await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        await test.info().attach(`workflows-${name}-${colorScheme}`, { path, contentType: 'image/png' });
+      });
   });
 }

@@ -1,5 +1,5 @@
 // Mounts the L4 views on their own against the in-memory IPC mock, so the specs do not depend on
-// the shell. `?view=settings|diagnostics|onboarding|project_new&section=<id>`.
+// the shell. `?view=settings|diagnostics|project_new&section=<id>`.
 import '../../../src/styles/tokens.css';
 import '../../../src/styles/base.css';
 
@@ -12,7 +12,6 @@ import * as stores from '$lib/stores';
 import { injectSprite } from '$lib/ui/icons';
 
 import DiagnosticsPane from '../../../src/views/diagnostics/DiagnosticsPane.svelte';
-import OnboardingSheet from '../../../src/views/onboarding/OnboardingSheet.svelte';
 import ProjectNewSheet from '../../../src/views/onboarding/ProjectNewSheet.svelte';
 import SettingsPane from '../../../src/views/settings/SettingsPane.svelte';
 
@@ -39,8 +38,6 @@ void stores.bootstrap().then(() => {
     });
   } else if (view === 'diagnostics') {
     mount(DiagnosticsPane, { target, props: { ...pane, content: { kind: 'diagnostics' } } });
-  } else if (view === 'onboarding') {
-    mount(OnboardingSheet, { target, props: { onclose } });
   } else if (view === 'project_new') {
     mount(ProjectNewSheet, { target, props: { onclose } });
   }

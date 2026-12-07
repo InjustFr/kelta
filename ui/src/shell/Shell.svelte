@@ -210,8 +210,10 @@
     const saved = global.active_tab;
     if (!placeRestored) {
       placeRestored = true;
-      if (view === null && GLOBAL_VIEWS.includes(saved as GlobalView) && !viewHidden(saved as GlobalView))
-        return openView(saved as GlobalView);
+      // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
+      const start = projects.list.every((p) => p.builtin) ? 'overview' : saved;
+      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView))
+        return openView(start as GlobalView);
     }
     if (saved !== view) layout.update(GLOBAL, (l) => ({ ...l, active_tab: view }));
   });

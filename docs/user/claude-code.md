@@ -4,8 +4,8 @@ How Kelta works with Claude Code. Kelta needs `claude` in your login PATH; Setti
 
 ## Set up with Claude
 
-On a fresh install the welcome sheet offers **Set up with Claude**; the command palette has the same action at
-any time. Kelta registers its MCP server in Claude Code if that is not done yet, then opens a Claude session in
+On a fresh install Overview offers **Set up with Claude** under **Add project...**; the command palette has the
+same action at any time. Kelta registers its MCP server in Claude Code if that is not done yet, then opens a Claude session in
 Home with a guided script. Claude looks at your code folders, remotes and CLIs (`gh`, `glab`, `nvim`), then asks
 what it needs: code host and tracker accounts, which repositories are projects, a ticket source, your editor.
 It writes settings through the same validation as the Settings pane.
