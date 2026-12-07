@@ -4,7 +4,7 @@
 
 import { flip, type AnimationConfig } from 'svelte/animate';
 import { cubicOut } from 'svelte/easing';
-import type { TransitionConfig } from 'svelte/transition';
+import { crossfade, type TransitionConfig } from 'svelte/transition';
 
 import type { Animations } from '$lib/gen';
 
@@ -60,4 +60,32 @@ export function glide(
 ): AnimationConfig {
   if (motion() !== 'on') return { duration: 0 };
   return flip(node, rects, { duration, easing: cubicOut });
+}
+
+const still: TransitionConfig = { duration: 0 };
+// No counterpart (first load, a new run, another workflow): the card just shows or goes.
+const [sendPair, receivePair] = crossfade({
+  duration: DURATION.move,
+  easing: cubicOut,
+  fallback: () => still,
+});
+
+/** A Workflows card leaving its column (`out:moveOut={{ key }}`, #627): it travels to its new column; still when off. Reduced still registers it, so `moveIn` can tell a move from a new card. */
+export function moveOut(node: Element, params: { key: string }): TransitionConfig | (() => TransitionConfig) {
+  const m = motion();
+  if (m === 'off') return still;
+  const paired = sendPair(node, params);
+  return m === 'on' ? paired : () => (paired(), still);
+}
+
+/** The same card arriving in its new column: moves from its old place in 160ms; when reduced, fades in where it lands (90ms, opacity only). */
+export function moveIn(node: Element, params: { key: string }): TransitionConfig | (() => TransitionConfig) {
+  const m = motion();
+  if (m === 'off') return still;
+  const paired = receivePair(node, params);
+  if (m === 'on') return paired;
+  return () =>
+    paired().duration
+      ? { duration: DURATION.fast, easing: cubicOut, css: (t: number) => `opacity: ${t}` }
+      : still;
 }

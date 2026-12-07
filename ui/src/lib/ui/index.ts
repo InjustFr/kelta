@@ -25,4 +25,14 @@ export { default as VirtualList } from './VirtualList.svelte';
 export const ROW_HEIGHT = 32;
 export { currentPlatform, formatChord, relativeTime } from './format';
 export { ICON_FOR, ICON_NAMES, injectSprite, isIconName, type IconName } from './icons';
-export { DURATION, glide, fadeMove, motion, resolveMotion, setMotion, type Motion } from './motion';
+export {
+  DURATION,
+  glide,
+  fadeMove,
+  moveIn,
+  moveOut,
+  motion,
+  resolveMotion,
+  setMotion,
+  type Motion,
+} from './motion';

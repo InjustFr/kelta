@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Pane workflow_board (#564, #577): the Workflows view, one Claude Code workflow's runs, one line each across its phases, read from the
+  // Pane workflow_board (#564, #577, #627): the Workflows view, a board of one Claude Code workflow's runs, a column per phase and a card per run, read from the
   // script and Claude's run files on each refresh; nothing is stored in Kelta (ARCHITECTURE §7.7).
   import { untrack } from 'svelte';
 
@@ -11,13 +11,24 @@
   import { toIpcError } from '$lib/ipc/transport';
   import { GLOBAL, projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
   import { resolveProjectColor } from '$lib/theme';
-  import { Badge, Button, EmptyState, ErrorState, Icon, Spinner, StateIcon } from '$lib/ui';
+  import { isStalled } from '$lib/state';
+  import {
+    DURATION,
+    EmptyState,
+    ErrorState,
+    Icon,
+    Spinner,
+    StateIcon,
+    glide,
+    moveIn,
+    moveOut,
+  } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
-  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, span, stations, workflowList } from './board';
+  import { REFRESH_MS, cardKey, columns, moveOnBoard, span, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
@@ -46,8 +57,6 @@
         if (b.runs.some((x) => x.run_id === run)) {
           sel = run;
           detailOpen = true;
-          // An older finished run sits past the first FINISHED_SHOWN: show them all so `cur` is that run.
-          if (g.finished.findIndex((x) => x.run.run_id === run) >= FINISHED_SHOWN) allFinished = true;
         }
         landing = null;
       }
@@ -140,11 +149,10 @@
     landing = { workflow, run: want.key };
     untrack(() => (workflow === chosen ? (tick += 1) : pick(workflow)));
   });
-  let allFinished = $state(false);
-  const g = $derived(board ? groups(board, sessions.all, now) : { progress: [], finished: [] });
-  const shownFinished = $derived(allFinished ? g.finished : g.finished.slice(0, FINISHED_SHOWN));
-  const order = $derived([...g.progress, ...shownFinished]);
-  const cur = $derived(order.find((p) => p.run.run_id === sel) ?? order[0] ?? null);
+  const cols = $derived(board ? columns(board, sessions.all, now) : []);
+  // Column order, so the default is the first card of the leftmost non-empty column.
+  const cards = $derived(cols.flatMap((c) => c.cards));
+  const cur = $derived(cards.find((p) => p.run.run_id === sel) ?? cards[0] ?? null);
   // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
   const curId = $derived(cur?.run.run_id);
   const desc = $derived(board?.description ?? '');
@@ -160,7 +168,8 @@
     if (detailOpen && !cur) closeDetail();
   });
   $effect(() => {
-    if (curId) root?.querySelector(`[data-run="${curId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    if (curId)
+      root?.querySelector(`[data-run="${curId}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
   // The view header names the workflow (#577); Shell reads it while this view shows.
   $effect(() => {
@@ -169,10 +178,17 @@
     return () => (ui.workflowHeader = null);
   });
 
-  function step(d: 1 | -1): void {
-    const at = cur ? order.indexOf(cur) : -1;
-    const next = order[Math.min(order.length - 1, Math.max(0, at + d))];
-    if (next) sel = next.run.run_id;
+  function move(dx: -1 | 0 | 1, dy: -1 | 0 | 1): void {
+    if (!cur) return;
+    const c = cols.findIndex((x) => x.cards.includes(cur));
+    const to = moveOnBoard(
+      cols.map((x) => x.cards.length),
+      c,
+      cols[c]!.cards.indexOf(cur),
+      dx,
+      dy,
+    );
+    if (to) sel = cols[to[0]]!.cards[to[1]!]!.run.run_id;
   }
 
   /** `o` (#577): Kelta's ticket view with the tracker views on, else the tracker's page. */
@@ -199,7 +215,7 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement) return;
-    // A button that is not a run row (a workflow, "n more", a detail link) keeps its own Enter and Space.
+    // A button that is not a run card (a workflow, a detail link) keeps its own Enter and Space.
     if (
       (e.key === 'Enter' || e.key === ' ') &&
       e.target instanceof HTMLButtonElement &&
@@ -214,8 +230,10 @@
       if (!detailOpen) return;
       closeDetail();
     } else if (!r) return;
-    else if (e.key === 'j' || e.key === 'ArrowDown') step(1);
-    else if (e.key === 'k' || e.key === 'ArrowUp') step(-1);
+    else if (e.key === 'j' || e.key === 'ArrowDown') move(0, 1);
+    else if (e.key === 'k' || e.key === 'ArrowUp') move(0, -1);
+    else if (e.key === 'l' || e.key === 'ArrowRight') move(1, 0);
+    else if (e.key === 'h' || e.key === 'ArrowLeft') move(-1, 0);
     // Space shows or hides the detail (as in the Tickets list); the keyboard's way in to phases, agents, logs and the PR link.
     else if (e.key === ' ') {
       if (detailOpen) closeDetail();
@@ -240,7 +258,6 @@
     body={t("Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows.")}
   />
 {:else if board}
-  {@const phases = board.phases}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     class="wrap"
@@ -278,7 +295,7 @@
     <div class="main">
       {#if !board.declared}
         <p class="notice" data-testid="board-notice">
-          {t('{name} declares no phases in its meta. Stations come from the phases its runs report.', {
+          {t('{name} declares no phases in its meta. Columns come from the phases its runs report.', {
             name,
           })}
         </p>
@@ -288,83 +305,77 @@
           {t('Could not refresh: {message}', { message: stale })}
         </p>
       {/if}
-      <div class="scroll" style:--n={phases.length}>
-        <div class="grid">
-          <div class="row stations">
-            <span class="left"></span>
-            {#each phases as p (p.title)}
-              <span
-                class="station"
-                class:undeclared={!p.declared}
-                data-station={p.title}
-                title={p.declared ? p.detail : t('Not in meta.phases')}>{p.title}</span
-              >
-            {/each}
-            <span class="when"></span>
-          </div>
-          {#if board.runs.length === 0}
-            <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
-          {/if}
-          {#each [{ id: 'progress', label: t('In progress'), runs: g.progress, total: g.progress.length }, { id: 'finished', label: t('Finished'), runs: shownFinished, total: g.finished.length }] as grp (grp.id)}
-            {#if grp.total}
-              <section aria-label={grp.label} data-group={grp.id}>
-                <h3 class="group-head">{grp.label} <span class="k-num">{grp.total}</span></h3>
-                {#each grp.runs as { run: r, state } (r.run_id)}
-                  {@const title = r.title ?? t('{name} run', { name })}
-                  {@const track = stations(r, phases)}
-                  <button
-                    type="button"
-                    tabindex="-1"
-                    class="row run"
-                    class:selected={cur?.run === r}
-                    aria-current={cur?.run === r ? 'true' : undefined}
-                    data-run={r.run_id}
-                    data-state={state}
-                    style:--project-color={color(r)}
-                    onclick={() => {
-                      sel = r.run_id;
-                      detailOpen = true;
-                    }}
-                  >
-                    <span class="left">
-                      <StateIcon {state} />
-                      <span class="key" title={r.ticket_key ?? r.run_id}>{cardKey(r)}</span>
-                      <span class="title" {title}>{title}</span>
-                      {#if r.project}<span class="proj" title={r.project}><Badge>{r.project}</Badge></span
+      {#if board.runs.length === 0}
+        <p class="notice" data-testid="board-norun">{t('No run in the last 24 hours.')}</p>
+      {/if}
+      <div class="board" style:--n={cols.length}>
+        {#each cols as col (col.title)}
+          <section
+            class="col"
+            class:finished={col.finished}
+            class:undeclared={!col.declared}
+            aria-label={col.title}
+            data-column={col.title}
+          >
+            <h3 class="head">
+              <span class="rail" aria-hidden="true"><i class="station"></i></span>
+              <span class="cap">
+                <span
+                  class="k-caption ptitle"
+                  title={col.finished ? undefined : col.declared ? col.detail : t('Not in meta.phases')}
+                  >{col.title}</span
+                >
+                <span class="k-num count">{col.cards.length}</span>
+              </span>
+            </h3>
+            <div class="lane">
+              {#each col.cards as { run: r, state } (r.run_id)}
+                {@const title = r.title ?? t('{name} run', { name })}
+                {@const stalled = isStalled(r, now)}
+                {@const detail = stalled ? t('Stalled') : col.finished ? r.result_status : r.agent}
+                <button
+                  type="button"
+                  tabindex="-1"
+                  class="card"
+                  class:selected={cur?.run === r}
+                  aria-current={cur?.run === r ? 'true' : undefined}
+                  data-run={r.run_id}
+                  data-state={state}
+                  style:--project-color={color(r)}
+                  animate:glide={{ duration: DURATION.move }}
+                  in:moveIn={{ key: r.run_id }}
+                  out:moveOut={{ key: r.run_id }}
+                  onclick={() => {
+                    sel = r.run_id;
+                    detailOpen = true;
+                  }}
+                >
+                  <StateIcon {state} label={state === 'needs' || state === 'failed'} />
+                  <span class="key k-mono" title={r.ticket_key ?? r.run_id}>{cardKey(r)}</span>
+                  <span class="title" {title}>{title}</span>
+                  {#if r.project || detail}
+                    <span class="meta">
+                      {#if r.project}<span class="proj"
+                          ><span class="chip" aria-hidden="true"></span><span
+                            class="proj-name"
+                            title={r.project}>{r.project}</span
+                          ></span
+                        >{/if}
+                      {#if detail}<span class="detail" class:k-mono={col.finished && !stalled} title={detail}
+                          >{detail}</span
                         >{/if}
                     </span>
-                    {#each track as s, i (i)}
-                      <span class="st {s}" class:first={i === 0} class:last={i === track.length - 1}>
-                        {#if s === 'current'}<StateIcon {state} size={14} /><span class="k-visually-hidden"
-                            >{r.phase}</span
-                          >{:else if s === 'passed'}<i class="dot" aria-hidden="true"></i>{/if}
-                      </span>
-                    {/each}
-                    <span class="when k-num">
-                      {r.status == null
-                        ? span(now - r.started_at_ms)
-                        : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
-                    </span>
-                  </button>
-                {/each}
-                {#if grp.id === 'finished' && !allFinished && g.finished.length > FINISHED_SHOWN}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid="finished-more"
-                    onclick={() => {
-                      allFinished = true;
-                      // The button goes away: keep the keys on the pane.
-                      root?.focus({ preventScroll: true });
-                    }}
-                  >
-                    {t('{n} more', { n: g.finished.length - FINISHED_SHOWN })}
-                  </Button>
-                {/if}
-              </section>
-            {/if}
-          {/each}
-        </div>
+                  {/if}
+                  <span class="when k-num">
+                    {r.status == null
+                      ? span(now - r.started_at_ms)
+                      : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          </section>
+        {/each}
       </div>
     </div>
     {#if detailOpen && cur}
@@ -472,180 +483,256 @@
     box-shadow: inset 0 0 0 1px var(--k-focus);
   }
 
-  .scroll {
+  .board {
     flex: 1;
     min-height: 0;
-    overflow: auto;
-  }
-
-  .grid {
-    min-width: calc(320px + var(--n) * 96px + 88px);
-  }
-
-  .row {
     display: grid;
-    grid-template-columns: 320px repeat(var(--n), minmax(96px, 1fr)) 88px;
-    align-items: center;
-    height: 36px;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
+    grid-template-columns: repeat(var(--n), minmax(232px, 320px));
+    grid-template-rows: minmax(0, 1fr);
+    justify-content: start;
+    column-gap: var(--k-s2);
+    padding: var(--k-s3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--k-ground);
   }
 
-  .stations {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--k-bg);
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
+  /* --x: the station's centre, over the cards' state icon (lane padding + card padding + half the 16px icon). */
+  .col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    --x: calc(var(--k-s2) + var(--k-s3) + 8px);
+  }
+
+  .head {
+    margin: 0;
+    padding-bottom: var(--k-s2);
+    font: inherit;
+  }
+
+  .rail {
+    position: relative;
+    display: block;
+    height: 12px;
+  }
+
+  .rail::before,
+  .rail::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    border-top: 2px solid var(--k-line-strong);
+  }
+
+  /* The segment into this station starts in the gap, so the line runs unbroken across the headers. */
+  .rail::before {
+    left: calc(-1 * var(--k-s2));
+    width: calc(var(--k-s2) + var(--x));
+  }
+
+  .rail::after {
+    left: var(--x);
+    right: 0;
+  }
+
+  .col:first-child .rail::before,
+  .finished .rail::after {
+    display: none;
+  }
+
+  .undeclared .rail::before {
+    top: 6px;
+    border-top: 1px dashed var(--k-line-strong);
   }
 
   .station {
-    text-align: center;
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    left: calc(var(--x) - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--k-ink-3);
+  }
+
+  .undeclared .station {
+    background: var(--k-ground);
+    border: 1px solid var(--k-ink-3);
+  }
+
+  .finished .station {
+    top: 1px;
+    left: calc(var(--x) - 5px);
+    width: 10px;
+    height: 10px;
+    background: var(--k-ground);
+    border: 2px solid var(--k-ink-3);
+  }
+
+  .cap {
+    display: flex;
+    align-items: baseline;
+    gap: var(--k-s2);
+    margin-top: var(--k-s2);
+    padding: 0 var(--k-s2) 0 calc(var(--k-s2) + var(--k-s3));
+    color: var(--k-ink-2);
+  }
+
+  .ptitle {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding: 0 var(--k-space-1);
   }
 
-  .station.undeclared {
+  .undeclared .ptitle {
     text-decoration: underline dashed;
-    color: var(--k-fg-chrome);
+    text-underline-offset: 3px;
   }
 
-  .left {
-    position: sticky;
-    left: 0;
-    z-index: 1;
+  .count {
+    flex: none;
+    font-size: var(--k-text-meta);
+    color: var(--k-ink-3);
+  }
+
+  .lane {
+    flex: 1;
+    min-height: 0;
     display: flex;
-    align-items: center;
-    gap: var(--k-space-2);
-    min-width: 0;
-    height: 100%;
-    padding: 0 var(--k-space-3);
-    background: var(--k-bg);
+    flex-direction: column;
+    gap: var(--k-s2);
+    padding: var(--k-s2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--k-sunken);
+    border-radius: var(--k-r-control);
   }
 
-  .run {
+  .card {
+    flex: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'state key when' 'title title title' 'meta meta meta';
+    align-items: center;
+    column-gap: var(--k-s2);
+    row-gap: var(--k-s1);
+    width: 100%;
+    padding: var(--k-s2) var(--k-s3);
+    border: 0;
+    border-radius: var(--k-r-control);
+    background: var(--k-raised);
+    box-shadow: inset 0 0 0 1px var(--k-line);
+    color: var(--k-ink-2);
+    font: inherit;
+    font-size: var(--k-text-meta);
+    line-height: var(--k-leading-meta);
+    text-align: left;
     cursor: pointer;
   }
 
-  .run:hover,
-  .run:hover .left {
-    background: var(--k-bg-hover);
+  .card :global(.k-state) {
+    grid-area: state;
+    color: var(--k-ink);
   }
 
-  .run.selected,
-  .run.selected .left {
-    background: var(--k-bg-selected-row);
+  .card[data-state='needs'] {
+    background: var(--k-state-needs-tint);
   }
 
-  .group-head {
-    position: sticky;
-    left: 0;
-    width: max-content;
-    margin: 0;
-    padding: var(--k-space-3) var(--k-space-3) var(--k-space-1);
-    font-size: var(--k-font-size-sm);
-    font-weight: var(--k-weight-strong);
-    color: var(--k-fg-muted);
+  .card[data-state='failed'] {
+    background: var(--k-state-failed-tint);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .card:not(.selected):hover {
+      box-shadow: inset 0 0 0 1px var(--k-line-strong);
+    }
+  }
+
+  .card:active {
+    background: var(--k-select);
+  }
+
+  .card.selected {
+    box-shadow: inset 0 0 0 2px var(--k-ink-3);
+  }
+
+  .wrap:focus-within .card.selected {
+    box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
   .key {
-    flex: none;
-    font-family: var(--k-font-mono);
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
-  }
-
-  .title,
-  .proj {
-    min-width: 0;
+    grid-area: key;
+    justify-self: start;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .when {
+    grid-area: when;
     white-space: nowrap;
   }
 
   .title {
-    flex: 1 1 auto;
+    grid-area: title;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: var(--k-text-body);
+    line-height: var(--k-leading-body);
+    font-weight: 500;
+    color: var(--k-ink);
+  }
+
+  .card[data-state='idle'] .title {
+    color: var(--k-ink-2);
+  }
+
+  .meta {
+    grid-area: meta;
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
+    min-width: 0;
   }
 
   .proj {
     flex: 0 1 auto;
-    max-width: 40%;
+    display: flex;
+    align-items: center;
+    gap: var(--k-s1);
+    min-width: 0;
+    max-width: 50%;
   }
 
-  /* The badge is an atomic inline-flex box: it must shrink itself for the ellipsis to show. */
-  .proj :global(.k-badge) {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    line-height: 20px;
-    text-overflow: ellipsis;
-  }
-
-  .st {
-    position: relative;
-    display: grid;
-    place-items: center;
-    height: 100%;
-  }
-
-  .st::before,
-  .st::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 50%;
-    border-top: 1px dashed var(--k-line-strong);
-  }
-
-  .st::before {
-    left: 0;
-  }
-
-  .st::after {
-    right: 0;
-  }
-
-  .st.first::before,
-  .st.last::after {
-    display: none;
-  }
-
-  .st.passed::before,
-  .st.passed::after,
-  .st.current::before {
-    border-top: 2px solid var(--project-color);
-  }
-
-  .dot {
-    position: relative;
-    z-index: 1;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+  /* The project line chip, as Overview's (OverviewPane.svelte). */
+  .chip {
+    flex: none;
+    width: 4px;
+    height: 12px;
+    border-radius: 1px;
     background: var(--project-color);
   }
 
-  .st :global(.k-state) {
-    position: relative;
-    z-index: 1;
-    padding: 1px;
-    border-radius: 50%;
-    background: var(--k-bg);
+  .proj-name,
+  .detail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .when {
-    padding-right: var(--k-space-3);
-    text-align: right;
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
-    white-space: nowrap;
+  .detail {
+    flex: 1 1 auto;
   }
 </style>

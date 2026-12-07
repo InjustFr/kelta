@@ -1,4 +1,4 @@
-// The Workflows view (#564, #577): one Claude Code workflow's runs, a line each across its phases, outside any project.
+// The Workflows view (#564, #577, #627): one Claude Code workflow's runs as a board, a column per phase and a card per run, outside any project.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Layout } from '$lib/gen';
@@ -28,8 +28,28 @@ const emitClaudeRun = (page: Page) =>
     CLAUDE_RUN,
   );
 
-const rows = (host: Locator, group: string) =>
-  host.getByRole('region', { name: group }).locator('[data-run]');
+/** Under motion a leaving card stays in the DOM for a moment: scope card locators by column. */
+const cards = (host: Locator, column: string) => host.locator(`[data-column="${column}"] [data-run]`);
+
+/** Moves wf_a1b2c3d4 from Spec to Code through the mock; the most Web Animations its card in Code ran over 10 frames (-1: never arrived). */
+const moveRun = (page: Page) =>
+  page.evaluate(async () => {
+    const mock = window.__keltaMock!;
+    mock.state.workflowBoard.runs[0]!.phase = 'Code';
+    mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_a1b2c3d4' } as never });
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    let el: Element | null = null;
+    for (let i = 0; i < 120 && !el; i++) {
+      await frame();
+      el = document.querySelector('[data-column="Code"] [data-run="wf_a1b2c3d4"]');
+    }
+    let most = 0;
+    for (let i = 0; i < 10 && el; i++) {
+      most = Math.max(most, el.getAnimations().length);
+      await frame();
+    }
+    return el ? most : -1;
+  });
 
 async function globalSave(page: Page): Promise<unknown> {
   const saves = await callsOf(page, 'layout_save');
@@ -41,9 +61,10 @@ test('the rail and the palette action open the board, and the pick survives a re
   const host = page.getByTestId('global-host');
   await page.getByTestId('sidebar-workflows').click();
   await expect(host).toHaveAttribute('data-view', 'workflows');
-  await expect(host.locator('[data-station]')).toHaveCount(7);
-  await expect(rows(host, 'In progress')).toHaveCount(2);
-  await expect(rows(host, 'Finished')).toHaveCount(1);
+  await expect(host.locator('[data-column]')).toHaveCount(8);
+  await expect(cards(host, 'Spec')).toHaveCount(1);
+  await expect(cards(host, 'PR')).toHaveCount(1);
+  await expect(cards(host, 'Finished')).toHaveCount(1);
   await expect(page.getByTestId('view-header-title')).toHaveText('ticket-pass');
   await expect(page.getByTestId('view-header-description')).toContainText('One claimed ticket');
   await expect(page.getByTestId('view-header-title').locator('svg.k-icon')).toHaveCount(1);
@@ -97,7 +118,7 @@ test('clicking a run opens its detail with its phases and agents; Ticket opens t
   await boot(page);
   await page.getByTestId('sidebar-workflows').click();
   const host = page.getByTestId('global-host');
-  await expect(host.locator('[data-station]')).toHaveCount(7);
+  await expect(host.locator('[data-column]')).toHaveCount(8);
   await emitClaudeRun(page);
   await host.locator('[data-run="wf_a1b2c3d4"]').click();
   const d = host.getByTestId('run-detail');
@@ -114,69 +135,123 @@ test('clicking a run opens its detail with its phases and agents; Ticket opens t
   await expect(d).toHaveCount(0);
 });
 
-test('worst-case data: titles clamp to one line, labels ellipsize, 30 runs scroll with the left cell sticky', async ({
+test('worst-case data: titles clamp to two lines without overflow, labels ellipsize, 30 cards scroll in their lane, 12 phases scroll sideways', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1000, height: 600 });
   await boot(page);
   await page.getByTestId('sidebar-workflows').click();
   const host = page.getByTestId('global-host');
-  await expect(host.locator('[data-station]')).toHaveCount(7);
+  await expect(host.locator('[data-column]')).toHaveCount(8);
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
-    const { phases } = mock.state.workflowBoard;
     const base = structuredClone(mock.state.workflowBoard.runs[0]!);
     const runs = Array.from({ length: 30 }, (_, i) => ({
       ...base,
       run_id: `wf_${i}`,
-      phase: phases[i % 7]!.title,
+      phase: 'Code',
       ticket_number: 1000 + i,
       title: `Run ${i}`,
       status: null,
+      started_at_ms: Date.now() - i * 60_000,
       last_activity_ms: Date.now(),
       ticket: null,
     }));
     runs[0]!.title = 'x'.repeat(200);
-    runs[1]!.title = '日本語のタイトル'.repeat(12);
-    runs[2]!.project = 'mossyleaf-studio-accounts-and-billing-service-v2';
+    runs[1]!.title =
+      'Rate-limit the login endpoint and lock the account after five failed attempts, then email the owner a reset link now';
+    runs[2]!.title = '日本語のタイトル'.repeat(12);
+    runs[3]!.title = '🚀✨🔥'.repeat(30);
+    runs[4]!.agent = 'a-very-long-agent-label-for-the-code-pass';
+    runs[5]!.project = 'mossyleaf-studio-accounts-and-billing-service-v2';
     mock.state.workflowBoard.runs = runs;
     mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never });
   });
-  await expect(rows(host, 'In progress')).toHaveCount(30);
-  for (const i of [0, 1]) {
-    const row = host.locator(`[data-run="wf_${i}"]`);
-    expect(await row.locator('.title').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(37);
+  const code = host.locator('[data-column="Code"]');
+  await expect(cards(host, 'Code')).toHaveCount(30);
+  await expect(code.locator('.count')).toHaveText('30');
+  for (const i of [0, 1, 2, 3]) {
+    const card = code.locator(`[data-run="wf_${i}"]`);
+    const fit = await card.locator('.title').evaluate((el) => ({
+      lines: el.clientHeight <= 37,
+      wide: el.scrollWidth <= el.clientWidth + 1,
+    }));
+    expect(fit).toEqual({ lines: true, wide: true });
+    const lane = (await code.locator('.lane').boundingBox())!;
+    const box = (await card.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(lane.x + lane.width + 1);
   }
-  const badge = host.locator('.proj .k-badge', { hasText: 'mossyleaf-studio' });
-  const fit = await badge.evaluate((el) => ({
-    clipped: el.scrollWidth > el.clientWidth,
-    inside: el.getBoundingClientRect().width <= el.closest('.proj')!.getBoundingClientRect().width + 1,
-  }));
-  expect(fit).toEqual({ clipped: true, inside: true });
-
-  const scroll = host.locator('.scroll');
   expect(
-    await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollWidth > el.clientWidth]),
-  ).toEqual([true, true]);
-  await scroll.evaluate((el) => {
-    el.scrollLeft = 200;
-    el.scrollTop = 300;
+    await code.locator('[data-run="wf_1"] .title').evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
+  for (const [i, sel] of [
+    [4, '.detail'],
+    [5, '.proj-name'],
+  ] as const) {
+    const card = code.locator(`[data-run="wf_${i}"]`);
+    const fit = await card.locator(sel).evaluate((el) => ({
+      clipped: el.scrollWidth > el.clientWidth,
+      inside: el.getBoundingClientRect().right <= el.closest('.card')!.getBoundingClientRect().right + 1,
+    }));
+    expect(fit).toEqual({ clipped: true, inside: true });
+  }
+
+  const lane = code.locator('.lane');
+  const head = code.locator('h3');
+  expect(await lane.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  const y0 = (await head.boundingBox())!.y;
+  await lane.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
   });
-  // A refresh must not pull the view back to the selected row.
-  const top = await scroll.evaluate((el) => el.scrollTop);
-  const reads = (await callsOf(page, 'workflow_board')).length;
-  await page.evaluate(() =>
-    window.__keltaMock!.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never }),
-  );
-  await expect.poll(async () => (await callsOf(page, 'workflow_board')).length).toBeGreaterThan(reads);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(top);
-  const edge = (await scroll.boundingBox())!;
-  const left = (await host.locator('[data-run="wf_0"] .left').boundingBox())!;
-  expect(Math.abs(left.x - edge.x)).toBeLessThanOrEqual(1);
-  const stations = (await host.locator('.stations').boundingBox())!;
-  expect(Math.abs(stations.y - edge.y)).toBeLessThanOrEqual(1);
+  expect((await head.boundingBox())!.y).toBe(y0);
+  await expect(head).toBeInViewport();
+
+  await page.evaluate(() => {
+    const m = window.__keltaMock!;
+    const base = structuredClone(m.state.workflowBoard.runs[0]!);
+    m.state.workflowBoard.phases = Array.from({ length: 12 }, (_, i) => ({
+      title: `Phase ${i + 1}`,
+      detail: '',
+      declared: true,
+    }));
+    const run = (id: string, phase: string) => ({
+      ...base,
+      run_id: id,
+      phase,
+      status: null,
+      last_activity_ms: Date.now(),
+    });
+    m.state.workflowBoard.runs = [run('wf_p1', 'Phase 1'), run('wf_p12', 'Phase 12')];
+    m.emit({ type: 'workflow.updated', run: { run_id: 'wf_p1' } as never });
+  });
+  await expect(host.locator('[data-column]')).toHaveCount(13);
+  expect(await host.locator('.board').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const far = host.locator('[data-run="wf_p12"]');
+  await expect(far).not.toBeInViewport();
+  await host.getByTestId('workflow-board').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(far).toHaveAttribute('aria-current', 'true');
+  await expect(far).toBeInViewport();
+});
+
+test.describe('with motion on', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('a run that reaches the next phase moves its card there', async ({ page }) => {
+    await boot(page);
+    await page.getByTestId('sidebar-workflows').click();
+    const host = page.getByTestId('global-host');
+    await expect(cards(host, 'Spec')).toHaveCount(1);
+    expect(await moveRun(page)).toBeGreaterThan(0);
+    await expect(cards(host, 'Spec')).toHaveCount(0);
+  });
+});
+
+test('under reduced motion the card is simply in its new column', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('sidebar-workflows').click();
+  await expect(cards(page.getByTestId('global-host'), 'Spec')).toHaveCount(1);
+  expect(await moveRun(page)).toBe(0);
 });
 
 /** The mock home with no workflow at all, or with workflows but no run in 24 h. */
@@ -204,11 +279,12 @@ test('with no workflow in the home, Workflows shows the none-found state', async
   await expect(host.locator('use[href="#i-workflow"]')).toHaveCount(1);
 });
 
-test('no run in 24 h: the station row stays with one line under it', async ({ page }) => {
+test('no run in 24 h: every column is drawn with an empty lane and one line above', async ({ page }) => {
   await emptyBoard(page, false);
   const host = page.getByTestId('global-host');
-  await expect(host.locator('[data-station]')).toHaveCount(7);
+  await expect(host.locator('[data-column]')).toHaveCount(8);
   await expect(host.locator('[data-run]')).toHaveCount(0);
+  await expect(host.locator('.count')).toHaveText(Array(8).fill('0'));
   await expect(host.getByTestId('board-norun')).toHaveText('No run in the last 24 hours.');
 });
 
@@ -220,7 +296,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await boot(page);
       await page.getByTestId('sidebar-workflows').click();
       const host = page.getByTestId('global-host');
-      await expect(host.locator('[data-station]')).toHaveCount(7);
+      await expect(host.locator('[data-column]')).toHaveCount(8);
       await page.evaluate(() => {
         const mock = window.__keltaMock!;
         const failed = {
@@ -232,10 +308,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
           ticket_number: 141,
           title: 'Retry the payment webhook',
         };
-        mock.state.workflowBoard.runs.push(failed);
+        const needs = {
+          ...structuredClone(mock.state.workflowBoard.runs[0]!),
+          run_id: 'wf_needs',
+          phase: 'Review',
+          session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0005',
+          ticket_number: 143,
+          title: 'Add a coupon field',
+        };
+        mock.state.workflowBoard.runs.push(failed, needs);
         mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_failed' } as never });
       });
       await expect(host.locator('[data-run="wf_failed"][data-state="failed"]')).toBeVisible();
+      await expect(host.locator('[data-run="wf_needs"][data-state="needs"]')).toBeVisible();
       await emitClaudeRun(page);
       await host.locator('[data-run="wf_a1b2c3d4"]').click();
       await expect(host.getByTestId('run-detail').getByRole('img', { name: 'running' })).toBeVisible();
@@ -253,7 +338,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(
           page
             .getByTestId('global-host')
-            .locator(none ? '.k-empty' : '[data-station]')
+            .locator(none ? '.k-empty' : '[data-column]')
             .first(),
         ).toBeVisible();
         const path = test.info().outputPath(`workflows-${name}-${colorScheme}.png`);
