@@ -164,6 +164,19 @@ test.describe('sidebar', () => {
       expect(nu.x - sidebar.x).toBe(12);
     });
 
+    test('a project with no rows keeps the 12px group gap', async ({ page }) => {
+      await boot(page);
+      const groups = page.getByTestId('sidebar-group');
+      // The empty ul a tabless project renders: its rows are gone, the list stays.
+      await groups
+        .first()
+        .locator('li')
+        .evaluateAll((els) => els.forEach((e) => e.remove()));
+      const caption = await box(groups.first().getByTestId('sidebar-project'));
+      const next = await box(groups.nth(1).getByTestId('sidebar-project'));
+      expect(next.y - (caption.y + caption.height)).toBe(12);
+    });
+
     test('a tab icon starts where its project name starts', async ({ page }) => {
       await boot(page);
       const group = page.getByTestId('sidebar-group').first();

@@ -779,9 +779,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--row-gap);
-    margin: var(--row-gap) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* On the first row, not the list: a project with no rows renders an empty ul that must add nothing. */
+  ul > li:first-child {
+    margin-top: var(--row-gap);
   }
 
   /* Tabs hang under the project name: their icon starts where the name does (12 + 4 chip + 8 gap). */
