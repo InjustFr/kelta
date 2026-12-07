@@ -598,6 +598,7 @@
         chord={chordFor('settings.open')}
         active={ui.settings !== null}
         data-testid="sidebar-settings"
+        class="footer-gear"
         onclick={() => void dispatch('settings.open')}
       />
     </div>
@@ -834,8 +835,9 @@
     padding-top: var(--k-s3);
   }
 
-  /* The gear's icon lines up with the row icons: the row's 12px padding, not a centred 32px box. */
-  .footer :global(.k-icon-button) {
+  /* The gear's icon lines up with the row icons: the row's 12px padding, not a centred 32px box.
+     The extra class lifts this above IconButton's own rule so it wins whatever the CSS chunk order. */
+  .footer :global(.k-icon-button.footer-gear) {
     width: auto;
     padding: 0 var(--k-s3);
   }
