@@ -4,8 +4,6 @@
 import { t } from '$lib/i18n/index.svelte';
 import * as ipc from '$lib/ipc/commands';
 import { settings, tickets, type AccountState } from '$lib/stores';
-import { resolveTheme } from '$lib/theme';
-import { BELOW_FLOOR } from '$lib/theme/floor';
 
 import { updates } from '../../../shell/updates.svelte';
 
@@ -32,7 +30,6 @@ export interface HealthInput {
   restartSince: number | null;
   /** Version installed and waiting for a restart. */
   update: string | null;
-  themeBelowFloor: boolean;
 }
 
 // Id of the row for ticket lists loaded across every source (no source id).
@@ -109,15 +106,6 @@ export function healthProblems(h: HealthInput): Problem[] {
       fix: restart,
     });
   }
-  if (h.themeBelowFloor) {
-    out.push({
-      id: 'theme',
-      what: t(BELOW_FLOOR),
-      where: t('Theme'),
-      since: null,
-      fix: { label: t('Open theme'), ...open('general') },
-    });
-  }
   return out;
 }
 
@@ -158,7 +146,6 @@ class Health {
       restart: settings.pendingRestart,
       restartSince: settings.restartSince,
       update: state?.type === 'ready' ? state.version : null,
-      themeBelowFloor: resolveTheme(v, settings.theme).notes.includes(BELOW_FLOOR),
     });
   }
 }

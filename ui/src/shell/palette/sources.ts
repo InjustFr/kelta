@@ -347,6 +347,13 @@ export function settingsItems(): PaletteItem[] {
       icon: 'rotate-ccw-clock',
       run: () => void dispatch('settings.open', { changed: true }),
     },
+    {
+      id: 'settings:file',
+      group: 'Settings' as const,
+      label: t('Edit settings file'),
+      icon: 'file-code',
+      run: () => void dispatch('settings.open', { toml: true }),
+    },
     ...keys,
   ];
 }

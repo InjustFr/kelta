@@ -311,6 +311,7 @@ fn new_tab(title: String, root: LayoutNode, work_item_id: Option<kelta_proto::id
 /// Apply an `OpenPaneRequest` with a whole subtree (templates) or a single pane.
 /// Returns `(tab, pane)` of the first pane of `node`.
 pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (TabId, PaneId) {
+    let focus = req.focus && req.placement != Placement::Background;
     let first = first_pane(&node).unwrap_or_else(|| PaneId::new(""));
     let existing = find_content(l, |c| c == &req.content);
     if let Some((t, p)) = &existing
@@ -362,7 +363,7 @@ pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (Ta
             let title = req.tab_title.clone().unwrap_or_else(|| default_title(&req.content));
             let tab = new_tab(title, node, req.work_item_id.clone());
             let id = tab.id.clone();
-            let activate = req.focus || l.tabs.is_empty();
+            let activate = focus || l.tabs.is_empty();
             l.tabs.push(tab);
             if activate {
                 l.active_tab = Some(id.clone());
@@ -377,7 +378,7 @@ pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (Ta
     {
         close_pane(l, &t, &p);
     }
-    if req.focus {
+    if focus {
         focus_pane(l, &location.0, &location.1);
     }
     location
@@ -427,6 +428,18 @@ mod tests {
         assert_eq!(l.active_tab.as_ref(), Some(&t));
         assert!(remove_session(&mut l, &SessionId::new("b")));
         assert_eq!(l.tabs.len(), 1);
+    }
+
+    #[test]
+    fn background_opens_a_tab_without_focus() {
+        let mut l = empty(&ProjectId::new("p"));
+        open_node(&mut l, pane(term("a")), &req(term("a"), Placement::NewTab));
+        let active = l.active_tab.clone();
+        let focused = l.tabs[0].focused_pane.clone();
+        open_node(&mut l, pane(term("b")), &req(term("b"), Placement::Background));
+        assert_eq!(l.tabs.len(), 2);
+        assert_eq!(l.active_tab, active);
+        assert_eq!(l.tabs[0].focused_pane, focused);
     }
 
     #[test]

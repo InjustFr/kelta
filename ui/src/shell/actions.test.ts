@@ -19,6 +19,7 @@ const OWNED = ACTIONS.map((a) => a.id).filter(
     id === 'workflows.open' ||
     id.startsWith('tab.') ||
     id === 'session.new' ||
+    id === 'capture.open' ||
     id === 'session.rename' ||
     id === 'session.restart' ||
     id.startsWith('pane.') ||
@@ -73,6 +74,11 @@ describe('shell actions', () => {
   it('session.new opens the new-session sheet', async () => {
     await dispatch('session.new');
     expect(ui.sheet?.key).toBe('session_new');
+  });
+
+  it('capture.open opens quick capture', async () => {
+    await dispatch('capture.open');
+    expect(ui.overlay).toBe('capture');
   });
 
   it('project.goto.N (rail row N), project.next and inbox.open navigate', async () => {

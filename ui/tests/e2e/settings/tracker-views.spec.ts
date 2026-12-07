@@ -53,6 +53,42 @@ test('turning it off leaves a hidden view for the project', async ({ page }) => 
   await expect.poll(() => view(page)).toBeNull();
 });
 
+test('Settings lists 8 sections with their icons, 11 with the tracker setting on (#586)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await dispatch(page, 'settings.open', { section: 'general' });
+  const rows = page.locator('[data-testid="settings-pane"] nav button[data-section]');
+  // Advanced carries the Health problem count, so match the words as prefixes
+  await expect(rows).toContainText([
+    'General',
+    'Projects',
+    'Claude',
+    'Terminal',
+    'Keys',
+    'Notifications',
+    'Integrations',
+    'Advanced',
+  ]);
+  expect(await rows.evaluateAll((bs) => bs.map((b) => b.querySelector('use')?.getAttribute('href')))).toEqual(
+    [
+      '#i-settings',
+      '#i-folder-git-2',
+      '#i-bot',
+      '#i-square-terminal',
+      '#i-keyboard',
+      '#i-bell',
+      '#i-plug',
+      '#i-gauge',
+    ],
+  );
+  await toggle(page).click({ force: true });
+  await expect(rows).toHaveCount(11);
+  await expect(page.locator('[data-testid="settings-pane"] nav h2')).toHaveText([
+    'Tickets and pull requests',
+  ]);
+});
+
 for (const colorScheme of ['light', 'dark'] as const)
   test(`Settings › General: the Workspace group comes first, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });

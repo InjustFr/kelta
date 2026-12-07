@@ -2,6 +2,8 @@
   // Terminal pane: shows the pooled xterm view of one session (ARCHITECTURE §9). The view is created
   // and attached by the pool; this component owns the container, the exit banner, the attach error
   // state, the search bar and the context menu.
+  import { untrack } from 'svelte';
+
   import { t } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
   import { confirms } from '../../shell/confirm.svelte';
@@ -78,7 +80,7 @@
         v.onRequest = (r) => (r === 'restart' ? void restart() : close());
         // A pooled view of a session parked since: showing it again resumes the session.
         if (sessions.get(id)?.lifecycle === 'dormant' && v.state.attached) void v.reattach();
-        if (focused) v.focus();
+        if (focused && ui.overlay !== 'capture') v.focus();
         void runProbe();
       })
       .catch((err: unknown) => {
@@ -105,9 +107,9 @@
     };
   });
 
-  // Keyboard focus follows the focused pane.
+  // Keyboard focus follows the focused pane, except while quick capture is open: it stays in its field (#578).
   $effect(() => {
-    if (focused && visible && view) view.focus();
+    if (focused && visible && view && untrack(() => ui.overlay) !== 'capture') view.focus();
   });
 
   // Viewing a session marks it as seen (clears "done" / "activity" attention).

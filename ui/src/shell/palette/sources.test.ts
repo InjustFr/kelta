@@ -12,7 +12,7 @@ import { idle } from '$lib/stores/loadable';
 
 import '../actions';
 import '../../views/tools/actions';
-import { takeChangedRequest, takeKeyRequest } from '../../views/settings/actions';
+import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
 import { flushJump, noteFocus, noteRecent, RECENT_CAP, recentPlaces } from '../jumplist';
 import { rank } from './fuzzy';
 import Switcher from './Switcher.svelte';
@@ -491,6 +491,15 @@ describe('recent places, pull requests, settings keys and prefixes (#420)', () =
     expect(item.label).toBe('Settings: Changed by you');
     await item.run();
     expect(takeChangedRequest()).toBe(true);
+    ui.settings = null;
+  });
+
+  it('Edit settings file opens the TOML of All projects (#586)', async () => {
+    const item = settingsItems().find((i) => i.id === 'settings:file')!;
+    expect(item.label).toBe('Edit settings file');
+    await import('../../views/settings/actions');
+    await item.run();
+    expect(takeTomlRequest()).toBe(true);
     ui.settings = null;
   });
 

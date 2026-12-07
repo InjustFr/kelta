@@ -1,5 +1,5 @@
 // Action handlers owned by the shell (BUILD_PLAN §2.4): palette.*, project.*, inbox.open, rail.toggle, view.focus, tab.*,
-// session.new, pane.*, attention.*, nav.*, terminal.*, editor.send_selection, editor.quickfix_claude, and the
+// session.new, capture.open, pane.*, attention.*, nav.*, terminal.*, editor.send_selection, editor.quickfix_claude, and the
 // terminal file links, app.restart. Loaded eagerly by main.ts.
 
 import { t, tn } from '$lib/i18n/index.svelte';
@@ -167,6 +167,7 @@ registerAction('session.new', () => {
   if (projects.activeId && layout.get(projects.activeId) === null) void layout.ensure(projects.activeId);
   ui.openSheet('session_new');
 });
+registerAction('capture.open', () => ui.openOverlay('capture'));
 registerAction('pane.split_right', () => splitFocused('row'));
 registerAction('pane.split_down', () => splitFocused('column'));
 registerAction('pane.focus_left', () => focusDirection('left'));

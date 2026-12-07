@@ -418,7 +418,7 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 - Search field: `search` icon, "Search or run…" and the `palette.open` chord, on `--k-well` with a 1px `--k-border` (`--k-border-strong` on hover), up to 320px; a click opens the palette (§6.6).
 - Scope: `All projects ▾` (`shell/ScopeSelect.svelte`), the one scope of the Queue, Tickets and Pull requests (§6.8). The lists' toolbars do not carry it.
 - "Needs you" chip, the one call signal: the Claudes blocked on you (the Queue's Claude needs you rows that are sessions), `n needs you` with its lamp and `⌘J` (`attention.next`); hidden at 0. One waiting: a click goes to it; several: a menu of them. Focus mode never hides it: it goes quiet, the lamp drawn as an outline with no pulse.
-- `+ New`: a menu of **New work item** (`work.new`) and **New session** (`session.new`).
+- `+ New`: opens quick capture (`capture.open`).
 - Claude session: `✻ name`, then the cwd and the model on the right. Terminal: `❯ title` (OSC 2) and the cwd. Home: `Home › ❯ zsh` and the cwd (`Home` alone on the welcome screen). A session running workflows adds a `⚙` chip that opens its runs.
 - A place (Queue, Tickets, Pull requests): its name, and on the right the "underneath" chip `‹ project › row` that leaves it. The place's own 40px `.k-toolbar` (filters) stays under the bar.
 - A detached window (§6.4) has no top bar; the native title bar sits above its tab.

@@ -25,21 +25,29 @@ export const SECTION_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>
 
 /** Top-level keys no form edits (or only through a custom picker): the section links to Edit TOML. */
 export const TOML_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>> = {
-  general: ['themes'],
+  terminal: ['themes'],
   triggers: ['triggers', 'commands', 'workflows'],
   plugins: ['plugins'],
 };
 
-/** Nav groups, in order. A section missing here (e.g. a platform-only one) is not shown. */
-export const SECTION_GROUPS: readonly { label: string; ids: readonly SettingsSectionId[] }[] = [
+/** Nav pages, in order (DIRECTION §9). A group without a label has no heading; a page missing here is not shown. */
+export const SECTION_GROUPS: readonly { label: string | null; ids: readonly SettingsSectionId[] }[] = [
   {
-    label: msg('Basics'),
-    ids: ['health', 'general', 'terminal', 'keys', 'notifications', 'linux-graphics'],
+    label: null,
+    ids: ['general', 'projects', 'claude', 'terminal', 'keys', 'notifications', 'integrations', 'advanced'],
   },
-  { label: msg('Work'), ids: ['projects', 'sources', 'worktree', 'reviews', 'tags', 'claude', 'editors'] },
-  { label: msg('Integrations'), ids: ['accounts', 'tools', 'triggers', 'plugins'] },
-  { label: msg('Advanced'), ids: ['performance'] },
+  { label: msg('Tickets and pull requests'), ids: ['sources', 'reviews', 'tags'] },
 ];
+
+/** Sections drawn on another section's page (DIRECTION §9), each under its heading: a deep link to one opens that page there. */
+export const PAGE_PARTS: Partial<Record<SettingsSectionId, readonly SettingsSectionId[]>> = {
+  projects: ['worktree'],
+  integrations: ['accounts', 'tools', 'plugins', 'triggers', 'editors'],
+  advanced: ['performance', 'health', 'linux-graphics'],
+};
+/** The nav page that shows section `id`: the page it is a part of, else itself. */
+export const pageOf = (id: SettingsSectionId): SettingsSectionId =>
+  (Object.keys(PAGE_PARTS) as SettingsSectionId[]).find((p) => PAGE_PARTS[p]!.includes(id)) ?? id;
 
 /** Sections of the ticket/PR lifecycle, hidden while `app.tracker_views` is off (DIRECTION §3). */
 const TRACKER_SECTIONS: readonly SettingsSectionId[] = ['sources', 'reviews', 'tags'];
@@ -189,6 +197,14 @@ export const SECTION_ROWS: Partial<Record<SettingsSectionId, readonly SectionRow
   ],
   projects: [
     { label: msg('Create project from folder'), keywords: [msg('add project'), msg('new project')] },
+  ],
+  terminal: [
+    {
+      label: msg('Colours'),
+      keywords: [msg('Dark theme'), msg('Light theme'), msg('Import a theme')],
+      group: msg('Colours'),
+      anchor: 'theme-picker',
+    },
   ],
   tags: [{ label: msg('New tag'), keywords: [msg('label')] }],
   tools: [{ label: msg('Add tool'), keywords: [msg('lazygit')] }],

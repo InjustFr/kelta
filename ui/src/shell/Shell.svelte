@@ -72,6 +72,7 @@
   } from './nav';
   import { ctxHot, itemCost, overBudget, usd } from './usage';
   import { refreshNow } from '../views/inbox/now';
+  import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
@@ -115,11 +116,12 @@
 
   let themeKeys: string[] = [];
   $effect(() => {
-    // Theme overrides sit inline on <html> over tokens.css; drop the keys the previous theme set.
+    // Themes recolour the terminal only (DIRECTION §6.2): their --k-term-* go inline on <html>; UI tokens stay tokens.css light / dark.
+    const vars = Object.entries(resolved.vars).filter(([key]) => key.startsWith('--k-term-'));
     const style = document.documentElement.style;
-    for (const key of themeKeys) if (!(key in resolved.vars)) style.removeProperty(key);
-    for (const [key, value] of Object.entries(resolved.vars)) style.setProperty(key, value);
-    themeKeys = Object.keys(resolved.vars);
+    for (const key of themeKeys) if (!vars.some(([k]) => k === key)) style.removeProperty(key);
+    for (const [key, value] of vars) style.setProperty(key, value);
+    themeKeys = vars.map(([key]) => key);
     // project colours paint theme slots as var(--k-ansi-N)
     resolved.terminal.ansi.forEach((c, i) => style.setProperty(`--k-ansi-${i}`, c));
   });
@@ -265,7 +267,7 @@
       queueMicrotask(() => {
         const pane = focusedPane();
         const id = focusedSessionId();
-        if (pane && id) terminalPool.focus(id);
+        if (pane && id && ui.view === null) terminalPool.focus(id);
       });
     }
     overlayWasOpen = open;
@@ -554,6 +556,8 @@
       placeholder={ui.pick?.placeholder}
       onpick={ui.pick ? (id: string) => ui.resolvePick(id) : undefined}
     />
+  {:else if ui.overlay === 'capture'}
+    <CaptureOverlay onclose={() => ui.closeOverlay()} />
   {/if}
   <SheetHost />
   <DialogHost />

@@ -1,30 +1,32 @@
 <script lang="ts">
-  // The Overview (DIRECTION #570 §5.1): every Claude session across open projects, by state.
+  // The Overview (DIRECTION #570 §5.1): every Claude session and workflow run across open projects, by state.
   import type { PaneProps } from '$app/registry';
+  import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
   import { t, tn } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
-  import { STATE_WORD, stateOfOutside, stateOf, type RunState } from '$lib/state';
-  import { projects, sessions, toasts, work } from '$lib/stores';
+  import { STATE_WORD, stateOfOutside, stateOfRun, stateOf, type RunState } from '$lib/state';
+  import { projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { Button, Icon, Menu } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { elapsed, sessionTitle } from '../../shell/labels';
-  import { revealSession } from '../../shell/nav';
+  import { openView, revealSession } from '../../shell/nav';
   import { answer } from '../../shell/peek.svelte';
   import { detectMenu } from '../../shell/peekMenu';
   import { jumpOutside } from '../inbox/now';
   import { questionOf } from '../work/phase';
+  import { REFRESH_MS } from '../workflows/board';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, listedSessions, projectOfCwd, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
   import OverviewRow from './OverviewRow.svelte';
 
-  let { focused }: PaneProps<'overview'> = $props();
+  let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
   const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
@@ -42,6 +44,7 @@
         first: Date.parse(s.created_at),
         session: s,
         outside: null,
+        run: null,
       };
     }),
     ...sessions.elsewhere.map((o) => ({
@@ -53,6 +56,18 @@
       first: Date.parse(o.updated_at),
       session: null,
       outside: o,
+      run: null,
+    })),
+    ...workflowRuns.list.map((run) => ({
+      id: run.run_id, // `wf_…`: never a session id or uuid
+      state: stateOfRun(run, sessions.all),
+      title: run.title ?? run.workflow,
+      key: run.ticket_key ?? (run.ticket_number != null ? `#${run.ticket_number}` : null),
+      project: run.project_id ? projects.byId(run.project_id) : null,
+      first: run.ended_at_ms ?? run.started_at_ms,
+      session: sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null,
+      outside: null,
+      run,
     })),
   ]);
 
@@ -64,6 +79,16 @@
     60_000,
   );
   const rows = $derived(base.map((r) => ({ ...r, at: clock.since.get(r.id)?.at ?? r.first })));
+
+  // The runs (#579): a re-armed one-shot while Overview shows (no intervals, ARCHITECTURE §13), the board's interval.
+  let tick = $state(0);
+  $effect(() => {
+    if (!shown) return;
+    void tick;
+    untrack(() => void workflowRuns.load());
+    const timer = setTimeout(() => (tick += 1), REFRESH_MS);
+    return () => clearTimeout(timer);
+  });
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
   let idleOpen = $state(false);
@@ -113,10 +138,11 @@
     root?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  // revealSession leaves the view (activateProject) and focuses the session's pane.
+  // revealSession leaves the view (activateProject) and focuses the session's pane; a run with no session lands on Workflows, that run selected (#579).
   async function open(r: Row): Promise<void> {
     if (r.session) await revealSession(r.session.id);
-    else await jumpOutside(r.id);
+    else if (!r.run) await jumpOutside(r.id);
+    else openView('workflows', r.run.run_id);
   }
 
   function filterKeys(e: KeyboardEvent): void {

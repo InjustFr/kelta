@@ -13,18 +13,13 @@ test('Health lists what is broken and each button fixes it or opens its setting'
   await boot(page);
   await page.evaluate(async () => {
     const mock = window.__keltaMock!;
-    // an account rejected, an update waiting, a restart-only key changed, a theme the floor cannot fix
+    // an account rejected, an update waiting, a restart-only key changed
     mock.emit({ type: 'account.status', account_id: 'jira-acme', status: 'needs_auth', detail: '401' });
     mock.state.update = { ...mock.state.update, state: { type: 'ready', version: '9.9.9' } };
-    const value = mock.state.settings.value as { app: Record<string, unknown>; themes?: unknown };
-    value.app.dark_theme = 'murky';
-    value.themes = {
-      murky: { name: 'Murky', base: 'dark', ui: { well: '#777777', fg: '#7a7a7a' }, terminal: {} },
-    };
     mock.emit({
       type: 'settings.changed',
       layers: ['global'],
-      paths: ['themes'],
+      paths: ['window'],
       requires_restart: ['window.decorations'],
     });
     // a source whose tickets fail to load
@@ -48,7 +43,6 @@ test('Health lists what is broken and each button fixes it or opens its setting'
     'source:all',
     'restart',
     'update',
-    'theme',
   ];
   for (const id of ids) await expect(row(id)).toBeVisible();
   await expect(nav.getByTestId('health-count')).toHaveText(String(ids.length));
@@ -65,10 +59,9 @@ test('Health lists what is broken and each button fixes it or opens its setting'
   await expect.poll(async () => (await callsOf(page, 'app_restart')).length).toBe(2);
 
   const opens: [string, string, string][] = [
-    ['account:jira-acme', 'Reconnect account', 'accounts'],
+    ['account:jira-acme', 'Reconnect account', 'integrations'],
     ['source:board', 'Open source', 'sources'],
     ['source:all', 'Open source', 'sources'],
-    ['theme', 'Open theme', 'general'],
   ];
   for (const [id, label, section] of opens) {
     await dispatch(page, 'settings.open', { section: 'health' });

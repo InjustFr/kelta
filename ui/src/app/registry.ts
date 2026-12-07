@@ -63,7 +63,6 @@ export const tabHeaderRegistry: Record<TabHeaderKey, LazyComponent> = {
 export type RegisteredSheetKey =
   | 'start_work'
   | 'start_batch'
-  | 'work_new'
   | 'make_work'
   | 'link_ticket'
   | 'create_ticket'
@@ -86,7 +85,6 @@ export type RegisteredSheetKey =
 export const sheetRegistry: Record<RegisteredSheetKey, LazyComponent> = {
   start_work: () => import('../views/work/StartWorkSheet.svelte'),
   start_batch: () => import('../views/work/BatchStartSheet.svelte'),
-  work_new: () => import('../views/work/NewWorkSheet.svelte'),
   /** props: { sessionId } (#502) */
   make_work: () => import('../views/work/MakeWorkSheet.svelte'),
   link_ticket: () => import('../views/work/LinkTicketSheet.svelte'),
@@ -133,7 +131,9 @@ export type SettingsSectionId =
   | 'performance'
   | 'tools'
   | 'triggers'
-  | 'plugins';
+  | 'plugins'
+  | 'integrations'
+  | 'advanced';
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -194,7 +194,7 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: 'projects',
     label: msg('Projects'),
-    icon: 'folder',
+    icon: 'folder-git-2',
     owner: 'L4',
     load: () => import('../views/settings/sections/Projects.svelte'),
   },
@@ -281,6 +281,20 @@ export const settingsSections: readonly SettingsSection[] = [
     icon: 'puzzle',
     owner: 'L8',
     load: () => import('../views/plugins/sections/Plugins.svelte'),
+  },
+  {
+    id: 'integrations',
+    label: msg('Integrations'),
+    icon: 'plug',
+    owner: 'L4',
+    load: () => import('../views/settings/sections/Integrations.svelte'),
+  },
+  {
+    id: 'advanced',
+    label: msg('Advanced'),
+    icon: 'gauge',
+    owner: 'L4',
+    load: () => import('../views/settings/sections/Advanced.svelte'),
   },
 ];
 

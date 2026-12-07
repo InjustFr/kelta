@@ -5,7 +5,7 @@ Issues and pull requests on a self-hosted Gitea or Forgejo, or Codeberg.
 1. In your profile, Settings > Applications, create an access token with the `repository` and `user` scopes
    (read and write).
 2. Store it: `secret = "keyring:gitea-main"`, `env:GITEA_TOKEN` or `command:pass show gitea`.
-   (Settings > Accounts > Add account > Gitea does this for you.)
+   (Settings > Integrations > Accounts > Add account > Gitea does this for you.)
 3. Add the account and bind a view:
 
 ```toml

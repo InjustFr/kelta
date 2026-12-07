@@ -54,7 +54,6 @@ describe('registries', { timeout: 30_000 }, () => {
         'tool_picker',
         'tracker.source_picker',
         'work_dialog',
-        'work_new',
         'workflow_run',
       ].sort(),
     );
@@ -85,6 +84,8 @@ describe('registries', { timeout: 30_000 }, () => {
       'tools',
       'triggers',
       'plugins',
+      'integrations',
+      'advanced',
     ]);
     for (const s of settingsSections) expect(typeof (await s.load()).default).toBe('function');
   }, 120_000); // cold-transforms every settings chunk: > 5 s on a loaded machine

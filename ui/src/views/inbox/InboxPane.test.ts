@@ -376,13 +376,14 @@ describe('Now', () => {
     expect(ui.sheets.map((s) => s.key)).toEqual(['reviews.comment']);
   });
 
-  it('N opens New work item, P parks the selected work row', async () => {
+  it('N opens quick capture, P parks the selected work row', async () => {
     ui.sheets = [];
     const { container } = mountNow();
     await screen.findByText('Flaky test in cart service');
     const pane = screen.getByTestId('inbox-pane');
     await fireEvent.keyDown(pane, { key: 'N' });
-    expect(ui.sheets.map((s) => s.key)).toEqual(['work_new']);
+    expect(ui.overlay).toBe('capture');
+    ui.closeOverlay();
     // The invoice item: Claude waits on me, its editor is live, so it can be parked.
     const id = '0199a6b2-0000-7000-8000-00000000a002';
     const current = () =>

@@ -179,7 +179,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -252,7 +253,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -297,7 +299,8 @@
                         "new_tab",
                         "split_right",
                         "split_down",
-                        "replace_focused"
+                        "replace_focused",
+                        "background"
                       ],
                       "type": "string"
                     },
@@ -1459,7 +1462,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },
@@ -1532,7 +1536,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },
@@ -1577,7 +1582,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },
@@ -2316,6 +2322,7 @@
           "attention.next": "u",
           "attention.peek": "y",
           "attention.prev": "U",
+          "capture.open": "w",
           "editor.send_selection": "@",
           "inbox.open": "0",
           "nav.back": "-",
@@ -2356,7 +2363,6 @@
           "work.edit_note": "e",
           "work.go_claude": "g",
           "work.menu": ".",
-          "work.new": "w",
           "work.next": "Enter",
           "work.review_delta": "v",
           "work.ship": "d",
@@ -2419,6 +2425,7 @@
             "attention.next": "u",
             "attention.peek": "y",
             "attention.prev": "U",
+            "capture.open": "w",
             "editor.send_selection": "@",
             "inbox.open": "0",
             "nav.back": "-",
@@ -2459,7 +2466,6 @@
             "work.edit_note": "e",
             "work.go_claude": "g",
             "work.menu": ".",
-            "work.new": "w",
             "work.next": "Enter",
             "work.review_delta": "v",
             "work.ship": "d",
@@ -4975,7 +4981,8 @@
                   "new_tab",
                   "split_right",
                   "split_down",
-                  "replace_focused"
+                  "replace_focused",
+                  "background"
                 ],
                 "type": "string"
               },
@@ -5372,7 +5379,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },
@@ -5445,7 +5453,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },
@@ -5490,7 +5499,8 @@
                                 "new_tab",
                                 "split_right",
                                 "split_down",
-                                "replace_focused"
+                                "replace_focused",
+                                "background"
                               ],
                               "type": "string"
                             },

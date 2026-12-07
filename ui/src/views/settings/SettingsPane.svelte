@@ -1,11 +1,12 @@
 <script lang="ts">
-  // Settings pane (Mod+,): layer selector, section list, search across every owned key, the
-  // schema-generated forms and a raw "Edit TOML" mode per layer.
-  import { t, tn } from '$lib/i18n/index.svelte';
+  // Settings pane (Mod+,): section list with its search on top (typing "changed" lists Changed by you),
+  // the schema-generated forms and a raw "Edit settings file" mode per layer (#586: no toolbar).
+  import { msg, t, tn } from '$lib/i18n/index.svelte';
   import {
     settingsSections,
     type PaneProps,
     type SettingsSection,
+    type SettingsSectionId,
     type SettingsSectionProps,
   } from '$app/registry';
   import type { ValidationIssue } from '$lib/gen';
@@ -24,7 +25,6 @@
   import { tick, untrack, type Component } from 'svelte';
 
   import { noteRecent } from '../../shell/jumplist';
-  import CountChips from '../filters/CountChips.svelte';
 
   import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from './actions';
   import EditToml from './EditToml.svelte';
@@ -43,17 +43,16 @@
     type SearchEntry,
     type SearchHit,
   } from './lib/search';
-  import { SECTION_GROUPS, sectionLabel, sectionShown } from './lib/sections';
+  import { pageOf, SECTION_GROUPS, sectionLabel, sectionShown } from './lib/sections';
   import { health } from './lib/health.svelte';
-  import AppliesTo from './AppliesTo.svelte';
   import RepoTrust from './RepoTrust.svelte';
 
   let { projectId, content }: PaneProps<'settings'> = $props();
 
   const tomlProject = takeTomlRequest();
   const initialTarget = () => ({
-    layer: tomlProject ? ('project' as const) : ('global' as const),
-    projectId: tomlProject ?? (projectId !== 'home' ? projectId : null),
+    layer: typeof tomlProject === 'string' ? ('project' as const) : ('global' as const),
+    projectId: typeof tomlProject === 'string' ? tomlProject : projectId !== 'home' ? projectId : null,
   });
   const editor = provideEditor(new SettingsEditor(initialTarget()));
   editor.raw = tomlProject !== null;
@@ -63,7 +62,7 @@
   );
   const navGroups = $derived(
     SECTION_GROUPS.map((g) => ({
-      label: t(g.label),
+      label: g.label && t(g.label),
       sections: g.ids.flatMap((id) => sections.filter((s) => s.id === id)),
     })).filter((g) => g.sections.length > 0),
   );
@@ -83,21 +82,32 @@
   $effect(() => {
     // section from the pane content (e.g. "Open Accounts settings"), also when settings.open
     // retargets this open pane, with its TOML request
-    const wanted = content.section;
+    const wanted = content.section as SettingsSectionId | null;
     // untracked: a settings reload must not snap the pane back to the requested section
-    if (wanted && untrack(() => sections.some((s) => s.id === wanted))) sectionId = wanted;
+    if (wanted && untrack(() => sections.some((s) => s.id === wanted))) {
+      // a section drawn on another's page (Accounts on Integrations): that page, scrolled to it
+      const page = pageOf(wanted);
+      sectionId = page;
+      if (page !== wanted) void tick().then(() => reveal(`[data-subsection="${CSS.escape(wanted)}"] > h2`));
+    }
     const key = takeKeyRequest();
     if (key) pendingKey = key;
     if (takeChangedRequest()) {
-      changedOn = true;
-      query = '';
+      query = t(CHANGED);
       active = 0;
       editor.raw = false;
     }
     const toml = takeTomlRequest();
-    if (toml) {
+    if (toml !== null) {
       editor.raw = true;
-      untrack(() => void editor.target({ layer: 'project', projectId: toml, repoId: null }));
+      untrack(
+        () =>
+          void editor.target(
+            toml === true
+              ? { layer: 'global', repoId: null }
+              : { layer: 'project', projectId: toml, repoId: null },
+          ),
+      );
     }
   });
 
@@ -166,7 +176,14 @@
       }
     });
   });
-  const searching = $derived(query.trim() !== '' && !editor.raw);
+  /** Typing "changed" first lists Changed by you; the rest of the query narrows it (DIRECTION §8, #586). */
+  const CHANGED = msg('changed');
+  const changedQuery = $derived.by(() => {
+    const [word = '', ...rest] = query.trim().split(/\s+/);
+    return [CHANGED, t(CHANGED)].some((w) => w.toLowerCase() === word.toLowerCase()) ? rest.join(' ') : null;
+  });
+  const changedOn = $derived(changedQuery !== null && !editor.raw);
+  const searching = $derived(query.trim() !== '' && !editor.raw && !changedOn);
   const hits = $derived(
     searching
       ? searchSettings(index, query).filter(
@@ -176,7 +193,6 @@
   );
   const shown = $derived(allFor === query ? hits : hits.slice(0, SHOWN));
   // ---- Changed by you (#474) ----------------------------------------------------------------------
-  let changedOn = $state(false);
   $effect(() => {
     void settingsStore.lastChange; // any write (form, TOML, ⌘K, another window) re-reads the files
     const list = configurable;
@@ -192,10 +208,10 @@
       {},
     ),
   );
-  const changedHits = $derived(query.trim() ? searchSettings(changedRows, query) : changedRows);
+  const changedHits = $derived(changedQuery ? searchSettings(changedRows, changedQuery) : changedRows);
   const counts = $derived(
     (changedOn ? changedHits : hits).reduce<Record<string, number>>(
-      (m, h) => ((m[h.section] = (m[h.section] ?? 0) + 1), m),
+      (m, h) => ((m[pageOf(h.section)] = (m[pageOf(h.section)] ?? 0) + 1), m),
       {},
     ),
   );
@@ -231,19 +247,22 @@
   }
 
   function open(h: SearchEntry): void {
-    changedOn = false;
     query = '';
-    sectionId = h.section;
+    sectionId = pageOf(h.section);
     editor.raw = !!h.toml; // TOML-only keys open Edit TOML
     if (h.toml) return;
     const sel =
-      h.kind === 'key'
-        ? `[data-path="${CSS.escape(h.path!)}"]`
-        : h.kind === 'action'
-          ? `[data-action="${CSS.escape(h.path!)}"]`
-          : h.anchor
-            ? `[data-testid="${h.anchor}"]`
-            : null;
+      h.kind === 'key' && h.anchor
+        ? `[data-testid="${h.anchor}"]` // a key drawn as a widget (the theme picker)
+        : h.kind === 'key'
+          ? `[data-path="${CSS.escape(h.path!)}"]`
+          : h.kind === 'action'
+            ? `[data-action="${CSS.escape(h.path!)}"]`
+            : h.anchor
+              ? `[data-testid="${h.anchor}"]`
+              : h.kind === 'section' && pageOf(h.section) !== h.section
+                ? `[data-subsection="${CSS.escape(h.section)}"] > h2`
+                : null;
     const record =
       h.kind === 'action'
         ? (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="record"]')?.click()
@@ -300,49 +319,6 @@
 </script>
 
 <div class="pane" data-testid="settings-pane" data-pane-kind="settings">
-  <header class="k-toolbar bar">
-    <AppliesTo {editor} counts={perFile} />
-    <label class="search">
-      <Icon name="search" size={14} />
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        type="search"
-        placeholder={t('Search settings')}
-        aria-label={t('Search settings')}
-        bind:value={query}
-        autofocus
-        data-esc-close
-        oninput={() => (active = 0)}
-        onkeydown={onSearchKey}
-      />
-    </label>
-    <CountChips
-      label={t('Changed by you')}
-      chips={[
-        {
-          id: 'changed',
-          label: t('Changed by you'),
-          title: t('Everything that differs from Kelta’s defaults, and where it is set.'),
-          n: changedRows.length,
-        },
-      ]}
-      value={changedOn ? 'changed' : null}
-      onchange={(id) => {
-        changedOn = id !== null;
-        active = 0;
-        if (changedOn) editor.raw = false;
-      }}
-    />
-    <Button
-      size="sm"
-      icon="file-code"
-      variant={editor.raw ? 'primary' : 'ghost'}
-      onclick={() => (editor.raw = !editor.raw)}
-      data-testid="edit-toml-toggle"
-    >
-      {editor.raw ? t('Back to form') : t('Edit TOML')}
-    </Button>
-  </header>
   {#if editor.layer !== 'global'}
     <p class="layer-help" data-testid="layer-help">
       {tn(
@@ -361,6 +337,13 @@
               .join(' › '),
         },
       )}
+      <Button
+        size="sm"
+        variant="ghost"
+        data-testid="layer-back"
+        onclick={() => void editor.target({ layer: 'global', repoId: null })}
+        >{t('Back to All projects')}</Button
+      >
     </p>
   {/if}
 
@@ -412,36 +395,59 @@
   {#if editor.layer === 'repo'}<RepoTrust {editor} />{/if}
 
   <div class="body">
-    <nav aria-label={t('Settings sections')}>
-      {#each navGroups as g (g.label)}
-        <h2 class="nav-group">{g.label}</h2>
-        {#each g.sections as s (s.id)}
-          <button
-            type="button"
-            class:dim={(searching || changedOn) && !counts[s.id]}
-            class:active={sectionId === s.id && !query}
-            aria-current={sectionId === s.id && !query ? 'page' : undefined}
-            data-section={s.id}
-            onclick={() => {
-              stopReveal?.();
-              sectionId = s.id;
-              query = '';
-              changedOn = false;
-              editor.raw = false;
-            }}
-          >
-            <Icon name={s.icon} size={14} />
-            {sectionLabel(s)}
-            {#if searching || changedOn}
-              {#if counts[s.id]}<span class="count k-num" data-testid="nav-hits">{counts[s.id]}</span>{/if}
-            {:else if s.id === 'health' && problemCount > 0}
-              <span class="count" data-testid="health-count"><Badge tone="danger">{problemCount}</Badge></span
-              >
-            {/if}
-          </button>
+    <div class="side">
+      <label class="search">
+        <Icon name="search" size={14} />
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          type="search"
+          placeholder={t('Search settings')}
+          aria-label={t('Search settings')}
+          bind:value={query}
+          autofocus
+          data-esc-close
+          oninput={() => (active = 0)}
+          onkeydown={onSearchKey}
+        />
+      </label>
+      <nav aria-label={t('Settings sections')}>
+        {#each navGroups as g (g.sections[0]!.id)}
+          {#if g.label}<h2 class="nav-group">{g.label}</h2>{/if}
+          {#each g.sections as s (s.id)}
+            <button
+              type="button"
+              class:dim={(searching || changedOn) && !counts[s.id]}
+              class:active={sectionId === s.id && !query}
+              aria-current={sectionId === s.id && !query ? 'page' : undefined}
+              data-section={s.id}
+              onclick={() => {
+                stopReveal?.();
+                sectionId = s.id;
+                query = '';
+                editor.raw = false;
+              }}
+            >
+              <Icon name={s.icon} size={14} />
+              {sectionLabel(s)}
+              {#if searching || changedOn}
+                {#if counts[s.id]}<span class="count k-num" data-testid="nav-hits">{counts[s.id]}</span>{/if}
+              {:else if s.id === 'advanced' && problemCount > 0}
+                <span class="count" data-testid="health-count"
+                  ><Badge tone="danger">{problemCount}</Badge></span
+                >
+              {/if}
+            </button>
+          {/each}
         {/each}
-      {/each}
-    </nav>
+      </nav>
+      <button
+        type="button"
+        class="k-link edit-file"
+        data-testid="edit-toml-toggle"
+        onclick={() => (editor.raw = !editor.raw)}
+        >{editor.raw ? t('Back to form') : t('Edit settings file')}</button
+      >
+    </div>
     <main bind:this={mainEl}>
       {#if editor.raw}
         <EditToml {editor} />
@@ -452,7 +458,7 @@
           {#if changedHits.length === 0}
             <EmptyState
               icon="search"
-              title={query.trim()
+              title={changedQuery
                 ? t('No matching setting')
                 : t('Nothing changed: every setting is at its default.')}
             />
@@ -566,6 +572,9 @@
     font-size: var(--k-font-size-sm);
     color: var(--k-fg-muted);
     background: var(--k-bezel-raised);
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-3);
   }
 
   .pane {
@@ -577,16 +586,26 @@
     background: var(--k-well);
   }
 
-  .bar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: var(--k-toolbar-height);
+  .side {
+    display: flex;
+    flex-direction: column;
+    width: 190px;
+    flex: none;
+    min-height: 0;
+    border-right: 1px solid var(--k-border);
+  }
+
+  .edit-file {
+    align-self: flex-start;
+    margin: var(--k-space-2) var(--k-space-4) var(--k-space-3);
+    font-size: var(--k-font-size-sm);
   }
 
   .search {
     display: inline-flex;
     align-items: center;
     gap: var(--k-space-2);
+    margin: var(--k-space-3) var(--k-space-3) 0;
     padding: 0 var(--k-space-3);
     height: var(--k-control-height-sm);
     border: 1px solid var(--k-border);
@@ -600,9 +619,8 @@
     background: transparent;
     color: var(--k-fg);
     outline: none;
-    /* room for the fr/de placeholder (#362) */
-    width: 30ch;
-    min-width: 180px;
+    width: 100%;
+    min-width: 0;
   }
 
   .banner {
@@ -636,10 +654,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--k-space-1);
-    width: 190px;
-    flex: none;
+    flex: 1;
+    min-height: 0;
     padding: var(--k-space-2) 0 var(--k-space-5);
-    border-right: 1px solid var(--k-border);
     overflow-y: auto;
   }
 
@@ -711,7 +728,7 @@
 
   /* Narrow pane: a slimmer nav, so the rows keep their two columns longer. */
   @container settings (max-width: 760px) {
-    nav {
+    .side {
       width: 150px;
     }
 
@@ -725,10 +742,6 @@
 
     main {
       padding: var(--k-space-4);
-    }
-
-    .search input {
-      width: 180px;
     }
   }
 

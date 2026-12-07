@@ -22,7 +22,7 @@ export type Station = 'passed' | 'current' | 'ahead';
 /** A run's track (#577): solid up to its phase, its state at it, dashed after. Undeclared phases come after the declared ones in `phases`, so they are stations like any other. */
 export function stations(
   run: Pick<WorkflowBoardRun, 'phase'>,
-  phases: readonly WorkflowBoardPhase[],
+  phases: readonly Pick<WorkflowBoardPhase, 'title'>[],
 ): Station[] {
   const at = phases.findIndex((p) => p.title === run.phase);
   return phases.map((_, i) => (i < at ? 'passed' : i === at ? 'current' : 'ahead'));
