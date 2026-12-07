@@ -3,7 +3,7 @@
   // and Enter; while Claude shows its own prompt (needs_input) they wait, or Enter would answer it.
   import { t } from '$lib/i18n/index.svelte';
   import type { SessionInfo } from '$lib/gen';
-  import { Button, HtmlContent } from '$lib/ui';
+  import { Button, HtmlContent, Icon, ICON_FOR } from '$lib/ui';
 
   import { answer } from '../../shell/peek.svelte';
   import { questionOf } from './phase';
@@ -26,7 +26,7 @@
 {#if q}
   <div class="ask" class:full data-testid="ask" data-session-id={session.id}>
     {#if full}
-      <p class="q">{q.question}</p>
+      <p class="q"><Icon name={ICON_FOR.needs} size={16} />{q.question}</p>
       {#if q.body_html}<HtmlContent html={q.body_html} class="body" />{/if}
     {/if}
     <div class="opts" role="group" aria-label={q.question}>
@@ -55,9 +55,16 @@
   }
 
   .q {
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-2);
     margin: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .q :global(.k-icon) {
+    flex: none;
   }
 
   .ask.full :global(.body) {
