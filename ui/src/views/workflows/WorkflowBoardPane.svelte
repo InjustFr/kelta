@@ -16,10 +16,11 @@
   import { DURATION, EmptyState, ErrorState, Icon, Spinner, StateIcon, glide, movePair } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
+  import { elapsed } from '../../shell/labels';
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
-  import { cardKey, columns, moveOnBoard, span, titleOf, workflowList } from './board';
+  import { cardKey, columns, moveOnBoard, titleOf, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
@@ -364,7 +365,7 @@
                   {/if}
                   <span class="when k-num">
                     {r.status == null
-                      ? span(now - r.started_at_ms)
+                      ? elapsed(now - r.started_at_ms)
                       : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
                   </span>
                 </button>

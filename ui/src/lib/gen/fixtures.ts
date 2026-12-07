@@ -3100,6 +3100,7 @@ export const hookStatuslineApiKey: HookPayload = {
 export const notification: Notification = {
   "body": "I need permission to run `cargo test`.",
   "project_id": "shop",
+  "run_id": null,
   "session_id": "01928f6e-2b4c-7a10-9c3d-5e6f70819203",
   "title": "Shop: SHOP-142 claude",
   "urgency": "critical"
@@ -4017,6 +4018,13 @@ export const uiEventOutsideRemoved: UiEvent = {
   "type": "outside.removed"
 };
 
+export const uiEventNotificationClicked: UiEvent = {
+  "project_id": "shop",
+  "run_id": "wf_t1-1",
+  "session_id": "01928f6e-2b4c-7a10-9c3d-5e6f70819203",
+  "type": "notification.clicked"
+};
+
 /** Every fixture by file stem. */
 export const fixtures: Readonly<Record<string, unknown>> = {
   "kelta_error": keltaError,
@@ -4134,4 +4142,5 @@ export const fixtures: Readonly<Record<string, unknown>> = {
   "ui_event_quit_requested": uiEventQuitRequested,
   "ui_event_outside_updated": uiEventOutsideUpdated,
   "ui_event_outside_removed": uiEventOutsideRemoved,
+  "ui_event_notification_clicked": uiEventNotificationClicked,
 };

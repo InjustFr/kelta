@@ -205,6 +205,7 @@ impl PluginHost {
                     urgency: urgency.unwrap_or(Urgency::Normal),
                     project_id: cx.project.clone(),
                     session_id: cx.session.clone(),
+                    run_id: None,
                 })
                 .await?;
                 Ok(String::new())

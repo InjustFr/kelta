@@ -698,6 +698,14 @@ pub fn ui_event_samples() -> Vec<(&'static str, UiEvent)> {
             "ui_event_outside_removed",
             UiEvent::OutsideRemoved { id: "5f0c2a1e-7d4b-4c3a-9e21-0b8f6a3d2c11".into() },
         ),
+        (
+            "ui_event_notification_clicked",
+            UiEvent::NotificationClicked {
+                project_id: Some(ProjectId::new("shop")),
+                session_id: Some(SessionId::new(SID)),
+                run_id: Some("wf_t1-1".into()),
+            },
+        ),
     ]
 }
 
@@ -1430,6 +1438,7 @@ pub fn all() -> Vec<Fixture> {
                 urgency: Urgency::Critical,
                 project_id: Some(ProjectId::new("shop")),
                 session_id: Some(SessionId::new(SID)),
+                run_id: None,
             }
         ),
         fx!(

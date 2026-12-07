@@ -687,6 +687,7 @@ impl PluginHost {
                     urgency: Urgency::Normal,
                     project_id: screen.project.clone(),
                     session_id: None,
+                    run_id: None,
                 })
                 .await?;
                 Ok(Value::Null)

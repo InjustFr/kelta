@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClaudeRun, SessionInfo, WorkflowBoard, WorkflowBoardRun, WorkflowRecentRun } from '$lib/gen';
 import { STALL_MS } from '$lib/state';
 
-import { cardKey, columns, detailPhases, moveOnBoard, span, stations, titleOf, workflowList } from './board';
+import { cardKey, columns, detailPhases, moveOnBoard, stations, titleOf, workflowList } from './board';
 
 const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   run_id: 'wf_e40221e5',
@@ -184,12 +184,6 @@ describe('cardKey and span', () => {
   it('titles a run by its title, else "{name} run"', () => {
     expect(titleOf(run({}), 'w')).toBe('w run');
     expect(titleOf(run({ title: 'T' }), 'w')).toBe('T');
-  });
-
-  it('counts minutes then hours', () => {
-    expect(span(30_000)).toBe('1 min');
-    expect(span(35 * 60_000)).toBe('35 min');
-    expect(span(2 * 3_600_000)).toBe('2 h');
   });
 });
 

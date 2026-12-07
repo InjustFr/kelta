@@ -1,4 +1,4 @@
-// Pure helpers of the Workflows view (#564, #577, #627): board columns and moves, track geometry, key, ages.
+// Pure helpers of the Workflows view (#564, #577, #627): board columns and moves, track geometry, key.
 import type {
   ClaudeRun,
   ClaudeRunPhase,
@@ -81,12 +81,6 @@ export function cardKey(r: WorkflowBoardRun): string {
 /** The card's and the detail's title: the run's, else "{name} run". */
 export function titleOf(r: Pick<WorkflowBoardRun, 'title'>, name: string): string {
   return r.title ?? t('{name} run', { name });
-}
-
-/** "12 min" / "3 h" of a span. */
-export function span(ms: number): string {
-  if (ms < 3_600_000) return t('{n} min', { n: Math.max(1, Math.round(ms / 60_000)) });
-  return t('{n} h', { n: Math.round(ms / 3_600_000) });
 }
 
 export type ListedWorkflow = { name: string; runs: number; running: number; failed: number };

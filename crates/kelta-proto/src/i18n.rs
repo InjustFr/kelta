@@ -32,6 +32,7 @@ impl Language {
 const TABLE: &[(&str, &str, &str)] = &[
     ("Needs you: {}", "Vous attend : {}", "Braucht Sie: {}"),
     ("Your turn: {}", "À vous : {}", "Sie sind dran: {}"),
+    ("{} failed", "{} a échoué", "{} ist fehlgeschlagen"),
     ("Bell in {}", "Alerte dans {}", "Signalton in {}"),
     ("{} ready to review", "{} prêt pour la relecture", "{} bereit zur Prüfung"),
     ("{}: Claude replied", "{} : Claude a répondu", "{}: Claude hat geantwortet"),

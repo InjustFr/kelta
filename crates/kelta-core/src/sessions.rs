@@ -1536,6 +1536,7 @@ impl Core {
             urgency,
             project_id: Some(info.project_id.clone()),
             session_id: Some(info.id.clone()),
+            run_id: None,
         });
     }
 
@@ -1964,6 +1965,7 @@ impl Core {
                 urgency: Urgency::Normal,
                 project_id: Some(info.project_id.clone()),
                 session_id: Some(id.clone()),
+                run_id: None,
             });
         }
     }

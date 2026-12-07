@@ -604,6 +604,7 @@ async fn call_session_tool(core: &Arc<dyn CoreApi>, sid: &SessionId, name: &str,
                 urgency: Urgency::Normal,
                 project_id: session.map(|s| s.project_id),
                 session_id: Some(sid.clone()),
+                run_id: None,
             };
             core.notify(n).await.map_err(|e| e.message)?;
             Ok("Notification sent.".to_owned())
