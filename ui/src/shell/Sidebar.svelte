@@ -654,15 +654,17 @@
     --k-fg-chrome: var(--k-sign-ink-2);
     --k-bg-hover: var(--k-sign-hover);
     --k-fg: var(--k-sign-ink);
+    /* Between consecutive rows; below the 4px scale on purpose (#626). Bigger gaps subtract it from their margin. */
+    --row-gap: 2px;
     position: relative;
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--row-gap);
     min-height: 0;
     /* never wider than 30% of the window; the saved width is kept */
     width: min(var(--w), 30vw);
-    padding: var(--k-s2) var(--k-s2) var(--k-s3);
+    padding: var(--k-s3) var(--k-s3) var(--k-s4);
     background: var(--k-sign);
     color: var(--k-sign-ink);
     font-size: 13px;
@@ -678,7 +680,7 @@
     align-items: center;
     gap: var(--k-s2);
     width: 100%;
-    height: 28px;
+    height: var(--k-h-sidebar-row);
     padding: 0 var(--k-s3);
     border: 0;
     border-radius: var(--k-r-control);
@@ -710,7 +712,7 @@
   .new {
     background: var(--k-sign-primary);
     color: var(--k-sign-primary-ink);
-    margin-bottom: var(--k-s1);
+    margin-bottom: calc(var(--k-s2) - var(--row-gap));
   }
 
   .new:hover {
@@ -719,7 +721,7 @@
   }
 
   .caption-text {
-    margin: var(--k-s4) var(--k-s3) var(--k-s1);
+    margin: calc(var(--k-s5) - var(--row-gap)) var(--k-s3) calc(var(--k-s2) - var(--row-gap));
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -769,14 +771,32 @@
     overflow: auto;
   }
 
+  .group + .group {
+    margin-top: var(--k-s3);
+  }
+
   ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--row-gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .tab-row.sub {
+  /* On the first row, not the list: a project with no rows renders an empty ul that must add nothing. */
+  ul > li:first-child {
+    margin-top: var(--row-gap);
+  }
+
+  /* Tabs hang under the project name: their icon starts where the name does (12 + 4 chip + 8 gap). */
+  .tab-row {
     padding-left: var(--k-s5);
+  }
+
+  /* Background sessions line up with the tab titles. */
+  .tab-row.sub {
+    padding-left: calc(var(--k-s5) * 2);
   }
 
   /* A dragged pane lands in this tab, or in a new tab of this group. */
@@ -790,8 +810,8 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
-    padding-top: var(--k-s2);
+    gap: var(--row-gap);
+    padding-top: var(--k-s3);
   }
 
   .note {
@@ -799,7 +819,7 @@
     align-items: center;
     gap: var(--k-s2);
     width: 100%;
-    height: 28px;
+    height: var(--k-h-sidebar-row);
     padding: 0 var(--k-s3);
     color: var(--k-sign-ink-2);
     font-size: 12px;
