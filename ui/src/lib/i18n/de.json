@@ -3039,7 +3039,6 @@
   "I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.": "Ich arbeite allein: Mein offener, gepushter Pull Request mit bestandenen Prüfungen gilt als Bereit zum Mergen, nicht als In Review.",
   "Runs by phase": "Läufe nach Phase",
   "Open Workflows": "Workflows öffnen",
-  "Stopped": "Gestoppt",
   "{name} run": "Lauf von {name}",
   "No workflows": "Keine Workflows",
   "Kelta reads Claude Code workflows from .claude/workflows/ in a project's repo and from ~/.claude/workflows/.": "Kelta liest Claude-Code-Workflows aus .claude/workflows/ im Repo eines Projekts und aus ~/.claude/workflows/.",
