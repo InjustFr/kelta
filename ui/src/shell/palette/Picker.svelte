@@ -217,7 +217,6 @@
 
   .row.selected {
     background: var(--k-bg-selected);
-    box-shadow: inset 2px 0 0 var(--k-accent);
   }
 
   .label {

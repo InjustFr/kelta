@@ -705,7 +705,6 @@
 
   nav button.active {
     background: var(--k-bg-selected);
-    box-shadow: inset 2px 0 0 var(--k-accent);
     color: var(--k-fg);
   }
 
@@ -756,7 +755,7 @@
   }
 
   .result.active {
-    box-shadow: inset 2px 0 0 var(--k-accent);
+    background: var(--k-bg-selected);
   }
 
   .line {

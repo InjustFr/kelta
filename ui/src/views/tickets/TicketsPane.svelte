@@ -1452,9 +1452,7 @@
     background: var(--k-bg-selected-row);
     --k-fg-subtle: var(--k-fg-subtle-sel);
     --k-fg-muted: var(--k-fg-muted-sel);
-    box-shadow:
-      inset 2px 0 0 var(--k-accent),
-      inset 0 -1px 0 var(--k-border);
+    box-shadow: inset 0 -1px 0 var(--k-border);
   }
 
   /* Under the title column: past the lamp and key columns. */
@@ -1559,7 +1557,6 @@
     background: var(--k-bg-selected-row);
     --k-fg-subtle: var(--k-fg-subtle-sel);
     --k-fg-muted: var(--k-fg-muted-sel);
-    box-shadow: inset 2px 0 0 var(--k-accent);
   }
 
   .card-row {

@@ -407,7 +407,6 @@
   }
   .prow.selected {
     background: var(--k-bg-selected-row);
-    box-shadow: inset 2px 0 0 var(--k-accent);
   }
   .chip {
     flex: none;
