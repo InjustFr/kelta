@@ -28,8 +28,9 @@ impl Core {
         Ok(self.workflows_in(&project))
     }
 
-    /// Repo workflows first: a home one with the same name is shadowed, then a config one.
-    fn workflows_in(&self, project: &ProjectId) -> Vec<WorkflowInfo> {
+    /// `workflows_in`: the workflows a ticket run in `project` can use (quick capture lists them before the
+    /// ticket exists). Repo workflows first: a home one with the same name is shadowed, then a config one.
+    pub fn workflows_in(&self, project: &ProjectId) -> Vec<WorkflowInfo> {
         let home = self.home_dir();
         let repo = self.project_cwd(project, None);
         let mut out = Vec::new();

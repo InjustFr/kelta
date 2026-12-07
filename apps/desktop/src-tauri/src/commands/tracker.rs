@@ -71,6 +71,16 @@ pub async fn tracker_comment(core: State<'_, Arc<Core>>, ticket: TicketRef, mark
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn tracker_create(
+    core: State<'_, Arc<Core>>,
+    project_id: ProjectId,
+    title: String,
+    body_md: String,
+) -> Res<Ticket> {
+    core.tracker_create(&project_id, &title, &body_md).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn tracker_assign(
     core: State<'_, Arc<Core>>,
     ticket: TicketRef,
@@ -123,6 +133,11 @@ pub async fn tracker_refine(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn workflows_list(core: State<'_, Arc<Core>>, ticket: TicketRef) -> Res<Vec<WorkflowInfo>> {
     core.workflows_list(&ticket).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn workflows_in(core: State<'_, Arc<Core>>, project_id: ProjectId) -> Res<Vec<WorkflowInfo>> {
+    Ok(core.workflows_in(&project_id))
 }
 
 #[tauri::command(rename_all = "snake_case")]

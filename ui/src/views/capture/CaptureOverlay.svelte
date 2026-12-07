@@ -1,13 +1,29 @@
 <script lang="ts">
   // Quick capture (DIRECTION §5.4, #578): a floating panel that starts Claude in any project and stays open.
   import { t } from '$lib/i18n/index.svelte';
-  import type { ProjectId, SessionId } from '$lib/gen';
-  import { sessionSpawnTemplate, workPlan, workStart } from '$lib/ipc/commands';
+  import type { ProjectId, SessionId, Ticket, WorkflowInfo } from '$lib/gen';
+  import {
+    openExternal,
+    sessionSpawnTemplate,
+    trackerCreate,
+    workPlan,
+    workStart,
+    workflowRun,
+    workflowsIn,
+  } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
+  import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
   import { Icon, ICON_FOR, Select, Sheet, Spinner, Tabs, TextInput } from '$lib/ui';
 
-  import { currentTab, focusedPane, focusPaneById, railProjects, revealSession } from '../../shell/nav';
+  import {
+    activateProject,
+    currentTab,
+    focusedPane,
+    focusPaneById,
+    railProjects,
+    revealSession,
+  } from '../../shell/nav';
+  import { openContent } from '../work/nav';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -20,11 +36,55 @@
   let text = $state('');
   let pending = $state(0);
   let failure = $state<string | null>(null);
-  let log = $state<{ text: string; sessionId: SessionId | null }[]>([]);
+  let log = $state<{ icon: string; text: string; open: (() => void) | null }[]>([]);
+
+  // The last mode is remembered, like the template in NewSessionSheet.
+  const MODE_KEY = 'kelta.capture.mode.v1';
+  type Mode = 'claude' | 'ticket';
+  function readMode(): Mode {
+    try {
+      return localStorage.getItem(MODE_KEY) === 'ticket' ? 'ticket' : 'claude';
+    } catch {
+      return 'claude';
+    }
+  }
+  let mode = $state<Mode>(readMode());
+  function setMode(m: Mode): void {
+    mode = m;
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* storage unavailable: Claude stays the default */
+    }
+  }
+
+  let then = $state('');
+  let workflows = $state<WorkflowInfo[]>([]);
 
   const repos = $derived(projects.byId(projectId)?.repos ?? []);
+  const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
+  const noTracker = $derived(
+    projects.byId(projectId)?.tracker?.views.length
+      ? null
+      : t('{project} has no tracker. Add one in Settings › Projects.', { project: projectName }),
+  );
   $effect(() => {
     if (repos.length === 0) where = 'folder';
+  });
+  $effect(() => {
+    if (mode !== 'ticket' || noTracker) return;
+    const id = projectId;
+    workflowsIn({ project_id: id }).then(
+      (l) => {
+        if (projectId === id) workflows = l;
+      },
+      () => {
+        if (projectId === id) workflows = [];
+      },
+    );
+  });
+  $effect(() => {
+    if (then && !workflows.some((w) => w.name === then)) then = '';
   });
 
   // Submits run one after another: a second task typed while the first starts is queued, never dropped.
@@ -32,12 +92,85 @@
 
   function submit(): void {
     const task = text.trim();
-    if (task === '') return;
+    if (task === '' || (mode === 'ticket' && noTracker)) return;
     text = '';
     failure = null;
     pending += 1;
     const target = { projectId, where };
-    queue = queue.then(() => start(task, target.projectId, target.where));
+    if (mode === 'ticket') {
+      const wf = workflows.find((w) => w.name === then) ?? null;
+      queue = queue.then(() => file(task, target.projectId, wf));
+    } else {
+      queue = queue.then(() => start(task, target.projectId, target.where));
+    }
+  }
+
+  // First line is the title, the rest the body; then, when chosen, the workflow runs on the new ticket.
+  async function file(task: string, projectId: ProjectId, wf: WorkflowInfo | null): Promise<void> {
+    const name = projects.byId(projectId)?.name ?? projectId;
+    try {
+      const at = task.indexOf('\n');
+      let ticket: Ticket;
+      try {
+        ticket = await trackerCreate({
+          project_id: projectId,
+          title: at < 0 ? task : task.slice(0, at),
+          body_md: at < 0 ? '' : task.slice(at + 1).trim(),
+        });
+      } catch (err) {
+        const e = toIpcError('tracker_create', err);
+        failure =
+          t('Could not file the ticket: {reason}', { reason: e.message }) +
+          (e.code === 'needs_auth' || e.code === 'permission_denied'
+            ? ' ' + t('Check the account in Settings › Integrations.')
+            : '');
+        toasts.error(err, t('Could not file the ticket in {project}: {task}', { project: name, task }));
+        text = text ? `${text}\n${task}` : task;
+        return;
+      }
+      const key = ticket.ref.key;
+      log = [
+        ...log,
+        {
+          icon: ICON_FOR.ticket,
+          text: t('Filed {key} in {project}', { key, project: name }),
+          open: () => openTicket(ticket, projectId),
+        },
+      ];
+      if (!wf) return;
+      try {
+        const run = await workflowRun({ ticket: ticket.ref, workflow: wf.name });
+        log = [
+          ...log,
+          {
+            icon: ICON_FOR.workflow,
+            text: t('Started {workflow} on {key}', { workflow: wf.label, key }),
+            open: () => open(run.session.id),
+          },
+        ];
+      } catch (err) {
+        // the ticket is filed: giving the text back would file it twice
+        failure = t('Could not start {workflow} on {key}: {reason}', {
+          workflow: wf.label,
+          key,
+          reason: toIpcError('workflow_run', err).message,
+        });
+        toasts.error(err, failure);
+      }
+    } finally {
+      pending -= 1;
+    }
+  }
+
+  function openTicket(ticket: Ticket, projectId: ProjectId): void {
+    if (!settings.trackerViews) {
+      openExternal({ url: ticket.url }).catch((err) => toasts.error(err, t('Open in browser')));
+      return;
+    }
+    onclose();
+    void activateProject(projectId).then(() =>
+      openContent(projectId, { kind: 'ticket_detail', ticket: ticket.ref }, { placement: 'new_tab' }),
+    );
   }
 
   async function start(task: string, projectId: ProjectId, where: 'folder' | 'worktree'): Promise<void> {
@@ -81,7 +214,15 @@
         for (const s of created) sessions.upsert(s);
         sessionId = created[0]?.id ?? null;
       }
-      log = [...log, { text: t('Started Claude in {project}', { project: name }), sessionId }];
+      const id = sessionId;
+      log = [
+        ...log,
+        {
+          icon: ICON_FOR.claude,
+          text: t('Started Claude in {project}', { project: name }),
+          open: id ? () => open(id) : null,
+        },
+      ];
     } catch (err) {
       failure = toIpcError('work_start', err).message;
       // The overlay may be gone (Esc) or hold newer tasks: the toast names the task, and the text is appended, never lost.
@@ -103,19 +244,41 @@
     }
   }
 
+  function modeKeys(e: KeyboardEvent): void {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === '1' || e.key === '2')) {
+      e.preventDefault();
+      setMode(e.key === '1' ? 'claude' : 'ticket');
+    }
+  }
+
   function open(id: SessionId): void {
     onclose();
     void revealSession(id);
   }
 </script>
 
+<svelte:window onkeydown={modeKeys} />
+
 <Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
   <div class="capture" data-testid="capture" aria-busy={pending > 0}>
     <Tabs
       label={t('What to start')}
-      items={[{ id: 'claude', label: t('Claude session'), icon: ICON_FOR.claude }]}
-      value="claude"
+      items={[
+        { id: 'claude', label: t('Claude session'), icon: ICON_FOR.claude },
+        {
+          id: 'ticket',
+          label: t('Ticket'),
+          icon: ICON_FOR.ticket,
+          disabled: noTracker !== null,
+          title: noTracker ?? undefined,
+        },
+      ]}
+      value={mode}
+      onchange={setMode}
     />
+    {#if mode === 'ticket' && noTracker}<p class="reason" data-testid="capture-no-tracker">
+        {noTracker}
+      </p>{/if}
     <div class="row">
       <div class="pick">
         <Icon name={ICON_FOR.project} />
@@ -126,25 +289,43 @@
           bind:value={projectId}
         />
       </div>
-      <div class="pick">
-        <Icon name={ICON_FOR.branch} />
-        <Select
-          id="capture-where"
-          label={t('Where')}
-          options={[
-            { value: 'folder', label: t('Project folder') },
-            { value: 'worktree', label: t('New worktree'), disabled: repos.length === 0 },
-          ]}
-          bind:value={where}
-        />
-      </div>
+      {#if mode === 'claude'}
+        <div class="pick">
+          <Icon name={ICON_FOR.branch} />
+          <Select
+            id="capture-where"
+            label={t('Where')}
+            options={[
+              { value: 'folder', label: t('Project folder') },
+              { value: 'worktree', label: t('New worktree'), disabled: repos.length === 0 },
+            ]}
+            bind:value={where}
+          />
+        </div>
+      {:else}
+        <div class="pick">
+          <Icon name={ICON_FOR.workflow} />
+          <Select
+            id="capture-then"
+            label={t('Then')}
+            options={[
+              { value: '', label: t('Nothing') },
+              ...workflows.map((w) => ({ value: w.name, label: t('Run {workflow}', { workflow: w.label }) })),
+            ]}
+            bind:value={then}
+            disabled={noTracker !== null}
+          />
+        </div>
+      {/if}
     </div>
     <TextInput
       multiline
       rows={3}
       id="capture-text"
       autofocus
-      placeholder={t('What should Claude do?')}
+      placeholder={mode === 'ticket'
+        ? t('Title, then details on the next lines')
+        : t('What should Claude do?')}
       bind:value={text}
       {onkeydown}
     />
@@ -157,11 +338,10 @@
     {#if log.length > 0}
       <ul class="log" data-testid="capture-log" aria-live="polite">
         {#each log as entry, i (i)}
-          {@const id = entry.sessionId}
           <li data-testid="capture-log-line">
-            <Icon name={ICON_FOR.claude} size={14} />
-            {#if id}
-              <button type="button" class="k-link" onclick={() => open(id)}>{entry.text}</button>
+            <Icon name={entry.icon} size={14} />
+            {#if entry.open}
+              <button type="button" class="k-link" onclick={entry.open}>{entry.text}</button>
             {:else}
               {entry.text}
             {/if}
@@ -198,6 +378,12 @@
     width: 100%;
     min-width: 0;
     text-overflow: ellipsis;
+  }
+
+  .reason {
+    margin: 0;
+    color: var(--k-fg-subtle);
+    font-size: var(--k-font-size-xs);
   }
 
   .starting {

@@ -784,6 +784,21 @@ export function createMockTransport(options: MockOptions = {}): {
     if (!t) throw err('not_found', `ticket not found: ${ref.key}`);
     return t;
   };
+  /** Files a fixture ticket in `projectId`, no link (`tracker_create`, `work_create_ticket`). */
+  const fileTicket = (projectId: string, title: string): Ticket => {
+    const base = clone(state.tickets[0]!);
+    const key = `SHOP-${900 + state.tickets.length}`;
+    base.ticket = {
+      ...base.ticket,
+      ref: { ...base.ticket.ref, key, id: key },
+      title: title.trim(),
+      assignee: null,
+    };
+    base.project_ids = [projectId];
+    base.work_item_id = null;
+    state.tickets.push(base);
+    return clone(base.ticket);
+  };
   const reviewItem = (r: { account: string; repo: string; number: number }): ReviewItem => {
     const found = state.reviews.find(
       (x) =>
@@ -1463,6 +1478,15 @@ export function createMockTransport(options: MockOptions = {}): {
       state.comments[key] = [...(state.comments[key] ?? []), markdown];
       return null;
     },
+    // Like `Core::tracker_create`: the first view of the project's tracker, no link.
+    tracker_create: ({ project_id, title }) => {
+      const p = state.projects.find((x) => x.id === project_id);
+      if (!p) throw err('not_found', `project ${project_id}`);
+      if (!title.trim()) throw err('invalid_argument', 'the ticket needs a title');
+      if (!p.tracker?.views.length)
+        throw err('invalid_argument', `${p.name} has no tracker. Add one in Settings › Projects.`);
+      return fileTicket(project_id, title);
+    },
     tracker_assign: ({ ticket, assignee }) => {
       const item = ticketItem(ticket);
       if (!item.caps.assign) throw err('unsupported', `${ticket.account} cannot assign`);
@@ -1519,6 +1543,7 @@ export function createMockTransport(options: MockOptions = {}): {
       ticketItem(ticket);
       return clone(state.workflows);
     },
+    workflows_in: () => clone(state.workflows),
     // Like `Core::workflow_run`: claim (`Starting`), then a Claude session in a background tab.
     workflow_run: ({ ticket, workflow }) => {
       const t = ticketItem(ticket);
@@ -1999,18 +2024,7 @@ export function createMockTransport(options: MockOptions = {}): {
       const views = state.projects.find((p) => p.id === w.project_id)?.tracker?.views ?? [];
       if (!views.some((v) => v.id === view_id)) throw err('not_found', `tracker source ${view_id}`);
       if (!title.trim()) throw err('invalid_argument', 'the ticket needs a title');
-      const base = clone(state.tickets[0]!);
-      const key = `SHOP-${900 + state.tickets.length}`;
-      base.ticket = {
-        ...base.ticket,
-        ref: { ...base.ticket.ref, key, id: key },
-        title: title.trim(),
-        assignee: null,
-      };
-      base.project_ids = [w.project_id];
-      base.work_item_id = null;
-      state.tickets.push(base);
-      return handlers.work_link({ id, ticket: base.ticket.ref, apply_side_effects });
+      return handlers.work_link({ id, ticket: fileTicket(w.project_id, title).ref, apply_side_effects });
     },
     work_status: ({ id }) => gitOf(work(id)),
     work_status_all: () =>

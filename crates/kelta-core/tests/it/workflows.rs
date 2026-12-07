@@ -17,7 +17,7 @@ use kelta_proto::model::{
     StartWorkPlan, WorkKind, WorkSource, WorkflowSource,
 };
 use kelta_proto::samples;
-use kelta_proto::settings::{AccountKind, CodeHostBinding, Settings};
+use kelta_proto::settings::{AccountKind, CodeHostBinding, ProjectConfig, Settings};
 use kelta_proto::tracker::TicketRef;
 use kelta_proto_testing::{FakeTerminalHost, FakeTracker};
 
@@ -102,6 +102,39 @@ async fn lists_repo_and_home_workflows_and_the_repo_shadows_home() {
     );
     assert_eq!(list[0].path, Some(repo.join(".claude/workflows/shared.js")));
     assert_eq!(list[2].path, None);
+}
+
+#[tokio::test]
+async fn tracker_create_files_in_the_first_view_and_a_workflow_runs_on_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, _repo) = env(tmp.path());
+    let shop = ProjectId::new("shop");
+    let t = h.core.tracker_create(&shop, "  Add dark mode ", "Follow the system theme").await.unwrap();
+    assert_eq!(t.title, "Add dark mode");
+    assert_eq!(t.r#ref.account, AccountId::new("jira-acme"));
+    assert!(t.r#ref.key.starts_with("SHOP-9"), "{}", t.r#ref.key);
+    assert_eq!(h.core.tracker_get(&t.r#ref).await.unwrap().body_md, "Follow the system theme");
+    assert_eq!(h.core.workflows_in(&shop), h.core.workflows_list(&samples::ticket_ref()).await.unwrap());
+    let run = h.core.workflow_run(t.r#ref.clone(), "kelta-ticket-pass").await.unwrap();
+    assert!(!run.running);
+}
+
+#[tokio::test]
+async fn tracker_create_without_a_tracker_is_invalid_and_names_the_project() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shop = ProjectConfig { name: "Shop".into(), ..project("shop", tmp.path()) };
+    let h = start_in(
+        tmp.path(),
+        MemConfig::new(Settings::defaults(), vec![shop]),
+        FakeTerminalHost::new(),
+        Arc::new(Factory::default()),
+    );
+    let shop = ProjectId::new("shop");
+    let e = h.core.tracker_create(&shop, "Add dark mode", "").await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::InvalidArgument);
+    assert_eq!(e.message, "Shop has no tracker. Add one in Settings › Projects.");
+    let e = h.core.tracker_create(&shop, "  ", "").await.unwrap_err();
+    assert_eq!(e.message, "the ticket needs a title");
 }
 
 #[tokio::test]
