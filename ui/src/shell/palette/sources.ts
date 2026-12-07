@@ -10,22 +10,12 @@ import { ACTIONS } from '$lib/gen/actions';
 import { effectiveChords } from '$lib/keys/manager';
 import { paneSession } from '$lib/layout';
 import { trackerAssign } from '$lib/ipc/commands';
-import {
-  plugins,
-  projects,
-  reviews,
-  sessions,
-  settings,
-  tickets,
-  toasts,
-  ui,
-  work,
-  workflowRuns,
-} from '$lib/stores';
-import { stateOf, stateOfRun, type RunState } from '$lib/state';
+import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
+import { stateOf, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
 import { GROUPS } from '../../views/overview/overview';
+import { openRow, overviewRows } from '../../views/overview/rows';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -47,15 +37,7 @@ import { startAnotherPr, startWorkOnTicket, ticketWork } from '../../views/work/
 import { workKey } from '../../views/work/phase';
 import { recentPlaces } from '../jumplist';
 import { sessionIcon, sessionKindName, statusLabel, toolIcon } from '../labels';
-import {
-  activateProject,
-  focusedPane,
-  focusedSession,
-  openContent,
-  openView,
-  railTools,
-  revealSession,
-} from '../nav';
+import { activateProject, focusedPane, focusedSession, openContent, railTools, revealSession } from '../nav';
 
 export type PaletteGroup =
   | 'Recent'
@@ -158,23 +140,20 @@ export function sessionItems(): PaletteItem[] {
     }));
 }
 
-/** The runs of the last 24 h (#598), by state like sessions; a run opens its Claude session, else its row in Workflows. */
+/** The runs of the last 24 h (#598), by state like sessions; a run opens as Overview's row does (its Claude session, else Workflows). */
 export function runItems(): PaletteItem[] {
-  return workflowRuns.list
-    .map((run) => ({ run, state: stateOfRun(run, sessions.all) }))
+  return overviewRows()
+    .filter((r) => r.run)
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
-    .map(({ run, state }) => {
-      const session = sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid);
-      return {
-        id: `run:${run.run_id}`,
-        group: 'Workflow runs' as const,
-        label: run.title ?? run.workflow,
-        detail: [run.ticket_key, run.workflow, run.phase].filter(Boolean).join(SEP),
-        icon: 'workflow',
-        state,
-        run: () => void (session ? revealSession(session.id) : openView('workflows', run.run_id)),
-      };
-    });
+    .map((r) => ({
+      id: `run:${r.id}`,
+      group: 'Workflow runs' as const,
+      label: r.title,
+      detail: [r.run!.ticket_key, r.run!.workflow, r.run!.phase].filter(Boolean).join(SEP),
+      icon: 'workflow',
+      state: r.state,
+      run: () => void openRow(r),
+    }));
 }
 
 /** Every unfinished work item: `KEY title`, the phase as meta; matches key, title, branch. */
@@ -543,6 +522,7 @@ export function buildItems(): PaletteItem[] {
   return [
     ...workItems(),
     ...sessionItems(),
+    ...runItems(),
     ...projectItems(),
     ...actionItems(),
     ...toolItems(),

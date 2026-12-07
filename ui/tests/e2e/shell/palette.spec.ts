@@ -44,6 +44,20 @@ test.describe('palette', () => {
     await expect(rows.first().locator('.k-icon')).toHaveCount(0);
   });
 
+  test('lists workflow runs with their state icon', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette-input').fill('Retry failed webhooks');
+    await expect(page.getByTestId('palette').locator('.group')).toContainText(['Workflow runs']);
+    await expect(
+      page
+        .getByTestId('palette-item')
+        .filter({ hasText: 'Retry failed webhooks' })
+        .first()
+        .locator('[data-state="needs"]'),
+    ).toBeVisible();
+  });
+
   test('finds actions, projects, tools and settings sections', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');

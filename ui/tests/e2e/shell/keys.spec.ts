@@ -164,6 +164,7 @@ test.describe('keys', () => {
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette-input').fill('SHOP-155');
     await page.getByTestId('palette-item').filter({ hasText: 'To review' }).first().click();
+    await dispatch(page, 'info.toggle');
     await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
@@ -177,6 +178,7 @@ test.describe('keys', () => {
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette-input').fill('SHOP-155');
     await page.getByTestId('palette-item').filter({ hasText: 'To review' }).first().click();
+    await dispatch(page, 'info.toggle');
     await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
     await expect(page.locator('.work-header span.primary')).toHaveAttribute(
       'title',

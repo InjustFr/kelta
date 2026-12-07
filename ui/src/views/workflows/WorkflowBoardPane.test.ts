@@ -7,6 +7,7 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { GLOBAL, layout, projects, sessions, settings, ui, workflowRuns } from '$lib/stores';
 
+import { info } from '../work/info.svelte';
 import WorkflowBoardPane from './WorkflowBoardPane.svelte';
 
 let mock: MockControls;
@@ -35,7 +36,8 @@ beforeEach(async () => {
   mock = created.controls;
   setTransport(created.transport);
   initial = structuredClone(mock.state.workflowBoard);
-  await Promise.all([projects.load(), sessions.load()]);
+  // The app loads the runs at boot (stores/index.ts); the pane no longer does.
+  await Promise.all([projects.load(), sessions.load(), workflowRuns.load()]);
   await layout.ensure('shop');
 });
 
@@ -106,7 +108,7 @@ describe('WorkflowBoardPane', () => {
     await fireEvent.keyDown(pane, { key: 'o' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'open_external')).toBe(true));
     await fireEvent.keyDown(pane, { key: 'Enter' });
-    await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toContain('"kind":"claude_runs"'));
+    await waitFor(() => expect(info.isOpen('shop-t1')).toBe(true));
   });
 
   it('o opens the ticket in Kelta with the tracker views on', async () => {
@@ -153,6 +155,13 @@ describe('WorkflowBoardPane', () => {
     await waitFor(() => expect(item('feature-build').getAttribute('aria-current')).toBe('true'));
     await fireEvent.keyDown(pane, { key: '[' });
     await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' }));
+  });
+
+  it('reloads the shared runs when shown (the timer path: outside sessions fire no event)', async () => {
+    const reads = () => mock.calls.filter((c) => c.cmd === 'workflow_runs_recent').length;
+    const before = reads();
+    render(WorkflowBoardPane, { props: props() });
+    await waitFor(() => expect(reads()).toBe(before + 1));
   });
 
   it("ui.select from Overview (#579) picks the run's workflow, selects the run and opens its detail", async () => {

@@ -37,7 +37,6 @@ import {
   parseQuery,
   projectItems,
   recentItems,
-  runItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -429,8 +428,9 @@ describe('palette sources', () => {
     for (const i of buildItems().filter((i) => i.group !== 'Actions' && i.group !== 'Commands'))
       expect(Boolean(i.icon || i.state), i.id).toBe(true);
     expect(actionItems().every((i) => !i.icon && !i.state)).toBe(true);
-    const runs = runItems();
+    const runs = buildItems().filter((i) => i.group === 'Workflow runs');
     expect(runs.length).toBeGreaterThan(0);
+    expect(runs.every((i) => i.id.startsWith('run:wf_'))).toBe(true);
     expect(runs.every((i) => i.icon === 'workflow' && i.state)).toBe(true);
   });
 

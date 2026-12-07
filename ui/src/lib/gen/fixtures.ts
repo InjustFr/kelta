@@ -2188,6 +2188,7 @@ export const settingsDefault: Settings = {
       "attention.prev": "U",
       "capture.open": "w",
       "editor.send_selection": "@",
+      "info.toggle": "i",
       "nav.back": "-",
       "nav.forward": "=",
       "overview.open": "0",
@@ -2230,7 +2231,6 @@ export const settingsDefault: Settings = {
       "work.review_delta": "v",
       "work.ship": "d",
       "work.start": "s",
-      "work.story": "i",
       "workflows.open": "W"
     },
     "prefix_hint_ms": 400,

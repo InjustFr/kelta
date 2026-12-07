@@ -1,6 +1,6 @@
 // Run a saved workflow on a ticket (#233) on the IPC mock: `w` in the detail, the picker, the run in
 // a background tab, the toast's Open and Peek, the ticket row's run chip, and the run's live view (#272),
-// split beside the session's terminal in its own tab (#392).
+// in the Info drawer of its session's tab (#582).
 import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -52,15 +52,15 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);
 
-  // #272: the run's pane lists phases and agents, live. The run chip left the chrome (#574):
-  // nav.openRuns opens the runs pane.
+  // #272: the drawer lists phases and agents, live. The run chip left the chrome (#574);
+  // #582: nav.openRuns opens the Info drawer on the session's tab.
   // #392: the run claimed the ticket, whose row has no tab (#452), so the sidebar shows no run line.
   const openRuns = (s: string) =>
     page.evaluate(async (id) => (await import('/src/shell/nav.ts' as string)).openRuns(id), s);
   await expect(tab).toHaveCount(1);
   await openRuns(sid);
-  const sheet = page.locator('[data-testid="pane"][data-focused="true"]').getByTestId('workflow-runs');
-  await expect(page.getByTestId('pane')).toHaveCount(2); // the terminal and its runs, in one tab
+  const sheet = page.getByTestId('info-drawer').getByTestId('workflow-runs');
+  await expect(page.getByTestId('pane')).toHaveCount(1); // the run's terminal; its runs are in the drawer
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const agents = sheet.getByTestId('workflow-agent');
   await expect(agents).toHaveText(['●pick']);
@@ -86,11 +86,11 @@ test('detail w: the run opens a background tab, the toast opens and peeks its se
   }, sid);
   await expect(agents).toHaveText(['✓pick', '✓implement-#151']);
   await expect(sheet.getByTestId('workflow-run')).toContainText('1m 30s · 5,000 tokens · 12 tool calls');
-  // Back on the terminal, opening the runs again focuses the same pane.
+  // Back on the terminal, opening the runs again keeps the one drawer.
   await page.locator(`[data-testid="pane"] [data-session-id="${sid}"]`).click();
   await openRuns(sid);
   await expect(sheet).toHaveCount(1);
-  await expect(page.getByTestId('pane')).toHaveCount(2);
+  await expect(page.getByTestId('pane')).toHaveCount(1);
 });
 
 test("the claimed item adopts the run: opening it moves the run into the item's tab (#491)", async ({

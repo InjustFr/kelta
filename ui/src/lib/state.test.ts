@@ -5,6 +5,7 @@ import { sessionInfo } from '$lib/gen/fixtures';
 
 import {
   DONE_WINDOW_MS,
+  isRunning,
   isStalled,
   STALL_MS,
   STATE_ICON,
@@ -168,4 +169,9 @@ it('maps each state to its icon and word', () => {
     idle: 'circle',
   });
   expect(STATE_WORD.needs).toBe('Needs you');
+});
+
+it('isRunning: Working and Needs you only', () => {
+  const states: RunState[] = ['working', 'needs', 'done', 'failed', 'idle'];
+  expect(states.filter(isRunning)).toEqual(['working', 'needs']);
 });

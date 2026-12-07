@@ -164,14 +164,14 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("terminal.paste", "Paste", ["cmd+v"], Some("]"), Terminal),
     a!("settings.open", "Open settings", ["cmd+,"], Some(","), Global),
     a!("rail.toggle", "Toggle sidebar", ["cmd+b"], Some("b"), Global),
-    // Hides the rail and the docked Story panel, holds notifications about other work (#421). Palette only, no chord (DIRECTION §10).
+    // Hides the rail and the Info drawer, holds notifications about other work (#421). Palette only, no chord (DIRECTION §10).
     a!("view.focus", "Focus mode", [], Some("f"), Global),
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
     // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
     a!("work.menu", "Work menu", ["cmd+."], Some("."), Global),
     a!("work.next", "Work: Next action", [], Some("Enter"), Global),
-    a!("work.story", "Work: Story panel", ["cmd+i"], Some("i"), Global),
+    a!("info.toggle", "Info", ["cmd+i"], Some("i"), Global),
     a!("work.review_delta", "Work: Review changes since last look", [], Some("v"), Global),
     a!("work.review_diff", "Work: Review diff", [], None, Global),
     a!("work.ship", "Work: Ship / Push", [], Some("d"), Global),

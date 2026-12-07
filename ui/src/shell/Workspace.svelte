@@ -3,17 +3,18 @@
   import { tabHeaderRegistry, type AnyComponent } from '$app/registry';
   import { dispatch } from '$lib/actions';
   import type { ProjectId, TabId } from '$lib/gen';
-  import { activeTab, allPanes, findTab, nodeAt, resizeGutter, updateTab } from '$lib/layout';
+  import { activeTab, findTab, nodeAt, resizeGutter, updateTab } from '$lib/layout';
   import { layout, projects } from '$lib/stores';
   import { Button, EmptyState, ErrorState, Spinner } from '$lib/ui';
 
+  import { info } from '../views/work/info.svelte';
   import WelcomePane from '../views/welcome/WelcomePane.svelte';
   import { applyZoom, dropTarget, layoutGeometry, type Gutter as GutterSpec } from './geometry';
   import GutterView from './Gutter.svelte';
   import { focus } from './focus.svelte';
   import { chordFor } from './labels';
   import { lazyComponents } from './lazy.svelte';
-  import { attachTab, detachTab } from './nav';
+  import { attachTab, detachTab, hasInfo } from './nav';
   import PaneHost from './PaneHost.svelte';
   import { paneDrag } from './paneDrag.svelte';
   import { spawnTemplate } from './spawn';
@@ -38,18 +39,15 @@
   let height = $state(0);
 
   const HeaderComponent = $derived(lazyComponents.get('tabheader:work').component as AnyComponent | null);
-  const StoryComponent = $derived(lazyComponents.get('tabheader:story').component as AnyComponent | null);
-  // The start saga's `work_item` pane is the Story panel already: no second one beside it.
-  const storyPane = $derived(!!tab && allPanes(tab.root).some((p) => p.content.kind === 'work_item'));
+  const InfoComponent = $derived(lazyComponents.get('tabheader:info').component as AnyComponent | null);
 
   $effect(() => {
     if (!current && !failure) void layout.ensure(projectId).catch(() => {});
   });
 
   $effect(() => {
-    if (!tab?.work_item_id) return;
-    lazyComponents.ensure('tabheader:work', tabHeaderRegistry.work);
-    lazyComponents.ensure('tabheader:story', tabHeaderRegistry.story);
+    if (tab?.work_item_id) lazyComponents.ensure('tabheader:work', tabHeaderRegistry.work);
+    if (tab && info.isOpen(tab.id)) lazyComponents.ensure('tabheader:info', tabHeaderRegistry.info);
   });
 
   const dragging = $derived(paneDrag.current?.projectId === projectId ? paneDrag.current : null);
@@ -208,8 +206,8 @@
           </div>
         {/if}
       </div>
-      {#if tab.work_item_id && StoryComponent && !storyPane && !focus.on}
-        <StoryComponent {projectId} tabId={tab.id} workItemId={tab.work_item_id} />
+      {#if InfoComponent && info.isOpen(tab.id) && hasInfo(tab) && !focus.on}
+        <InfoComponent {projectId} {tab} />
       {/if}
     </div>
   {/if}

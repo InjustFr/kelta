@@ -23,6 +23,7 @@ import { currentPlatform, formatChord } from '$lib/ui';
 
 import { chordFor } from '../../shell/labels';
 import { workUi } from './ui.svelte';
+import Stage from './info/Stage.svelte';
 import WorkContext from './WorkContext.svelte';
 
 let mock: MockControls;
@@ -54,7 +55,14 @@ let shown: WorkItem;
 
 function mountHeader(item: WorkItem) {
   shown = item;
-  return render(WorkContext, { props: { projectId: item.project_id, workItemId: item.id } });
+  const a = render(WorkContext, { props: { projectId: item.project_id, workItemId: item.id } });
+  const b = render(Stage, { props: { workItemId: item.id } });
+  return {
+    unmount: () => {
+      a.unmount();
+      b.unmount();
+    },
+  };
 }
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
@@ -67,7 +75,7 @@ async function openMenu(): Promise<HTMLElement> {
 const glyphs = (chord: string): string => formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+');
 
 describe('work tab header', () => {
-  it('the stage strip: why and the stage track; key, title and Actions live in the view header (#576)', async () => {
+  it('the stage strip: why and the stage track; key, title and Actions live in the view header (#576), the strip in the Info drawer (#582)', async () => {
     const w = item(0); // SHOP-142, Claude working
     mountHeader(w);
     const header = await screen.findByTestId('work-header');
@@ -360,8 +368,16 @@ describe('work tab header', () => {
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).not.toBe('remote_new'));
   });
 
+  it('clears claude_replied while the tab is shown, drawer closed or not (#489)', async () => {
+    const w = { ...item(3), claude_replied: true };
+    work.upsert(w);
+    mountHeader(w);
+    await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'work_seen')).toBe(true));
+    await waitFor(() => expect(work.get(w.id)?.claude_replied).toBe(false));
+  });
+
   it('shows a placeholder for an unknown work item', async () => {
-    render(WorkContext, { props: { projectId: 'shop', workItemId: 'nope' } });
+    render(Stage, { props: { workItemId: 'nope' } });
     expect(await screen.findByText('Work item not found')).toBeTruthy();
   });
 });

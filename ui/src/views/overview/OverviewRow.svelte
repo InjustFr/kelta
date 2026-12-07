@@ -39,7 +39,8 @@
         return s.claude?.preview ?? '';
     }
   });
-  const track = $derived(row.run ? runTrack(row.run) : null);
+  // A workflow that declares no meta.phases has no stations to show.
+  const track = $derived(row.run?.phases.length ? runTrack(row.run) : null);
 </script>
 
 <button
@@ -170,6 +171,7 @@
   }
   .mini {
     flex: none;
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: var(--k-s1);

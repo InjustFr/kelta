@@ -70,7 +70,14 @@ let lastJump: string | null = null;
 export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   flushJump();
   // shortcut: orders by `first` (creation / run start), not by when this window saw the state change (Overview's stateClock); upgrade when SessionInfo carries its status time.
-  const queue = groupRows(overviewRows().map((r) => ({ ...r, at: r.first })))
+  const rows = overviewRows();
+  // A run waiting on a listed session is that session waiting: one entry, as stateCounts counts it.
+  const listed = new Set(rows.filter((r) => r.session && !r.run).map((r) => r.session!.id));
+  const queue = groupRows(
+    rows
+      .filter((r) => !(r.run && r.state === 'needs' && r.session && listed.has(r.session.id)))
+      .map((r) => ({ ...r, at: r.first })),
+  )
     .filter((g) => g.state === 'needs' || g.state === 'failed')
     .flatMap((g) => g.rows);
   if (queue.length === 0) return hud.show(t('nothing waiting'));

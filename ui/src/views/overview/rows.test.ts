@@ -26,6 +26,15 @@ describe('nextAttention (⌘J)', () => {
     expect(hud.text.startsWith(`${n} of ${n} · `)).toBe(true);
   });
 
+  it('lists a session and the run waiting on it once', async () => {
+    const id = '0199a6b2-0000-7000-8000-000000000005';
+    sessions.byId = Object.fromEntries(Object.entries(sessions.byId).filter(([k]) => k === id));
+    workflowRuns.list = workflowRuns.list.filter((r) => r.session_uuid.endsWith('0005'));
+    expect(workflowRuns.list.length).toBe(1);
+    await nextAttention();
+    expect(hud.text).toMatch(/^1 of 1 · Needs you · /);
+  });
+
   it('says so when nothing waits', async () => {
     sessions.byId = {};
     workflowRuns.list = [];

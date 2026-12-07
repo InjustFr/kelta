@@ -23,7 +23,7 @@ import { layout, projects, sessions, settings, tickets, toasts, ui, work } from 
 import { reviewKey } from '$lib/stores/reducers';
 
 import { prompts } from '../../shell/confirm.svelte';
-import { currentTab, focusedSession, revealSession } from '../../shell/nav';
+import { currentTab, focusedSession, hasInfo, revealSession } from '../../shell/nav';
 import {
   askClaudeToResolve,
   fixChecks,
@@ -42,7 +42,7 @@ import { goToWork, openReview, showZoomedInWorkTab } from './nav';
 import type { Phase, WorkActionId } from './phase';
 import { selection } from './selection.svelte';
 import { startAnotherPr, startWorkOnTicket } from './startWork';
-import { story } from './story/panel.svelte';
+import { info } from './info.svelte';
 import { ACTIONS_EVENT, askFocused, workUi } from './ui.svelte';
 
 export const NOT_YET = msg('not available yet');
@@ -556,11 +556,10 @@ registerAction('work.menu', async (args) => {
   if (args?.id || !askFocused(ACTIONS_EVENT)) await openWorkMenu(args);
 });
 registerAction('work.next', onFocused(runPrimary));
-registerAction('work.story', () => {
+registerAction('info.toggle', () => {
   const tab = ui.view ? null : currentTab();
-  if (tab?.work_item_id) {
-    story.toggle(tab.id);
-  } else ui.openOverlay('palette');
+  if (tab && hasInfo(tab)) info.toggle(tab.id);
+  else ui.openOverlay('palette');
 });
 for (const a of WORK_ACTIONS)
   if (a.key)
