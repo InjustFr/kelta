@@ -300,7 +300,7 @@ test.describe('terminal pane', () => {
       .toBe('#18191c');
   });
 
-  test('a selected theme recolours chrome, open terminals and the palette live', async ({ page }) => {
+  test('a selected theme recolours open terminals and the palette live, not the chrome', async ({ page }) => {
     await boot(page);
     const set = (path: string, value: unknown) =>
       page.evaluate(
@@ -327,6 +327,8 @@ test.describe('terminal pane', () => {
     await set('app.theme', 'dark');
     await expect.poll(lastPalette).toBe('#18191c');
     const bezel = await css('--k-bezel');
+    const fg = await css('--k-fg');
+    const well = await css('--k-well');
     const before = await inline();
 
     await set('themes.x', {
@@ -337,10 +339,10 @@ test.describe('terminal pane', () => {
     });
     await set('app.dark_theme', 'x');
     await expect.poll(lastPalette).toBe('#002b36');
-    expect(await css('--k-well')).toBe('#002b36');
     expect(await css('--k-term-bg')).toBe('#002b36');
-    expect(await css('--k-fg')).toBe('#93a1a1');
-    expect(await css('--k-bezel')).toBe(bezel); // unset tokens keep the Bezel value
+    expect(await css('--k-well')).toBe(well); // UI tokens stay light / dark (#586)
+    expect(await css('--k-fg')).toBe(fg);
+    expect(await css('--k-bezel')).toBe(bezel);
     await expect.poll(viewBg).toBe('#002b36');
 
     await set('app.dark_theme', 'bezel-dark');

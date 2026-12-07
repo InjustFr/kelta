@@ -3,6 +3,7 @@ import { msg } from '$lib/i18n/index.svelte';
 import type { CopyTable } from './index';
 
 export const APPEARANCE = msg('Appearance');
+export const COLOURS = msg('Colours'); // Terminal › Colours, where the theme picker lives
 const STARTUP = msg('Startup & quit');
 export const UPDATES = msg('Updates');
 const WORKSPACE = msg('Workspace');
@@ -29,13 +30,13 @@ export default {
     options: { system: { label: msg('Follow the system') } },
   },
   'app.dark_theme': {
-    group: APPEARANCE,
+    group: COLOURS,
     order: 1,
     label: msg('Dark theme'),
     help: msg('Theme id used in dark mode: bezel-dark or a [themes.<id>] with base = "dark".'),
   },
   'app.light_theme': {
-    group: APPEARANCE,
+    group: COLOURS,
     order: 2,
     label: msg('Light theme'),
     help: msg('Theme id used in light mode: bezel-light or a [themes.<id>] with base = "light".'),

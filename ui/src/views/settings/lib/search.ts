@@ -8,6 +8,7 @@ import { t } from '$lib/i18n/index.svelte';
 
 import { fuzzyScore } from '../../../shell/palette/fuzzy';
 import { COPY, onThisPlatform } from '../copy';
+import { COLOURS } from '../copy/general';
 
 import type { LayerFile } from './editor.svelte';
 import { getAt, joinPath, splitPath } from './paths';
@@ -157,6 +158,16 @@ export function buildSearchIndex(
         anchor: r.anchor,
       });
   }
+  // The theme slots are picked in Terminal › Colours: their key entries open there, not in General.
+  const terminal = sections.find((s) => s.id === 'terminal');
+  if (terminal)
+    for (const e of out)
+      if (e.kind === 'key' && (e.path === 'app.dark_theme' || e.path === 'app.light_theme'))
+        Object.assign(e, {
+          section: 'terminal',
+          anchor: 'theme-picker',
+          crumb: `${sectionLabel(terminal)} › ${t(COLOURS)}`,
+        });
   const keysSection = sections.find((s) => s.id === 'keys');
   if (keysSection)
     for (const a of ACTIONS)

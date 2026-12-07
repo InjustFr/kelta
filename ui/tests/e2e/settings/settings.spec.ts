@@ -18,9 +18,12 @@ test.describe('settings pane', () => {
     await expect(field).toBeVisible();
     await expect(field.locator('[data-testid="source-badge"]')).toHaveAttribute('data-source', 'default');
 
-    // switch to the Project layer
-    await page.getByTestId('applies-to').click();
+    // switch to the Project layer: the scope menu is on the project's card in Projects
+    await page.locator('nav [data-section="projects"]').click();
+    await page.locator('[data-project-id="shop"]').getByTestId('applies-to').click();
     await page.getByRole('menuitem', { name: /^Shop(?! ›)/ }).click();
+    await page.locator('nav [data-section="terminal"]').click();
+    await expect(field).toBeVisible();
     await expect(page.locator('[data-testid="settings-section"]')).toHaveAttribute('data-layer', 'project');
 
     const input = field.getByRole('spinbutton');
@@ -36,7 +39,7 @@ test.describe('settings pane', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Changed by you: a global and a project change, where each is set, narrowed by search, reset (#474)', async ({
+  test('Changed by you: typing changed, a global and a project change, where each is set, narrowed by search, reset (#474, #586)', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -53,14 +56,15 @@ test.describe('settings pane', () => {
         value: 'feat/{key}',
       });
     });
-    await page.getByRole('button', { name: /Changed by you/ }).click();
+    const search = page.getByRole('searchbox', { name: 'Search settings' });
+    await search.fill('changed');
     const list = page.getByTestId('changed-settings');
     const font = list.locator('li', { hasText: 'terminal.font_size' });
     const branch = list.locator('li', { hasText: 'worktree.branch_template' });
     await expect(font).toContainText('All projects');
     await expect(branch).toContainText('Shop');
 
-    await page.getByRole('searchbox', { name: 'Search settings' }).fill('font size');
+    await search.fill('changed font size');
     await expect(font).toBeVisible();
     await expect(branch).toHaveCount(0);
 
@@ -97,7 +101,6 @@ test.describe('settings pane', () => {
     const font = page.locator('[data-testid="field"][data-path="terminal.font_size"]');
     await expect(font.getByTestId('override')).toHaveText('Shop uses 16 →');
     await font.getByTestId('override').click();
-    await expect(page.getByTestId('applies-to')).toHaveText('Shop');
     await expect(page.getByTestId('layer-help')).toContainText('Changes here apply to Shop only.');
     await expect(font).toHaveAttribute('data-revealed', '');
     await expect(font.getByTestId('reset')).toHaveAccessibleName('Use the All projects value again');
@@ -112,12 +115,15 @@ test.describe('settings pane', () => {
     await expect(lang.getByRole('combobox')).toHaveCount(0);
     await expect(lang).toContainText('The same for every project.');
     await lang.getByRole('button', { name: 'Change in All projects →' }).click();
-    await expect(page.getByTestId('applies-to')).toHaveText('All projects');
+    await expect(page.getByTestId('layer-help')).toHaveCount(0);
     await expect(lang.getByRole('combobox')).toBeEnabled();
 
-    await page.getByTestId('applies-to').click();
+    await page.locator('nav [data-section="projects"]').click();
+    await page.locator('[data-project-id="shop"]').getByTestId('applies-to').click();
     await page.getByRole('menuitem', { name: /^Shop › api/ }).click();
     await expect(page.getByTestId('repo-untrusted')).toBeVisible();
+    await page.getByTestId('layer-back').click();
+    await expect(page.getByTestId('layer-help')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -164,7 +170,7 @@ test.describe('settings pane', () => {
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${HARNESS}?view=settings&section=terminal`);
     const nav = page.getByRole('navigation', { name: 'Settings sections' });
-    await expect(nav.getByRole('heading')).toHaveText(['Basics', 'Work', 'Integrations', 'Advanced']);
+    await expect(nav.getByRole('heading')).toHaveText(['Tickets and pull requests']);
 
     // a rarely changed key sits in the closed Advanced block
     const advanced = page.getByTestId('advanced');
@@ -185,8 +191,12 @@ test.describe('settings pane', () => {
     await expect(page.locator('[data-testid="search-results"] [data-testid="field"]')).toHaveCount(1);
 
     await search.fill('');
-    await nav.getByText('Triggers').click();
-    await page.getByTestId('toml-only').getByRole('button', { name: 'Edit TOML' }).click();
+    await nav.locator('[data-section="integrations"]').click();
+    await page
+      .locator('[data-subsection="triggers"]')
+      .getByTestId('toml-only')
+      .getByRole('button', { name: 'Edit TOML' })
+      .click();
     await expect(page.getByTestId('edit-toml-toggle')).toHaveText('Back to form');
     expect(errors).toEqual([]);
   });
@@ -339,6 +349,24 @@ test.describe('settings over the window (#410)', () => {
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);
   });
 
+  test('The §0 audit: Settings › General shows at most 20 controls besides the section rows (#586)', async ({
+    page,
+  }) => {
+    await boot(page, 'macos');
+    await dispatch(page, 'settings.open', { section: 'general' });
+    await page.getByTestId('settings-section').waitFor();
+    const pane = page.getByTestId('settings-pane');
+    const n = await pane.evaluate(
+      (root) =>
+        [...root.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]')].filter(
+          (e) => e.offsetParent !== null && !e.closest('nav'),
+        ).length,
+    );
+    expect(n).toBeLessThanOrEqual(20);
+    await expect(page.getByTestId('applies-to')).toHaveCount(0);
+    await expect(pane.getByRole('button', { name: 'Changed by you' })).toHaveCount(0);
+  });
+
   test('settings.open { key } and the terminal pane menu land on the highlighted row (#477)', async ({
     page,
   }) => {
@@ -347,7 +375,7 @@ test.describe('settings over the window (#410)', () => {
     const current = page.locator('[data-testid="settings-pane"] nav [aria-current="page"]');
     await dispatch(page, 'settings.open', { key: 'tickets.wip_limit' });
     await expect(revealed).toHaveAttribute('data-path', 'tickets.wip_limit');
-    await expect(current).toHaveAttribute('data-section', 'worktree');
+    await expect(current).toHaveAttribute('data-section', 'projects');
     await expect(page.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('');
     await dispatch(page, 'settings.open'); // closes it
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);

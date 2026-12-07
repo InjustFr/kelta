@@ -2,7 +2,7 @@
 
 1. In Linear, open Settings > Security & access and create a personal API key.
 2. Store it: `secret = "keyring:linear-acme"`, `env:LINEAR_API_KEY` or `command:pass show linear`.
-   (Settings > Accounts > Add account > Linear does this for you.)
+   (Settings > Integrations > Accounts > Add account > Linear does this for you.)
 3. Add the account and bind a view:
 
 ```toml

@@ -11,7 +11,15 @@ import SourceBadge from './fields/SourceBadge.svelte';
 import { SettingsEditor, type LayerFile } from './lib/editor.svelte';
 import { splitPath } from './lib/paths';
 import { fieldKind, leafFields, nodeAt, type FieldKind, type SchemaNode } from './lib/schema';
-import { ADVANCED, isAdvanced, SECTION_GROUPS, SECTION_ROOTS, TOML_ROOTS } from './lib/sections';
+import {
+  ADVANCED,
+  isAdvanced,
+  pageOf,
+  PAGE_PARTS,
+  SECTION_GROUPS,
+  SECTION_ROOTS,
+  TOML_ROOTS,
+} from './lib/sections';
 import SectionForm from './SectionForm.svelte';
 
 const schema = schemaJson as unknown as SchemaNode;
@@ -62,10 +70,30 @@ describe('every schema key stays reachable (#282)', () => {
     }
   });
 
-  it('every section sits in exactly one nav group', () => {
-    const grouped = SECTION_GROUPS.flatMap((g) => g.ids);
-    expect(new Set(grouped).size).toBe(grouped.length);
-    for (const s of settingsSections) expect(grouped, s.id).toContain(s.id);
+  it('every section is a nav page or a part of exactly one page (#586)', () => {
+    const pages = SECTION_GROUPS.flatMap((g) => g.ids);
+    const all = [...pages, ...Object.values(PAGE_PARTS).flat()];
+    expect(new Set(all).size).toBe(all.length);
+    for (const s of settingsSections) expect(all, s.id).toContain(s.id);
+    expect(pages).toEqual([
+      'general',
+      'projects',
+      'claude',
+      'terminal',
+      'keys',
+      'notifications',
+      'integrations',
+      'advanced',
+      'sources',
+      'reviews',
+      'tags',
+    ]);
+    expect([pageOf('accounts'), pageOf('worktree'), pageOf('health'), pageOf('keys')]).toEqual([
+      'integrations',
+      'projects',
+      'advanced',
+      'keys',
+    ]);
   });
 
   const sections = Object.keys(SECTION_ROOTS) as SettingsSectionId[];

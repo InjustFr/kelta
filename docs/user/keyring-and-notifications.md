@@ -29,7 +29,7 @@ Start it from your session (`exec-once = gnome-keyring-daemon --start --componen
 
 ### Encrypted file (no keyring needed)
 
-Pick "Encrypted file (passphrase)" as the token source, then in Settings > Accounts > Secret storage choose
+Pick "Encrypted file (passphrase)" as the token source, then in Settings > Integrations > Accounts > Secret storage choose
 a passphrase (the first time creates the file). Kelta asks for it once per run, at startup, when an account
 uses a `file:` reference. There is no recovery: a forgotten passphrase means deleting `secrets.enc` and
 setting the tokens again.
