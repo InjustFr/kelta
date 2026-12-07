@@ -76,7 +76,7 @@
   function pick(v: string): void {
     chosen = v;
     // The detail and the selection belong to the old workflow.
-    detailOpen = false;
+    if (detailOpen) closeDetail();
     sel = null;
     tick += 1;
     persistPaneContent(projectId, paneId, { workflow: v });
@@ -130,6 +130,10 @@
   // The pane takes the keys on open, as the Queue does (InboxPane.svelte:551-553).
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  });
+  // The open run left the board: the detail unmounts, so the keys come back to the pane.
+  $effect(() => {
+    if (detailOpen && !cur) closeDetail();
   });
   $effect(() => {
     if (curId) root?.querySelector(`[data-run="${curId}"]`)?.scrollIntoView?.({ block: 'nearest' });
@@ -189,8 +193,10 @@
     else if (e.key === 'j' || e.key === 'ArrowDown') step(1);
     else if (e.key === 'k' || e.key === 'ArrowUp') step(-1);
     // Space shows or hides the detail (as in the Tickets list); the keyboard's way in to phases, agents, logs and the PR link.
-    else if (e.key === ' ') detailOpen = !detailOpen;
-    else if (e.key === 'Enter') {
+    else if (e.key === ' ') {
+      if (detailOpen) closeDetail();
+      else detailOpen = true;
+    } else if (e.key === 'Enter') {
       if (canSession(r)) openSession(r);
       else detailOpen = true;
     } else if (e.key === 'o') openTicket(r);

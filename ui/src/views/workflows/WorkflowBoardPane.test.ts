@@ -205,8 +205,16 @@ describe('WorkflowBoardPane', () => {
     expect(screen.getByTestId('run-detail')).toBeTruthy();
     await fireEvent.keyDown(d, { key: ' ' });
     expect(screen.queryByTestId('run-detail')).toBeNull();
+    expect(document.activeElement).toBe(pane);
     await fireEvent.keyDown(pane, { key: 'Enter' });
     expect(await screen.findByTestId('run-detail')).toBeTruthy();
+    await fireEvent.keyDown(pane, { key: 'Escape' });
+    // `]` with the detail focused closes it and keeps the keys on the pane.
+    await fireEvent.keyDown(pane, { key: ' ' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('run-detail')));
+    await fireEvent.keyDown(document.activeElement!, { key: ']' });
+    expect(screen.queryByTestId('run-detail')).toBeNull();
+    expect(document.activeElement).toBe(pane);
   });
 
   it('a run whose session is not in Kelta shows its board phase and agent, no Open session', async () => {
