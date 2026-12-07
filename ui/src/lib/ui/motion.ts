@@ -10,8 +10,8 @@ import type { Animations } from '$lib/gen';
 
 export type Motion = 'on' | 'reduced' | 'off';
 
-/** Mirrors --k-duration-fast / --k-duration (ms); cubicOut is --k-ease. */
-export const DURATION = { fast: 90, base: 150 } as const;
+/** Mirrors --k-duration-fast / --k-duration / --k-dur-move (ms); cubicOut is --k-ease. */
+export const DURATION = { fast: 90, base: 150, move: 160 } as const;
 
 let chosen: Motion = 'on';
 
@@ -53,7 +53,11 @@ export function fadeMove(
 }
 
 /** FLIP for keyed lists (`animate:glide`): a row that moves slides to its new place; never when reduced. */
-export function glide(node: Element, rects: { from: DOMRect; to: DOMRect }): AnimationConfig {
+export function glide(
+  node: Element,
+  rects: { from: DOMRect; to: DOMRect },
+  { duration = DURATION.base }: { duration?: number } = {},
+): AnimationConfig {
   if (motion() !== 'on') return { duration: 0 };
-  return flip(node, rects, { duration: DURATION.base, easing: cubicOut });
+  return flip(node, rects, { duration, easing: cubicOut });
 }

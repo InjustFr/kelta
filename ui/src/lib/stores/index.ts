@@ -94,6 +94,7 @@ export function bootstrap(): Promise<BootstrapResult> {
         }),
       ],
       ['session_list', sessions.load()],
+      ['outside_list', sessions.loadOutside()],
       ['work_list', work.load()],
       ['tags_get', tags.load()],
       ['settings_effective', settings.load().then((r) => (r.error ? Promise.reject(r.error) : r))],

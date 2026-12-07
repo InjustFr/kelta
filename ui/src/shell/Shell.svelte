@@ -65,6 +65,7 @@
   import ViewHeader from './ViewHeader.svelte';
   import WhichKey from './WhichKey.svelte';
   import Workspace from './Workspace.svelte';
+  import FilterChip from '../views/overview/FilterChip.svelte';
   import { GLOBAL_VIEWS, loadGlobalLayout } from '../views/work/nav';
 
   let prefixArmed = $state(false);
@@ -403,6 +404,7 @@
             {scoped} · {t('Show all projects')}
           </Button>
         {/if}
+        {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
       </ViewHeader>
       {#if ui.settings}
         <GlobalHost view="settings" />
