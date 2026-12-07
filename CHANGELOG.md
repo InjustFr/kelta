@@ -2,6 +2,16 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.22.0](https://github.com/InjustFr/kelta/compare/v1.21.2...v1.22.0) (2026-12-07)
+
+### Features
+
+* **desktop:** clicking a notification opens the session or run that raised it ([#674](https://github.com/InjustFr/kelta/issues/674)) ([35ac0c2](https://github.com/InjustFr/kelta/commit/35ac0c2038683295e9b9206f79d47d050f323e55)), closes [#647](https://github.com/InjustFr/kelta/issues/647) [#647](https://github.com/InjustFr/kelta/issues/647)
+
+### Bug Fixes
+
+* **ui:** Claude question options wrap, multi-line questions keep their lines, ages above 48h read in days ([#667](https://github.com/InjustFr/kelta/issues/667)) ([aa23b94](https://github.com/InjustFr/kelta/commit/aa23b943f3f23c3375076c84d62c1ae0258c6ea4)), closes [#645](https://github.com/InjustFr/kelta/issues/645)
+
 ## [1.21.2](https://github.com/InjustFr/kelta/compare/v1.21.1...v1.21.2) (2026-12-07)
 
 ### Bug Fixes
