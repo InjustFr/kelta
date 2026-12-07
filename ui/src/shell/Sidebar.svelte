@@ -7,16 +7,16 @@
   import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
   import { allPanes, paneSession } from '$lib/layout';
   import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
-  import { STATE_WORD, stateOf, type RunState } from '$lib/state';
+  import { STATE_WORD, stateOf } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
   import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
   import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
   import { ICON_FOR } from '$lib/ui/icons';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { stateClock } from '$lib/ui/stateClock.svelte';
 
-  import { currentSections } from '../views/inbox/now';
+  import { stateCounts } from '../views/overview/overview';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
@@ -49,11 +49,12 @@
   // `project.goto.N` index of each tab row.
   const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
 
-  // The badges: Claude sessions that need you or failed, and running workflow runs.
-  const claude = $derived(sessions.all.filter((s) => s.kind.type === 'claude').map(stateOf));
-  // The rows of Now's "needs you" section, outside-Kelta Claude sessions included.
-  const needs = $derived(currentSections().find((s) => s.id === 'needs_you')?.rows.length ?? 0);
-  const failed = $derived(claude.filter((s) => s === 'failed').length);
+  // The badges: Needs you and Failed of the rows Overview lists (#575), and running workflow runs.
+  const counts = $derived(
+    stateCounts(sessions.all, sessions.elsewhere, (id) => projects.byId(id)?.open === true),
+  );
+  const needs = $derived(counts.needs);
+  const failed = $derived(counts.failed);
   const running = $derived(
     Object.values(sessions.runs)
       .flat()
@@ -84,8 +85,6 @@
 
   // ---- elapsed time of a Working or Needs you row ----
 
-  // shortcut: elapsed counts from when this window saw the row enter its state, not from the core; upgrade when SessionInfo carries its status time.
-  const since = new SvelteMap<string, { state: RunState | null; at: number }>();
   const states = $derived(
     new Map(
       railProjects().flatMap((p) =>
@@ -93,18 +92,7 @@
       ),
     ),
   );
-  $effect(() => {
-    for (const [id, s] of states) if (since.get(id)?.state !== s) since.set(id, { state: s, at: Date.now() });
-  });
-  let now = $state(Date.now());
-  const timed = $derived([...states.values()].some((s) => s === 'working' || s === 'needs'));
-  // Re-armed one-shot (no intervals, ARCHITECTURE §13), only while a row shows its elapsed time: nothing runs at idle.
-  $effect(() => {
-    void now;
-    if (!timed) return;
-    const timer = setTimeout(() => (now = Date.now()), 30_000);
-    return () => clearTimeout(timer);
-  });
+  const clock = stateClock(() => states);
 
   // ---- menus and drags (the rail's) ----
 
@@ -529,7 +517,7 @@
                   <span class="name">{text}</span>
                   {#if st === 'working' || st === 'needs'}
                     <span class="time k-num"
-                      >{elapsed(now - (since.get(`${p.id}/${tab.id}`)?.at ?? now))}</span
+                      >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
                     >
                   {/if}
                 </button>

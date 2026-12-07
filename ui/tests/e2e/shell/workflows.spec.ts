@@ -3,9 +3,30 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Layout } from '$lib/gen';
 
-import { activeProject, boot, callsOf, dispatch, withTracker } from './helpers';
+import { SESSIONS, activeProject, boot, callsOf, dispatch, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
+
+const CLAUDE_RUN = {
+  run_id: 'wf_a1b2c3d4',
+  session_id: SESSIONS.shopClaude,
+  name: 'ticket-pass',
+  status: 'running',
+  phases: [
+    { title: 'Triage', agents: [{ id: 'a1', label: 'triage-shop#142', done: true }] },
+    { title: 'Spec', agents: [{ id: 'a2', label: 'spec-shop#142', done: false }] },
+  ],
+  duration_ms: null,
+  total_tokens: null,
+  total_tool_calls: null,
+  result: null,
+  logs: ['Triage: ready', 'Spec: reading the code'],
+};
+const emitClaudeRun = (page: Page) =>
+  page.evaluate(
+    (run) => window.__keltaMock!.emit({ type: 'workflow.updated', run: run as never }),
+    CLAUDE_RUN,
+  );
 
 const rows = (host: Locator, group: string) =>
   host.getByRole('region', { name: group }).locator('[data-run]');
@@ -28,17 +49,69 @@ test('the rail and the palette action open the board, and the pick survives a re
   await expect(page.getByTestId('view-header-title').locator('svg.k-icon')).toHaveCount(1);
   expect(await activeProject(page)).toBe('shop');
 
-  await host.getByLabel('Workflow').selectOption('feature-build');
+  await host.locator('[data-workflow="feature-build"]').click();
   await expect
     .poll(async () => JSON.stringify(await globalSave(page)))
     .toContain('"kind":"workflow_board","workflow":"feature-build"');
   await page.reload();
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
-  await expect(page.getByTestId('global-host').getByLabel('Workflow')).toHaveValue('feature-build');
+  await expect(page.getByTestId('global-host').locator('[data-workflow="feature-build"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(page.getByTestId('view-header-title')).toHaveText('feature-build');
 
   await page.getByTestId('sidebar-tickets').click();
   await dispatch(page, 'workflows.open');
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
+});
+
+test('the list shows every workflow with its counts, and ] moves the board to the next one', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.getByTestId('sidebar-workflows').click();
+  const host = page.getByTestId('global-host');
+  const items = host.locator('[data-workflow]');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toHaveAttribute('data-workflow', 'ticket-pass');
+  await expect(host.locator('[data-workflow="ticket-pass"] .counts')).toHaveText('1 running · 1 failed');
+  await expect(host.locator('[data-workflow="feature-build"] .counts')).toHaveText('1 running');
+  await expect(items.first().locator('svg.k-icon')).toHaveCount(1);
+  await expect(host.getByTestId('workflow-board')).toBeFocused();
+
+  await page.keyboard.press(']');
+  await expect(page.getByTestId('view-header-title')).toHaveText('feature-build');
+  await expect
+    .poll(async () => (await callsOf(page, 'workflow_board')).at(-1)?.args)
+    .toEqual({ workflow: 'feature-build' });
+  await expect(host.locator('[data-workflow="feature-build"]')).toHaveAttribute('aria-current', 'true');
+});
+
+test('clicking a run opens its detail with its phases and agents; Ticket opens the browser with the tracker setting off', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.__keltaMockSettings = { 'app.tracker_views': false };
+  });
+  await boot(page);
+  await page.getByTestId('sidebar-workflows').click();
+  const host = page.getByTestId('global-host');
+  await expect(host.locator('[data-station]')).toHaveCount(7);
+  await emitClaudeRun(page);
+  await host.locator('[data-run="wf_a1b2c3d4"]').click();
+  const d = host.getByTestId('run-detail');
+  await expect(d).toBeVisible();
+  await expect(d.locator('[data-phase]')).toHaveCount(2);
+  await expect(d.getByRole('img', { name: 'done' })).toHaveCount(1);
+  await expect(d.getByRole('img', { name: 'running' })).toHaveCount(1);
+  await expect(d.getByRole('button', { name: 'Open session' })).toBeVisible();
+  const ticket = d.getByRole('button', { name: 'Ticket' });
+  await expect(ticket.locator('svg.k-icon')).toHaveCount(2);
+  await ticket.click();
+  await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(d).toHaveCount(0);
 });
 
 test('worst-case data: titles clamp to one line, labels ellipsize, 30 runs scroll with the left cell sticky', async ({
@@ -110,7 +183,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
 
-    test(`workflows screenshot ${colorScheme}`, async ({ page }) => {
+    test(`workflows screenshot ${colorScheme}, detail open on a running run`, async ({ page }) => {
       await boot(page);
       await page.getByTestId('sidebar-workflows').click();
       const host = page.getByTestId('global-host');
@@ -130,6 +203,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_failed' } as never });
       });
       await expect(host.locator('[data-run="wf_failed"][data-state="failed"]')).toBeVisible();
+      await emitClaudeRun(page);
+      await host.locator('[data-run="wf_a1b2c3d4"]').click();
+      await expect(host.getByTestId('run-detail').getByRole('img', { name: 'running' })).toBeVisible();
       const path = test.info().outputPath(`workflows-${colorScheme}.png`);
       await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
       await test.info().attach(`workflows-${colorScheme}`, { path, contentType: 'image/png' });
