@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `All projects ▾` in the window's top bar (#409, #429): sets the scope Now, Tickets and Reviews share.
+  // `All projects ▾` in the context bar (#409, #429): sets the scope Now, Tickets and Reviews share.
   import { t } from '$lib/i18n/index.svelte';
   import { projects } from '$lib/stores';
   import { Select } from '$lib/ui';
@@ -39,11 +39,5 @@
     height: var(--k-control-height-sm);
     max-width: 240px;
     text-overflow: ellipsis;
-  }
-
-  @container contextbar (max-width: 840px) {
-    .scope :global(select) {
-      max-width: 140px;
-    }
   }
 </style>

@@ -118,7 +118,6 @@ test.describe('sidebar', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
     await expect(page.getByTestId('sidebar')).toHaveCount(0);
-    await expect(page.getByTestId('context-sidebar')).toBeVisible();
 
     await page.reload();
     await waitForAttached(page, 2);

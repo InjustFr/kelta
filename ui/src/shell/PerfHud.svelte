@@ -86,7 +86,7 @@
   .hud {
     position: absolute;
     right: var(--k-space-3);
-    bottom: calc(var(--k-statusbar-height) + 4px);
+    bottom: 4px;
     z-index: var(--k-z-menu);
     width: 340px;
     max-height: 60vh;

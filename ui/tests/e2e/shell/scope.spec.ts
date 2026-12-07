@@ -1,13 +1,30 @@
-// One project scope for the global lists (#409): the top bar's menu sets it (#429), Tickets, Reviews and
-// Now follow it, keep it when switching view, and it survives a reload.
+// One project scope for the global lists (#409): the per-project actions set it, `scope.clear` resets it (#574),
+// Tickets, Reviews and Now follow it, keep it when switching view, and it survives a reload.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, withTracker } from './helpers';
+import { boot, dispatch, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
 const host = (page: Page) => page.getByTestId('global-host');
-const scopeOf = (page: Page) => page.getByTestId('contextbar').getByTestId('list-scope').locator('select');
+
+test('no scope select on screen', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('sidebar-tickets').click();
+  await expect(page.getByTestId('list-scope')).toHaveCount(0);
+});
+
+test('a set scope shows in the header and its button clears it', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('sidebar-tickets').click();
+  await expect(page.getByTestId('scope-clear')).toHaveCount(0);
+  await dispatch(page, 'tickets.open', { project_id: 'shop' });
+  const clear = page.getByTestId('scope-clear');
+  await expect(clear).toContainText('Show all projects');
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await expect(host(page).locator('[data-key="redmine-corp:4567"]')).toBeVisible();
+});
 
 test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that scope', async ({ page }) => {
   await boot(page);
@@ -17,17 +34,20 @@ test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that sco
   await expect(shop).toBeVisible();
   await expect(billing).toBeVisible();
 
-  await scopeOf(page).selectOption('shop');
+  await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await expect(billing).toHaveCount(0);
   await expect(shop).toBeVisible();
 
   await page.getByTestId('sidebar-reviews').click();
-  await expect(scopeOf(page)).toHaveValue('shop');
+  const pane = host(page).getByTestId('reviews-pane');
+  await expect(pane.locator('[data-key="github-acme:acme/shop-api#311"]')).toBeVisible();
+  await expect(pane.locator('[data-key="gitlab-corp:fin/billing/core#42"]')).toHaveCount(0);
   await page.reload();
-  await expect(scopeOf(page)).toHaveValue('shop');
+  await expect(pane.locator('[data-key="gitlab-corp:fin/billing/core#42"]')).toHaveCount(0);
+  await expect(pane.locator('[data-key="github-acme:acme/shop-api#311"]')).toBeVisible();
 });
 
-test('Reviews: scoping to Billing leaves its pull requests, All projects brings the rest back', async ({
+test('Reviews: scoping to Billing leaves its pull requests, scope.clear brings the rest back', async ({
   page,
 }) => {
   await boot(page);
@@ -38,11 +58,11 @@ test('Reviews: scoping to Billing leaves its pull requests, All projects brings 
   await expect(shopPr).toBeVisible();
   await expect(billingPr).toBeVisible();
 
-  await scopeOf(page).selectOption('billing');
+  await dispatch(page, 'reviews.open', { project_id: 'billing' });
   await expect(shopPr).toHaveCount(0);
   await expect(billingPr).toBeVisible();
 
-  await scopeOf(page).selectOption('');
+  await dispatch(page, 'scope.clear');
   await expect(shopPr).toBeVisible();
 });
 
@@ -56,10 +76,8 @@ test('Now: scoping to Billing hides Shop rows and the header counts follow', asy
   const header = now.getByTestId('now-header');
   const before = await header.textContent();
 
-  await scopeOf(page).selectOption('billing');
+  await dispatch(page, 'tickets.open', { project_id: 'billing' });
+  await page.keyboard.press('Control+Shift+Digit0');
   await expect(shopTicket).toHaveCount(0);
   await expect(header).not.toHaveText(before ?? '');
-
-  await page.getByTestId('sidebar-tickets').click();
-  await expect(scopeOf(page)).toHaveValue('billing');
 });

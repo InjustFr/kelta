@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from '@testing-library/svelte';
+import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createMockTransport } from '$lib/ipc/mock';
@@ -9,6 +9,7 @@ import '../views/tools/actions';
 import './actions';
 import Sidebar from './Sidebar.svelte';
 import { sidebar } from './sidebar-state.svelte';
+import { updates } from './updates.svelte';
 
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 
@@ -58,12 +59,32 @@ describe('Sidebar', () => {
     expect(row(r, 'shop-t2').dataset.state).toBeUndefined();
   });
 
+  it('Overview counts an outside Claude session that needs input, tracker views off', async () => {
+    const r = await setup(false);
+    sessions.apply({
+      type: 'outside.updated',
+      session: {
+        id: 'u1',
+        cwd: '/src/shop',
+        title: 'Fix checkout',
+        status: 'needs_input',
+        pid: 42,
+        branch: null,
+        ticket: null,
+        preview: null,
+        updated_at: '2020-01-01T00:00:00Z',
+      },
+    });
+    await expect.poll(() => r.getByTestId('overview-needs').textContent).toBe('Needs you 2');
+    sessions.apply({ type: 'outside.removed', id: 'u1' });
+  });
+
   it('Overview counts Needs you and Failed, Workflows counts running runs', async () => {
     const r = await setup();
-    expect(r.getByTestId('overview-needs').textContent).toBe('Needs you1');
+    expect(r.getByTestId('overview-needs').textContent).toBe('Needs you 1');
     expect(r.queryByTestId('overview-failed')).toBeNull();
     sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'error' });
-    await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed1');
+    await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed 1');
     expect(r.queryByTestId('workflows-running')).toBeNull();
     sessions.runs = {
       [SHOP_CLAUDE]: [
@@ -81,7 +102,7 @@ describe('Sidebar', () => {
         },
       ],
     };
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working1');
+    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Working 1');
   });
 
   it('the Tracker group shows only with app.tracker_views', async () => {
@@ -102,5 +123,23 @@ describe('Sidebar', () => {
     overview.focus();
     await fireEvent.keyDown(overview, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(r.getByTestId('sidebar-workflows'));
+  });
+
+  it('footer: gauge usage line, Restart needed, Update ready, Settings button named with its chord', async () => {
+    const r = await setup();
+    const usage = r.getByTestId('sidebar-usage');
+    expect(usage.textContent).toMatch(/^\s*Claude \d+\/\d+/);
+    expect(usage.querySelector('use')?.getAttribute('href')).toContain('gauge');
+    expect(r.queryByTestId('sidebar-restart')).toBeNull();
+    settings.pendingRestart = ['claude.max_live'];
+    await waitFor(() => expect(r.getByTestId('sidebar-restart').textContent).toBe('Restart needed'));
+    settings.pendingRestart = [];
+    expect(r.queryByTestId('sidebar-update')).toBeNull();
+    updates.status = { state: { type: 'ready', version: '9.9.9' } } as typeof updates.status;
+    await waitFor(() =>
+      expect(r.getByTestId('sidebar-update').textContent).toContain('Update ready · Restart'),
+    );
+    updates.status = null;
+    expect(r.getByRole('button', { name: 'Settings' }).title).toMatch(/^Settings \(.+\)$/);
   });
 });

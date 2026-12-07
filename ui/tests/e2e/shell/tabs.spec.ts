@@ -1,16 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { boot, callsOf } from './helpers';
 
-test('the top bar has no tab list or tool strip; a work tab has no breadcrumb, its header names it', async ({
-  page,
-}) => {
+test('no tab list or tool strip in the view header; a work tab keeps its header', async ({ page }) => {
   await boot(page);
-  const bar = page.getByTestId('contextbar');
-  await expect(bar.getByTestId('context-crumb')).toHaveCount(0);
+  const bar = page.getByTestId('view-header');
   await expect(page.getByTestId('work-header-key')).toHaveText('SHOP-142');
   await expect(bar.locator('[role="tab"]')).toHaveCount(0);
   await expect(page.getByTestId('tool-strip')).toHaveCount(0);
-  await expect(bar.getByTestId('tab-plus')).toBeVisible();
+  await expect(bar.locator('button')).toHaveCount(0); // native decorations, project tab: no controls until #576
 });
 
 test('a sidebar row closes with a middle click, after the tab confirm', async ({ page }) => {
