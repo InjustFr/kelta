@@ -7,7 +7,8 @@ import { activeProject, boot, callsOf, dispatch, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
-const rows = (host: Locator, group: string) => host.getByRole('region', { name: group }).locator('[data-run]');
+const rows = (host: Locator, group: string) =>
+  host.getByRole('region', { name: group }).locator('[data-run]');
 
 async function globalSave(page: Page): Promise<unknown> {
   const saves = await callsOf(page, 'layout_save');
@@ -81,10 +82,9 @@ test('worst-case data: titles clamp to one line, labels ellipsize, 30 runs scrol
   expect(fit).toEqual({ clipped: true, inside: true });
 
   const scroll = host.locator('.scroll');
-  expect(await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollWidth > el.clientWidth])).toEqual([
-    true,
-    true,
-  ]);
+  expect(
+    await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollWidth > el.clientWidth]),
+  ).toEqual([true, true]);
   await scroll.evaluate((el) => {
     el.scrollLeft = 200;
     el.scrollTop = 300;
