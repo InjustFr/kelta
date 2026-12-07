@@ -5,25 +5,28 @@
 
   import { t } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
-  import type { WorkflowBoard, WorkflowBoardRun } from '$lib/gen';
+  import type { WorkflowBoard, WorkflowBoardRun, WorkflowRecentRun } from '$lib/gen';
   import { onUiEvent } from '$lib/ipc/events';
-  import { openExternal, trackerGet, workflowBoard } from '$lib/ipc/commands';
+  import { openExternal, reviewGet, trackerGet, workflowBoard, workflowRunsRecent } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { projects, sessions, settings, toasts, ui } from '$lib/stores';
   import { resolveProjectColor } from '$lib/theme';
-  import { Badge, Button, EmptyState, ErrorState, Select, Spinner, StateIcon } from '$lib/ui';
+  import { Badge, Button, EmptyState, ErrorState, Icon, Spinner, StateIcon } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
-  import { openFromNow, persistPaneContent } from '../work/nav';
-  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, span, stations } from './board';
+  import { openFromNow, openReview, persistPaneContent } from '../work/nav';
+  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, span, stations, workflowList } from './board';
+  import RunDetail from './RunDetail.svelte';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
 
   // Plain, not state: `load` rewrites it with the workflow core picked, and that must not re-run the effect.
   let chosen: string | null = untrack(() => content.workflow ?? null);
   let board = $state<WorkflowBoard | null>(null);
+  /** Every workflow's runs of the last 24 h: the list's counts (`board.runs` covers the chosen workflow only). */
+  let recent = $state<WorkflowRecentRun[]>([]);
   /** The first read failed: nothing to show yet. */
   let error = $state<Error | null>(null);
   /** A later refresh failed: the last board stays. */
@@ -35,9 +38,14 @@
   async function load(): Promise<void> {
     const n = ++seq;
     try {
-      const b = await workflowBoard({ workflow: chosen });
+      const [b, r] = await Promise.all([
+        workflowBoard({ workflow: chosen }),
+        // The counts are extra: a failed read keeps the last ones.
+        workflowRunsRecent().catch(() => null),
+      ]);
       if (n !== seq) return;
       board = b;
+      if (r) recent = r;
       // Keep the default core picked, so a busier run elsewhere cannot flip the board on later refreshes.
       chosen = b.workflow;
       error = null;
@@ -67,8 +75,27 @@
 
   function pick(v: string): void {
     chosen = v;
+    // The detail and the selection belong to the old workflow.
+    if (detailOpen) closeDetail();
+    sel = null;
     tick += 1;
     persistPaneContent(projectId, paneId, { workflow: v });
+  }
+  const list = $derived(
+    board
+      ? workflowList(
+          board.workflows.map((w) => w.name),
+          recent,
+          sessions.all,
+          now,
+        )
+      : [],
+  );
+  /** `[` `]` (#583): the previous or next workflow of the list. */
+  function cycle(d: 1 | -1): void {
+    const names = list.map((w) => w.name);
+    const next = names[Math.min(names.length - 1, Math.max(0, names.indexOf(board?.workflow ?? '') + d))];
+    if (next && next !== board?.workflow) pick(next);
   }
   const name = $derived(board?.workflow ?? '');
   const sessionOf = (r: WorkflowBoardRun) =>
@@ -83,6 +110,12 @@
 
   let root = $state<HTMLElement | null>(null);
   let sel = $state<string | null>(null);
+  let detailOpen = $state(false);
+  function closeDetail(): void {
+    detailOpen = false;
+    // The focused link goes away with the detail: keep the keys on the pane.
+    root?.focus({ preventScroll: true });
+  }
   let allFinished = $state(false);
   const g = $derived(board ? groups(board, sessions.all, now) : { progress: [], finished: [] });
   const shownFinished = $derived(allFinished ? g.finished : g.finished.slice(0, FINISHED_SHOWN));
@@ -97,6 +130,10 @@
   // The pane takes the keys on open, as the Queue does (InboxPane.svelte:551-553).
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  });
+  // The open run left the board: the detail unmounts, so the keys come back to the pane.
+  $effect(() => {
+    if (detailOpen && !cur) closeDetail();
   });
   $effect(() => {
     if (curId) root?.querySelector(`[data-run="${curId}"]`)?.scrollIntoView?.({ block: 'nearest' });
@@ -125,16 +162,43 @@
         .catch((err) => toasts.error(err, t('Open in browser')));
   }
 
+  /** The detail's Pull request link: Kelta's review with the tracker views on, else the host's page. */
+  function openPr(r: WorkflowBoardRun): void {
+    const { review, project_id: pid } = r;
+    if (!review) return;
+    if (settings.trackerViews && pid) void openReview(pid, { kind: 'review_detail', review });
+    else
+      reviewGet({ review })
+        .then((d) => openExternal({ url: d.review.url }))
+        .catch((err) => toasts.error(err, t('Open in browser')));
+  }
+
   function onkeydown(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
-    // A button that is not a run row (the "n more" one) keeps its own Enter.
-    if (e.target instanceof HTMLButtonElement && !e.target.dataset.run) return;
-    if (e.metaKey || e.ctrlKey || e.altKey || !cur) return;
-    const r = cur.run;
-    if (e.key === 'j' || e.key === 'ArrowDown') step(1);
+    if (e.target instanceof HTMLInputElement) return;
+    // A button that is not a run row (a workflow, "n more", a detail link) keeps its own Enter and Space.
+    if (
+      (e.key === 'Enter' || e.key === ' ') &&
+      e.target instanceof HTMLButtonElement &&
+      !e.target.dataset.run
+    )
+      return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const r = cur?.run;
+    if (e.key === ']' || e.key === '[') cycle(e.key === ']' ? 1 : -1);
+    else if (e.key === 'Escape') {
+      // Esc is the detail's only while it is open.
+      if (!detailOpen) return;
+      closeDetail();
+    } else if (!r) return;
+    else if (e.key === 'j' || e.key === 'ArrowDown') step(1);
     else if (e.key === 'k' || e.key === 'ArrowUp') step(-1);
-    else if (e.key === 'Enter') {
+    // Space shows or hides the detail (as in the Tickets list); the keyboard's way in to phases, agents, logs and the PR link.
+    else if (e.key === ' ') {
+      if (detailOpen) closeDetail();
+      else detailOpen = true;
+    } else if (e.key === 'Enter') {
       if (canSession(r)) openSession(r);
+      else detailOpen = true;
     } else if (e.key === 'o') openTicket(r);
     else return;
     e.preventDefault();
@@ -165,100 +229,136 @@
     aria-label={name}
     {onkeydown}
   >
-    <div class="k-toolbar">
-      <Select
-        label={t('Workflow')}
-        value={board.workflow ?? undefined}
-        options={board.workflows.map((w) => ({ value: w.name, label: w.name }))}
-        onchange={pick}
-      />
-    </div>
-    {#if !board.declared}
-      <p class="notice" data-testid="board-notice">
-        {t('{name} declares no phases in its meta. Stations come from the phases its runs report.', { name })}
-      </p>
-    {/if}
-    {#if board.runs.length === 0}
-      <p class="notice" data-testid="board-notice">{t('No run of {name} in the last 24 hours.', { name })}</p>
-    {/if}
-    {#if stale}
-      <p class="notice" data-testid="board-notice">{t('Could not refresh: {message}', { message: stale })}</p>
-    {/if}
-    <div class="scroll" style:--n={phases.length}>
-      <div class="grid">
-        <div class="row stations">
-          <span class="left"></span>
-          {#each phases as p (p.title)}
-            <span
-              class="station"
-              class:undeclared={!p.declared}
-              data-station={p.title}
-              title={p.declared ? p.detail : t('Not in meta.phases')}>{p.title}</span
-            >
-          {/each}
-          <span class="when"></span>
-        </div>
-        {#each [{ id: 'progress', label: t('In progress'), runs: g.progress, total: g.progress.length }, { id: 'finished', label: t('Finished'), runs: shownFinished, total: g.finished.length }] as grp (grp.id)}
-          {#if grp.total}
-            <section aria-label={grp.label} data-group={grp.id}>
-              <h3 class="group-head">{grp.label} <span class="k-num">{grp.total}</span></h3>
-              {#each grp.runs as { run: r, state } (r.run_id)}
-                {@const title = r.title ?? t('{name} run', { name })}
-                {@const track = stations(r, phases)}
-                <button
-                  type="button"
-                  tabindex="-1"
-                  class="row run"
-                  class:selected={cur?.run === r}
-                  class:no-session={!canSession(r)}
-                  aria-current={cur?.run === r ? 'true' : undefined}
-                  data-run={r.run_id}
-                  data-state={state}
-                  style:--project-color={color(r)}
-                  onclick={() => {
-                    sel = r.run_id;
-                    if (canSession(r)) openSession(r);
-                  }}
-                >
-                  <span class="left">
-                    <StateIcon {state} />
-                    <span class="key" title={r.ticket_key ?? r.run_id}>{cardKey(r)}</span>
-                    <span class="title" {title}>{title}</span>
-                    {#if r.project}<span class="proj" title={r.project}><Badge>{r.project}</Badge></span>{/if}
-                  </span>
-                  {#each track as s, i (i)}
-                    <span class="st {s}" class:first={i === 0} class:last={i === track.length - 1}>
-                      {#if s === 'current'}<StateIcon {state} size={14} /><span class="k-visually-hidden"
-                          >{r.phase}</span
-                        >{:else if s === 'passed'}<i class="dot" aria-hidden="true"></i>{/if}
+    <nav class="list" aria-label={t('Workflows')}>
+      {#each list as w (w.name)}
+        <button
+          type="button"
+          tabindex="-1"
+          class="wf"
+          class:selected={w.name === board.workflow}
+          aria-current={w.name === board.workflow ? 'true' : undefined}
+          data-workflow={w.name}
+          onclick={() => pick(w.name)}
+        >
+          <span class="wf-name"
+            ><Icon name="workflow" size={14} /><span class="name" title={w.name}>{w.name}</span></span
+          >
+          <span class="counts"
+            >{#if w.running}<span class="k-num working">{w.running}</span>
+              {t('running')}{/if}{#if w.running && w.failed}<span>&#32;·&#32;</span>{/if}{#if w.failed}<span
+                class="k-num failed">{w.failed}</span
+              >
+              {t('failed')}{/if}</span
+          >
+        </button>
+      {/each}
+    </nav>
+    <div class="main">
+      {#if !board.declared}
+        <p class="notice" data-testid="board-notice">
+          {t('{name} declares no phases in its meta. Stations come from the phases its runs report.', {
+            name,
+          })}
+        </p>
+      {/if}
+      {#if board.runs.length === 0}
+        <p class="notice" data-testid="board-notice">
+          {t('No run of {name} in the last 24 hours.', { name })}
+        </p>
+      {/if}
+      {#if stale}
+        <p class="notice" data-testid="board-notice">
+          {t('Could not refresh: {message}', { message: stale })}
+        </p>
+      {/if}
+      <div class="scroll" style:--n={phases.length}>
+        <div class="grid">
+          <div class="row stations">
+            <span class="left"></span>
+            {#each phases as p (p.title)}
+              <span
+                class="station"
+                class:undeclared={!p.declared}
+                data-station={p.title}
+                title={p.declared ? p.detail : t('Not in meta.phases')}>{p.title}</span
+              >
+            {/each}
+            <span class="when"></span>
+          </div>
+          {#each [{ id: 'progress', label: t('In progress'), runs: g.progress, total: g.progress.length }, { id: 'finished', label: t('Finished'), runs: shownFinished, total: g.finished.length }] as grp (grp.id)}
+            {#if grp.total}
+              <section aria-label={grp.label} data-group={grp.id}>
+                <h3 class="group-head">{grp.label} <span class="k-num">{grp.total}</span></h3>
+                {#each grp.runs as { run: r, state } (r.run_id)}
+                  {@const title = r.title ?? t('{name} run', { name })}
+                  {@const track = stations(r, phases)}
+                  <button
+                    type="button"
+                    tabindex="-1"
+                    class="row run"
+                    class:selected={cur?.run === r}
+                    aria-current={cur?.run === r ? 'true' : undefined}
+                    data-run={r.run_id}
+                    data-state={state}
+                    style:--project-color={color(r)}
+                    onclick={() => {
+                      sel = r.run_id;
+                      detailOpen = true;
+                    }}
+                  >
+                    <span class="left">
+                      <StateIcon {state} />
+                      <span class="key" title={r.ticket_key ?? r.run_id}>{cardKey(r)}</span>
+                      <span class="title" {title}>{title}</span>
+                      {#if r.project}<span class="proj" title={r.project}><Badge>{r.project}</Badge></span
+                        >{/if}
                     </span>
-                  {/each}
-                  <span class="when k-num">
-                    {r.status == null
-                      ? span(now - r.started_at_ms)
-                      : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
-                  </span>
-                </button>
-              {/each}
-              {#if grp.id === 'finished' && !allFinished && g.finished.length > FINISHED_SHOWN}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid="finished-more"
-                  onclick={() => {
-                    allFinished = true;
-                    // The button goes away: keep the keys on the pane.
-                    root?.focus({ preventScroll: true });
-                  }}
-                >
-                  {t('{n} more', { n: g.finished.length - FINISHED_SHOWN })}
-                </Button>
-              {/if}
-            </section>
-          {/if}
-        {/each}
+                    {#each track as s, i (i)}
+                      <span class="st {s}" class:first={i === 0} class:last={i === track.length - 1}>
+                        {#if s === 'current'}<StateIcon {state} size={14} /><span class="k-visually-hidden"
+                            >{r.phase}</span
+                          >{:else if s === 'passed'}<i class="dot" aria-hidden="true"></i>{/if}
+                      </span>
+                    {/each}
+                    <span class="when k-num">
+                      {r.status == null
+                        ? span(now - r.started_at_ms)
+                        : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
+                    </span>
+                  </button>
+                {/each}
+                {#if grp.id === 'finished' && !allFinished && g.finished.length > FINISHED_SHOWN}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid="finished-more"
+                    onclick={() => {
+                      allFinished = true;
+                      // The button goes away: keep the keys on the pane.
+                      root?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {t('{n} more', { n: g.finished.length - FINISHED_SHOWN })}
+                  </Button>
+                {/if}
+              </section>
+            {/if}
+          {/each}
+        </div>
       </div>
     </div>
+    {#if detailOpen && cur}
+      <RunDetail
+        run={cur.run}
+        state={cur.state}
+        title={cur.run.title ?? t('{name} run', { name })}
+        sessionId={sessionOf(cur.run)?.id}
+        onsession={canSession(cur.run) ? () => openSession(cur!.run) : undefined}
+        onticket={() => openTicket(cur!.run)}
+        onreview={() => openPr(cur!.run)}
+        onclose={closeDetail}
+      />
+    {/if}
   </div>
 {/if}
 
@@ -270,10 +370,73 @@
   }
 
   .wrap {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
+  }
+
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .list {
+    overflow: auto;
+    border-right: 1px solid var(--k-line);
+    padding: var(--k-space-1) 0;
+  }
+
+  .wf {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: var(--k-space-2) var(--k-space-3);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .wf:hover {
+    background: var(--k-bg-hover);
+  }
+
+  .wf.selected {
+    background: var(--k-bg-selected-row);
+    box-shadow: inset 2px 0 0 var(--k-accent);
+  }
+
+  .wf-name {
+    display: flex;
+    align-items: center;
+    gap: var(--k-space-2);
+    min-width: 0;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .counts {
+    padding-left: 22px;
+    font-size: var(--k-font-size-xs);
+    color: var(--k-fg-muted);
+  }
+
+  .counts .working {
+    color: var(--k-state-working);
+  }
+
+  .counts .failed {
+    color: var(--k-state-failed);
   }
 
   .notice {
@@ -351,10 +514,6 @@
 
   .run {
     cursor: pointer;
-  }
-
-  .run.no-session {
-    cursor: default;
   }
 
   .run:hover,
