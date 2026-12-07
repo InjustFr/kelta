@@ -23,7 +23,8 @@ test('the rail and the palette action open the board, and the pick survives a re
   await expect(host.locator('[data-station]')).toHaveCount(7);
   await expect(rows(host, 'In progress')).toHaveCount(2);
   await expect(rows(host, 'Finished')).toHaveCount(1);
-  await expect(page.getByTestId('view-header-title')).toHaveText('Workflows');
+  await expect(page.getByTestId('view-header-title')).toHaveText('ticket-pass');
+  await expect(page.getByTestId('view-header-description')).toContainText('One claimed ticket');
   await expect(page.getByTestId('view-header-title').locator('svg.k-icon')).toHaveCount(1);
   expect(await activeProject(page)).toBe('shop');
 
@@ -89,6 +90,15 @@ test('worst-case data: titles clamp to one line, labels ellipsize, 30 runs scrol
     el.scrollLeft = 200;
     el.scrollTop = 300;
   });
+  // A refresh must not pull the view back to the selected row.
+  const top = await scroll.evaluate((el) => el.scrollTop);
+  const reads = (await callsOf(page, 'workflow_board')).length;
+  await page.evaluate(() =>
+    window.__keltaMock!.emit({ type: 'workflow.updated', run: { run_id: 'wf_0' } as never }),
+  );
+  await expect.poll(async () => (await callsOf(page, 'workflow_board')).length).toBeGreaterThan(reads);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(top);
   const edge = (await scroll.boundingBox())!;
   const left = (await host.locator('[data-run="wf_0"] .left').boundingBox())!;
   expect(Math.abs(left.x - edge.x)).toBeLessThanOrEqual(1);

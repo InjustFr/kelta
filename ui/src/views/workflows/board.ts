@@ -1,36 +1,10 @@
-// Pure helpers of the Workflows view (#564, #577): outcome words, run groups, track geometry, key, ages.
+// Pure helpers of the Workflows view (#564, #577): run groups, track geometry, key, ages.
 import type { SessionInfo, WorkflowBoard, WorkflowBoardPhase, WorkflowBoardRun } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { stateOfRun, type RunState } from '$lib/state';
 
-export type Tone = 'neutral' | 'ok' | 'warn' | 'danger';
-
 /** The re-armed refresh while the view is visible (ARCHITECTURE §13: one-shot, no interval). */
 export const REFRESH_MS = 5_000;
-
-const OK = new Set(['merged', 'done', 'deployed']);
-const WARN = new Set(['not-doable', 'needs-decision']);
-
-/** A finished run's badge (#564 Outcome rules); `null` while it runs. */
-export function outcomeOf(
-  run: Pick<WorkflowBoardRun, 'status' | 'result_status'>,
-): { label: string; tone: Tone } | null {
-  const { status, result_status: word } = run;
-  if (status == null) return null;
-  if (status === 'killed') return { label: t('Stopped'), tone: 'neutral' };
-  if (status !== 'completed') return { label: t('Failed'), tone: 'danger' };
-  if (!word) return { label: t('Done'), tone: 'ok' };
-  // The workflow's own word, not translated.
-  const text = word.replaceAll('-', ' ');
-  const tone: Tone = OK.has(word)
-    ? 'ok'
-    : word === 'blocked' || word === 'failed' || word.endsWith('-failed')
-      ? 'danger'
-      : WARN.has(word)
-        ? 'warn'
-        : 'neutral';
-  return { label: text.charAt(0).toUpperCase() + text.slice(1), tone };
-}
 
 /** Finished rows shown before "n more". */
 export const FINISHED_SHOWN = 8;

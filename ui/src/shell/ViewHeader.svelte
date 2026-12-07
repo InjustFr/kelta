@@ -12,7 +12,12 @@
   import { focus } from './focus.svelte';
   import { sidebar } from './sidebar-state.svelte';
 
-  let { icon, title, children }: { icon: string; title: string; children?: Snippet } = $props();
+  let {
+    icon,
+    title,
+    description,
+    children,
+  }: { icon: string; title: string; description?: string; children?: Snippet } = $props();
 
   type Dir = 'North' | 'South' | 'East' | 'West' | 'NorthEast' | 'NorthWest' | 'SouthEast' | 'SouthWest';
   const HANDLES: Dir[] = [
@@ -67,6 +72,9 @@
   <span class="title" data-tauri-drag-region data-testid="view-header-title"
     ><Icon name={icon} size={16} /><span class="text" data-tauri-drag-region>{title}</span></span
   >
+  {#if description}<span class="description" data-tauri-drag-region data-testid="view-header-description"
+      >{description}</span
+    >{/if}
   <span class="spacer" data-tauri-drag-region></span>
   {@render children?.()}
   {#if custom && !mac}
@@ -117,6 +125,15 @@
   .text {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .description {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 400;
+    color: var(--k-fg-muted);
   }
 
   .spacer {

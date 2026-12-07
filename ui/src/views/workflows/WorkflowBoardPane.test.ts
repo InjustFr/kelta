@@ -58,7 +58,9 @@ describe('WorkflowBoardPane', () => {
     expect(row('wf_a1b2c3d4').querySelector('.current [data-state]')!.getAttribute('data-state')).toBe(
       'working',
     );
-    expect(row('wf_a1b2c3d4').getAttribute('aria-label')).toBe('#142 Rate-limit login');
+    // No aria-label: the content names the row, state word and phase included.
+    expect(row('wf_a1b2c3d4').getAttribute('aria-label')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Working #142 Rate-limit login/ })).toBe(row('wf_a1b2c3d4'));
     expect(within(row('wf_a1b2c3d4')).getByText('Shop')).toBeTruthy();
     expect(within(row('wf_a1b2c3d4')).getAllByRole('img', { name: 'Working' })).toHaveLength(2);
     expect(screen.queryByTestId('card-session')).toBeNull();
@@ -80,10 +82,12 @@ describe('WorkflowBoardPane', () => {
     for (let i = 0; i < 11; i++) mock.state.workflowBoard.runs.push({ ...done, run_id: `wf_d${i}` });
     render(WorkflowBoardPane, { props: props() });
     await screen.findByTestId('workflow-board');
-    const shown = () => within(group('Finished')).getAllByRole('button', { name: /^#/ });
+    const shown = () => within(group('Finished')).getAllByRole('button', { name: /#\d+/ });
     expect(shown()).toHaveLength(8);
     const more = screen.getByTestId('finished-more');
     expect(more.textContent?.trim()).toBe('4 more');
+    // Enter on the button is its own: the selected run's session must not open.
+    expect(await fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
     await fireEvent.click(more);
     expect(shown()).toHaveLength(12);
   });

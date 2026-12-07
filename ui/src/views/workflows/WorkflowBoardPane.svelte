@@ -9,7 +9,7 @@
   import { onUiEvent } from '$lib/ipc/events';
   import { openExternal, trackerGet, workflowBoard } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { projects, sessions, settings, toasts } from '$lib/stores';
+  import { projects, sessions, settings, toasts, ui } from '$lib/stores';
   import { resolveProjectColor } from '$lib/theme';
   import { Badge, Button, EmptyState, ErrorState, Select, Spinner, StateIcon } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
@@ -17,7 +17,7 @@
   import { openRuns } from '../../shell/nav';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, persistPaneContent } from '../work/nav';
-  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, outcomeOf, span, stations } from './board';
+  import { FINISHED_SHOWN, REFRESH_MS, cardKey, groups, span, stations } from './board';
 
   let { projectId, paneId, content, visible, focused }: PaneProps<'workflow_board'> = $props();
 
@@ -88,6 +88,9 @@
   const shownFinished = $derived(allFinished ? g.finished : g.finished.slice(0, FINISHED_SHOWN));
   const order = $derived([...g.progress, ...shownFinished]);
   const cur = $derived(order.find((p) => p.run.run_id === sel) ?? order[0] ?? null);
+  // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
+  const curId = $derived(cur?.run.run_id);
+  const desc = $derived(board?.description ?? '');
   const color = (r: WorkflowBoardRun) =>
     resolveProjectColor(r.project_id ? projects.byId(r.project_id)?.color : null) ?? 'var(--k-line-strong)';
 
@@ -96,7 +99,13 @@
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
   $effect(() => {
-    if (cur) root?.querySelector(`[data-run="${cur.run.run_id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    if (curId) root?.querySelector(`[data-run="${curId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  });
+  // The view header names the workflow (#577); Shell reads it while this view shows.
+  $effect(() => {
+    if (!visible || !name) return;
+    ui.workflowHeader = { name, description: desc };
+    return () => (ui.workflowHeader = null);
   });
 
   function step(d: 1 | -1): void {
@@ -118,6 +127,8 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+    // A button that is not a run row (the "n more" one) keeps its own Enter.
+    if (e.target instanceof HTMLButtonElement && !e.target.dataset.run) return;
     if (e.metaKey || e.ctrlKey || e.altKey || !cur) return;
     const r = cur.run;
     if (e.key === 'j' || e.key === 'ArrowDown') step(1);
@@ -161,7 +172,6 @@
         options={board.workflows.map((w) => ({ value: w.name, label: w.name }))}
         onchange={pick}
       />
-      <span class="desc" title={board.description}>{board.description}</span>
     </div>
     {#if !board.declared}
       <p class="notice" data-testid="board-notice">
@@ -200,8 +210,8 @@
                   tabindex="-1"
                   class="row run"
                   class:selected={cur?.run === r}
+                  class:no-session={!canSession(r)}
                   aria-current={cur?.run === r ? 'true' : undefined}
-                  aria-label={`${cardKey(r)} ${title}`}
                   data-run={r.run_id}
                   data-state={state}
                   style:--project-color={color(r)}
@@ -218,13 +228,12 @@
                   </span>
                   {#each track as s, i (i)}
                     <span class="st {s}" class:first={i === 0} class:last={i === track.length - 1}>
-                      {#if s === 'current'}<StateIcon {state} size={14} />{:else if s === 'passed'}<i
-                          class="dot"
-                          aria-hidden="true"
-                        ></i>{/if}
+                      {#if s === 'current'}<StateIcon {state} size={14} /><span class="k-visually-hidden"
+                          >{r.phase}</span
+                        >{:else if s === 'passed'}<i class="dot" aria-hidden="true"></i>{/if}
                     </span>
                   {/each}
-                  <span class="when k-num" title={outcomeOf(r)?.label}>
+                  <span class="when k-num">
                     {r.status == null
                       ? span(now - r.started_at_ms)
                       : relativeTime(r.ended_at_ms ?? r.last_activity_ms, now)}
@@ -236,7 +245,11 @@
                   variant="ghost"
                   size="sm"
                   data-testid="finished-more"
-                  onclick={() => (allFinished = true)}
+                  onclick={() => {
+                    allFinished = true;
+                    // The button goes away: keep the keys on the pane.
+                    root?.focus({ preventScroll: true });
+                  }}
                 >
                   {t('{n} more', { n: g.finished.length - FINISHED_SHOWN })}
                 </Button>
@@ -263,15 +276,6 @@
     min-height: 0;
   }
 
-  .desc {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--k-fg-muted);
-  }
-
   .notice {
     margin: 0;
     padding: var(--k-space-2) var(--k-space-3);
@@ -280,6 +284,10 @@
   }
   .wrap:focus {
     outline: none;
+  }
+
+  .wrap:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--k-focus);
   }
 
   .scroll {
@@ -339,6 +347,19 @@
     height: 100%;
     padding: 0 var(--k-space-3);
     background: var(--k-bg);
+  }
+
+  .run {
+    cursor: pointer;
+  }
+
+  .run.no-session {
+    cursor: default;
+  }
+
+  .run:hover,
+  .run:hover .left {
+    background: var(--k-bg-hover);
   }
 
   .run.selected,

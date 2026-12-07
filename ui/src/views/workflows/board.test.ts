@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { WorkflowBoard, WorkflowBoardRun } from '$lib/gen';
 
-import { cardKey, groups, outcomeOf, span, stations } from './board';
+import { cardKey, groups, span, stations } from './board';
 
 const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   run_id: 'wf_e40221e5',
@@ -23,26 +23,6 @@ const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   ticket: null,
   review: null,
   ...over,
-});
-
-describe('outcomeOf', () => {
-  it.each([
-    ['completed', 'merged', 'Merged', 'ok'],
-    ['completed', 'not-doable', 'Not doable', 'warn'],
-    ['completed', 'needs-decision', 'Needs decision', 'warn'],
-    ['completed', 'merge-failed', 'Merge failed', 'danger'],
-    ['completed', 'blocked', 'Blocked', 'danger'],
-    ['completed', 'deploy-only', 'Deploy only', 'neutral'],
-    ['killed', null, 'Stopped', 'neutral'],
-    ['failed', null, 'Failed', 'danger'],
-    ['completed', null, 'Done', 'ok'],
-  ] as const)('%s / %s', (status, result_status, label, tone) => {
-    expect(outcomeOf({ status, result_status })).toEqual({ label, tone });
-  });
-
-  it('is null while the run goes', () => {
-    expect(outcomeOf({ status: null, result_status: null })).toBeNull();
-  });
 });
 
 const P = (titles: string[], undeclared: string[] = []) => [
