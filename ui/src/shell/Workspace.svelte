@@ -171,6 +171,7 @@
             visible={!tab.zoomed_pane || zoomed}
             focused={tab.focused_pane === placed.pane.id}
             {zoomed}
+            labelled={geometry.panes.length > 1}
           />
         {/each}
         {#each geometry.gutters as g (`${g.path.join('.')}:${g.index}`)}

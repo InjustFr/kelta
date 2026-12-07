@@ -380,7 +380,7 @@ test.describe('settings over the window (#410)', () => {
     await dispatch(page, 'settings.open'); // closes it
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);
     const term = page.getByTestId('pane').filter({ has: page.getByTestId('terminal-pane') });
-    await term.first().getByRole('button', { name: 'Pane menu' }).click();
+    await term.first().getByTestId('pane-header').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Lines kept…' }).click();
     await expect(revealed).toHaveAttribute('data-path', /^terminal\.scrollback\./);
     await expect(current).toHaveAttribute('data-section', 'terminal');

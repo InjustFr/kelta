@@ -2,7 +2,7 @@
 // only) and a conflicted rebase (stopped → abort, then resolved → force push confirmation).
 import { expect, test, type Page } from '@playwright/test';
 
-import { withTracker } from '../shell/helpers';
+import { dispatch, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -30,7 +30,7 @@ async function boot(page: Page): Promise<string[]> {
 
 /** Runs an entry of the work menu (⌘.). */
 async function fromMenu(page: Page, name: RegExp | string): Promise<void> {
-  await page.getByTestId('work-menu-button').click();
+  await dispatch(page, 'work.menu');
   await page.getByRole('menu', { name: 'Work' }).getByRole('menuitem', { name }).click();
 }
 

@@ -39,7 +39,7 @@ test.describe('scratch work items', () => {
     expect(plan?.args?.source).toMatchObject({ kind: 'branch', name: '', task: TASK });
     const active = page.locator('[data-testid="sidebar-tab"][aria-current="page"]');
     await expect(active).toContainText('wip Fix the login flake');
-    await expect(page.getByTestId('work-header-key')).toHaveText('wip');
+    await expect(page.getByTestId('view-header-title')).toContainText('wip');
     const claude = await page.evaluate(() => {
       const k = window.__kelta!.stores;
       const item = k.work.all.find((w) => w.branch === 'wip/fix-the-login-flake');
@@ -80,7 +80,7 @@ test.describe('scratch work items', () => {
     await expect(page.getByTestId('toasts')).toContainText('Linked SHOP-151');
     const [link] = await callsOf(page, 'work_link');
     expect(link?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, apply_side_effects: true });
-    await expect(page.getByTestId('work-header-key')).toHaveText('SHOP-151');
+    await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
     await expect(page.getByTestId('story-changes')).toContainText(/wip\/fix-the-login-flake/);
   });
 
@@ -94,6 +94,6 @@ test.describe('scratch work items', () => {
     await expect(page.getByTestId('toasts')).toContainText('Created and linked SHOP-');
     const [create] = await callsOf(page, 'work_create_ticket');
     expect(create?.args).toMatchObject({ title: 'Fix the login flake', apply_side_effects: true });
-    await expect(page.getByTestId('work-header-key')).toContainText('SHOP-');
+    await expect(page.getByTestId('view-header-title')).toContainText('SHOP-');
   });
 });

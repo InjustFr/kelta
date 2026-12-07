@@ -1,5 +1,5 @@
-// The Story panel (#423): docked on the right of a work tab, open by default from 1280px, `work.story`
-// toggles it per tab, its width and open state survive a reload, and Log opens on a failed start. Below
+// The Story panel (#423): closed by default (#576), docked on the right of a work tab from 1280px; Info and
+// `work.story` toggle it per tab, its width and open state survive a reload, and Log opens on a failed start. Below
 // 1280px it floats over the panes instead (#552).
 import { expect, test, type Page } from '@playwright/test';
 
@@ -8,6 +8,7 @@ import { boot, withTracker } from '../shell/helpers';
 test.beforeEach(({ page }) => withTracker(page));
 
 const panel = (page: Page) => page.getByTestId('story-panel');
+const info = (page: Page) => page.getByTestId('view-header').getByRole('button', { name: 'Info' });
 const width = async (page: Page): Promise<number> => Math.round((await panel(page).boundingBox())!.width);
 const reload = async (page: Page): Promise<void> => {
   await page.reload();
@@ -16,8 +17,12 @@ const reload = async (page: Page): Promise<void> => {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('SHOP-142: Claude open; Ctrl+I toggles; width and open state survive a reload', async ({ page }) => {
+test('SHOP-142: closed by default; Info and Ctrl+Shift+I toggle it; width and open state survive a reload', async ({
+  page,
+}) => {
   await boot(page);
+  await expect(panel(page)).toBeHidden();
+  await info(page).click();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByTestId('story-claude')).toHaveAttribute('open', '');
   await expect(panel(page).getByTestId('story-log')).not.toHaveAttribute('open', '');
@@ -34,14 +39,13 @@ test('SHOP-142: Claude open; Ctrl+I toggles; width and open state survive a relo
   await expect(panel(page)).toBeHidden();
   // Another tab keeps its own state.
   await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
-  await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toBeHidden();
 
   await reload(page);
   await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]').click();
   await expect(page.getByTestId('work-header')).toBeVisible();
   await expect(panel(page)).toBeHidden();
-  // The header's sentence opens it.
-  await page.getByTestId('work-why').click();
+  await info(page).click();
   await expect(panel(page)).toBeVisible();
   expect(await width(page)).toBe(404);
 });
@@ -49,6 +53,7 @@ test('SHOP-142: Claude open; Ctrl+I toggles; width and open state survive a relo
 test('4567: Log opens by itself on the failed step; Skip step clears it', async ({ page }) => {
   await boot(page);
   await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
+  await info(page).click();
   const log = panel(page).getByTestId('story-log');
   await expect(log).toHaveAttribute('open', '');
   await expect(log).toContainText('failed');
