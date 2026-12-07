@@ -451,7 +451,7 @@
                 class:hot={ctxHot(usage)}
                 title={ctxHot(usage) ? t('Compacts soon') : t('Context window used')}
                 >{t('ctx')} {Math.round(usage.context_pct)}%</span
-              >{' · '}{/if}<span
+              >&nbsp;·&nbsp;{/if}<span
               class:over={overBudgetNow}
               title={overBudgetNow ? t('Over budget') : t('Spent by this session')}
               >{usd(usage.cost_usd)}</span
