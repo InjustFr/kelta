@@ -42,7 +42,19 @@ import {
   type Direction,
   type PaneNode,
 } from '$lib/layout';
-import { layout, projects, sessions, settings, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
+import {
+  bootstrap,
+  layout,
+  projects,
+  sessions,
+  settings,
+  toasts,
+  tools,
+  ui,
+  work,
+  workflowRuns,
+  type GlobalView,
+} from '$lib/stores';
 import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
@@ -430,7 +442,13 @@ export async function openRuns(sessionId: SessionId): Promise<boolean> {
 export async function openNotification(
   ev: Pick<Extract<UiEvent, { type: 'notification.clicked' }>, 'project_id' | 'session_id' | 'run_id'>,
 ): Promise<void> {
-  if (ev.run_id) return openView('workflows', ev.run_id);
+  // A click can recreate a closed window: the queued event arrives before the stores are filled.
+  await bootstrap();
+  if (ev.run_id) {
+    const id = ev.run_id;
+    if (!workflowRuns.list.some((r) => r.run_id === id)) await workflowRuns.load();
+    return openView('workflows', id);
+  }
   if (ev.session_id && (await revealSession(ev.session_id))) return;
   if (ev.project_id) await activateProject(ev.project_id);
 }

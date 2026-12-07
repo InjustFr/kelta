@@ -710,6 +710,25 @@ async fn workflow_runs_follow_hooks_and_files() {
     assert_eq!(ran[0].title, "demo finished");
     assert_eq!(runs().len(), 4, "a finished run is not read again");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].total_tokens, Some(9));
+    // The other ends pick their kind: failed pings as blocked, completed obeys `claude_done`, killed never pings.
+    let end = |id: &str, status: &str| {
+        hook("PostToolUse", Some("Workflow"), serde_json::json!({"tool_response": {"runId": id}}));
+        std::fs::write(sess.join(format!("workflows/{id}.json")), format!(r#"{{"status":"{status}"}}"#))
+            .unwrap();
+        hook("Stop", None, serde_json::json!({}));
+    };
+    h.cfg.update(|s| s.notifications.claude_done = false);
+    end("wf_t1-2", "failed");
+    let run_notes = || h.ui.notifications().into_iter().filter(|n| n.run_id.is_some()).collect::<Vec<_>>();
+    let failed = run_notes();
+    assert_eq!(failed.len(), 2, "a failed run notifies even with claude_done off");
+    assert_eq!(failed[1].title, "wf_t1-2 failed");
+    assert_eq!(failed[1].run_id.as_deref(), Some("wf_t1-2"));
+    end("wf_t1-3", "completed");
+    assert_eq!(run_notes().len(), 2, "claude_done = false silences a completed run");
+    h.cfg.update(|s| s.notifications.claude_done = true);
+    end("wf_t1-4", "killed");
+    assert_eq!(run_notes().len(), 2, "a killed run raises nothing");
 
     std::fs::write(
         run_dir.join("agent-a1.jsonl"),

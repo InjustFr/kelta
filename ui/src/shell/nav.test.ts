@@ -5,7 +5,7 @@ import { workItem } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { activeTab, allPanes, closeTab } from '$lib/layout';
-import { layout, projects, reviews, sessions, toasts, ui, work } from '$lib/stores';
+import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
 import { zoneOf } from '../views/inbox/groups';
 import { info } from '../views/work/info.svelte';
@@ -397,6 +397,15 @@ describe('sessions', () => {
     expect(layout.get('shop')!.tabs).toHaveLength(tabs + 1);
     expect(focusedSessionId()).toBe(SHOP_CLAUDE);
     expect(calls('session_kill')).toEqual([]);
+  });
+
+  it('a clicked notification on a cold store waits for the runs and sessions before routing (#647)', async () => {
+    sessions.byId = {};
+    workflowRuns.list = [];
+    await openNotification({ project_id: 'shop', session_id: SHOP_CLAUDE, run_id: 'wf_b2c3d4e5' });
+    expect(workflowRuns.list.some((r) => r.run_id === 'wf_b2c3d4e5')).toBe(true);
+    await openNotification({ project_id: 'billing', session_id: BILLING_CLAUDE, run_id: null });
+    expect(focusedSessionId()).toBe(BILLING_CLAUDE);
   });
 
   it('a clicked notification with a run opens its card on the Workflows board (#647)', async () => {
