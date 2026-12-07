@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WorkflowBoard, WorkflowBoardRun } from '$lib/gen';
+import type { ClaudeRun, WorkflowBoard, WorkflowBoardRun, WorkflowRecentRun } from '$lib/gen';
+import { STALL_MS } from '$lib/state';
 
-import { cardKey, groups, span, stations } from './board';
+import { cardKey, detailPhases, groups, span, stations, workflowList } from './board';
 
 const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   run_id: 'wf_e40221e5',
@@ -23,6 +24,12 @@ const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   ticket: null,
   review: null,
   ...over,
+});
+
+const recent = (workflow: string, over: Partial<WorkflowBoardRun>): WorkflowRecentRun => ({
+  ...run(over),
+  workflow,
+  phases: [],
 });
 
 const P = (titles: string[], undeclared: string[] = []) => [
@@ -110,5 +117,42 @@ describe('cardKey and span', () => {
     expect(span(30_000)).toBe('1 min');
     expect(span(35 * 60_000)).toBe('35 min');
     expect(span(2 * 3_600_000)).toBe('2 h');
+  });
+});
+
+describe('workflowList', () => {
+  it('counts running and failed runs of 24 h, workflows with a run first in core order', () => {
+    const NOW = 100 * 60_000;
+    const list = workflowList(
+      ['idle-one', 'ticket-pass', 'feature-build'],
+      [
+        recent('ticket-pass', { last_activity_ms: NOW }),
+        recent('ticket-pass', { status: 'failed', ended_at_ms: NOW }),
+        recent('feature-build', { last_activity_ms: NOW - STALL_MS }),
+      ],
+      [],
+      NOW,
+    );
+    expect(list).toEqual([
+      { name: 'ticket-pass', runs: 2, running: 1, failed: 1 },
+      { name: 'feature-build', runs: 1, running: 0, failed: 1 },
+      { name: 'idle-one', runs: 0, running: 0, failed: 0 },
+    ]);
+  });
+});
+
+describe('detailPhases', () => {
+  it("Claude's phases when the session is in Kelta", () => {
+    const phases = [{ title: 'Spec', agents: [{ id: 'a', label: 'spec', done: true }] }];
+    expect(detailPhases(run({}), { phases } as ClaudeRun)).toBe(phases);
+  });
+
+  it("else the board's phase with its agent, done once the run ended", () => {
+    const agent = (done: boolean) => [{ title: 'Code', agents: [{ id: 'code-#1', label: 'code-#1', done }] }];
+    expect(detailPhases(run({ phase: 'Code', agent: 'code-#1' }), undefined)).toEqual(agent(false));
+    expect(detailPhases(run({ phase: 'Code', agent: 'code-#1', status: 'completed' }), undefined)).toEqual(
+      agent(true),
+    );
+    expect(detailPhases(run({ phase: 'Code' }), undefined)).toEqual([{ title: 'Code', agents: [] }]);
   });
 });

@@ -3074,5 +3074,6 @@
   "Filter by project": "Filtrer par projet",
   "No Claude session": "Aucune session Claude",
   "No matching session": "Aucune session correspondante",
-  "Marking the session seen failed": "Impossible de marquer la session comme vue"
+  "Marking the session seen failed": "Impossible de marquer la session comme vue",
+  "Open session": "Ouvrir la session"
 }

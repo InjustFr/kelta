@@ -3074,5 +3074,6 @@
   "Filter by project": "Nach Projekt filtern",
   "No Claude session": "Keine Claude-Sitzung",
   "No matching session": "Keine passende Sitzung",
-  "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden"
+  "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden",
+  "Open session": "Sitzung öffnen"
 }
