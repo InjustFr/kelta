@@ -60,6 +60,7 @@
     hasInfo,
     liveSessionsOfTab,
     openContent,
+    openNotification,
     openView,
     railToolsOf,
     tabIcon,
@@ -293,6 +294,7 @@
       }
       if (ev.request.focus) void activateProject(id);
     });
+    const offClick = onUiEvent('notification.clicked', (ev) => void openNotification(ev));
     const offCtl = ui.onCtl((cmd) => {
       if (cmd.cmd === 'focus_project') void activateProject(cmd.id);
       else if (cmd.cmd === 'next') void dispatch('attention.next');
@@ -363,6 +365,7 @@
       offRemoved();
       offQuit();
       offOpen();
+      offClick();
       offCtl();
       mql?.removeEventListener('change', onScheme);
       window.removeEventListener('focus', onFocus);

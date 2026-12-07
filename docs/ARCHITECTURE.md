@@ -40,6 +40,7 @@ All versions exact (`=x.y.z` in Cargo, no `^`/`~` in package.json). The pins are
 | tauri-build | 2.7.1 | app manifest lists every command (explicit permissions) | desktop |
 | tauri-plugin-dialog | 2.8.2 | system folder / file picker (Browse… buttons, plugin install); only `dialog:allow-open` granted | desktop |
 | tauri-plugin-notification | 2.5.1 | | desktop |
+| notify-rust | 4.18.2 | macOS/Linux: clickable notifications (#647); the plugin's show() drops the handle | desktop |
 | tauri-plugin-single-instance | 2.5.2 | forwards argv of 2nd launch | desktop |
 | tauri-plugin-updater | 2.13.3 | driven from Rust (`platform/update.rs`), no JS permissions; registered only when the build config has `plugins.updater` (release overlay) | desktop |
 | tokio | 1.53.2 | rt-multi-thread, macros, net, process, sync, time, io-util, fs, signal | all async crates |
@@ -388,7 +389,7 @@ pub trait UiBridge: Send + Sync {
   fn emit(&self, ev: UiEvent);                          // fan-out to all events_subscribe channels; dropped if none
   fn set_badge(&self, needs_input: u32);                // macOS dock badge; Linux no-op
   fn request_attention(&self);                          // Linux urgency hint / macOS bounce (informational)
-  fn notify(&self, n: Notification) -> Result<(), KeltaError>;  // tauri-plugin-notification
+  fn notify(&self, n: Notification) -> Result<(), KeltaError>;  // notify-rust (macOS/Linux, click -> notification.clicked), else tauri-plugin-notification
   fn window_state(&self) -> WindowState;                // {exists, visible, focused}, any-of over the windows (#342)
   fn main_window_visible(&self) -> bool;                // the main window alone shows the active tab
   fn reload_webview(&self, safe: bool);                 // hang/crash recovery (§12.4)

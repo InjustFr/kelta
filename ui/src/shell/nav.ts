@@ -16,6 +16,8 @@ import type {
   Tab,
   TabId,
   ToolInfo,
+  UiEvent,
+  WorkItem,
 } from '$lib/gen';
 import { sessionSpawn, windowDetach, workCheckPrs } from '$lib/ipc/commands';
 import {
@@ -40,7 +42,19 @@ import {
   type Direction,
   type PaneNode,
 } from '$lib/layout';
-import { layout, projects, sessions, settings, toasts, tools, ui, work, type GlobalView } from '$lib/stores';
+import {
+  bootstrap,
+  layout,
+  projects,
+  sessions,
+  settings,
+  toasts,
+  tools,
+  ui,
+  work,
+  workflowRuns,
+  type GlobalView,
+} from '$lib/stores';
 import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
@@ -333,6 +347,21 @@ export async function openRuns(sessionId: SessionId): Promise<boolean> {
   if (!loc) return false;
   info.setOpen(loc.tabId, true);
   return true;
+}
+
+/** A clicked desktop notification (#647): a run opens its card on the Workflows board, a session its tab with the pane (and its Needs you strip) focused, else the project. */
+export async function openNotification(
+  ev: Pick<Extract<UiEvent, { type: 'notification.clicked' }>, 'project_id' | 'session_id' | 'run_id'>,
+): Promise<void> {
+  // A click can recreate a closed window: the queued event arrives before the stores are filled.
+  await bootstrap();
+  if (ev.run_id) {
+    const id = ev.run_id;
+    if (!workflowRuns.list.some((r) => r.run_id === id)) await workflowRuns.load();
+    return openView('workflows', id);
+  }
+  if (ev.session_id && (await revealSession(ev.session_id))) return;
+  if (ev.project_id) await activateProject(ev.project_id);
 }
 
 // ---- opening content ------------------------------------------------------------------------

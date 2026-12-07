@@ -101,6 +101,7 @@ impl WorkService {
                 urgency,
                 project_id: Some(item.project_id.clone()),
                 session_id: Some(sid.clone()),
+                run_id: None,
             })
             .await?;
         }

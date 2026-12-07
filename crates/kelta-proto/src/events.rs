@@ -61,9 +61,13 @@ pub struct Notification {
     pub title: String,
     pub body: Option<String>,
     pub urgency: Urgency,
-    /// Click target.
+    /// Click target (#647): run, else session, else project.
     pub project_id: Option<ProjectId>,
     pub session_id: Option<SessionId>,
+    /// The Claude `Workflow` run (`wf_<id>`) that raised it (#647): a click opens its card on the Workflows board.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub run_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -135,6 +139,13 @@ pub enum UiEvent {
     /// It ended (`SessionEnd`) or its process is gone.
     #[serde(rename = "outside.removed")]
     OutsideRemoved { id: String },
+    /// A desktop notification was clicked (#647, desktop shell → UI): open what raised it.
+    #[serde(rename = "notification.clicked")]
+    NotificationClicked {
+        project_id: Option<ProjectId>,
+        session_id: Option<SessionId>,
+        run_id: Option<String>,
+    },
 }
 
 impl UiEvent {
@@ -160,6 +171,7 @@ impl UiEvent {
             Self::QuitRequested { .. } => "app.quit_requested",
             Self::OutsideUpdated { .. } => "outside.updated",
             Self::OutsideRemoved { .. } => "outside.removed",
+            Self::NotificationClicked { .. } => "notification.clicked",
         }
     }
 }

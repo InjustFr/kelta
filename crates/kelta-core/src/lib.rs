@@ -635,6 +635,7 @@ impl Core {
             urgency: kelta_proto::ext::Urgency::Normal,
             project_id: None,
             session_id: None,
+            run_id: None,
         })
     }
 
