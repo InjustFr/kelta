@@ -9,6 +9,8 @@ import { boot, callsOf, SESSIONS } from './shell/helpers';
 
 test.skip(!process.env.README_SHOTS, 'set README_SHOTS=1 to recapture the README screenshots');
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+// The mock sessions start at 2026-10-09T08:00Z: pin "now" 20 minutes later so every elapsed reads in minutes.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-10-09T08:20:00Z')));
 
 const ESC = '\x1b[';
 const [dim, bold, orange, green, blue, reset] = ['90m', '1m', '38;5;209m', '32m', '34m', '0m'].map(
@@ -124,6 +126,19 @@ test('work-item: SHOP-142 with Claude and nvim side by side, under the desk head
   await shoot(page, 'work-item');
 });
 
+/** A believable output tail for the Billing Claude (the mock's default reads "claude line 1..5"). */
+async function tailBilling(page: Page): Promise<void> {
+  await page.evaluate((id) => {
+    window.__keltaMock!.state.tails[id] = [
+      '● Read(src/invoice/rounding.rs)',
+      '  ⎿  Read 112 lines',
+      '● Update(src/invoice/rounding.rs)',
+      '  ⎿  Updated with 6 additions and 2 removals',
+      '✻ Waiting for your answer on the ledger…',
+    ].join('\n');
+  }, SESSIONS.billingClaude);
+}
+
 /** Gives the Billing Claude an MCP question and a task list, so it lands under Needs you (as overview.spec.ts). */
 async function ask(page: Page): Promise<void> {
   await page.evaluate((id) => {
@@ -146,6 +161,7 @@ async function ask(page: Page): Promise<void> {
 
 test('overview: sessions and runs by state, the detail of one that needs you', async ({ page }) => {
   await boot(page, 'macos');
+  await tailBilling(page);
   await ask(page);
   await page.getByTestId('sidebar-overview').click();
   await page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.billingClaude}"]`).click();
@@ -164,6 +180,7 @@ test('workflows: the ticket-pass board at rest', async ({ page }) => {
 
 test('capture: New over the Overview, one task started, the next typed', async ({ page }) => {
   await boot(page, 'macos');
+  await tailBilling(page);
   await page.getByTestId('sidebar-overview').click();
   await expect(page.getByTestId('overview-pane')).toBeFocused();
   await page.keyboard.press('Meta+N');

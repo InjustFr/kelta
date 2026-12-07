@@ -440,7 +440,7 @@ Four motions, nothing else:
 
 `lib/ui/motion.ts` mirrors the durations for Svelte transitions (`DURATION`: fast 90, base 150, move 160).
 
-State has no spinner: Working is its icon and an elapsed time that ticks once per second. Levels: `app.animations` sets `<html data-motion>`, and `prefers-reduced-motion` has the same effect as `reduced`. Reduced keeps fades and drops movement. Nothing loops at idle (the `idle` e2e spec checks it), and only transform and opacity animate (`scripts/check-no-timers.sh`).
+State has no spinner: Working is its icon and an elapsed time that updates every 30 seconds. `app.animations` sets `<html data-motion>`. `reduced` (automatic under safe graphics) keeps fades and drops movement; `off` and `prefers-reduced-motion: reduce` end every transition and animation at once. Nothing loops at idle (the `idle` e2e spec checks it), and only transform and opacity animate (`scripts/check-no-timers.sh`).
 
 ## 9. Copy rules
 

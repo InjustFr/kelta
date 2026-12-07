@@ -4,7 +4,7 @@
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif;
   --k-font-mono:
     ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
-  --k-font-size-xs: var(--k-text-meta); /* floor: ages, counts, kbd, badges, status bar, sidebar sub-lines */
+  --k-font-size-xs: var(--k-text-meta); /* floor: ages, counts, kbd, badges, sidebar sub-lines */
   --k-font-size-sm: var(
     --k-text-body
   ); /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
@@ -41,7 +41,7 @@
   --k-gutter-hit: 10px;
 
   --k-z-pane: 1;
-  --k-z-drawer: 25; /* overlay sidebar, floating Story panel: above panes, below menus */
+  --k-z-drawer: 25; /* overlay sidebar, Info drawer: above panes, below menus */
   --k-z-menu: 30;
   --k-z-sheet: 40;
   --k-z-dialog: 50;
