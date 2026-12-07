@@ -2,6 +2,13 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.18.0](https://github.com/InjustFr/kelta/compare/v1.17.0...v1.18.0) (2026-12-07)
+
+### Features
+
+* **capture:** file tickets in a project tracker and hand them to a workflow ([#621](https://github.com/InjustFr/kelta/issues/621)) ([69cb5f6](https://github.com/InjustFr/kelta/commit/69cb5f66cf486b37e72ea46165da7f79ff908c42))
+* **ui:** empty and first-run states for Overview, Workflows and capture ([#620](https://github.com/InjustFr/kelta/issues/620)) ([73d8c91](https://github.com/InjustFr/kelta/commit/73d8c915b64aad63a05b5c80b49f8bc77aa9193e))
+
 ## [1.17.0](https://github.com/InjustFr/kelta/compare/v1.16.0...v1.17.0) (2026-12-07)
 
 ### Features
