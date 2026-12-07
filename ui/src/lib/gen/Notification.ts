@@ -8,6 +8,10 @@ import type { Urgency } from "./Urgency";
  */
 export type Notification = { title: string, body: string | null, urgency: Urgency, 
 /**
- * Click target.
+ * Click target (#647): run, else session, else project.
  */
-project_id: ProjectId | null, session_id: SessionId | null, };
+project_id: ProjectId | null, session_id: SessionId | null, 
+/**
+ * The Claude `Workflow` run (`wf_<id>`) that raised it (#647): a click opens its card on the Workflows board.
+ */
+run_id?: string | null, };

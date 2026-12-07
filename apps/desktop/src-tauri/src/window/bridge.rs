@@ -127,6 +127,40 @@ impl TauriBridge {
         super::raise(&self.handle);
         self.hub.deliver(ev, send_ev);
     }
+
+    /// notify-rust directly: the plugin's `show()` drops the handle, so it cannot report the click.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    fn notify_clickable(&self, n: &Notification, ev: UiEvent) -> Result<(), KeltaError> {
+        let mut note = notify_rust::Notification::new();
+        note.summary(&n.title).auto_icon();
+        if let Some(body) = &n.body {
+            note.body(body);
+        }
+        // Linux: the server sends "default" on a click only where it supports actions.
+        #[cfg(target_os = "linux")]
+        note.action("default", "Open");
+        // As tauri-plugin-notification 2.5.1 desktop.rs: a dev build has no bundle and borrows Terminal's.
+        #[cfg(target_os = "macos")]
+        let _ = notify_rust::set_application(if tauri::is_dev() {
+            "com.apple.Terminal"
+        } else {
+            &self.handle.config().identifier
+        });
+        let shown = note.show().map_err(|e| KeltaError::unsupported(format!("notification failed: {e}")))?;
+        CLICK_WAITS.fetch_add(1, Ordering::Relaxed);
+        let app = self.handle.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            shown.wait_for_action(|action| {
+                if action == "default"
+                    && let Some(b) = app.try_state::<Arc<TauriBridge>>()
+                {
+                    b.emit(ev);
+                }
+            });
+            CLICK_WAITS.fetch_sub(1, Ordering::Relaxed);
+        });
+        Ok(())
+    }
 }
 
 fn queue_capped<E>(p: &mut Vec<E>, ev: E) {
@@ -136,9 +170,34 @@ fn queue_capped<E>(p: &mut Vec<E>, ev: E) {
     p.push(ev);
 }
 
+/// Notifications waiting for their click: each holds a blocking thread until clicked or dismissed (macOS: until it leaves Notification Center).
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+static CLICK_WAITS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// shortcut: past this many waits a notification shows without a click target; upgrade to one D-Bus signal listener / UNUserNotificationCenter delegate if it is hit.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+const MAX_CLICK_WAITS: usize = 16;
+
+/// What a click on `n` opens (#647); `None` when it names nothing.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn click_event(n: &Notification) -> Option<UiEvent> {
+    (n.project_id.is_some() || n.session_id.is_some() || n.run_id.is_some()).then(|| {
+        UiEvent::NotificationClicked {
+            project_id: n.project_id.clone(),
+            session_id: n.session_id.clone(),
+            run_id: n.run_id.clone(),
+        }
+    })
+}
+
 /// Which events must wake a window that does not exist.
 pub fn needs_window(ev: &UiEvent) -> bool {
-    matches!(ev, UiEvent::CtlCommand { .. } | UiEvent::UiOpen { .. } | UiEvent::QuitRequested { .. })
+    matches!(
+        ev,
+        UiEvent::CtlCommand { .. }
+            | UiEvent::UiOpen { .. }
+            | UiEvent::QuitRequested { .. }
+            | UiEvent::NotificationClicked { .. }
+    )
 }
 
 impl UiBridge for TauriBridge {
@@ -192,6 +251,14 @@ impl UiBridge for TauriBridge {
     }
 
     fn notify(&self, n: Notification) -> Result<(), KeltaError> {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            if CLICK_WAITS.load(Ordering::Relaxed) < MAX_CLICK_WAITS
+                && let Some(ev) = click_event(&n)
+            {
+                return self.notify_clickable(&n, ev);
+            }
+        }
         let mut b = self.handle.notification().builder().title(n.title);
         if let Some(body) = n.body {
             b = b.body(body);
@@ -237,6 +304,8 @@ impl UiBridge for TauriBridge {
 mod tests {
     use super::*;
     use kelta_proto::ids::ProjectId;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    use kelta_proto::{ext::Urgency, ids::SessionId};
 
     #[test]
     fn pending_queue_evicts_oldest() {
@@ -280,5 +349,33 @@ mod tests {
         assert!(needs_window(&UiEvent::CtlCommand { cmd: CtlCommand::Palette }));
         assert!(needs_window(&UiEvent::QuitRequested { live: 1, busy: vec![] }));
         assert!(!needs_window(&UiEvent::ProjectRemoved { id: ProjectId::new("p") }));
+        let clicked =
+            UiEvent::NotificationClicked { project_id: None, session_id: None, run_id: Some("wf_1".into()) };
+        assert!(needs_window(&clicked));
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn a_click_opens_what_raised_the_notification() {
+        let n = Notification {
+            title: "x".into(),
+            body: None,
+            urgency: Urgency::Normal,
+            project_id: Some(ProjectId::new("shop")),
+            session_id: Some(SessionId::new("s1")),
+            run_id: Some("wf_1".into()),
+        };
+        assert_eq!(
+            click_event(&n),
+            Some(UiEvent::NotificationClicked {
+                project_id: Some(ProjectId::new("shop")),
+                session_id: Some(SessionId::new("s1")),
+                run_id: Some("wf_1".into()),
+            })
+        );
+        assert_eq!(
+            click_event(&Notification { project_id: None, session_id: None, run_id: None, ..n }),
+            None
+        );
     }
 }
