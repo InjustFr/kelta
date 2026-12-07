@@ -360,9 +360,10 @@
   bind:this={nav}
   onkeydown={onNavKey}
 >
+  <!-- Outside the scrolling body: the traffic lights never scroll away and the strip stays a drag handle. -->
+  {#if lights}<div class="lights" data-tauri-drag-region></div>{/if}
   <!-- The body scrolls as a whole when the rows do not fit; the edge stays outside it, full height. -->
   <div class="body">
-    {#if lights}<div class="lights" data-tauri-drag-region></div>{/if}
     <button
       type="button"
       data-nav
@@ -664,6 +665,7 @@
     position: relative;
     flex: none;
     display: flex;
+    flex-direction: column;
     min-height: 0;
     /* never wider than 30% of the window; the saved width is kept */
     width: min(var(--w), 30vw);
@@ -680,7 +682,13 @@
     flex-direction: column;
     gap: var(--row-gap);
     padding: var(--k-s3) var(--k-s3) var(--k-s4);
+    min-height: 0;
     overflow-y: auto;
+  }
+
+  /* Rows keep their 32px when the window is short: only .scroll shrinks, then .body scrolls. */
+  .body > :not(.scroll) {
+    flex-shrink: 0;
   }
 
   button {
