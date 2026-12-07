@@ -5,7 +5,6 @@
 
   import { dispatch } from '$lib/actions';
   import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
-  import { allPanes, paneSession } from '$lib/layout';
   import { layout, projects, sessions, settings, toasts, ui, type GlobalView } from '$lib/stores';
   import { STATE_WORD, stateOf } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
@@ -21,7 +20,7 @@
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
   import { flushJump } from './jumplist';
-  import { chordFor, elapsed, paneIcon, sessionIcon, sessionTitle } from './labels';
+  import { chordFor, elapsed, sessionIcon, sessionTitle } from './labels';
   import {
     activateProject,
     attachTab,
@@ -32,10 +31,11 @@
     openView,
     railProjects,
     requestCloseTab,
-    rowLabel,
     selectRow,
     sidebarRows,
+    tabIcon,
     tabState,
+    tabTitle,
     VIEW_NAMES,
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
@@ -256,19 +256,6 @@
     );
   }
 
-  /** The object icon of a tab without a Claude: shell, editor, tool, else its pane's. */
-  function objectIcon(tab: Tab): string {
-    const p = allPanes(tab.root)[0];
-    const id = p ? paneSession(p) : null;
-    return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
-  }
-
-  /** Claude rows keep the conversation title (#450). */
-  function label(tab: Tab): string {
-    const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
-    return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
-  }
-
   /** `label (Ctrl+Shift+K)`: the tooltip names the chord. */
   function tip(text: string, id: string): string {
     const c = chordFor(id);
@@ -452,7 +439,7 @@
             {#each tabs as tab (tab.id)}
               {@const st = states.get(`${p.id}/${tab.id}`) ?? null}
               {@const n = index.get(`${p.id}/${tab.id}`)}
-              {@const text = label(tab)}
+              {@const text = tabTitle(tab)}
               {@const active = isFront(p.id, tab.id)}
               <li
                 class:pane-over={rowOver === tab.id && paneDrag.current && paneDrag.current.tabId !== tab.id}
@@ -513,7 +500,7 @@
                     rowOver = null;
                   }}
                 >
-                  {#if st}<StateIcon state={st} />{:else}<Icon name={objectIcon(tab)} size={16} />{/if}
+                  {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
                   <span class="name">{text}</span>
                   {#if st === 'working' || st === 'needs'}
                     <span class="time k-num"

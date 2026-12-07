@@ -178,6 +178,8 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `capture.open` (New: quick capture, Claude in a project folder or a new worktree; FLOW §4.3) | Cmd+N | Ctrl+Shift+N | `w` |
 | `work.link` (Link to ticket… for the focused scratch item; palette only) | — | — | — |
 | `work.create_ticket` (Create ticket… for the focused scratch item: file it in the project tracker, then link it; palette only) | — | — | — |
+| `session.rename` (Rename session: the focused pane's session; also the pane label menu) | unbound | unbound | |
+| `session.restart` (Restart session: the focused pane's session; a live one asks first, as the pane label menu does) | unbound | unbound | |
 | `session.make_work` ("Make this a work item": the focused or right-clicked live Claude session in no work item becomes a ticket or scratch item, FLOW §4.3; palette and the sidebar row menu) | — | — | — |
 | `toast.run_last` (Run last toast action: the primary action of the newest toast still shown, e.g. "Opened PR #13" → Open; the chord is printed on its button) | Cmd+Shift+O | Ctrl+Shift+O | `o` |
 | `claude.setup` ("Set up with Claude": installs Kelta's MCP in Claude Code when needed and opens a Claude session in Home that sets up projects, accounts and sources; also in the onboarding) | unbound | unbound | |

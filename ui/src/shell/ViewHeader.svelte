@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The one bar above a view (DIRECTION §4, #574): icon + title, at most two controls on the right.
+  // The one bar above a view (DIRECTION §4, #574): icon (or a state) + title, meta, at most two controls on the right.
   // Custom decorations: it is also the window's title bar (Kelta's own controls and resize handles; the
   // macOS traffic lights sit in the sidebar, or inset here when it is hidden). Native decorations: its
   // title is the window title.
@@ -7,7 +7,8 @@
 
   import { t } from '$lib/i18n/index.svelte';
   import { appInfo } from '$lib/ipc';
-  import { currentPlatform, Icon, IconButton } from '$lib/ui';
+  import type { RunState } from '$lib/state';
+  import { currentPlatform, Icon, IconButton, StateIcon } from '$lib/ui';
 
   import { focus } from './focus.svelte';
   import { sidebar } from './sidebar-state.svelte';
@@ -15,9 +16,18 @@
   let {
     icon,
     title,
+    runState = null,
+    meta,
     description,
     children,
-  }: { icon: string; title: string; description?: string; children?: Snippet } = $props();
+  }: {
+    icon: string;
+    title: string;
+    runState?: RunState | null;
+    meta?: Snippet;
+    description?: string;
+    children?: Snippet;
+  } = $props();
 
   type Dir = 'North' | 'South' | 'East' | 'West' | 'NorthEast' | 'NorthWest' | 'SouthEast' | 'SouthWest';
   const HANDLES: Dir[] = [
@@ -70,8 +80,12 @@
   data-custom={custom || undefined}
 >
   <span class="title" data-tauri-drag-region data-testid="view-header-title"
-    ><Icon name={icon} size={16} /><span class="text" data-tauri-drag-region>{title}</span></span
+    >{#if runState}<StateIcon state={runState} label />{:else}<Icon name={icon} size={16} />{/if}<span
+      class="text"
+      data-tauri-drag-region>{title}</span
+    ></span
   >
+  {@render meta?.()}
   {#if description}<span class="description" data-tauri-drag-region data-testid="view-header-description"
       >{description}</span
     >{/if}
