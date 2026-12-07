@@ -3066,6 +3066,8 @@
   "Override settings": "Eigene Einstellungen",
   "Colours": "Farben",
   "changed": "geändert",
+  "Workflow run": "Workflow-Lauf",
+  "Phase {n} of {total}, {phase}": "Phase {n} von {total}, {phase}",
   "New (quick capture)": "Neu (Schnellerfassung)",
   "Where": "Wo",
   "New worktree": "Neuer Worktree",
