@@ -2,7 +2,9 @@ name: cache
 
 # Keeps main's Rust cache, which ci.yml's `rust` jobs restore on PRs, warm without retesting: every main commit passed
 # `gate` on its PR, and a PR can only read main's caches and its own. It builds what `scripts/qa.sh rust` compiles
-# (clippy, tui-sim, the test binaries) on both OSes and runs no test, only when main has no cache for the current key.
+# (clippy, tui-sim, the test binaries) on both OSes and runs no test. Clippy and the dependency cache are rebuilt only when
+# main has no cache for the current key; the test binaries are built through sccache on every push, so PRs reuse the
+# workspace crates they did not change.
 on:
   push:
     branches: [main]
@@ -43,19 +45,16 @@ jobs:
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           cache-on-failure: true
-      # An exact hit has nothing new to save: skip the build.
+      # As qa.sh with QA_UI_BUILD=0: tauri::generate_context! needs ui/dist, and the same placeholder keeps sccache's keys.
+      - run: mkdir -p ui/dist && echo '<!doctype html><title>Kelta</title>' >ui/dist/index.html
+      # An exact hit has nothing new for rust-cache to save: clippy (target/clippy, #561) only on a miss.
       - if: steps.cache.outputs.cache-hit != 'true'
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
-      # tauri::generate_context! needs ui/dist; the cargo commands compile what qa.sh rust does, into the same target dirs (nextest builds as cargo test --no-run; clippy goes to target/clippy, #561).
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @kelta/ui run build
-          cargo clippy --workspace --all-targets --locked --target-dir target/clippy
+        run: cargo clippy --workspace --all-targets --locked --target-dir target/clippy
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      # After rust-cache and clippy: RUSTC_WRAPPER would change rust-cache's key, and clippy-driver is not cached.
+      - run: printf 'RUSTC_WRAPPER=%s/scripts/sccache-rustc.sh\nSCCACHE_GHA_ENABLED=true\nSCCACHE_IGNORE_SERVER_IO_ERROR=1\n' "$PWD" >> "$GITHUB_ENV"
+      # On every push, even on an exact hit: it writes main's changed workspace crates to sccache for the PRs.
+      # The same builds as qa.sh rust (nextest builds as cargo test --no-run).
+      - run: |
           cargo build -p tui-sim --locked
           cargo test --workspace --locked --no-run
