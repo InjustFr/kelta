@@ -76,6 +76,16 @@
     };
   });
 
+  // The list's counts are the shared store's; events reach it through `apply`, so only the timer reloads it here (runs of outside sessions fire no hook).
+  let runsTick = $state(0);
+  $effect(() => {
+    if (!visible) return;
+    void runsTick;
+    untrack(() => void workflowRuns.load());
+    const timer = setTimeout(() => (runsTick += 1), REFRESH_MS);
+    return () => clearTimeout(timer);
+  });
+
   function pick(v: string): void {
     chosen = v;
     // The detail and the selection belong to the old workflow.

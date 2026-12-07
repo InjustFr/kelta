@@ -156,6 +156,13 @@ describe('WorkflowBoardPane', () => {
     await waitFor(() => expect(seen().at(-1)).toEqual({ workflow: 'ticket-pass' }));
   });
 
+  it('reloads the shared runs when shown (the timer path: outside sessions fire no event)', async () => {
+    const reads = () => mock.calls.filter((c) => c.cmd === 'workflow_runs_recent').length;
+    const before = reads();
+    render(WorkflowBoardPane, { props: props() });
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
   it("ui.select from Overview (#579) picks the run's workflow, selects the run and opens its detail", async () => {
     await workflowRuns.load();
     ui.select = { view: 'workflows', key: 'wf_b2c3d4e5' };
