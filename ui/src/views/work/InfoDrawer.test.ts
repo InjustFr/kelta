@@ -7,6 +7,7 @@ import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, settings, work } from '$lib/stores';
 
 import { info } from './info.svelte';
+import { hasInfo } from '../../shell/nav';
 import InfoDrawer from './InfoDrawer.svelte';
 
 let mock: MockControls;
@@ -49,7 +50,7 @@ describe('Info drawer', () => {
     const tab = await setup();
     render(InfoDrawer, { props: { projectId: 'shop', tab: { ...tab, work_item_id: null } } });
     expect(await screen.findByTestId('info-tasks')).toBeTruthy();
-    expect(screen.getByTestId('info-worktree').querySelector('.sum')!.textContent).toBe(
+    expect(screen.getByTestId('info-worktree').querySelector('.path')!.textContent).toBe(
       mock.state.sessions[0]!.cwd,
     );
   });
@@ -74,5 +75,22 @@ describe('Info drawer', () => {
     vi.resetModules();
     const { info: fresh } = await import('./info.svelte');
     expect(fresh.isOpen('tab-z')).toBe(true);
+  });
+
+  it('follows the open state another window stores', () => {
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'kelta.story.v1',
+        newValue: JSON.stringify({ open: { 'tab-w': true } }),
+      }),
+    );
+    expect(info.isOpen('tab-w')).toBe(true);
+  });
+
+  it('serves a tab whose Claude session exited', async () => {
+    const tab = await setup();
+    mock.state.sessions.forEach((s) => (s.lifecycle = 'exited'));
+    await sessions.load();
+    expect(hasInfo({ ...tab, work_item_id: null })).toBe(true);
   });
 });

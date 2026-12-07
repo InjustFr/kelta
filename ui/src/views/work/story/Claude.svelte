@@ -5,9 +5,9 @@
 
   import { t, tn } from '$lib/i18n/index.svelte';
 
-  import type { ClaudeTaskState, WorkItem } from '$lib/gen';
+  import type { WorkItem } from '$lib/gen';
   import { sessions, settings } from '$lib/stores';
-  import { Button, Icon, relativeTime } from '$lib/ui';
+  import { Button, relativeTime } from '$lib/ui';
 
   import { statusLabel } from '../../../shell/labels';
   import { ctxHot, itemCost, overBudget, usd } from '../../../shell/usage';
@@ -15,6 +15,7 @@
   import { claudeOf } from '../live';
   import { questionOf } from '../phase';
   import Section from './Section.svelte';
+  import TaskList from './TaskList.svelte';
 
   let { item, open }: { item: WorkItem; open: boolean } = $props();
 
@@ -78,12 +79,6 @@
       : status,
   );
 
-  const MARK: Record<ClaudeTaskState, { icon: string; label: () => string }> = {
-    completed: { icon: 'circle-check', label: () => t('Completed') },
-    in_progress: { icon: 'circle-dot', label: () => t('In progress') },
-    pending: { icon: 'circle', label: () => t('Pending') },
-  };
-
   let expanded = $state(false);
   let overflows = $state(false);
   let messageEl = $state<HTMLElement>();
@@ -106,14 +101,7 @@
     <div class="body" role="group" aria-label={t('Claude')} tabindex="-1" onkeydown={onkey}>
       <div class="status" data-testid="claude-status">{status}</div>
       {#if tasks.length}
-        <ul class="tasks" aria-label={t('Tasks')} data-testid="claude-tasks">
-          {#each tasks as k, i (k.id ?? i)}
-            <li class={k.state} aria-current={k.state === 'in_progress' ? 'step' : undefined}>
-              <Icon name={MARK[k.state].icon} size={14} label={MARK[k.state].label()} />
-              <span>{k.title}</span>
-            </li>
-          {/each}
-        </ul>
+        <TaskList {tasks} testid="claude-tasks" />
       {/if}
       {#if meta?.preview}
         <div class="msg">
@@ -165,31 +153,6 @@
 
   .status {
     font-weight: 600;
-  }
-
-  .tasks {
-    display: flex;
-    flex-direction: column;
-    gap: var(--k-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .tasks li {
-    display: flex;
-    align-items: baseline;
-    gap: var(--k-space-2);
-    color: var(--k-fg-muted);
-  }
-
-  .tasks li.in_progress {
-    color: var(--k-fg);
-    font-weight: 600;
-  }
-
-  .tasks li.completed {
-    text-decoration: line-through;
   }
 
   .text {

@@ -14,9 +14,10 @@
   import { pluginActions, runPluginAction, workCtx } from '../plugins/actions';
   import { runPrimary, runWorkAction, workMenu, type WorkAction } from './actions';
   import { phaseNow } from './live';
+  import ReturnBrief from './story/ReturnBrief.svelte';
   import { workUi } from './ui.svelte';
 
-  let { workItemId }: TabHeaderProps = $props();
+  let { projectId, workItemId }: TabHeaderProps = $props();
 
   const item = $derived(work.get(workItemId));
   const ticketRef = $derived(item?.ticket ?? null);
@@ -74,6 +75,9 @@
     if (sid) terminalPool.focus(sid);
   }
 </script>
+
+<!-- Mounted on every work tab, drawer open or not: it stamps `left_at` when the tab is left (FLOW §137). -->
+<ReturnBrief {projectId} {workItemId} />
 
 {#if menuPos}
   <Menu

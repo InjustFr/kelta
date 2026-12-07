@@ -652,9 +652,20 @@ export function liveSessionsOfTab(tab: Tab): SessionInfo[] {
     .filter((s): s is SessionInfo => s !== null && s.lifecycle === 'live');
 }
 
-/** Tabs the Info drawer serves (#582): a work item's, or one with a live Claude session. */
+/** The tab's Claude session, live or not: an exited one still has its runs and tasks (#582). */
+export function claudeOfTab(tab: Tab): SessionInfo | null {
+  return (
+    allPanes(tab.root)
+      .map((p) => paneSession(p))
+      .filter((s): s is SessionId => s !== null)
+      .map((s) => sessions.get(s))
+      .find((s) => s?.kind.type === 'claude') ?? null
+  );
+}
+
+/** Tabs the Info drawer serves (#582): a work item's, or one with a Claude session. */
 export function hasInfo(tab: Tab): boolean {
-  return !!tab.work_item_id || liveSessionsOfTab(tab).some((s) => s.kind.type === 'claude');
+  return !!tab.work_item_id || claudeOfTab(tab) !== null;
 }
 
 /**

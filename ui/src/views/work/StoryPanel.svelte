@@ -14,10 +14,9 @@
   import Claude from './story/Claude.svelte';
   import Log from './story/Log.svelte';
   import PullRequest from './story/PullRequest.svelte';
-  import ReturnBrief from './story/ReturnBrief.svelte';
   import Ticket from './story/Ticket.svelte';
 
-  let { projectId, content }: PaneProps<'work_item'> = $props();
+  let { content }: PaneProps<'work_item'> = $props();
 
   const id = $derived(content.id);
   const item = $derived(work.get(id));
@@ -34,8 +33,6 @@
 <aside class="story" aria-label={t('Story')} data-testid="story-panel">
   {#if item}
     <div class="sections">
-      <!-- `id`, not `item.id`: the brief stamps `left_at` whenever its item id changes. -->
-      <ReturnBrief {projectId} workItemId={id} />
       {#if settings.trackerViews}
         <Ticket {item} open={at === TICKET} />
       {/if}

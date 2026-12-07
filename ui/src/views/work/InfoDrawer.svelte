@@ -4,12 +4,11 @@
   // and the ticket's Ticket, Changes and Pull request sections.
   import { t, tn } from '$lib/i18n/index.svelte';
 
-  import type { ClaudeTaskState, Tab } from '$lib/gen';
+  import type { Tab } from '$lib/gen';
   import { sessions, settings } from '$lib/stores';
-  import { Icon } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
-  import { liveSessionsOfTab, workItemOfTab } from '../../shell/nav';
+  import { claudeOfTab, workItemOfTab } from '../../shell/nav';
   import { ctxHot, itemCost, latestWindow, usd } from '../../shell/usage';
   import Stage from './info/Stage.svelte';
   import WorkflowRuns from './info/WorkflowRuns.svelte';
@@ -18,17 +17,12 @@
   import Changes from './story/Changes.svelte';
   import PullRequest from './story/PullRequest.svelte';
   import Section from './story/Section.svelte';
+  import TaskList from './story/TaskList.svelte';
   import Ticket from './story/Ticket.svelte';
 
   let { projectId, tab }: { projectId: string; tab: Tab } = $props();
 
-  const MARK: Record<ClaudeTaskState, { icon: string; label: () => string }> = {
-    completed: { icon: 'circle-check', label: () => t('Completed') },
-    in_progress: { icon: 'circle-dot', label: () => t('In progress') },
-    pending: { icon: 'circle', label: () => t('Pending') },
-  };
-
-  const claude = $derived(liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null);
+  const claude = $derived(claudeOfTab(tab));
   const item = $derived(workItemOfTab(tab));
   const meta = $derived(claude?.claude ?? null);
   const tasks = $derived(meta?.tasks ?? []);
@@ -52,14 +46,7 @@
       open
       summary={tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, { done })}
     >
-      <ul class="tasks">
-        {#each tasks as k, i (k.id ?? i)}
-          <li class={k.state} aria-current={k.state === 'in_progress' ? 'step' : undefined}>
-            <Icon name={MARK[k.state].icon} size={14} label={MARK[k.state].label()} />
-            <span>{k.title}</span>
-          </li>
-        {/each}
-      </ul>
+      <TaskList {tasks} />
     </Section>
   {/if}
   {#if files.length}
@@ -82,22 +69,16 @@
       <WorkflowRuns sessionId={claude.id} />
     </Section>
   {/if}
-  {#if item}
+  {#if root}
     <Section
       title={t('Worktree and branch')}
       icon={ICON_FOR.branch}
       testid="info-worktree"
-      summary={item.branch}
+      open={!item}
+      summary={item?.branch ?? ''}
     >
-      <code class="path">{item.worktree}</code>
+      <code class="path" title={root}>{root}</code>
     </Section>
-  {:else}
-    <Section
-      title={t('Worktree and branch')}
-      icon={ICON_FOR.branch}
-      testid="info-worktree"
-      summary={claude?.cwd ?? ''}
-    />
   {/if}
   {#if meta?.model}
     <Section title={t('Model')} icon={ICON_FOR.claude} testid="info-model" summary={meta.model} />
@@ -149,7 +130,6 @@
     animation: k-drawer-in var(--k-dur-panel) var(--k-ease);
   }
 
-  .tasks,
   .files {
     display: flex;
     flex-direction: column;
@@ -157,22 +137,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  .tasks li {
-    display: flex;
-    align-items: baseline;
-    gap: var(--k-space-2);
-    color: var(--k-fg-muted);
-  }
-
-  .tasks li.in_progress {
-    color: var(--k-fg);
-    font-weight: 600;
-  }
-
-  .tasks li.completed {
-    text-decoration: line-through;
   }
 
   .files li,

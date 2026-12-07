@@ -13,6 +13,18 @@ class InfoStore {
     } catch {
       // storage unavailable or corrupt: closed everywhere
     }
+    // Detached windows (#342) are separate webviews: follow the other window's writes.
+    if (typeof window !== 'undefined')
+      window.addEventListener('storage', (e) => {
+        if (e.key !== KEY) return;
+        try {
+          const saved = JSON.parse(e.newValue ?? 'null') as { open?: unknown } | null;
+          this.#open =
+            saved?.open && typeof saved.open === 'object' ? (saved.open as Record<string, boolean>) : {};
+        } catch {
+          // corrupt: keep ours
+        }
+      });
   }
 
   isOpen(tabId: string): boolean {

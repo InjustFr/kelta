@@ -24,7 +24,7 @@
     <span class="title"
       >{#if icon}<Icon name={icon} size={14} />{/if}{title}</span
     >
-    <span class="sum">{summary}</span>
+    <span class="sum" title={summary}>{summary}</span>
   </summary>
   {#if children}<div class="body">{@render children()}</div>{/if}
 </details>
