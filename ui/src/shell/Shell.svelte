@@ -369,8 +369,14 @@
       : null,
   );
   // shortcut: the project tab gets a title-only header; #576 gives the tab its own.
-  const header = $derived.by((): { icon: string; title: string } => {
+  const header = $derived.by((): { icon: string; title: string; description?: string } => {
     if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
+    if (ui.view === 'workflows' && ui.workflowHeader)
+      return {
+        icon: VIEW_ICONS.workflows,
+        title: ui.workflowHeader.name,
+        description: ui.workflowHeader.description,
+      };
     if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
     if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
     const tab = currentTab(active.id);
@@ -391,7 +397,7 @@
         <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
       {/if}
     {:else}
-      <ViewHeader icon={header.icon} title={header.title}>
+      <ViewHeader icon={header.icon} title={header.title} description={header.description}>
         {#if scoped}
           <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
             {scoped} · {t('Show all projects')}
