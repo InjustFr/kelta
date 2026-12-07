@@ -117,7 +117,6 @@ docs/** (these five docs)     owned by the merge owner, read-only for lanes (exc
 | Registry key | Lazy component | Owner |
 |---|---|---|
 | pane `terminal` | `views/terminal/TerminalPane.svelte` | L2 |
-| pane `welcome` | `views/welcome/WelcomePane.svelte` | L2 |
 | pane `tickets`, `ticket_detail` | `views/tickets/TicketsPane.svelte`, `views/tickets/TicketDetailPane.svelte` | L9 |
 | pane `reviews`, `review_detail` | `views/reviews/ReviewsPane.svelte`, `views/reviews/ReviewDetailPane.svelte` | L9 |
 | pane `inbox` | `views/inbox/InboxPane.svelte` | L9 |
@@ -125,7 +124,7 @@ docs/** (these five docs)     owned by the merge owner, read-only for lanes (exc
 | tab header `work` (context bar segment), `story` | `views/work/WorkContext.svelte`, `views/work/StoryPanel.svelte` | L9 |
 | sheet `start_work` | `views/work/StartWorkSheet.svelte` | L9 |
 | pane `settings`, `diagnostics` | `views/settings/SettingsPane.svelte`, `views/diagnostics/DiagnosticsPane.svelte` | L4 |
-| sheet `onboarding`, `project_new` | `views/onboarding/OnboardingSheet.svelte`, `views/onboarding/ProjectNewSheet.svelte` | L4 |
+| sheet `project_new` | `views/onboarding/ProjectNewSheet.svelte` | L4 |
 | settings sections `general, window, keys, terminal, linux-graphics, projects, accounts, claude, editors, worktree, reviews, notifications, performance` (Polling merged into Performance, #282) | `views/settings/sections/*.svelte` | L4 |
 | settings sections `tools, triggers, plugins` | `views/plugins/sections/*.svelte` | L8 |
 | pane `web` | `views/web-tool/WebToolPane.svelte` | L8 |

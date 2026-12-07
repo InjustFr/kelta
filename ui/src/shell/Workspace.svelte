@@ -8,7 +8,6 @@
   import { Button, EmptyState, ErrorState, Spinner } from '$lib/ui';
 
   import { info } from '../views/work/info.svelte';
-  import WelcomePane from '../views/welcome/WelcomePane.svelte';
   import { applyZoom, dropTarget, layoutGeometry, type Gutter as GutterSpec } from './geometry';
   import GutterView from './Gutter.svelte';
   import { focus } from './focus.svelte';
@@ -33,7 +32,6 @@
   const geometry = $derived(
     tab ? applyZoom(layoutGeometry(tab.root), tab.zoomed_pane) : { panes: [], gutters: [] },
   );
-  const onlyHome = $derived(projects.list.every((p) => p.builtin));
 
   let width = $state(0);
   let height = $state(0);
@@ -101,9 +99,7 @@
   {:else if !current}
     <div class="loading" aria-busy="true"><Spinner size={18} /></div>
   {:else if !tab}
-    {#if onlyHome && projectId === projects.home?.id}
-      <WelcomePane {projectId} />
-    {:else if projectId === projects.home?.id}
+    {#if projectId === projects.home?.id}
       <EmptyState
         icon="square-terminal"
         title={t('Nothing open in Home')}

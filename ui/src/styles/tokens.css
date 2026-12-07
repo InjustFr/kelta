@@ -9,9 +9,8 @@
     --k-text-body
   ); /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
   --k-font-size: 14px; /* content: rows, forms, menus, sidebar names, empty-state body */
-  --k-font-size-lg: 16px; /* view, dialog and empty-state titles; palette input */
-  --k-font-size-xl: var(--k-text-hero); /* ticket / review detail title */
-  --k-font-size-display: 26px; /* welcome heading only */
+  --k-font-size-lg: 16px; /* view and dialog titles; palette input */
+  --k-font-size-xl: var(--k-text-hero); /* ticket / review detail title, empty-state heading */
   --k-line-height: 1.43;
   --k-line-height-read: 1.55;
   --k-measure: 68ch;

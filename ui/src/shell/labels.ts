@@ -87,9 +87,8 @@ export function paneIcon(content: PaneContent, session: SessionInfo | null): str
     case 'workflow_board':
       return 'kanban';
     case 'overview':
-      return 'radar';
     case 'welcome':
-      return 'house';
+      return 'radar';
     case 'empty':
       return 'square';
   }

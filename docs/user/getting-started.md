@@ -12,12 +12,11 @@ have a stable path.
 
 ## First launch
 
-On a fresh install a welcome sheet checks your machine (`claude`, `nvim`, `git`, `gh`, `glab`, keyring,
-notification daemon) and offers the first steps:
-
-- **Set up with Claude**: Claude Code finds your repositories and asks for the rest
-  ([details](claude-code.md#set-up-with-claude)). The command palette has the same action later.
-- **Create a project from a folder**, then **Add an account**. The steps below do the same by hand.
+On a fresh install Kelta opens on Overview with one step, **Add project...**, which opens the project sheet.
+**Set up with Claude** under it lets Claude Code find your repositories and ask for the rest
+([details](claude-code.md#set-up-with-claude)); the command palette has the same action later. Settings >
+Diagnostics checks `claude`, `nvim`, `git`, `gh`, `glab`, the keyring and the notification daemon. The steps below
+do the same by hand.
 
 1. Open a project: **Add project** in the sidebar, or `kelta-ctl open ~/code/shop`. Type the folder or pick it
    with **Browse...**; Kelta detects the repositories, remotes and tracker. A folder holding several repositories

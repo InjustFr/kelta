@@ -43,9 +43,8 @@ Every earlier `--k-*` name is kept, so components that only read tokens need no 
   --k-font-size-xs: 12px; /* floor: ages, counts, kbd, badges, status bar, sidebar sub-lines */
   --k-font-size-sm: 13px; /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
   --k-font-size: 14px; /* content: rows, forms, menus, sidebar names, empty-state body */
-  --k-font-size-lg: 16px; /* view, dialog and empty-state titles; palette input */
-  --k-font-size-xl: 20px; /* ticket / review detail title */
-  --k-font-size-display: 26px; /* welcome heading only */
+  --k-font-size-lg: 16px; /* view and dialog titles; palette input */
+  --k-font-size-xl: 20px; /* ticket / review detail title, empty-state heading */
   --k-line-height: 1.43;
   --k-line-height-read: 1.55;
   --k-measure: 68ch;
@@ -317,8 +316,7 @@ No web fonts and no bundled woff2. Terminals already render in the user's chosen
 | sm      | 13 / 1.43   | 400, 500, 600 | tabs, pane headers, toolbars, small buttons, group headers (600, `--k-fg-muted`)                       |
 | base    | 14 / 1.43   | 400, 500      | list rows (titles 500 `--k-fg-strong`, 600 on the selected row), forms, settings, menus, sidebar names |
 | lg      | 16 / 1.43   | 600           | view titles, dialog and sheet titles, palette input                                                    |
-| xl      | 20 / 1.43   | 600           | ticket / review detail title only, `--k-fg-strong`                                                     |
-| display | 26          | 600           | welcome heading only                                                                                   |
+| xl      | 20 / 1.43   | 600           | ticket / review detail title, empty-state heading, `--k-fg-strong`                                                  |
 | read    | 14 / 1.55   | 400           | HtmlContent bodies, max-width `--k-measure` (68ch); headings inside stay 1em/600                       |
 
 Rules:
@@ -419,7 +417,7 @@ The sidebar shows what is open, a tab or a running process (#452): the three pla
 - Scope: `All projects ▾` (`shell/ScopeSelect.svelte`), the one scope of the Queue, Tickets and Pull requests (§6.8). The lists' toolbars do not carry it.
 - "Needs you" chip, the one call signal: the Claudes blocked on you (the Queue's Claude needs you rows that are sessions), `n needs you` with its lamp and `⌘J` (`attention.next`); hidden at 0. One waiting: a click goes to it; several: a menu of them. Focus mode never hides it: it goes quiet, the lamp drawn as an outline with no pulse.
 - `+ New`: opens quick capture (`capture.open`).
-- Claude session: `✻ name`, then the cwd and the model on the right. Terminal: `❯ title` (OSC 2) and the cwd. Home: `Home › ❯ zsh` and the cwd (`Home` alone on the welcome screen). A session running workflows adds a `⚙` chip that opens its runs.
+- Claude session: `✻ name`, then the cwd and the model on the right. Terminal: `❯ title` (OSC 2) and the cwd. Home: `Home › ❯ zsh` and the cwd. A session running workflows adds a `⚙` chip that opens its runs.
 - A place (Queue, Tickets, Pull requests): its name, and on the right the "underneath" chip `‹ project › row` that leaves it. The place's own 40px `.k-toolbar` (filters) stays under the bar.
 - A detached window (§6.4) has no top bar; the native title bar sits above its tab.
 - Never in the bar: session status, ctx % and session cost (pane header); rate limits, Claude slots, restart, prefix (status strip); row lamps and peek (sidebar).

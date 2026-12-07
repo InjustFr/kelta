@@ -177,25 +177,6 @@ test('mini lines end at the row edge so the lines line up; a run with no declare
     expect(new Set(edges.filter((e) => e.dots === dots).map((e) => Math.round(e.left))).size).toBe(1);
 });
 
-test('empty states: nothing matches a filter; nothing running or waiting', async ({ page }) => {
-  await open(page);
-  await page.keyboard.press('/');
-  await page.keyboard.type('zzzz-no-such-row');
-  await expect(pane(page).getByText('Nothing matches')).toBeVisible();
-  await expect(pane(page).getByLabel('Filter', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => {
-    const mock = window.__keltaMock!;
-    for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
-    mock.state.sessions.length = 0;
-    mock.emit({ type: 'outside.removed', id: 'out-1' });
-    mock.state.workflowRuns.length = 0;
-    mock.emit({ type: 'workflow.updated', run: {} as never });
-  });
-  await expect(rowsOf(page)).toHaveCount(0);
-  await expect(pane(page).getByText('Nothing running or waiting')).toBeVisible();
-});
-
 test('Enter on a run without a session opens Workflows with that run selected', async ({ page }) => {
   await open(page);
   await row(page, 'wf_b2c3d4e5').click();

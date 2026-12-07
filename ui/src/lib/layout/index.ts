@@ -399,14 +399,21 @@ function listTabScope(tab: Tab): Scope | null {
 /**
  * Closes a saved layout's list tabs (#409) and Settings panes, which open over the window now
  * (#410). `scope` is the last closed list tab's, for the global lists to show once; `null` when none
- * was closed. The layout is returned as is when nothing was closed.
+ * was closed. A Welcome pane becomes Overview (#587: the pane is gone, saved layouts still hold it).
+ * The layout is returned as is when nothing changed.
  */
 export function dropListTabs(layout: Layout): { layout: Layout; scope: Scope | null } {
   let scope: Scope | null = null;
   let next = layout;
   for (const tab of layout.tabs) {
-    for (const p of allPanes(tab.root))
+    for (const p of allPanes(tab.root)) {
       if (p.content.kind === 'settings') next = closePaneInLayout(next, tab.id, p.id);
+      else if (p.content.kind === 'welcome')
+        next = updateTab(next, tab.id, (t) => ({
+          ...t,
+          root: replacePaneContent(t.root, p.id, { kind: 'overview' }),
+        }));
+    }
     const s = listTabScope(tab);
     if (!s) continue;
     scope = s;
@@ -520,11 +527,10 @@ export function defaultTitle(content: PaneContent): string {
     case 'workflow_board':
       return msg('Workflows');
     case 'overview':
+    case 'welcome':
       return msg('Overview');
     case 'diagnostics':
       return msg('Diagnostics');
-    case 'welcome':
-      return msg('Welcome');
     case 'empty':
       return msg('Empty');
   }
