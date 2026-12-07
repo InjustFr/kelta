@@ -507,7 +507,7 @@
                   >
                     {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
                     <span class="name">{text}</span>
-                    {#if st === 'working' || st === 'needs' || st === 'turn'}
+                    {#if st === 'working' || st === 'needs'}
                       <span class="time k-num"
                         >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
                       >
