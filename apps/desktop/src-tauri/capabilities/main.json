@@ -149,6 +149,8 @@
     "allow-work-mark-reviewed",
     "allow-work-set-note",
     "allow-work-left",
+    "allow-work-since",
+    "allow-work-since-mark",
     "allow-work-seen",
     "allow-work-start-now",
     "allow-work-queue-front",

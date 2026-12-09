@@ -212,6 +212,10 @@ pub struct ReviewDetail {
     /// Line comments waiting in my pending (draft) review; published by approve / comment / request changes.
     #[serde(default)]
     pub pending_comments: u32,
+    /// The merge (or squash) commit once merged; None while open or when the host does not say.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub merge_sha: Option<String>,
 }
 
 /// How the host merges an armed PR (`work_arm_merge`, `work.pr.merge_method`).

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::codehost::{ReviewKind, ReviewRef};
+use crate::codehost::{CiState, ReviewKind, ReviewRef};
 use crate::ids::{
     PaneId, PluginId, ProjectId, ScreenInstanceId, SessionId, TabId, ToolId, ToolInstanceId, WorkItemId,
 };
@@ -828,6 +828,124 @@ pub struct RunClaim {
     pub sha: Option<String>,
 }
 
+/// A work item's status in words (#666, #644 DECISIONS Copy): state word first, at most one "·".
+/// Outcome events (`work_events`) store the ReviewReady (PR opened, then each CI change), Merged,
+/// Released, Failed, FinishedNoChanges and Stopped ones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WorkStatus {
+    Working {
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        phase: Option<String>,
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        step: Option<u32>,
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        steps: Option<u32>,
+    },
+    Needs {
+        question: String,
+    },
+    Turn,
+    Stalled,
+    Failed {
+        phase: String,
+        reason: String,
+    },
+    /// PR opened (`ci` None), then CI passing (`Success`) or failing (`Failure`/`Error`, first failing `check`).
+    ReviewReady {
+        pr: u64,
+        url: String,
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        ci: Option<CiState>,
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        check: Option<String>,
+    },
+    Merged {
+        #[serde(default)]
+        #[ts(optional = nullable)]
+        sha: Option<String>,
+    },
+    Released {
+        tag: String,
+    },
+    FinishedNoChanges,
+    Stopped,
+}
+
+/// First non-empty line of `s`, trimmed and cut to 80 characters (a git or IO error runs to many lines).
+fn one_line(s: &str) -> String {
+    let l = s.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    match l.char_indices().nth(80) {
+        Some((i, _)) => format!("{}…", &l[..i]),
+        None => l.to_owned(),
+    }
+}
+
+impl WorkStatus {
+    // shortcut: English only (like core toasts, i18n.rs); translate through the i18n table when #658/#668 render them.
+    /// The one formatter every surface shows.
+    pub fn words(&self) -> String {
+        match self {
+            Self::Working { phase: None, .. } => "Working".into(),
+            Self::Working { phase: Some(p), step: Some(n), steps: Some(m) } => {
+                format!("Working · {p}, step {n} of {m}")
+            }
+            Self::Working { phase: Some(p), .. } => format!("Working · {p}"),
+            Self::Needs { question } => format!("Needs you: {}", one_line(question)),
+            Self::Turn => "Your turn".into(),
+            Self::Stalled => "Stalled".into(),
+            Self::Failed { phase, reason } => {
+                let (phase, reason) = (one_line(phase), one_line(reason));
+                match (phase.is_empty(), reason.is_empty()) {
+                    (true, true) => "Failed".into(),
+                    (true, false) => format!("Failed: {reason}"),
+                    (false, true) => format!("Failed at {phase}"),
+                    (false, false) => format!("Failed at {phase}: {reason}"),
+                }
+            }
+            Self::ReviewReady { pr, ci, check, .. } => match ci {
+                Some(CiState::Success) => format!("Review ready · PR #{pr}, CI passing"),
+                Some(CiState::Failure | CiState::Error) => match check.as_deref().map(one_line) {
+                    Some(c) if !c.is_empty() => format!("Review ready · PR #{pr}, CI failing: {c}"),
+                    _ => format!("Review ready · PR #{pr}, CI failing"),
+                },
+                _ => format!("Review ready · PR #{pr}"),
+            },
+            Self::Merged { .. } => "Merged".into(),
+            Self::Released { tag } => format!("Released in {}", one_line(tag)),
+            Self::FinishedNoChanges => "Finished, no changes".into(),
+            Self::Stopped => "Stopped".into(),
+        }
+    }
+}
+
+/// One outcome of a work item, in record order (`work_since`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WorkEvent {
+    pub seq: i64,
+    pub work_item_id: WorkItemId,
+    pub project_id: ProjectId,
+    /// Item title, else ticket key.
+    #[ts(optional = nullable)]
+    pub title: Option<String>,
+    pub at: String,
+    pub status: WorkStatus,
+    /// `status.words()`, filled by core.
+    pub words: String,
+}
+
+/// `work_since`: the outcomes after the "Since you looked" cursor, and that cursor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SinceYouLooked {
+    pub cursor: i64,
+    pub events: Vec<WorkEvent>,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum RunState {
@@ -993,6 +1111,10 @@ pub struct ClaudeRun {
     /// The run's result (pretty JSON unless a string), truncated.
     pub result: Option<String>,
     pub logs: Vec<String>,
+    /// The final record's error, first line without `Error: ` (as `WorkflowBoardRun.error`).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1443,6 +1565,100 @@ pub struct TemplateCtx {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn words_ok(s: WorkStatus, want: &str) {
+        let w = s.words();
+        assert_eq!(w, want);
+        assert!(w.matches('·').count() <= 1);
+    }
+
+    #[test]
+    fn status_words_working() {
+        words_ok(WorkStatus::Working { phase: None, step: None, steps: None }, "Working");
+        words_ok(
+            WorkStatus::Working { phase: Some("code".into()), step: None, steps: None },
+            "Working · code",
+        );
+        words_ok(
+            WorkStatus::Working { phase: Some("code".into()), step: Some(4), steps: Some(9) },
+            "Working · code, step 4 of 9",
+        );
+    }
+
+    #[test]
+    fn status_words_needs_you() {
+        words_ok(WorkStatus::Needs { question: "  Which base?\nmore".into() }, "Needs you: Which base?");
+        words_ok(WorkStatus::Needs { question: "x".repeat(81) }, &format!("Needs you: {}…", "x".repeat(80)));
+    }
+
+    #[test]
+    fn status_words_your_turn() {
+        words_ok(WorkStatus::Turn, "Your turn");
+    }
+
+    #[test]
+    fn status_words_stalled() {
+        words_ok(WorkStatus::Stalled, "Stalled");
+    }
+
+    #[test]
+    fn status_words_failed() {
+        words_ok(
+            WorkStatus::Failed { phase: "gate".into(), reason: "2 tests".into() },
+            "Failed at gate: 2 tests",
+        );
+        words_ok(WorkStatus::Failed { phase: String::new(), reason: "boom".into() }, "Failed: boom");
+        words_ok(WorkStatus::Failed { phase: "gate".into(), reason: String::new() }, "Failed at gate");
+        words_ok(
+            WorkStatus::Failed {
+                phase: "worktree".into(),
+                reason: format!("\n fatal: not a repo\nhint: {}", "x".repeat(90)),
+            },
+            "Failed at worktree: fatal: not a repo",
+        );
+        words_ok(
+            WorkStatus::Failed { phase: "gate".into(), reason: "y".repeat(100) },
+            &format!("Failed at gate: {}…", "y".repeat(80)),
+        );
+    }
+
+    #[test]
+    fn status_words_review_ready() {
+        let r = |ci, check: Option<&str>| WorkStatus::ReviewReady {
+            pr: 641,
+            url: "u".into(),
+            ci,
+            check: check.map(Into::into),
+        };
+        words_ok(r(None, None), "Review ready · PR #641");
+        words_ok(r(Some(CiState::Pending), None), "Review ready · PR #641");
+        words_ok(r(Some(CiState::Success), None), "Review ready · PR #641, CI passing");
+        words_ok(
+            r(Some(CiState::Failure), Some("ci / test")),
+            "Review ready · PR #641, CI failing: ci / test",
+        );
+        words_ok(r(Some(CiState::Error), None), "Review ready · PR #641, CI failing");
+    }
+
+    #[test]
+    fn status_words_merged() {
+        words_ok(WorkStatus::Merged { sha: None }, "Merged");
+    }
+
+    #[test]
+    fn status_words_released() {
+        words_ok(WorkStatus::Released { tag: "v1.21.2".into() }, "Released in v1.21.2");
+    }
+
+    #[test]
+    fn status_words_finished_no_changes() {
+        words_ok(WorkStatus::FinishedNoChanges, "Finished, no changes");
+    }
+
+    #[test]
+    fn status_words_stopped() {
+        words_ok(WorkStatus::Stopped, "Stopped");
+    }
 
     fn item(id: &str, sid: Option<&str>, run_id: Option<&str>, worktree: &str) -> WorkItem {
         WorkItem {

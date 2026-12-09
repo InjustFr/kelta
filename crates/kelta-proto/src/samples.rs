@@ -673,6 +673,7 @@ pub fn ui_event_samples() -> Vec<(&'static str, UiEvent)> {
                     total_tool_calls: None,
                     result: None,
                     logs: vec!["Picked #222".into()],
+                    error: None,
                 },
             },
         ),
@@ -1060,6 +1061,7 @@ pub fn all() -> Vec<Fixture> {
                 }],
                 files: vec![FileChange { path: "src/prices.rs".into(), additions: 120, deletions: 14 }],
                 pending_comments: 0,
+                merge_sha: None,
             }
         ),
         fx!("start_work_plan", StartWorkPlan, start_work_plan()),

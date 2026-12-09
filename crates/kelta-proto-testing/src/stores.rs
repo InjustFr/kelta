@@ -31,6 +31,10 @@ impl WorkStore for MemWorkStore {
         Ok(())
     }
 
+    async fn put_item_quiet(&self, item: &WorkItem) -> Result<(), KeltaError> {
+        self.put_item(item).await
+    }
+
     async fn get_item(&self, id: &WorkItemId) -> Result<Option<WorkItem>, KeltaError> {
         Ok(self.items.lock().get(id).cloned())
     }

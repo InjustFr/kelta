@@ -761,6 +761,12 @@ impl CodeHost for GitlabHost {
             checks,
             files,
             pending_comments: drafts.unwrap_or(0),
+            // a fast-forward merge has neither commit field: the head sha is then the merged one
+            merge_sha: s(&mr, "squash_commit_sha")
+                .or(s(&mr, "merge_commit_sha"))
+                .or(s(&mr, "sha"))
+                .filter(|_| state == PrState::Merged)
+                .map(str::to_owned),
         })
     }
 

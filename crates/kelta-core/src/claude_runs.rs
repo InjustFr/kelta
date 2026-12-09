@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::Core;
 use crate::status::NotifyKind;
 
-const RUNNING: &str = "running";
+pub(crate) const RUNNING: &str = "running";
 const RESULT_CHARS: usize = 4000;
 /// Bytes read from the end of an agent transcript, and lines kept.
 const TAIL_BYTES: u64 = 256 * 1024;
@@ -78,6 +78,7 @@ impl Core {
                 changed
             };
             if changed {
+                self.run_work(&run);
                 // `todo` holds unfinished runs only: a run's end notifies once.
                 if run.status != RUNNING {
                     self.notify_run_end(&run);
@@ -185,6 +186,13 @@ pub(crate) fn find_run_id(text: &str) -> Option<String> {
 /// A path component Claude generated (`wf_0bce8ca-123`, `a46a2c3f2853`): no separators, no dots.
 pub(crate) fn safe_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// A final record's `error`: its first line without `Error: `.
+pub(crate) fn error_line(v: Option<&Value>) -> Option<String> {
+    v.and_then(Value::as_str)
+        .and_then(|e| e.lines().next().map(|l| l.trim_start_matches("Error: ").trim().to_owned()))
+        .filter(|l| !l.is_empty())
 }
 
 pub(crate) fn read_json(path: &Path) -> Option<Value> {
@@ -330,6 +338,7 @@ fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String
         total_tool_calls: num("totalToolCalls"),
         result,
         logs,
+        error: error_line(get("error")),
     }
 }
 
