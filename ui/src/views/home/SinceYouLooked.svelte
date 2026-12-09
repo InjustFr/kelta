@@ -15,11 +15,28 @@
 
   const KEY = 'kelta.since.v1';
   const MAX = 8;
+  const DWELL_MS = 3000;
 
   let events = $state<WorkEvent[]>([]);
   let lookedAt = $state<number | null>(null);
   let open = $state(false);
   let more = $state(false);
+  let columnWidth = $state(0);
+  let dwelled = $state(false);
+
+  export function fold(): boolean {
+    if (!open || columnWidth) return false;
+    open = false;
+    return true;
+  }
+
+  const onScreen = $derived(events.length > 0 && (columnWidth > 0 || open));
+
+  $effect(() => {
+    if (!shown || !onScreen || dwelled) return;
+    const timer = setTimeout(() => (dwelled = true), DWELL_MS);
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     if (!shown) return;
@@ -35,11 +52,14 @@
       .catch((err: unknown) => console.warn('[kelta] work_since failed', err));
     return () => {
       live = false;
-      localStorage.setItem(KEY, String(Date.now()));
-      if (seen)
-        workSinceMark({ seq: seen }).catch((err: unknown) =>
-          console.warn('[kelta] work_since_mark failed', err),
-        );
+      if (dwelled) {
+        localStorage.setItem(KEY, String(Date.now()));
+        if (seen)
+          workSinceMark({ seq: seen }).catch((err: unknown) =>
+            console.warn('[kelta] work_since_mark failed', err),
+          );
+      }
+      dwelled = false;
       events = [];
       open = false;
       more = false;
@@ -86,7 +106,7 @@
 </script>
 
 {#if events.length}
-  <aside class="column" data-testid="home-since" aria-label={heading}>
+  <aside class="column" data-testid="home-since" aria-label={heading} bind:clientWidth={columnWidth}>
     <h2>{heading}</h2>
     {@render list()}
   </aside>
@@ -98,7 +118,11 @@
       aria-expanded={open}
       onclick={() => (open = !open)}
     >
-      <span class="k-num">{t('Since {time}: {what}', { time: since, what: summary })}</span>
+      <span class="k-num"
+        >{t('Since {time}:', { time: since })}
+        {#each summary as part, i (part.text)}{i ? ', ' : ''}<span class:fail={part.fail}>{part.text}</span
+          >{/each}</span
+      >
       <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
     </button>
     {#if open}{@render list()}{/if}
@@ -174,8 +198,18 @@
   .toggle {
     padding: 0;
   }
+  .rows {
+    display: grid;
+    grid-template-columns: 40px minmax(96px, max-content) minmax(0, 1fr) auto;
+  }
+  .more {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
   .row {
-    display: flex;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
     gap: var(--k-s2);
     width: 100%;
@@ -200,29 +234,23 @@
     outline-offset: -2px;
   }
   .time {
-    flex: none;
-    width: 40px;
     color: var(--ink-3);
   }
   .word {
-    flex: none;
-    width: 96px;
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 600;
     color: var(--ink-1);
   }
-  .word.fail {
+  .fail {
     color: var(--fail);
   }
   .title {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .project {
-    flex: none;
     max-width: 80px;
     overflow: hidden;
     text-overflow: ellipsis;

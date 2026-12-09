@@ -343,6 +343,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid="home-list"] [aria-selected="true"]')).toHaveCount(1);
   await expect(pane(page)).toBeFocused();
+  await page.waitForTimeout(3100);
   await page.getByTestId('header-terminals').click();
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
   await page.getByTestId('header-home').click();
@@ -412,4 +413,60 @@ test('since you looked: a finished or failed work that left Home never resumes',
   await rows.filter({ hasText: 'Failed at gate' }).click();
   await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
   expect(await callsOf(page, 'work_resume')).toHaveLength(0);
+});
+
+test('since you looked: Esc folds the expanded line first, a second Esc leaves Home', async ({ page }) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.getByTestId('header-home').click();
+  const line = page.getByTestId('home-since-line');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(pane(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pane(page)).toBeHidden();
+});
+
+test('since you looked: leaving Home within 3 s with the line collapsed marks nothing and keeps the line', async ({
+  page,
+}) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.getByTestId('header-home').click();
+  const line = page.getByTestId('home-since-line');
+  await expect(line).toHaveText(/^Since \d\d:\d\d: 1 merged, 1 failed\s*$/);
+  await page.getByTestId('header-terminals').click();
+  await page.getByTestId('header-home').click();
+  await expect(line).toBeVisible();
+  expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
+});
+
+test('since you looked: a CI failure counts in the line, failures in the fail colour', async ({ page }) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.evaluate(() => {
+    window.__keltaMock!.state.workEvents.push({
+      seq: 3,
+      work_item_id: '0199a6b2-0000-7000-8000-00000000a006',
+      project_id: 'billing',
+      title: '4600',
+      at: new Date().toISOString(),
+      status: { kind: 'review_ready', pr: 9, url: 'https://example.test/pr/9', ci: 'failure' },
+      words: 'PR opened',
+    } as never);
+  });
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.getByTestId('header-home').click();
+  const line = page.getByTestId('home-since-line');
+  await expect(line).toHaveText(/^Since \d\d:\d\d: 1 merged, 1 failed, 1 CI failing\s*$/);
+  const fail = await cssColor(page, 'var(--fail)');
+  await expect(line.getByText('1 failed')).toHaveCSS('color', fail);
+  await expect(line.getByText('1 CI failing')).toHaveCSS('color', fail);
+  await line.click();
+  const word = page.getByTestId('home-since-compact').getByText('Failed at gate');
+  expect(await word.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });

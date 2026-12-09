@@ -38,12 +38,28 @@ describe('summaryOf', () => {
   const merged = ev({ kind: 'merged' });
   const failed = ev({ kind: 'failed', phase: 'gate', reason: 'r' });
   const released = ev({ kind: 'released', tag: 'v1' });
-  it('counts released, merged and failed in that order', () => {
-    expect(summaryOf([merged, failed, merged, released])).toBe('1 released, 2 merged, 1 failed');
+  const ci = ev({ kind: 'review_ready', pr: 1, url: 'u', ci: 'failure' });
+  it('counts released, merged, failed and CI failing in that order', () => {
+    expect(summaryOf([ci, merged, failed, merged, released]).map((p) => p.text)).toEqual([
+      '1 released',
+      '2 merged',
+      '1 failed',
+      '1 CI failing',
+    ]);
+  });
+  it('marks failures and CI failures, not the rest', () => {
+    expect(summaryOf([ci, merged, failed, released]).map((p) => p.fail)).toEqual([false, false, true, true]);
+  });
+  it('a passing CI is not a failure', () => {
+    expect(summaryOf([ev({ kind: 'review_ready', pr: 1, url: 'u', ci: 'success' })])).toEqual([
+      { text: '1 event', fail: false },
+    ]);
   });
   it('falls back to a count of events', () => {
-    expect(summaryOf([ev({ kind: 'stopped' })])).toBe('1 event');
-    expect(summaryOf([ev({ kind: 'stopped' }), ev({ kind: 'finished_no_changes' })])).toBe('2 events');
+    expect(summaryOf([ev({ kind: 'stopped' })])).toEqual([{ text: '1 event', fail: false }]);
+    expect(summaryOf([ev({ kind: 'stopped' }), ev({ kind: 'finished_no_changes' })])).toEqual([
+      { text: '2 events', fail: false },
+    ]);
   });
 });
 
