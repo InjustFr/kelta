@@ -84,7 +84,6 @@
     const off = pageKeys({
       'decision.choose.1': retry,
       'decision.choose.2': () => void openRow(row),
-      'lane.drop': drop,
     });
     return () => {
       off();

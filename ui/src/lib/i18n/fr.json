@@ -3099,5 +3099,6 @@
   "Failing check: {name}": "Vérification en échec : {name}",
   "This failed: “{reason}”. Try again.": "Ceci a échoué : « {reason} ». Réessayez.",
   "Kelta did not start this run on a ticket": "Kelta n’a pas lancé ce run sur un ticket",
-  "Kelta did not start this session": "Kelta n’a pas lancé cette session"
+  "Kelta did not start this session": "Kelta n’a pas lancé cette session",
+  "Only a Claude session Kelta started can be dropped": "Seule une session Claude lancée par Kelta peut être abandonnée"
 }
