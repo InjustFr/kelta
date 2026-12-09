@@ -140,7 +140,7 @@ test('the Queue brief answers the question with 1 and the row leaves Your move (
   await now.locator(row).click();
   const ask = page.getByTestId('now-brief').getByTestId('ask');
   await expect(ask).toContainText('backoff constant');
-  await expect(ask.getByRole('button', { name: 'Keep 3' })).toContainText('1');
+  await expect(ask.getByRole('button', { name: 'Keep 3' })).toHaveAttribute('title', '1'); // the key is in the tooltip
 
   await page.keyboard.press('1');
   await expect

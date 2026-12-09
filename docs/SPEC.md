@@ -157,12 +157,12 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 
 | Action id | macOS | Linux | Prefix then |
 |---|---|---|---|
-| `palette.open` | Cmd+K | Ctrl+Shift+K | `:` |
+| `palette.open` (label "Find work") | Cmd+K | Ctrl+Shift+K | `:` |
 | `project.switcher` (the palette filtered to projects) | Cmd+P | Ctrl+Shift+P | `p` |
 | `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it) | unbound | unbound | |
-| `project.goto.1..9` (label "Go to tab N": tab row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
+| `project.goto.1..9` (label "Terminal N": tab row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
 | `tool.goto.1..9` (tool N in config order: opens it zoomed in the current tab, pressed again while in front hides it; a web tool in front goes back with `nav.back`, one that takes a project asks for another project) | Cmd+Alt+1..9 | Ctrl+Alt+Shift+1..9 | |
-| `overview.open` (label "Open Overview") | Cmd+0 | Ctrl+Shift+0 | `0` |
+| `overview.open` (label "Home") | Cmd+0 | Ctrl+Shift+0 | `0` |
 | `inbox.open` (label "Open Queue"; only with `app.tracker_views` on; on the Queue the chord goes back, FLOW §7) | Cmd+Shift+0 | Ctrl+Alt+Shift+0 | |
 | `project.next` / `project.prev` (the next band's last row; from a global view: first / last project) | Cmd+Ctrl+] / [ | Ctrl+Shift+PageDown / PageUp | `)` / `(` |
 | `tab.next` / `tab.prev` (every sidebar row, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
@@ -180,8 +180,8 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `tickets.overview` ("Open tickets and pull requests side by side": a tab of the active project, my Tickets beside Pull requests; focused when already open; palette only) | — | — | — |
 | `attention.next` / `attention.prev` ("Next waiting", Mod+J: Needs you, then Failed, across Claude sessions (outside Kelta too) and workflow runs, each oldest first, cycling, focusing the session's tab; HUD `2 of 5 · Needs you · SHOP-142`, or `nothing waiting`) | Cmd+J / Cmd+Shift+J | Ctrl+Shift+J / Ctrl+Alt+Shift+J | `u` / `U` |
 | `nav.back` / `nav.forward` (jumplist of every focus change, 100 places) | Cmd+Ctrl+← / → | Ctrl+Alt+Shift+[ / ] | `-` / `=` |
-| `work.menu` (the action menu of what has the keys: the selected row of the Queue, Tickets or Pull requests, a ticket detail's More menu, else the work menu of the focused tab's work item, from any pane; with none of these, the palette) | Cmd+Shift+. | Ctrl+Alt+Shift+. | `>` |
-| `work.next`, `work.review_delta`, `work.review_diff`, `work.ship`, `work.mark_reviewed`, `work.edit_note`, `work.fix`, `work.rebase`, `work.rebase_continue`, `work.rebase_abort`, `work.rebase_ask_claude`, `work.conflicts`, `work.skip_step`, `work.force_push`, `work.rerequest_review`, `work.resolve_threads`, `work.go_claude`, `work.open_ticket`, `work.open_pr`, `work.finish` ("Finish worktree"), `work.park`, `work.finish_merged` (palette "Work: …" on the focused item; `work.finish_merged` = "Finish all merged") | unbound | unbound | `work.next` `Enter`, `work.go_claude` `g`, `work.review_delta` `v`, `work.ship` `d`; the rest unbound |
+| `work.menu` (the action menu of what has the keys: the selected row of the Queue, Tickets or Pull requests, a ticket detail's More menu, else the work menu of the focused tab's work item, from any pane; with none of these, the palette) | unbound (⌘. is Stop, #654) | unbound | `.` |
+| `work.next`, `work.review_delta`, `work.review_diff`, `work.ship`, `work.mark_reviewed`, `work.edit_note`, `work.fix`, `work.rebase`, `work.rebase_continue`, `work.rebase_abort`, `work.rebase_ask_claude`, `work.conflicts`, `work.skip_step`, `work.force_push`, `work.rerequest_review`, `work.resolve_threads`, `work.go_claude`, `work.open_ticket`, `work.open_pr`, `work.finish` ("Finish worktree"), `work.park`, `work.finish_merged` (palette "Work: …" on the focused item; `work.finish_merged` = "Finish all merged") | unbound | unbound | `work.next` `Enter`, `work.go_claude` `g`, `work.review_delta` `v`; the rest unbound |
 | `info.toggle` ("Info": shows or hides the focused tab's Info drawer, DIRECTION §5.2) | Cmd+I | Ctrl+Shift+I | i |
 | `work.start` (anywhere but text fields; on a work tab with no ticket, the next step) | Cmd+Enter | Ctrl+Shift+Enter | `s` |
 | `capture.open` (New: quick capture, Claude in a project folder or a new worktree; FLOW §4.3) | Cmd+N | Ctrl+Shift+N | `w` |
@@ -189,7 +189,7 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `work.create_ticket` (Create ticket… for the focused scratch item: file it in the project tracker, then link it; palette only) | — | — | — |
 | `session.rename` (Rename session: the focused pane's session; also the pane label menu) | unbound | unbound | |
 | `session.restart` (Restart session: the focused pane's session; a live one asks first, as the pane label menu does) | unbound | unbound | |
-| `session.stop` ("Stop session", #654: not in a terminal, which keeps ⌘.; the selected Overview row or Workflows card, else the focused pane's session. Ctrl+C to it, so Claude ends its turn and the session reads Finished/Stopped; a second press within 3 s, or Stop and close in a menu, asks inline and then kills its process group and closes it; a run stops through its Kelta Claude session, disabled with the reason otherwise; also the sidebar row, pane, Overview row menus and the palette) | Cmd+. | Ctrl+Shift+. | `.` |
+| `session.stop` ("Stop session", #654: not in a terminal, which keeps ⌘.; the selected Overview row or Workflows card, else the focused pane's session. Ctrl+C to it, so Claude ends its turn and the session reads Finished/Stopped; a second press within 3 s, or Stop and close in a menu, asks inline and then kills its process group and closes it; a run stops through its Kelta Claude session, disabled with the reason otherwise; also the sidebar row, pane, Overview row menus and the palette) | Cmd+. | Ctrl+Shift+. | `.q` |
 | `session.make_work` ("Make this a work item": the focused or right-clicked live Claude session in no work item becomes a ticket or scratch item, FLOW §4.3; palette and the sidebar row menu) | — | — | — |
 | `toast.run_last` (Run last toast action: the primary action of the newest toast still shown, e.g. "Opened PR #13" → Open; the chord is printed on its button) | Cmd+Shift+O | Ctrl+Shift+O | `o` |
 | `claude.setup` ("Set up with Claude": installs Kelta's MCP in Claude Code when needed and opens a Claude session in Home that sets up projects, accounts and sources; also under Add project... on Overview's first-run state) | unbound | unbound | |

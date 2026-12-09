@@ -41,6 +41,8 @@ export interface KeyContext {
   textInput: boolean;
   /** A sheet, dialog, palette or menu is open. */
   overlay: boolean;
+  /** Focus is in a page (`[data-page]`) outside its menus and dialogs; Enter/Space on a button there are the button's unless it is a lane row (`[data-lane]`). */
+  page: boolean;
 }
 
 export type KeyResult = 'consumed' | 'pass';
@@ -113,18 +115,17 @@ const HINT_GROUPS: readonly HintGroup[] = ['goto', 'work', 'panes', 'tools'];
  */
 export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]; label: string }[]> = {
   goto: [
-    { actions: ['overview.open'], label: msg('Overview') },
+    { actions: ['overview.open'], label: msg('Home') },
     { actions: ['attention.next'], label: msg('Next that needs you') },
     { actions: ['tickets.open'], label: msg('Tickets') },
     { actions: ['reviews.open'], label: msg('Pull requests') },
-    { actions: ['palette.open'], label: msg('Search') },
-    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Tab 1–9') },
+    { actions: ['palette.open'], label: msg('Find work') },
+    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Terminal 1–9') },
   ],
   work: [
     { actions: ['work.next'], label: msg('Next step') },
     { actions: ['work.go_claude'], label: msg('Claude pane') },
     { actions: ['work.review_delta'], label: msg('Changes since you looked') },
-    { actions: ['work.ship'], label: msg('Ship / Push') },
   ],
   panes: [
     { actions: ['pane.split_right'], label: msg('Split right') },
@@ -200,6 +201,10 @@ export function contextFromEvent(event: KeyboardEvent): KeyContext {
     kind: host?.dataset.kind ?? null,
     textInput: host === null && isEditable(target),
     overlay: typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]') !== null,
+    page:
+      !!target?.closest('[data-page]') &&
+      !target.closest('[role="menu"], [role="dialog"], [role="listbox"]') &&
+      !((event.key === 'Enter' || event.key === ' ') && !!target.closest('button:not([data-lane]), a[href]')),
   };
 }
 
@@ -224,6 +229,8 @@ function contextAllows(context: ActionContext, ctx: KeyContext): boolean {
       return !ctx.textInput;
     case 'no_terminal':
       return !ctx.terminal;
+    case 'page':
+      return ctx.page && !ctx.textInput && !ctx.terminal;
     case 'external':
       return false;
   }
@@ -349,13 +356,17 @@ export class KeyManager {
     }
 
     if (this.#escapeTwice(event)) return this.#consume(event);
+    if (this.#leaveField(event)) return this.#consume(event);
 
     const chord = chordFromEvent(event);
     if (!chord) return 'pass';
     const binding = compiled.chords.get(chordToString(chord));
     if (binding) {
       const ctx = this.#context(event);
-      if (this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
+      // `keys.list_keys = false` turns the single printable page keys off; arrows, Enter, Esc, Space and ⌘⌫ stay.
+      const off =
+        binding.context === 'page' && this.#opts.keys?.()?.list_keys === false && isListKey(event, ctx);
+      if (!off && this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
         // A held ⌘. must not walk through the stop confirm (#654).
         if (event.repeat && binding.action === 'session.stop') return this.#consume(event);
         // `reviews.open` only refreshes the pane in focus when the chord itself (not the leader key or
@@ -394,6 +405,19 @@ export class KeyManager {
     if (!twice) return false;
     this.#run(binding!);
     return true;
+  }
+
+  /** Esc in a page's text field (#661): focus goes back to the page, the draft stays; the next Esc is the page's `page.leave` (as Settings, GlobalHost). */
+  #leaveField(event: KeyboardEvent): boolean {
+    if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return false;
+    const ctx = this.#context(event);
+    const page =
+      ctx.textInput && !ctx.overlay && event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[data-page]')
+        : null;
+    page?.focus({ preventScroll: true });
+    return !!page;
   }
 
   #runnable(binding: Binding, ctx: KeyContext): boolean {

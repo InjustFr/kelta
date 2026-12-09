@@ -4,7 +4,7 @@
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import { ui } from '$lib/stores';
-  import { Button, Icon, Kbd, LineTrack } from '$lib/ui';
+  import { Button, currentPlatform, formatChord, Icon, LineTrack } from '$lib/ui';
 
   import { chordFor } from '../../shell/labels';
   import { openView } from '../../shell/nav';
@@ -15,8 +15,6 @@
 
   const current = $derived(loopCurrent(done));
   const track = $derived(stage(LOOP_STEPS.find((s) => s.id === current)?.at ?? 0, 'you'));
-  /** The key that does the step, shown on steps 3 to 5. */
-  const KEYS: Partial<Record<LoopStepId, string>> = { start: 's', review: 'enter', ship: 'p' };
   const newWork = $derived(chordFor('capture.open'));
 </script>
 
@@ -28,7 +26,6 @@
       <li class:current={step.id === current} aria-current={step.id === current ? 'step' : undefined}>
         <Icon name={done[step.id] ? 'check' : 'circle'} size={16} />
         <span class="label">{t(step.label)}</span>
-        {#if KEYS[step.id]}<Kbd chord={KEYS[step.id]!} />{/if}
         {#if step.id === current}
           <span class="actions">
             {#if step.id === 'project'}
@@ -50,7 +47,7 @@
   {#if newWork}
     <p class="tip">
       {t('No tickets?')}
-      <Kbd chord={newWork} />
+      {formatChord(newWork).join(currentPlatform() === 'macos' ? '' : '+')}
       {t('starts a branch and a Claude from one sentence.')}
     </p>
   {/if}

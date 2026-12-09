@@ -9,7 +9,7 @@
   import { openExternal, trackerAssign } from '$lib/ipc/commands';
   import { projects, tickets, toasts, ui, work } from '$lib/stores';
   import { ticketKey } from '$lib/stores/tickets.svelte';
-  import { Badge, EmptyState, Kbd, Sheet } from '$lib/ui';
+  import { Badge, EmptyState, Sheet } from '$lib/ui';
 
   import { blockedReason } from '../tickets/caps';
   import TicketDetail from '../tickets/TicketDetail.svelte';
@@ -110,18 +110,6 @@
     e.preventDefault();
     e.stopPropagation();
   }
-
-  const KEYS: [string, string][] = $derived([
-    ['n', t('Next up')],
-    ['shift+n', t('Next up, top')],
-    ['l', t('Snooze {n} days', { n: SNOOZE_DAYS })],
-    ['a', t('Assign me')],
-    ['u', t('Unassign')],
-    ['m', t('Move')],
-    ['o', t('Open in browser')],
-    ['j', t('Skip')],
-    ['k', t('Back')],
-  ]);
 </script>
 
 <Sheet title={t('Groom')} width={4000} {onclose}>
@@ -152,9 +140,6 @@
         body={t('Every open ticket assigned to you or unassigned is in Next up, snoozed or started.')}
       />
     {/if}
-    <footer class="hints">
-      {#each KEYS as [k, label] (k)}<span><Kbd chord={k} /> {label}</span>{/each}
-    </footer>
   </div>
 </Sheet>
 
@@ -181,13 +166,6 @@
   }
 
   .muted {
-    color: var(--k-fg-muted);
-  }
-
-  .hints {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--k-space-3);
     color: var(--k-fg-muted);
   }
 </style>

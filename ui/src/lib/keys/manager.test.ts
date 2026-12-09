@@ -12,8 +12,9 @@ import {
   type KeyManagerOptions,
 } from './manager';
 
-const GLOBAL: KeyContext = { terminal: false, kind: null, textInput: false, overlay: false };
-const TERMINAL: KeyContext = { terminal: true, kind: 'shell', textInput: false, overlay: false };
+const GLOBAL: KeyContext = { terminal: false, kind: null, textInput: false, overlay: false, page: false };
+const TERMINAL: KeyContext = { terminal: true, kind: 'shell', textInput: false, overlay: false, page: false };
+const PAGE: KeyContext = { ...GLOBAL, page: true };
 
 function keys(over: Partial<KeysSettings> = {}): KeysSettings {
   return {
@@ -278,10 +279,7 @@ describe('context-dependent actions', () => {
     expect(manager.handleKeyDown(stop())).toBe('consumed');
     setCtx(TERMINAL);
     expect(manager.handleKeyDown(stop())).toBe('pass');
-    // The work menu moved to ⇧⌘. (Ctrl+Alt+Shift+. on Linux) and stays global.
-    const menu = press({ code: 'Period', key: '>', ctrlKey: true, altKey: true, shiftKey: true });
-    expect(manager.handleKeyDown(menu)).toBe('consumed');
-    expect(ids()).toEqual(['session.stop', 'work.menu']);
+    expect(ids()).toEqual(['session.stop']);
     const mac = setup({ platform: 'macos', ctx: TERMINAL });
     expect(mac.manager.handleKeyDown(press({ code: 'Period', key: '.', metaKey: true }))).toBe('pass');
     expect(mac.ids()).toEqual([]);
@@ -290,7 +288,7 @@ describe('context-dependent actions', () => {
   it('the prefix twin of ⌘. stops from a terminal too (#654)', () => {
     const { manager, ids } = setup({ ctx: TERMINAL });
     manager.handleKeyDown(ctrlShift('Space', ' '));
-    expect(manager.handleKeyDown(press({ code: 'Period', key: '.' }))).toBe('consumed');
+    expect(manager.handleKeyDown(press({ code: 'KeyQ', key: 'q' }))).toBe('consumed');
     expect(ids()).toEqual(['session.stop']);
   });
 
@@ -306,7 +304,7 @@ describe('context-dependent actions', () => {
   it('editor.send_selection only fires in editor sessions', () => {
     const { manager, ids, setCtx } = setup({ ctx: TERMINAL });
     expect(manager.handleKeyDown(ctrlShift('KeyL', 'L'))).toBe('pass');
-    setCtx({ terminal: true, kind: 'editor', textInput: false, overlay: false });
+    setCtx({ terminal: true, kind: 'editor', textInput: false, overlay: false, page: false });
     expect(manager.handleKeyDown(ctrlShift('KeyL', 'L'))).toBe('consumed');
     expect(ids()).toEqual(['editor.send_selection']);
   });
@@ -386,17 +384,24 @@ describe('prefix state machine', () => {
   it('tolerates Shift being held from the prefix chord', () => {
     const { manager, ids } = setup();
     manager.handleKeyDown(prefix());
+    manager.handleKeyDown(press({ code: 'KeyX', key: 'X', ctrlKey: true, shiftKey: true }));
+    expect(ids()).toEqual(['pane.close']);
+  });
+
+  it('Shift held from the prefix chord still reaches p (project switcher), not an uppercase work key', () => {
+    const { manager, ids } = setup();
+    manager.handleKeyDown(prefix());
     manager.handleKeyDown(press({ code: 'KeyP', key: 'P', ctrlKey: true, shiftKey: true }));
     expect(ids()).toEqual(['project.switcher']);
   });
 
   it('runs the work keys after the prefix (Enter is the next step)', () => {
     const { manager, ids } = setup();
-    for (const key of ['Enter', 'g', 'v', 'd']) {
+    for (const key of ['Enter', 'g', 'v']) {
       manager.handleKeyDown(prefix());
       manager.handleKeyDown(press({ code: key === 'Enter' ? key : `Key${key.toUpperCase()}`, key }));
     }
-    expect(ids()).toEqual(['work.next', 'work.go_claude', 'work.review_delta', 'work.ship']);
+    expect(ids()).toEqual(['work.next', 'work.go_claude', 'work.review_delta']);
   });
 
   it('times out after prefix_timeout_ms', () => {
@@ -443,7 +448,7 @@ describe('prefix state machine', () => {
     expect(manager.prefixArmed).toBe(false);
 
     manager.handleKeyDown(prefix());
-    expect(manager.handleKeyDown(next('q'))).toBe('consumed');
+    expect(manager.handleKeyDown(next('y'))).toBe('consumed');
     expect(manager.prefixArmed).toBe(false);
     expect(ids()).toEqual([]);
   });
@@ -501,6 +506,148 @@ describe('prefix state machine', () => {
     expect(m.prefixArmed).toBe(false);
     expect(m.handleKeyDown(ctrlShift('KeyY', 'Y'))).toBe('consumed');
     expect(calls).toEqual(['palette.open']);
+  });
+});
+
+describe('one key map (#661)', () => {
+  const D = (n: number) => ({ code: `Digit${n}`, key: String(n) });
+  const PLAIN: [string, KeyboardEventInit & { code: string; key: string }][] = [
+    ['lane.reply', { code: 'KeyR', key: 'r' }],
+    ['lane.diff', { code: 'KeyD', key: 'd' }],
+    ['lane.approve', { code: 'KeyA', key: 'a' }],
+    ['page.undo', { code: 'KeyU', key: 'u' }],
+    ['page.new', { code: 'KeyN', key: 'n' }],
+    ['decision.next', { code: 'Space', key: ' ' }],
+    ['lane.next', { code: 'KeyJ', key: 'j' }],
+    ['lane.next', { code: 'ArrowDown', key: 'ArrowDown' }],
+    ['lane.prev', { code: 'KeyK', key: 'k' }],
+    ['lane.prev', { code: 'ArrowUp', key: 'ArrowUp' }],
+    ['lane.open', { code: 'Enter', key: 'Enter' }],
+    ['page.leave', { code: 'Escape', key: 'Escape' }],
+    ...Array.from({ length: 9 }, (_, i): [string, KeyboardEventInit & { code: string; key: string }] => [
+      `decision.choose.${i + 1}`,
+      D(i + 1),
+    ]),
+  ];
+
+  it.each(['macos', 'linux'] as const)('%s: every page key runs its action on a page only', (platform) => {
+    for (const [id, init] of PLAIN) {
+      const page = setup({ platform, ctx: PAGE });
+      expect(page.manager.handleKeyDown(press(init)), id).toBe('consumed');
+      expect(page.ids()).toEqual([id]);
+      for (const ctx of [GLOBAL, TERMINAL, { ...PAGE, textInput: true }]) {
+        const other = setup({ platform, ctx });
+        expect(other.manager.handleKeyDown(press(init)), `${id} outside a page`).toBe('pass');
+        expect(other.ids()).toEqual([]);
+      }
+    }
+  });
+
+  it('linux with Super keeps the same plain keys', () => {
+    setLinuxSuper(true);
+    for (const [id, init] of PLAIN) {
+      const { manager, ids } = setup({ platform: 'linux', ctx: PAGE });
+      manager.handleKeyDown(press(init));
+      expect(ids()).toEqual([id]);
+    }
+  });
+
+  it('mod chords of the map: ⌘⌫ drop, ⌘K find work, ⌘0 home, ⌘1-9 terminals', () => {
+    const want: [string, string, string][] = [
+      ['lane.drop', 'Backspace', 'Backspace'],
+      ['palette.open', 'KeyK', 'k'],
+      ['overview.open', 'Digit0', '0'],
+      ...Array.from({ length: 9 }, (_, i): [string, string, string] => [
+        `project.goto.${i + 1}`,
+        `Digit${i + 1}`,
+        String(i + 1),
+      ]),
+    ];
+    const kinds: [string, () => ReturnType<typeof setup>, (code: string, key: string) => KeyboardEvent][] = [
+      [
+        'macOS',
+        () => setup({ platform: 'macos', ctx: PAGE }),
+        (code, key) => press({ code, key, metaKey: true }),
+      ],
+      ['Linux ctrl+shift', () => setup({ ctx: PAGE }), ctrlShift],
+      [
+        'Linux super',
+        () => {
+          setLinuxSuper(true);
+          return setup({ platform: 'linux', ctx: PAGE });
+        },
+        (code, key) => press({ code, key, metaKey: true }),
+      ],
+    ];
+    for (const [name, make, ev] of kinds) {
+      for (const [id, code, key] of want) {
+        const { manager, ids } = make();
+        expect(manager.handleKeyDown(ev(code, key)), `${name} ${id}`).toBe('consumed');
+        expect(ids()).toEqual([id]);
+      }
+      setLinuxSuper(false);
+    }
+    const { manager, ids } = setup({ platform: 'macos' });
+    expect(manager.handleKeyDown(press({ code: 'Backspace', key: 'Backspace', metaKey: true }))).toBe('pass');
+    expect(ids()).toEqual([]);
+  });
+
+  it('keys.list_keys = false turns the plain page keys off, not ⌘⌫', () => {
+    const k = keys({ list_keys: false });
+    const { manager, ids } = setup({ ctx: PAGE, keys: k });
+    expect(manager.handleKeyDown(press({ code: 'KeyR', key: 'r' }))).toBe('pass');
+    expect(manager.handleKeyDown(ctrlShift('Backspace', 'Backspace'))).toBe('consumed');
+    expect(ids()).toEqual(['lane.drop']);
+  });
+
+  it('keys.list_keys = false keeps arrows, Enter and Esc on the page', () => {
+    const { manager, ids } = setup({ ctx: PAGE, keys: keys({ list_keys: false }) });
+    for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) {
+      expect(manager.handleKeyDown(press({ code: key, key }))).toBe('consumed');
+    }
+    expect(ids()).toEqual(['lane.next', 'lane.prev', 'lane.open', 'page.leave']);
+  });
+
+  describe('in the DOM', () => {
+    function page(inner: string) {
+      document.body.innerHTML = `<section data-page tabindex="0">${inner}</section>`;
+      const section = document.body.querySelector<HTMLElement>('section')!;
+      const calls: string[] = [];
+      const manager = new KeyManager({
+        platform: 'linux',
+        keys: () => keys(),
+        dispatch: (id) => void calls.push(id),
+        hasAction: () => true,
+      });
+      return { section, calls, stop: manager.start(window) };
+    }
+
+    it('Esc in a page text field focuses the page and keeps the draft; the next Esc is page.leave', () => {
+      const { section, calls, stop } = page('<input value="draft" />');
+      const input = section.querySelector('input')!;
+      input.focus();
+      input.dispatchEvent(press({ code: 'Escape', key: 'Escape' }));
+      expect(document.activeElement).toBe(section);
+      expect(input.value).toBe('draft');
+      expect(calls).toEqual([]);
+      section.dispatchEvent(press({ code: 'Escape', key: 'Escape' }));
+      expect(calls).toEqual(['page.leave']);
+      stop();
+      document.body.innerHTML = '';
+    });
+
+    it("Enter on a plain button in a page stays the button's, on a [data-lane] row it is lane.open", () => {
+      const { section, calls, stop } = page('<button id="b">x</button><button data-lane id="l">y</button>');
+      const enter = () => press({ code: 'Enter', key: 'Enter' });
+      const b = section.querySelector('#b')!;
+      const l = section.querySelector('#l')!;
+      b.dispatchEvent(enter());
+      expect(calls).toEqual([]);
+      l.dispatchEvent(enter());
+      expect(calls).toEqual(['lane.open']);
+      stop();
+      document.body.innerHTML = '';
+    });
   });
 });
 
@@ -670,7 +817,7 @@ describe('which-key panel', () => {
     expect(off.groups.map((g) => g.group)).toEqual(['goto', 'panes', 'tools']);
     const goto = off.groups.find((g) => g.group === 'goto')!.hints;
     expect(goto).toContainEqual({ key: 't', action: 'tickets.open', label: 'Tickets' });
-    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Tab 1–9' }); // one line
+    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Terminal 1–9' }); // one line
     const keys = off.groups.flatMap((g) => g.hints.map((h) => h.key));
     expect(keys).not.toContain('ArrowLeft');
     expect(keys).not.toContain('h'); // bound, not listed

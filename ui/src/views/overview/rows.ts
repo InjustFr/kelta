@@ -1,15 +1,21 @@
 // Overview's rows from the stores (DIRECTION #570 §5.1), how a row opens, and ⌘J / ⌘⇧J over them (§10).
 import { t } from '$lib/i18n/index.svelte';
-import type { ProjectId } from '$lib/gen';
+import { SvelteSet } from 'svelte/reactivity';
+
+import type { ProjectId, SessionInfo } from '$lib/gen';
+import { findSession } from '$lib/layout';
 import { isDecision, STATE_WORD, stateOf, stateOfOutside, stateOfRun } from '$lib/state';
-import { projects, sessions, work, workflowRuns } from '$lib/stores';
+import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
 
 import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
 import { sessionTitle } from '../../shell/labels';
-import { openView, revealSession } from '../../shell/nav';
+import { closePaneAndStop, openView, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
 import { groupRows, listedSessions, projectOfCwd, type OverviewRow } from './overview';
+
+/** Rows dropped with ⌘⌫ whose undo toast still shows (#661). */
+export const dropped = new SvelteSet<string>();
 
 export type BaseRow = Omit<OverviewRow, 'at'> & { first: number };
 
@@ -62,7 +68,29 @@ export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
         outside: null,
         run,
       })),
-  ];
+  ].filter((r) => !dropped.has(r.id));
+}
+
+/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped. */
+export const canDrop = (r: { session: SessionInfo | null; run: unknown }): boolean => !!r.session && !r.run;
+
+/** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends; U brings it back. */
+export function dropRow(r: BaseRow | OverviewRow): void {
+  const s = r.session;
+  if (!s || r.run) return;
+  dropped.add(r.id);
+  toasts.undoable(
+    t('Dropped {what}', { what: r.key ?? r.title }),
+    () => dropped.delete(r.id),
+    () => void closeSession(s).finally(() => dropped.delete(r.id)),
+  );
+}
+
+async function closeSession(s: SessionInfo): Promise<void> {
+  const l = layout.get(s.project_id);
+  const at = l ? findSession(l, s.id) : null;
+  if (at) return closePaneAndStop(s.project_id, at.tabId, at.paneId);
+  await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
 // revealSession leaves the view (activateProject) and focuses the session's pane; a run with no session lands on Workflows, that run selected (#579).

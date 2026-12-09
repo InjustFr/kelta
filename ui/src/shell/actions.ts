@@ -3,7 +3,7 @@
 // terminal file links, app.restart. Loaded eagerly by main.ts.
 
 import { t, tn } from '$lib/i18n/index.svelte';
-import { registerAction } from '$lib/actions';
+import { dispatch, registerAction } from '$lib/actions';
 import type { SessionId, SessionInfo, Tab } from '$lib/gen';
 import { editorOpen, editorQuickfix, editorSendSelection, settingsSet } from '$lib/ipc/commands';
 import { allPanes, findSession, findTab, paneSession } from '$lib/layout';
@@ -155,6 +155,8 @@ registerAction('overview.open', () => openView('overview'));
 registerAction('scope.clear', () => listScope.set(null));
 registerAction('workflows.open', () => openView('workflows'));
 registerAction('rail.toggle', () => sidebar.toggle());
+registerAction('page.undo', () => void toasts.undo());
+registerAction('page.new', async () => void (await dispatch('capture.open')));
 registerAction('toast.run_last', async () => {
   const last = toasts.lastActionable;
   if (last) await toasts.run(last.id);

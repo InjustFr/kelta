@@ -13,6 +13,7 @@
     const view = viewKey();
     if (view) toasts.leave(view);
   });
+  const undoKey = $derived(effectiveChords('page.undo', settings.value()?.keys ?? null)[0] ?? null);
   const lastId = $derived(toasts.lastActionable?.id ?? null);
 </script>
 
@@ -25,7 +26,7 @@
         ondismiss={() => toasts.dismiss(entry.id)}
         onaction={() => void toasts.run(entry.id)}
         onsecondary={() => void toasts.run(entry.id, true)}
-        kbd={entry.id === lastId ? runLastKey : null}
+        kbd={entry.id === toasts.undoId ? undoKey : entry.id === lastId ? runLastKey : null}
       />
     </div>
   {/each}
