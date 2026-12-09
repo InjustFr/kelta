@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail } from '$lib/ipc/commands';
+  import { sessions, toasts } from '$lib/stores';
   import { Button, InlineConfirm } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
 
@@ -10,6 +11,7 @@
   import { detailOf } from '../home/lanes';
   import { canDrop, dropQuestion, dropRow, isRunRow, openRow, type BaseRow } from '../home/rows';
   import { runWorkflow } from '../tickets/workflow.svelte';
+  import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
 
   interface Props {
@@ -29,11 +31,9 @@
       ? runRow.ticket
         ? null
         : t('Kelta did not start this run on a ticket')
-      : !row.session
-        ? t('Kelta did not start this session')
-        : row.session.lifecycle === 'live' && row.session.kind.type === 'claude'
-          ? null
-          : t('The session has ended: open the terminal to start it again'),
+      : row.item?.state.kind === 'failed' || row.session
+        ? null
+        : t('Kelta did not start this session'),
   );
   const droppable = $derived(canDrop(row));
   const chord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
@@ -59,7 +59,12 @@
   function retry(): void {
     if (blocked) return;
     if (runRow?.ticket) void runWorkflow(runRow.ticket, runRow.workflow);
-    else onreply(t('This failed: “{reason}”. Try again.', { reason }));
+    else if (row.item?.state.kind === 'failed') void runWorkAction('retry', row.item);
+    else if (row.session?.lifecycle === 'live' && row.session.kind.type === 'claude')
+      onreply(t('This failed: “{reason}”. Try again.', { reason }));
+    else if (row.session) {
+      void sessions.restart(row.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
+    }
   }
   function drop(): void {
     if (droppable && inlineConfirm.press(row.id)) {
@@ -83,13 +88,13 @@
 
 <section class="failed" data-testid="failed-centre" aria-label={t('Why it failed')}>
   <h2 class="title">{t('Why it failed')}</h2>
-  <p class="reason" data-testid="failed-reason">{reason}</p>
+  <p class="reason k-selectable" data-testid="failed-reason">{reason}</p>
   {#if check}
-    <p class="check" data-testid="failed-check">{t('Failing check: {name}', { name: check })}</p>
+    <p class="check k-selectable" data-testid="failed-check">{t('Failing check: {name}', { name: check })}</p>
   {/if}
   {#if lines.length}
     <h3 class="label">{t('Log')}</h3>
-    <ol class="log" aria-label={t('Log')} data-testid="failed-log">
+    <ol class="log k-selectable" aria-label={t('Log')} data-testid="failed-log">
       {#each lines as l, i (i)}
         <li class:err={ERROR.test(l)}>{l}</li>
       {/each}
@@ -154,13 +159,14 @@
     background: var(--ground);
     border: 1px solid var(--rule-1);
     border-radius: 8px;
-    overflow: hidden;
+    overflow-x: auto;
   }
   .log li {
     padding: 0 var(--k-s3);
     white-space: pre;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    width: max-content;
+    min-width: 100%;
+    box-sizing: border-box;
     color: var(--ink-2);
   }
   .log li.err {

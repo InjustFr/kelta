@@ -107,4 +107,16 @@ describe('FailedCentre', () => {
     await fireEvent.click(screen.getByTestId('failed-retry'));
     expect(onreply).toHaveBeenCalledWith('This failed: “Build broke”. Try again.');
   });
+
+  it('an ended session: Retry restarts it like the decision panel', async () => {
+    const s = sessions.get('0199a6b2-0000-7000-8000-000000000001')!;
+    const restart = vi.spyOn(sessions, 'restart').mockResolvedValue(s);
+    const r: HomeRow = { ...row, id: s.id, run: null, session: { ...s, lifecycle: 'exited' } };
+    const onreply = vi.fn();
+    render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn() });
+    expect((screen.getByTestId('failed-retry') as HTMLButtonElement).disabled).toBe(false);
+    await fireEvent.click(screen.getByTestId('failed-retry'));
+    expect(restart).toHaveBeenCalledWith(s.id);
+    expect(onreply).not.toHaveBeenCalled();
+  });
 });
