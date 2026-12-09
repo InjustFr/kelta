@@ -149,10 +149,8 @@ const LINE_OKLAB = LINES.map((l) => oklab(parseHex(LINE_HEX[l])!));
 /** The nearest line of a hex in oklab, against the dark-theme line colours (writes.rs hex_line). */
 function nearestLine(hex: string): Line {
   const c = oklab(parseHex(hex)!);
-  const dist = (o: readonly number[]) => Math.hypot(o[0]! - c[0], o[1]! - c[1], o[2]! - c[2]);
-  return LINES.reduce((best, l, i) =>
-    dist(LINE_OKLAB[i]!) < dist(LINE_OKLAB[LINES.indexOf(best)]!) ? l : best,
-  );
+  const dist = LINE_OKLAB.map((o) => Math.hypot(o[0]! - c[0], o[1]! - c[1], o[2]! - c[2]));
+  return LINES[dist.indexOf(Math.min(...dist))]!;
 }
 
 /** How a project's stored colour paints its line: stroke only, in LineTrack and LineSwatch (never text or
