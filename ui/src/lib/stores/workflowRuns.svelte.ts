@@ -1,4 +1,4 @@
-// The runs of the last 24 h of every workflow (#598): Overview's run rows, the Workflows list and the sidebar badge read this one copy (#579).
+// The runs of the last 24 h of every workflow (#598): Home's run rows and the sidebar badge read this one copy (#579).
 import type { UiEvent, WorkflowRecentRun } from '$lib/gen';
 import { workflowRunsRecent } from '$lib/ipc/commands';
 
@@ -36,7 +36,7 @@ export class WorkflowRunsStore {
     }
   }
 
-  /** A visible consumer (Overview, Workflows): loads now, and one timer reloads every REFRESH_MS while any consumer watches (runs of outside sessions fire no hook). Returns the release. */
+  /** A visible consumer (Home): loads now, and one timer reloads every REFRESH_MS while any consumer watches (runs of outside sessions fire no hook). Returns the release. */
   watch(): () => void {
     void this.load();
     if (this.#watchers++ === 0) this.#arm();

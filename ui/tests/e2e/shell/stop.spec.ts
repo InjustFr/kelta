@@ -39,18 +39,16 @@ test('sidebar menu: Stop interrupts with no confirm and the tab reads Finished; 
     .toEqual([{ id: SESSIONS.shopClaude, force: true }]);
 });
 
-test('Overview row: ⌘. stops the selected session and Stopped shows; a second ⌘. within 3 s asks', async ({
+test('Home row: ⌘. stops the selected session and Stopped shows; a second ⌘. within 3 s asks', async ({
   page,
 }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  const row = page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.shopClaude}"]`);
+  const row = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
   await row.click();
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
   await expect(confirm(page)).toHaveCount(0);
-  await expect(row).toHaveCount(0); // folded into the collapsed Finished group
-  await page.locator('[data-testid="overview-group"][data-state="finished"]').click();
   await expect(row).toHaveAttribute('data-state', 'finished');
   await expect(row).toContainText('Stopped');
 
@@ -62,26 +60,26 @@ test('Overview row: ⌘. stops the selected session and Stopped shows; a second 
   expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
-test('Overview row: a second ⌘. right after the first asks to kill the same session, not the next row', async ({
+test('Home: a second ⌘. right after the first asks to kill the same session, not the next row', async ({
   page,
 }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  const row = page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.shopClaude}"]`);
-  await row.click();
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
   await page.keyboard.press('Control+Shift+Period');
-  await expect(row).toHaveCount(0); // folded into the collapsed Finished group, Finished stays closed
+  await expect.poll(async () => (await stops(page)).length).toBe(1);
   await page.keyboard.press('Control+Shift+Period');
   await expect(confirm(page)).toBeVisible();
   await expect(confirm(page)).toContainText('Stop and close');
   expect(await stops(page)).toHaveLength(1);
 });
 
-test('Overview: the default selection does not take the second ⌘. from the stopped row', async ({ page }) => {
+test('Home: the default selection does not take the second ⌘. from the stopped row', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  await expect(page.getByTestId('overview-row').first()).toBeVisible();
-  await expect(page.getByTestId('overview-pane')).toBeFocused(); // no click: the default row is selected
+  // The "working" filter puts a stoppable row first; no row is clicked, so the default one is selected.
+  await page.locator('[data-testid="home-headline"] [data-bucket="working"]').click();
+  await expect(page.getByTestId('home-row').first()).toHaveAttribute('data-id', SESSIONS.shopClaude);
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
   await page.keyboard.press('Control+Shift+Period');
@@ -108,21 +106,19 @@ test('⌘. in a focused terminal reaches the program, not Stop', async ({ page }
   await expect(confirm(page)).toHaveCount(0);
 });
 
-test('Workflows: a run whose session Kelta did not start shows Stop disabled with the reason', async ({
-  page,
-}) => {
+test('Home: a run whose session Kelta did not start cannot be stopped, and says why', async ({ page }) => {
   await boot(page);
   await page.evaluate(() => {
-    window.__keltaMock!.state.workflowBoard.runs[1]!.session_uuid = 'f0000000-0000-4000-8000-0000000000ff';
+    const runs = window.__keltaMock!.state.workflowRuns;
+    runs.find((r) => r.run_id === 'wf_b2c3d4e5')!.session_uuid = 'f0000000-0000-4000-8000-0000000000ff';
   });
-  await dispatch(page, 'workflows.open');
-  await page.locator('[data-run="wf_b2c3d4e5"]').click();
-  await expect(page.getByTestId('run-stop')).toBeDisabled();
-  await expect(page.getByTestId('run-stop-reason')).toHaveText(
-    'This run belongs to a session Kelta did not start',
-  );
-  await page.locator('[data-run="wf_a1b2c3d4"]').click();
-  await page.getByTestId('run-stop').click();
+  await dispatch(page, 'overview.open');
+  await page.locator('[data-testid="home-row"][data-id="wf_b2c3d4e5"]').click();
+  await page.keyboard.press('Control+Shift+Period');
+  await expect(page.getByText('This run belongs to a session Kelta did not start')).toBeVisible();
+  expect(await stops(page)).toHaveLength(0);
+  await page.locator('[data-testid="home-row"][data-id="wf_a1b2c3d4"]').click();
+  await page.keyboard.press('Control+Shift+Period');
   await expect
     .poll(async () => (await stops(page)).map((c) => c.args))
     .toEqual([{ id: SESSIONS.shopClaude }]);

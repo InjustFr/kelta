@@ -34,7 +34,6 @@ describe('seedGlobalLayout (#270)', () => {
       ],
       ['now', 'now', { kind: 'inbox' }],
       ['reviews', 'reviews', { kind: 'reviews', scope: { kind: 'all' }, tab: 'team' }],
-      ['workflows', 'workflows', { kind: 'workflow_board', workflow: null }],
       ['overview', 'overview', { kind: 'overview' }],
     ]);
     expect(l.active_tab).toBe('reviews');
@@ -49,7 +48,6 @@ describe('seedGlobalLayout (#270)', () => {
       { kind: 'tickets', scope: { kind: 'all' }, view_id: null, who: 'mine', mode: 'list' },
       { kind: 'inbox' },
       { kind: 'reviews', scope: { kind: 'all' }, tab: null },
-      { kind: 'workflow_board', workflow: null },
       { kind: 'overview' },
     ]);
   });

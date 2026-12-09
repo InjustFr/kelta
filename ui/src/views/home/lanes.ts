@@ -1,0 +1,131 @@
+// Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
+import type { ProjectInfo } from '$lib/gen';
+import { msg, t, tn } from '$lib/i18n/index.svelte';
+import { isDecision, type RunState } from '$lib/state';
+import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
+
+import type { HomeRow } from './rows';
+
+/** The names of the list header's five stations (#650). */
+export const STATION_WORD: Record<LineStage, string> = {
+  plan: msg('Plan'),
+  build: msg('Build'),
+  review: msg('Review'),
+  ship: msg('Ship'),
+  done: msg('Done'),
+};
+
+const STATE_LINE: Record<RunState, LineState> = {
+  needs: 'needs',
+  turn: 'needs',
+  working: 'working',
+  stalled: 'paused',
+  failed: 'failed',
+  finished: 'merged',
+};
+
+type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
+
+/** Where the row sits on its LineTrack (#650). */
+export function trackOf(r: Shape): { at: LineStage; state: LineState } {
+  const merged = r.item?.state.kind === 'merged';
+  return {
+    at: merged || r.state === 'finished' ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
+    state: merged ? 'merged' : STATE_LINE[r.state],
+  };
+}
+
+/** The headline's phrases, in this order. */
+export const BUCKETS = ['needs', 'working', 'review', 'failed', 'done'] as const;
+export type Bucket = (typeof BUCKETS)[number];
+
+export function bucketOf(r: Shape): Bucket {
+  if (isDecision(r.state)) return 'needs';
+  if (r.state === 'failed') return 'failed';
+  if (r.state === 'finished') return 'done';
+  const at = trackOf(r).at;
+  return at === 'review' || at === 'ship' ? 'review' : 'working';
+}
+
+/** The one count behind the headline and every lane header: they cannot disagree with the rows. */
+export function counts(rows: readonly Shape[]): Record<Bucket, number> {
+  const c: Record<Bucket, number> = { needs: 0, working: 0, review: 0, failed: 0, done: 0 };
+  for (const r of rows) c[bucketOf(r)]++;
+  return c;
+}
+
+export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: string }[] {
+  const text: Record<Bucket, (n: number) => string> = {
+    needs: (n) => tn('{n} needs you', '{n} need you', n),
+    working: (n) => tn('{n} working', '{n} working', n),
+    review: (n) => tn('{n} in review', '{n} in review', n),
+    failed: (n) => tn('{n} failed', '{n} failed', n),
+    done: (n) => tn('{n} done today', '{n} done today', n),
+  };
+  return BUCKETS.filter((b) => c[b] > 0).map((bucket) => ({ bucket, text: text[bucket](c[bucket]) }));
+}
+
+export interface Lane {
+  /** Project id; '' is the lane of rows with no known project. */
+  key: string;
+  project: ProjectInfo | null;
+  open: HomeRow[];
+  /** Finished today: the fold. */
+  done: HomeRow[];
+}
+
+/** Rows already in `held` keep that order; the others follow in their incoming order. */
+export function holdOrder<T extends { id: string }>(rows: readonly T[], held: readonly string[]): T[] {
+  const at = new Map(held.map((id, i) => [id, i]));
+  return rows
+    .map((r, i) => ({ r, i: at.get(r.id) ?? held.length + i }))
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.r);
+}
+
+const pin = (r: HomeRow): number => (isDecision(r.state) ? 0 : r.state === 'failed' ? 1 : 2);
+
+/**
+ * Lanes in `projects` order. Open rows: Needs you (oldest first), Failed, then by start time; ties by title, id.
+ * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
+ */
+export function lanes(
+  rows: readonly HomeRow[],
+  projects: readonly ProjectInfo[],
+  now: number,
+  held: readonly string[] | null = null,
+): Lane[] {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const keep = held ? new Set(held) : null;
+  const known = new Set(projects.map((p) => p.id));
+  const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
+  const make = (key: string, project: ProjectInfo | null): Lane => {
+    const mine = rows.filter((r) => laneOf(r) === key);
+    const open = mine
+      .filter((r) => r.state !== 'finished' || keep?.has(r.id))
+      .sort(
+        (a, b) =>
+          pin(a) - pin(b) ||
+          (pin(a) < 2 ? a.at - b.at : a.started - b.started) ||
+          a.title.localeCompare(b.title) ||
+          a.id.localeCompare(b.id),
+      );
+    const done = mine
+      .filter((r) => r.state === 'finished' && !keep?.has(r.id) && r.at >= midnight)
+      .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+    return { key, project, open: held ? holdOrder(open, held) : open, done };
+  };
+  const all = [...projects.map((p) => make(p.id, p)), make('', null)];
+  return all.filter((l) => l.open.length || l.done.length || (l.project && !l.project.builtin));
+}
+
+/** A row's time in its state: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". Always with units. */
+export function stateTime(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
+  if (m < 1) return t('<1 min');
+  if (m < 60) return t('{n} min', { n: m });
+  if (h < 24) return m % 60 ? t('{h} h {m} min', { h, m: m % 60 }) : t('{h} h', { h });
+  return h % 24 ? t('{d} d {h} h', { d, h: h % 24 }) : t('{d} d', { d });
+}

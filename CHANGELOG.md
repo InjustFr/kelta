@@ -2,6 +2,26 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.23.0](https://github.com/InjustFr/kelta/compare/v1.22.0...v1.23.0) (2026-12-09)
+
+### Features
+
+* **capture:** New work: one sheet, one sentence, ⌘↩ to start, stays open for more ([#687](https://github.com/InjustFr/kelta/issues/687)) ([17e0e25](https://github.com/InjustFr/kelta/commit/17e0e250131d5c1950c2be7c4e353444223cc4c1))
+* **core:** state model v2 with Your turn, Stalled, Failed reason, Finished/Stopped and last-output time ([#679](https://github.com/InjustFr/kelta/issues/679)) ([14f10cc](https://github.com/InjustFr/kelta/commit/14f10cc677676434d669fcf0d6c063a2e182356d))
+* **keys:** one key map, a context footer, a 10 s undo toast and inline confirms ([#685](https://github.com/InjustFr/kelta/issues/685)) ([f0a2b33](https://github.com/InjustFr/kelta/commit/f0a2b33cf2a39287b85b79beeedd42bb24c427fb))
+* **palette:** one palette, instant, speaking the state vocabulary ([#684](https://github.com/InjustFr/kelta/issues/684)) ([cd58fd3](https://github.com/InjustFr/kelta/commit/cd58fd37f9c3732db418fe9387fee7f9be63819f))
+* **shell:** one 44px header with the mark, Home, Terminals, Find work and New ([#680](https://github.com/InjustFr/kelta/issues/680)) ([7fc3858](https://github.com/InjustFr/kelta/commit/7fc3858cae522378da0ed0414a8dc98f2b72cc7d))
+* **ui:** design tokens, Archivo type scale and the K-junction mark ([#678](https://github.com/InjustFr/kelta/issues/678)) ([978f45c](https://github.com/InjustFr/kelta/commit/978f45c84ae5f9cdc5ae3b6c77c17e66d0098532))
+* **ui:** Home lanes, all work grouped by project on compact line tracks ([#688](https://github.com/InjustFr/kelta/issues/688)) ([12ac86b](https://github.com/InjustFr/kelta/commit/12ac86b82cfedb3a0a7cb3bff8637cb9ba3c60df))
+* **ui:** project line colours and the compact line track ([#681](https://github.com/InjustFr/kelta/issues/681)) ([8710614](https://github.com/InjustFr/kelta/commit/87106141aafef23b5e38c3d0c74f58ab41f12804))
+* **work:** every started session gets a tab and a name from its task ([#677](https://github.com/InjustFr/kelta/issues/677)) ([06746a6](https://github.com/InjustFr/kelta/commit/06746a6640883748af84f71afc7b689ca6b8e226))
+* **work:** every task is a work item; record its outcomes with the tracker off ([#682](https://github.com/InjustFr/kelta/issues/682)) ([5609487](https://github.com/InjustFr/kelta/commit/56094872294766cab6434a16cda3c2b1d9eb2794))
+* **work:** one Stop action for sessions and runs, from every surface ([#683](https://github.com/InjustFr/kelta/issues/683)) ([10dadd5](https://github.com/InjustFr/kelta/commit/10dadd5787504a406befcc4bc715bcdce2a04ae5))
+
+### Bug Fixes
+
+* **trackers:** close the list_project_items GraphQL query ([#689](https://github.com/InjustFr/kelta/issues/689)) ([5410e62](https://github.com/InjustFr/kelta/commit/5410e62f7f2b60e465d6d810e8c0a03b77630078))
+
 ## [1.22.0](https://github.com/InjustFr/kelta/compare/v1.21.2...v1.22.0) (2026-12-07)
 
 ### Features

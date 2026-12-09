@@ -1,0 +1,296 @@
+// Home (#658): every work item grouped by project, each on its own line track, with the keys.
+import { expect, test, type Page } from '@playwright/test';
+
+import { activeProject, boot, callsOf, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const FAILED = '0199a6b2-0000-7000-8000-0000000000f1';
+const NEEDS = SESSIONS.billingClaude;
+
+const pane = (p: Page) => p.getByTestId('home-pane');
+const rowsOf = (p: Page) => p.getByTestId('home-row');
+const row = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
+const lane = (p: Page, id: string) => p.locator(`[data-testid="home-lane"][data-project="${id}"]`);
+const laneIds = (p: Page, id: string) =>
+  lane(p, id)
+    .getByTestId('home-row')
+    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+const numbers = (text: string) => [...text.matchAll(/\d+/g)].reduce((a, m) => a + Number(m[0]), 0);
+
+/** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Home. */
+async function open(page: Page): Promise<void> {
+  await boot(page);
+  await page.evaluate(
+    ([id]) => {
+      const mock = window.__keltaMock!;
+      const failed = {
+        ...structuredClone(mock.state.sessions.find((s) => s.id.endsWith('0011'))!),
+        id: id!,
+        project_id: 'kelta-tools',
+        name: 'migrate',
+        title: 'Migrate ledger',
+        exit_code: 1,
+        work_item_id: null,
+      };
+      mock.state.sessions.push(failed);
+      mock.emit({ type: 'session.updated', session: structuredClone(failed) });
+      const o = {
+        id: 'out-1',
+        cwd: '/Users/ada/code/shop-web',
+        title: 'Fix checkout',
+        status: 'working' as const,
+        pid: 42,
+        branch: null,
+        ticket: null,
+        preview: 'Reading files',
+        updated_at: '2026-10-09T08:00:00Z',
+      };
+      // The stalled run and the one that just ended lose their session: the ended one stays Finished.
+      for (const id of ['wf_b2c3d4e5', 'wf_d4e5f6a7'])
+        mock.state.workflowRuns.find((r) => r.run_id === id)!.session_uuid =
+          '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a00ff';
+      mock.state.outside = [o];
+      mock.emit({ type: 'outside.updated', session: o });
+    },
+    [FAILED],
+  );
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+}
+
+test('a lane per open project: trunk, name, branch, counts in words; the headline counts equal the rows', async ({
+  page,
+}) => {
+  await open(page);
+  const heads = page.getByTestId('home-lane-head');
+  expect(await heads.count()).toBeGreaterThan(1);
+  for (const h of await heads.all()) {
+    await expect(h.getByTestId('line-trunk')).toHaveCount(1);
+    await expect(h.locator('.name')).not.toBeEmpty();
+  }
+  await expect(page.getByTestId('home-stations')).toHaveText('PlanBuildReviewShipDone');
+  const shown = await rowsOf(page).count();
+  const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
+  expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
+});
+
+test('a session enters Needs you; its row moves to the top of its project only after the list loses focus', async ({
+  page,
+}) => {
+  await open(page);
+  const quiet = (
+    await lane(page, 'shop')
+      .getByTestId('home-row')
+      .evaluateAll((l) =>
+        l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
+      )
+  )
+    .filter(
+      (r) => !r.id.startsWith('wf_') && !r.id.startsWith('out-') && !['needs', 'turn'].includes(r.state),
+    )
+    .at(-1)!;
+  const before = await laneIds(page, 'shop');
+  expect(before.indexOf(quiet.id)).toBeGreaterThan(0);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, quiet.id);
+  await expect(row(page, quiet.id)).toHaveAttribute('data-state', 'needs');
+  // The list has focus: nothing moves.
+  const held = await laneIds(page, 'shop');
+  expect(held.filter((id) => before.includes(id))).toEqual(before.filter((id) => held.includes(id)));
+  expect(held.indexOf(quiet.id)).toBeGreaterThan(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect
+    .poll(async () => {
+      const now = await laneIds(page, 'shop');
+      const above = now.slice(0, now.indexOf(quiet.id));
+      const states = await Promise.all(above.map((id) => row(page, id).getAttribute('data-state')));
+      return (
+        states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet.id) < before.indexOf(quiet.id)
+      );
+    })
+    .toBe(true);
+});
+
+test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
+  await open(page);
+  const all = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('j');
+  await expect(row(page, all[1]!)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('k');
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await row(page, NEEDS).click();
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeProject(page)).toBe('billing');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+});
+
+test('Enter on a run without a session reaches its outside Claude, not a board', async ({ page }) => {
+  await open(page);
+  await row(page, 'wf_b2c3d4e5').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('workflow-board')).toHaveCount(0);
+});
+
+test('done today folds into "N done today"; a click or the right arrow expands it', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  });
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+  const fold = lane(page, 'shop').getByTestId('home-fold');
+  const done = lane(page, 'shop').locator('[data-state="finished"]');
+  await expect(fold).toHaveText(/^\s*\d+ done today/);
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(done).toHaveCount(0);
+  const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(done).toHaveCount(n);
+  await fold.click();
+  await expect(done).toHaveCount(0);
+  await lane(page, 'shop').getByTestId('home-row').first().click();
+  await page.keyboard.press('ArrowRight');
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+});
+
+const DROP = 'Control+Shift+Backspace';
+
+test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ drops it, U brings it back', async ({
+  page,
+}) => {
+  await open(page);
+  const shop = row(page, SESSIONS.shopClaude);
+  await shop.click();
+  await page.keyboard.press(DROP);
+  await expect(shop.getByTestId('inline-confirm')).toContainText('again, Esc to keep');
+  await expect(shop.getByTestId('inline-confirm')).toHaveText(/^Drop /);
+  await page.keyboard.press('Escape');
+  await expect(shop.getByTestId('inline-confirm')).toHaveCount(0);
+  await expect(shop).toBeVisible();
+  await page.keyboard.press(DROP);
+  await page.keyboard.press(DROP);
+  await expect(shop).toHaveCount(0);
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText(/Dropped /);
+  await expect(toasts.getByRole('button', { name: /Undo/ })).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(shop).toBeVisible();
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
+});
+
+test('a headline phrase filters the list; Esc clears it', async ({ page }) => {
+  await open(page);
+  const all = await rowsOf(page).count();
+  const needs = pane(page).locator('[data-bucket="needs"]');
+  await needs.click();
+  await expect(needs).toHaveAttribute('aria-pressed', 'true');
+  const states = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.state));
+  expect(states.length).toBeGreaterThan(0);
+  expect(states.every((s) => s === 'needs' || s === 'turn')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(needs).toHaveAttribute('aria-pressed', 'false');
+  await expect(rowsOf(page)).toHaveCount(all);
+});
+
+test('Home shows keycaps only in the footer, tooltips and menus', async ({ page }) => {
+  await open(page);
+  await row(page, NEEDS).click();
+  await expect(page.getByTestId('key-footer')).toContainText('Move');
+  const stray = await page
+    .locator('kbd')
+    .evaluateAll(
+      (ks) =>
+        ks.filter((k) => !k.closest('[data-testid="key-footer"], [role="tooltip"], [role="menu"]')).length,
+    );
+  expect(stray).toBe(0);
+});
+
+test('worst case: 80-character titles ellipsize at 300px, 200 sessions scroll without layout shift', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await open(page);
+  const list = page.getByTestId('home-list');
+  const w0 = await list.evaluate((e) => e.clientWidth);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const title = 'Refactor the payment retry pipeline so that ledger writes stay idempotent '.padEnd(
+      80,
+      'x',
+    );
+    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    for (let i = 0; i < 200; i++) {
+      const s = {
+        ...structuredClone(src),
+        id: `w-${i}`,
+        title,
+        name: title,
+        work_item_id: null,
+        status: 'working' as const,
+      };
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: s });
+    }
+  });
+  await expect(row(page, 'w-0')).toBeVisible();
+  expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  expect(
+    await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+  ).toEqual([28]);
+  const first = row(page, 'w-0').locator('.title');
+  expect(await first.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(300);
+  expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
+  expect(await list.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
+  const header = page.getByTestId('view-header');
+  const before = await header.boundingBox();
+  await list.evaluate((e) => (e.scrollTop = e.scrollHeight));
+  expect(await header.boundingBox()).toEqual(before);
+  expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
+});
+
+test('audit: at most 15 visible controls with one row selected', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('j');
+  const n = await page.evaluate(() => {
+    const roots = [
+      document.querySelector('[data-testid="view-header"]'),
+      document.querySelector('[data-testid="home-pane"]'),
+    ];
+    return roots
+      .flatMap((r) => [
+        ...(r?.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]') ?? []),
+      ])
+      .filter((e) => e.offsetParent !== null && !e.hasAttribute('data-lane')).length;
+  });
+  expect(n).toBeLessThanOrEqual(15);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme });
+    test(`home screenshot ${colorScheme}`, async ({ page }) => {
+      await open(page);
+      for (const f of await page.getByTestId('home-fold').all()) await f.click();
+      const path = test.info().outputPath(`home-${colorScheme}.png`);
+      await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+      await test.info().attach(`home-${colorScheme}`, { path, contentType: 'image/png' });
+    });
+  });
+}

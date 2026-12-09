@@ -23,8 +23,7 @@ import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, wo
 import { reasonOf, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
-import { GROUPS } from '../../views/overview/overview';
-import { openRow, overviewRows } from '../../views/overview/rows';
+import { GROUPS, homeRows, openRow } from '../../views/home/rows';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -132,9 +131,9 @@ export function sessionItems(): PaletteItem[] {
     }));
 }
 
-/** The runs of the last 24 h (#598), by state like sessions; a run opens as Overview's row does (its Claude session, else Workflows). */
+/** The runs of the last 24 h (#598), by state like sessions; a run opens as Home's row does (its Claude session, else the outside Claude). */
 export function runItems(): PaletteItem[] {
-  return overviewRows(Date.now(), true)
+  return homeRows(Date.now(), true)
     .filter((r) => r.run)
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
     .map((r) => ({
@@ -507,7 +506,7 @@ export function ticketItems(hits: readonly TicketItem[]): PaletteItem[] {
   ]);
 }
 
-/** Every synchronous item in display order: Work by state (Needs you first, as Overview's GROUPS), then projects; Actions; Settings. */
+/** Every synchronous item in display order: Work by state (Needs you first, as Home's GROUPS), then projects; Actions; Settings. */
 export function buildItems(): PaletteItem[] {
   const urgency = (i: PaletteItem): number => (i.state ? GROUPS.indexOf(i.state) : GROUPS.length);
   return [

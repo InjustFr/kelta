@@ -34,13 +34,14 @@ impl WorkService {
                 PathBuf::from(format!("{}-{k}", plan.worktree_path.to_string_lossy())),
             )
         };
-        // Attempt 1's name is the plan's; `-2`/`-3` must be free too, or the saga would reuse a live worktree.
+        // Every attempt's branch and path must be free, or the saga would reuse an existing branch or worktree and the attempts would not share one base.
         for k in 1..=n {
             let (branch, path) = at(k);
             let source =
                 WorkSource::Branch { name: branch.clone(), task: None, repo: Some(plan.repo_id.clone()) };
             if plan::existing_for(&items, &source).is_some()
-                || (k > 1 && (git::local_branch_exists(&repo, &branch).await? || path.exists()))
+                || git::local_branch_exists(&repo, &branch).await?
+                || path.exists()
             {
                 return Err(KeltaError::conflict(format!(
                     "Branch {branch} has a work item. Edit the branch name or the task's first line."

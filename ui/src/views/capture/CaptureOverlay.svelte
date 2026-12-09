@@ -36,13 +36,18 @@
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
   let text = $state('');
   let tries = $state(false); // Try 3 ways (#672): one start, then off again
-  const triesChord = formatChord('alt+t').join(currentPlatform() === 'macos' ? '' : '+');
+  const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
+  const triesChord = chord('alt+t');
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
     [],
   );
 
+  const hasRepo = $derived((projects.byId(projectId)?.repos.length ?? 0) > 0);
+  $effect(() => {
+    if (!hasRepo) tries = false;
+  });
   const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
   const noTracker = $derived(
     projects.byId(projectId)?.tracker?.views.length
@@ -239,7 +244,7 @@
       submit(e.shiftKey ? 'ticket' : 'claude');
     } else if (e.altKey && e.code === 'KeyT' && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      tries = !tries; // the switch sits after the field, which keeps Tab for projects
+      if (hasRepo) tries = !tries; // the switch sits after the field, which keeps Tab for projects
     } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation(); // not the Sheet's focus trap (modal.ts:44)
@@ -288,15 +293,10 @@
       {onkeydown}
     />
     <span title={triesChord}>
-      <Toggle
-        label={t('Try 3 ways')}
-        bind:checked={tries}
-        disabled={!projects.byId(projectId)?.repos.length}
-        onchange={refocus}
-      />
+      <Toggle label={t('Try 3 ways')} bind:checked={tries} disabled={!hasRepo} onchange={refocus} />
     </span>
     {#if tries}<p class="starting" data-testid="capture-tries-hint">
-        {t('Only ⌘↩ tries 3 ways. ⌘⇧↩ files one ticket.')}
+        {t('Start tries 3 ways once. {ticket} still files one ticket.', { ticket: chord('mod+shift+enter') })}
       </p>{/if}
     {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
     {#if pending > 0}

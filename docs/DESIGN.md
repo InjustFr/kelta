@@ -14,9 +14,9 @@ Three surfaces and one overlay. Everything else (Settings, the palette, the trac
 
 | Surface | Key | Where |
 | --- | --- | --- |
-| Home | `⌘0` | `views/overview/OverviewPane.svelte`, the home screen |
+| Home | `⌘0` | `views/home/HomePane.svelte`, the home screen |
 | Session | `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
-| Workflows | `⌘E` | `views/workflows/WorkflowBoardPane.svelte` |
+| Workflows | `⌘E` | Home (the board is gone, #658); `views/workflows/RunDetail.svelte` stays for the work session page (#657) |
 | New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
 With the default setting you can start Claude anywhere (in the project folder or a fresh worktree), file tickets and hand them to a workflow, see what every session and run is doing, answer Claude without opening its terminal, and split panes beside Claude. Browsing tickets, reviewing pull requests, shipping and merging need the tracker setting.
@@ -26,7 +26,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 - Key `app.tracker_views` (bool), default `false` for new and existing configs.
 - UI name "Tickets and pull requests", in Settings › General › Workspace, first row.
 - Off hides, without deleting code: Queue, Tickets, Pull requests, the ticket and review details; the sheets reached only from them (Start work, Batch start, Groom, Fix, Ship, Merge, Finish merged, Link ticket, Source picker); the work tab's stage track; the Info drawer sections Ticket, Changes and Pull request; their palette commands and keys; the PR, CI and review bands of `attention.next`; the Settings sections Sources, Reviews and Tags; the notifications for PR, CI and review events.
-- Off leaves alone: MCP tools (`claim_ticket`, `report_progress`), background ticket-pass runs, work items and their worktrees, `kelta-ctl`. A workflow that claims a ticket still shows its key on Overview and Workflows; the key opens the tracker in the browser.
+- Off leaves alone: MCP tools (`claim_ticket`, `report_progress`), background ticket-pass runs, work items and their worktrees, `kelta-ctl`. A workflow that claims a ticket still shows its key on Home; the key opens the tracker in the browser.
 - On adds a TRACKER group to the sidebar (Queue, Tickets, Pull requests) under Workflows, and brings everything above back whole.
 
 ## 2. Tokens
@@ -149,13 +149,10 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-r-float` | `8px` | palette, capture, menus, toasts, dialogs |
 | `--k-h-header` | `40px` | view header |
 | `--k-h-sidebar-row` | `32px` | sidebar row |
-| `--k-h-overview-row` | `44px` | Overview row, two lines |
-| `--k-h-run-row` | `36px` | run row |
 | `--k-h-pane-label` | `24px` | pane label row |
 | `--k-h-control` | `32px` | default control |
 | `--k-h-control-sm` | `28px` | compact control |
 | `--k-h-menu-item` | `28px` | menu item |
-| `--k-dot-mini` | `6px` | station dot of the mini line |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
 | `--k-gutter-hit` | `10px` | pane gutter hit area |
 | `--k-radius-screen` | `0` | panes sit flush |
@@ -317,6 +314,7 @@ The cursor is neutral, never project-coloured.
 - `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes and `FINISHED_LIST_MS` is 24 hours. `STATE_MARK` sends each state to its mark colour: amber only for Needs you and Your turn, red only for Failed. `reasonOf` and `reasonOfRun` give a failed session's or run's reason.
 - A state is always a word; the icon may sit beside it but never replaces it.
 - Stalled comes from `SessionInfo.last_output_ms` (core stamps it at most once a second) compared with the clock at render; no timer runs for it.
+- Time in state comes from `SessionInfo.status_at_ms` (core stamps each status or attention change, in memory only); Home shows it as "4 min" or "6 h 40 min".
 - Shells and editors have no Claude state: they show their object icon, or Failed when they exited with an error.
 - Desktop notifications use the same words: "Needs you: SHOP-142 Rate-limit login".
 
@@ -340,7 +338,6 @@ Spacing (#626, `Sidebar.svelte` styles): 12px panel padding, 16px at the bottom,
 
 `shell/ViewHeader.svelte`, filled from `shell/Shell.svelte`. A 40px drag region at the top of the content: an icon or state mark, the title, then meta (the project chip `view-header-project`, the branch `view-header-branch` in a worktree), then at most two controls on the right:
 
-- the Overview project filter chip;
 - the tracker scope button "Shop · Show all projects" (`scope.clear`);
 - the session usage "ctx 43% · $1.20" (in the needs colour above 85% context);
 - the "Live status off" badge with **Fix**;
@@ -367,34 +364,26 @@ With custom decorations (Linux) it is the title bar and the window buttons sit a
 - Ticket mode is disabled with a reason when the project has no tracker.
 - Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and capture open at once (#660); see §8.
 
-### 6.8 Lists: Overview and the tracker lists
+### 6.8 Lists: Home and the tracker lists
 
-Overview rows (`views/overview/OverviewRow.svelte`) are 44px and two lines:
+Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
-- Line 1: state icon (16px), title (13px, 500; the ticket key in mono), project chip and name, then on the right the object icon (`bot` for a session, `workflow` for a run) and elapsed time.
-- Line 2 (12px muted, one line): what is happening now. Needs you shows the question or permission line. Working and Stalled show Claude's in-progress task and "Last output 3 min ago", or for a run "Phase › agent" and the mini line (§6.10). Your turn and Finished show Claude's last message. Failed shows its reason: the exit code, the error, or "Phase: error line" for a run.
-- Groups, in order: Needs you, Your turn, Failed, Stalled, Working, Finished, each with a caps caption and a count. Finished is folded by default. An empty group is not drawn.
-- Order inside a group: Every group but Finished oldest first; Finished newest first.
-- A row entering Needs you moves with a 160ms FLIP and takes the needs tint once, fading over 600ms.
-- Your turn stays until you send a prompt; opening the session does not clear it. A Finished session leaves the list 24 hours after its last output.
-
-The detail (`OverviewDetail.svelte`) opens on the right at `max(360px, 38cqi)`: title, project, branch, then for a session the task list, the last 20 terminal lines (mono, read-only) and, when it needs you, the question and reply. For a run it shows the phases as a vertical line. One primary button: **Open** (`Enter`).
+- The headline (`--type-status`) counts in words: "2 need you. 4 working, 2 in review, 1 failed, 2 done today." One function (`lanes.ts counts()`) feeds it and the lane headers. A phrase filters the list, `Esc` clears it. A list header names the stations once: Plan, Build, Review, Ship, Done.
+- A lane is a project: a 28px header (12×4 line swatch, name, branch, counts in words) and a 4px trunk in the project's colour down the left gutter. Each 28px row branches off it at 45° into its own track: title (300px at most, the full title after 500 ms of hover), track 280px, the status word (Needs you in amber, Failed in red, the question or reason after it), time in the state.
+- Inside a lane, Needs you and Your turn (oldest first) and Failed are pinned on top, the rest by start time, ties by title then id. Rows never reorder while the list has focus: a change applies on blur or after 2 s without a key or click. Done today folds into "3 done today ▸" (`→` or a click expands); older finished work leaves Home and stays in `⌘K`. A project with nothing open shows its header only.
+- Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
 
 The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, keep their row grammar from `styles/base.css`.
 
-### 6.9 Workflows board and run detail
+### 6.9 Run detail
 
-`views/workflows/WorkflowBoardPane.svelte`, `board.ts`, `RunDetail.svelte` (#627).
+`RunDetail.svelte` and `board.ts` (#627) are kept for the work session page (#657); the Workflows board is gone (#658), a run is a row on Home.
 
-- A left list, 220px: every workflow found, its name and "2 running · 1 failed" under it, state colours on the numbers only. Workflows with a run in the last 24 hours come first.
-- Columns: one per phase in `meta.phases` (a phase not declared there gets a dashed header and the note "Not in meta.phases"), then Finished. Each is 248-320px wide and scrolls on its own. An empty column shows its header only.
-- A card is one run in the column of its current phase. Line 1: state icon, key (mono), elapsed. Line 2: title, two lines at most. Line 3: project chip, then the current agent, "Stalled", or the result. Needs you and Failed cards carry the word and the tint and sit at the top of their column. Failed and stalled runs stay in the phase where they stopped.
-- When a run changes phase, its card crossfades to the new column in 160ms. Under reduced motion it fades only, with motion off it jumps.
-- The run detail is 360px (`RunDetail.svelte`): the result status, each phase as a vertical line with its agents, the last 10 log lines, and links (Open session, Ticket, Pull request).
+- The run detail is 360px: the result status, each phase as a vertical line with its agents, the last 10 log lines, and links (Open session, Ticket, Pull request).
 
 ### 6.10 Station line
 
-The station line borrows from transit signage. Dots of `--k-dot-mini` (6px) show a run's phases in the Overview row, with an accessible name such as "Phase 2 of 7, Spec". The board draws the same dots across its column headers.
+The station line borrows from transit signage: `LineTrack` (#650) puts a row on Plan, Build, Review, Ship or Done, and Home's list header names the five stations once.
 
 ### 6.11 Chips and badges
 
@@ -417,11 +406,8 @@ The station line borrows from transit signage. Dots of `--k-dot-mini` (6px) show
 
 `$lib/ui/EmptyState.svelte` and `ErrorState.svelte`: a 20px icon in `--k-ink-3`, a heading, one sentence, at most one button, top-left, no illustration. Shipped copy:
 
-- Overview, no project: "Add a project to start." with **Add project...** and a "Set up with Claude" link.
-- Overview, nothing running: "Nothing running." with "Press ⌘N to start Claude in a project." and the open projects as rows.
-- Overview filter with no match: "No session matches "{query}"." with **Clear filter**.
-- Workflows, none found: "No workflows yet." with where Kelta looks.
-- Workflows, no run in 24 hours: the column headers and "No run in the last 24 hours."
+- Home, no project: "Add a project to start." with **Add project...** and a "Set up with Claude" link.
+- Home, nothing running: "Nothing running." with "Press ⌘N to start Claude in a project." and the open projects as rows.
 - Capture, Ticket mode without a tracker: "{project} has no tracker. Add one in Settings › Projects." (`CaptureOverlay.svelte`).
 
 Errors say what failed and what to do: "Could not file the ticket: GitHub said 401. Check the account in Settings › Integrations."
@@ -466,9 +452,8 @@ Split, focus, zoom, close, search, copy and paste keep their chords.
 
 In-view keys:
 
-- One map on Home and work pages, the same on every platform: `R` write to Claude, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work, `Space` next decision, `J` `K` and the arrows move, `Enter` opens, `1`-`9` choose in the open decision. `Esc` leaves a text field with its draft kept, then the page. Overview keeps `i` (fold Finished), `/` (filter by text) and `p` (filter by project). "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`.
+- One map on Home and work pages, the same on every platform: `R` write to Claude, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work, `Space` next decision, `J` `K` and the arrows move, `Enter` opens, `1`-`9` choose in the open decision. `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`.
 - Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
-- Workflows: `j` `k` and the arrows move between cards in a column, `h` `l` and the arrows between columns, `[` `]` switch workflow, `Enter` opens the run's session (its detail when it has none), `Space` opens the detail, `o` opens its ticket, `Esc` closes the detail, then leaves the page.
 
 Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows on focus-visible.
 
@@ -511,8 +496,8 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 
 - A clean break: The flat pass (#552) changed colour and borders, not structure. The problem was too many surfaces and the same fact said three or four times, so the structure changed.
 - One sidebar, no bars: The sidebar is the only navigation. The old toolbar, the footer strip, pane buttons and the docked side panel are gone; their jobs moved to the palette, the view header, the footer and the Info drawer.
-- Overview is home: One list of every session and run, grouped by state, answers "what needs me?" in one look.
-- A board, not lines (#627): Workflows draws a card per run in a column per phase: more readable than one line per run. The Overview keeps its mini station line.
+- Home is one list of every work item, grouped by project, with the headline counts in words: it answers "what needs me?" in one look.
+- Lines, not a board (#658): a run is a row with its own line track on Home; the Workflows board is gone.
 - Selection is a tint (#625): A selected row takes the tint and nothing else, so no row looks like an alert.
 - Themes recolour the terminal only (#586): The UI has light and dark and nothing else.
 

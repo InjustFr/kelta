@@ -1,4 +1,4 @@
-// The one palette (⌘K, ⌘P too: Work, Actions, Settings), the Overview and Workflows chords, ⌘J (attention.next) and the jumplist across projects.
+// The one palette (⌘K, ⌘P too: Work, Actions, Settings), the Home chords, ⌘J (attention.next) and the jumplist across projects.
 import { expect, test } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
@@ -205,12 +205,12 @@ test.describe('palette', () => {
     await expect(page.locator('[data-testid="workspace"][data-project-id="kelta-tools"]')).toBeVisible();
   });
 
-  test('⌘0 opens Overview, ⌘E Workflows', async ({ page }) => {
+  test('⌘0 opens Home; ⌘E lands on Home now the board is gone', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+Digit0');
     await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
     await page.keyboard.press('Control+Shift+E');
-    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
+    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
   });
 
   test('⌘J focuses the oldest Needs you session', async ({ page }) => {

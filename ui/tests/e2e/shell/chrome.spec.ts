@@ -17,7 +17,7 @@ test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘�
   await page.keyboard.press('Escape');
 
   await page.getByTestId('header-home').click();
-  await expect(page.getByTestId('view-header-title')).toHaveText('Overview');
+  await expect(page.getByTestId('view-header-title')).toHaveText('Home');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Meta+Control+ArrowLeft');
   await expect(page.getByTestId('global-host')).toHaveCount(0);

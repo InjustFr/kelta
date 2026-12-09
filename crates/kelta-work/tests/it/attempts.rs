@@ -127,3 +127,16 @@ async fn attempts_refuse_a_taken_suffix() {
     assert_eq!(w.start_attempts(plan, 3).await.unwrap_err().code, ErrorCode::Conflict);
     assert_eq!(fx.worktree_count(), 1, "nothing was created");
 }
+
+#[tokio::test]
+async fn attempts_refuse_an_existing_first_branch() {
+    need_git!();
+    let fx = Fx::new();
+    fx.settings(|s| s.ports.range = "20000-20049".into());
+    let w = fx.service();
+    let source = WorkSource::Branch { name: String::new(), task: Some("Speed up search".into()), repo: None };
+    let plan = w.plan(&project(), source).await.unwrap();
+    git(&fx.repo, &["branch", &plan.branch]);
+    assert_eq!(w.start_attempts(plan, 3).await.unwrap_err().code, ErrorCode::Conflict);
+    assert_eq!(fx.worktree_count(), 1, "nothing was created");
+}

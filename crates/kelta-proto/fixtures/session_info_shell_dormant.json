@@ -19,6 +19,7 @@
   "rows": 40,
   "seen": true,
   "status": "unknown",
+  "status_at_ms": null,
   "status_source": "none",
   "stopped": false,
   "title": null,

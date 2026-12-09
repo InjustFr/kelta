@@ -36,8 +36,9 @@ export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
   work_item: () => import('../views/work/StoryPanel.svelte'),
   settings: () => import('../views/settings/SettingsPane.svelte'),
   diagnostics: () => import('../views/diagnostics/DiagnosticsPane.svelte'),
-  overview: () => import('../views/overview/OverviewPane.svelte'),
-  workflow_board: () => import('../views/workflows/WorkflowBoardPane.svelte'),
+  overview: () => import('../views/home/HomePane.svelte'),
+  // The Workflows board is gone (#658): a saved Workflows tab shows Home.
+  workflow_board: () => import('../views/home/HomePane.svelte'),
   web: () => import('../views/web-tool/WebToolPane.svelte'),
   plugin_screen: () => import('../views/plugin-screen/PluginScreenPane.svelte'),
 };

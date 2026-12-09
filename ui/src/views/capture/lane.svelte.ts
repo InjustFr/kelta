@@ -2,8 +2,7 @@
 import type { ProjectId } from '$lib/gen';
 import { projects, ui } from '$lib/stores';
 
-/** The focused lane's project while Overview shows; OverviewPane writes it.
- * shortcut: Overview's selected row until #658's Home lanes export their getter; then read that here. */
+/** The focused Home lane's project (its selected row's, else the selected empty lane's); HomePane writes it, null otherwise. */
 export const lane = $state<{ project: ProjectId | null }>({ project: null });
 
 export const captureProject = (): ProjectId | null => ui.captureProject ?? lane.project ?? projects.activeId;

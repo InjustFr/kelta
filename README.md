@@ -7,11 +7,11 @@ needs you or is done. nvim and a shell sit beside Claude, in one light desktop w
 [![Latest release](https://img.shields.io/github/v/release/InjustFr/kelta)](https://github.com/InjustFr/kelta/releases)
 ![Platforms: macOS 13+, Linux](https://img.shields.io/badge/platforms-macOS%2013%2B%20%7C%20Linux-lightgrey.svg)
 
-![Overview: every Claude session and workflow run across projects, grouped by state, with the detail of one that needs you](docs/images/readme/overview.webp)
+![Home: every work item grouped by project, each on its own line track](docs/images/readme/overview.webp)
 
-| A Claude session with nvim | Workflows, a card per run | New: start Claude in any project |
-|---|---|---|
-| ![Claude Code and nvim side by side in the SHOP-142 worktree](docs/images/readme/work-item.webp) | ![The Workflows board: a column per phase, a card per run](docs/images/readme/workflows.webp) | ![New over the Overview: one task started, the next typed](docs/images/readme/capture.webp) |
+| A Claude session with nvim | New: start Claude in any project |
+|---|---|
+| ![Claude Code and nvim side by side in the SHOP-142 worktree](docs/images/readme/work-item.webp) | ![New over Home: one task started, the next typed](docs/images/readme/capture.webp) |
 
 ## Why Kelta
 

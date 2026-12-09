@@ -6,7 +6,7 @@ type Entry = readonly [id: string, state: RunState | null, first?: number];
 
 /**
  * When this window saw each id enter its state, and a `now` that follows the clock. Call during component init.
- * shortcut: counts from when this window saw the change, not from the core; upgrade when SessionInfo carries its status time.
+ * First sight takes the row's own time (SessionInfo.status_at_ms, a run's end or start), later changes count from when this window saw them.
  * `first` is the time of first sight (default: now). `idleMs` re-arms `now` while only non-working rows exist; without it nothing runs then.
  */
 export function stateClock(
