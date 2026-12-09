@@ -326,7 +326,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await page.getByTestId('header-home').click();
   const since = page.getByTestId('home-since');
   await expect(since).toBeVisible();
-  await expect(since.getByRole('heading')).toHaveText(/^Since you looked at \d\d:\d\d(?: [AP]M)?$/);
+  await expect(since.getByRole('heading')).toHaveText(/^Since you looked at \d\d:\d\d$/);
   const rows = since.getByTestId('home-since-row');
   await expect(rows).toHaveText([/Failed at gate\s*4567\s*Billing/, /Merged\s*4590\s*Billing/]);
   await expect(rows.first().locator('.word')).toHaveCSS('color', await cssColor(page, 'var(--fail)'));
@@ -359,9 +359,10 @@ test('since you looked: a 332px column at 1440x900; at 1100x720 one line under t
   await expect(since.getByTestId('home-since-more')).toHaveText('and 2 more');
   await since.getByTestId('home-since-more').click();
   await expect(since.getByTestId('home-since-row')).toHaveCount(10);
+  await expect(since.getByTestId('home-since-row').nth(8)).toBeFocused();
   await page.setViewportSize({ width: 1100, height: 720 });
   await expect(since).toBeHidden();
-  await expect(line).toHaveText(/^Since \d\d:\d\d(?: [AP]M)?: 9 merged, 1 failed\s*$/);
+  await expect(line).toHaveText(/^Since \d\d:\d\d: 9 merged, 1 failed\s*$/);
   await expect(line).toHaveAttribute('aria-expanded', 'false');
   await line.click();
   await expect(line).toHaveAttribute('aria-expanded', 'true');
@@ -370,4 +371,38 @@ test('since you looked: a 332px column at 1440x900; at 1100x720 one line under t
   expect((await compact.boundingBox())!.y).toBeLessThan(
     (await page.getByTestId('home-list').boundingBox())!.y,
   );
+});
+
+test('since you looked: a finished or failed work that left Home never resumes', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const at = new Date().toISOString();
+    const patch = (suffix: string, state: unknown, pr_url: string | null) => {
+      const w = mock.state.work.find((x) => x.id.endsWith(suffix))!;
+      Object.assign(w, { state, pr_url });
+      mock.emit({ type: 'work.updated', work: structuredClone(w) });
+    };
+    patch('a006', { kind: 'finished' }, null);
+    patch('a008', { kind: 'failed', step: 'gate', message: 'tests failed' }, 'https://example.test/pr/86');
+    const event = (seq: number, suffix: string, status: object, words: string) =>
+      mock.state.workEvents.push({
+        seq,
+        work_item_id: `0199a6b2-0000-7000-8000-00000000${suffix}`,
+        project_id: 'billing',
+        title: suffix,
+        at,
+        status,
+        words,
+      } as never);
+    event(1, 'a006', { kind: 'released', tag: 'v1' }, 'Released');
+    event(2, 'a008', { kind: 'failed', phase: 'gate', reason: 'r' }, 'Failed');
+  });
+  await page.getByTestId('header-home').click();
+  const rows = page.getByTestId('home-since').getByTestId('home-since-row');
+  await rows.filter({ hasText: 'Released' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('no pull request');
+  await rows.filter({ hasText: 'Failed at gate' }).click();
+  await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
+  expect(await callsOf(page, 'work_resume')).toHaveLength(0);
 });

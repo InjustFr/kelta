@@ -1,14 +1,15 @@
 <script lang="ts">
   import { tick } from 'svelte';
 
-  import type { WorkEvent, WorkStatus } from '$lib/gen';
+  import type { WorkEvent } from '$lib/gen';
   import { formatDate, t, tn } from '$lib/i18n/index.svelte';
-  import { workSince, workSinceMark } from '$lib/ipc/commands';
-  import { projects, toasts, ui, work } from '$lib/stores';
+  import { openExternal, workSince, workSinceMark } from '$lib/ipc/commands';
+  import { layout, projects, toasts, ui, work } from '$lib/stores';
   import { Icon } from '$lib/ui';
 
   import { goToWork } from '../work/nav';
   import { homeRows } from './rows';
+  import { ciFailing, resumable, rowOf, summaryOf, wordOf } from './since';
 
   let { shown }: { shown: boolean } = $props();
 
@@ -45,45 +46,15 @@
     };
   });
 
-  const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
+  const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const since = $derived(events.length ? hhmm(lookedAt ?? Date.parse(events.at(-1)!.at)) : '');
   const heading = $derived(t('Since you looked at {time}', { time: since }));
   const listed = $derived(more ? events : events.slice(0, MAX));
-  const summary = $derived.by(() => {
-    const n = (k: WorkStatus['kind']) => events.filter((e) => e.status.kind === k).length;
-    const [r, m, f] = [n('released'), n('merged'), n('failed')];
-    const parts = [
-      ...(r ? [tn('{n} released', '{n} released', r)] : []),
-      ...(m ? [tn('{n} merged', '{n} merged', m)] : []),
-      ...(f ? [tn('{n} failed', '{n} failed', f)] : []),
-    ];
-    return parts.length ? parts.join(', ') : tn('{n} event', '{n} events', events.length);
-  });
-
-  const ciFailing = (s: WorkStatus) => s.kind === 'review_ready' && (s.ci === 'failure' || s.ci === 'error');
-
-  function wordOf(e: WorkEvent): string {
-    const s = e.status;
-    switch (s.kind) {
-      case 'released':
-        return t('Released');
-      case 'merged':
-        return t('Merged');
-      case 'review_ready':
-        return ciFailing(s) ? t('CI failing') : s.ci === 'success' ? t('CI passing') : t('PR opened');
-      case 'finished_no_changes':
-        return t('Finished');
-      case 'stopped':
-        return t('Stopped');
-      case 'failed':
-        return s.phase ? t('Failed at {phase}', { phase: s.phase }) : t('Failed');
-      default:
-        return e.words;
-    }
-  }
+  const summary = $derived(summaryOf(events));
 
   async function openEvent(e: WorkEvent, el: HTMLElement): Promise<void> {
-    const row = homeRows().find((r) => r.session?.work_item_id === e.work_item_id);
+    const item = work.get(e.work_item_id);
+    const row = rowOf(homeRows(), e.work_item_id, item);
     if (row) {
       ui.select = { view: 'overview', key: row.id };
       await tick();
@@ -94,9 +65,23 @@
       page?.focus({ preventScroll: true });
       return;
     }
-    const item = work.get(e.work_item_id);
-    if (item) await goToWork(item);
-    else toasts.info(t('This work item is gone.'));
+    if (!item) {
+      toasts.info(t('This work item is gone.'));
+      return;
+    }
+    await layout.ensure(item.project_id).catch(() => undefined);
+    const hasTab = layout.get(item.project_id)?.tabs.some((tab) => tab.work_item_id === item.id);
+    if (hasTab || resumable(item)) await goToWork(item);
+    else if (item.pr_url)
+      openExternal({ url: item.pr_url }).catch((err: unknown) => toasts.error(err, t('Open in browser')));
+    else toasts.info(t('This work is closed and has no pull request.'));
+  }
+
+  async function showMore(ev: MouseEvent & { currentTarget: HTMLElement }): Promise<void> {
+    const rows = ev.currentTarget.parentElement;
+    more = true;
+    await tick();
+    rows?.querySelectorAll<HTMLElement>('.row')[MAX]?.focus();
   }
 </script>
 
@@ -137,7 +122,7 @@
       </button>
     {/each}
     {#if events.length > listed.length}
-      <button type="button" class="more" data-testid="home-since-more" onclick={() => (more = true)}
+      <button type="button" class="more" data-testid="home-since-more" onclick={(ev) => void showMore(ev)}
         >{tn('and {n} more', 'and {n} more', events.length - listed.length)}</button
       >
     {/if}
@@ -221,7 +206,7 @@
   }
   .word {
     flex: none;
-    width: 104px;
+    width: 96px;
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 600;
@@ -238,7 +223,7 @@
   }
   .project {
     flex: none;
-    max-width: 96px;
+    max-width: 80px;
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--ink-3);

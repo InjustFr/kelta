@@ -115,6 +115,7 @@
     const want = ui.select;
     if (want?.view !== 'overview') return;
     selId = want.key;
+    if (untrack(() => filter && !visible.some((r) => r.id === want.key))) filter = null;
     const l = untrack(() => settled.find((x) => x.done.some((r) => r.id === want.key)));
     if (l) expanded.add(l.key);
     ui.select = null;
