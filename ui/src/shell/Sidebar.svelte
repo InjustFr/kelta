@@ -16,7 +16,6 @@
     activateProject,
     attachTab,
     detachTab,
-    focusedSessionId,
     liveSessionsOfTab,
     railProjects,
     requestCloseTab,
@@ -84,7 +83,7 @@
       ...(session && canMakeWorkItem(session)
         ? [{ id: 'make_work', label: t('Make this a work item'), icon: 'git-branch' }]
         : []),
-      ...stopItems(session, true, focusedSessionId(project) !== session?.id),
+      ...stopItems(session, true, false),
       ...(projects.byId(project)?.builtin
         ? []
         : [{ id: 'close_project', label: t('Close project'), icon: 'x', separator: true }]),
