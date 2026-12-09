@@ -3119,5 +3119,6 @@
   "Back to the attempts": "Retour aux essais",
   "Focus an attempt": "Parcourir les essais",
   "Open the diff": "Ouvrir le diff",
-  "Diff against the selected one": "Diff avec l’essai choisi"
+  "Diff against the selected one": "Diff avec l’essai choisi",
+  "Wait for every attempt to finish": "Attendez la fin de tous les essais"
 }

@@ -367,9 +367,15 @@ export interface Commands {
   work_status_all: { args: NoArgs; result: Record<WorkItemId, GitStatus> };
   /** Spawns the review diff session; the UI places it zoomed in the work tab. */
   /** `delta`: since the last review (`reviewed..last`); `from`: a review item's reviewed PR head;
-   *  `path`: the same diff at that file. */
+   *  `path`: the same diff at that file; `against`: from that item's working tree to this one's. */
   work_diff: {
-    args: { id: WorkItemId; delta?: boolean; from?: string | null; path?: string | null };
+    args: {
+      id: WorkItemId;
+      delta?: boolean;
+      from?: string | null;
+      path?: string | null;
+      against?: WorkItemId | null;
+    };
     result: SessionInfo;
   };
   /** The files of `reviewed..last` with their `+a −b` (empty before Claude's first `Stop`). */

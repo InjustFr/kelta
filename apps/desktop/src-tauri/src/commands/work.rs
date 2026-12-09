@@ -144,7 +144,8 @@ pub async fn work_status_all(core: State<'_, Arc<Core>>) -> Res<BTreeMap<WorkIte
 }
 
 /// The review diff session (the UI places it zoomed in the work tab). `delta`: only what changed
-/// since the last review; `from`: a review item's reviewed PR head; `path`: at that file.
+/// since the last review; `from`: a review item's reviewed PR head; `path`: at that file; `against`:
+/// another item's working tree to this one's.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_diff(
     core: State<'_, Arc<Core>>,
@@ -152,8 +153,9 @@ pub async fn work_diff(
     delta: Option<bool>,
     from: Option<String>,
     path: Option<String>,
+    against: Option<WorkItemId>,
 ) -> Res<SessionInfo> {
-    core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref()).await
+    core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref(), against.as_ref()).await
 }
 
 /// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669).

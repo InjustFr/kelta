@@ -392,15 +392,17 @@ impl WorkService {
 
     /// `work_diff`: spawns the review diff session (editor with `editor.review_args`, else a shell).
     /// `delta`: only what changed since Louis's last review (`reviewed..last`); `from`: a review
-    /// item's reviewed PR head (`git range-diff` in a shell after a force push); `path`: at that file.
+    /// item's reviewed PR head (`git range-diff` in a shell after a force push); `path`: at that file;
+    /// `against`: from that item's working tree to this one's.
     pub async fn diff(
         &self,
         id: &WorkItemId,
         delta: bool,
         from: Option<&str>,
         path: Option<&str>,
+        against: Option<&WorkItemId>,
     ) -> Result<SessionInfo, KeltaError> {
-        self.diff_impl(id, delta, from, path).await
+        self.diff_impl(id, delta, from, path, against).await
     }
 
     /// `work_diff_text`: `<base>...HEAD` per file (the session page's review).

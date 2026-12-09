@@ -52,7 +52,7 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
-  const compare = $derived(!!row && (row.attempts ?? 1) > 1);
+  const compare = $derived(!!row && kindOf(row) === 'keep');
   const turn = $derived(!!row && kindOf(row) === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row ? detailOf(row) : null);

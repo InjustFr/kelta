@@ -75,6 +75,15 @@ describe('Compare', () => {
     );
   });
 
+  it('a second ⌘↩ while the first runs keeps once', async () => {
+    mount();
+    await dispatch('decision.choose.2');
+    await tick();
+    await Promise.all([dispatch('work.start'), dispatch('work.start')]);
+    await vi.waitFor(() => expect(keeps()).toHaveLength(1));
+    expect(mock.calls.filter((c) => c.cmd === 'work_attempts_commit')).toHaveLength(0);
+  });
+
   it('a failed attempt kept says why above the button', async () => {
     const s = sessions.byId[ids[2]!]!;
     sessions.byId[ids[2]!] = {

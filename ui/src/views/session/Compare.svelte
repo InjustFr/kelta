@@ -51,14 +51,21 @@
       : null,
   );
   const H = $derived(16 * tries.length + 16);
+  const settled = $derived(
+    tries.every((a) => a.state === 'turn' || a.state === 'failed' || a.state === 'finished'),
+  );
+  let keeping = false;
 
   async function keep(): Promise<void> {
     const k = sel;
-    if (!k) return;
+    if (!k || keeping) return;
+    if (!settled) return void toasts.info(t('Wait for every attempt to finish'));
+    keeping = true;
     const group = row.id;
     try {
       for (const w of await workAttemptKeep({ id: k.item.id })) work.upsert(w);
     } catch (err) {
+      keeping = false;
       toasts.error(err, t('Keeping the attempt failed'));
       return;
     }
@@ -87,7 +94,7 @@
       'lane.open': () => void (diffing = diffing === null && cur ? cur.n : null),
       'lane.diff': () => {
         if (!cur || !sel || sel === cur) return void toasts.info(t('Select another attempt first'));
-        void diffAgainst(cur.item, sel.item.branch);
+        void diffAgainst(cur.item, sel.item.id);
       },
       'compare.keep': () => void keep(),
     });
@@ -127,7 +134,7 @@
       <DiffView item={open.item} {draft} {active} />
     {/key}
   {:else}
-    <div class="cols" style:grid-template-columns="repeat({tries.length}, minmax(0, 1fr))">
+    <div class="cols">
       {#each tries as a, i (a.n)}
         {@const files = a.session.claude?.files_touched ?? []}
         {@const approach = a.item.claude_message ?? a.session.claude?.preview}
@@ -178,10 +185,11 @@
     <Button
       variant="primary"
       data-testid="compare-keep"
-      disabled={!sel}
+      disabled={!sel || !settled}
       title={tip(label ?? t('Keep the selected attempt'), 'work.start')}
       onclick={() => void keep()}>{label ?? t('Select an attempt to keep')}</Button
     >
+    {#if !settled}<p class="wait">{t('Wait for every attempt to finish')}</p>{/if}
   </div>
 </section>
 
@@ -201,6 +209,7 @@
 
   .cols {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 12px;
     min-height: 0;
   }
@@ -237,8 +246,23 @@
 
   .status,
   .approach,
-  .tests {
+  .tests,
+  .files li {
     margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .approach {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .wait {
+    margin: 0;
+    color: var(--ink-3);
   }
 
   .status[data-state='failed'],
