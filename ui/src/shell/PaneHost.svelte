@@ -9,7 +9,7 @@
   import { stateOf } from '$lib/state';
   import { stateClock } from '$lib/ui/stateClock.svelte';
   import { resolveProjectColor } from '$lib/theme';
-  import { Button, ErrorState, Icon, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
+  import { Button, ErrorState, Icon, IconButton, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
 
   import { detached } from './detached';
   import EmptyPane from './EmptyPane.svelte';
@@ -18,7 +18,6 @@
   import { chordFor, paneIcon, paneTitle } from './labels';
   import {
     attachTab,
-    closePaneAndStop,
     detachPaneToWindow,
     focusPaneById,
     renameSession,
@@ -27,6 +26,7 @@
     splitFocused,
     toggleZoomFocused,
   } from './nav';
+  import { runStopItem, stopItems } from './stop.svelte';
 
   interface Props {
     projectId: ProjectId;
@@ -91,6 +91,7 @@
     if (session) {
       items.push({ id: 'rename', label: t('Rename'), icon: 'pencil', separator: true });
       items.push({ id: 'restart', label: t('Restart'), icon: 'refresh-cw' });
+      items.push(...stopItems(session, true));
     }
     if (content.kind === 'terminal') {
       items.push(
@@ -106,13 +107,11 @@
       separator: true,
       kbd: chordFor('pane.close'),
     });
-    if (session) {
-      items.push({ id: 'stop', label: t('Stop session and close'), icon: 'square', danger: true });
-    }
     return items;
   }
 
   async function onMenu(id: string): Promise<void> {
+    const at = menu ?? { x: 0, y: 0 }; // read before the first await: Menu closes right after onselect
     focus();
     switch (id) {
       case 'right':
@@ -146,9 +145,8 @@
       case 'close':
         close();
         break;
-      case 'stop':
-        await closePaneAndStop(projectId, tabId, node.id);
-        break;
+      default:
+        if (session) runStopItem(id, session.id, at);
     }
   }
 
@@ -217,6 +215,20 @@
           <StateIcon state={paneState} size={14} />
         {/if}
       </header>
+    {:else}
+      <!-- A one-pane tab draws no header: the pane menu stays reachable from a corner button (UX audit 11). -->
+      <IconButton
+        class="corner"
+        icon="ellipsis"
+        size="sm"
+        label={t('Pane actions')}
+        data-testid="pane-menu-button"
+        onclick={(e) => {
+          focus();
+          const r = e.currentTarget.getBoundingClientRect();
+          menu = { x: r.left, y: r.bottom };
+        }}
+      />
     {/if}
     <div class="body">
       {#key boundaryKey}
@@ -290,6 +302,19 @@
 
   .slot.hidden {
     display: none;
+  }
+
+  .pane :global(.corner) {
+    position: absolute;
+    top: var(--k-space-1);
+    right: 12px;
+    z-index: 2;
+    opacity: 0;
+  }
+
+  .slot:hover :global(.corner),
+  .pane :global(.corner:focus-visible) {
+    opacity: 1;
   }
 
   /* Flush: no rim, no ring. Focus is the project-colour line across the label row (#552, #576). */

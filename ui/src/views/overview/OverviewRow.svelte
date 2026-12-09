@@ -19,10 +19,11 @@
     now: number;
     onselect: () => void;
     onopen: () => void;
+    onmenu: (e: MouseEvent) => void;
     ontinted: () => void;
   }
 
-  let { row, selected, tint, elapsed, now, onselect, onopen, ontinted }: Props = $props();
+  let { row, selected, tint, elapsed, now, onselect, onopen, onmenu, ontinted }: Props = $props();
 
   const second = $derived.by(() => {
     if (row.run) return reasonOfRun(row.run) ?? [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
@@ -41,7 +42,8 @@
           .filter(Boolean)
           .join(' · ');
       case 'failed':
-        return reasonOf(s) ?? '';
+      case 'finished':
+        return reasonOf(s) ?? s.claude?.preview ?? '';
       default:
         return s.claude?.preview ?? '';
     }
@@ -63,6 +65,10 @@
   aria-current={selected ? 'true' : undefined}
   onclick={onselect}
   ondblclick={onopen}
+  oncontextmenu={(e) => {
+    e.preventDefault();
+    onmenu(e);
+  }}
   onanimationend={ontinted}
 >
   <span class="one">

@@ -72,6 +72,7 @@ pub const COMMANDS: &[&str] = &[
     "session_resize",
     "session_ack",
     "session_kill",
+    "session_stop",
     "session_restart",
     "session_rename",
     "session_list",

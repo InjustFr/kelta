@@ -660,7 +660,7 @@ pub struct Contributes {
     pub screens: Vec<ScreenDef>,
     pub ticket_actions: Vec<ActionButtonDef>,
     pub review_actions: Vec<ActionButtonDef>,
-    /// Rows of the work menu (⌘.), after the built-ins.
+    /// Rows of the work menu (⇧⌘.), after the built-ins.
     pub work_actions: Vec<ActionButtonDef>,
     pub settings: Option<SettingsContribution>,
 }

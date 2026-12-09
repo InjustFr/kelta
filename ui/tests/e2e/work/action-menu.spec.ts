@@ -1,5 +1,5 @@
-// ⌘. on any selection (#404), on the IPC mock: the selected row's menu in the Queue, the Tickets list and
-// board and Reviews, its next step first and lit so ⌘. ↵ runs it; a focused detail's More menu.
+// ⇧⌘. on any selection (#404), on the IPC mock: the selected row's menu in the Queue, the Tickets list and
+// board and Reviews, its next step first and lit so ⇧⌘. ↵ runs it; a focused detail's More menu.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -10,8 +10,8 @@ const menu = (page: Page, name = 'More actions') => page.getByRole('menu', { nam
 const first = (page: Page, name?: string) => menu(page, name).getByRole('menuitem').first();
 const firstLabel = (page: Page, name?: string) => first(page, name).locator('.label');
 
-/** `⌘.` on Linux. */
-const actionsKey = (page: Page) => page.keyboard.press('Control+Shift+Period');
+/** `⇧⌘.` on Linux. */
+const actionsKey = (page: Page) => page.keyboard.press('Control+Alt+Shift+Period');
 
 test('Queue: ⌘. opens the selected row’s actions, ↵ runs its next step', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });

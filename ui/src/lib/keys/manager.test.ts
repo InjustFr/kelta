@@ -272,6 +272,21 @@ describe('context-dependent actions', () => {
     expect(ids()).toEqual(['terminal.copy', 'work.start', 'work.start']);
   });
 
+  it('⌘. stops outside terminals and reaches a focused terminal (#654)', () => {
+    const { manager, ids, setCtx } = setup();
+    const stop = (): KeyboardEvent => ctrlShift('Period', '>');
+    expect(manager.handleKeyDown(stop())).toBe('consumed');
+    setCtx(TERMINAL);
+    expect(manager.handleKeyDown(stop())).toBe('pass');
+    // The work menu moved to ⇧⌘. (Ctrl+Alt+Shift+. on Linux) and stays global.
+    const menu = press({ code: 'Period', key: '>', ctrlKey: true, altKey: true, shiftKey: true });
+    expect(manager.handleKeyDown(menu)).toBe('consumed');
+    expect(ids()).toEqual(['session.stop', 'work.menu']);
+    const mac = setup({ platform: 'macos', ctx: TERMINAL });
+    expect(mac.manager.handleKeyDown(press({ code: 'Period', key: '.', metaKey: true }))).toBe('pass');
+    expect(mac.ids()).toEqual([]);
+  });
+
   it('editor.send_selection only fires in editor sessions', () => {
     const { manager, ids, setCtx } = setup({ ctx: TERMINAL });
     expect(manager.handleKeyDown(ctrlShift('KeyL', 'L'))).toBe('pass');

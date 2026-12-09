@@ -11,14 +11,25 @@
   import { projects, toasts, ui, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { resolveProjectColor } from '$lib/theme';
-  import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, Menu } from '$lib/ui';
+  import {
+    Button,
+    currentPlatform,
+    EmptyState,
+    formatChord,
+    Icon,
+    ICON_FOR,
+    Menu,
+    type MenuItem,
+  } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { chordFor, elapsed } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
+  import { anchorOf, runStopItem, runStopItems, stopItems, stopRow } from '../../shell/stop.svelte';
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import { questionOf } from '../work/phase';
+  import { onStop } from '../work/ui.svelte';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
@@ -96,9 +107,16 @@
   let filtering = $state(false);
   let filterEl = $state<HTMLInputElement>();
   let menu = $state<{ x: number; y: number } | null>(null);
+  let rowMenu = $state<{ row: Row; x: number; y: number } | null>(null);
+
+  const rowEl = (r: Row): Element | null | undefined =>
+    root?.querySelector(`[data-id="${CSS.escape(r.id)}"]`);
+  /** `⌘.` (#654): stops the selected row's session or run. */
+  const stopSelected = (): boolean => !!cur && stopRow(cur, anchorOf(rowEl(cur)));
+  const rowItems = (r: Row): MenuItem[] => (r.run ? runStopItems(r.run) : stopItems(r.session));
 
   $effect(() => {
-    if (focused && !filtering && !menu && root && !root.contains(document.activeElement))
+    if (focused && !filtering && !menu && !rowMenu && root && !root.contains(document.activeElement))
       root.focus({ preventScroll: true });
   });
 
@@ -200,6 +218,7 @@
   class="k-listpane overview"
   data-testid="overview-pane"
   bind:this={root}
+  use:onStop={stopSelected}
   tabindex="0"
   role="group"
   aria-label={t('Overview')}
@@ -248,6 +267,10 @@
               root?.focus();
             }}
             onopen={() => void openRow(l.row)}
+            onmenu={(e) => {
+              selId = l.row.id;
+              if (rowItems(l.row).length) rowMenu = { row: l.row, x: e.clientX, y: e.clientY };
+            }}
             ontinted={() => fresh.delete(l.row.id)}
           />
         {/if}
@@ -323,6 +346,23 @@
     />
   {/if}
 </section>
+{#if rowMenu}
+  {@const target = rowMenu}
+  <Menu
+    items={rowItems(target.row)}
+    x={target.x}
+    y={target.y}
+    label={t('Row actions')}
+    onselect={(id) =>
+      id === 'stop'
+        ? stopRow(target.row, target)
+        : target.row.session && runStopItem(id, target.row.session.id, target)}
+    onclose={() => {
+      rowMenu = null;
+      root?.focus();
+    }}
+  />
+{/if}
 {#if menu}
   <Menu
     x={menu.x}

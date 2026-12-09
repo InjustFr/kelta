@@ -18,8 +18,10 @@
 
   import { elapsed } from '../../shell/labels';
   import { openRuns } from '../../shell/nav';
+  import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
+  import { onStop } from '../work/ui.svelte';
   import { cardKey, columns, moveOnBoard, titleOf, workflowList } from './board';
   import RunDetail from './RunDetail.svelte';
 
@@ -147,6 +149,10 @@
   $effect(() => {
     if (cur && sel !== cur.run.run_id) sel = cur.run.run_id;
   });
+  /** `⌘.` (#654): stops the selected card's run. */
+  const stopSelected = (): boolean =>
+    !!cur &&
+    stopRow({ run: cur.run }, anchorOf(root?.querySelector(`[data-run="${CSS.escape(cur.run.run_id)}"]`)));
   // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
   const curId = $derived(cur?.run.run_id);
   const desc = $derived(board?.description ?? '');
@@ -257,6 +263,7 @@
     class="wrap"
     data-testid="workflow-board"
     bind:this={root}
+    use:onStop={stopSelected}
     tabindex="0"
     role="group"
     aria-label={name}

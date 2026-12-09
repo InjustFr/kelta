@@ -18,6 +18,8 @@ pub enum ActionContext {
     Global,
     /// Anywhere but a text field: ticket views and terminals (`work.start`, #441).
     NoTextField,
+    /// Anywhere but a terminal: a focused terminal keeps the chord (`session.stop`'s ⌘., #654).
+    NoTerminal,
     /// Editor pane.
     Editor,
     /// Terminal pane.
@@ -128,6 +130,8 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("session.rename", "Rename session", [], None, Global),
     a!("session.restart", "Restart session", [], None, Global),
     a!("session.make_work", "Make this a work item", [], None, Global),
+    // #654: not in a terminal, where ⌘. reaches the program; Linux derives ctrl+shift+.
+    a!("session.stop", "Stop session", ["cmd+."], Some("."), NoTerminal),
     a!("pane.split_right", "Split right", ["cmd+d"], Some("%"), Global),
     a!("pane.split_down", "Split down", ["cmd+shift+d"], Some("\""), Global),
     a!("pane.focus_left", "Focus pane left", ["cmd+alt+left"], Some("h"), Global),
@@ -166,7 +170,8 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
     // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
-    a!("work.menu", "Work menu", ["cmd+."], Some("."), Global),
+    // ⌘. went to session.stop (#654); Linux derives ctrl+alt+shift+. because cmd+. exists.
+    a!("work.menu", "Work menu", ["cmd+shift+."], Some(">"), Global),
     a!("work.next", "Work: Next action", [], Some("Enter"), Global),
     a!("info.toggle", "Info", ["cmd+i"], Some("i"), Global),
     a!("work.review_delta", "Work: Review changes since last look", [], Some("v"), Global),
@@ -253,7 +258,8 @@ mod tests {
             ("tool.goto.1", "ctrl+alt+shift+1"),
             ("pane.focus_left", "ctrl+alt+shift+left"),
             ("settings.open", "ctrl+shift+,"),
-            ("work.menu", "ctrl+shift+."),
+            ("session.stop", "ctrl+shift+."),
+            ("work.menu", "ctrl+alt+shift+."),
             ("palette.open", "ctrl+shift+k"),
             ("project.next", "ctrl+shift+pagedown"),
             ("nav.back", "ctrl+alt+shift+["),

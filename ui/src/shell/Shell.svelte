@@ -46,6 +46,7 @@
   import { closeDetachedWindow, detached } from './detached';
   import DialogHost from './DialogHost.svelte';
   import JumpHud from './JumpHud.svelte';
+  import StopConfirm from './StopConfirm.svelte';
   import GlobalHost from './GlobalHost.svelte';
   import { noteFocus } from './jumplist';
   import { askQuit } from './quit';
@@ -558,6 +559,7 @@
   <DialogHost />
   <ToastHost />
   <JumpHud />
+  <StopConfirm />
 </main>
 
 <style>

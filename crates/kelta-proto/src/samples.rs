@@ -239,6 +239,7 @@ pub fn session_info() -> SessionInfo {
         pid: Some(4242),
         exit_code: None,
         last_output_ms: None,
+        stopped: false,
         work_item_id: Some(WorkItemId::new(WID)),
         claude: Some(ClaudeMeta {
             session_uuid: CLAUDE_UUID.into(),

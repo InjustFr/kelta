@@ -9,6 +9,7 @@ import { terminalUi } from '$lib/terminal/ui.svelte';
 
 import { openFileLink } from './actions';
 import { confirms } from './confirm.svelte';
+import { stopUi } from './stop.svelte';
 
 // Handlers owned by L2 (BUILD_PLAN §2.4).
 const OWNED = ACTIONS.map((a) => a.id).filter(
@@ -23,6 +24,7 @@ const OWNED = ACTIONS.map((a) => a.id).filter(
     id === 'capture.open' ||
     id === 'session.rename' ||
     id === 'session.restart' ||
+    id === 'session.stop' ||
     id.startsWith('pane.') ||
     id.startsWith('attention.') ||
     id.startsWith('nav.') ||
@@ -193,5 +195,11 @@ describe('shell actions', () => {
     await vi.waitFor(() => expect(confirms.current).not.toBeNull());
     confirms.answer('restart');
     await vi.waitFor(() => expect(restarts()).toBe(1));
+  });
+
+  it('session.stop sends Ctrl+C to the focused session, no confirm (#654)', async () => {
+    await dispatch('session.stop');
+    expect(mock.calls.filter((c) => c.cmd === 'session_stop').map((c) => c.args)).toEqual([{ id: CLAUDE }]);
+    expect(stopUi.confirm).toBeNull();
   });
 });

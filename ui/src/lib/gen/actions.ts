@@ -35,6 +35,7 @@ export const ACTION_IDS = [
   "session.rename",
   "session.restart",
   "session.make_work",
+  "session.stop",
   "pane.split_right",
   "pane.split_down",
   "pane.focus_left",
@@ -101,7 +102,7 @@ export const ACTION_IDS = [
 export type BuiltinActionId = (typeof ACTION_IDS)[number];
 export type ActionId = BuiltinActionId | `plugin.command.${string}`;
 
-export type ActionContext = 'global' | 'no_text_field' | 'editor' | 'terminal' | 'external';
+export type ActionContext = 'global' | 'no_text_field' | 'no_terminal' | 'editor' | 'terminal' | 'external';
 
 export interface ActionMeta {
   readonly id: BuiltinActionId;
@@ -146,6 +147,7 @@ export const ACTIONS: readonly ActionMeta[] = [
   { id: "session.rename", label: "Rename session", mac: [], linux: [], prefix: null, context: "global" },
   { id: "session.restart", label: "Restart session", mac: [], linux: [], prefix: null, context: "global" },
   { id: "session.make_work", label: "Make this a work item", mac: [], linux: [], prefix: null, context: "global" },
+  { id: "session.stop", label: "Stop session", mac: ["cmd+."], linux: ["ctrl+shift+."], prefix: ".", context: "no_terminal" },
   { id: "pane.split_right", label: "Split right", mac: ["cmd+d"], linux: ["ctrl+shift+d"], prefix: "%", context: "global" },
   { id: "pane.split_down", label: "Split down", mac: ["cmd+shift+d"], linux: ["ctrl+alt+shift+d"], prefix: "\"", context: "global" },
   { id: "pane.focus_left", label: "Focus pane left", mac: ["cmd+alt+left"], linux: ["ctrl+alt+shift+left"], prefix: "h", context: "global" },
@@ -178,7 +180,7 @@ export const ACTIONS: readonly ActionMeta[] = [
   { id: "rail.toggle", label: "Toggle sidebar", mac: ["cmd+b"], linux: ["ctrl+shift+b"], prefix: "b", context: "global" },
   { id: "app.restart", label: "Restart Kelta", mac: [], linux: [], prefix: null, context: "global" },
   { id: "claude.setup", label: "Set up with Claude", mac: [], linux: [], prefix: null, context: "global" },
-  { id: "work.menu", label: "Work menu", mac: ["cmd+."], linux: ["ctrl+shift+."], prefix: ".", context: "global" },
+  { id: "work.menu", label: "Work menu", mac: ["cmd+shift+."], linux: ["ctrl+alt+shift+."], prefix: ">", context: "global" },
   { id: "work.next", label: "Work: Next action", mac: [], linux: [], prefix: "Enter", context: "global" },
   { id: "info.toggle", label: "Info", mac: ["cmd+i"], linux: ["ctrl+shift+i"], prefix: "i", context: "global" },
   { id: "work.review_delta", label: "Work: Review changes since last look", mac: [], linux: [], prefix: "v", context: "global" },

@@ -222,6 +222,8 @@ function contextAllows(context: ActionContext, ctx: KeyContext): boolean {
       return ctx.terminal && ctx.kind === 'editor';
     case 'no_text_field':
       return !ctx.textInput;
+    case 'no_terminal':
+      return !ctx.terminal;
     case 'external':
       return false;
   }

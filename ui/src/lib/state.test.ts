@@ -79,6 +79,12 @@ describe('stateOf', () => {
     ['needs_input', { status: 'needs_input' }, 'needs'],
     ['open MCP question', { status: 'waiting_user', claude: { ...claude, question: q } }, 'needs'],
     ['error', { status: 'error' }, 'failed'],
+    ['stopped, waiting', { status: 'waiting_user', stopped: true }, 'finished'],
+    [
+      'stopped, then exited 130',
+      { lifecycle: 'exited', status: 'exited', exit_code: 130, stopped: true },
+      'finished',
+    ],
     ['exited non-zero', { lifecycle: 'exited', status: 'exited', exit_code: 1 }, 'failed'],
     ['exited 0', { lifecycle: 'exited', status: 'exited', exit_code: 0 }, 'finished'],
     ['unseen waiting_user', { status: 'waiting_user', seen: false }, 'turn'],
@@ -114,6 +120,8 @@ describe('reasonOf', () => {
   it('an error without an exit code reads its preview', () => {
     expect(reasonOf(s({ status: 'error', claude: { ...claude, preview: 'API error' } }))).toBe('API error');
   });
+  it('a stopped session reads Stopped', () =>
+    expect(reasonOf(s({ status: 'waiting_user', stopped: true }))).toBe('Stopped'));
   it('no reason otherwise', () => {
     expect(reasonOf(s({ status: 'working' }))).toBeNull();
   });

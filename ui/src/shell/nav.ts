@@ -468,14 +468,21 @@ export async function closeFocusedPane(): Promise<void> {
 }
 
 /** Closes the pane and stops its session. */
-export async function closePaneAndStop(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
+export async function closePaneAndStop(
+  projectId: ProjectId,
+  tabId: TabId,
+  paneId: PaneId,
+  force = false,
+): Promise<void> {
   const l = layout.get(projectId);
   const tab = l?.tabs.find((t) => t.id === tabId);
   const node = tab ? findPane(tab.root, paneId)?.pane : null;
   const sid = node ? paneSession(node) : null;
   closePaneById(projectId, tabId, paneId);
   if (sid)
-    await sessions.kill(sid).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
+    await sessions
+      .kill(sid, force)
+      .catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
 // ---- detached windows (#342) ------------------------------------------------------------------
