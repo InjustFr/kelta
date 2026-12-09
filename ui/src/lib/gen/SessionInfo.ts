@@ -14,7 +14,11 @@ export type SessionInfo = { id: SessionId, project_id: ProjectId, kind: SessionK
 /**
  * Epoch ms of its last PTY output, stamped at most once a second (#651); in memory only, `None` until the first output since launch.
  */
-last_output_ms?: number | null, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
+last_output_ms?: number | null, 
+/**
+ * Stopped by the user (#654, Ctrl+C from `session_stop`): Finished/Stopped until the next typed input or a restart; in memory only.
+ */
+stopped?: boolean, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
 /**
  * RFC 3339.
  */

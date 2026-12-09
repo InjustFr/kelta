@@ -5,7 +5,7 @@ import type { WorkItemId } from '$lib/gen';
 
 export const workUi = $state<{ menu: WorkItemId | null }>({ menu: null });
 
-/** `⌘.` (#404) sends this to the focused element; it bubbles until a pane opens its menu (cancelling it). */
+/** `⇧⌘.` (#404) sends this to the focused element; it bubbles until a pane opens its menu (cancelling it). */
 export const ACTIONS_EVENT = 'kelta:actions';
 
 /** `use:onActions={open}`: `⌘.` inside the element runs `open`, which opens the menu of its selection
@@ -20,6 +20,14 @@ export const REFRESH_EVENT = 'kelta:refresh';
 /** `use:onRefresh={refresh}`: `⇧⌘R` inside the element runs `refresh` (and goes no further up). */
 export function onRefresh(el: HTMLElement, refresh: () => void): { destroy: () => void } {
   return onActionsOf(REFRESH_EVENT, el, () => (refresh(), true));
+}
+
+/** `⌘.` stop (#654) sends this to the focused element: a list stops its selection. */
+export const STOP_EVENT = 'kelta:stop';
+
+/** `use:onStop={stop}`: `⌘.` inside the element runs `stop`, true when it stopped its selection. */
+export function onStop(el: HTMLElement, stop: () => boolean): { destroy: () => void } {
+  return onActionsOf(STOP_EVENT, el, stop);
 }
 
 function onActionsOf(name: string, el: HTMLElement, open: () => boolean): { destroy: () => void } {

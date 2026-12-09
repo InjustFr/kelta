@@ -1302,6 +1302,7 @@ export function createMockTransport(options: MockOptions = {}): {
     },
     session_write: ({ id, data }) => {
       const s = session(id);
+      if (s.stopped && data[0] !== 0x1b && data[0] !== 0x03) updateSession(s, { stopped: false });
       // Like core (#356): typed input answers an `ask` question; terminal replies start with ESC.
       if (s.claude?.question && data[0] !== 0x1b) {
         s.claude.question = null;
@@ -1322,6 +1323,16 @@ export function createMockTransport(options: MockOptions = {}): {
       state.sessions = state.sessions.filter((s) => s.id !== id);
       attached.delete(id);
       emit({ type: 'session.removed', id });
+      return null;
+    },
+    // Like core: interrupting a turn leaves Claude waiting, and the flag reads it Finished/Stopped (#654).
+    session_stop: ({ id }) => {
+      updateSession(session(id), {
+        status: 'waiting_user',
+        attention: 'none',
+        stopped: true,
+        last_output_ms: Date.now(), // the interrupt echoes, so Overview keeps the row in Finished
+      });
       return null;
     },
     session_restart: ({ id }) =>

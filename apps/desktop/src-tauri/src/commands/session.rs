@@ -78,6 +78,11 @@ pub async fn session_kill(core: State<'_, Arc<Core>>, id: SessionId, force: bool
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn session_stop(core: State<'_, Arc<Core>>, id: SessionId) -> Res<()> {
+    core.session_stop(&id)
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn session_restart(core: State<'_, Arc<Core>>, id: SessionId) -> Res<SessionInfo> {
     core.session_restart(&id).await
 }

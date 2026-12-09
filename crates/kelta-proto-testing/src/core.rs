@@ -267,6 +267,7 @@ impl CoreApi for FakeCore {
             exit_code: None,
             last_output_ms: None,
             status_at_ms: None,
+            stopped: false,
             work_item_id: req.work_item_id.clone(),
             claude,
             editor: None,

@@ -834,3 +834,42 @@ async fn memory_cap_toast_opens_its_setting() {
         })
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn stop_interrupts_and_reads_stopped_until_the_next_input() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
+    h.core.session_stop(&s.id).unwrap();
+    assert!(h.term.written(&s.id).ends_with(b"\x03"));
+    let info = h.core.session_get(&s.id).unwrap();
+    assert_eq!((info.status, info.stopped), (S::WaitingUser, true));
+    // Esc and Ctrl+C keep it; typed text clears it.
+    h.core.session_write(&s.id, b"\x1b").await.unwrap();
+    h.core.session_write(&s.id, b"\x03").await.unwrap();
+    assert!(h.core.session_get(&s.id).unwrap().stopped);
+    h.core.session_write(&s.id, b"next").await.unwrap();
+    assert!(!h.core.session_get(&s.id).unwrap().stopped);
+    h.term.emit(&s.id, TerminalEvent::Exited { code: Some(130), signal: None });
+    settle().await;
+    assert!(h.core.session_stop(&s.id).is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_permission_prompt_after_a_stop_ends_stopped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
+    h.core.session_stop(&s.id).unwrap();
+    // The interrupted turn's trailing tool event keeps it stopped; a background task's new prompt does not.
+    h.core
+        .session_apply_hook(&s.id, StatusChange { raw_event: "PostToolUse:Bash".into(), ..ch(S::Working) })
+        .await
+        .unwrap();
+    assert!(h.core.session_get(&s.id).unwrap().stopped);
+    h.core.session_apply_hook(&s.id, ch(S::NeedsInput)).await.unwrap();
+    let info = h.core.session_get(&s.id).unwrap();
+    assert_eq!((info.status, info.stopped), (S::NeedsInput, false));
+}

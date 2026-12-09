@@ -1,5 +1,5 @@
 // Action handlers owned by the shell (BUILD_PLAN §2.4): palette.*, project.*, inbox.open, rail.toggle, tab.*,
-// session.new, capture.open, pane.*, attention.*, nav.*, terminal.*, editor.send_selection, editor.quickfix_claude, and the
+// session.new, session.stop, capture.open, pane.*, attention.*, nav.*, terminal.*, editor.send_selection, editor.quickfix_claude, and the
 // terminal file links, app.restart. Loaded eagerly by main.ts.
 
 import { t, tn } from '$lib/i18n/index.svelte';
@@ -33,6 +33,7 @@ import {
 import { navStep, toggleNow } from './jumplist';
 import { listScope } from './scope.svelte'; // also wires the layout migration's scope (#409) before any layout loads
 import { sidebar } from './sidebar-state.svelte';
+import { stopAction } from './stop.svelte';
 import { restartApp } from './updates.svelte';
 
 function focusedView(): TerminalView | null {
@@ -187,6 +188,8 @@ registerAction('session.restart', () => {
   const s = focusedSession();
   if (s) void restartSession(s);
 });
+// ⌘. (#654): a list's selection, else the focused pane's session; Ctrl+C first, kill only after an inline confirm.
+registerAction('session.stop', () => stopAction());
 // Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
 registerAction('attention.next', async () => (await import('../views/home/rows')).nextAttention(1));
 registerAction('attention.prev', async () => (await import('../views/home/rows')).nextAttention(-1));

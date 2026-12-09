@@ -584,6 +584,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `session_resize` | `{id, cols, rows}` | `()` | |
 | `session_ack` | `{id, generation, bytes: u32}` | `()` | |
 | `session_kill` | `{id, force: bool}` | `()` | |
+| `session_stop` | `{id}` | `()` | Ctrl+C to the PTY; `SessionInfo.stopped` until the next typed input (#654) |
 | `session_restart` | `{id}` | `SessionInfo` | |
 | `session_rename` | `{id, name}` | `SessionInfo` | |
 | `session_list` | `{project_id?}` | `Vec<SessionInfo>` | |
