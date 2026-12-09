@@ -1,6 +1,7 @@
-// Project colours are lines (#650): `line:<hue>`, painted by projectLine() only. Tags and status colours
-// keep `theme:<slot>` (follows the active theme's ANSI colour) and hex. Only the UI resolves a stored
-// value; the CLI and plugins get it as stored.
+// Project colours are lines (#650): `line:<hue>`, painted by projectLine() only. A stored hex or
+// `theme:<slot>` moves to its nearest line at startup, and projectLine() snaps it at read time until then.
+// Tags and status colours keep `theme:<slot>` (follows the active theme's ANSI colour) and hex. Only the UI
+// resolves a stored value; the CLI and plugins get it as stored.
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import { oklab, parseHex } from './hex';
@@ -74,7 +75,8 @@ export function parseProjectColor(
 }
 
 /** The colour to paint, or null: a slot is `var(--k-ansi-N)` (Shell sets those from the active theme)
- *  or, given a theme, its hex for code that parses the colour; a custom hex stays as typed. */
+ *  or, given a theme, its hex for code that parses the colour; a custom hex comes back unchanged (tags and status
+ *  colours; a project's hex snaps to a line, see projectLine). */
 export function resolveProjectColor(
   stored: string | null | undefined,
   theme?: Pick<ResolvedTheme, 'terminal'>,
@@ -153,16 +155,18 @@ function nearestLine(hex: string): Line {
   return LINES[dist.indexOf(Math.min(...dist))]!;
 }
 
-/** How a project's stored colour paints its line: stroke only, in LineTrack and LineSwatch (never text or
- *  fills). `line:<hue>[-cased]`; a slot not yet moved reads as its nearest line, a legacy Bezel hex too and
- *  any other hex the nearest line by oklab distance, so no project line is ever red or amber. */
-export function projectLine(stored: string | null | undefined): { color: string; cased: boolean } | null {
+/** The line hue a stored project colour paints: `line:<hue>[-cased]` as is; a slot not yet moved reads as its
+ *  nearest line, a legacy Bezel hex too and any other hex the nearest line by oklab distance, so no project
+ *  line is ever red or amber. */
+export function storedLine(stored: string | null | undefined): Line | null {
   const m = stored?.match(/^line:([a-z]+)(-cased)?$/);
-  if (m) {
-    return (LINES as readonly string[]).includes(m[1]!)
-      ? { color: `var(--line-${m[1]})`, cased: !!m[2] }
-      : null;
-  }
+  if (m) return (LINES as readonly string[]).includes(m[1]!) ? (m[1] as Line) : null;
   const c = parseProjectColor(stored);
-  return c && { color: `var(--line-${'hex' in c ? nearestLine(c.hex) : SLOT_LINE[c.slot]})`, cased: false };
+  return c && ('hex' in c ? nearestLine(c.hex) : SLOT_LINE[c.slot]);
+}
+
+/** How a project's stored colour paints its line: stroke only, in LineTrack and LineSwatch (never text or fills). */
+export function projectLine(stored: string | null | undefined): { color: string; cased: boolean } | null {
+  const hue = storedLine(stored);
+  return hue && { color: `var(--line-${hue})`, cased: /-cased$/.test(stored!) };
 }

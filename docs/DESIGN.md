@@ -99,11 +99,10 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 ### 2.1 Project colours
 
-- A project colour (`ProjectInfo.color`) is a theme slot or a custom hex. `theme:<slot>` names one of the 12 ANSI hues every theme has (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan` = ANSI 1-6, `bright-red` to `bright-cyan` = ANSI 9-14) and is re-resolved on every theme change. A `#rrggbb` hex never changes with the theme. `resolveProjectColor` (`lib/theme/projectColor.ts`) turns either into the hex to paint.
-- The pre-#253 swatch hexes read as the slot closest in oklch hue (harbor to blue, moss to green, ochre to yellow, brick to red, plum to magenta, teal to cyan, rose to bright-magenta, cobalt to bright-blue, olive to bright-yellow). Slate has no slot and stays a hex. This is a read-time table; no config file is rewritten.
-- The picker offers the active theme's slot colours minus the ones the theme paints alike (within 0.05 in oklab of an earlier slot), unless that slot is the selected one.
+- A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex is painted as is.
+- The picker (`onboarding/LinePicker.svelte`) offers the six lines and presses the one the stored colour snaps to.
 - Project colour appears in three places only: the 4x14px line chip (sidebar group, Overview row, view header), the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`), and the chip on Workflows cards. The window never takes the project's hue.
-- The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. Lanes adopt them later; `ProjectInfo.color` still paints projects today.
+- The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. `ProjectInfo.color` paints projects with them.
 
 ### 2.2 Contrast floor
 

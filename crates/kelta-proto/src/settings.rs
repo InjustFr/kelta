@@ -2122,8 +2122,8 @@ pub struct ProjectConfig {
     pub id: ProjectId,
     pub name: String,
     /// The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when
-    /// every hue is taken), set at creation in creation order. A legacy `theme:<slot>` moves to its nearest line
-    /// at startup; a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).
+    /// every hue is taken), set at creation in creation order. A legacy `theme:<slot>` or `#rrggbb` hex moves to
+    /// its nearest line at startup, and the UI snaps it at read time until then (`#rgb` reads as `#rrggbb`).
     #[schemars(regex(pattern = PROJECT_COLOR_PATTERN))]
     pub color: Option<String>,
     /// 1-2 chars or sprite icon name.
