@@ -337,7 +337,7 @@ test.describe('new work', () => {
     await page.getByTestId('header-home').click();
     const row = page.locator('[data-testid="home-row"][data-project="billing"]').first();
     await row.click();
-    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('n');
     await expect(page.locator('#capture-project')).toHaveValue('billing');
     await expect(text(page)).toBeFocused();

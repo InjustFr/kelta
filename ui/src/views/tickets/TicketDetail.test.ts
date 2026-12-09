@@ -54,7 +54,7 @@ describe('TicketDetail', () => {
     Element.prototype.scrollIntoView ??= () => {}; // not in jsdom
     const Sheet = (await sheetRegistry.workflow_run()).default;
     render(Sheet, { props: { ...ui.sheet!.props, onclose: () => ui.closeSheet('workflow_run') } });
-    const input = screen.getByRole('textbox', { name: 'Run workflow on SHOP-151' });
+    const input = screen.getByRole('combobox', { name: 'Run workflow on SHOP-151' });
     expect(screen.getByText('triage')).toBeTruthy();
     await fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() =>

@@ -65,6 +65,74 @@ test.describe('terminal pane', () => {
     expect(attaches.length).toBe(2);
   });
 
+  test('toasts: at 900x600 five long toasts show three in one live region and Restart stays clickable (#648)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await boot(page);
+    await dispatch(page, 'project.goto.4');
+    const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
+    await expect(pane.getByTestId('exit-banner')).toBeVisible();
+    await page.evaluate(() => {
+      for (let i = 0; i < 5; i += 1)
+        window.__kelta!.stores.toasts.error(
+          `Toast ${i}: ${'a long message that wraps over several lines '.repeat(4)}`,
+        );
+    });
+    const toasts = page.getByTestId('toasts');
+    await expect(toasts.locator('.k-toast')).toHaveCount(3);
+    await expect(toasts).toHaveAttribute('aria-live', 'polite');
+    await expect(toasts.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
+    await pane.getByTestId('exit-banner').getByRole('button', { name: 'Restart' }).click();
+    await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
+  });
+
+  test('toasts: a very long error stays inside its box and clear of the exit banner (#648)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await boot(page);
+    await dispatch(page, 'project.goto.4');
+    const banner = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner');
+    await expect(banner).toBeVisible();
+    await page.evaluate(() => {
+      for (let i = 0; i < 3; i += 1) window.__kelta!.stores.toasts.error(`Toast ${i}: ${'x'.repeat(1500)}`);
+    });
+    const toasts = page.getByTestId('toasts');
+    await expect(toasts.locator('.k-toast')).toHaveCount(3);
+    const stack = (await toasts.locator('.k-toast').last().boundingBox())!;
+    const bar = (await banner.boundingBox())!;
+    expect(stack.y + stack.height).toBeLessThan(bar.y);
+    await banner.getByRole('button', { name: 'Restart' }).click();
+    await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
+  });
+
+  test('toasts: hover and focus hold the auto-dismiss, leaving releases it (#648)', async ({ page }) => {
+    await boot(page);
+    const toasts = page.getByTestId('toasts');
+    const raise = (): Promise<void> =>
+      page.evaluate(() => {
+        window.__kelta!.stores.toasts.info('Held', { timeoutMs: 700, view: null });
+      });
+
+    await raise();
+    const toast = toasts.locator('.k-toast');
+    await toast.hover();
+    await page.waitForTimeout(1200);
+    await expect(toast).toHaveCount(1);
+    await page.mouse.move(2, 2);
+    await expect(toast).toHaveCount(0);
+
+    await raise();
+    await toast.getByRole('button', { name: 'Dismiss' }).focus();
+    await toast.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(1200);
+    await expect(toast).toHaveCount(1);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(toast).toHaveCount(0);
+  });
+
   test('exit banner: x closes the pane without killing anything', async ({ page }) => {
     await boot(page);
     await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab

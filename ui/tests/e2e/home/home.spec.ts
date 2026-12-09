@@ -1,7 +1,7 @@
 // Home (#658): every work item grouped by project, each on its own line track, with the keys.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, SESSIONS } from '../shell/helpers';
+import { activeProject, boot, callsOf, cssColor, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -57,6 +57,29 @@ async function open(page: Page): Promise<void> {
   );
   await page.getByTestId('header-home').click();
   await expect(pane(page)).toBeFocused();
+}
+
+async function pushEvents(page: Page, n: number): Promise<void> {
+  await page.evaluate((n) => {
+    const at = new Date().toISOString();
+    const mock = window.__keltaMock!;
+    for (let seq = 1; seq <= n; seq++) {
+      const failed = seq === 2;
+      mock.state.workEvents.push({
+        seq,
+        work_item_id: failed
+          ? '0199a6b2-0000-7000-8000-00000000a002'
+          : '0199a6b2-0000-7000-8000-00000000a006',
+        project_id: 'billing',
+        title: failed ? '4567' : '4590',
+        at,
+        status: failed
+          ? { kind: 'failed', phase: 'gate', reason: 'tests failed' }
+          : { kind: 'merged', sha: null },
+        words: failed ? 'Failed at gate: tests failed' : 'Merged',
+      });
+    }
+  }, n);
 }
 
 test('a lane per open project: trunk, name, branch, counts in words; the headline counts equal the rows', async ({
@@ -119,13 +142,19 @@ test('a session enters Needs you; its row moves to the top of its project only a
 test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
   await open(page);
   const all = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await expect(pane(page)).toHaveAttribute('role', 'listbox');
+  await expect(lane(page, 'shop')).toHaveAttribute('role', 'group');
+  await expect(row(page, all[0]!)).toHaveAttribute('role', 'option');
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await page.keyboard.press('j');
-  await expect(row(page, all[1]!)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, all[1]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[1]}`);
   await page.keyboard.press('k');
-  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await row(page, NEEDS).click();
-  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect.poll(() => activeProject(page)).toBe('billing');
   await expect(page.getByTestId('global-host')).toHaveCount(0);
@@ -294,3 +323,92 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('since you looked: a merge and a failure while away show in words; Enter selects the lane; gone after leaving and reopening Home', async ({
+  page,
+}) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.getByTestId('header-home').click();
+  const since = page.getByTestId('home-since');
+  await expect(since).toBeVisible();
+  await expect(since.getByRole('heading')).toHaveText(/^Since you looked at \d\d:\d\d$/);
+  const rows = since.getByTestId('home-since-row');
+  await expect(rows).toHaveText([/Failed at gate\s*4567\s*Billing/, /Merged\s*4590\s*Billing/]);
+  await expect(rows.first().locator('.word')).toHaveCSS('color', await cssColor(page, 'var(--fail)'));
+  const failed = since.getByRole('button', { name: /Failed at gate/ });
+  await failed.focus();
+  await expect(failed).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await expect(pane(page)).toBeFocused();
+  await page.getByTestId('header-terminals').click();
+  await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+  await expect(since).toHaveCount(0);
+  await expect(page.getByTestId('home-since-line')).toHaveCount(0);
+});
+
+test('since you looked: a 332px column at 1440x900; at 1100x720 one line under the headline that expands above the lanes', async ({
+  page,
+}) => {
+  await boot(page);
+  await pushEvents(page, 10);
+  await page.getByTestId('header-home').click();
+  const since = page.getByTestId('home-since');
+  const line = page.getByTestId('home-since-line');
+  await expect(since).toBeVisible();
+  await expect(line).toBeHidden();
+  expect((await since.boundingBox())!.width).toBe(332);
+  await expect(since.getByTestId('home-since-row')).toHaveCount(8);
+  await expect(since.getByTestId('home-since-more')).toHaveText('and 2 more');
+  await since.getByTestId('home-since-more').click();
+  await expect(since.getByTestId('home-since-row')).toHaveCount(10);
+  await expect(since.getByTestId('home-since-row').nth(8)).toBeFocused();
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect(since).toBeHidden();
+  await expect(line).toHaveText(/^Since \d\d:\d\d: 9 merged, 1 failed\s*$/);
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  const compact = page.getByTestId('home-since-compact');
+  await expect(compact.getByTestId('home-since-row').first()).toBeVisible();
+  expect((await compact.boundingBox())!.y).toBeLessThan(
+    (await page.getByTestId('home-list').boundingBox())!.y,
+  );
+});
+
+test('since you looked: a finished or failed work that left Home never resumes', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const at = new Date().toISOString();
+    const patch = (suffix: string, state: unknown, pr_url: string | null) => {
+      const w = mock.state.work.find((x) => x.id.endsWith(suffix))!;
+      Object.assign(w, { state, pr_url });
+      mock.emit({ type: 'work.updated', work: structuredClone(w) });
+    };
+    patch('a006', { kind: 'finished' }, null);
+    patch('a008', { kind: 'failed', step: 'gate', message: 'tests failed' }, 'https://example.test/pr/86');
+    const event = (seq: number, suffix: string, status: object, words: string) =>
+      mock.state.workEvents.push({
+        seq,
+        work_item_id: `0199a6b2-0000-7000-8000-00000000${suffix}`,
+        project_id: 'billing',
+        title: suffix,
+        at,
+        status,
+        words,
+      } as never);
+    event(1, 'a006', { kind: 'released', tag: 'v1' }, 'Released');
+    event(2, 'a008', { kind: 'failed', phase: 'gate', reason: 'r' }, 'Failed');
+  });
+  await page.getByTestId('header-home').click();
+  const rows = page.getByTestId('home-since').getByTestId('home-since-row');
+  await rows.filter({ hasText: 'Released' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('no pull request');
+  await rows.filter({ hasText: 'Failed at gate' }).click();
+  await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
+  expect(await callsOf(page, 'work_resume')).toHaveLength(0);
+});

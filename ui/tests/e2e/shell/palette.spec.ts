@@ -62,6 +62,28 @@ test.describe('palette', () => {
     await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Work');
   });
 
+  test('the input is a combobox whose aria-activedescendant follows the selected row (#648)', async ({
+    page,
+  }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    const input = page.getByTestId('palette-input');
+    const rows = page.getByTestId('palette-item');
+    await expect(input).toHaveAttribute('role', 'combobox');
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toHaveAttribute(
+      'aria-controls',
+      (await page.getByTestId('palette').getByRole('listbox').getAttribute('id'))!,
+    );
+    await expect(input).toHaveAttribute('aria-activedescendant', (await rows.nth(0).getAttribute('id'))!);
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(input).toHaveAttribute('aria-activedescendant', (await rows.nth(1).getAttribute('id'))!);
+    await page.keyboard.press('ArrowUp');
+    await expect(input).toHaveAttribute('aria-activedescendant', (await rows.nth(0).getAttribute('id'))!);
+  });
+
   test('empty query lists sessions with state icons first, actions without icons', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
