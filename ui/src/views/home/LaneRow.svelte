@@ -7,7 +7,7 @@
   import { chordFor } from '../../shell/labels';
   import { questionOf } from '../work/phase';
   import { shownState, trackOf } from './lanes';
-  import type { HomeRow } from './rows';
+  import { isRunRow, type HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -26,7 +26,7 @@
     row.state === 'needs' && row.session
       ? (questionOf(row.session)?.question ?? null)
       : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
-        ? row.run
+        ? row.run && isRunRow(row)
           ? reasonOfRun(row.run)
           : row.session
             ? reasonOf(row.session)
