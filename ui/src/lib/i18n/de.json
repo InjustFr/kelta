@@ -1276,6 +1276,7 @@
   "Kelta can't tell whether Claude is idle (status hooks inactive): sending copies the prompt.": "Kelta kann nicht erkennen, ob Claude untätig ist (Status-Hooks inaktiv): Senden kopiert den Prompt.",
   "Fix hooks": "Hooks beheben",
   "This work item is gone.": "Dieses Arbeitselement existiert nicht mehr.",
+  "This work is closed and has no pull request.": "Diese Arbeit ist abgeschlossen und hat keinen Pull Request.",
   "Claude is working: it gets this when it stops.": "Claude arbeitet: Es erhält dies, sobald es aufhört.",
   "Resumes conversation": "Setzt Unterhaltung fort",
   "Copy for Claude": "Für Claude kopieren",
@@ -2994,5 +2995,28 @@
     "other": "{n} fehlgeschlagen"
   },
   "What should get done?": "Was soll erledigt werden?",
-  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}."
+  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
+  "Since you looked at {time}": "Seit Ihrem letzten Besuch um {time}",
+  "Since {time}: {what}": "Seit {time}: {what}",
+  "{n} released": {
+    "one": "{n} veröffentlicht",
+    "other": "{n} veröffentlicht"
+  },
+  "{n} merged": {
+    "one": "{n} gemergt",
+    "other": "{n} gemergt"
+  },
+  "{n} events": {
+    "one": "{n} Ereignis",
+    "other": "{n} Ereignisse"
+  },
+  "and {n} more": {
+    "one": "und {n} weiteres",
+    "other": "und {n} weitere"
+  },
+  "Released": "Veröffentlicht",
+  "PR opened": "PR geöffnet",
+  "CI passing": "CI erfolgreich",
+  "CI failing": "CI fehlgeschlagen",
+  "Failed at {phase}": "Fehlgeschlagen bei {phase}"
 }
