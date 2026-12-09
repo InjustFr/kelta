@@ -47,6 +47,7 @@
     busy = false,
     testid = 'picker',
   }: Props = $props();
+  const uid = $props.id();
 
   // One header per group: groups keep the order of their best hit, items keep score order inside.
   const shown = $derived.by(() => {
@@ -102,6 +103,10 @@
       <Icon name="search" size={16} />
       <input
         type="text"
+        role="combobox"
+        aria-expanded={shown.length > 0}
+        aria-controls="{uid}-list"
+        aria-activedescendant={current ? `${uid}-opt-${selected}` : undefined}
         {placeholder}
         value={query}
         oninput={(e) => onquery(e.currentTarget.value)}
@@ -113,13 +118,21 @@
       />
       {#if busy}<Spinner size={16} />{/if}
     </div>
-    <div class="list" bind:this={list} role="listbox" aria-label={t('Results')} style:--columns={columns}>
+    <div
+      class="list"
+      id="{uid}-list"
+      bind:this={list}
+      role="listbox"
+      aria-label={t('Results')}
+      style:--columns={columns}
+    >
       {#each shown as item, i (item.id)}
         {#if item.group && item.group !== shown[i - 1]?.group}
           <div class="group" role="presentation">{t(item.group)}</div>
         {/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
+          id="{uid}-opt-{i}"
           class="row"
           class:selected={i === selected}
           role="option"

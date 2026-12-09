@@ -65,6 +65,28 @@ test.describe('terminal pane', () => {
     expect(attaches.length).toBe(2);
   });
 
+  test('toasts: at 900x600 five long toasts show three in one live region and Restart stays clickable (#648)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await boot(page);
+    await dispatch(page, 'project.goto.4');
+    const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
+    await expect(pane.getByTestId('exit-banner')).toBeVisible();
+    await page.evaluate(() => {
+      for (let i = 0; i < 5; i += 1)
+        window.__kelta!.stores.toasts.error(
+          `Toast ${i}: ${'a long message that wraps over several lines '.repeat(4)}`,
+        );
+    });
+    const toasts = page.getByTestId('toasts');
+    await expect(toasts.locator('.k-toast')).toHaveCount(3);
+    await expect(toasts).toHaveAttribute('aria-live', 'polite');
+    await expect(toasts.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
+    await pane.getByTestId('exit-banner').getByRole('button', { name: 'Restart' }).click();
+    await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
+  });
+
   test('exit banner: x closes the pane without killing anything', async ({ page }) => {
     await boot(page);
     await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab

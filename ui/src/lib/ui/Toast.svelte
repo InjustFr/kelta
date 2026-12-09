@@ -42,7 +42,7 @@
   let { toast, ondismiss, onaction, onsecondary, kbd = null }: Props = $props();
 </script>
 
-<div class="k-toast {toast.level}" role={toast.level === 'error' ? 'alert' : 'status'}>
+<div class="k-toast {toast.level}">
   <span class="mark" aria-hidden="true"></span>
   <p class="text k-selectable">{t(toast.text)}</p>
   {#if toast.action && onaction}
@@ -63,7 +63,7 @@
     display: flex;
     align-items: center;
     gap: var(--k-space-3);
-    width: 400px;
+    width: 360px;
     max-width: calc(100vw - 32px);
     padding: var(--k-space-2) var(--k-space-2) var(--k-space-2) var(--k-space-4);
     border-radius: var(--k-radius-lg);

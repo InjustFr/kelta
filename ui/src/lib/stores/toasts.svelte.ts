@@ -1,5 +1,5 @@
 // Toast queue (ARCH §12.2). Fed by `toast` UiEvents and by UI code (`toasts.error(err)`).
-// Auto-dismiss uses one one-shot timer per toast, armed when the toast is pushed.
+// Auto-dismiss uses one one-shot timer per toast, armed when it is pushed and re-armed with the time left after a pause.
 
 import { t } from '$lib/i18n/index.svelte';
 import { dispatch } from '$lib/actions';
@@ -17,7 +17,7 @@ export interface ToastEntry {
 type PushOpts = { timeoutMs?: number; view?: string | null };
 
 const DEFAULT_TIMEOUT_MS: Record<Toast['level'], number> = { info: 5000, warn: 8000, error: 12000 };
-const MAX_TOASTS = 5;
+const MAX_TOASTS = 3;
 const UNDO_MS = 10_000;
 
 export class ToastsStore {
@@ -29,7 +29,11 @@ export class ToastsStore {
   /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
-  #timers = new Map<number, ReturnType<typeof setTimeout>>();
+  #timers = new Map<number, { timer: ReturnType<typeof setTimeout> | null; ms: number; at: number }>();
+
+  #arm(id: number, ms: number): void {
+    this.#timers.set(id, { timer: setTimeout(() => this.dismiss(id), ms), ms, at: Date.now() });
+  }
 
   /**
    * Shows a toast. `timeoutMs: 0` keeps it until dismissed. `view` overrides the view it is tied to
@@ -38,15 +42,12 @@ export class ToastsStore {
   push(toast: Toast, opts: PushOpts = {}): number {
     const view = opts.view === undefined ? this.where() : opts.view;
     const id = this.#nextId++;
-    this.list = [...this.list, { id, toast, createdAt: Date.now(), view }].slice(-MAX_TOASTS);
+    this.list = [...this.list, { id, toast, createdAt: Date.now(), view }];
+    const extra = this.list.length - MAX_TOASTS;
+    if (extra > 0)
+      for (const e of this.list.filter((x) => x.id !== this.undoId).slice(0, extra)) this.dismiss(e.id);
     const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS[toast.level];
-    if (timeout > 0) {
-      // one-shot: auto-dismiss this toast
-      this.#timers.set(
-        id,
-        setTimeout(() => this.dismiss(id), timeout),
-      );
-    }
+    if (timeout > 0) this.#arm(id, timeout);
     return id;
   }
 
@@ -124,9 +125,22 @@ export class ToastsStore {
     }
   }
 
+  /** Holds a toast's auto-dismiss while it is hovered or focused; `resume` re-arms what is left. */
+  pause(id: number): void {
+    const t = this.#timers.get(id);
+    if (!t?.timer) return;
+    clearTimeout(t.timer);
+    this.#timers.set(id, { timer: null, ms: t.ms - (Date.now() - t.at), at: 0 });
+  }
+
+  resume(id: number): void {
+    const t = this.#timers.get(id);
+    if (t && !t.timer) this.#arm(id, t.ms);
+  }
+
   dismiss(id: number): void {
-    const timer = this.#timers.get(id);
-    if (timer !== undefined) clearTimeout(timer);
+    const t = this.#timers.get(id);
+    if (t?.timer) clearTimeout(t.timer);
     this.#timers.delete(id);
     this.list = this.list.filter((t) => t.id !== id);
     if (id === this.undoId) {
@@ -145,7 +159,7 @@ export class ToastsStore {
   }
 
   clear(): void {
-    for (const timer of this.#timers.values()) clearTimeout(timer);
+    for (const { timer } of this.#timers.values()) if (timer) clearTimeout(timer);
     this.#timers.clear();
     this.#undo = null;
     this.undoId = null;
