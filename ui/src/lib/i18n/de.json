@@ -3120,5 +3120,6 @@
   "Focus an attempt": "Versuch ansteuern",
   "Open the diff": "Diff öffnen",
   "Diff against the selected one": "Diff gegen den gewählten",
-  "Wait for every attempt to finish": "Warte, bis alle Versuche fertig sind"
+  "Wait for every attempt to finish": "Warte, bis alle Versuche fertig sind",
+  "Only a Claude session Kelta started can be dropped": "Nur eine von Kelta gestartete Claude-Sitzung kann verworfen werden"
 }
