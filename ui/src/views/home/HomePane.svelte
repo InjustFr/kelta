@@ -1,6 +1,6 @@
 <script lang="ts">
   // Home (#658): every work item, grouped by project, each on its own line track.
-  import type { PaneProps } from '$app/registry';
+  import { paneComponent, type PaneProps } from '$app/registry';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
@@ -9,7 +9,17 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
-  import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, LineTrunk } from '$lib/ui';
+  import {
+    Button,
+    currentPlatform,
+    DURATION,
+    EmptyState,
+    formatChord,
+    Icon,
+    ICON_FOR,
+    LineTrunk,
+    morph,
+  } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { LINE_STAGES } from '$lib/ui/lineStage';
   import { stateClock } from '$lib/ui/stateClock.svelte';
@@ -18,6 +28,7 @@
   import { navStep } from '../../shell/jumplist';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor } from '../../shell/labels';
+  import { lazyComponents } from '../../shell/lazy.svelte';
   import { railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
@@ -34,7 +45,18 @@
 
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
-  const open = (r: HomeRow) => (tabId === GLOBAL ? openPage(r) : void openRow(r));
+  const open = (r: HomeRow): void =>
+    tabId === GLOBAL
+      ? morph(
+          root?.querySelector<SVGElement>(`[data-id="${CSS.escape(r.id)}"] [data-testid="line-track"]`),
+          async () => {
+            openPage(r);
+            await tick();
+          },
+          '[data-testid="strip-map"] svg',
+          DURATION.open,
+        )
+      : void openRow(r);
 
   // The rows without their state clock: `since` (the core's time in state) is what this window falls back on.
   // The clock follows these rows and they read its `now` (Stalled, the 24 h cut); the closure defers the read until it exists.
@@ -54,6 +76,8 @@
     });
     return off;
   });
+
+  $effect(() => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!));
 
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));

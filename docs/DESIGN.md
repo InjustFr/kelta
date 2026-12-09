@@ -458,31 +458,28 @@ Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows
 
 ## 8. Motion
 
-Four motions, nothing else:
+Motion says one thing each time: a phase finished, a decision arrived, a page opened from its lane.
 
-1. Overlays (menus): opacity 0 to 1 and scale 0.98 to 1 over `--k-dur-overlay` with `--k-ease-overlay`; out over `--k-dur-overlay-out`, opacity only. The palette and capture appear at once (#660).
-2. Detail panel and Info drawer: slide 12px and fade over `--k-dur-panel`.
-3. A card or row changing group: move over `--k-dur-move`.
-4. A row entering Needs you: the needs tint fades out over `--k-dur-tint`, once.
+1. A phase completes: the travelled line draws to the new station over 420 ms (`cubic-bezier(0.2, 0.8, 0.2, 1)`), then the station mark drops in over 120 ms. Never on first draw.
+2. A decision arrives: the disc turns amber over 160 ms, then one ring pulse of 900 ms. It never loops.
+3. The decision panel opens: a 220 ms `clip-path` reveal, `cubic-bezier(0.16, 1, 0.3, 1)`.
+4. Opening a work item: the row's track grows into the session's strip map (a view transition) over 260 ms while the other rows fade to 25%. Esc runs it back in 200 ms and lands on the same row.
+
+The palette, the New sheet, menus and J/K focus moves are instant. The Info drawer slides 12px and fades over `--k-dur-panel`.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--k-dur-overlay` | `120ms` | overlay in |
-| `--k-dur-overlay-out` | `90ms` | overlay out |
-| `--k-dur-panel` | `160ms` | detail panel, Info drawer |
-| `--k-dur-move` | `160ms` | a row or card moving |
-| `--k-dur-tint` | `600ms` | needs tint fade |
-| `--k-ease-overlay` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | overlay curve |
+| `--k-dur-panel` | `160ms` | Info drawer, run detail |
+| `--k-ease-overlay` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | lane-to-page curve |
 | `--k-duration-fast` | `90ms` | hover, press, out transitions |
 | `--k-duration` | `150ms` | disclosure, toasts |
 | `--k-ease` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | default curve (cubic out) |
 | `--k-delay-show` | `150ms` | a loader appears only after this |
 | `--k-shift` | `1` | movement factor; 0 under reduced motion |
-| `--k-pulses` | `3` | attention pulses; 0 under reduced motion |
 
-`lib/ui/motion.ts` mirrors the durations for Svelte transitions (`DURATION`: fast 90, base 150, move 160).
+`lib/ui/motion.ts` holds the durations (`DURATION`) and the four motions; Web Animations and Svelte transitions read it, not the CSS.
 
-State has no spinner: Working is its icon and an elapsed time that updates every 30 seconds. `app.animations` sets `<html data-motion>`. `reduced` (automatic under safe graphics) keeps fades and drops movement; `off` and `prefers-reduced-motion: reduce` end every transition and animation at once. Nothing loops at idle (the `idle` e2e spec checks it), and only transform and opacity animate (`scripts/check-no-timers.sh`).
+State has no spinner: Working is its icon and an elapsed time that updates every 30 seconds. `app.animations` sets `<html data-motion>`. `reduced` (automatic under safe graphics) keeps the fades of floating surfaces and drops movement. `reduced`, `off` and `prefers-reduced-motion: reduce` make the four motions above instant; `off` and the OS preference also stop every CSS animation and transition. Nothing loops at idle (the `idle` e2e spec checks it), and only transform, opacity and the panel's clip-path animate (`scripts/check-no-timers.sh`).
 
 ## 9. Copy rules
 

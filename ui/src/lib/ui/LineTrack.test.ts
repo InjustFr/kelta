@@ -1,8 +1,9 @@
 import { render } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import LineTrack from './LineTrack.svelte';
 import type { LineStage, LineState } from './lineStage';
+import { setMotion } from './motion';
 
 const draw = (props: {
   at: LineStage;
@@ -12,9 +13,9 @@ const draw = (props: {
   branch?: boolean;
   color?: string | null;
 }) => {
-  const { container } = render(LineTrack, { props: { color: 'line:azure', ...props } });
+  const { container, rerender } = render(LineTrack, { props: { color: 'line:azure', ...props } });
   const q = (s: string) => container.querySelector<SVGElement>(s);
-  return { q, all: (s: string) => container.querySelectorAll(s), svg: q('svg')! };
+  return { rerender, q, all: (s: string) => container.querySelectorAll(s), svg: q('svg')! };
 };
 
 describe('LineTrack (#650)', () => {
@@ -86,5 +87,28 @@ describe('LineTrack (#650)', () => {
   it('cased line and no colour', () => {
     expect(draw({ at: 'review', color: 'line:teal-cased' }).q('.cased')!.style.stroke).toBe('var(--ground)');
     expect(draw({ at: 'review', color: null }).q('.travelled')!.style.stroke).toBe('var(--ink-4)');
+  });
+
+  it('a phase completes: the line draws from where it was, never on first draw or backwards (#662)', async () => {
+    const proto = Element.prototype as { animate?: unknown };
+    const had = 'animate' in proto;
+    const orig = proto.animate;
+    const animate = vi.fn();
+    proto.animate = animate;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    setMotion('on');
+    const { q, rerender } = draw({ at: 'build' });
+    expect(animate).not.toHaveBeenCalled();
+    await rerender({ color: 'line:azure', at: 'review' });
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(animate.mock.instances[0]).toBe(q('.trail'));
+    expect(animate.mock.calls[0]![0]).toEqual([{ transform: 'scaleX(0.5)' }, { transform: 'none' }]);
+    expect(animate.mock.instances[1]).toBe(q('.mark'));
+    expect(animate.mock.calls[1]![1]).toMatchObject({ delay: 420 });
+    await rerender({ color: 'line:azure', at: 'build' });
+    expect(animate).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+    if (!had) delete proto.animate;
+    else proto.animate = orig;
   });
 });

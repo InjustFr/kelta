@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import type { Snippet } from 'svelte';
+  import type { TransitionConfig } from 'svelte/transition';
 
   import IconButton from './IconButton.svelte';
   import { focusModal, modalKeydown } from './modal';
@@ -26,11 +27,14 @@
 
   $effect(() => (el ? focusModal(el) : undefined));
 
+  const leave = (node: Element, p?: { x?: number }): TransitionConfig =>
+    side === 'top' ? { duration: 0 } : fadeMove(node, p);
+
   const onkeydown = (e: KeyboardEvent): void => modalKeydown(e, el, onclose);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="k-backdrop" onclick={onclose} out:fadeMove|global></div>
+<div class="k-backdrop" onclick={onclose} out:leave|global></div>
 <div
   bind:this={el}
   class="k-sheet {side}"
@@ -41,7 +45,7 @@
   style:width="min({width}px, calc(100vw - 32px))"
   style:top
   {onkeydown}
-  out:fadeMove|global={side === 'right' ? { x: 24 } : { y: -4 }}
+  out:leave|global={{ x: 24 }}
 >
   {#if side === 'top'}
     <!-- Palette-like: the input is the top edge; Esc and the backdrop close it. -->

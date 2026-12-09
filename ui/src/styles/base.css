@@ -488,14 +488,6 @@ kbd {
   }
 }
 
-/* Menus and popovers grow from the point that opened them (set transform-origin there). */
-@keyframes k-pop-in {
-  from {
-    opacity: 0;
-    scale: calc(1 - var(--k-shift) * 0.06);
-  }
-}
-
 @keyframes k-sheet-in {
   from {
     translate: calc(var(--k-shift) * 24px) 0;
@@ -538,22 +530,9 @@ kbd {
   }
 }
 
-/* Attention: a ring leaves the lamp, --k-pulses times, then the lamp stays still. */
-@keyframes k-pulse {
-  from {
-    opacity: 0.7;
-    scale: 1;
-  }
-  to {
-    opacity: 0;
-    scale: 2.4;
-  }
-}
-
 /* app.animations = "reduced" (auto under safe graphics): fades and loaders stay, nothing moves or pulses. */
 :root[data-motion='reduced'] {
   --k-shift: 0;
-  --k-pulses: 0;
 }
 
 /* app.animations = "off", and the OS preference: every transition and animation ends at once. */
@@ -561,22 +540,16 @@ kbd {
   :root {
     --k-duration-fast: 0ms;
     --k-duration: 0ms;
-    --k-dur-overlay: 0ms;
-    --k-dur-overlay-out: 0ms;
     --k-dur-panel: 0ms;
-    --k-dur-move: 0ms;
-    --k-dur-tint: 0ms;
     --k-delay-show: 0ms;
     --k-shift: 0;
-    --k-pulses: 0;
   }
 
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -584,21 +557,36 @@ kbd {
 :root[data-motion='off'] {
   --k-duration-fast: 0ms;
   --k-duration: 0ms;
-  --k-dur-overlay: 0ms;
-  --k-dur-overlay-out: 0ms;
   --k-dur-panel: 0ms;
-  --k-dur-move: 0ms;
-  --k-dur-tint: 0ms;
   --k-delay-show: 0ms;
   --k-shift: 0;
-  --k-pulses: 0;
 }
 
 :root[data-motion='off'] *,
 :root[data-motion='off'] *::before,
 :root[data-motion='off'] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  animation: none !important;
+  transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* motion.ts morph() names the two pages k-page and the shared track k-morph, and sets --k-morph to 260 or 200ms. */
+::view-transition-group(*) {
+  animation-duration: var(--k-morph);
+  animation-timing-function: var(--k-ease-overlay);
+}
+
+::view-transition-old(k-page),
+::view-transition-new(k-page) {
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(k-page) {
+  animation-name: k-dim;
+}
+
+@keyframes k-dim {
+  to {
+    opacity: 0.25;
+  }
 }

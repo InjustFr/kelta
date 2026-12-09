@@ -1,17 +1,28 @@
 // Motion that explains (#398, DESIGN §8): the Svelte side of the motion tokens. CSS keyframes read
-// `--k-shift` / `--k-pulses` from <html data-motion>; Svelte transitions (Web Animations, which the
+// `--k-shift` from <html data-motion>; Svelte transitions (Web Animations, which the
 // CSS reduced-motion rules do not reach) ask `motion()` here instead.
 
 import { flip, type AnimationConfig } from 'svelte/animate';
-import { cubicOut } from 'svelte/easing';
+import { cubicOut, expoOut } from 'svelte/easing';
 import { crossfade, type TransitionConfig } from 'svelte/transition';
 
 import type { Animations } from '$lib/gen';
 
 export type Motion = 'on' | 'reduced' | 'off';
 
-/** Mirrors --k-duration-fast / --k-duration / --k-dur-move (ms); cubicOut is --k-ease. */
-export const DURATION = { fast: 90, base: 150, move: 160 } as const;
+/** ms. fast/base mirror --k-duration-fast/--k-duration, cubicOut is --k-ease; the rest are DESIGN §8's motions. */
+export const DURATION = {
+  fast: 90,
+  base: 150,
+  move: 160,
+  draw: 420,
+  tick: 120,
+  amber: 160,
+  pulse: 900,
+  panel: 220,
+  open: 260,
+  close: 200,
+} as const;
 
 let chosen: Motion = 'on';
 
@@ -65,6 +76,78 @@ export function glide(
 const still: TransitionConfig = { duration: 0 };
 /** `--k-ease` (tokens.css) for Web Animations, which take no CSS variable. */
 const EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
+const DRAW = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+
+export function advance(line: Element, mark: Element, from: number): void {
+  if (motion() !== 'on') return;
+  line.animate([{ transform: `scaleX(${from})` }, { transform: 'none' }], {
+    duration: DURATION.draw,
+    easing: DRAW,
+  });
+  mark.animate(
+    [
+      { opacity: 0, translate: '0 -4px' },
+      { opacity: 1, translate: '0 0' },
+    ],
+    {
+      duration: DURATION.tick,
+      delay: DURATION.draw,
+      easing: EASE,
+      fill: 'backwards',
+    },
+  );
+}
+
+export const amber = (_node?: Element): TransitionConfig =>
+  motion() === 'on' ? { duration: DURATION.amber, css: (t) => `opacity: ${t}` } : still;
+
+export const pulse = (_node?: Element): TransitionConfig =>
+  motion() === 'on'
+    ? {
+        delay: DURATION.amber,
+        duration: DURATION.pulse,
+        easing: cubicOut,
+        css: (t) => `opacity: ${0.7 * (1 - t)}; scale: ${1 + 1.4 * t}`,
+      }
+    : still;
+
+export const reveal = (_node?: Element): TransitionConfig =>
+  motion() === 'on'
+    ? { duration: DURATION.panel, easing: expoOut, css: (t) => `clip-path: inset(0 0 ${100 - 100 * t}% 0)` }
+    : still;
+
+type Styled = HTMLElement | SVGElement;
+
+export function morph(
+  from: Styled | null | undefined,
+  update: () => Promise<unknown>,
+  to: string,
+  duration: number,
+): void {
+  const page = from?.closest<HTMLElement>('[data-testid="global-host"]');
+  if (!from || !page || motion() !== 'on' || !('startViewTransition' in document)) {
+    void update();
+    return;
+  }
+  const root = document.documentElement;
+  let landed: Styled | null = null;
+  from.style.setProperty('view-transition-name', 'k-morph');
+  page.style.setProperty('view-transition-name', 'k-page');
+  root.style.setProperty('--k-morph', `${duration}ms`);
+  const vt = document.startViewTransition(async () => {
+    from.style.removeProperty('view-transition-name');
+    await update();
+    landed = page.querySelector<Styled>(to);
+    landed?.style.setProperty('view-transition-name', 'k-morph');
+  });
+  vt.ready.catch(() => {});
+  const clear = () => {
+    landed?.style.removeProperty('view-transition-name');
+    page.style.removeProperty('view-transition-name');
+    root.style.removeProperty('--k-morph');
+  };
+  void vt.finished.then(clear, clear);
+}
 
 type Move = (node: Element, params: { key: string }) => TransitionConfig | (() => TransitionConfig);
 
