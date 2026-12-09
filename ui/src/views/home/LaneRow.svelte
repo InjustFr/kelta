@@ -25,13 +25,15 @@
   const detail = $derived(
     row.state === 'needs' && row.session
       ? (questionOf(row.session)?.question ?? null)
-      : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
-        ? row.run && isRunRow(row)
-          ? reasonOfRun(row.run)
-          : row.session
-            ? reasonOf(row.session)
-            : null
-        : null,
+      : row.state === 'turn' && (row.attempts ?? 1) > 1
+        ? t('{n} attempts, keep one', { n: row.attempts ?? 1 })
+        : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
+          ? row.run && isRunRow(row)
+            ? reasonOfRun(row.run)
+            : row.session
+              ? reasonOf(row.session)
+              : null
+          : null,
   );
 
   // The full title shows after 500 ms of hover: a one-shot, always cleared.
@@ -69,7 +71,7 @@
     onpointerleave={() => hover(false)}
     >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}</span
   >
-  <LineTrack color={row.project?.color} {...trackOf(row)} />
+  <LineTrack color={row.project?.color} attempts={row.attempts} {...trackOf(row)} />
   <span class="status">
     {#if confirm}<InlineConfirm
         question={confirm}

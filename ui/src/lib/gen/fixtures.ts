@@ -1071,6 +1071,7 @@ export const startWorkPlan: StartWorkPlan = {
 };
 
 export const workItem: WorkItem = {
+  "attempt": null,
   "auto_finish": false,
   "base": "main",
   "branch": "feat/SHOP-142-rate-limit-login",
@@ -1192,6 +1193,7 @@ export const workItem: WorkItem = {
 };
 
 export const workItemFailed: WorkItem = {
+  "attempt": null,
   "auto_finish": false,
   "base": "main",
   "branch": "feat/SHOP-142-rate-limit-login",
@@ -1315,6 +1317,7 @@ export const workItemFailed: WorkItem = {
 };
 
 export const workItemMerged: WorkItem = {
+  "attempt": null,
   "auto_finish": false,
   "base": "main",
   "branch": "feat/SHOP-142-rate-limit-login",
@@ -1469,6 +1472,7 @@ export const gitStatus: GitStatus = {
 };
 
 export const workItemRebaseStopped: WorkItem = {
+  "attempt": null,
   "auto_finish": false,
   "base": "main",
   "branch": "feat/SHOP-142-rate-limit-login",
@@ -3760,6 +3764,7 @@ export const uiEventReviewsChanged: UiEvent = {
 export const uiEventWorkUpdated: UiEvent = {
   "type": "work.updated",
   "work": {
+    "attempt": null,
     "auto_finish": false,
     "base": "main",
     "branch": "feat/SHOP-142-rate-limit-login",
