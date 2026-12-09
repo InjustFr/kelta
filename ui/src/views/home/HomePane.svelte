@@ -24,9 +24,10 @@
   import { lane as newWork } from '../capture/lane.svelte';
   import { blockedReason } from '../work/actions';
   import { onStop } from '../work/ui.svelte';
+  import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
-  import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
+  import { canDrop, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
@@ -60,6 +61,7 @@
   });
 
   let filter = $state<Bucket | null>(null);
+  let panelId = $state<string | null>(null);
   const expanded = new SvelteSet<string>();
   const doneShown = (l: Lane) => filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
@@ -71,7 +73,9 @@
         words: phrases(counts([...l.open, ...l.done]))
           .map((p) => p.text)
           .join(', '),
-        open: filter ? l.open.filter((r) => bucketOf(r) === filter) : l.open,
+        open: (filter ? l.open.filter((r) => bucketOf(r) === filter) : l.open).filter(
+          (r) => r.id !== panelId,
+        ),
         done: !filter || filter === 'done' ? l.done : [],
       }))
       .filter((l) => !filter || l.open.length || l.done.length),
@@ -148,6 +152,12 @@
   }
 
   const curItem = $derived(cur?.item ?? null);
+  const panelDrop = $derived.by(() => {
+    const r = rows.find((x) => x.id === panelId);
+    return r && kindOf(r) === 'failed' && canDrop(r) ? r : null;
+  });
+  const picked = $derived(visible.some((r) => r.id === selId));
+  const dropTarget = $derived(!picked && panelDrop ? panelDrop : cur);
 
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
@@ -172,12 +182,7 @@
         if (curItem) void dispatch('work.merge', { id: curItem.id });
       },
       'lane.drop': () => {
-        if (cur && canDrop(cur) && inlineConfirm.press(cur.id)) dropRow(cur);
-      },
-      'decision.next': () => {
-        const ds = visible.filter((r) => isDecision(r.state));
-        const next = ds[(ds.findIndex((r) => r.id === cur?.id) + 1) % ds.length];
-        if (next) select(next);
+        if (dropTarget && canDrop(dropTarget) && inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
       },
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
@@ -195,11 +200,10 @@
     };
   });
 
-  const dropQuestion = (r: HomeRow) => t('Drop {what}?', { what: r.key ?? r.title });
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   // The row's own question is inside a button, so a screen reader hears this region instead.
   const announce = $derived.by(() => {
-    const r = visible.find((v) => v.id === inlineConfirm.pending);
+    const r = [...visible, ...(panelDrop ? [panelDrop] : [])].find((v) => v.id === inlineConfirm.pending);
     return r ? confirmSentence(dropQuestion(r), dropChord) : '';
   });
 
@@ -209,7 +213,7 @@
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
-    ...(cur && canDrop(cur) ? [{ ids: ['lane.drop'] }] : []),
+    ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null ? [{ ids: ['page.undo'] }] : []),
     { ids: ['page.new'] },
     { ids: ['palette.open'] },
@@ -247,6 +251,7 @@
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length}
     <p class="headline" data-testid="home-headline">
+      {#if !panelId}{t('Nothing needs you.') + ' '}{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
@@ -260,6 +265,16 @@
   {/if}
   <SinceYouLooked {shown} />
   <div class="list" data-testid="home-list">
+    <DecisionPanel
+      {rows}
+      now={clock.now}
+      {shown}
+      onleave={() => {
+        selId = null;
+        root?.focus();
+      }}
+      oncurrent={(id) => (panelId = id)}
+    />
     {#if firstRun}
       <EmptyState
         icon={ICON_FOR.project}

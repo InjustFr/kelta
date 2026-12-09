@@ -1,5 +1,5 @@
-//! Attention aggregation (ARCHITECTURE §5: max-aggregated) → `attention.changed`, dock badge
-//! (sessions needing input) and `request_attention`.
+//! Attention aggregation (ARCHITECTURE §5: max-aggregated) → `attention.changed` and
+//! `request_attention`.
 
 use std::collections::BTreeMap;
 
@@ -72,11 +72,8 @@ impl Core {
                 total_needs_input: total,
             });
         }
-        if total != prev_total {
-            self.bridge.set_badge(total);
-            if total > prev_total && !self.bridge.window_state().focused {
-                self.bridge.request_attention();
-            }
+        if total > prev_total && !self.bridge.window_state().focused {
+            self.bridge.request_attention();
         }
     }
 

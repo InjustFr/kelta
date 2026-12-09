@@ -1,0 +1,195 @@
+// The decision panel (#656): one decision at a time on Home, answered by digits, R and the undo toast.
+import { expect, test, type Page } from '@playwright/test';
+
+import type { SessionInfo } from '../../../src/lib/gen';
+import { boot, callsOf, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const GUARD = 300;
+const DROP = 'Control+Shift+Backspace';
+const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+
+const panel = (p: Page) => p.getByTestId('decision-panel');
+const meta = (p: Page) => p.getByTestId('decision-meta');
+const question = (p: Page) => p.getByTestId('decision-question');
+
+const writes = (page: Page, id: string) =>
+  callsOf(page, 'session_write').then((calls) =>
+    calls
+      .filter((c) => c.args?.id === id)
+      .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
+  );
+
+type Patch = Partial<Omit<SessionInfo, 'claude'>> & { ask?: { question: string; options: string[] } };
+
+async function only(page: Page, patch: Record<string, Patch>): Promise<void> {
+  await page.evaluate((patch) => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+      Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+      if (s.claude) s.claude.question = null;
+      const { ask, ...rest } = patch[s.id] ?? {};
+      Object.assign(s, rest);
+      if (ask && s.claude) s.claude.question = { ...ask, body_html: null };
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+  }, patch);
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-pane')).toBeFocused();
+}
+
+async function twoQuestions(page: Page): Promise<void> {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: {
+      status_at_ms: Date.now() - 120_000,
+      ask: { question: 'First?', options: ['Alpha', 'Beta'] },
+    },
+    [REVIEW]: {
+      status_at_ms: Date.now() - 60_000,
+      ask: { question: 'Second?', options: ['Gamma', 'Delta'] },
+    },
+  });
+}
+
+const dismissToast = (page: Page) =>
+  page.evaluate(() => {
+    const t = window.__kelta!.stores.toasts;
+    t.dismiss(t.undoId!);
+  });
+
+test('two questions: 2 answers the first, then the second shows as 1 of 1', async ({ page }) => {
+  await twoQuestions(page);
+  await expect(meta(page)).toContainText('1 of 2');
+  await expect(question(page)).toHaveText('First?');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('2');
+  await expect(meta(page)).toContainText('1 of 1');
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Beta');
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Beta');
+});
+
+test('U within 10 s shows the question again', async ({ page }) => {
+  await twoQuestions(page);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(meta(page)).toContainText('1 of 1');
+  await page.keyboard.press('u');
+  await expect(question(page)).toHaveText('First?');
+  await expect(meta(page)).toContainText('1 of 2');
+  expect(await writes(page, SESSIONS.shopClaude)).toEqual([]);
+});
+
+test('R, typed text and Enter reply to a Your turn decision', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'waiting_user' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'turn');
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+  await page.keyboard.type('ship it');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: ship it');
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('ship it');
+});
+
+test('1 on review ready arms the merge and shows the cancel toast', async ({ page }) => {
+  await boot(page);
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'review');
+  await expect(meta(page)).toContainText('Review ready · 1 of 1');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
+  await expect(page.getByTestId('toasts').getByRole('button', { name: /Cancel/ })).toBeVisible();
+  await page.keyboard.press('u');
+  await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
+});
+
+test('the headline need-you and failed counts equal the panel of N', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  const n = Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
+  expect(n).toBeGreaterThan(0);
+  const counts = await page
+    .locator(
+      '[data-testid="home-headline"] [data-bucket="needs"], [data-testid="home-headline"] [data-bucket="failed"]',
+    )
+    .allTextContents();
+  expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);
+});
+
+test('a digit right after the panel changes is ignored', async ({ page }) => {
+  await twoQuestions(page);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(meta(page)).toContainText('1 of 1');
+  await page.keyboard.press('1');
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('toasts')).not.toContainText('Gamma');
+  await dismissToast(page);
+  expect(await writes(page, REVIEW)).toEqual([]);
+});
+
+test('a permission menu reads Allow once, Always allow in the project, Deny and writes the raw key', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    window.__keltaMock!.state.tails[id] = [
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      "   2. Yes, and don't ask again for npm commands",
+      '   3. No, and tell Claude what to do differently (esc)',
+    ].join('\n');
+  }, SESSIONS.shopClaude);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'needs_input' } });
+  const options = page.getByTestId('decision-option');
+  await expect(options).toHaveCount(3);
+  await expect(options.nth(0)).toHaveText('1Allow once');
+  await expect(options.nth(1)).toHaveText(/2\s*Always allow in /);
+  await expect(options.nth(2)).toHaveText('3Deny');
+  await expect(panel(page)).toContainText('adds it to');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('2');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Always allow in');
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual(['2']);
+});
+
+test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'error', lifecycle: 'live' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await expect(page.getByTestId('decision-option')).toHaveText(['1Retry', '2Open']);
+  await expect(panel(page).getByRole('button', { name: 'Drop' })).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
+});
+
+test('Drop reaches a failed decision once the lane picked in the list has left it', async ({ page }) => {
+  await boot(page);
+  await only(page, {});
+  await page.keyboard.press('ArrowDown');
+  const id = await page.locator('[data-testid="home-list"] [aria-selected="true"]').getAttribute('data-id');
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'error', lifecycle: 'live' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id!);
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await page.keyboard.press(DROP);
+  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
+});

@@ -79,7 +79,7 @@ export function stateOf(s: SessionInfo, now = Date.now()): RunState {
 /** Busy: Working, Needs you or Stalled. The sidebar's Workflows badge and the Workflows list count by it. */
 export const isRunning = (s: RunState): boolean => s === 'working' || s === 'needs' || s === 'stalled';
 
-/** A decision waiting on you: Needs you or Your turn. The sidebar badge counts them, ⌘J cycles them. */
+/** A decision waiting on you: Needs you or Your turn. */
 export const isDecision = (s: RunState): boolean => s === 'needs' || s === 'turn';
 
 /** A Claude session Kelta did not start (#345): no seen flag and no tab. */
