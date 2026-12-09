@@ -10,8 +10,16 @@
   import { isDecision, STATE_WORD, type RunState } from '$lib/state';
   import { projects, toasts, ui, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
-  import { resolveProjectColor } from '$lib/theme';
-  import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, Menu } from '$lib/ui';
+  import {
+    Button,
+    currentPlatform,
+    EmptyState,
+    formatChord,
+    Icon,
+    ICON_FOR,
+    LineSwatch,
+    Menu,
+  } from '$lib/ui';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
@@ -303,10 +311,9 @@
                 aria-current={p.id === projCur?.id ? 'true' : undefined}
                 data-testid="overview-project"
                 data-project={p.id}
-                style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
                 onclick={() => startIn(p.id)}
               >
-                <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
+                <LineSwatch color={p.color} /><span class="name">{p.name}</span>
               </button>
             </li>
           {/each}
@@ -404,13 +411,6 @@
   }
   .prow.selected {
     background: var(--k-bg-selected-row);
-  }
-  .chip {
-    flex: none;
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--project-color);
   }
   .name {
     min-width: 0;

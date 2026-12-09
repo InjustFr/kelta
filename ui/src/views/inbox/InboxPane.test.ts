@@ -119,16 +119,16 @@ describe('Now', () => {
     expect(container.querySelectorAll(`[data-row^="w:${FLAKY}"]`)).toHaveLength(1);
   });
 
-  it('every row has a stage track; the selected one names its stage', async () => {
+  it('every row has a line track; the row says why', async () => {
     const { container } = mountNow();
     await screen.findByText('Flaky test in cart service');
     await nextWaitingTo(container, `w:${FLAKY}`);
     const row = container.querySelector<HTMLElement>(`.row[data-row="w:${FLAKY}"]`)!;
-    const track = within(row).getByRole('img');
-    expect(track.getAttribute('data-mark')).toBe('you');
-    expect(track.getAttribute('aria-label')).toMatch(/^At Claude, your move; furthest stage reached: /);
-    expect(track.textContent?.trim()).toBe('Claude');
-    expect(container.querySelectorAll('.row [data-mark]').length).toBe(
+    const track = row.querySelector('[data-testid="line-track"]')!;
+    expect(track.getAttribute('data-state')).toBe('needs');
+    expect(track.getAttribute('data-at')).toBe('build');
+    expect(track.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelectorAll('.row [data-testid="line-track"]').length).toBe(
       container.querySelectorAll('.row[data-row]').length,
     );
   });
@@ -144,10 +144,8 @@ describe('Now', () => {
     expect(row.textContent).toContain('next: check the retry path against staging');
     expect(row.querySelector('.meta.warn')?.textContent).toBe('tests: none');
     const brief = screen.getByTestId('now-brief');
-    // Key and project, title, the labelled track, why, then the actions (#438).
-    const track = within(brief).getByRole('img');
-    expect(track.querySelectorAll('.name')).toHaveLength(6);
-    expect(track.querySelector('.name.now')?.textContent).toBe('Claude');
+    // Key and project, title, the line track, why, then the actions (#438).
+    const track = brief.querySelector('[data-testid="line-track"]')!;
     const where = brief.querySelector('.where')!;
     expect(where.textContent).toBeTruthy();
     expect(track.compareDocumentPosition(where) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

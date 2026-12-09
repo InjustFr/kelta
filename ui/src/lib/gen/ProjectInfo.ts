@@ -6,7 +6,7 @@ import type { TrackerBinding } from "./TrackerBinding";
 
 export type ProjectInfo = { id: ProjectId, name: string, 
 /**
- * As stored: `theme:<slot>` (resolved against the active theme by the UI only) or a `#rrggbb` hex.
+ * As stored: `line:<hue>[-cased]`, a legacy `theme:<slot>` or a `#rrggbb` hex; only the UI resolves it to a colour.
  */
 color: string | null, icon: string | null, repos: Array<RepoInfo>, tracker: TrackerBinding | null, open: boolean, active: boolean, attention: AttentionSummary, 
 /**

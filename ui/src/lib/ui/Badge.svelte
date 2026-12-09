@@ -19,7 +19,7 @@
 {/if}
 
 <style>
-  /* Flat chip: a filled colour pill would compete with the lamps. Tone = a 2px left bar. */
+  /* Flat chip: a filled colour pill would compete with the lamps. */
   .k-badge {
     display: inline-flex;
     align-items: center;
@@ -42,15 +42,6 @@
     border-radius: 50%;
     background: var(--k-fg-subtle);
     flex: none;
-  }
-
-  .k-badge.accent,
-  .k-badge.ok,
-  .k-badge.warn,
-  .k-badge.danger,
-  .k-badge.info {
-    box-shadow: inset 2px 0 0 var(--tone);
-    padding-left: 8px;
   }
 
   .accent {
