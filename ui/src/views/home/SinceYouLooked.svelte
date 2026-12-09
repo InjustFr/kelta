@@ -23,10 +23,12 @@
   let more = $state(false);
   let columnWidth = $state(0);
   let dwelled = $state(false);
+  let toggle = $state<HTMLButtonElement>();
 
   export function fold(): boolean {
     if (!open || columnWidth) return false;
     open = false;
+    toggle?.focus({ preventScroll: true });
     return true;
   }
 
@@ -114,6 +116,7 @@
     <button
       type="button"
       class="toggle"
+      bind:this={toggle}
       data-testid="home-since-line"
       aria-expanded={open}
       onclick={() => (open = !open)}
@@ -201,6 +204,9 @@
   .rows {
     display: grid;
     grid-template-columns: 40px minmax(96px, max-content) minmax(0, 1fr) auto;
+  }
+  .column .rows {
+    grid-template-columns: 40px minmax(96px, 128px) minmax(0, 1fr) auto;
   }
   .more {
     grid-column: 1 / -1;

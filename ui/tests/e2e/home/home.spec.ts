@@ -430,6 +430,23 @@ test('since you looked: Esc folds the expanded line first, a second Esc leaves H
   await expect(pane(page)).toBeHidden();
 });
 
+test('since you looked: Esc from a focused row folds the line and keeps page keys on Home', async ({
+  page,
+}) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.getByTestId('header-home').click();
+  const line = page.getByTestId('home-since-line');
+  await line.click();
+  await page.getByTestId('home-since-compact').getByTestId('home-since-row').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(line).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pane(page)).toBeHidden();
+});
+
 test('since you looked: leaving Home within 3 s with the line collapsed marks nothing and keeps the line', async ({
   page,
 }) => {
