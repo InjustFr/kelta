@@ -28,7 +28,7 @@ test('↩ on a lane opens its page; Esc returns to Home with that row focused', 
   await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('home-pane')).toBeFocused();
-  await expect(rowOf(page, id)).toHaveAttribute('aria-current', 'true');
+  await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
 });
 
 test('the page header and strip of the shop Claude session', async ({ page }) => {
