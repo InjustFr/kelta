@@ -248,6 +248,21 @@ describe('a run folds into its session row (#696)', () => {
     expect(rows.find((r) => !isRunRow(r))!.run).toBeNull();
   });
 
+  it('a needs session with several runs is one decision', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const before = decisions().length;
+    const extra = {
+      ...workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!,
+      run_id: 'wf_extra',
+      status: 'completed',
+      ticket_key: 'SHOP-777',
+    };
+    workflowRuns.list = [...workflowRuns.list, extra];
+    expect(decisions()).toHaveLength(before);
+    expect(homeRows().some((r) => r.id === 'wf_extra')).toBe(false);
+    expect(homeRows().filter((r) => r.id === NEEDS)).toHaveLength(1);
+  });
+
   it('the palette still lists every run as its own row', () => {
     expect(
       homeRows(Date.now(), true)

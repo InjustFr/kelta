@@ -128,11 +128,14 @@ function foldedRuns(listed: readonly SessionInfo[], now: number): Map<string, Wo
   return bySession;
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). */
+/** `asked` keeps every run as its own row (the palette finds every run). A run of a listed Needs-you session is that session's decision: one row (#612, #651). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const folded = asked ? new Map<string, WorkflowRecentRun>() : foldedRuns(listed, now);
   const foldedIds = new Set([...folded.values()].map((r) => r.run_id));
+  const asking = new Set(
+    listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
+  );
   return [
     ...listed.map((s) => {
       const key = ticketKeyOf(s);
@@ -165,7 +168,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
       item: null,
     })),
     ...workflowRuns.list
-      .filter((run) => !foldedIds.has(run.run_id))
+      .filter((run) => !foldedIds.has(run.run_id) && (asked || !asking.has(run.session_uuid)))
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
         state: stateOfRun(run, sessions.all, now),
