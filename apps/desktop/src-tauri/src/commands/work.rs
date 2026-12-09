@@ -245,6 +245,40 @@ pub async fn work_start_claude(core: State<'_, Arc<Core>>, id: WorkItemId) -> Re
     core.work().start_claude(&id).await
 }
 
+/// Start 2 or 3 attempts of a New work task (#672): one item, worktree, branch and Claude each.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_attempts_start(
+    core: State<'_, Arc<Core>>,
+    plan: StartWorkPlan,
+    n: u8,
+) -> Res<Vec<WorkItem>> {
+    core.work().start_attempts(plan, n).await
+}
+
+/// The attempts of one task, by number.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_attempts(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<Vec<WorkItem>> {
+    core.work().attempts(&group).await
+}
+
+/// The other attempts are hidden; their worktrees stay until `work_attempts_commit` (the undo toast's end).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_attempt_keep(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<WorkItem>> {
+    core.work().keep_attempt(&id).await
+}
+
+/// Undo a keep inside the window: the hidden attempts are live again.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_attempts_undo(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<Vec<WorkItem>> {
+    core.work().undo_keep(&group).await
+}
+
+/// The window ended: archive and remove the hidden attempts; the kept item becomes a plain one.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_attempts_commit(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<WorkItem> {
+    core.work().commit_keep(&group).await
+}
+
 /// The queued item starts next.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_queue_front(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {

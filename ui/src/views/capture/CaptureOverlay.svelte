@@ -8,13 +8,15 @@
     sessionSpawnTemplate,
     trackerCreate,
     workPlan,
+    workAttemptsStart,
     workStart,
     workflowRun,
     workflowsIn,
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
-  import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput } from '$lib/ui';
+  import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput, Toggle } from '$lib/ui';
+  import { currentPlatform, formatChord } from '$lib/ui/format';
 
   import {
     activateProject,
@@ -33,12 +35,19 @@
   const want = captureProject();
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
   let text = $state('');
+  let tries = $state(false); // Try 3 ways (#672): one start, then off again
+  const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
+  const triesChord = chord('alt+t');
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
     [],
   );
 
+  const hasRepo = $derived((projects.byId(projectId)?.repos.length ?? 0) > 0);
+  $effect(() => {
+    if (!hasRepo) tries = false;
+  });
   const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
   const noTracker = $derived(
     projects.byId(projectId)?.tracker?.views.length
@@ -68,7 +77,9 @@
     failure = null;
     pending += 1;
     const id = projectId;
-    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
+    const ways = kind === 'claude' && tries;
+    if (ways) tries = false;
+    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id, ways)));
   }
 
   // First line is the title, the rest the body; then ticket-pass runs on the new ticket.
@@ -150,7 +161,7 @@
     );
   }
 
-  async function start(task: string, projectId: ProjectId): Promise<void> {
+  async function start(task: string, projectId: ProjectId, ways: boolean): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
@@ -168,17 +179,20 @@
         // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
         const pane = focusedPane(projectId);
-        const item = await workStart({ plan });
-        work.upsert(item);
-        if (item.state.kind === 'failed') {
-          toasts.warn(t('{branch}: start failed at {step}', { branch: item.branch, step: item.state.step }));
+        const items = ways ? await workAttemptsStart({ plan, n: 3 }) : [await workStart({ plan })];
+        for (const i of items) work.upsert(i);
+        const failed = items.find((i) => i.state.kind === 'failed');
+        if (failed?.state.kind === 'failed') {
+          toasts.warn(
+            t('{branch}: start failed at {step}', { branch: failed.branch, step: failed.state.step }),
+          );
           return;
         }
         if (before && pane && projects.activeId === projectId && ui.view === null) {
           await layout.load(projectId).catch(() => null);
           focusPaneById(projectId, before.id, pane.id);
         }
-        sessionId = item.session_ids[0] ?? null;
+        sessionId = items[0]?.session_ids[0] ?? null;
       } else {
         // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
@@ -228,6 +242,9 @@
       e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
       if (e.repeat) return; // a held chord must not start one worktree per repeat
       submit(e.shiftKey ? 'ticket' : 'claude');
+    } else if (e.altKey && e.code === 'KeyT' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (hasRepo) tries = !tries; // the switch sits after the field, which keeps Tab for projects
     } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation(); // not the Sheet's focus trap (modal.ts:44)
@@ -275,6 +292,12 @@
       bind:value={text}
       {onkeydown}
     />
+    <span title={triesChord}>
+      <Toggle label={t('Try 3 ways')} bind:checked={tries} disabled={!hasRepo} onchange={refocus} />
+    </span>
+    {#if tries}<p class="starting" data-testid="capture-tries-hint">
+        {t('Start tries 3 ways once. {ticket} still files one ticket.', { ticket: chord('mod+shift+enter') })}
+      </p>{/if}
     {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
     {#if pending > 0}
       <p class="starting" data-testid="capture-pending">

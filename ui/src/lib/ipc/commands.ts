@@ -387,6 +387,11 @@ export interface Commands {
   work_queue_front: { args: { id: WorkItemId }; result: WorkItem };
   /** A Claude for an item that has none alive, split into its work tab (resumes its conversation). */
   work_start_claude: { args: { id: WorkItemId }; result: WorkItem };
+  work_attempts_start: { args: { plan: StartWorkPlan; n: number }; result: WorkItem[] };
+  work_attempts: { args: { group: WorkItemId }; result: WorkItem[] };
+  work_attempt_keep: { args: { id: WorkItemId }; result: WorkItem[] };
+  work_attempts_undo: { args: { group: WorkItemId }; result: WorkItem[] };
+  work_attempts_commit: { args: { group: WorkItemId }; result: WorkItem };
   /** Park (#142): stop the item's Claude (and nvim without unsaved buffers); showing it resumes. */
   work_park: { args: { id: WorkItemId }; result: WorkItem };
   /** Review notes (#133) with `+N/−M since feedback`. */
@@ -579,6 +584,11 @@ export const COMMAND_NAMES = [
   'work_start_now',
   'work_queue_front',
   'work_start_claude',
+  'work_attempts_start',
+  'work_attempts',
+  'work_attempt_keep',
+  'work_attempts_undo',
+  'work_attempts_commit',
   'work_park',
   'work_notes',
   'work_note_resolve',
@@ -838,6 +848,11 @@ export const workSeen = wrap('work_seen');
 export const workStartNow = wrap('work_start_now');
 export const workQueueFront = wrap('work_queue_front');
 export const workStartClaude = wrap('work_start_claude');
+export const workAttemptsStart = wrap('work_attempts_start');
+export const workAttempts = wrap('work_attempts');
+export const workAttemptKeep = wrap('work_attempt_keep');
+export const workAttemptsUndo = wrap('work_attempts_undo');
+export const workAttemptsCommit = wrap('work_attempts_commit');
 export const workPark = wrap('work_park');
 export const workNotes = wrap('work_notes');
 export const workNoteResolve = wrap('work_note_resolve');

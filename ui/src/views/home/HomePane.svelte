@@ -168,6 +168,7 @@
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
     !!cur &&
+    (cur.attempts ?? 1) <= 1 &&
     (cur.id === selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)));
 

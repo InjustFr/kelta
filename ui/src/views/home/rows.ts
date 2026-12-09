@@ -11,7 +11,15 @@ import type {
   WorkflowRecentRun,
 } from '$lib/gen';
 import { findSession } from '$lib/layout';
-import { FINISHED_LIST_MS, STATE_WORD, stateOf, stateOfOutside, stateOfRun, type RunState } from '$lib/state';
+import {
+  FINISHED_LIST_MS,
+  isRunning,
+  STATE_WORD,
+  stateOf,
+  stateOfOutside,
+  stateOfRun,
+  type RunState,
+} from '$lib/state';
 import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
 
 import { hud } from '../../shell/hud.svelte';
@@ -50,6 +58,8 @@ export interface HomeRow {
   /** A workflow run's row (#579); its session is the Kelta one whose claude.session_uuid matches, else null. */
   run: WorkflowRecentRun | null;
   item: WorkItem | null;
+  /** Attempts of one task shown as this row (#672); absent or 1: a plain row. */
+  attempts?: number;
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
@@ -92,6 +102,43 @@ export const answerKey = (r: Pick<BaseRow, 'id' | 'state' | 'since' | 'session'>
 
 const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
+// #658/#673: Home's row and Compare read the same grouping: WorkItem.attempt.{group,n,of,dropped}.
+const attemptOf = (s: SessionInfo) => (s.work_item_id ? work.get(s.work_item_id)?.attempt : null) ?? null;
+
+/** Attempts of one task are one row (#672): the first attempt that needs you or works, else attempt 1 reading Your turn (keep one); dropped attempts hide. */
+function byTask(
+  listed: readonly SessionInfo[],
+  now: number,
+): { id: string; s: SessionInfo; state: RunState; attempts?: number }[] {
+  const out: { id: string; s: SessionInfo; state: RunState; attempts?: number }[] = [];
+  const tries = new Map<string, SessionInfo[]>();
+  for (const s of listed) {
+    const a = attemptOf(s);
+    if (!a) out.push({ id: s.id, s, state: stateOf(s, now) });
+    else if (!a.dropped) tries.set(a.group, [...(tries.get(a.group) ?? []), s]);
+  }
+  for (const all of tries.values()) {
+    // One session per attempt: a restarted Claude adds a session to the same attempt, so the live or newest one counts.
+    const byN = new Map<number, SessionInfo>();
+    for (const s of all) {
+      const n = attemptOf(s)!.n;
+      const prev = byN.get(n);
+      const better =
+        (s.lifecycle === 'live') !== (prev?.lifecycle === 'live')
+          ? s.lifecycle === 'live'
+          : Date.parse(s.created_at) > Date.parse(prev?.created_at ?? '');
+      if (!prev || better) byN.set(n, s);
+    }
+    const ss = [...byN.entries()].sort(([x], [y]) => x - y).map(([, s]) => s);
+    const busy = ss.find((s) => stateOf(s, now) === 'needs') ?? ss.find((s) => isRunning(stateOf(s, now)));
+    const s = busy ?? ss[0]!;
+    // The group id keeps the row's selection when another attempt becomes the busy one.
+    const id = attemptOf(s)!.group;
+    out.push({ id, s, state: busy || ss.length === 1 ? stateOf(s, now) : 'turn', attempts: ss.length });
+  }
+  return out;
+}
+
 const ticketKeyOf = (s: SessionInfo): string | null =>
   (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
 
@@ -130,18 +177,24 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
 /** `asked` keeps every run as its own row (the palette finds every run). A run of a listed Needs-you session is that session's decision: one row (#612, #651). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
-  const folded = asked ? new Map<string, WorkflowRecentRun>() : foldedRuns(listed, now);
+  const groups = byTask(listed, now);
+  const folded = asked
+    ? new Map<string, WorkflowRecentRun>()
+    : foldedRuns(
+        groups.map((g) => g.s),
+        now,
+      );
   const foldedIds = new Set([...folded.values()].map((r) => r.run_id));
   const asking = new Set(
     listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
   );
   return [
-    ...listed.map((s) => {
+    ...groups.map(({ id, s, state, attempts }) => {
       const key = ticketKeyOf(s);
       const name = sessionTitle(s);
       return {
-        id: s.id,
-        state: stateOf(s, now),
+        id,
+        state,
         title: key && name.startsWith(key) ? name.slice(key.length).trim() || name : name,
         key,
         project: projects.byId(s.project_id),
@@ -151,6 +204,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         outside: null,
         run: folded.get(s.id) ?? null,
         item: (s.work_item_id && work.get(s.work_item_id)) || null,
+        attempts,
       };
     }),
     ...sessions.elsewhere.map((o) => ({
@@ -191,12 +245,13 @@ export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boo
 export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
   t('Drop {what}?', { what: r.key ?? r.title });
 
-/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped. */
+/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped; a row of attempts is not (keep one first: #673). */
 export const canDrop = (r: {
   id: string;
   session: SessionInfo | null;
   run: { run_id: string } | null;
-}): boolean => !!r.session && !isRunRow(r);
+  attempts?: number;
+}): boolean => !!r.session && !isRunRow(r) && (r.attempts ?? 1) <= 1;
 
 /** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends; U brings it back. */
 export function dropRow(r: BaseRow | HomeRow): void {
@@ -234,12 +289,12 @@ function reviewReady(item: WorkItem | null): boolean {
   return !!pr && !pr.draft && pr.ci === 'success';
 }
 
-/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand. */
-export function kindOf(r: Pick<BaseRow, 'state' | 'item'>): DecisionKind | null {
+/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand; a row of attempts is always Your turn (keep one: #673). */
+export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): DecisionKind | null {
   if (r.state === 'needs') return 'question';
   if (r.state === 'failed') return 'failed';
   if (r.state !== 'turn' || r.item?.auto_finish) return null;
-  return reviewReady(r.item) ? 'review' : 'turn';
+  return reviewReady(r.item) && (r.attempts ?? 1) <= 1 ? 'review' : 'turn';
 }
 
 /** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's "of N" and ⌘J all count this. */
