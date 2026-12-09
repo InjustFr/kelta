@@ -45,7 +45,10 @@ export class ToastsStore {
     this.list = [...this.list, { id, toast, createdAt: Date.now(), view }];
     const extra = this.list.length - MAX_TOASTS;
     if (extra > 0)
-      for (const e of this.list.filter((x) => x.id !== this.undoId).slice(0, extra)) this.dismiss(e.id);
+      for (const e of this.list
+        .filter((x) => x.id !== this.undoId && this.#timers.get(x.id)?.timer !== null)
+        .slice(0, extra))
+        this.dismiss(e.id);
     const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS[toast.level];
     if (timeout > 0) this.#arm(id, timeout);
     return id;

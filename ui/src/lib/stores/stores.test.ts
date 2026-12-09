@@ -761,6 +761,17 @@ describe('ToastsStore', () => {
     vi.useRealTimers();
   });
 
+  it('a paused toast is not evicted by the cap (#648)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const first = store.error('a');
+    store.pause(first);
+    for (const n of ['b', 'c', 'd']) store.error(n);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['a', 'c', 'd']);
+    store.clear();
+    vi.useRealTimers();
+  });
+
   it('info(text, { view: null }) is tied to no view: it survives the navigation it announces', () => {
     const store = new ToastsStore();
     store.where = () => 'a';

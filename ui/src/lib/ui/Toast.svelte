@@ -95,6 +95,8 @@
   .text {
     flex: 1;
     margin: 0;
+    max-height: 4lh;
+    overflow-y: auto;
     overflow-wrap: anywhere;
   }
 
