@@ -13,4 +13,8 @@ body_html: string, reviewers: Array<Reviewer>, checks: Array<CiCheck>, files: Ar
 /**
  * Line comments waiting in my pending (draft) review; published by approve / comment / request changes.
  */
-pending_comments: number, };
+pending_comments: number, 
+/**
+ * The merge (or squash) commit once merged; None while open or when the host does not say.
+ */
+merge_sha?: string | null, };

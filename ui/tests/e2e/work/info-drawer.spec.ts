@@ -70,7 +70,7 @@ test('tracker views on: the stage track and the Ticket section', async ({ page }
   await withTracker(page);
   await boot(page);
   await dispatch(page, 'info.toggle');
-  await expect(drawer(page).getByTestId('work-header').locator('.track')).toBeVisible();
+  await expect(drawer(page).getByTestId('work-header').getByTestId('line-track')).toBeVisible();
   const ticket = drawer(page).getByTestId('story-ticket');
   await expect(ticket).toBeVisible();
   await expect(ticket).toContainText('SHOP-142');

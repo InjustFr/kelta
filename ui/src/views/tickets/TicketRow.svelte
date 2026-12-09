@@ -3,12 +3,12 @@
   import type { TicketItem } from '$lib/gen';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
-  import { Icon, relativeTime, Spinner } from '$lib/ui';
+  import { Icon, LineTrack, relativeTime, Spinner } from '$lib/ui';
 
   import { waitChip } from '../people/waiting';
   import { batch } from '../work/batch.svelte';
   import { initials } from '../work/common';
-  import StageTrack from '../work/shared/StageTrack.svelte';
+  import { lineOf, stageName } from '../work/stage';
   import { fieldText } from './fields';
   import { ageDays, type GroupBy } from './group';
   import RowButton from './RowButton.svelte';
@@ -129,7 +129,11 @@
         >{tk.assignee ? initials(tk.assignee.name) : '–'}</span
       ></span
     >{/if}
-  <span class="c-stage"><StageTrack stage={standing.stage} named={selected} /></span>
+  <span class="c-stage"
+    ><LineTrack color={null} compact {...lineOf(standing.stage)} /><span class="word" data-stage-word
+      >{standing.stage.mark === 'done' ? t('Done') : stageName(standing.stage)}</span
+    ></span
+  >
   <span
     class="c-age"
     class:stale={days !== null && days > STALE}
@@ -187,6 +191,17 @@
 
   .c-stage {
     grid-column: -3 / -2;
+    position: relative;
+  }
+
+  /* Under the track, out of flow: the track stays centred on the row (#400). */
+  .word {
+    position: absolute;
+    top: 100%;
+    left: var(--k-space-4);
+    white-space: nowrap;
+    font-size: var(--k-text-meta);
+    color: var(--k-fg-muted);
   }
 
   .c-age {
@@ -369,6 +384,13 @@
     .c-stage {
       grid-column: 2 / 4;
       grid-row: 2;
+      display: flex;
+      align-items: center;
+      gap: var(--k-space-2);
+    }
+
+    .word {
+      position: static;
     }
 
     .c-age {

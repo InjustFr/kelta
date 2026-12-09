@@ -288,6 +288,8 @@ describe('mock transport', () => {
       work_mark_reviewed: { id: work.id },
       work_set_note: { id: work.id, note: 'next: tests' },
       work_left: { id: work.id },
+      work_since: {},
+      work_since_mark: { seq: 0 },
       work_seen: { id: work.id },
       work_park: { id: work.id },
       work_queue_front: { id: queued.id },

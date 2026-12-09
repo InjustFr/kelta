@@ -41,7 +41,7 @@ Types: `str`, `bool`, `int`, `float`, `enum(a|b)`, `list<T>`, `map<K,V>`, `Secre
 | `light_theme` | str | `bezel-light` | scope global; same for light mode, fallback `bezel-light` |
 | `updates` | bool | `true` | scope global; check for updates after start and on focus (at most every 6 h); `false` stops automatic checks, Settings → General "Check now" still works |
 | `animations` | enum(auto\|on\|reduced\|off) | `auto` | scope global; motion that explains (DESIGN §8, #398): `auto` = `on`, `reduced` in safe graphics mode; `reduced` keeps fades and loaders, nothing moves or pulses; `off` ends every animation. The OS "reduce motion" preference always means `off`. Applies at once |
-| `tracker_views` | bool | `false` | scope global; Settings → General → Workspace "Tickets and pull requests". `true` shows Queue, Tickets and Pull requests in the sidebar with their keys and palette commands; the work tab's stage track and step action; the Info drawer's Ticket, Changes and Pull request sections; the Sources, Reviews and Tags settings sections; the PR feedback, red CI and review request stops of `attention.next`; and PR, CI and review notifications. `false` hides them, deletes nothing, and leaves MCP tools, background runs and work items as they are. Applies at once (DIRECTION §3, #572) |
+| `tracker_views` | bool | `false` | scope global; Settings → General → Workspace "Tickets and pull requests". `true` shows Queue, Tickets and Pull requests in the sidebar with their keys and palette commands; the work tab's stage track and step action; the Info drawer's Ticket, Changes and Pull request sections; the Sources, Reviews and Tags settings sections; the PR feedback, red CI and review request stops of `attention.next`; and PR, CI and review notifications. `false` hides them, deletes nothing, and leaves MCP tools, background runs and work items as they are. Applies at once (DIRECTION §3, #572). Work item outcomes (PR opened, CI, merged, released; `work_since`) are recorded whatever the setting (#666) |
 
 ### [window]  (scope global)
 | Key | Type | Default | Notes |
@@ -335,7 +335,7 @@ id = "product"
 label = "Product board"
 projects = ["web", "api"]          # projects this board feeds; may be empty
 blocked = { label = "blocked" }    # how this tracker marks a ticket blocked (below)
-# status name → chip colour, like a project `color` (`theme:red|green|yellow|blue|magenta|cyan`, `theme:bright-…` or hex); unmapped statuses keep their category colour
+# status name → chip colour, a theme colour (`theme:red|green|yellow|blue|magenta|cyan`, `theme:bright-…`) or hex; status colours take no project line; unmapped statuses keep their category colour
 status_colors = { "In QA" = "theme:magenta", "Ready for release" = "#2f8c86" }
 # tracker fields shown on the tickets (below)
 fields = [{ id = "customfield_10042", label = "Verified" }, { id = "customfield_10051", label = "" }]
@@ -450,7 +450,7 @@ on = "pr"
 [project]
 id = "shop"                  # [a-z0-9-]{1,40}, must equal the file stem; `home`, `inbox` and `global` are reserved
 name = "Shop"
-color = "theme:green"         # a theme slot (red, green, yellow, blue, magenta, cyan, or bright-…; follows the theme) or a custom "#rrggbb" (kept as typed; "#rgb" reads as "#rrggbb"; anything else is a warning and the colour is unset)
+color = "line:teal"          # the project's line: line:teal|azure|cobalt|violet|orchid|silver, set at creation in creation order ("-cased" from the 7th project on: a ground stripe down the middle); a legacy "theme:<slot>" moves to its nearest line at startup, a "#rrggbb" stays as typed ("#rgb" reads as "#rrggbb"); anything else is a warning and the colour is unset
 icon = "S"                   # 1-2 chars or Lucide icon name
 default_template = "claude+editor"   # checked against session_templates; sets this project's work.default_template (over the global one and this file's [work]; a repo .kelta/config.toml [work] still wins)
 

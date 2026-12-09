@@ -12,8 +12,9 @@ export type ProjectConfig = {
  */
 id: ProjectId, name: string, 
 /**
- * `theme:<slot>` follows the active theme's ANSI colour (`red`..`cyan`, `bright-red`..`bright-cyan`);
- * a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).
+ * The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when
+ * every hue is taken), set at creation in creation order. A legacy `theme:<slot>` moves to its nearest line
+ * at startup; a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).
  */
 color: string | null, 
 /**

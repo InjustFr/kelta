@@ -21,6 +21,7 @@ pub mod layout;
 pub mod layout_store;
 pub mod notifier;
 pub mod oauth;
+mod outcomes;
 pub mod outside;
 mod outside_jump;
 mod park;
@@ -400,6 +401,9 @@ impl Core {
     /// sessions; async services are queued until the runtime is reachable.
     fn boot(self: &Arc<Self>) -> Result<(), KeltaError> {
         self.migrate_trackers();
+        if let Err(e) = self.config.migrate_project_lines() {
+            tracing::warn!(error = %e, "project colours not stored as lines");
+        }
         self.load_projects()?;
         self.load_layouts()?;
         self.load_sessions()?;

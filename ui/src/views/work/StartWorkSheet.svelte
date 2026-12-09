@@ -23,7 +23,6 @@
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { projects, settings, tickets, toasts, work } from '$lib/stores';
-  import { resolveProjectColor } from '$lib/theme';
   import { Button, Icon, Select, Sheet, Spinner, TextInput, Toggle } from '$lib/ui';
 
   import { activateProject } from '../../shell/nav';
@@ -332,10 +331,7 @@
         </dl>
       {:else}
         {#if plan.project_choices.length > 1}
-          <div
-            class="project"
-            style:--bar={resolveProjectColor(projects.byId(plan.project_id)?.color) ?? 'transparent'}
-          >
+          <div class="project">
             <Select
               label={t('Project')}
               value={plan.project_id}
@@ -587,8 +583,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--k-space-1);
-    padding-left: var(--k-space-2);
-    border-left: 3px solid var(--bar);
   }
 
   .hint {

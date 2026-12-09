@@ -2754,8 +2754,8 @@
       "properties": {
         "color": {
           "default": null,
-          "description": "`theme:<slot>` follows the active theme's ANSI colour (`red`..`cyan`, `bright-red`..`bright-cyan`);\na `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).",
-          "pattern": "^(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|theme:(bright-)?(red|green|yellow|blue|magenta|cyan))$",
+          "description": "The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when\nevery hue is taken), set at creation in creation order. A legacy `theme:<slot>` moves to its nearest line\nat startup; a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).",
+          "pattern": "^(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|theme:(bright-)?(red|green|yellow|blue|magenta|cyan)|line:(teal|azure|cobalt|violet|orchid|silver)(-cased)?)$",
           "type": [
             "string",
             "null"

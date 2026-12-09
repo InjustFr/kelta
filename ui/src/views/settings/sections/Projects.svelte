@@ -8,15 +8,15 @@
   import type { ProjectInfo } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
   import { projects, settings, toasts, ui } from '$lib/stores';
-  import { resolveProjectColor } from '$lib/theme';
   import Button from '$lib/ui/Button.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import EmptyState from '$lib/ui/EmptyState.svelte';
   import IconButton from '$lib/ui/IconButton.svelte';
+  import LineSwatch from '$lib/ui/LineSwatch.svelte';
   import TextInput from '$lib/ui/TextInput.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
 
-  import ColorPicker from '../../onboarding/ColorPicker.svelte';
+  import LinePicker from '../../onboarding/LinePicker.svelte';
   import AppliesTo from '../AppliesTo.svelte';
   import SettingsCard from '../layout/SettingsCard.svelte';
   import SettingsGroup from '../layout/SettingsGroup.svelte';
@@ -121,7 +121,7 @@
           {#each editable as p (p.id)}
             <SettingsCard data-testid="project-row" data-project-id={p.id}>
               {#snippet head()}
-                <span class="dot" style:background={resolveProjectColor(p.color) ?? 'var(--k-border)'}></span>
+                <LineSwatch color={p.color} />
                 <strong>{p.name}</strong>
                 <span class="muted"
                   ><code>{p.id}</code>&ensp;{tn('{n} repo', '{n} repos', p.repos.length)}</span
@@ -154,7 +154,7 @@
                 >
                   <TextInput label={t('Name')} bind:value={name} />
                   <div class="row">
-                    <ColorPicker value={color} onchange={(c) => (color = c)} />
+                    <LinePicker value={color} onchange={(c) => (color = c)} />
                     <input
                       class="icon"
                       aria-label={t('Icon')}
@@ -221,13 +221,6 @@
 {/if}
 
 <style>
-  .dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    flex: none;
-  }
-
   .muted {
     color: var(--k-fg-muted);
     font-size: var(--k-font-size-sm);

@@ -49,6 +49,7 @@ import type {
   WorkflowInfo,
   WorkflowOn,
   UpdateStatus,
+  WorkEvent,
   WorkItem,
   WorkStepStatus,
 } from '$lib/gen';
@@ -130,6 +131,9 @@ export interface MockState {
   notes: Record<string, ReviewNote[]>;
   /** Next up list and seen tickets (#145). */
   nextUp: NextUp;
+  /** "Since you looked" cursor and the outcomes behind it (#666). */
+  sinceCursor: number;
+  workEvents: WorkEvent[];
   tags: LocalTags;
   /** Saved Claude workflows (`workflows_list`, #233). */
   workflows: WorkflowInfo[];
@@ -454,6 +458,8 @@ function freshState(): MockState {
     tags: { tags: [], tickets: {}, prs: {} },
     // Every fixture ticket seen but the last: one `New` ticket to groom.
     nextUp: { items: [], seen: FIXTURES.tickets.slice(0, -1).map((t) => refKey(t.ticket.ref)) },
+    sinceCursor: 0,
+    workEvents: [],
     workflows: clone(MOCK_WORKFLOWS),
     claudeRuns: [],
     workflowBoard: mockBoard(),
@@ -2184,6 +2190,12 @@ export function createMockTransport(options: MockOptions = {}): {
       w.left_at = new Date().toISOString();
       emit({ type: 'work.updated', work: clone(w) });
       return clone(w);
+    },
+    work_since: () =>
+      clone({ cursor: state.sinceCursor, events: state.workEvents.filter((e) => e.seq > state.sinceCursor) }),
+    work_since_mark: ({ seq }) => {
+      state.sinceCursor = Math.max(state.sinceCursor, seq);
+      return null;
     },
     work_seen: ({ id }) => {
       const w = work(id);

@@ -375,6 +375,7 @@ impl CodeHost for GiteaHost {
             reviewers,
             checks,
             files,
+            merge_sha: s(&pull, "merge_commit_sha").filter(|_| state == PrState::Merged).map(str::to_owned),
         })
     }
 

@@ -18,7 +18,7 @@ use kelta_proto::error::{ErrorCode, KeltaError};
 use kelta_proto::events::{AccountStatus, BusEvent, Notification, UiEvent, bus};
 use kelta_proto::ext::Urgency;
 use kelta_proto::ids::{AccountId, ProjectId, SessionId, WorkItemId};
-use kelta_proto::model::{NextUp, NextUpItem, PaneContent, Scope, WorkItem, WorkState};
+use kelta_proto::model::{NextUp, NextUpItem, PaneContent, Scope, WorkItem, WorkState, WorkStatus};
 use kelta_proto::settings::{
     AccountKind, BlockedMarker, ColumnSpec, ProjectConfig, Settings, Source, SourceField, TrackerBinding,
     TrackerView,
@@ -138,7 +138,7 @@ pub fn age_of(ts: &str) -> Duration {
 }
 
 /// PR number from its URL (GitHub `/pull/n`, GitLab `/merge_requests/n`, Gitea, Bitbucket).
-fn pr_number(url: &str) -> Option<u64> {
+pub(crate) fn pr_number(url: &str) -> Option<u64> {
     url.trim_end_matches('/').rsplit('/').next()?.parse().ok()
 }
 
@@ -1601,6 +1601,17 @@ impl Core {
                     bus::PR_CI_CHANGED,
                     serde_json::json!({ "review": r, "state": r.ci, "previous": p.ci }),
                 )));
+                if matches!(r.ci, CiState::Success | CiState::Failure | CiState::Error) {
+                    let failing = r.ci != CiState::Success;
+                    let s = WorkStatus::ReviewReady {
+                        pr: r.r#ref.number,
+                        url: r.url.clone(),
+                        ci: Some(r.ci),
+                        check: failing.then(|| r.failed_check_names.first().cloned()).flatten(),
+                    };
+                    let url = r.url.clone();
+                    self.store.exec("work ci event", move |c| q::work_event_for_pr(c, &url, &s));
+                }
                 if matches!(r.ci, CiState::Failure | CiState::Error) {
                     self.review_notify(NotifyKind::CiFailedMine, "CI failed", r, project.clone());
                 }
@@ -1681,6 +1692,10 @@ impl Core {
         {
             ev = ev.with_project(p);
         }
+        if name == bus::PR_MERGED {
+            let (url, s) = (d.review.url.clone(), WorkStatus::Merged { sha: d.merge_sha });
+            self.store.exec("work merged event", move |c| q::work_event_for_pr(c, &url, &s));
+        }
         self.publish_ev(ev);
     }
 
@@ -1722,10 +1737,13 @@ impl Core {
         }
     }
 
-    /// Keeps the set of unfinished work items with an open PR (from `work.updated`); a change of
-    /// their projects re-subscribes Authored.
+    /// Keeps the set of unfinished work items with an open PR, or active and still waiting for theirs
+    /// (from `work.updated`); a change of their projects re-subscribes Authored. So the branch join and
+    /// the outcomes (#666) run with no pane open and whatever `app.tracker_views` says.
     pub(crate) fn note_work_pr(&self, w: &WorkItem) {
-        let open = w.pr_url.is_some() && w.state != WorkState::Finished && !w.state.pr_done();
+        let open = w.state != WorkState::Finished
+            && !w.state.pr_done()
+            && (w.pr_url.is_some() || w.state == WorkState::Active);
         let changed = {
             let mut m = self.feeds.pr_items.lock();
             if open {
@@ -1741,7 +1759,8 @@ impl Core {
 
     /// Startup and Now open (FLOW §3.6): every unfinished work item whose PR is not in its
     /// account's authored open list gets one `get`, so a merge while Kelta was closed is seen;
-    /// then claims no live run will release are finished (#444).
+    /// then Released for merged items whose merge sha a local tag now contains (#666), then claims no
+    /// live run will release are finished (#444).
     pub async fn check_work_prs(&self) -> Result<(), KeltaError> {
         self.rt.capture();
         self.work.ensure_listener();
@@ -1765,6 +1784,7 @@ impl Core {
             let Some(number) = pr_number(url) else { continue };
             self.pr_left_open(&ReviewRef { account, repo, number }).await;
         }
+        self.check_releases().await;
         self.work.finish_stale_claims().await
     }
 

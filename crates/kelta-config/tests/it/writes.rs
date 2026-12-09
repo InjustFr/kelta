@@ -268,6 +268,37 @@ fn draft(e: &common::Env, id: &str) -> ProjectDraft {
 }
 
 #[test]
+fn project_lines_follow_creation_order_and_survive_a_reload() {
+    let e = env();
+    let svc = e.load();
+    for n in 1..=7 {
+        let mut d = draft(&e, &format!("p{n}"));
+        d.color = None;
+        svc.project_create(&d).unwrap();
+    }
+    svc.project_create(&draft(&e, "x")).unwrap();
+    let colors = |svc: &kelta_config::ConfigService| {
+        let mut all: Vec<_> =
+            svc.projects().iter().map(|p| (p.id.to_string(), p.color.clone().unwrap())).collect();
+        all.sort();
+        all.into_iter().map(|(_, c)| c).collect::<Vec<_>>()
+    };
+    let want = [
+        "line:teal",
+        "line:azure",
+        "line:cobalt",
+        "line:violet",
+        "line:orchid",
+        "line:silver",
+        "line:teal-cased",
+        "#e07a5f",
+    ];
+    let got = colors(&svc);
+    assert_eq!(got, want, "p1..p7 then x, sorted by id");
+    assert_eq!(colors(&e.load()), want);
+}
+
+#[test]
 fn project_crud_with_trash() {
     let e = env();
     let svc = e.load();

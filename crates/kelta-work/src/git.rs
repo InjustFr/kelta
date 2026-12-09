@@ -539,6 +539,19 @@ pub async fn last_subject(worktree: &Path) -> Result<String, KeltaError> {
     Ok(run_ok(worktree, &["log", "-1", "--format=%s"], LOCAL_TIMEOUT).await?.stdout.trim().to_owned())
 }
 
+/// The first tag (oldest, then lowest version) whose history has `sha`; None when none does or `sha` is not known here.
+pub async fn first_tag_containing(repo: &Path, sha: &str) -> Result<Option<String>, KeltaError> {
+    if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Ok(None); // host data: never passed to git as an option
+    }
+    let o =
+        run(repo, &["tag", "--contains", sha, "--sort=version:refname", "--sort=creatordate"], LOCAL_TIMEOUT)
+            .await?;
+    Ok(o.ok()
+        .then(|| o.stdout.lines().next().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned))
+        .flatten())
+}
+
 /// Untracked paths (non-ignored and ignored), fully-untracked directories collapsed (`dir/`).
 pub async fn untracked_candidates(repo: &Path) -> Result<Vec<String>, KeltaError> {
     let mut out = Vec::new();

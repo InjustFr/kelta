@@ -944,6 +944,7 @@ export const reviewDetail: ReviewDetail = {
       "path": "src/prices.rs"
     }
   ],
+  "merge_sha": null,
   "pending_comments": 0,
   "review": {
     "additions": 120,
@@ -3957,6 +3958,7 @@ export const uiEventUiOpen: UiEvent = {
 export const uiEventWorkflowUpdated: UiEvent = {
   "run": {
     "duration_ms": null,
+    "error": null,
     "logs": [
       "Picked #222"
     ],

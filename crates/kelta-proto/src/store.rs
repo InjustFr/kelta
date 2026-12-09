@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::ids::{PluginId, ProjectId, SessionId, WorkItemId};
 
 /// Current schema version (`schema_version(v)`); bumped by L3 migrations.
-pub const SCHEMA_VERSION: u32 = 20;
+pub const SCHEMA_VERSION: u32 = 21;
 
 /// Table names.
 pub mod tables {
@@ -30,6 +30,7 @@ pub mod tables {
     pub const NUDGES: &str = "nudges";
     pub const NEXT_UP: &str = "next_up";
     pub const SEEN_TICKETS: &str = "seen_tickets";
+    pub const WORK_EVENTS: &str = "work_events";
 
     pub const ALL: &[&str] = &[
         SCHEMA_VERSION,
@@ -49,6 +50,7 @@ pub mod tables {
         NUDGES,
         NEXT_UP,
         SEEN_TICKETS,
+        WORK_EVENTS,
     ];
 }
 

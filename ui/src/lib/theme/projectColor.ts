@@ -1,5 +1,6 @@
-// Project colours (DESIGN §2.1): `theme:<slot>` follows the active theme's ANSI colour, a hex stays
-// as typed. Resolution needs the theme, so only the UI resolves; the CLI and plugins get the stored value.
+// Project colours are lines (#650): `line:<hue>`, painted by projectLine() only. Tags and status colours
+// keep `theme:<slot>` (follows the active theme's ANSI colour) and hex. Only the UI resolves a stored
+// value; the CLI and plugins get it as stored.
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import { oklab, parseHex } from './hex';
@@ -101,4 +102,49 @@ export function pickerSlots(theme: Pick<ResolvedTheme, 'terminal'>, selected?: S
     shown.push(c);
     return true;
   });
+}
+
+/** Project lines (#650), in assignment order (kelta-config writes.rs LINES). */
+export const LINES = ['teal', 'azure', 'cobalt', 'violet', 'orchid', 'silver'] as const;
+export type Line = (typeof LINES)[number];
+
+const LINE_LABELS: Record<Line, string> = {
+  teal: msg('Teal'),
+  azure: msg('Azure'),
+  cobalt: msg('Cobalt'),
+  violet: msg('Violet'),
+  orchid: msg('Orchid'),
+  silver: msg('Silver'),
+};
+
+export const lineLabel = (l: Line): string => t(LINE_LABELS[l]);
+
+/** A slot's nearest line, as the startup migration moves it (writes.rs slot_line). */
+const SLOT_LINE: Record<Slot, Line> = {
+  red: 'orchid',
+  'bright-red': 'orchid',
+  green: 'teal',
+  'bright-green': 'teal',
+  yellow: 'silver',
+  'bright-yellow': 'silver',
+  blue: 'azure',
+  'bright-blue': 'cobalt',
+  magenta: 'violet',
+  'bright-magenta': 'orchid',
+  cyan: 'teal',
+  'bright-cyan': 'teal',
+};
+
+/** How a project's stored colour paints its line: stroke only, in LineTrack and LineSwatch (never text or
+ *  fills). `line:<hue>[-cased]`; a slot not yet moved reads as its nearest line, a legacy Bezel hex too;
+ *  any other hex as typed. */
+export function projectLine(stored: string | null | undefined): { color: string; cased: boolean } | null {
+  const m = stored?.match(/^line:([a-z]+)(-cased)?$/);
+  if (m) {
+    return (LINES as readonly string[]).includes(m[1]!)
+      ? { color: `var(--line-${m[1]})`, cased: !!m[2] }
+      : null;
+  }
+  const c = parseProjectColor(stored);
+  return c && { color: 'hex' in c ? c.hex : `var(--line-${SLOT_LINE[c.slot]})`, cased: false };
 }
