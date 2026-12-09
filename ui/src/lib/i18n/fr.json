@@ -1276,6 +1276,7 @@
   "Kelta can't tell whether Claude is idle (status hooks inactive): sending copies the prompt.": "Kelta ne sait pas si Claude est inactif (hooks de statut inactifs) : l’envoi copie le prompt.",
   "Fix hooks": "Corriger les hooks",
   "This work item is gone.": "Cet élément de travail n’existe plus.",
+  "This work is closed and has no pull request.": "Ce travail est clos et n’a pas de pull request.",
   "Claude is working: it gets this when it stops.": "Claude travaille : il le recevra quand il s’arrêtera.",
   "Resumes conversation": "Reprend la conversation",
   "Copy for Claude": "Copier pour Claude",
@@ -2999,5 +3000,28 @@
   "Ahead": "À venir",
   "started {time}": "commencé à {time}",
   "since {time}": "depuis {time}",
-  "Phases": "Phases"
+  "Phases": "Phases",
+  "Since you looked at {time}": "Depuis votre dernier passage à {time}",
+  "Since {time}: {what}": "Depuis {time} : {what}",
+  "{n} released": {
+    "one": "{n} publiée",
+    "other": "{n} publiées"
+  },
+  "{n} merged": {
+    "one": "{n} fusionnée",
+    "other": "{n} fusionnées"
+  },
+  "{n} events": {
+    "one": "{n} événement",
+    "other": "{n} événements"
+  },
+  "and {n} more": {
+    "one": "et {n} de plus",
+    "other": "et {n} de plus"
+  },
+  "Released": "Publiée",
+  "PR opened": "PR ouverte",
+  "CI passing": "CI réussie",
+  "CI failing": "CI en échec",
+  "Failed at {phase}": "Échec à {phase}"
 }

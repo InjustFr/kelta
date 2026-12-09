@@ -644,7 +644,7 @@ describe('ToastsStore', () => {
     vi.advanceTimersByTime(5001);
     expect(store.list.map((t) => t.toast.text)).toEqual(['sticky']);
     for (let i = 0; i < 10; i += 1) store.info(`n${i}`);
-    expect(store.list).toHaveLength(5);
+    expect(store.list).toHaveLength(3);
     store.clear();
     expect(store.list).toHaveLength(0);
   });
@@ -712,19 +712,64 @@ describe('ToastsStore', () => {
     store.where = () => view;
     store.info('info');
     store.warn('warn');
-    store.error('boom');
-    store.push({ level: 'info', text: 'act', action: { label: 'Go', command: 'x', args: null } });
     store.apply({ type: 'toast', toast: { level: 'info', text: 'bg', action: null } });
     store.leave('a');
-    expect(store.list).toHaveLength(5);
+    expect(store.list).toHaveLength(3);
     view = 'b';
     store.leave('b');
-    expect(store.list.map((e) => e.toast.text)).toEqual(['warn', 'boom', 'act', 'bg']);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['warn', 'bg']);
     store.info('here');
     store.leave('b');
-    expect(store.list.map((e) => e.toast.text)).toEqual(['warn', 'boom', 'act', 'bg', 'here']);
-    expect(store.list.map((e) => e.view)).toEqual(['a', 'a', 'a', null, 'b']);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['warn', 'bg', 'here']);
+    expect(store.list.map((e) => e.view)).toEqual(['a', null, 'b']);
     store.clear();
+    view = 'a';
+    store.info('info');
+    store.error('boom');
+    store.push({ level: 'info', text: 'act', action: { label: 'Go', command: 'x', args: null } });
+    store.leave('b');
+    expect(store.list.map((e) => e.toast.text)).toEqual(['boom', 'act']);
+    store.clear();
+  });
+
+  it('a hovered or focused toast keeps its time until it is left (#648)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const id = store.info('hi');
+    vi.advanceTimersByTime(4000);
+    store.pause(id);
+    vi.advanceTimersByTime(60_000);
+    expect(store.list).toHaveLength(1);
+    store.resume(id);
+    vi.advanceTimersByTime(999);
+    expect(store.list).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(store.list).toHaveLength(0);
+    vi.useRealTimers();
+  });
+
+  it('shows at most 3: the oldest go first, the undo toast stays (#648)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const commit = vi.fn();
+    store.undoable('Dropped #203', vi.fn(), commit);
+    for (const n of ['a', 'b', 'c']) store.error(n);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['Dropped #203', 'b', 'c']);
+    expect(store.undoId).not.toBeNull();
+    expect(commit).not.toHaveBeenCalled();
+    expect(store.undo()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('a paused toast is not evicted by the cap (#648)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const first = store.error('a');
+    store.pause(first);
+    for (const n of ['b', 'c', 'd']) store.error(n);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['a', 'c', 'd']);
+    store.clear();
+    vi.useRealTimers();
   });
 
   it('info(text, { view: null }) is tied to no view: it survives the navigation it announces', () => {
