@@ -85,6 +85,18 @@ const BOARDS_Q: &str = concat!(
     project_items!(5),
     " } } }"
 );
+macro_rules! project_nodes {
+    () => {
+        "nodes{ number title closed owner{ ... on Organization{ login } ... on User{ login } } }"
+    };
+}
+const USER_PROJECTS_Q: &str =
+    concat!("query($q:String){ viewer{ projectsV2(first:50, query:$q){ ", project_nodes!(), " } } }");
+const ORG_PROJECTS_Q: &str = concat!(
+    "query($q:String){ viewer{ organizations(first:20){ nodes{ projectsV2(first:20, query:$q){ ",
+    project_nodes!(),
+    " } } } } }"
+);
 const BOARDS_PARENTS_Q: &str = "query($ids:[ID!]!){ nodes(ids:$ids){ ... on Issue { id parent{ number title url repository{ nameWithOwner } } } } }";
 const SELECT_FIELD_Q: &str = "query($id:ID!){ node(id:$id){ ... on ProjectV2 { fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } }";
 const PROJECT_COLUMNS_Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ id fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } } }";
@@ -947,21 +959,15 @@ impl Tracker for GithubIssues {
             .collect();
         // The viewer's own projects, then their organisations' (the usual team board).
         // shortcut: 20 orgs x 20 projects, raise when a user sits in more.
-        const P: &str =
-            "nodes{ number title closed owner{ ... on Organization{ login } ... on User{ login } } }";
-        let user_q = format!("query($q:String){{ viewer{{ projectsV2(first:50, query:$q){{ {P} }} }} }}");
-        let org_q = format!(
-            "query($q:String){{ viewer{{ organizations(first:20){{ nodes{{ projectsV2(first:20, query:$q){{ {P} }} }} }} }} }}"
-        );
         let vars = json!({"q": Some(query.trim()).filter(|q| !q.is_empty())});
         let mut nodes: Vec<Value> = Vec::new();
         // Projects v2 need extra token scopes (read:org for orgs): a failure there must not hide the repos.
-        if let Ok(d) = self.gql(&user_q, vars.clone()).await {
+        if let Ok(d) = self.gql(USER_PROJECTS_Q, vars.clone()).await {
             nodes.extend(
                 d.pointer("/viewer/projectsV2/nodes").and_then(Value::as_array).cloned().unwrap_or_default(),
             );
         }
-        if let Ok(d) = self.gql(&org_q, vars).await {
+        if let Ok(d) = self.gql(ORG_PROJECTS_Q, vars).await {
             for o in d.pointer("/viewer/organizations/nodes").and_then(Value::as_array).into_iter().flatten()
             {
                 nodes.extend(
@@ -1344,6 +1350,8 @@ mod tests {
             ("SELECT_FIELD_Q", SELECT_FIELD_Q),
             ("PROJECT_COLUMNS_Q", PROJECT_COLUMNS_Q),
             ("PROJECT_FIELD_NAMES_Q", PROJECT_FIELD_NAMES_Q),
+            ("USER_PROJECTS_Q", USER_PROJECTS_Q),
+            ("ORG_PROJECTS_Q", ORG_PROJECTS_Q),
             ("SET_OPTION", SET_OPTION),
         ] {
             assert_eq!(q.matches('{').count(), q.matches('}').count(), "{name}: unbalanced braces");
