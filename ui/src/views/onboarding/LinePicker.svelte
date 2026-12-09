@@ -1,9 +1,10 @@
 <script lang="ts">
   // Settings › Projects and the new-project sheet offer the six lines (#650). Unset, a new project gets
-  // the next line in creation order. A legacy hex stays stored until a line is picked.
+  // the next line in creation order. A stored hex or
+  // `theme:<slot>` moves to its nearest line at startup; until then its snapped line shows pressed.
   import { t } from '$lib/i18n/index.svelte';
   import { LineSwatch } from '$lib/ui';
-  import { LINES, lineLabel } from '$lib/theme/projectColor';
+  import { LINES, lineLabel, storedLine } from '$lib/theme/projectColor';
 
   interface Props {
     value: string | null;
@@ -12,7 +13,7 @@
 
   let { value, onchange }: Props = $props();
 
-  const on = $derived(value?.match(/^line:([a-z]+)/)?.[1] ?? null);
+  const on = $derived(storedLine(value));
 </script>
 
 <div class="lines" role="group" aria-label={t('Colour')}>

@@ -2752,7 +2752,7 @@
       "properties": {
         "color": {
           "default": null,
-          "description": "The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when\nevery hue is taken), set at creation in creation order. A legacy `theme:<slot>` moves to its nearest line\nat startup; a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).",
+          "description": "The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when\nevery hue is taken), set at creation in creation order. A legacy `theme:<slot>` or `#rrggbb` hex moves to\nits nearest line at startup, and the UI snaps it at read time until then (`#rgb` reads as `#rrggbb`).",
           "pattern": "^(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|theme:(bright-)?(red|green|yellow|blue|magenta|cyan)|line:(teal|azure|cobalt|violet|orchid|silver)(-cased)?)$",
           "type": [
             "string",

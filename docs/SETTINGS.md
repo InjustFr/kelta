@@ -450,7 +450,7 @@ on = "pr"
 [project]
 id = "shop"                  # [a-z0-9-]{1,40}, must equal the file stem; `home`, `inbox` and `global` are reserved
 name = "Shop"
-color = "line:teal"          # the project's line: line:teal|azure|cobalt|violet|orchid|silver, set at creation in creation order ("-cased" from the 7th project on: a ground stripe down the middle); a legacy "theme:<slot>" moves to its nearest line at startup, a "#rrggbb" stays as typed ("#rgb" reads as "#rrggbb"); anything else is a warning and the colour is unset
+color = "line:teal"          # the project's line: line:teal|azure|cobalt|violet|orchid|silver, set at creation in creation order ("-cased" from the 7th project on: a ground stripe down the middle); a legacy "theme:<slot>" moves to its nearest line at startup, a "#rrggbb" moves to its nearest line the same way, and the UI snaps it at read time until then ("#rgb" reads as "#rrggbb"); anything else is a warning and the colour is unset
 icon = "S"                   # 1-2 chars or Lucide icon name
 default_template = "claude+editor"   # checked against session_templates; sets this project's work.default_template (over the global one and this file's [work]; a repo .kelta/config.toml [work] still wins)
 

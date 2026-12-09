@@ -11,6 +11,7 @@ import {
   pickerSlots,
   LINES,
   projectLine,
+  storedLine,
   resolveProjectColor,
   slotLabel,
   SLOTS,
@@ -157,4 +158,16 @@ describe('pickerSlots', () => {
     const hexes = pickerSlots(theme).map((s) => theme.terminal.ansi[SLOTS[s]]);
     expect(new Set(hexes).size).toBe(hexes.length);
   });
+});
+
+describe('storedLine', () => {
+  it.each([
+    ['line:teal', 'teal'],
+    ['line:silver-cased', 'silver'],
+    ['line:red', null],
+    ['theme:bright-blue', 'cobalt'],
+    ['#3d85c6', 'cobalt'],
+    ['#2ec8b8', 'teal'],
+    [null, null],
+  ])('%s', (stored, want) => expect(storedLine(stored)).toBe(want));
 });

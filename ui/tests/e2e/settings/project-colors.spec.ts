@@ -23,9 +23,21 @@ async function editProject(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: `Edit ${name}` }).click();
 }
 
-test('Settings offers the six project lines; the rail swatch strokes the stored line, a stored hex paints its nearest line', async ({
-  page,
-}) => {
+test('a stored hex paints its nearest line and shows that line pressed in the picker', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__keltaMockInit = (s) => {
+      s.projects.find((p) => p.id === 'shop')!.color = '#3d85c6';
+    };
+  });
+  await boot(page);
+  await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#6f86ff'));
+
+  await editProject(page, 'Shop');
+  await expect(page.locator('[data-line="cobalt"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[aria-pressed="true"][data-line]')).toHaveCount(1);
+});
+
+test('Settings offers the six project lines; the rail swatch strokes the stored line', async ({ page }) => {
   await boot(page);
   await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#d77be6'));
 
