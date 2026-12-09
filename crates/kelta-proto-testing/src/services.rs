@@ -203,7 +203,6 @@ impl FakeUiBridge {
         std::mem::take(&mut *self.events.lock())
     }
 
-
     pub fn attention_requests(&self) -> u32 {
         *self.attention_requests.lock()
     }
@@ -221,7 +220,6 @@ impl UiBridge for FakeUiBridge {
     fn emit(&self, ev: UiEvent) {
         self.events.lock().push(ev);
     }
-
 
     fn request_attention(&self) {
         *self.attention_requests.lock() += 1;
