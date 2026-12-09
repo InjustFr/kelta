@@ -6,7 +6,7 @@
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
-  import { Button, EmptyState, LineSwatch } from '$lib/ui';
+  import { Button, DURATION, EmptyState, LineSwatch, morph } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
 
@@ -102,6 +102,18 @@
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
   }
+  function back(): void {
+    const id = row?.id;
+    morph(
+      root?.querySelector<SVGElement>('[data-testid="strip-map"] svg'),
+      async () => {
+        openView('overview', id);
+        await tick();
+      },
+      `#home-row-${CSS.escape(id ?? '')} [data-testid="line-track"]`,
+      DURATION.close,
+    );
+  }
   function leaveReply(): void {
     replying = false;
     root?.focus();
@@ -111,7 +123,7 @@
     return pageKeys({
       'page.leave': () => {
         if (replying) replying = false;
-        else if (tabId === GLOBAL) openView('overview', row?.id);
+        else if (tabId === GLOBAL) back();
       },
       'page.terminal': () => {
         if (row) void openRow(row);
@@ -216,7 +228,7 @@
             {row}
             keys={visible && focused}
             onreply={(text) => void reply(text)}
-            onleave={() => tabId === GLOBAL && openView('overview', row.id)}
+            onleave={() => tabId === GLOBAL && back()}
           />
         {/if}
         {#if steer && session}

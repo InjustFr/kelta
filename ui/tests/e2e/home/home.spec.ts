@@ -701,3 +701,110 @@ test('since you looked: a CI failure counts in the line, failures in the fail co
   const word = page.getByTestId('home-since-compact').getByText('Failed at gate');
   expect(await word.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
+
+type MotionCount = { vt: number; animate: number };
+
+const running = (p: Page) => p.evaluate(() => document.getAnimations().length);
+
+async function countMotion(p: Page): Promise<void> {
+  await p.addInitScript(() => {
+    const w = window as unknown as { __motion: MotionCount };
+    w.__motion = { vt: 0, animate: 0 };
+    const vt = Document.prototype.startViewTransition;
+    Document.prototype.startViewTransition = function (
+      this: Document,
+      ...a: Parameters<Document['startViewTransition']>
+    ) {
+      w.__motion.vt++;
+      return vt.apply(this, a);
+    };
+    const an = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...a: Parameters<Element['animate']>) {
+      w.__motion.animate++;
+      return an.apply(this, a);
+    };
+  });
+}
+
+const motionCount = (p: Page) => p.evaluate(() => (window as unknown as { __motion: MotionCount }).__motion);
+
+test('a decision arriving runs exactly one pulse: one iteration of 900 ms, then nothing (#662)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  const quiet = await quietIn(page);
+  const pulses = () =>
+    page.evaluate(() =>
+      document.getAnimations().flatMap((a) => {
+        const e = a.effect as KeyframeEffect | null;
+        return e?.target instanceof Element && e.target.classList.contains('pulse')
+          ? [[e.getTiming().duration, e.getTiming().iterations]]
+          : [];
+      }),
+    );
+  await needs(page, quiet);
+  await expect(row(page, quiet).getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
+  await expect.poll(pulses).toEqual([[900, 1]]);
+  await expect.poll(pulses).toEqual([]);
+});
+
+test('⌘K and the New sheet open with no animation, motion on (#662)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await boot(page, 'macos');
+  await page.getByTestId('header-home').click();
+  await expect(listbox(page)).toBeFocused();
+  await expect.poll(() => running(page)).toBe(0);
+  await page.keyboard.press('Meta+K');
+  await page.getByTestId('palette').waitFor();
+  expect(await running(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('palette')).toHaveCount(0);
+  await page.keyboard.press('Meta+N');
+  await expect(page.getByTestId('capture')).toBeVisible();
+  expect(await running(page)).toBe(0);
+});
+
+test('Enter grows the row into its page and Esc lands on the same row, through one view transition each (#662)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  expect((await motionCount(page)).vt).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(listbox(page)).toBeFocused();
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${SESSIONS.shopClaude}`);
+  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
+  expect((await motionCount(page)).vt).toBe(2);
+});
+
+test('with reduced motion, opening a lane and Esc run no animation (#662)', async ({ page }) => {
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  expect(await running(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(listbox(page)).toBeFocused();
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${SESSIONS.shopClaude}`);
+  expect(await running(page)).toBe(0);
+  expect(await motionCount(page)).toEqual({ vt: 0, animate: 0 });
+});
+
+test('holding J moves the focus and runs no animation (#662)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  const all = await laneRowIds(page);
+  await expect.poll(() => running(page)).toBe(0);
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.down('j');
+    expect(await running(page)).toBe(0);
+  }
+  await page.keyboard.up('j');
+  await expect(row(page, all[4]!)).toHaveAttribute('aria-selected', 'true');
+});

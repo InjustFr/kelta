@@ -2,7 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TransitionConfig } from 'svelte/transition';
 
-import { fadeMove, motion, movePair, resolveMotion, setMotion } from './motion';
+import {
+  advance,
+  amber,
+  fadeMove,
+  morph,
+  motion,
+  movePair,
+  pulse,
+  resolveMotion,
+  reveal,
+  setMotion,
+} from './motion';
 
 describe('motion (#398)', () => {
   afterEach(() => {
@@ -23,19 +34,88 @@ describe('motion (#398)', () => {
     expect(document.documentElement.dataset.motion).toBe('reduced');
   });
 
-  it('the OS reduce-motion preference turns everything off', () => {
+  it('the OS reduce-motion preference makes every motion instant (#398, #662)', () => {
     const proto = Element.prototype as { animate?: unknown };
     const had = 'animate' in proto;
-    proto.animate ??= () => {};
+    const orig = proto.animate;
+    const animate = vi.fn();
+    proto.animate = animate;
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
     setMotion('on');
     expect(motion()).toBe('off');
     expect(fadeMove(document.body).duration).toBe(0);
+    expect([amber(), pulse(), reveal()].map((c) => c.duration)).toEqual([0, 0, 0]);
+    advance(document.body, document.body, 0.5);
+    expect(animate).not.toHaveBeenCalled();
+    const update = vi.fn(() => Promise.resolve());
+    morph(document.body, update, 'x', 260);
+    expect(update).toHaveBeenCalledOnce();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     expect(motion()).toBe('on');
     setMotion('reduced');
     expect(fadeMove(document.body, { y: 8 }).css?.(0.5, 0.5)).toBe('opacity: 0.5; translate: 0px 0px');
     if (!had) delete proto.animate;
+    else proto.animate = orig;
+  });
+
+  it('motion on: the line draws 420ms then the tick drops 120ms, one 900ms pulse after 160ms, a 220ms reveal, a lane opens through one view transition (#662)', async () => {
+    const proto = Element.prototype as { animate?: unknown };
+    const had = 'animate' in proto;
+    const orig = proto.animate;
+    const animate = vi.fn();
+    proto.animate = animate;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    setMotion('on');
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    advance(a, b, 0.5);
+    expect(animate.mock.calls).toEqual([
+      [
+        [{ transform: 'scaleX(0.5)' }, { transform: 'none' }],
+        { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      ],
+      [
+        [
+          { opacity: 0, translate: '0 -4px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 120, delay: 420, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)', fill: 'backwards' },
+      ],
+    ]);
+    expect(pulse()).toMatchObject({ delay: 160, duration: 900 });
+    expect(pulse().css!(1, 0)).toBe('opacity: 0; scale: 2.4');
+    expect(amber().duration).toBe(160);
+    expect(reveal().duration).toBe(220);
+    expect(reveal().css!(0, 1)).toBe('clip-path: inset(0 0 100% 0)');
+
+    const host = document.createElement('div');
+    host.dataset.testid = 'global-host';
+    const from = document.createElement('div');
+    host.append(from);
+    document.body.append(host);
+    let run: () => Promise<unknown> = () => Promise.resolve();
+    const start = vi.fn((cb: () => Promise<unknown>) => {
+      run = cb;
+      return { ready: Promise.resolve(), finished: new Promise(() => {}) };
+    });
+    Object.assign(document, { startViewTransition: start });
+    const update = vi.fn(async () => {
+      const to = document.createElement('div');
+      to.className = 'to';
+      host.append(to);
+    });
+    morph(from, update, '.to', 260);
+    expect(start).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
+    expect(document.documentElement.style.getPropertyValue('--k-morph')).toBe('260ms');
+    await run();
+    expect(update).toHaveBeenCalledOnce();
+
+    delete (document as { startViewTransition?: unknown }).startViewTransition;
+    document.documentElement.style.removeProperty('--k-morph');
+    host.remove();
+    if (!had) delete proto.animate;
+    else proto.animate = orig;
   });
 
   it('a card changing column: still when off, fades in place when reduced, flies a copy in 160ms when on; a new card never flies', () => {
