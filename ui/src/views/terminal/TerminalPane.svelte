@@ -305,11 +305,11 @@
       <div class="banner" role="status" data-testid="exit-banner">
         <span class="mark" aria-hidden="true"></span>
         <span class="what"
-          >{exitCode === null
-            ? t('Exited.')
+          >{exitCode === null || exitCode === 0
+            ? t('Finished.')
             : exitCode === -1
-              ? t('Exited on a signal.')
-              : t('Exited with code {code}.', { code: exitCode })}</span
+              ? t('Stopped by a signal.')
+              : t('Failed with exit code {code}.', { code: exitCode })}</span
         >
         <Button size="sm" variant="primary" icon="refresh-cw" onclick={restart}>{t('Restart')}</Button>
         <Button size="sm" icon="x" onclick={close}>{t('Close')}</Button>

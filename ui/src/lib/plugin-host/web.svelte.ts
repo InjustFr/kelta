@@ -1,4 +1,4 @@
-// Running web tools, keyed by tool instance id. Web panes only carry the instance id, so the URL
+// Live web tools, keyed by tool instance id. Web panes only carry the instance id, so the URL
 // and embed mode come from `tool_open` results (UI-opened tools) and from the backend's
 // `kelta.tool_handle` / `kelta.tool_exited` relays (`plugin.event` with the tool instance id).
 

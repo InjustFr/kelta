@@ -25,8 +25,7 @@ export type SheetKey =
   | 'reviews.comment'
   | 'workflow_run'
   | 'groom';
-/** `reopen`: the switcher listing closed projects only (#363). */
-export type OverlayKey = 'palette' | 'switcher' | 'reopen' | 'capture';
+export type OverlayKey = 'palette' | 'switcher' | 'capture';
 /** The cross-project views (SPEC §1), shown outside any project. */
 export type GlobalView = 'tickets' | 'now' | 'reviews' | 'workflows' | 'overview';
 /** The global views' built-in layout (a tab per view) and `projectId` of their panes: never a real
@@ -43,7 +42,7 @@ export class UiStore {
   /** Initial query for the palette (e.g. "Move SHOP-142 to…"). */
   paletteQuery = $state('');
   sheets = $state<SheetEntry[]>([]);
-  /** The switcher runs as `pickProject`'s picker (its placeholder and pending answer) while set. */
+  /** pickProject's project picker (overlay 'switcher'): its placeholder and pending answer, while set. */
   pick = $state<{ placeholder: string; resolve: (id: string | null) => void } | null>(null);
   /** Window visibility/focus as seen by the webview. */
   focused = $state(true);

@@ -3,7 +3,7 @@
 
 import { SvelteMap } from 'svelte/reactivity';
 
-/** Running actions per row key (a count: two actions on one row keep the spinner until both end). */
+/** Actions in flight per row key (a count: two actions on one row keep the spinner until both end). */
 const running = new SvelteMap<string, number>();
 
 export const inflight = {

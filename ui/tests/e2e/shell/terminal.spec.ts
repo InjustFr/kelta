@@ -53,7 +53,7 @@ test.describe('terminal pane', () => {
     await boot(page);
     await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
-    await expect(pane.getByTestId('exit-banner')).toContainText('Exited');
+    await expect(pane.getByTestId('exit-banner')).toContainText('Failed with exit code 1');
     await page.locator(`[data-pane-id="billing-p3"]`).click();
     await page.locator(`[data-session-id="${SESSIONS.billingExited}"] .xterm-helper-textarea`).focus();
     await page.keyboard.press('Enter');

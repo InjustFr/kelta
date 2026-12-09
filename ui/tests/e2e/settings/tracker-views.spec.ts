@@ -54,7 +54,7 @@ test('off: the empty project, the palette and Settings › Projects never mentio
   await page.keyboard.press('Meta+K');
   await expect(page.getByTestId('palette-input')).toHaveAttribute(
     'placeholder',
-    'Search actions, projects, sessions…',
+    'Search work, actions and settings',
   );
   await page.keyboard.press('Escape');
 

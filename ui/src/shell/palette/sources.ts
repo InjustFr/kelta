@@ -1,17 +1,26 @@
-// Palette items (SPEC §1): actions, projects, sessions across projects, tools, plugin commands,
-// settings sections and keys and pull requests are built synchronously from the stores; tickets come
-// from `tracker_search`. Every item carries its own `run`.
+// Palette items (SPEC §1, #660): three sections, Work (work items, sessions, runs and projects), Actions
+// (actions, tools, plugin commands) and Settings (the few keys a person searches for), plus Tickets and
+// Pull requests while tracker views are on. All but tickets (`tracker_search`) are built synchronously
+// from the stores. Every item carries its own `run`.
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import { dispatch, hasAction } from '$lib/actions';
 import { settingsSections } from '$app/registry';
-import type { CommandDef, JsonValue, ProjectId, SessionInfo, TemplateCtx, TicketItem } from '$lib/gen';
+import type {
+  CommandDef,
+  JsonValue,
+  ProjectId,
+  SessionInfo,
+  TemplateCtx,
+  TicketItem,
+  WorkItem,
+} from '$lib/gen';
 import { ACTIONS } from '$lib/gen/actions';
 import { effectiveChords } from '$lib/keys/manager';
 import { paneSession } from '$lib/layout';
 import { trackerAssign } from '$lib/ipc/commands';
 import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
-import { reasonOf, STATE_WORD, stateOf, type RunState } from '$lib/state';
+import { reasonOf, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
 import { GROUPS } from '../../views/overview/overview';
@@ -31,32 +40,22 @@ import {
 import { keyShown, SECTION_ROOTS, sectionShown } from '../../views/settings/lib/sections';
 import { configWorkflows, pickWorkflow, runWorkflowOn } from '../../views/tickets/workflow.svelte';
 import { focusedWorkItem } from '../../views/work/actions';
-import { canMakeWorkItem, phaseNow, sessionLabel, unfinishedWork, workTitle } from '../../views/work/live';
+import { canMakeWorkItem, keyed, sessionLabel, unfinishedWork, workTitle } from '../../views/work/live';
 import { goToWork } from '../../views/work/nav';
 import { startAnotherPr, startWorkOnTicket, ticketWork } from '../../views/work/startWork';
 import { workKey } from '../../views/work/phase';
-import { recentPlaces } from '../jumplist';
 import { sessionIcon, sessionKindName, toolIcon } from '../labels';
 import { activateProject, focusedPane, focusedSession, openContent, railTools, revealSession } from '../nav';
 
-export type PaletteGroup =
-  | 'Recent'
-  | 'Work items'
-  | 'Sessions'
-  | 'Workflow runs'
-  | 'Projects'
-  | 'Actions'
-  | 'Tools'
-  | 'Commands'
-  | 'Tickets'
-  | 'Pull requests'
-  | 'Settings';
+export type PaletteGroup = 'Work' | 'Actions' | 'Tickets' | 'Pull requests' | 'Settings';
 
 export interface PaletteItem {
   id: string;
   group: PaletteGroup;
   label: string;
   detail?: string;
+  /** Project name, its own column (#660). */
+  project?: string;
   /** Extra words matched by the query, not shown. */
   keywords?: string;
   kbd?: string;
@@ -72,18 +71,12 @@ export interface PaletteItem {
   run: () => void | Promise<void>;
 }
 
-/** Display order of the groups when the query is empty (headers are translated where shown). */
+/** Display order of the sections when the query is empty (headers are translated where shown). */
 export const GROUP_ORDER: readonly PaletteGroup[] = [
-  msg('Recent'),
-  msg('Sessions'),
-  msg('Workflow runs'),
-  msg('Work items'),
-  msg('Actions'),
-  msg('Projects'),
-  msg('Tools'),
-  msg('Commands'),
+  msg('Work'),
   msg('Tickets'),
   msg('Pull requests'),
+  msg('Actions'),
   msg('Settings'),
 ];
 
@@ -91,7 +84,7 @@ export const GROUP_ORDER: readonly PaletteGroup[] = [
 const PREFIXES: Record<string, readonly PaletteGroup[]> = {
   '#': ['Tickets'],
   '!': ['Pull requests'],
-  '>': ['Actions', 'Commands', 'Tools'],
+  '>': ['Actions'],
   ',': ['Settings'],
 };
 
@@ -104,7 +97,7 @@ export function parseQuery(query: string): { groups: readonly PaletteGroup[] | n
 
 /** Text matched against the query. */
 export function itemText(item: PaletteItem): string {
-  return `${item.label} ${item.detail ?? ''} ${item.keywords ?? ''}`;
+  return `${item.label} ${item.detail ?? ''} ${item.project ?? ''} ${item.keywords ?? ''}`;
 }
 
 /** Detail segments are separated by space, not middle dots (DESIGN §3). */
@@ -117,14 +110,7 @@ function projectName(id: ProjectId): string {
 function sessionDetail(s: SessionInfo): string {
   const kind = sessionKindName(s.kind);
   // The kind only adds information when the session was renamed ("claude" titled "claude" says it twice).
-  return [
-    projectName(s.project_id),
-    kind === s.name ? null : kind,
-    s.kind.type === 'claude' || s.exit_code ? t(STATE_WORD[stateOf(s)]) : null,
-    reasonOf(s),
-  ]
-    .filter(Boolean)
-    .join(SEP);
+  return [kind === s.name ? null : kind, reasonOf(s)].filter(Boolean).join(SEP);
 }
 
 export function sessionItems(): PaletteItem[] {
@@ -135,9 +121,10 @@ export function sessionItems(): PaletteItem[] {
     )
     .map((s) => ({
       id: `session:${s.id}`,
-      group: 'Sessions' as const,
+      group: 'Work' as const,
       label: sessionLabel(s),
-      detail: sessionDetail(s),
+      detail: sessionDetail(s) || undefined,
+      project: projectName(s.project_id),
       icon: sessionIcon(s.kind),
       // Shells and editors show their object icon unless they failed (DIRECTION §7).
       state: s.kind.type === 'claude' || s.exit_code ? stateOf(s) : undefined,
@@ -152,8 +139,9 @@ export function runItems(): PaletteItem[] {
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
     .map((r) => ({
       id: `run:${r.id}`,
-      group: 'Workflow runs' as const,
+      group: 'Work' as const,
       label: r.title,
+      project: r.project?.name,
       detail: [r.run!.ticket_key, r.run!.workflow, r.run!.phase].filter(Boolean).join(SEP),
       icon: 'workflow',
       state: r.state,
@@ -161,36 +149,45 @@ export function runItems(): PaletteItem[] {
     }));
 }
 
-/** Every unfinished work item: `KEY title`, the phase as meta; matches key, title, branch. */
+/** A work item's state: its most urgent Claude session's (GROUPS order = nav.ts tabState's URGENCY, as its sidebar tab); none without one. */
+function workState(w: WorkItem): RunState | undefined {
+  const states = w.session_ids.flatMap((id) => {
+    const s = sessions.get(id);
+    return s?.kind.type === 'claude' ? [stateOf(s)] : [];
+  });
+  return GROUPS.find((g) => states.includes(g));
+}
+
+/** Every unfinished work item: `KEY title`, its branch as detail, its project and state as columns; matches key, title, branch. */
 export function workItems(): PaletteItem[] {
   return unfinishedWork().map((w) => {
-    const phase = phaseNow(w);
+    const title = workTitle(w);
     return {
       id: `work:${w.id}`,
-      group: 'Work items' as const,
-      label: `${workKey(w)} ${workTitle(w)}`,
-      detail: [phase.label, w.branch].join(SEP),
+      group: 'Work' as const,
+      label: keyed(workKey(w), title),
+      detail: title === w.branch ? undefined : w.branch,
+      project: projectName(w.project_id),
       icon: 'git-branch',
+      state: workState(w),
       // work_resume recreates a closed tab and resumes Claude.
       run: () => void goToWork(w),
     };
   });
 }
 
-/** `onpick` (ui.pickProject): no Home, the pick is handed over; `closed`: only the closed projects (#363). */
-export function projectItems(
-  only: { closed?: boolean; onpick?: (id: ProjectId) => void } = {},
-): PaletteItem[] {
+/** Every project, open or closed (a closed one reopens, #363); onpick (ui.pickProject): no Home, the pick handed over. */
+export function projectItems(onpick?: (id: ProjectId) => void): PaletteItem[] {
   return projects.list
-    .filter((p) => (!only.onpick || !p.builtin) && (!only.closed || !p.open))
+    .filter((p) => !onpick || !p.builtin)
     .map((p) => ({
       id: `project:${p.id}`,
-      group: 'Projects' as const,
+      group: 'Work' as const,
       label: p.name,
       detail: p.builtin ? t('Home') : p.open ? t('open project') : t('closed project'),
       keywords: p.id,
       icon: p.builtin ? 'house' : 'folder-git-2',
-      run: () => void (only.onpick ? only.onpick(p.id) : openProject(p.id)),
+      run: () => void (onpick ? onpick(p.id) : openProject(p.id)),
     }));
 }
 
@@ -212,6 +209,7 @@ export function actionItems(): PaletteItem[] {
       a.context !== 'external' &&
       // #502: only on a live Claude in no work item, as the sidebar menu.
       (a.id !== 'session.make_work' || (focused !== null && canMakeWorkItem(focused))) &&
+      !['palette.open', 'project.switcher', 'project.open'].includes(a.id) && // they open this palette (#660)
       !a.id.startsWith('project.goto.') &&
       !a.id.startsWith('tool.goto.') &&
       hasAction(a.id) &&
@@ -230,7 +228,7 @@ export function toolItems(): PaletteItem[] {
     const mark = toolIcon(tool);
     const item = {
       id: `tool:${tool.id}`,
-      group: 'Tools' as const,
+      group: 'Actions' as const,
       label: t('Open {name}', { name: tool.label }),
       detail: tool.installed === false ? t('not installed') : (tool.description ?? undefined),
       kbd: tool.keybinding ?? undefined,
@@ -283,7 +281,7 @@ export function commandItems(): PaletteItem[] {
     if (!ctx) return;
     out.push({
       id: `command:${origin}:${cmd.id}`,
-      group: 'Commands',
+      group: 'Actions',
       label: cmd.title,
       detail: origin,
       kbd: cmd.keybinding ?? undefined,
@@ -307,7 +305,7 @@ export function commandItems(): PaletteItem[] {
       const project = s.scope === 'global' ? (projects.home?.id ?? 'home') : projects.activeId;
       out.push({
         id: `command:${p.name}:${p.id}/open:${s.id}`,
-        group: 'Commands',
+        group: 'Actions',
         label: t('Open {name}', { name: s.title }),
         detail: p.name,
         run: () =>
@@ -326,7 +324,7 @@ export function workflowItems(): PaletteItem[] {
   if (!project) return [];
   return configWorkflows('global').map((w) => ({
     id: `workflow:${w.name}`,
-    group: 'Commands' as const,
+    group: 'Actions' as const,
     label: t('Run {workflow}', { workflow: w.label }),
     detail: w.description || undefined,
     icon: 'workflow',
@@ -341,7 +339,17 @@ function valueText(f: LeafField, v: JsonValue | undefined): string | undefined {
   return f.kind === 'int' || f.kind === 'float' || f.kind === 'string' ? String(v) : undefined;
 }
 
-/** Every section, then every key of the loaded schema (label and help as in Settings). */
+/** The settings a person looks for from ⌘K (#660); the full list stays in Settings. */
+const PALETTE_KEYS: readonly string[] = [
+  'app.theme',
+  'terminal.font_family',
+  'terminal.font_size',
+  'notifications.enabled',
+  'app.tracker_views',
+];
+const PALETTE_SECTIONS: readonly string[] = ['keys', 'notifications'];
+
+/** Those few keys and sections of the loaded schema (label and help as in Settings), then the Changed by you and file rows. */
 export function settingsItems(): PaletteItem[] {
   const linux = currentPlatform() === 'linux';
   const sections = settingsSections.filter(
@@ -352,7 +360,7 @@ export function settingsItems(): PaletteItem[] {
   const keys = schema
     ? sections.flatMap((s) =>
         leafFields(schema, SECTION_ROOTS[s.id] ?? [])
-          .filter((f) => keyShown(f.path))
+          .filter((f) => keyShown(f.path) && PALETTE_KEYS.includes(f.path))
           .map((f): PaletteItem => {
             const label = labelOf(f.path);
             const open = (): void => void dispatch('settings.open', { section: s.id, key: f.path });
@@ -373,13 +381,15 @@ export function settingsItems(): PaletteItem[] {
       )
     : [];
   return [
-    ...sections.map((s) => ({
-      id: `setting:${s.id}`,
-      group: 'Settings' as const,
-      label: t('Settings: {section}', { section: t(s.label) }),
-      icon: 'settings',
-      run: () => void dispatch('settings.open', { section: s.id }),
-    })),
+    ...sections
+      .filter((s) => PALETTE_SECTIONS.includes(s.id))
+      .map((s) => ({
+        id: `setting:${s.id}`,
+        group: 'Settings' as const,
+        label: t('Settings: {section}', { section: t(s.label) }),
+        icon: 'settings',
+        run: () => void dispatch('settings.open', { section: s.id }),
+      })),
     {
       id: 'settings:changed',
       group: 'Settings' as const,
@@ -497,39 +507,11 @@ export function ticketItems(hits: readonly TicketItem[]): PaletteItem[] {
   ]);
 }
 
-/**
- * The last places visited (jumplist.ts), most recent first, as the items of `base` with the same
- * id; a ticket or pull request no list holds reopens its pane, a finished work item drops out.
- */
-export function recentItems(base: readonly PaletteItem[]): PaletteItem[] {
-  return recentPlaces().flatMap((r): PaletteItem[] => {
-    const item = base.find((i) => i.id === r.id);
-    if (item) return [{ ...item, id: `recent:${r.id}`, group: 'Recent' }];
-    const { project, content } = r;
-    if (
-      !project ||
-      !settings.trackerViews ||
-      (content?.kind !== 'ticket_detail' && content?.kind !== 'review_detail')
-    )
-      return [];
-    return [
-      {
-        id: `recent:${r.id}`,
-        group: 'Recent',
-        label: r.label,
-        icon: content.kind === 'ticket_detail' ? 'ticket' : 'git-pull-request',
-        run: () => void openContent(project, { content, placement: 'new_tab' }),
-      },
-    ];
-  });
-}
-
-/** Every synchronous item, in display order. */
+/** Every synchronous item in display order: Work by state (Needs you first, as Overview's GROUPS), then projects; Actions; Settings. */
 export function buildItems(): PaletteItem[] {
+  const urgency = (i: PaletteItem): number => (i.state ? GROUPS.indexOf(i.state) : GROUPS.length);
   return [
-    ...workItems(),
-    ...sessionItems(),
-    ...runItems(),
+    ...[...workItems(), ...sessionItems(), ...runItems()].sort((a, b) => urgency(a) - urgency(b)),
     ...projectItems(),
     ...actionItems(),
     ...toolItems(),

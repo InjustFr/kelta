@@ -92,7 +92,6 @@
     transform: translateX(-50%);
     max-height: 75vh;
     border-radius: var(--k-radius-lg);
-    animation: k-float-in var(--k-duration) var(--k-ease);
   }
 
   header {
