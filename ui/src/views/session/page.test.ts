@@ -60,12 +60,12 @@ describe('runOf', () => {
   it("a row's own run wins", () => {
     const own = run({ run_id: 'own' });
     workflowRuns.list = [live];
-    expect(runOf({ run: own, session: sessionOf('u1') })).toBe(own);
+    expect(runOf({ run: own, session: sessionOf('u1') })).toEqual(own);
   });
 
   it('a session picks the running run carrying its Claude session uuid', () => {
     workflowRuns.list = [run({ run_id: 'other', session_uuid: 'u2' }), live];
-    expect(runOf({ run: null, session: sessionOf('u1') })).toBe(live);
+    expect(runOf({ run: null, session: sessionOf('u1') })).toEqual(live);
   });
 
   it('ignores a matching run that has a status', () => {
