@@ -103,7 +103,7 @@ test.describe('finish', () => {
     expect((await callsOf(page, 'work_finish_merged')).length).toBe(1);
   });
 
-  test('after create_pr the work card goes back to Claude when Claude works again, the track keeping PR as furthest', async ({
+  test('after create_pr the work card goes back to Claude when Claude works again, the track following', async ({
     page,
   }) => {
     await boot(page);
@@ -115,11 +115,9 @@ test.describe('finish', () => {
     await expect(dialog.getByLabel('Title')).toBeFocused();
     await page.keyboard.press('Control+Enter');
     await expect(dialog).toHaveCount(0);
-    await expect(header.getByRole('img', { name: /^At PR,/ })).toBeVisible();
+    await expect(header.getByTestId('line-track')).toHaveAttribute('data-at', 'review');
     await claudeStatus(page, 'working');
     await expect(header).toHaveAttribute('data-phase', 'working');
-    await expect(
-      header.getByRole('img', { name: /^At Claude, .*furthest stage reached: PR$/ }),
-    ).toBeVisible();
+    await expect(header.getByTestId('line-track')).toHaveAttribute('data-at', 'build');
   });
 });

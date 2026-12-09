@@ -90,3 +90,52 @@ fn broken_global_does_not_drop_projects_with_tools() {
     );
     assert_eq!(read(&e.dirs.projects_dir().join("shop.toml")), before, "nothing rewritten");
 }
+
+#[test]
+fn theme_colours_and_bare_projects_become_stored_lines_once() {
+    let e = env();
+    let write = |id: &str, color: &str| {
+        let text = format!("[project]\nid = \"{id}\"\nname = \"{id}\"\n{color}");
+        std::fs::write(e.dirs.projects_dir().join(format!("{id}.toml")), text).unwrap();
+    };
+    write("a", "color = \"theme:blue\"\n");
+    write("b", "color = \"#5E8C4A\"\n");
+    write("c", "");
+    write("d", "color = \"red\"\n");
+    let colors = |svc: &kelta_config::ConfigService| {
+        let mut all: Vec<_> = svc.projects().iter().map(|p| (p.id.to_string(), p.color.clone())).collect();
+        all.sort();
+        all.into_iter().map(|(_, c)| c).collect::<Vec<_>>()
+    };
+    let want =
+        [Some("line:azure".to_owned()), Some("#5E8C4A".to_owned()), Some("line:teal".to_owned()), None];
+    let svc = e.load();
+    assert_eq!(svc.migrate_project_lines().unwrap(), 2);
+    assert_eq!(colors(&svc), want);
+    let texts: Vec<String> =
+        ["a", "b", "c", "d"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
+    assert!(texts[3].contains("color = \"red\""), "an invalid colour is left for the user");
+
+    let svc = e.load();
+    assert_eq!(colors(&svc), want);
+    assert_eq!(svc.migrate_project_lines().unwrap(), 0);
+    let again: Vec<String> =
+        ["a", "b", "c", "d"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
+    assert_eq!(again, texts);
+    assert_eq!(svc.issues().len(), 1, "the bad colour keeps its warning: {:?}", svc.issues());
+}
+
+#[test]
+fn an_invalid_project_does_not_stall_the_line_migration() {
+    let e = env();
+    let write = |id: &str, extra: &str| {
+        let text = format!("[project]\nid = \"{id}\"\nname = \"{id}\"\n{extra}");
+        std::fs::write(e.dirs.projects_dir().join(format!("{id}.toml")), text).unwrap();
+    };
+    write("a", "default_template = \"nope\"\n"); // sorts first, fails to load
+    write("b", "color = \"theme:blue\"\n");
+    let svc = e.load();
+    assert_eq!(svc.migrate_project_lines().unwrap(), 1);
+    let b = svc.projects().into_iter().find(|p| p.id.to_string() == "b").unwrap();
+    assert_eq!(b.color.as_deref(), Some("line:azure"));
+}

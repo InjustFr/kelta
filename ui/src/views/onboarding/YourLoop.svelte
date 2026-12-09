@@ -4,12 +4,11 @@
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import { ui } from '$lib/stores';
-  import { Button, currentPlatform, formatChord, Icon } from '$lib/ui';
+  import { Button, currentPlatform, formatChord, Icon, LineTrack } from '$lib/ui';
 
   import { chordFor } from '../../shell/labels';
   import { openView } from '../../shell/nav';
-  import StageTrack from '../work/shared/StageTrack.svelte';
-  import { stage } from '../work/stage';
+  import { lineOf, stage } from '../work/stage';
   import { LOOP_STEPS, loopCurrent, type LoopStepId } from './firstRun';
 
   let { done }: { done: Record<LoopStepId, boolean> } = $props();
@@ -21,7 +20,7 @@
 
 <section class="loop" data-testid="your-loop" aria-labelledby="loop-h">
   <h2 id="loop-h">{t('Your loop')}</h2>
-  <div class="track"><StageTrack stage={track} named /></div>
+  <div class="track"><LineTrack color={null} {...lineOf(track)} /></div>
   <ol>
     {#each LOOP_STEPS as step (step.id)}
       <li class:current={step.id === current} aria-current={step.id === current ? 'step' : undefined}>

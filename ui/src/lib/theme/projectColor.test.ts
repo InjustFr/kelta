@@ -9,6 +9,7 @@ import {
   LEGACY_SWATCHES,
   parseProjectColor,
   pickerSlots,
+  projectLine,
   resolveProjectColor,
   slotLabel,
   SLOTS,
@@ -90,6 +91,21 @@ describe('resolveProjectColor', () => {
     expect(slotLabel('green')).toBe('Green');
     expect(slotLabel('bright-blue')).toBe('Bright blue');
   });
+});
+
+describe('projectLine (#650)', () => {
+  const line = (hue: string, cased = false) => ({ color: `var(--line-${hue})`, cased });
+  it.each([
+    ['line:teal', line('teal')],
+    ['line:silver-cased', line('silver', true)],
+    ['line:red', null],
+    ['theme:blue', line('azure')],
+    ['theme:bright-magenta', line('orchid')],
+    ['#3e7cb1', line('azure')],
+    ['#ff8800', { color: '#ff8800', cased: false }],
+    ['#f80', { color: '#ff8800', cased: false }],
+    [null, null],
+  ])('%s', (stored, want) => expect(projectLine(stored)).toEqual(want));
 });
 
 describe('pickerSlots', () => {
