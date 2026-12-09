@@ -52,6 +52,18 @@ test('1 retries the run on its ticket', async ({ page }) => {
   await expect(page.getByTestId('toasts')).toContainText('kelta-ticket-pass started on SHOP-151');
 });
 
+test('1 retries and the page follows the new run without going back to Home (#722)', async ({ page }) => {
+  await openFailed(page);
+  await page.keyboard.press('1');
+  await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  const id = await page.evaluate(() => window.__keltaMock!.state.sessions.at(-1)!.id);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
+  await expect(page.getByTestId('global-host')).toBeVisible();
+  await expect(page.getByTestId('view-header-title')).toContainText('Home › SHOP-151');
+  await expect(page.getByTestId('failed-centre')).toHaveCount(0);
+  await expect(page.getByTestId('session-status')).not.toContainText('Failed');
+});
+
 test('2 opens the terminal', async ({ page }) => {
   await openFailed(page);
   await page.keyboard.press('2');

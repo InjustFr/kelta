@@ -127,7 +127,9 @@ test('Home: a run whose session Kelta did not start cannot be stopped, and says 
     .toEqual([{ id: SESSIONS.shopClaude }]);
 });
 
-test('work session page: ⌘. stops its session, Stopped shows, no confirm', async ({ page }) => {
+test('work session page: ⌘. stops its session, no confirm, the page reads as its Home row (#722)', async ({
+  page,
+}) => {
   await boot(page);
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
@@ -138,5 +140,5 @@ test('work session page: ⌘. stops its session, Stopped shows, no confirm', asy
     .poll(async () => (await stops(page)).map((c) => c.args))
     .toEqual([{ id: SESSIONS.shopClaude }]);
   await expect(confirm(page)).toHaveCount(0);
-  await expect(page.getByTestId('session-status')).toContainText('Stopped');
+  await expect(page.getByTestId('session-status')).toContainText('Working');
 });

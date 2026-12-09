@@ -57,15 +57,15 @@ export async function pickWorkflow(ref: TicketRef): Promise<void> {
   else ui.openSheet('workflow_run', { ticket: ref, workflows: list });
 }
 
-export async function runWorkflow(ref: TicketRef, workflow: string): Promise<void> {
+export async function runWorkflow(ref: TicketRef, workflow: string): Promise<WorkflowStart | null> {
   try {
-    announce(
-      await workflowRun({ ticket: ref, workflow }),
-      t('{workflow} started on {key}', { workflow, key: ref.key }),
-    );
+    const start = await workflowRun({ ticket: ref, workflow });
+    announce(start, t('{workflow} started on {key}', { workflow, key: ref.key }));
+    return start;
   } catch (err) {
     // Held by a work item that is not a run: the backend names the holder (`KEY is held by …`).
     toasts.error(err);
+    return null;
   }
 }
 
