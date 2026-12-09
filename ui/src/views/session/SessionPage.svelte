@@ -19,6 +19,7 @@
   import { homeRows, isRunRow, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
+  import { disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import Log from '../work/story/Log.svelte';
@@ -26,7 +27,7 @@
   import Section from '../work/story/Section.svelte';
   import DiffView from './DiffView.svelte';
   import { stations } from './page';
-  import { disarm, mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
+  import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
@@ -83,7 +84,8 @@
   );
 
   const review = $derived(reviewing(item, phase));
-  const draft = $derived(new ReviewDraft(item?.id ?? content.id));
+  const draftId = $derived(item?.id ?? content.id);
+  const draft = $derived(new ReviewDraft(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
 
   let replying = $state(false);
@@ -156,7 +158,7 @@
               variant="ghost"
               data-testid="session-merge-cancel"
               title={tip(t('Cancel the merge'), 'page.undo')}
-              onclick={() => item && void disarm(item)}>{t('Cancel')}</Button
+              onclick={() => item && void disarmMerge(item)}>{t('Cancel')}</Button
             >
           {/if}
           {#if project}

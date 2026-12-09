@@ -1,8 +1,7 @@
 import type { WorkItem, WorkItemId } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
-import { workDisarmMerge } from '$lib/ipc/commands';
 import type { RunState } from '$lib/state';
-import { reviews, toasts, work } from '$lib/stores';
+import { reviews, work } from '$lib/stores';
 import { reviewKey } from '$lib/stores/reducers';
 
 import type { FooterKey } from '../../shell/KeyFooter.svelte';
@@ -73,16 +72,11 @@ export function mergingWord(item: WorkItem): string {
   return pending ? t('Merging when {check} passes', { check: pending }) : t('Merging when CI passes');
 }
 
-export const disarm = (item: WorkItem): Promise<void> =>
-  workDisarmMerge({ id: item.id }).then(
-    (w) => void work.upsert(w),
-    (err: unknown) => void toasts.error(err, t('Cancel the merge')),
-  );
-
 export const reviewKeys = (armed: boolean): FooterKey[] => [
   armed ? { ids: ['page.undo'], label: t('Cancel the merge') } : { ids: ['lane.approve'] },
   { ids: ['diff.prev_file', 'diff.next_file'], label: t('File') },
-  { ids: ['lane.prev', 'lane.next'], label: t('Change') },
+  { ids: ['lane.prev', 'lane.next'], label: t('Line') },
+  { ids: ['diff.prev_hunk', 'diff.next_hunk'], label: t('Hunk') },
   { ids: ['diff.comment'] },
   { ids: ['diff.viewed'] },
 ];

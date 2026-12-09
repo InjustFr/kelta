@@ -37,6 +37,16 @@ test('] and [ move between files', async ({ page }) => {
   await expect(page.getByTestId('diff-file-at')).toHaveText('File 1 of 3');
 });
 
+test('J and K move line by line so C can target any line', async ({ page }) => {
+  await openReview(page);
+  const focused = page.locator('[data-testid="diff-row"][data-focused]');
+  const first = await focused.innerText();
+  await page.keyboard.press('j');
+  expect(await focused.innerText()).not.toBe(first);
+  await page.keyboard.press('k');
+  await expect(focused).toHaveText(first);
+});
+
 test('C on a line, then ⌘↩, sends the comment to the session', async ({ page }) => {
   await openReview(page);
   await page.keyboard.press('c');

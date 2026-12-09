@@ -1,13 +1,12 @@
 <script lang="ts">
   import type { ProjectInfo, WorkItem } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
-  import { workArmMerge } from '$lib/ipc/commands';
-  import { settings, toasts, work } from '$lib/stores';
   import { Button } from '$lib/ui';
 
   import { pageKeys } from '../../shell/pageKeys';
   import { tip } from '../../shell/labels';
-  import { disarm, mergingWord, type ReviewDraft } from './review.svelte';
+  import { armMerge, disarmMerge } from '../work/fixloop.svelte';
+  import { mergingWord, type ReviewDraft } from './review.svelte';
 
   interface Props {
     item: WorkItem;
@@ -20,35 +19,20 @@
 
   let field = $state<HTMLTextAreaElement>();
   const hasDeploy = $derived(project?.deploy_after_merge != null);
-  let deploy = $derived(project?.deploy_after_merge ?? false);
+  const deployDefault = $derived(project?.deploy_after_merge ?? false);
+  let deploy = $derived(deployDefault);
 
   export function request(): void {
     field?.focus();
-  }
-
-  async function approve(): Promise<void> {
-    const method = settings.value(item.project_id)?.work.pr.merge_method ?? 'squash';
-    try {
-      work.upsert(await workArmMerge({ id: item.id, method, deploy: hasDeploy && deploy }));
-    } catch (err) {
-      toasts.error(err, t('Approve and merge after CI'));
-      return;
-    }
-    toasts.undoable(
-      t('{name}: merges when ready, then finishes', { name: item.ticket?.key ?? item.branch }),
-      () => void disarm(item),
-      undefined,
-      t('Cancel'),
-    );
   }
 
   $effect(() => {
     if (!active) return;
     return pageKeys({
       'lane.approve': () => {
-        if (!item.auto_finish) void approve();
+        if (!item.auto_finish) void armMerge(item, hasDeploy && deploy);
       },
-      ...(item.auto_finish ? { 'page.cancel': () => void disarm(item) } : {}),
+      ...(item.auto_finish ? { 'page.cancel': () => void disarmMerge(item) } : {}),
     });
   });
 </script>
@@ -64,11 +48,17 @@
       data-testid="ship-approve"
       title={tip(t('Approve and merge after CI'), 'lane.approve')}
       disabled={item.auto_finish}
-      onclick={() => void approve()}>{t('Approve and merge after CI')}</Button
+      onclick={() => void armMerge(item, hasDeploy && deploy)}>{t('Approve and merge after CI')}</Button
     >
     {#if hasDeploy}
       <label class="deploy">
-        <input type="checkbox" data-testid="ship-deploy" bind:checked={deploy} disabled={item.auto_finish} />
+        <input
+          type="checkbox"
+          data-testid="ship-deploy"
+          checked={item.auto_finish ? item.deploy_after_merge : deploy}
+          onchange={(e) => (deploy = e.currentTarget.checked)}
+          disabled={item.auto_finish}
+        />
         {t('Then deploy to production')}
       </label>
     {/if}

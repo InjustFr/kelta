@@ -52,8 +52,13 @@
   });
   const file = $derived(parsed[at]);
   const rows = $derived(file?.rows ?? []);
+  const binary = $derived(/Binary files .* differ|GIT binary patch/.test(file?.text ?? ''));
   const starts = $derived(rows.flatMap((r, i) => (r.kind === 'hunk' ? [i + 1] : [])));
   const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+  const tabLabel = (p: string): string => {
+    const shared = parsed.some((f) => f.path !== p && baseName(f.path) === baseName(p));
+    return shared ? p.split('/').slice(-2).join('/') : baseName(p);
+  };
 
   $effect(() => {
     const id = item.id;
@@ -93,6 +98,10 @@
     at = i;
     focus = 1;
     commenting = null;
+  }
+
+  function line(d: number): void {
+    focus = Math.min(Math.max(focus + d, 0), Math.max(rows.length - 1, 0));
   }
 
   function hunk(d: number): void {
@@ -143,8 +152,10 @@
     return pageKeys({
       'diff.next_file': () => go(at + 1),
       'diff.prev_file': () => go(at - 1),
-      'lane.next': () => hunk(1),
-      'lane.prev': () => hunk(-1),
+      'lane.next': () => line(1),
+      'lane.prev': () => line(-1),
+      'diff.next_hunk': () => hunk(1),
+      'diff.prev_hunk': () => hunk(-1),
       'diff.comment': () => void comment(),
       'diff.viewed': mark,
     });
@@ -173,11 +184,14 @@
   {#if body || item.claude_message}
     <div class="summary" data-testid="diff-summary">
       <span class="label">{t("Claude's summary")}</span>
-      {#if body}
-        <HtmlContent html={body} />
-      {:else}
-        <p class="text">{item.claude_message}</p>
-      {/if}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="summary-body" tabindex="0" role="region" aria-label={t("Claude's summary")}>
+        {#if body}
+          <HtmlContent html={body} />
+        {:else}
+          <p class="text">{item.claude_message}</p>
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -187,17 +201,19 @@
     <div class="box">
       <div class="files">
         {#if parsed.length <= TABS_MAX}
-          <Tabs
-            label={t('Files')}
-            value={file.path}
-            items={parsed.map((f) => ({
-              id: f.path,
-              label: `${baseName(f.path)} +${f.add} −${f.del}`,
-              title: f.path,
-              icon: viewed.has(f.path) ? 'check' : undefined,
-            }))}
-            onchange={(p) => go(parsed.findIndex((f) => f.path === p))}
-          />
+          <div class="tabs">
+            <Tabs
+              label={t('Files')}
+              value={file.path}
+              items={parsed.map((f) => ({
+                id: f.path,
+                label: `${tabLabel(f.path)} +${f.add} −${f.del}`,
+                title: f.path,
+                icon: viewed.has(f.path) ? 'check' : undefined,
+              }))}
+              onchange={(p) => go(parsed.findIndex((f) => f.path === p))}
+            />
+          </div>
         {:else}
           <Button size="sm" variant="ghost" data-testid="diff-files" onclick={openFiles}
             >{tn('{n} file ▾', '{n} files ▾', parsed.length)}</Button
@@ -209,7 +225,9 @@
       </div>
       <div class="code">
         {#if !rows.length}
-          <p class="empty">{t('Binary file')}</p>
+          <p class="empty">
+            {binary ? t('Binary file') : t('No content change')}
+          </p>
         {/if}
         {#each rows as r, i (i)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -218,6 +236,7 @@
             data-testid="diff-row"
             data-kind={r.kind}
             data-focused={i === focus || undefined}
+            aria-current={i === focus ? 'true' : undefined}
             onclick={() => (focus = i)}
           >
             <span class="gutter">{r.line ?? ''}</span>
@@ -296,7 +315,8 @@
 
   .summary {
     display: flex;
-    gap: var(--k-s4);
+    flex-direction: column;
+    gap: var(--k-s1);
     padding: var(--k-s3) var(--k-s4);
     background: var(--surface-1);
     border: 1px solid var(--rule-1);
@@ -305,9 +325,12 @@
     color: var(--ink-2);
   }
 
+  .summary-body {
+    max-height: 160px;
+    overflow: auto;
+  }
+
   .label {
-    flex: none;
-    width: 64px;
     font: var(--type-label);
     color: var(--ink-3);
   }
@@ -336,7 +359,13 @@
     border-bottom: 1px solid var(--rule-1);
   }
 
+  .tabs {
+    min-width: 0;
+    overflow-x: auto;
+  }
+
   .at {
+    flex: none;
     margin-left: auto;
   }
 
