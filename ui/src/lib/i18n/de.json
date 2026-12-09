@@ -2935,6 +2935,7 @@
   "Switch to a project, or create one from a code folder.": "Wechseln Sie zu einem Projekt oder erstellen Sie eines aus einem Code-Ordner.",
   "Stopped": "Gestoppt",
   "Run failed": "Lauf fehlgeschlagen",
+  "Merge failed": "Zusammenführen fehlgeschlagen",
   "Write to Claude": "An Claude schreiben",
   "Diff": "Diff",
   "Approve merge": "Merge freigeben",
