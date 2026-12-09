@@ -33,6 +33,7 @@
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import { blockedReason } from '../work/actions';
   import { questionOf } from '../work/phase';
+  import { lane } from '../capture/lane.svelte';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
@@ -104,6 +105,12 @@
   $effect(() => {
     const i = visible.findIndex((r) => r.id === selId);
     if (i >= 0) lastIdx = i;
+  });
+  // New work opens on the selected lane's project (#659).
+  $effect(() => {
+    if (!shown || !focused) return; // a terminal focused beside this pane has no focused lane
+    lane.project = cur?.project?.id ?? projCur?.id ?? null;
+    return () => (lane.project = null);
   });
 
   let root = $state<HTMLElement>();

@@ -6,10 +6,14 @@ import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers
 
 test.beforeEach(({ page }) => withTracker(page));
 
-/** ⌘T, Enter (Claude and the editor, a new tab), then the id of the new Claude: the only one in no item. */
+/** `kelta-ctl new` (Claude and the editor, a new tab), then the id of the new Claude: the only one in no item. */
 async function plainClaude(page: Page): Promise<string> {
-  await dispatch(page, 'session.new');
-  await page.getByTestId('new-session-start').click();
+  await page.evaluate(() =>
+    window.__keltaMock!.emit({
+      type: 'ctl.command',
+      cmd: { cmd: 'new', project: 'shop', template: 'claude+editor', cwd: null },
+    } as never),
+  );
   await page
     .locator(
       '[data-testid="workspace"] [data-testid="pane"][data-focused="true"] [data-testid="terminal-pane"][data-attached="true"]',
