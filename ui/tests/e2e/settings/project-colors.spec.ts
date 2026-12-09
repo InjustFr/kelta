@@ -23,12 +23,11 @@ async function editProject(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: `Edit ${name}` }).click();
 }
 
-test('Settings offers the six project lines; the rail swatch strokes the stored line, a legacy hex stays painted', async ({
+test('Settings offers the six project lines; the rail swatch strokes the stored line, a stored hex paints its nearest line', async ({
   page,
 }) => {
   await boot(page);
-  // Shop's sample colour is a custom hex: it stays painted as typed.
-  await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#e07a5f'));
+  await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#d77be6'));
 
   await editProject(page, 'Shop');
   await expect(page.locator('[data-line]')).toHaveCount(6);

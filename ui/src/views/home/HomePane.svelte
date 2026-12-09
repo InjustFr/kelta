@@ -2,6 +2,7 @@
   // Home (#658): every work item, grouped by project, each on its own line track.
   import type { PaneProps } from '$app/registry';
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId } from '$lib/gen';
@@ -50,6 +51,11 @@
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
   let over = false;
+  const asked = new SvelteSet<string>();
+  const release = (): void => {
+    held = null;
+    asked.clear();
+  };
   const hold = (): void => {
     if (held) return;
     held = openIds(live);
@@ -58,6 +64,7 @@
 
   let since = $state<SinceYouLooked>();
   let panelId = $state<string | null>(null);
+  const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
   const doneShown = (l: Lane) => home.filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
   const headline = $derived(phrases(counts(all)));
@@ -127,9 +134,10 @@
   });
 
   let root = $state<HTMLElement>();
+  let listbox = $state<HTMLElement>();
 
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (focused && root && !root.contains(document.activeElement)) listbox?.focus({ preventScroll: true });
   });
 
   function step(delta: number): void {
@@ -163,6 +171,7 @@
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
     !!cur &&
+    (cur.attempts ?? 1) <= 1 &&
     (cur.id === home.selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)));
 
@@ -228,20 +237,19 @@
   const branchOf = (l: Lane) => (l.project?.repos.find((r) => r.primary) ?? l.project?.repos[0])?.base;
 </script>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="k-listpane home"
   data-page
   data-testid="home-pane"
   bind:this={root}
   use:onStop={stopSelected}
-  tabindex="0"
-  role="listbox"
-  aria-label={t('Home')}
-  aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
+  tabindex="-1"
+  onfocus={() => listbox?.focus({ preventScroll: true })}
   {onkeydown}
   onfocusin={hold}
   onfocusout={(e) => {
-    if (!over && !root?.contains(e.relatedTarget as Node | null)) held = null;
+    if (!over && !root?.contains(e.relatedTarget as Node | null)) release();
   }}
   onpointerenter={() => {
     over = true;
@@ -249,7 +257,7 @@
   }}
   onpointerleave={() => {
     over = false;
-    if (!root?.contains(document.activeElement)) held = null;
+    if (!root?.contains(document.activeElement)) release();
   }}
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
@@ -262,7 +270,7 @@
           data-bucket={p.bucket}
           aria-pressed={home.filter === p.bucket}
           onclick={() => (home.filter = home.filter === p.bucket ? null : p.bucket)}
-          >{p.text}{p.bucket === 'needs' || i === headline.length - 1 ? '.' : ','}</button
+          >{p.text}{i === headline.length - 1 ? '.' : ','}</button
         >
       {/each}
     </p>
@@ -270,14 +278,17 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      rows={held && panelId === null ? [] : rows}
+      rows={held && panelId === null ? rows.filter((r) => asked.has(r.id)) : rows}
       now={clock.now}
       {shown}
       onleave={() => {
         home.selId = null;
-        root?.focus();
+        listbox?.focus({ preventScroll: true });
       }}
-      oncurrent={(id) => (panelId = id)}
+      oncurrent={(id) => {
+        panelId = id;
+        if (id) asked.add(id);
+      }}
     />
     {#if firstRun}
       <EmptyState
@@ -310,54 +321,69 @@
         >
       </div>
     {/if}
-    {#each view as lane (lane.key)}
-      <section
-        class="lane"
-        role="group"
-        data-testid="home-lane"
-        data-project={lane.key}
-        aria-label={lane.project?.name ?? t('No project')}
-      >
-        <div
-          class="head"
-          data-testid="home-lane-head"
+    <div
+      class="lanes"
+      role="listbox"
+      tabindex="0"
+      data-page
+      data-testid="home-listbox"
+      bind:this={listbox}
+      aria-label={t('Home')}
+      aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
+    >
+      {#each view as lane (lane.key)}
+        <section
+          class="lane"
+          role="group"
+          data-testid="home-lane"
           data-project={lane.key}
-          aria-current={all.length === 0 && lane.project && lane.project.id === projCur?.id
-            ? 'true'
-            : undefined}
+          aria-label={lane.project?.name ?? t('No project')}
         >
-          <LineTrunk color={lane.project?.color} head end={!lane.open.length && !lane.done.length} />
-          <span class="name">{lane.project?.name ?? t('No project')}</span>
-          {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
-          <span class="words">{lane.words}</span>
-        </div>
-        {#each lane.open as row (row.id)}
-          {@render laneRow(row)}
-        {/each}
-        {#if lane.done.length}
-          <button
-            type="button"
-            tabindex="-1"
-            class="fold"
-            data-testid="home-fold"
-            aria-expanded={doneShown(lane)}
-            onclick={() => {
-              if (home.filter === 'done') return; // already shown
-              if (!expanded.delete(lane.key)) expanded.add(lane.key);
-            }}
+          <div
+            class="head"
+            data-testid="home-lane-head"
+            data-project={lane.key}
+            aria-current={all.length === 0 && lane.project && lane.project.id === projCur?.id
+              ? 'true'
+              : undefined}
           >
-            <LineTrunk color={lane.project?.color} />
-            {tn('{n} done today', '{n} done today', lane.done.length)}
-            <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
-          </button>
-          {#if doneShown(lane)}
-            {#each lane.done as row (row.id)}
-              {@render laneRow(row)}
-            {/each}
+            <LineTrunk color={lane.project?.color} head end={!lane.open.length && !lane.done.length} />
+            <span class="name">{lane.project?.name ?? t('No project')}</span>
+            {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
+            <span class="words">{lane.words}</span>
+          </div>
+          {#each lane.open as row (row.id)}
+            {@render laneRow(row)}
+          {/each}
+          {#if lane.done.length}
+            <button
+              type="button"
+              role="option"
+              tabindex="-1"
+              class="fold"
+              data-testid="home-fold"
+              aria-selected="false"
+              aria-label={doneShown(lane)
+                ? t('{label}, shown', { label: foldLabel(lane) })
+                : t('{label}, hidden', { label: foldLabel(lane) })}
+              onclick={() => {
+                if (home.filter === 'done') return; // already shown
+                if (!expanded.delete(lane.key)) expanded.add(lane.key);
+              }}
+            >
+              <LineTrunk color={lane.project?.color} />
+              {foldLabel(lane)}
+              <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
+            </button>
+            {#if doneShown(lane)}
+              {#each lane.done as row (row.id)}
+                {@render laneRow(row)}
+              {/each}
+            {/if}
           {/if}
-        {/if}
-      </section>
-    {/each}
+        </section>
+      {/each}
+    </div>
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
 </div>
@@ -371,7 +397,7 @@
     onselect={() => {
       inlineConfirm.cancel();
       home.selId = row.id;
-      root?.focus();
+      listbox?.focus({ preventScroll: true });
     }}
     onopen={() => void openRow(row)}
   />
@@ -405,7 +431,7 @@
   .fold:focus-visible {
     outline-offset: -2px;
   }
-  .headline [data-bucket='needs'] {
+  .headline :is([data-bucket='needs'], [data-bucket='turn']) {
     color: var(--signal-text);
   }
   .headline [data-bucket='failed'] {
@@ -413,6 +439,12 @@
   }
   .headline:has([aria-pressed='true']) button:not([aria-pressed='true']) {
     color: var(--ink-3);
+  }
+  .lanes {
+    outline: none;
+  }
+  .home:has(.lanes:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--k-focus);
   }
   .list {
     grid-row: 3;

@@ -39,7 +39,7 @@ async function only(page: Page, patch: Record<string, Patch>): Promise<void> {
     window.__kelta!.stores.workflowRuns.list = [];
   }, patch);
   await page.getByTestId('header-home').click();
-  await expect(page.getByTestId('home-pane')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
 }
 
 async function twoQuestions(page: Page): Promise<void> {
@@ -113,14 +113,14 @@ test('1 on review ready arms the merge and shows the cancel toast', async ({ pag
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
 });
 
-test('the headline need-you and failed counts equal the panel of N', async ({ page }) => {
+test('the headline need-you, your-turn and failed counts equal the panel of N', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();
   const n = Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
   expect(n).toBeGreaterThan(0);
   const counts = await page
     .locator(
-      '[data-testid="home-headline"] [data-bucket="needs"], [data-testid="home-headline"] [data-bucket="failed"]',
+      '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="failed"])',
     )
     .allTextContents();
   expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);
@@ -236,4 +236,21 @@ test('answering the only decision while Home is focused, a new decision mounts n
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.mouse.move(0, 0);
   await expect(panel(page)).toHaveCount(1);
+});
+
+test('U after answering the only decision while Home is focused brings the panel back', async ({ page }) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: {
+      status_at_ms: Date.now() - 120_000,
+      ask: { question: 'First?', options: ['Alpha', 'Beta'] },
+    },
+  });
+  await expect(meta(page)).toContainText('1 of 1');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press('u');
+  await expect(question(page)).toHaveText('First?');
+  await expect(meta(page)).toContainText('1 of 1');
 });

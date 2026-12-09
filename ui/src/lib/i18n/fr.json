@@ -2986,10 +2986,6 @@
     "one": "{n} en cours",
     "other": "{n} en cours"
   },
-  "{n} in review": {
-    "one": "{n} en revue",
-    "other": "{n} en revue"
-  },
   "{n} failed": {
     "one": "{n} échouée",
     "other": "{n} échouées"
@@ -2998,8 +2994,19 @@
     "one": "{n} CI en échec",
     "other": "{n} CI en échec"
   },
+  "{n} stalled": {
+    "one": "{n} bloquée",
+    "other": "{n} bloquées"
+  },
+  "{n} your turn": {
+    "one": "{n} à vous",
+    "other": "{n} à vous"
+  },
   "What should get done?": "Que faut-il faire ?",
   "No ticket-pass workflow in {project}.": "Aucun workflow ticket-pass dans {project}.",
+  "Try 3 ways": "Essayer de 3 façons",
+  "{n} attempts, keep one": "{n} essais, gardez-en un",
+  "Start tries 3 ways once. {ticket} still files one ticket.": "Démarrer essaie de 3 façons une fois. {ticket} crée toujours un seul ticket.",
   "Decision": "Décision",
   "{what} · {i} of {n} · waiting {time}": "{what} · {i} sur {n} · attend depuis {time}",
   "Review ready": "Revue prête",
@@ -3035,5 +3042,7 @@
   "PR opened": "PR ouverte",
   "CI passing": "CI réussie",
   "CI failing": "CI en échec",
-  "Failed at {phase}": "Échec à {phase}"
+  "Failed at {phase}": "Échec à {phase}",
+  "{label}, shown": "{label}, affichées",
+  "{label}, hidden": "{label}, masquées"
 }

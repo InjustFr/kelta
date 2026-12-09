@@ -658,6 +658,11 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `work_start_now` | `{id}` | `WorkItem` | a `Queued` item starts now, over `claude.max_live` (#141) |
 | `work_queue_front` | `{id}` | `WorkItem` | the `Queued` item starts next |
 | `work_start_claude` | `{id}` | `WorkItem` | a Claude for an item with none alive: resumes its conversation (else a fresh one), split into its work tab |
+| `work_attempts_start` | `{plan, n: 2\|3}` | `Vec<WorkItem>` | #672: attempts of a New work task (a `Branch` source with a task), one item, worktree (`<path>`, `<path>-2`, `<path>-3`), branch, port block and Claude each, all from the plan's base; `WorkItem.attempt` links them. `InvalidArgument` for a ticket source or n outside 2..3 |
+| `work_attempts` | `{group}` | `Vec<WorkItem>` | the attempts whose `attempt.group` is `group` (attempt 1's id), by number |
+| `work_attempt_keep` | `{id}` | `Vec<WorkItem>` | the other attempts get `attempt.dropped`; nothing is removed (the 10 s undo window is the UI's, `toasts.undoable`) |
+| `work_attempts_undo` | `{group}` | `Vec<WorkItem>` | clears `dropped` |
+| `work_attempts_commit` | `{group}` | `WorkItem` (the kept one) | the window ended: each dropped attempt's edits are committed, its branch archived as `refs/kelta/archive/<unix-expiry>/<branch>` (7 days, pruned on the next commit), its worktree removed and branch deleted; the kept item's `attempt` is cleared. `Conflict` when nothing is kept |
 | `work_notes` | `{id}` | `ReviewNotes{worktree, notes: Vec<ReviewNote>, since: Option<ReviewDelta>}` | review notes of the item (#133, SQLite `notes`), with `+N/−M since feedback` |
 | `work_note_resolve` | `{id, note: i64}` | `ReviewNotes` | |
 | `work_notes_send` | `{id}` | `ReviewNotes` | the open notes in one message to the item's Claude (held while it works, as `work_send`) |
