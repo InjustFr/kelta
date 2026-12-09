@@ -31,6 +31,7 @@ mod saga;
 mod signals;
 mod status;
 
+pub use claim::is_task_scratch;
 pub use ops::selection_ref;
 pub use plan::pr_title_with_key;
 pub use queue::live_claudes;

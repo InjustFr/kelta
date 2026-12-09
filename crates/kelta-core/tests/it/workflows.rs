@@ -697,3 +697,35 @@ async fn a_pr_workflow_runs_in_its_work_items_worktree_unless_the_def_sets_a_cwd
     assert!(!start.running);
     assert_eq!(spawned(&h, &start.session).1, item.worktree, "the PR's work item wins over the bound repo");
 }
+
+/// #666 over #494: a quick-capture Claude (a scratch item from its task) that then claims a ticket gives its
+/// session to the ticket's item, and the scratch item ends: one item, one PR, one set of outcomes.
+#[tokio::test]
+async fn a_task_session_that_claims_a_ticket_moves_to_the_ticket_item() {
+    use kelta_proto::model::{Placement, TemplateCtx, WorkState};
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, repo) = env(tmp.path());
+    let shop = ProjectId::new("shop");
+    let ctx = TemplateCtx {
+        extra: [("task".to_owned(), "work on SHOP-142".to_owned())].into(),
+        ..TemplateCtx::default()
+    };
+    let sid = h.core.session_spawn_template(&shop, "claude", ctx, Placement::Background).await.unwrap()[0]
+        .id
+        .clone();
+    let scratch = h.core.work_for_session(&sid).await.expect("the task is a scratch item");
+    assert!(scratch.ticket.is_none());
+    let wt = tmp.path().join("runs/ticket-142");
+    git(&repo, &["worktree", "add", "-q", "-b", "feat/ticket-142", wt.to_str().unwrap()]);
+    let claim = RunClaim { session_id: Some(sid.clone()), ..RunClaim::default() };
+    let w = (&*h.core as &dyn CoreApi)
+        .work_claim(&shop, samples::ticket_ref(), Some(wt), None, claim, true)
+        .await
+        .unwrap();
+    assert_eq!(w.session_ids, vec![sid.clone()], "the ticket item has the Claude");
+    assert_eq!(h.core.work_for_session(&sid).await.map(|i| i.id), Some(w.id.clone()));
+    let items = h.core.work_list(None).await.unwrap();
+    let old = items.iter().find(|i| i.id == scratch.id).unwrap();
+    assert_eq!(old.state, WorkState::Finished);
+    assert!(!old.session_ids.contains(&sid));
+}

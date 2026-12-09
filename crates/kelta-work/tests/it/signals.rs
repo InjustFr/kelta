@@ -7,9 +7,12 @@ use std::time::Duration;
 use crate::common::{Fx, git, has_git, project};
 use kelta_proto::api::{CoreApi, WorkStore};
 use kelta_proto::codehost::PrDraft;
+use kelta_proto::error::ErrorCode;
 use kelta_proto::events::{BusEvent, bus};
 use kelta_proto::ids::SessionId;
-use kelta_proto::model::{FinishOpts, SessionKind, SessionStatus, WorkItem, WorkSource};
+use kelta_proto::model::{
+    FinishOpts, SessionInfo, SessionKind, SessionStatus, ShipOrigin, WorkItem, WorkSource,
+};
 use kelta_proto::samples;
 use kelta_work::WorkService;
 use serde_json::json;
@@ -429,4 +432,37 @@ async fn a_rebase_never_puts_upstream_code_in_the_delta() {
     fx.core.publish(hook(&claude, "Stop", json!({})));
     let d = wait_item(&fx, &item, |w| w.review_due).await.delta.unwrap();
     assert_eq!((d.lines, d.files), (2, 2), "the whole branch, no upstream lines");
+}
+
+/// #666: a task item on a folder with no branch refuses Ship and Push (no `git push` of an empty ref); on a
+/// worktree it follows the branch Claude switches to at Stop, so the branch join finds Claude's PR.
+#[tokio::test]
+async fn a_task_item_refuses_ship_without_a_branch_and_follows_claudes_branch_on_stop() {
+    need_git!();
+    let fx = Fx::new();
+    let w = fx.service();
+    let dir = fx.repo.join("sub");
+    std::fs::create_dir_all(&dir).unwrap();
+    let bare = w.task_item(&project(), &dir, "Fix the flake").await.unwrap();
+    assert_eq!(bare.branch, "");
+    let ship = w.create_pr(&bare.id, PrDraft::default(), ShipOrigin::Ui).await.unwrap_err();
+    assert_eq!(ship.code, ErrorCode::InvalidArgument, "{}", ship.message);
+    assert_eq!(w.push(&bare.id, false).await.unwrap_err().code, ErrorCode::InvalidArgument);
+
+    let wt = fx.tmp.path().join("task-wt");
+    git(&fx.repo, &["worktree", "add", "-q", "-b", "feat/a", wt.to_str().unwrap()]);
+    let sid = SessionId::new("task-claude");
+    fx.core.insert_session(SessionInfo {
+        id: sid.clone(),
+        project_id: project(),
+        cwd: wt.clone(),
+        work_item_id: None,
+        ..samples::session_info()
+    });
+    let item = w.task_item(&project(), &wt, "Fix the flake").await.unwrap();
+    assert_eq!(item.branch, "feat/a");
+    fx.store.put_item(&WorkItem { session_ids: vec![sid.clone()], ..item.clone() }).await.unwrap();
+    git(&wt, &["checkout", "-q", "-b", "feat/b"]);
+    fx.core.publish(hook(&sid, "Stop", json!({})));
+    wait_item(&fx, &item, |w| w.branch == "feat/b").await;
 }

@@ -877,6 +877,15 @@ pub enum WorkStatus {
     Stopped,
 }
 
+/// First non-empty line of `s`, trimmed and cut to 80 characters (a git or IO error runs to many lines).
+fn one_line(s: &str) -> String {
+    let l = s.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    match l.char_indices().nth(80) {
+        Some((i, _)) => format!("{}…", &l[..i]),
+        None => l.to_owned(),
+    }
+}
+
 impl WorkStatus {
     // shortcut: English only (like core toasts, i18n.rs); translate through the i18n table when #658/#668 render them.
     /// The one formatter every surface shows.
@@ -887,30 +896,28 @@ impl WorkStatus {
                 format!("Working · {p}, step {n} of {m}")
             }
             Self::Working { phase: Some(p), .. } => format!("Working · {p}"),
-            Self::Needs { question } => {
-                let q = question.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
-                match q.char_indices().nth(80) {
-                    Some((i, _)) => format!("Needs you: {}…", &q[..i]),
-                    None => format!("Needs you: {q}"),
-                }
-            }
+            Self::Needs { question } => format!("Needs you: {}", one_line(question)),
             Self::Turn => "Your turn".into(),
             Self::Stalled => "Stalled".into(),
-            Self::Failed { phase, reason } => match (phase.is_empty(), reason.is_empty()) {
-                (true, _) => format!("Failed: {reason}"),
-                (false, true) => format!("Failed at {phase}"),
-                (false, false) => format!("Failed at {phase}: {reason}"),
-            },
+            Self::Failed { phase, reason } => {
+                let (phase, reason) = (one_line(phase), one_line(reason));
+                match (phase.is_empty(), reason.is_empty()) {
+                    (true, true) => "Failed".into(),
+                    (true, false) => format!("Failed: {reason}"),
+                    (false, true) => format!("Failed at {phase}"),
+                    (false, false) => format!("Failed at {phase}: {reason}"),
+                }
+            }
             Self::ReviewReady { pr, ci, check, .. } => match ci {
                 Some(CiState::Success) => format!("Review ready · PR #{pr}, CI passing"),
-                Some(CiState::Failure | CiState::Error) => match check {
-                    Some(c) => format!("Review ready · PR #{pr}, CI failing: {c}"),
-                    None => format!("Review ready · PR #{pr}, CI failing"),
+                Some(CiState::Failure | CiState::Error) => match check.as_deref().map(one_line) {
+                    Some(c) if !c.is_empty() => format!("Review ready · PR #{pr}, CI failing: {c}"),
+                    _ => format!("Review ready · PR #{pr}, CI failing"),
                 },
                 _ => format!("Review ready · PR #{pr}"),
             },
             Self::Merged { .. } => "Merged".into(),
-            Self::Released { tag } => format!("Released in {tag}"),
+            Self::Released { tag } => format!("Released in {}", one_line(tag)),
             Self::FinishedNoChanges => "Finished, no changes".into(),
             Self::Stopped => "Stopped".into(),
         }
@@ -1602,6 +1609,17 @@ mod tests {
         );
         words_ok(WorkStatus::Failed { phase: String::new(), reason: "boom".into() }, "Failed: boom");
         words_ok(WorkStatus::Failed { phase: "gate".into(), reason: String::new() }, "Failed at gate");
+        words_ok(
+            WorkStatus::Failed {
+                phase: "worktree".into(),
+                reason: format!("\n fatal: not a repo\nhint: {}", "x".repeat(90)),
+            },
+            "Failed at worktree: fatal: not a repo",
+        );
+        words_ok(
+            WorkStatus::Failed { phase: "gate".into(), reason: "y".repeat(100) },
+            &format!("Failed at gate: {}…", "y".repeat(80)),
+        );
     }
 
     #[test]

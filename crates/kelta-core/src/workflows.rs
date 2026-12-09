@@ -230,6 +230,8 @@ impl Core {
         };
         // shortcut: one lock for all sessions, adoptions are rare; shard per sid if it ever contends.
         let _guard = self.adopt_lock.lock().await;
+        // #666: a task item (quick capture) gives the session to the ticket it claims.
+        self.work.end_task_item(&info.id).await;
         if self.work.for_session(&info.id).await.is_some_and(|w| w.state != WorkState::Finished) {
             return item;
         }
@@ -251,7 +253,9 @@ impl Core {
             .ok_or_else(|| KeltaError::invalid(format!("session {sid} is not a live Claude session")))?;
         // Same lock as `adopt_claiming_session`: no MCP claim adopts the session between check and adoption.
         let _guard = self.adopt_lock.lock().await;
-        if let Some(w) = self.work.for_session(sid).await.filter(|w| w.state != WorkState::Finished) {
+        if let Some(w) = self.work.for_session(sid).await.filter(|w| {
+            w.state != WorkState::Finished && !(ticket.is_some() && kelta_work::is_task_scratch(w))
+        }) {
             return Err(KeltaError::conflict(format!("session {sid} is already in work item {}", w.id)));
         }
         self.work.ensure_off_base(&info.project_id, &worktree).await?;
@@ -262,6 +266,7 @@ impl Core {
             }
             None => self.work.scratch_on(&info.project_id, &worktree).await?,
         };
+        self.work.end_task_item(sid).await;
         self.adopt_session(&item, &info)
             .await
             .ok_or_else(|| KeltaError::internal(format!("work item {} did not adopt session {sid}", item.id)))

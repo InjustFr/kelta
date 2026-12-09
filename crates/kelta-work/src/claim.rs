@@ -166,12 +166,7 @@ impl WorkService {
         self.ensure_listener();
         let core = self.api()?;
         let p = core.project(project).ok_or_else(|| KeltaError::not_found(format!("project {project}")))?;
-        let repo = p
-            .repos
-            .iter()
-            .find(|r| cwd.starts_with(&r.path))
-            .or_else(|| p.repos.iter().find(|r| r.primary))
-            .or(p.repos.first())
+        let repo = plan::repo_at(&p, cwd)
             .ok_or_else(|| KeltaError::invalid(format!("project {project} has no repo")))?;
         let branch =
             git::worktree_at(&repo.path, cwd).await.ok().flatten().and_then(|w| w.branch).unwrap_or_default();
@@ -190,6 +185,22 @@ impl WorkService {
         };
         self.save(&mut item).await?;
         Ok(item)
+    }
+
+    /// #666: a ticket claim takes `sid` over, so its task item (a [`is_task_scratch`]) ends and the ticket's
+    /// item carries the work and its outcomes. Best effort.
+    pub async fn end_task_item(&self, sid: &SessionId) {
+        let Some(w) = self.for_session(sid).await.filter(is_task_scratch) else { return };
+        if let Err(e) = self
+            .update(&w.id, |w| {
+                w.state = WorkState::Finished;
+                w.session_ids.retain(|s| s != sid);
+                true
+            })
+            .await
+        {
+            tracing::warn!(work = %w.id, error = %e.message, "task item not ended");
+        }
     }
 
     /// #502: refuses `worktree` when it has the project's base branch checked out (Ship would push it).
@@ -486,6 +497,15 @@ impl WorkService {
             None => Err(KeltaError::conflict(format!("{key} is claimed by another session"))),
         }
     }
+}
+
+/// A work item made only from a task or a session: no ticket, run or PR yet, so a ticket claim can take over.
+pub fn is_task_scratch(w: &WorkItem) -> bool {
+    w.kind == WorkKind::Branch
+        && w.ticket.is_none()
+        && w.run.is_none()
+        && w.pr_url.is_none()
+        && w.state != WorkState::Finished
 }
 
 /// Ship pushes the item's branch: never the base itself, and never none.

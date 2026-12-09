@@ -90,11 +90,10 @@ impl Core {
     /// already holds that run. Its end records Finished, Stopped or Failed.
     pub(crate) fn run_work(&self, run: &ClaudeRun) {
         let Some(info) = self.sessions.lock().get(&run.session_id).map(|e| e.info.clone()) else { return };
-        let Some(repo) = self.project_info(&info.project_id).and_then(|p| {
-            let at = p.repos.iter().position(|r| info.cwd.starts_with(&r.path));
-            let i = at.or_else(|| p.repos.iter().position(|r| r.primary)).unwrap_or(0);
-            p.repos.into_iter().nth(i)
-        }) else {
+        let Some(repo) = self
+            .project_info(&info.project_id)
+            .and_then(|p| kelta_work::plan::repo_at(&p, &info.cwd).cloned())
+        else {
             return;
         };
         let run = run.clone();
@@ -128,9 +127,17 @@ impl Core {
             let item = core
                 .store
                 .call(move |c| {
-                    // a ticket claim holding this run is its work item
+                    // A ticket claim holding this run, or an unfinished item of this session, is its work item
+                    // (Kelta's own runs claim as `<workflow>-<sid>`, never as Claude's `wf_...`). Earlier
+                    // `run-` items of the session are other runs.
                     let claimed = q::work_list(c, None)?.iter().any(|w| {
-                        w.id != id && w.run.as_ref().and_then(|r| r.run_id.as_deref()) == Some(&run.run_id)
+                        let of_session = w.run.as_ref().and_then(|r| r.session_id.as_ref());
+                        w.id != id
+                            && (w.run.as_ref().and_then(|r| r.run_id.as_deref()) == Some(&run.run_id)
+                                || (w.state != WorkState::Finished
+                                    && !w.id.as_str().starts_with("run-")
+                                    && (of_session == Some(&run.session_id)
+                                        || w.session_ids.contains(&run.session_id))))
                     });
                     if claimed {
                         return Ok(None);
