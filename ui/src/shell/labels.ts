@@ -13,7 +13,6 @@ import type {
 import { effectiveChords } from '$lib/keys/manager';
 import { defaultTitle } from '$lib/layout';
 import { settings } from '$lib/stores';
-import type { LampLevel } from '$lib/stores/reducers';
 import { currentPlatform, formatChord } from '$lib/ui/format';
 import { isIconName } from '$lib/ui/icons';
 
@@ -89,19 +88,6 @@ export function paneTitle(content: PaneContent, session: SessionInfo | null): st
   return t(defaultTitle(content)); // stored English, shown translated
 }
 
-const ATTENTION_LABELS: Record<LampLevel, string> = {
-  none: '',
-  activity: msg('New output'),
-  done: msg('Ready to review'),
-  working: msg('Working'),
-  parked: msg('Parked'),
-  error: msg('Error'),
-  needs_input: msg('Needs input'),
-};
-/** Status word shown beside a project/tab/pane lamp. */
-export function attentionLabel(level: LampLevel): string {
-  return t(ATTENTION_LABELS[level]);
-}
 const RUN_STATUS: Record<string, string> = {
   running: msg('running'),
   completed: msg('completed'),

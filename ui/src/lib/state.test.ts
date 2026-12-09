@@ -108,8 +108,8 @@ describe('stateOf', () => {
 });
 
 describe('reasonOf', () => {
-  it('a non-zero exit reads "Exited with code N."', () => {
-    expect(reasonOf(s({ lifecycle: 'exited', exit_code: 1 }))).toBe('Exited with code 1.');
+  it('a non-zero exit reads "Exit code N."', () => {
+    expect(reasonOf(s({ lifecycle: 'exited', exit_code: 1 }))).toBe('Exit code 1.');
   });
   it('an error without an exit code reads its preview', () => {
     expect(reasonOf(s({ status: 'error', claude: { ...claude, preview: 'API error' } }))).toBe('API error');

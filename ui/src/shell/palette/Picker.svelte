@@ -8,6 +8,8 @@
     icon?: string;
     kbd?: string;
     group?: string;
+    /** Project name, its own column. */
+    project?: string;
     state?: RunState;
     value?: string;
     /** An on/off setting: a switch, ↵ flips it, ⌘↵ opens it in Settings. */
@@ -17,6 +19,7 @@
 
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
+  import { STATE_WORD } from '$lib/state';
   import { Icon, Kbd, Sheet, Spinner, StateIcon } from '$lib/ui';
 
   interface Props {
@@ -122,12 +125,22 @@
                 size={16}
               />{/if}</span
           >
-          <span class="label">{item.label}</span>
-          {#if item.detail}<span class="detail">{item.detail}</span>{/if}
-          {#if item.value}<span class="value">{item.value}</span>{/if}
-          {#if item.checked !== undefined}<span class="switch" class:on={item.checked} aria-hidden="true"
-            ></span>{/if}
-          {#if item.kbd}<Kbd chord={item.kbd} />{/if}
+          <span class="title"
+            ><span class="label">{item.label}</span>{#if item.detail}<span class="detail">{item.detail}</span
+              >{/if}</span
+          >
+          <span class="project">{item.project ?? ''}</span>
+          <span class="state"
+            >{#if item.state}<span aria-hidden="true">{t(STATE_WORD[item.state])}</span
+              >{:else if item.value}{item.value}{:else if item.checked !== undefined}<span
+                class="switch"
+                class:on={item.checked}
+                aria-hidden="true"
+              ></span>{/if}</span
+          >
+          <span class="key"
+            >{#if item.kbd}<Kbd chord={item.kbd} />{/if}</span
+          >
         </div>
       {:else}
         <p class="empty">{empty ?? t('No results')}</p>
@@ -198,9 +211,11 @@
   }
 
   .row {
-    display: flex;
+    display: grid;
+    /* Meta grid (#660): mark, title, project, state 96px, key 120px. */
+    grid-template-columns: 16px minmax(0, 1fr) auto 96px 120px;
     align-items: center;
-    gap: var(--k-space-3);
+    column-gap: var(--k-space-3);
     height: var(--k-row-height);
     padding: 0 var(--k-space-3);
     border-radius: var(--k-radius-sm);
@@ -216,17 +231,27 @@
   }
 
   .row.selected {
-    background: var(--k-bg-selected);
+    background: var(--k-select);
+    color: var(--k-ink);
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--k-space-3);
+    min-width: 0;
   }
 
   .label {
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .detail {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     color: var(--k-fg-subtle);
@@ -235,14 +260,29 @@
     font-size: var(--k-font-size-sm);
   }
 
-  .value {
-    flex: none;
-    max-width: 30%;
+  .project {
+    max-width: 160px;
     overflow: hidden;
-    color: var(--k-fg-muted);
+    color: var(--k-ink-2);
     font-size: var(--k-font-size-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .state {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--k-ink-2);
+    font-size: var(--k-font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .key {
+    display: flex;
+    justify-content: flex-end;
   }
 
   /* Toggle's track, drawn only: ↵ flips it. */
@@ -265,7 +305,6 @@
     height: 12px;
     border-radius: 50%;
     background: var(--k-fg-subtle);
-    transition: translate var(--k-duration-fast) var(--k-ease);
   }
 
   .switch.on {
@@ -276,10 +315,6 @@
   .switch.on::after {
     translate: 12px 0;
     background: var(--k-ground);
-  }
-
-  .row :global(.k-kbd) {
-    margin-left: auto;
   }
 
   .hints {

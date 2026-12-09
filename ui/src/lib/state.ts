@@ -6,7 +6,7 @@ import { ICON_FOR, type IconName } from '$lib/ui/icons';
 
 export type RunState = 'needs' | 'turn' | 'working' | 'stalled' | 'failed' | 'finished';
 
-/** Running with no output (session) or activity (run) for this long is Stalled. */
+/** Working with no output (session) or activity (run) for this long is Stalled. */
 export const STALL_MS = 10 * 60_000;
 /** Finished this long ago leaves the default lists; the palette still finds it. */
 export const FINISHED_LIST_MS = 24 * 60 * 60_000;
@@ -73,7 +73,7 @@ export function stateOf(s: SessionInfo, now = Date.now()): RunState {
   return 'finished';
 }
 
-/** Running: Working, Needs you or Stalled. The sidebar's Workflows badge and the Workflows list count by it. */
+/** Busy: Working, Needs you or Stalled. The sidebar's Workflows badge and the Workflows list count by it. */
 export const isRunning = (s: RunState): boolean => s === 'working' || s === 'needs' || s === 'stalled';
 
 /** A decision waiting on you: Needs you or Your turn. The sidebar badge counts them, ⌘J cycles them. */
@@ -110,7 +110,7 @@ export function stateOfRun(
 
 /** Why a session is Failed: its exit code, else the error preview. */
 export function reasonOf(s: Pick<SessionInfo, 'exit_code' | 'status' | 'claude'>): string | null {
-  if (s.exit_code) return t('Exited with code {code}.', { code: s.exit_code });
+  if (s.exit_code) return t('Exit code {code}.', { code: s.exit_code });
   if (s.status === 'error') return s.claude?.preview ?? t('Error');
   return null;
 }

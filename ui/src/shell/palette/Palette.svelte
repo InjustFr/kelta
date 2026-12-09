@@ -12,15 +12,14 @@
     itemText,
     parseQuery,
     projectItems,
-    recentItems,
     ticketItems,
     type PaletteItem,
   } from './sources';
 
   interface Props {
     initialQuery?: string;
-    /** Projects only (⌘P `switcher`, `reopen` = closed ones, #363; `onpick` = ui.pickProject: no Home, the pick handed over). */
-    projectsOnly?: { closed?: boolean; placeholder?: string; onpick?: (id: string) => void };
+    /** ui.pickProject's picker: projects only, no Home, the pick handed over. */
+    projectsOnly?: { placeholder?: string; onpick: (id: string) => void };
     onclose: () => void;
   }
 
@@ -35,7 +34,7 @@
   // Settings keys come from the schema, fetched once per app run.
   void settings.loadSchema();
 
-  const base = $derived(projectsOnly ? projectItems(projectsOnly) : buildItems());
+  const base = $derived(projectsOnly ? projectItems(projectsOnly.onpick) : buildItems());
   const parsed = $derived(parseQuery(query));
   const wantsTickets = $derived(
     !projectsOnly && settings.trackerViews && (!parsed.groups || parsed.groups.includes('Tickets')),
@@ -46,9 +45,8 @@
     const pool = groups ? base.filter((i) => groups.includes(i.group)) : base;
     const local = rank(pool, q, itemText, 60);
     if (q === '') {
-      // Group order for the empty query; sessions needing input stay first within their group.
-      const sorted = [...local].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
-      return groups || projectsOnly ? sorted : [...recentItems(base), ...sorted];
+      // Section order; inside Work the most urgent state first (buildItems).
+      return [...local].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     }
     return [...local, ...(wantsTickets ? ticketItems(hits) : [])];
   });
@@ -83,31 +81,24 @@
   function pick(id: string, alt = false): void {
     const item = results.find((r) => r.id === id);
     // ui.pickProject's resolvePick closes the overlay itself: closing first would settle the pick with null.
-    if (!projectsOnly?.onpick) onclose();
+    if (!projectsOnly) onclose();
     if (item) void Promise.resolve((alt && item.open ? item.open : item.run)());
   }
 </script>
 
 <Picker
-  title={projectsOnly
-    ? projectsOnly.onpick
-      ? t('Choose a project')
-      : projectsOnly.closed
-        ? t('Open project')
-        : t('Switch project')
-    : t('Command palette')}
+  title={projectsOnly ? t('Choose a project') : t('Command palette')}
   placeholder={projectsOnly
     ? (projectsOnly.placeholder ?? t('Project name…'))
-    : settings.trackerViews
-      ? t('Search actions, projects, sessions, tickets…')
-      : t('Search actions, projects, sessions…')}
+    : t('Search work, actions and settings')}
   items={results.map((r) => ({
     id: r.id,
     label: r.label,
     detail: r.detail,
     icon: r.icon,
     kbd: r.kbd,
-    group: r.group,
+    project: r.project,
+    group: projectsOnly ? undefined : r.group,
     state: r.state,
     value: r.value,
     checked: r.checked,
@@ -118,9 +109,5 @@
   {onclose}
   busy={searching}
   testid="palette"
-  empty={projectsOnly
-    ? projectsOnly.closed && !query
-      ? t('No closed project')
-      : t('No matching project')
-    : `Nothing matches "${query}".`}
+  empty={projectsOnly ? t('No matching project') : `Nothing matches "${query}".`}
 />
