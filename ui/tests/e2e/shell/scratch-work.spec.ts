@@ -1,4 +1,4 @@
-// Flow 3 on the IPC mock (FLOW §4.3): ⌘N, Where = New worktree, type the task, Enter → a work tab with Claude,
+// Flow 3 on the IPC mock (FLOW §4.3): ⌘N, type the task, ⌘↩ → a work tab with Claude,
 // opened from the log line; Link to ticket keeps the branch.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -11,13 +11,12 @@ const TASK = 'Fix the login flake\nIt fails on CI about once a day.';
 async function startScratch(page: Page, lines: readonly string[]): Promise<void> {
   await page.keyboard.press('Meta+N');
   await expect(page.getByTestId('capture')).toBeVisible();
-  await page.locator('#capture-where').selectOption('worktree');
   await page.locator('#capture-text').focus();
   for (const [i, line] of lines.entries()) {
     if (i > 0) await page.keyboard.press('Shift+Enter');
     await page.keyboard.type(line);
   }
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Meta+Enter');
 }
 
 async function newWorkItem(page: Page): Promise<void> {
@@ -35,7 +34,7 @@ async function newWorkItem(page: Page): Promise<void> {
 }
 
 test.describe('scratch work items', () => {
-  test('⌘N, New worktree, Enter starts a scratch work item; its log line opens the tab', async ({ page }) => {
+  test('⌘N, ⌘↩ starts a scratch work item; its log line opens the tab', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await boot(page, 'macos');

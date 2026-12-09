@@ -1911,7 +1911,12 @@ export function createMockTransport(options: MockOptions = {}): {
         plan.template_id === 'claude'
           ? [{ type: 'claude' }]
           : [{ type: 'claude' }, { type: 'editor', adapter: 'nvim' }];
-      const spawned = kinds.map((k) => spawn(plan.project_id, k, null, plan.worktree_path));
+      // Claude starts on the task, so it is Working at once (#653).
+      const task = plan.source.kind === 'branch' ? (plan.source.task ?? '') : '';
+      const spawned = kinds.map((k) => {
+        const s = spawn(plan.project_id, k, null, plan.worktree_path);
+        return k.type === 'claude' && task.trim() ? updateSession(session(s.id), { status: 'working' }) : s;
+      });
       item.session_ids = spawned.map((s) => s.id);
       for (const s of spawned) updateSession(session(s.id), { work_item_id: item.id });
       const key = item.ticket?.key ?? (item.review ? `#${item.review.number}` : item.branch);
