@@ -91,14 +91,6 @@
   {#if check}
     <p class="check k-selectable" data-testid="failed-check">{t('Failing check: {name}', { name: check })}</p>
   {/if}
-  {#if lines.length}
-    <h3 class="label">{t('Log')}</h3>
-    <ol class="log k-selectable" aria-label={t('Log')} data-testid="failed-log">
-      {#each lines as l, i (i)}
-        <li class:err={ERROR.test(l)}>{l}</li>
-      {/each}
-    </ol>
-  {/if}
   <div class="opts" role="group" aria-label={t('Failed')}>
     <Button
       size="sm"
@@ -117,6 +109,14 @@
   </div>
   {#if blocked}
     <p class="meta" data-testid="failed-retry-blocked">{blocked}</p>
+  {/if}
+  {#if lines.length}
+    <h3 class="label">{t('Log')}</h3>
+    <ol class="log k-selectable" aria-label={t('Log')} data-testid="failed-log">
+      {#each lines as l, i (i)}
+        <li class:err={ERROR.test(l)}>{l}</li>
+      {/each}
+    </ol>
   {/if}
   <p class="k-visually-hidden" aria-live="polite">
     {confirming ? confirmSentence(dropQuestion(row), chord) : ''}

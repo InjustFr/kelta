@@ -301,11 +301,11 @@
           <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
         {/if}
       </section>
-      <aside class="right" data-testid="session-ship">
-        {#if review && item}
+      {#if review && item}
+        <aside class="right" data-testid="session-ship">
           <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
-        {/if}
-      </aside>
+        </aside>
+      {/if}
     </div>
     <KeyFooter keys={footer} />
   {:else}
@@ -319,6 +319,7 @@
 
 <style>
   .session {
+    container: session / inline-size;
     display: grid;
     grid-template-rows: 72px 64px minmax(0, 1fr) auto;
     height: 100%;
@@ -421,8 +422,12 @@
 
   .cols {
     display: grid;
-    grid-template-columns: 316px minmax(0, 1fr) 340px;
+    grid-template-columns: 316px minmax(0, 1fr);
     min-height: 0;
+  }
+
+  .cols:has(> .right) {
+    grid-template-columns: 316px minmax(0, 1fr) 340px;
   }
 
   .left {
@@ -441,5 +446,23 @@
     overflow: auto;
     background: var(--surface-1);
     border-left: 1px solid var(--rule-1);
+  }
+
+  @container session (max-width: 1279px) {
+    .cols,
+    .cols:has(> .right) {
+      grid-template-columns: 260px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) fit-content(50%);
+    }
+
+    .left {
+      grid-row: 1 / -1;
+    }
+
+    .right {
+      grid-area: 2 / 2;
+      border-left: 0;
+      border-top: 1px solid var(--rule-1);
+    }
   }
 </style>

@@ -57,6 +57,10 @@
     pointer-events: none;
   }
 
+  :global(.shell:has([data-testid='session-header'])) .toasts {
+    top: calc(44px + var(--k-h-header) + 72px + var(--k-space-3));
+  }
+
   .toasts > :global(*) {
     pointer-events: auto;
   }
