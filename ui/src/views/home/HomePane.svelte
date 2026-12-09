@@ -1,8 +1,8 @@
 <script lang="ts">
   // Home (#658): every work item, grouped by project, each on its own line track.
   import type { PaneProps } from '$app/registry';
+  import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { untrack } from 'svelte';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId } from '$lib/gen';
@@ -27,9 +27,10 @@
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
-  import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
+  import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
+  import { canDrop, decisions, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
+  import { expanded, home } from './state.svelte';
 
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -44,32 +45,44 @@
 
   // The runs (#579): the store refreshes them while Home shows.
   $effect(() => {
-    if (shown) return workflowRuns.watch();
+    if (!shown) return;
+    const off = workflowRuns.watch();
+    void workflowRuns.settled.then(tick).then(() => {
+      if (!mounting) return;
+      mounting = false;
+      if (root?.contains(document.activeElement)) hold();
+    });
+    return off;
   });
 
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));
   const openIds = (ls: Lane[]) => ls.flatMap((l) => l.open.map((r) => r.id));
-  // Rows never reorder while the list has focus: a change applies on blur or after 2 s without a key or click.
+  // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
-  let poked = $state(0);
-  const wanted = $derived(openIds(live).join(','));
+  let over = false;
+  const asked = new SvelteSet<string>();
+  const release = (): void => {
+    held = null;
+    asked.clear();
+  };
+  let mounting = true;
+  const hold = (): void => {
+    if (held) return;
+    held = openIds(live);
+  };
+  const touch = (): void => {
+    mounting = false;
+    hold();
+  };
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
-  // A re-armed one-shot, no interval (ARCHITECTURE §13); `wanted` only changes when the order does.
-  $effect(() => {
-    void poked;
-    if (!held || wanted === held.join(',')) return;
-    const timer = setTimeout(() => (held = wanted ? wanted.split(',') : []), 2000);
-    return () => clearTimeout(timer);
-  });
 
-  let filter = $state<Bucket | null>(null);
   let since = $state<SinceYouLooked>();
   let panelId = $state<string | null>(null);
-  const expanded = new SvelteSet<string>();
   const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
-  const doneShown = (l: Lane) => filter === 'done' || expanded.has(l.key);
+  const doneShown = (l: Lane) => home.filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
+  const queued = $derived(decisions(rows).length);
   const headline = $derived(phrases(counts(all)));
   const view = $derived(
     settled
@@ -78,17 +91,17 @@
         words: phrases(counts([...l.open, ...l.done]))
           .map((p) => p.text)
           .join(', '),
-        open: (filter ? l.open.filter((r) => bucketOf(r) === filter) : l.open).filter(
+        open: (home.filter ? l.open.filter((r) => bucketOf(r) === home.filter) : l.open).filter(
           (r) => r.id !== panelId,
         ),
-        done: !filter || filter === 'done' ? l.done : [],
+        done: !home.filter || home.filter === 'done' ? l.done : [],
       }))
-      .filter((l) => !filter || l.open.length || l.done.length),
+      .filter((l) => !home.filter || l.open.length || l.done.length),
   );
   const visible = $derived(view.flatMap((l) => [...l.open, ...(doneShown(l) ? l.done : [])]));
   // A filter whose phrase is gone (the last waiting session answered, midnight) clears itself instead of leaving a blank list.
   $effect(() => {
-    if (filter && !headline.some((p) => p.bucket === filter)) filter = null;
+    if (home.filter && !headline.some((p) => p.bucket === home.filter)) home.filter = null;
   });
 
   // First run (DIRECTION §11): no project of Kelta's own yet, Home only.
@@ -102,15 +115,21 @@
   const captureChord = $derived(chordFor('capture.open'));
   const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
 
-  let selId = $state<string | null>(null);
   // A selected row that leaves the list hands the selection to the row now at its index.
-  let lastIdx = 0;
   const cur = $derived(
-    visible.find((r) => r.id === selId) ?? visible[Math.min(lastIdx, visible.length - 1)] ?? null,
+    visible.find((r) => r.id === home.selId) ?? visible[Math.min(home.lastIdx, visible.length - 1)] ?? null,
   );
   $effect(() => {
-    const i = visible.findIndex((r) => r.id === selId);
-    if (i >= 0) lastIdx = i;
+    const i = visible.findIndex((r) => r.id === home.selId);
+    if (i >= 0) home.lastIdx = i;
+  });
+  let revealed = false;
+  $effect(() => {
+    if (revealed || !cur) return;
+    const el = root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`);
+    if (!el) return;
+    revealed = true;
+    el.scrollIntoView({ block: 'nearest' });
   });
   // New work opens on the selected lane's project (#659).
   $effect(() => {
@@ -123,8 +142,8 @@
   $effect(() => {
     const want = ui.select;
     if (want?.view !== 'overview') return;
-    selId = want.key;
-    if (untrack(() => filter && !visible.some((r) => r.id === want.key))) filter = null;
+    home.selId = want.key;
+    if (untrack(() => home.filter && !visible.some((r) => r.id === want.key))) home.filter = null;
     const l = untrack(() => settled.find((x) => x.done.some((r) => r.id === want.key)));
     if (l) expanded.add(l.key);
     ui.select = null;
@@ -153,7 +172,7 @@
 
   function select(next: HomeRow): void {
     inlineConfirm.cancel();
-    selId = next.id;
+    home.selId = next.id;
     root?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -162,14 +181,14 @@
     const r = rows.find((x) => x.id === panelId);
     return r && kindOf(r) === 'failed' && canDrop(r) ? r : null;
   });
-  const picked = $derived(visible.some((r) => r.id === selId));
+  const picked = $derived(visible.some((r) => r.id === home.selId));
   const dropTarget = $derived(!picked && panelDrop ? panelDrop : cur);
 
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
     !!cur &&
     (cur.attempts ?? 1) <= 1 &&
-    (cur.id === selId || !recentStop()) &&
+    (cur.id === home.selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)));
 
   // The one key map (#661): Home's handlers while it shows.
@@ -193,14 +212,11 @@
       },
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
-        else if (filter) filter = null;
+        else if (home.filter) home.filter = null;
         else if (!since?.fold()) navStep(-1);
       },
     };
-    // A key of the map is activity too: it re-arms the 2 s hold (these keys never reach the section's onkeydown).
-    const off = pageKeys(
-      Object.fromEntries(Object.entries(keys).map(([id, fn]) => [id, (a) => (poked++, fn(a))])),
-    );
+    const off = pageKeys(keys);
     return () => {
       off();
       inlineConfirm.cancel(); // a half-asked drop does not wait for the next visit
@@ -227,7 +243,7 @@
   ]);
 
   function onkeydown(e: KeyboardEvent): void {
-    poked++;
+    touch();
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
     if (e.key !== 'ArrowRight' || !cur) return;
     const l = view.find((x) => x.open.includes(cur) || x.done.includes(cur));
@@ -248,22 +264,29 @@
   tabindex="-1"
   onfocus={() => listbox?.focus({ preventScroll: true })}
   {onkeydown}
-  onfocusin={() => (held ??= openIds(live))}
+  onfocusin={() => !mounting && hold()}
   onfocusout={(e) => {
-    if (!root?.contains(e.relatedTarget as Node | null)) held = null;
+    if (!over && !root?.contains(e.relatedTarget as Node | null)) release();
   }}
-  onpointerdown={() => poked++}
+  onpointerenter={() => {
+    over = true;
+    touch();
+  }}
+  onpointerleave={() => {
+    over = false;
+    if (!root?.contains(document.activeElement)) release();
+  }}
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length}
     <p class="headline" data-testid="home-headline">
-      {#if !panelId}{t('Nothing needs you.') + ' '}{/if}
+      {#if !queued}{t('Nothing needs you.') + ' '}{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
           data-bucket={p.bucket}
-          aria-pressed={filter === p.bucket}
-          onclick={() => (filter = filter === p.bucket ? null : p.bucket)}
+          aria-pressed={home.filter === p.bucket}
+          onclick={() => (home.filter = home.filter === p.bucket ? null : p.bucket)}
           >{p.text}{i === headline.length - 1 ? '.' : ','}</button
         >
       {/each}
@@ -272,14 +295,17 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      {rows}
+      rows={held && panelId === null ? rows.filter((r) => asked.has(r.id)) : rows}
       now={clock.now}
       {shown}
       onleave={() => {
-        selId = null;
+        home.selId = null;
         listbox?.focus({ preventScroll: true });
       }}
-      oncurrent={(id) => (panelId = id)}
+      oncurrent={(id) => {
+        panelId = id;
+        if (id) asked.add(id);
+      }}
     />
     {#if firstRun}
       <EmptyState
@@ -358,7 +384,7 @@
                 ? t('{label}, shown', { label: foldLabel(lane) })
                 : t('{label}, hidden', { label: foldLabel(lane) })}
               onclick={() => {
-                if (filter === 'done') return; // already shown
+                if (home.filter === 'done') return; // already shown
                 if (!expanded.delete(lane.key)) expanded.add(lane.key);
               }}
             >
@@ -387,7 +413,7 @@
     confirm={inlineConfirm.pending === row.id ? dropQuestion(row) : null}
     onselect={() => {
       inlineConfirm.cancel();
-      selId = row.id;
+      home.selId = row.id;
       listbox?.focus({ preventScroll: true });
     }}
     onopen={() => open(row)}

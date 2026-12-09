@@ -24,6 +24,10 @@ export class WorkflowRunsStore {
     return (this.#inflight = this.#drain());
   }
 
+  get settled(): Promise<void> {
+    return this.#inflight ?? Promise.resolve();
+  }
+
   async #drain(): Promise<void> {
     try {
       do {
