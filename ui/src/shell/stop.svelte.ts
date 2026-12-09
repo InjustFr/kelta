@@ -87,10 +87,14 @@ export async function stopRun(run: Pick<WorkflowBoardRun, 'session_uuid'>, at: A
 
 /** Stops a list row's session or running run; false when there is nothing to stop. */
 export function stopRow(
-  r: { session?: SessionInfo | null; run?: Pick<WorkflowBoardRun, 'session_uuid' | 'status'> | null },
+  r: {
+    id?: string;
+    session?: SessionInfo | null;
+    run?: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'> | null;
+  },
   at: Anchor,
 ): boolean {
-  if (r.run) {
+  if (r.run && (r.id === undefined || r.id === r.run.run_id)) {
     if (r.run.status != null) return false;
     void stopRun(r.run, at);
     return true;

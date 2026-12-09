@@ -10,7 +10,17 @@ import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
 import { FINISHED_LIST_MS, isDecision } from '$lib/state';
-import { canDrop, decisions, dropRow, homeRows, listedSessions, nextAttention, projectOfCwd } from './rows';
+import { trackOf } from './lanes';
+import {
+  canDrop,
+  decisions,
+  dropRow,
+  homeRows,
+  isRunRow,
+  listedSessions,
+  nextAttention,
+  projectOfCwd,
+} from './rows';
 
 let mock: MockControls;
 
@@ -88,7 +98,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
 
 describe('dropRow (⌘⌫, #661)', () => {
   const kills = () => mock.calls.filter((c) => c.cmd === 'session_kill');
-  const claudeRow = () => homeRows().find((r) => r.session && !r.run)!;
+  const claudeRow = () => homeRows().find(canDrop)!;
 
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => {
@@ -116,7 +126,7 @@ describe('dropRow (⌘⌫, #661)', () => {
   });
 
   it('only a Claude session row can be dropped', () => {
-    const run = homeRows().find((r) => r.run)!;
+    const run = homeRows().find(isRunRow)!;
     expect(canDrop(run)).toBe(false);
     expect(canDrop(claudeRow())).toBe(true);
   });
@@ -169,7 +179,7 @@ describe('Home rows (#658)', () => {
   });
 
   it("a session row's state time is status_at_ms, else its creation", () => {
-    const x = homeRows().find((r) => r.session && !r.run)!.session!;
+    const x = homeRows().find(canDrop)!.session!;
     sessions.byId[x.id] = { ...x, status_at_ms: 123 };
     expect(homeRows().find((r) => r.id === x.id)!.since).toBe(123);
     sessions.byId[x.id] = { ...x, status_at_ms: null };
@@ -184,5 +194,48 @@ describe('Home rows (#658)', () => {
       const sinces = q.filter((r) => r.state === st).map((r) => r.since);
       expect(sinces).toEqual([...sinces].sort((a, b) => a - b));
     }
+  });
+});
+
+describe('a run folds into its session row (#696)', () => {
+  const RUN = 'wf_a1b2c3d4';
+  const sibling = (run_id: string, ticket_key: string) => ({
+    ...workflowRuns.list.find((r) => r.run_id === RUN)!,
+    run_id,
+    ticket_key,
+    ticket_number: null,
+  });
+  const runIds = () =>
+    homeRows()
+      .map((r) => r.run?.run_id)
+      .filter(Boolean);
+
+  it('the working session and its run are one row, on the run phase', () => {
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows).toHaveLength(1);
+    expect(isRunRow(rows[0]!)).toBe(false);
+    expect(rows[0]!.run?.run_id).toBe(RUN);
+    expect(rows[0]!.state).toBe('working');
+    expect(trackOf(rows[0]!).at).toBe('plan');
+  });
+
+  it('a session that launched several unrelated runs lists each run once, its own ticket folded', () => {
+    workflowRuns.list = [...workflowRuns.list, sibling('wf_x1', 'SHOP-900'), sibling('wf_x2', 'SHOP-901')];
+    const ids = runIds();
+    for (const id of [RUN, 'wf_x1', 'wf_x2']) expect(ids.filter((i) => i === id)).toHaveLength(1);
+    expect(homeRows().find((r) => r.run?.run_id === RUN)!.id).toBe('0199a6b2-0000-7000-8000-000000000001');
+    expect(
+      homeRows()
+        .filter((r) => isRunRow(r))
+        .map((r) => r.id),
+    ).toEqual(expect.arrayContaining(['wf_x1', 'wf_x2']));
+  });
+
+  it('the palette still lists every run as its own row', () => {
+    expect(
+      homeRows(Date.now(), true)
+        .filter(isRunRow)
+        .map((r) => r.id),
+    ).toContain(RUN);
   });
 });

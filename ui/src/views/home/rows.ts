@@ -94,16 +94,35 @@ export const dropped = new SvelteSet<string>();
 
 const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
-/** `asked` keeps the run rows that wait on a listed session (the palette finds every run). */
+const ticketKeyOf = (s: SessionInfo): string | null =>
+  (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
+
+/** The run each listed session's row carries, by session id: the run of its own ticket, else its only run. Runs of the same parent session for other work stay their own rows. */
+function foldedRuns(listed: readonly SessionInfo[]): Map<string, WorkflowRecentRun> {
+  const bySession = new Map<string, WorkflowRecentRun>();
+  const taken = new Set<string>();
+  for (const s of listed) {
+    const key = ticketKeyOf(s);
+    const own = workflowRuns.list.filter(
+      (r) => r.session_uuid === s.claude?.session_uuid && !taken.has(r.run_id),
+    );
+    const only = own.length === 1 && !(key && own[0]!.ticket_key) ? own[0] : undefined;
+    const run = own.find((r) => key && r.ticket_key === key) ?? only;
+    if (!run) continue;
+    bySession.set(s.id, run);
+    taken.add(run.run_id);
+  }
+  return bySession;
+}
+
+/** `asked` keeps every run as its own row (the palette finds every run). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
-  // A run waiting on a listed session is that session's decision: one row (#612, #651).
-  const asking = new Set(
-    listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
-  );
+  const folded = asked ? new Map<string, WorkflowRecentRun>() : foldedRuns(listed);
+  const foldedIds = new Set([...folded.values()].map((r) => r.run_id));
   return [
     ...listed.map((s) => {
-      const key = (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
+      const key = ticketKeyOf(s);
       const name = sessionTitle(s);
       return {
         id: s.id,
@@ -115,7 +134,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         since: s.status_at_ms ?? Date.parse(s.created_at),
         session: s,
         outside: null,
-        run: null,
+        run: folded.get(s.id) ?? null,
         item: (s.work_item_id && work.get(s.work_item_id)) || null,
       };
     }),
@@ -133,7 +152,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
       item: null,
     })),
     ...workflowRuns.list
-      .filter((run) => asked || !asking.has(run.session_uuid))
+      .filter((run) => !foldedIds.has(run.run_id))
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
         state: stateOfRun(run, sessions.all, now),
@@ -150,13 +169,21 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   ].filter((r) => !dropped.has(r.id));
 }
 
+/** A run's own row: a session row may carry the run it launched, its id stays the session's. */
+export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boolean =>
+  r.id === r.run?.run_id;
+
 /** A Kelta Claude session row (not a run, not outside Kelta) can be dropped. */
-export const canDrop = (r: { session: SessionInfo | null; run: unknown }): boolean => !!r.session && !r.run;
+export const canDrop = (r: {
+  id: string;
+  session: SessionInfo | null;
+  run: { run_id: string } | null;
+}): boolean => !!r.session && !isRunRow(r);
 
 /** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends; U brings it back. */
 export function dropRow(r: BaseRow | HomeRow): void {
   const s = r.session;
-  if (!s || r.run) return;
+  if (!s || isRunRow(r)) return;
   dropped.add(r.id);
   toasts.undoable(
     t('Dropped {what}', { what: r.key ?? r.title }),
