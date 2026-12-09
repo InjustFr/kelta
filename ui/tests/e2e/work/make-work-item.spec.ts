@@ -70,7 +70,7 @@ test('without a ticket, from the sidebar row menu, it makes a scratch item', asy
 test('not offered on a Claude in a work item, nor on a shell', async ({ page }) => {
   await boot(page, 'macos');
   await page.locator('[data-testid="sidebar-tab"][data-work-id]').first().click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Close' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Make this a work item' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await dispatch(page, 'palette.open');

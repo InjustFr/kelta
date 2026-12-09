@@ -90,36 +90,18 @@ test.describe('pane drag and drop', () => {
     await expect(page.locator(`[data-pane-id="${a}"]`)).toHaveAttribute('data-focused', 'true');
     await expect.poll(async () => (await savedTabs(page))[0]).toEqual([b]);
 
-    // The project caption is band space outside the rows: a new tab.
+    // The free space below the rows: a new tab.
     await expect(panes(page)).toHaveCount(2);
+    const list = (await page.getByTestId('sidebar-list').boundingBox())!;
     await page
       .locator(`[data-pane-id="${a}"]`)
       .getByTestId('pane-header')
-      .dragTo(page.locator('[data-testid="sidebar-project"][data-project-id="shop"]'));
+      .dragTo(page.getByTestId('sidebar-list'), { targetPosition: { x: 40, y: list.height - 10 } });
     await expect(rows(page)).toHaveCount(4);
     await expect(rows(page).nth(3)).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => paneIds(page)).toEqual([a]);
     await expect.poll(async () => (await savedTabs(page)).at(-1)).toEqual([a]);
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
-  });
-
-  test('dropping in the gap above a group opens a new tab in that group (#630)', async ({ page }) => {
-    await boot(page);
-    await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
-    const billing = page.locator('[data-testid="sidebar-group"][data-project-id="billing"]');
-    const billingRows = billing.getByTestId('sidebar-tab');
-    const before = await billingRows.count();
-    // The middle of the 12px strip between the two groups.
-    const above = (await page
-      .locator('[data-testid="sidebar-group"][data-project-id="shop"]')
-      .boundingBox())!;
-    const from = (await header(page, 0).boundingBox())!;
-    await page.mouse.move(from.x + 40, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(above.x + 60, above.y + above.height + 6, { steps: 8 });
-    await page.mouse.up();
-    await expect(billingRows).toHaveCount(before + 1);
-    await expect(billingRows.last()).toHaveAttribute('aria-current', 'page');
   });
 
   test('the drop indicator shows the side; Escape cancels the drag', async ({ page }) => {

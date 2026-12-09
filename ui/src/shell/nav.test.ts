@@ -8,7 +8,6 @@ import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } f
 
 import { info } from '../views/work/info.svelte';
 import { confirms } from './confirm.svelte';
-import { sidebar } from './sidebar-state.svelte';
 import NewSessionSheet from './NewSessionSheet.svelte';
 import {
   activateProject,
@@ -20,6 +19,7 @@ import {
   gotoRailRow,
   openContent,
   openNotification,
+  openTerminals,
   openRuns,
   openView,
   railProjects,
@@ -77,17 +77,7 @@ describe('projects', () => {
     expect(tabState(tab('shop', 'shop-t2'))).toBe('failed');
   });
 
-  it('sidebarRows skips folded groups', async () => {
-    await layout.ensure('billing');
-    sidebar.folded.shop = true;
-    try {
-      expect(sidebarRows()[0]).toMatchObject({ project: 'billing', tab: { id: 'billing-t1' } });
-    } finally {
-      sidebar.folded.shop = false;
-    }
-  });
-
-  it('cycleTab follows sidebarRows across projects, wraps at both ends and skips a folded project', async () => {
+  it('cycleTab follows sidebarRows across projects, wraps at both ends', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
     const at = () => [projects.activeId, currentTab()!.id];
     const ids = () => sidebarRows().map((r) => [r.project, r.tab.id]);
@@ -108,18 +98,20 @@ describe('projects', () => {
     cycleTab(-1); // wraps to the last
     expect(at()).toEqual([last.project, last.tab.id]);
     expect(walk(-1)).toEqual(ids().reverse());
+  });
 
-    sidebar.folded.billing = true;
-    try {
-      const rows = ids();
-      expect(rows.some(([p]) => p === 'billing')).toBe(false);
-      selectRow('shop', 'shop-t3');
-      cycleTab(1);
-      expect(at()).toEqual(rows[rows.findIndex((r) => r[1] === 'shop-t3') + 1]);
-      expect(at()[0]).toBe('kelta-tools');
-    } finally {
-      sidebar.folded.billing = false;
-    }
+  it('⌘3 (project.goto.3) opens the third open terminal, from Home too (#655)', async () => {
+    await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
+    openView('overview');
+    gotoRailRow(3);
+    expect([ui.view, projects.activeId, currentTab()!.id]).toEqual([null, 'shop', 'shop-t3']);
+    expect(sidebarRows()[2]).toMatchObject({ project: 'shop', tab: { id: 'shop-t3' } });
+  });
+
+  it('Terminals (#655): from Home back to the active project', async () => {
+    openView('overview');
+    openTerminals();
+    expect([ui.view, projects.activeId]).toEqual([null, 'shop']);
   });
 
   it('records the project switch measure', async () => {

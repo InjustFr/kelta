@@ -20,9 +20,8 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
   const host = page.getByTestId('global-host');
 
   // The rail's Tickets row: every project's tickets, the active project unchanged and polled.
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   await expect(host).toHaveAttribute('data-view', 'tickets');
-  await expect(page.getByTestId('sidebar-tickets')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-testid="sidebar-tab"][aria-current="page"]')).toHaveCount(0);
   const pane = host.getByTestId('tickets-pane');
   await expect(pane.locator('[data-key]').first()).toBeVisible();
@@ -52,7 +51,7 @@ test('p on a ticket lands on its PR in Reviews, and its linked ticket leads back
 }) => {
   await boot(page);
   const host = page.getByTestId('global-host');
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   // The key cell: the row's middle can sit under its hover actions.
   await host.locator('[data-key="redmine-corp:4567"] .k-row-key').click();
   await page.keyboard.press('p');
@@ -80,7 +79,7 @@ test('Now, Reviews and Tickets fill the window: the pane reaches the bottom, eve
   for (const height of [900, 600]) {
     await page.setViewportSize({ width: 1440, height });
     for (const view of ['inbox', 'reviews', 'tickets']) {
-      await page.getByTestId(`sidebar-${view}`).click();
+      await dispatch(page, `${view}.open`);
       const pane = host.getByTestId(`${view}-pane`);
       // No list has a key hints line any more (#399, #437): the pane itself must reach the bottom.
       await expect(pane).toBeVisible();
@@ -106,13 +105,13 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
 }) => {
   await boot(page);
   const host = page.getByTestId('global-host');
-  await page.getByTestId('sidebar-reviews').click();
+  await dispatch(page, 'reviews.open');
   const pane = host.getByTestId('reviews-pane');
   await expect(host.getByTestId('review-brief')).toBeVisible();
   for (const [width, beside] of [
     [1440, true],
-    [936 + 176, true], // the sidebar takes 240px, not the old 64px column
-    [860 + 176, false],
+    [872, true], // no sidebar outside Terminals: the pane is the window
+    [796, false],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await expect(pane.locator('.row[data-key]').first()).toBeVisible();

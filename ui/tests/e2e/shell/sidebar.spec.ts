@@ -1,5 +1,4 @@
-// The sidebar (#573, DIRECTION §4): New, Overview, Workflows, the Tracker group with the setting, and one
-// row per tab; ⌘B hides it. Also: Settings stays reachable and uncut at 1920×1080 and 640×400.
+// The Terminals list (#573, #655): one row per open tab, its title and status word; ⌘B hides it. Also: Settings stays reachable and uncut at 1920×1080 and 640×400.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { activeProject, boot, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
@@ -41,24 +40,6 @@ for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
 
 test.describe('sidebar', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
-
-  test('Overview opens the overview view, Workflows opens the board', async ({ page }) => {
-    await boot(page);
-    await page.getByTestId('sidebar-overview').click();
-    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
-    await expect(page.getByTestId('overview-pane')).toBeVisible();
-    await expect(page.getByTestId('sidebar-overview')).toHaveAttribute('aria-current', 'page');
-    await page.getByTestId('sidebar-workflows').click();
-    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
-    await expect(page.getByTestId('workflow-board')).toBeVisible();
-  });
-
-  test('New opens quick capture', async ({ page }) => {
-    await boot(page);
-    await page.getByTestId('sidebar-new').click();
-    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.overlay)).toBe('capture');
-    await expect(page.getByTestId('capture')).toBeVisible();
-  });
 
   test('a tab row focuses its tab', async ({ page }) => {
     await boot(page);
@@ -138,112 +119,36 @@ test.describe('sidebar', () => {
       await withTracker(page);
       await boot(page);
       const rows = page.getByTestId('sidebar').locator('[data-nav], .note');
-      expect(await rows.count()).toBeGreaterThan(12);
+      expect(await rows.count()).toBeGreaterThan(8);
       for (const row of await rows.all()) expect((await box(row)).height).toBe(32);
     });
 
-    test('rows are 2px apart, groups 12px, captions 24px below and New 8px above', async ({ page }) => {
+    test('rows are 2px apart and start 12px in', async ({ page }) => {
       await boot(page);
       const sidebar = await box(page.getByTestId('sidebar'));
-      const groups = page.getByTestId('sidebar-group');
-      const tabs = groups.first().getByTestId('sidebar-tab');
+      const tabs = page.getByTestId('sidebar-tab');
       const [a, b] = [await box(tabs.nth(0)), await box(tabs.nth(1))];
       expect(b.y - (a.y + a.height)).toBe(2);
-
-      const last = await box(groups.first().locator('li button').last());
-      const next = await box(groups.nth(1).getByTestId('sidebar-project'));
-      expect(next.y - (last.y + last.height)).toBe(12);
-
-      const workflows = await box(page.getByTestId('sidebar-workflows'));
-      const caption = await box(page.locator('.caption-text'));
-      expect(caption.y - (workflows.y + workflows.height)).toBe(24);
-
-      const nu = await box(page.getByTestId('sidebar-new'));
-      const overview = await box(page.getByTestId('sidebar-overview'));
-      expect(overview.y - (nu.y + nu.height)).toBe(8);
-      expect(nu.x - sidebar.x).toBe(12);
-    });
-
-    test('a project with no rows keeps the 12px group gap', async ({ page }) => {
-      await boot(page);
-      const groups = page.getByTestId('sidebar-group');
-      // The empty ul a tabless project renders: its rows are gone, the list stays.
-      await groups
-        .first()
-        .locator('li')
-        .evaluateAll((els) => els.forEach((e) => e.remove()));
-      const caption = await box(groups.first().getByTestId('sidebar-project'));
-      const next = await box(groups.nth(1).getByTestId('sidebar-project'));
-      expect(next.y - (caption.y + caption.height)).toBe(12);
+      expect(a.x - sidebar.x).toBe(12);
     });
 
     test('the Settings gear sits in the row icon column (#630)', async ({ page }) => {
       await boot(page);
-      const left = (id: string) =>
-        page
-          .getByTestId(id)
-          .locator('svg')
-          .first()
-          .evaluate((e) => e.getBoundingClientRect().left);
-      expect(await left('sidebar-settings')).toBe(await left('sidebar-overview'));
-    });
-
-    test('a tab icon starts where its project name starts', async ({ page }) => {
-      await boot(page);
-      const group = page.getByTestId('sidebar-group').first();
       const left = (loc: Locator) => loc.evaluate((e) => e.getBoundingClientRect().left);
-      const name = await left(group.getByTestId('sidebar-project').locator('.name'));
-      const icon = await left(group.getByTestId('sidebar-tab').first().locator('svg').first());
-      expect(Math.abs(icon - name)).toBeLessThanOrEqual(1);
+      const gear = await left(page.getByTestId('sidebar-settings').locator('svg').first());
+      expect(gear).toBe(await left(page.getByTestId('sidebar-tab').first().getByTestId('line-swatch')));
     });
   });
 
-  test('a project caption folds its rows', async ({ page }) => {
+  test('Claude rows name their state in words', async ({ page }) => {
     await boot(page);
-    const caption = page.locator('[data-testid="sidebar-project"][data-project-id="shop"]');
-    const rows = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
-    await expect(rows).toHaveCount(3);
-    await caption.click();
-    await expect(rows).toHaveCount(0);
-    await expect(caption).toHaveAttribute('aria-expanded', 'false');
-    await caption.click();
-    await expect(rows).toHaveCount(3);
+    const status = (tab: string) =>
+      page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`).getByTestId('sidebar-tab-status');
+    await expect(status('shop-t1')).toHaveText('Working');
+    await expect(status('billing-t1')).toHaveText('Needs you');
   });
 
-  test('the Tracker group appears only with the setting on', async ({ page }) => {
-    await boot(page);
-    for (const id of ['inbox', 'tickets', 'reviews'])
-      await expect(page.getByTestId(`sidebar-${id}`)).toHaveCount(0);
-  });
-
-  test('with app.tracker_views on, the Tracker group is shown and Queue opens its view', async ({ page }) => {
-    await withTracker(page);
-    await boot(page);
-    for (const id of ['inbox', 'tickets', 'reviews'])
-      await expect(page.getByTestId(`sidebar-${id}`)).toBeVisible();
-    await page.getByTestId('sidebar-inbox').click();
-    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'now');
-  });
-
-  test('icons: every entry shows its icon at 16px with its word; Claude rows name their state', async ({
-    page,
-  }) => {
-    await withTracker(page);
-    await boot(page);
-    for (const id of ['new', 'overview', 'workflows', 'inbox', 'tickets', 'reviews']) {
-      const entry = page.getByTestId(`sidebar-${id}`);
-      const icon = entry.locator('svg.k-icon');
-      expect(await icon.evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([16, 16]);
-      expect(((await entry.textContent()) ?? '').trim().length).toBeGreaterThan(0);
-    }
-    const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
-    await expect(row('shop-t1').getByRole('img', { name: 'Working' })).toBeVisible();
-    await expect(row('billing-t1').getByRole('img', { name: 'Needs you' })).toBeVisible();
-  });
-
-  test('the controls on the boot screen: New, Overview, Workflows, Settings, tab rows and the captions that fold them', async ({
-    page,
-  }) => {
+  test('the controls on the boot screen: Settings and the tab rows', async ({ page }) => {
     await boot(page);
     // The §0 audit: visible buttons, inputs, selects, tabs and links.
     const counts = await page.getByTestId('sidebar').evaluate((root) => {
@@ -256,11 +161,7 @@ test.describe('sidebar', () => {
       return out;
     });
     expect(counts).toEqual({
-      'sidebar-new': 1,
-      'sidebar-overview': 1,
-      'sidebar-workflows': 1,
       'sidebar-settings': 1,
-      'sidebar-project': 4,
       'sidebar-tab': 9,
     });
   });
@@ -271,7 +172,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
 
     test('the sidebar is dark and its text meets 4.5:1', async ({ page }) => {
-      await withTracker(page);
       await boot(page);
       const sign = await cssColor(page, 'var(--k-sign)');
       expect(await page.getByTestId('sidebar').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(

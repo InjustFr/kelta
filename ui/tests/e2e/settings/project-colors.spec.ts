@@ -8,12 +8,15 @@ test.use({ colorScheme: 'dark' });
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-/** The stroke of a project's rail swatch, as painted. */
-const swatch = (page: Page, id: string) =>
-  page
-    .locator(`[data-testid="sidebar-group"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
+/** The stroke of a project's first rail row swatch, as painted. */
+async function swatch(page: Page, id: string): Promise<string> {
+  // The sidebar only shows outside Settings.
+  await page.evaluate(() => (window.__kelta!.stores.ui.settings = null));
+  return page
+    .locator(`[data-testid="sidebar-tab"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
     .first()
     .evaluate((el) => getComputedStyle(el).stroke);
+}
 
 async function editProject(page: Page, name: string): Promise<void> {
   await dispatch(page, 'settings.open', { section: 'projects' });

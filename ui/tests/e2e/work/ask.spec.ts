@@ -73,7 +73,7 @@ test('Now and the ticket row show the options; a button answers and clears the q
   await boot(page);
   await ask(page);
 
-  await page.getByTestId('sidebar-inbox').click();
+  await dispatch(page, 'inbox.open');
   // The row's bar (the selected row's brief has its own, #414).
   const bar = page.locator(`.askline [data-testid="ask"][data-session-id="${SID}"]`);
   await expect(bar.getByRole('button')).toHaveText(['Alpha', 'Beta', 'Gamma']);
@@ -165,7 +165,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await boot(page);
     await ask(page, 'working', 'Which one?', LONG);
-    await page.getByTestId('sidebar-overview').click();
+    await page.getByTestId('header-home').click();
     await page.locator(`[data-testid="overview-row"][data-id="${SID}"]`).click();
     const detail = page.getByTestId('overview-detail');
     await expect(detail).toHaveAttribute('data-id', SID);

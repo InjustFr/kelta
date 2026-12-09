@@ -100,7 +100,7 @@ async function globalSave(page: Page): Promise<unknown> {
 test('the rail and the palette action open the board, and the pick survives a reload', async ({ page }) => {
   await boot(page);
   const host = page.getByTestId('global-host');
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   await expect(host).toHaveAttribute('data-view', 'workflows');
   await expect(host.locator('[data-column]')).toHaveCount(8);
   await expect(cards(host, 'Spec')).toHaveCount(1);
@@ -123,7 +123,7 @@ test('the rail and the palette action open the board, and the pick survives a re
   );
   await expect(page.getByTestId('view-header-title')).toHaveText('feature-build');
 
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   await dispatch(page, 'workflows.open');
   await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'workflows');
 });
@@ -132,7 +132,7 @@ test('the list shows every workflow with its counts, and ] moves the board to th
   page,
 }) => {
   await boot(page);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   const host = page.getByTestId('global-host');
   const items = host.locator('[data-workflow]');
   await expect(items).toHaveCount(2);
@@ -152,7 +152,7 @@ test('the list shows every workflow with its counts, and ] moves the board to th
 
 test('a failed run shows its failing phase and reason in the detail (#651)', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   const host = page.getByTestId('global-host');
   await expect(host.locator('[data-column]')).toHaveCount(8);
   await page.evaluate(() => {
@@ -187,7 +187,7 @@ test('clicking a run opens its detail with its phases and agents; Ticket opens t
     window.__keltaMockSettings = { 'app.tracker_views': false };
   });
   await boot(page);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   const host = page.getByTestId('global-host');
   await expect(host.locator('[data-column]')).toHaveCount(8);
   await emitClaudeRun(page);
@@ -211,7 +211,7 @@ test('worst-case data: titles clamp to two lines without overflow, labels ellips
 }) => {
   await page.setViewportSize({ width: 1000, height: 600 });
   await boot(page);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   const host = page.getByTestId('global-host');
   await expect(host.locator('[data-column]')).toHaveCount(8);
   await page.evaluate(() => {
@@ -337,7 +337,7 @@ test.describe('with motion on', () => {
 
   test('a run that reaches the next phase moves its card there', async ({ page }) => {
     await boot(page);
-    await page.getByTestId('sidebar-workflows').click();
+    await dispatch(page, 'workflows.open');
     const host = page.getByTestId('global-host');
     await expect(cards(host, 'Spec')).toHaveCount(1);
     expect(await moveRun(page)).toBeGreaterThan(0);
@@ -346,7 +346,7 @@ test.describe('with motion on', () => {
 
   test('a run that skips a phase flies over the board, outside the lanes (#638)', async ({ page }) => {
     await boot(page);
-    await page.getByTestId('sidebar-workflows').click();
+    await dispatch(page, 'workflows.open');
     const host = page.getByTestId('global-host');
     await expect(cards(host, 'Spec')).toHaveCount(1);
     const f = await flyRun(page, 'Review', 20);
@@ -364,7 +364,7 @@ test.describe('with motion on', () => {
 
 test('under reduced motion the card is simply in its new column', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
   await expect(cards(page.getByTestId('global-host'), 'Spec')).toHaveCount(1);
   expect(await moveRun(page)).toBe(0);
 });
@@ -379,7 +379,7 @@ async function emptyBoard(page: Page, none: boolean): Promise<void> {
       : { ...m.state.workflowBoard, runs: [] };
     m.state.workflowRuns = [];
   }, none);
-  await page.getByTestId('sidebar-workflows').click();
+  await dispatch(page, 'workflows.open');
 }
 
 test('with no workflow in the home, Workflows shows the none-found state', async ({ page }) => {
@@ -414,7 +414,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         page,
       }) => {
         await boot(page);
-        await page.getByTestId('sidebar-workflows').click();
+        await dispatch(page, 'workflows.open');
         const host = page.getByTestId('global-host');
         await expect(cards(host, 'Spec')).toHaveCount(1);
         await flyRun(page, 'Review', 40);
@@ -428,7 +428,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test(`workflows screenshot ${colorScheme}, detail open on a running run`, async ({ page }) => {
       await boot(page);
-      await page.getByTestId('sidebar-workflows').click();
+      await dispatch(page, 'workflows.open');
       const host = page.getByTestId('global-host');
       await expect(host.locator('[data-column]')).toHaveCount(8);
       await page.evaluate(() => {

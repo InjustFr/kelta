@@ -12,8 +12,6 @@ class SidebarStore {
   width = $state(SIDEBAR_DEFAULT);
   /** Hidden by ⌘B, saved. */
   collapsed = $state(false);
-  /** Project groups folded by their caption; not saved. */
-  folded = $state<Record<string, boolean>>({});
 
   constructor() {
     try {
