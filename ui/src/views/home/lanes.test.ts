@@ -229,6 +229,30 @@ describe('phrases', () => {
   });
 });
 
+describe('a completed run that needs you (#707)', () => {
+  const at = MIDNIGHT + MIN;
+  const blocked = row({
+    id: 'b',
+    state: 'failed',
+    at,
+    run: { status: 'completed', result_status: 'blocked' } as WorkflowRecentRun,
+  });
+  const undoable = row({
+    id: 'n',
+    state: 'turn',
+    at,
+    run: { status: 'completed', result_status: 'not-doable' } as WorkflowRecentRun,
+  });
+
+  it('sits in the open list, not the done fold, and counts as failed or your turn', () => {
+    const l = lanes([blocked, undoable], PROJECTS, NOW)[0]!;
+    expect(ids(l.open).sort()).toEqual(['b', 'n']);
+    expect(l.done).toEqual([]);
+    expect(counts([blocked, undoable])).toMatchObject({ failed: 1, turn: 1, done: 0 });
+    expect(shownState(undoable)).toBe('turn');
+  });
+});
+
 describe('an armed merge', () => {
   const armed = { state: { kind: 'pr_open' }, auto_finish: true, pr_url: 'x' } as WorkItem;
 
@@ -242,6 +266,12 @@ describe('an armed merge', () => {
 });
 
 describe('stopped rows', () => {
+  it('a killed run or a stopped session is not counted done', () => {
+    const killed = row({ state: 'finished', run: { status: 'killed' } as WorkflowRecentRun });
+    const stopped = row({ state: 'finished', session: { stopped: true } as HomeRow['session'] });
+    expect(counts([killed, stopped, row({ state: 'finished' })]).done).toBe(1);
+  });
+
   it('a killed run or a stopped session is not done today', () => {
     const at = MIDNIGHT + MIN;
     const rows = [
