@@ -24,8 +24,6 @@
   import { macKeymap } from '$lib/ui/keymap.svelte';
   import { tick, untrack, type Component } from 'svelte';
 
-  import { noteRecent } from '../../shell/jumplist';
-
   import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from './actions';
   import EditToml from './EditToml.svelte';
   import Field from './fields/Field.svelte';
@@ -110,9 +108,6 @@
       );
     }
   });
-
-  // A section shown is a place ⌘K lists under Recent.
-  $effect(() => noteRecent({ id: `setting:${sectionId}`, label: sectionId }));
 
   $effect(() => {
     // initial load only: layer / project / repo changes reload through editor.target()
