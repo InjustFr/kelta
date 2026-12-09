@@ -27,7 +27,7 @@
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
-  import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
+  import { canDrop, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -150,6 +150,11 @@
   }
 
   const curItem = $derived(cur?.item ?? null);
+  const panelDrop = $derived.by(() => {
+    const r = rows.find((x) => x.id === panelId);
+    return r && kindOf(r) === 'failed' && canDrop(r) ? r : null;
+  });
+  const dropTarget = $derived(!selId && panelDrop ? panelDrop : cur);
 
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
@@ -174,7 +179,7 @@
         if (curItem) void dispatch('work.merge', { id: curItem.id });
       },
       'lane.drop': () => {
-        if (cur && canDrop(cur) && inlineConfirm.press(cur.id)) dropRow(cur);
+        if (dropTarget && canDrop(dropTarget) && inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
       },
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
@@ -192,11 +197,10 @@
     };
   });
 
-  const dropQuestion = (r: HomeRow) => t('Drop {what}?', { what: r.key ?? r.title });
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   // The row's own question is inside a button, so a screen reader hears this region instead.
   const announce = $derived.by(() => {
-    const r = visible.find((v) => v.id === inlineConfirm.pending);
+    const r = [...visible, ...(panelDrop ? [panelDrop] : [])].find((v) => v.id === inlineConfirm.pending);
     return r ? confirmSentence(dropQuestion(r), dropChord) : '';
   });
 
@@ -206,7 +210,7 @@
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
-    ...(cur && canDrop(cur) ? [{ ids: ['lane.drop'] }] : []),
+    ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null ? [{ ids: ['page.undo'] }] : []),
     { ids: ['page.new'] },
     { ids: ['palette.open'] },

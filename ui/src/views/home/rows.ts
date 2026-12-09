@@ -148,6 +148,9 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   ].filter((r) => !dropped.has(r.id) && !answered.has(answerKey(r)));
 }
 
+export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
+  t('Drop {what}?', { what: r.key ?? r.title });
+
 /** A Kelta Claude session row (not a run, not outside Kelta) can be dropped. */
 export const canDrop = (r: { session: SessionInfo | null; run: unknown }): boolean => !!r.session && !r.run;
 

@@ -2,13 +2,15 @@
   // The decision panel (#656): the one decision Home asks of you, pinned under the headline; digits always answer it.
   import { dispatch } from '$lib/actions';
   import { answer, detectMenu } from '$lib/claudeAnswer';
-  import type { SessionId, WorkItem } from '$lib/gen';
+  import type { SessionId, SessionInfo, WorkItem } from '$lib/gen';
   import { msg, t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite, workArmMerge, workDisarmMerge } from '$lib/ipc/commands';
   import { reasonOf, reasonOfRun } from '$lib/state';
   import { sessions, settings, toasts, work } from '$lib/stores';
   import { Button } from '$lib/ui';
 
+  import { inlineConfirm } from '../../shell/confirm.svelte';
+  import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { runWorkAction } from '../work/actions';
   import { questionOf } from '../work/phase';
@@ -19,6 +21,7 @@
     answerKey,
     canDrop,
     decisions,
+    dropQuestion,
     dropRow,
     kindOf,
     openRow,
@@ -84,8 +87,13 @@
       (err: unknown) => (toasts.error(err, t('Sending to the session failed')), false),
     );
 
+  const promptOf = (s: SessionInfo | null): string =>
+    s ? [s.status, s.status_at_ms, s.claude?.question?.question ?? ''].join('\n') : '';
+
   function settle(r: HomeRow, label: string, send: () => Promise<boolean>): void {
     const k = answerKey(r);
+    const sid = r.session?.id;
+    const seen = promptOf(r.session);
     answered.add(k);
     toasts.undoable(
       t('Answered: {answer}', { answer: label }),
@@ -93,10 +101,15 @@
         answered.delete(k);
         pinned = r.id;
       },
-      () =>
+      () => {
+        if (!sid || promptOf(sessions.get(sid)) !== seen) {
+          answered.delete(k);
+          return;
+        }
         void send().then((ok) => {
           if (!ok) answered.delete(k);
-        }),
+        });
+      },
       t('Show the question again'),
     );
   }
@@ -164,18 +177,20 @@
     return [open];
   });
 
+  const curId = $derived(cur?.id ?? null);
+  const sig = $derived([curId, kind, options.map((o) => o.label).join('\u0001')].join('\n'));
   let changedAt = 0;
   $effect(() => {
-    pinned = cur?.id ?? null;
-    oncurrent(pinned);
-    void options.length;
+    void sig;
+    pinned = curId;
+    oncurrent(curId);
     changedAt = performance.now();
   });
 
   let draft = $state('');
   let field = $state<HTMLInputElement>();
   $effect(() => {
-    void cur?.id;
+    void curId;
     draft = '';
   });
 
@@ -246,19 +261,21 @@
       row={cur}
       selected={false}
       time={stateTime(now - cur.at)}
-      confirm={null}
+      confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
       onselect={onleave}
       onopen={() => void openRow(cur)}
     />
     {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
     <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
-      {#each options as o, i (i)}
+      {#each options as o, i (`${cur.id}:${i}`)}
         <Button size="sm" data-testid="decision-option" onclick={o.run}
-          ><span class="num">{i + 1}</span>{o.label}</Button
+          >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button
         >
       {/each}
       {#if kind === 'failed' && canDrop(cur)}
-        <Button size="sm" variant="ghost" onclick={() => dropRow(cur)}>{t('Drop')}</Button>
+        <Button size="sm" variant="ghost" chord={chordFor('lane.drop')} onclick={() => dropRow(cur)}
+          >{t('Drop')}</Button
+        >
       {/if}
       {#if s && !busy && kind !== 'failed'}
         <input
@@ -305,12 +322,27 @@
   .q {
     margin: 0;
     font: var(--type-question);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
   .opts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--k-s1);
+  }
+  .opts :global(.k-button.sm) {
+    height: auto;
+    min-height: var(--k-control-height-sm);
+    max-width: 100%;
+    padding-block: var(--k-s1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
   .num {
     margin-right: var(--k-s1);

@@ -10,6 +10,7 @@ import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
 import { FINISHED_LIST_MS } from '$lib/state';
+import { prOf } from '../work/live';
 import { counts } from './lanes';
 import {
   canDrop,
@@ -202,6 +203,7 @@ describe('Home rows (#658)', () => {
 
 describe('the decision queue (#656)', () => {
   const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+  const reviewOf = () => prOf(work.get(A003)!)!;
 
   it('orders one decision of each kind: question, turn, review, failed', async () => {
     await reviews.load({ kind: 'all' }, 'authored');
@@ -224,5 +226,19 @@ describe('the decision queue (#656)', () => {
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('review');
     work.upsert({ ...work.get(A003)!, auto_finish: true });
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
+  });
+
+  it.each([
+    ['a draft PR', () => (reviewOf().draft = true)],
+    ['a CI that is not green', () => (reviewOf().ci = 'failure')],
+    ['a review checkout', () => work.upsert({ ...work.get(A003)!, kind: 'review' })],
+    [
+      'a state past pr_open',
+      () => work.upsert({ ...work.get(A003)!, state: { kind: 'merged', detail: null } }),
+    ],
+  ])('%s is a Your turn, not a review ready', async (_, mutate) => {
+    await reviews.load({ kind: 'all' }, 'authored');
+    mutate();
+    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('turn');
   });
 });

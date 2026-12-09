@@ -7,6 +7,7 @@ import { boot, callsOf, SESSIONS } from '../shell/helpers';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const GUARD = 300;
+const DROP = 'Control+Shift+Backspace';
 const A003 = '0199a6b2-0000-7000-8000-00000000a003';
 const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
 
@@ -123,4 +124,54 @@ test('the headline need-you and failed counts equal the panel of N', async ({ pa
     )
     .allTextContents();
   expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);
+});
+
+test('a digit right after the panel changes is ignored', async ({ page }) => {
+  await twoQuestions(page);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(meta(page)).toContainText('1 of 1');
+  await page.keyboard.press('1');
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('toasts')).not.toContainText('Gamma');
+  await dismissToast(page);
+  expect(await writes(page, REVIEW)).toEqual([]);
+});
+
+test('a permission menu reads Allow once, Always allow in the project, Deny and writes the raw key', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    window.__keltaMock!.state.tails[id] = [
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      "   2. Yes, and don't ask again for npm commands",
+      '   3. No, and tell Claude what to do differently (esc)',
+    ].join('\n');
+  }, SESSIONS.shopClaude);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'needs_input' } });
+  const options = page.getByTestId('decision-option');
+  await expect(options).toHaveCount(3);
+  await expect(options.nth(0)).toHaveText('1Allow once');
+  await expect(options.nth(1)).toHaveText(/2\s*Always allow in /);
+  await expect(options.nth(2)).toHaveText('3Deny');
+  await expect(panel(page)).toContainText('adds it to');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('2');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Always allow in');
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual(['2']);
+});
+
+test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'error', lifecycle: 'live' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await expect(page.getByTestId('decision-option')).toHaveText(['1Retry', '2Open']);
+  await expect(panel(page).getByRole('button', { name: 'Drop' })).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
