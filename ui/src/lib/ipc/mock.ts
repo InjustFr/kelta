@@ -261,14 +261,30 @@ function mockBoard(): WorkflowBoard {
     ],
   };
 }
-/** The board's ticket-pass runs (working, stalled, finished 2 h ago), a failed one and two feature-build runs (finished, needs). */
+/** The board's ticket-pass runs (working, stalled, finished 2 h ago), one completed run per non-merged result_status (#707), a failed one and two feature-build runs (finished, needs). */
 function mockRecentRuns(): WorkflowRecentRun[] {
   const ago = (min: number) => Date.now() - min * 60_000;
   const pass = mockBoard().runs.map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
   pass[1]!.last_activity_ms = ago(40); // stalled
   const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
+  const ended = ['blocked', 'merge-failed', 'not-doable', 'needs-decision', 'no-ticket'].map((result, i) => ({
+    ...pass[2]!,
+    run_id: `wf_r${i}a7b8c9d`,
+    phase: 'Code',
+    agent: `code-shop#${150 + i}`,
+    started_at_ms: ago(100 + i),
+    last_activity_ms: ago(60 + i),
+    ended_at_ms: ago(60 + i),
+    result_status: result,
+    ticket_key: null,
+    ticket_number: 150 + i,
+    title: `Completed ${result}`,
+    ticket: null,
+    review: null,
+  }));
   return [
     ...pass,
+    ...ended,
     // Failed in Code: its record's error is the reason (#651).
     {
       ...pass[0]!,
