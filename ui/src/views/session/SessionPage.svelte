@@ -15,8 +15,8 @@
   import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
-  import { detailOf } from '../home/lanes';
-  import { homeRows, openRow } from '../home/rows';
+  import { detailOf, shownState, trackOf } from '../home/lanes';
+  import { homeRows, isRunRow, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { onStop } from '../work/ui.svelte';
@@ -24,17 +24,19 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
-  import { runOf, stations } from './page';
+  import { stations } from './page';
   import StripMap from './StripMap.svelte';
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
 
-  const row = $derived(
-    homeRows(Date.now(), true).find((r) => r.id === content.id || r.item?.id === content.id) ?? null,
-  );
+  const row = $derived.by(() => {
+    const is = (r: { id: string; item: { id: string } | null }) =>
+      r.id === content.id || r.item?.id === content.id;
+    return homeRows(Date.now()).find(is) ?? homeRows(Date.now(), true).find(is) ?? null;
+  });
   const item = $derived(row?.item ?? work.get(content.id) ?? null);
   const session = $derived(row?.session ?? null);
-  const run = $derived(row ? runOf(row) : null);
+  const run = $derived(row?.run ?? null);
   const project = $derived(row?.project ?? (item ? projects.byId(item.project_id) : null));
   const title = $derived(
     row
@@ -42,7 +44,7 @@
       : (item?.title ?? item?.ticket?.key ?? item?.branch ?? ''),
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
-  const phase = $derived(row?.state ?? 'working');
+  const phase = $derived(row ? shownState(row) : 'working');
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
@@ -54,7 +56,9 @@
   const claude = $derived(
     session && run ? sessions.runs[session.id]?.find((r) => r.run_id === run.run_id) : undefined,
   );
-  const strip = $derived(row || item ? stations({ state: phase, run, item }, claude) : []);
+  const shape = $derived({ state: phase, run, item });
+  const strip = $derived(row || item ? stations(shape, claude) : []);
+  const line = $derived(trackOf(shape).state);
   const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
   const notes = $derived(
     strip.map((s, i) =>
@@ -71,7 +75,9 @@
         .join(', '),
     ),
   );
-  const stoppable = $derived(!!row && (row.run ? row.run.status == null : row.session?.lifecycle === 'live'));
+  const stoppable = $derived(
+    !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
+  );
 
   let replying = $state(false);
   let root = $state<HTMLElement>();
@@ -172,7 +178,7 @@
         >
       </div>
     </header>
-    <StripMap color={project?.color} stations={strip} {notes} pr={prNum} {ci} />
+    <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
     <div class="cols">
       <section class="left" data-testid="session-left">
         {#if tasks.length}

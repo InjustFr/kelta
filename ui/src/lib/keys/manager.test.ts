@@ -667,13 +667,17 @@ describe('one key map (#661)', () => {
       document.body.innerHTML = '';
     });
 
-    it('a page that is itself a listbox keeps its page keys; a listbox inside it does not (#648)', () => {
-      const { section, calls, stop } = page('<div role="listbox" tabindex="0" id="inner"></div>');
+    it('a listbox that is itself a page keeps its page keys; one without data-page inside it does not (#648, #701)', () => {
+      const { section, calls, stop } = page(
+        '<div role="listbox" tabindex="0" id="inner"></div><div role="listbox" data-page tabindex="0" id="lanes"></div>',
+      );
       section.setAttribute('role', 'listbox');
       section.dispatchEvent(press({ code: 'KeyJ', key: 'j' }));
       expect(calls).toEqual(['lane.next']);
       section.querySelector('#inner')!.dispatchEvent(press({ code: 'KeyJ', key: 'j' }));
       expect(calls).toEqual(['lane.next']);
+      section.querySelector('#lanes')!.dispatchEvent(press({ code: 'KeyJ', key: 'j' }));
+      expect(calls).toEqual(['lane.next', 'lane.next']);
       stop();
       document.body.innerHTML = '';
     });

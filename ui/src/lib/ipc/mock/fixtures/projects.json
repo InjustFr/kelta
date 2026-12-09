@@ -17,7 +17,7 @@
   {
     "id": "shop",
     "name": "Shop",
-    "color": "#e07a5f",
+    "color": "line:orchid",
     "icon": "S",
     "repos": [
       {
@@ -116,7 +116,7 @@
   {
     "id": "billing",
     "name": "Billing",
-    "color": "#3d85c6",
+    "color": "line:cobalt",
     "icon": "B",
     "repos": [
       {
@@ -182,7 +182,7 @@
   {
     "id": "kelta-tools",
     "name": "Kelta tools",
-    "color": "#81b29a",
+    "color": "line:teal",
     "icon": "K",
     "repos": [
       {

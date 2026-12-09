@@ -5,7 +5,7 @@
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
 
   import { chordFor } from '../../shell/labels';
-  import { detailOf, trackOf } from './lanes';
+  import { detailOf, shownState, trackOf } from './lanes';
   import type { HomeRow } from './rows';
 
   interface Props {
@@ -20,6 +20,7 @@
 
   let { row, selected, time, confirm, onselect, onopen }: Props = $props();
 
+  const shown = $derived(shownState(row));
   const detail = $derived(detailOf(row));
 
   // The full title shows after 500 ms of hover: a one-shot, always cleared.
@@ -55,15 +56,16 @@
     role="presentation"
     onpointerenter={() => hover(true)}
     onpointerleave={() => hover(false)}
-    >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
+    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}</span
   >
-  <LineTrack color={row.project?.color} {...trackOf(row)} />
+  <LineTrack color={row.project?.color} attempts={row.attempts} {...trackOf(row)} />
   <span class="status">
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else}<span class="word" data-mark={STATE_MARK[row.state]}>{t(STATE_WORD[row.state])}</span
-      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
+      />{:else}<span class="word" data-mark={STATE_MARK[shown]}>{t(STATE_WORD[shown])}</span>{#if detail}<span
+          class="detail">, {detail}</span
+        >{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
@@ -100,7 +102,6 @@
     padding: 0 var(--k-s3) 0 var(--k-s1);
   }
   .key {
-    margin-right: var(--k-s1);
     color: var(--ink-3);
   }
   .status {

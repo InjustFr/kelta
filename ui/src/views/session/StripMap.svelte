@@ -3,28 +3,32 @@
   import { t } from '$lib/i18n/index.svelte';
   import { projectLine } from '$lib/theme/projectColor';
 
+  import type { LineState } from '$lib/ui/lineStage';
+
   import type { Station } from './page';
 
   interface Props {
     color: string | null | undefined;
+    state: LineState;
     stations: Station[];
     notes: string[];
     pr: string | number | null;
     ci: string | null;
   }
 
-  let { color, stations, notes, pr, ci }: Props = $props();
+  let { color, state, stations, notes, pr, ci }: Props = $props();
 
   const n = $derived(stations.length);
   const at = $derived(stations.findIndex((s) => s.state === 'now' || s.state === 'failed'));
-  const failed = $derived(stations[at]?.state === 'failed');
+  const failed = $derived(state === 'failed');
+  const ahead = $derived((state === 'working' || state === 'paused') && at < n - 1);
   const x = (i: number) => `${((i + 0.5) / n) * 100}%`;
   const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
 </script>
 
 <div class="strip" data-testid="strip-map">
   <svg width="100%" height="64" aria-hidden="true">
-    {#if !failed && at < n - 1}
+    {#if ahead}
       <line
         class="ahead"
         x1={x(at)}
@@ -71,14 +75,26 @@
         stroke-width="4"
         style:stroke="var(--fail)"
       />
+    {:else if at >= 0 && state === 'merged'}
+      <circle
+        class="ring"
+        cx={x(at)}
+        cy="40"
+        r="8"
+        stroke-width="3"
+        style:fill="var(--ground)"
+        style:stroke="var(--ink-1)"
+      />
+    {:else if at >= 0 && state === 'ended'}
+      <circle class="end" cx={x(at)} cy="40" r="5" style:fill="var(--ink-3)" />
     {:else if at >= 0}
       <circle
-        class="disc"
+        class={state === 'needs' ? 'lamp' : 'disc'}
         cx={x(at)}
         cy="40"
         r="12"
         stroke-width="4"
-        style:fill={line.color}
+        style:fill={state === 'needs' ? 'var(--signal-mark)' : line.color}
         style:stroke="var(--ground)"
       />
       {#if pr}

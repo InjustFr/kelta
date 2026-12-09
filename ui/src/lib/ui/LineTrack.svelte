@@ -128,6 +128,8 @@
       style:fill="var(--ground)"
       style:stroke="var(--ink-1)"
     />
+  {:else if state === 'ended'}
+    <circle class="end" cx={X} {cy} r="3" style:fill="var(--ink-3)" />
   {:else}
     <rect class="pause" x={X - 3} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
     <rect class="pause" x={X + 1} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />

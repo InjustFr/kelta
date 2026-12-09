@@ -47,6 +47,58 @@ fn slot_line(slot: &str) -> &'static str {
     }
 }
 
+/// The dark-theme colour of each LINES hue (ui/src/styles/tokens.css), the references of `hex_line`.
+const LINE_HEX: [&str; 6] = ["#2ec8b8", "#4aa8ff", "#6f86ff", "#9c7cff", "#d77be6", "#aeb9b3"];
+
+/// A Bezel swatch stored before #253 and the slot it was (the UI's LEGACY_SWATCHES).
+fn legacy_slot(hex: &str) -> Option<&'static str> {
+    Some(match hex {
+        "#3e7cb1" => "blue",
+        "#5e8c4a" | "#2f8c86" => "green",
+        "#b88a2e" => "yellow",
+        "#b5533c" => "red",
+        "#8a5a9e" => "magenta",
+        "#b85278" => "bright-magenta",
+        "#4b5fc4" => "bright-blue",
+        "#85863a" => "bright-yellow",
+        _ => return None,
+    })
+}
+
+fn oklab(hex: &str) -> Option<[f64; 3]> {
+    let digits = hex.strip_prefix('#').filter(|d| d.len() == 6 && d.is_ascii())?;
+    let channel = |i: usize| {
+        let v = f64::from(u8::from_str_radix(&digits[i..i + 2], 16).ok()?) / 255.0;
+        Some(if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) })
+    };
+    let (r, g, b) = (channel(0)?, channel(2)?, channel(4)?);
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    Some([
+        0.210_454_255_3 * l + 0.793_617_785 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766 * s,
+    ])
+}
+
+/// A `#rrggbb` project colour's line (#650): a legacy Bezel swatch follows its slot, any other hex the
+/// nearest of the six lines in oklab, as the UI's projectLine reads it. None for anything but a hex.
+fn hex_line(hex: &str) -> Option<&'static str> {
+    let hex = hex.to_ascii_lowercase();
+    if let Some(slot) = legacy_slot(&hex) {
+        return Some(slot_line(slot));
+    }
+    let c = oklab(&hex)?;
+    let dist = |o: [f64; 3]| (0..3).map(|i| (o[i] - c[i]).powi(2)).sum::<f64>();
+    LINES
+        .iter()
+        .zip(LINE_HEX)
+        .filter_map(|(l, h)| Some((*l, dist(oklab(h)?))))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(l, _)| l)
+}
+
 /// The next project's line (#650): the least used hue, first in LINES order; a hue already taken
 /// comes back cased (a ground stripe down its middle), so the 7th project reuses teal.
 fn next_line<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
@@ -733,9 +785,9 @@ impl ConfigService {
         Ok(found.len())
     }
 
-    /// Project colours become stored lines (#650), once: a `theme:<slot>` takes its nearest hue, a project
-    /// without a colour the next line in creation order (file birth time, else mtime, then id). A hex and a
-    /// colour the load rejected (a warning on `project.color`) stay as they are. Returns the files rewritten.
+    /// Project colours become stored lines (#650), once: a `theme:<slot>` takes its nearest hue, a hex its nearest
+    /// hue too (oklab, `hex_line`), a project without a colour the next line in creation order (file birth
+    /// time, else mtime, then id). A colour the load rejected (a warning on `project.color`) stays as it is. Returns the files rewritten.
     pub fn migrate_project_lines(&self) -> Result<usize, KeltaError> {
         let g = self.gate.lock();
         let mut taken: Vec<String> = Vec::new();
@@ -747,12 +799,20 @@ impl ConfigService {
                 continue;
             }
             match e.config.color.as_deref() {
-                Some(c) if c.starts_with("theme:") => {
-                    let line = format!("line:{}", slot_line(&c[6..]));
-                    taken.push(line.clone());
-                    moves.push((e.file.path.clone(), line));
+                Some(c) => {
+                    let hue = match c.strip_prefix("theme:") {
+                        Some(slot) => Some(slot_line(slot)),
+                        None => hex_line(c),
+                    };
+                    match hue {
+                        Some(hue) => {
+                            let line = format!("line:{hue}");
+                            taken.push(line.clone());
+                            moves.push((e.file.path.clone(), line));
+                        }
+                        None => taken.push(c.to_owned()),
+                    }
                 }
-                Some(c) => taken.push(c.to_owned()),
                 None => {
                     let born = std::fs::metadata(&e.file.path)
                         .and_then(|m| m.created().or_else(|_| m.modified()))

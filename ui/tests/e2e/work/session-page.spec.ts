@@ -27,7 +27,8 @@ test('↩ on a lane opens its page; Esc returns to Home with that row focused', 
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
   await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('home-pane')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
   await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
 });
 

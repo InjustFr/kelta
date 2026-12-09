@@ -102,25 +102,31 @@ fn theme_colours_and_bare_projects_become_stored_lines_once() {
     write("b", "color = \"#5E8C4A\"\n");
     write("c", "");
     write("d", "color = \"red\"\n");
+    write("e", "color = \"#e07a5f\"\n");
     let colors = |svc: &kelta_config::ConfigService| {
         let mut all: Vec<_> = svc.projects().iter().map(|p| (p.id.to_string(), p.color.clone())).collect();
         all.sort();
         all.into_iter().map(|(_, c)| c).collect::<Vec<_>>()
     };
-    let want =
-        [Some("line:azure".to_owned()), Some("#5E8C4A".to_owned()), Some("line:teal".to_owned()), None];
+    let want = [
+        Some("line:azure".to_owned()),
+        Some("line:teal".to_owned()),
+        Some("line:cobalt".to_owned()),
+        None,
+        Some("line:silver".to_owned()),
+    ];
     let svc = e.load();
-    assert_eq!(svc.migrate_project_lines().unwrap(), 2);
+    assert_eq!(svc.migrate_project_lines().unwrap(), 4);
     assert_eq!(colors(&svc), want);
     let texts: Vec<String> =
-        ["a", "b", "c", "d"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
+        ["a", "b", "c", "d", "e"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
     assert!(texts[3].contains("color = \"red\""), "an invalid colour is left for the user");
 
     let svc = e.load();
     assert_eq!(colors(&svc), want);
     assert_eq!(svc.migrate_project_lines().unwrap(), 0);
     let again: Vec<String> =
-        ["a", "b", "c", "d"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
+        ["a", "b", "c", "d", "e"].map(|id| read(&e.dirs.projects_dir().join(format!("{id}.toml")))).into();
     assert_eq!(again, texts);
     assert_eq!(svc.issues().len(), 1, "the bad colour keeps its warning: {:?}", svc.issues());
 }
