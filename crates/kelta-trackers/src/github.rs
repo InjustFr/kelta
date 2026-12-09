@@ -68,6 +68,28 @@ macro_rules! project_items {
     };
 }
 
+// GraphQL queries live at module level so a test can check each one is well formed.
+const LIST_PROJECT_ITEMS_Q: &str = concat!(
+    "query($owner:String!,$number:Int!,$after:String,$query:String){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ items(first:50, after:$after, query:$query, orderBy:{field:POSITION, direction:ASC}){ pageInfo{hasNextPage endCursor} nodes{ fieldValues(first:30){ nodes{ ",
+    field_value_fragments!(),
+    " } } content{ ... on Issue { id databaseId number title url state updatedAt closedAt milestone{ dueOn } repository{ nameWithOwner } parent{ number title url repository{ nameWithOwner } } assignees(first:1){ nodes{ login name avatarUrl } } author{ login avatarUrl } labels(first:10){ nodes{ name } } issueType{ name } } } } } } } } }"
+);
+const ISSUE_PROJECTS_Q: &str = concat!(
+    "query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){ issue(number:$number){ state ",
+    "parent{ number title url repository{ nameWithOwner } } ",
+    project_items!(20),
+    " } } }"
+);
+const BOARDS_Q: &str = concat!(
+    "query($ids:[ID!]!){ nodes(ids:$ids){ ... on Issue { id parent{ number title url repository{ nameWithOwner } } ",
+    project_items!(5),
+    " } } }"
+);
+const BOARDS_PARENTS_Q: &str = "query($ids:[ID!]!){ nodes(ids:$ids){ ... on Issue { id parent{ number title url repository{ nameWithOwner } } } } }";
+const SELECT_FIELD_Q: &str = "query($id:ID!){ node(id:$id){ ... on ProjectV2 { fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } }";
+const PROJECT_COLUMNS_Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ id fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } } }";
+const PROJECT_FIELD_NAMES_Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ fields(first:50){ nodes{ ... on ProjectV2FieldCommon { name } } } } } } }";
+
 /// An issue's parent (sub-issues), from `parent{ number title url repository{ nameWithOwner } }`.
 fn parent_from(issue: &Value) -> Option<TicketParent> {
     let p = issue.get("parent").filter(|p| !p.is_null())?;
@@ -374,13 +396,11 @@ impl GithubIssues {
         filter: Option<String>,
         chosen: &[SourceField],
     ) -> Result<Page<Ticket>, KeltaError> {
-        const Q: &str = concat!(
-            "query($owner:String!,$number:Int!,$after:String,$query:String){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ items(first:50, after:$after, query:$query, orderBy:{field:POSITION, direction:ASC}){ pageInfo{hasNextPage endCursor} nodes{ fieldValues(first:30){ nodes{ ",
-            field_value_fragments!(),
-            " } } content{ ... on Issue { id databaseId number title url state updatedAt closedAt milestone{ dueOn } repository{ nameWithOwner } parent{ number title url repository{ nameWithOwner } } assignees(first:1){ nodes{ login name avatarUrl } } author{ login avatarUrl } labels(first:10){ nodes{ name } } issueType{ name } } } } } } } }"
-        );
         let data = self
-            .gql(Q, json!({"owner": p.owner, "number": p.number, "after": after, "query": filter}))
+            .gql(
+                LIST_PROJECT_ITEMS_Q,
+                json!({"owner": p.owner, "number": p.number, "after": after, "query": filter}),
+            )
             .await?;
         let items = data.pointer("/repositoryOwner/projectV2/items");
         let nodes = items.and_then(|i| i.get("nodes")).and_then(Value::as_array).cloned().unwrap_or_default();
@@ -451,15 +471,10 @@ impl GithubIssues {
 
     /// Projects v2 items of an issue (ids and current Status value; no field metadata).
     async fn issue_projects(&self, repo: &str, number: u64) -> Result<IssueProjects, KeltaError> {
-        const Q: &str = concat!(
-            "query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){ issue(number:$number){ state ",
-            "parent{ number title url repository{ nameWithOwner } } ",
-            project_items!(20),
-            " } } }"
-        );
         let (owner, name) =
             repo.split_once('/').ok_or_else(|| KeltaError::invalid(format!("bad repo: {repo}")))?;
-        let data = self.gql(Q, json!({"owner": owner, "name": name, "number": number})).await?;
+        let data =
+            self.gql(ISSUE_PROJECTS_Q, json!({"owner": owner, "name": name, "number": number})).await?;
         let issue = data
             .pointer("/repository/issue")
             .filter(|v| !v.is_null())
@@ -526,12 +541,6 @@ impl GithubIssues {
     /// `closed_only`: query the parents alone, a closed issue is "Closed" whatever its board says.
     async fn with_boards(&self, issues: &[Value], closed_only: bool, chosen: &[SourceField]) -> Vec<Ticket> {
         // 5 items per issue keeps a 50-issue page at ~3 rate-limit points (20 would be ~11).
-        const Q: &str = concat!(
-            "query($ids:[ID!]!){ nodes(ids:$ids){ ... on Issue { id parent{ number title url repository{ nameWithOwner } } ",
-            project_items!(5),
-            " } } }"
-        );
-        const Q_PARENTS: &str = "query($ids:[ID!]!){ nodes(ids:$ids){ ... on Issue { id parent{ number title url repository{ nameWithOwner } } } } }";
         let ids: Vec<&str> = issues
             .iter()
             .filter(|i| i.get("pull_request").is_none())
@@ -540,7 +549,8 @@ impl GithubIssues {
         let mut by_id: HashMap<String, ItemInfo> = HashMap::new();
         let mut parents: HashMap<String, TicketParent> = HashMap::new();
         if !ids.is_empty()
-            && let Ok(d) = self.gql(if closed_only { Q_PARENTS } else { Q }, json!({"ids": ids})).await
+            && let Ok(d) =
+                self.gql(if closed_only { BOARDS_PARENTS_Q } else { BOARDS_Q }, json!({"ids": ids})).await
         {
             for n in d.get("nodes").and_then(Value::as_array).into_iter().flatten() {
                 if let (Some(id), Some(p)) = (s(n, "id"), parent_from(n)) {
@@ -587,8 +597,7 @@ impl GithubIssues {
 
     /// The single-select field named `wanted` of a project (any case), uncached.
     async fn select_field(&self, project_id: &str, wanted: &str) -> Result<Option<FieldMeta>, KeltaError> {
-        const Q: &str = "query($id:ID!){ node(id:$id){ ... on ProjectV2 { fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } }";
-        let data = self.gql(Q, json!({"id": project_id})).await?;
+        let data = self.gql(SELECT_FIELD_Q, json!({"id": project_id})).await?;
         Ok(data
             .pointer("/node/fields/nodes")
             .and_then(Value::as_array)
@@ -690,8 +699,7 @@ impl GithubIssues {
         number: u32,
         status_field: &str,
     ) -> Result<Vec<Column>, KeltaError> {
-        const Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ id fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } } }";
-        let data = self.gql(Q, json!({"owner": owner, "number": number})).await?;
+        let data = self.gql(PROJECT_COLUMNS_Q, json!({"owner": owner, "number": number})).await?;
         let field = data
             .pointer("/repositoryOwner/projectV2/fields/nodes")
             .and_then(Value::as_array)
@@ -862,12 +870,11 @@ impl Tracker for GithubIssues {
 
     /// A Projects v2 view's fields, by name; other views have no fields of their own.
     async fn fields(&self, view: &TrackerView) -> Result<Vec<SourceField>, KeltaError> {
-        const Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ fields(first:50){ nodes{ ... on ProjectV2FieldCommon { name } } } } } } }";
         let p = view
             .project_v2
             .as_ref()
             .ok_or_else(|| KeltaError::unsupported("only a project lists its fields"))?;
-        let data = self.gql(Q, json!({"owner": p.owner, "number": p.number})).await?;
+        let data = self.gql(PROJECT_FIELD_NAMES_Q, json!({"owner": p.owner, "number": p.number})).await?;
         let nodes = data.pointer("/repositoryOwner/projectV2/fields/nodes").and_then(Value::as_array);
         Ok(nodes
             .into_iter()
@@ -1326,6 +1333,22 @@ impl Tracker for GithubIssues {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn graphql_queries_have_balanced_braces() {
+        for (name, q) in [
+            ("LIST_PROJECT_ITEMS_Q", LIST_PROJECT_ITEMS_Q),
+            ("ISSUE_PROJECTS_Q", ISSUE_PROJECTS_Q),
+            ("BOARDS_Q", BOARDS_Q),
+            ("BOARDS_PARENTS_Q", BOARDS_PARENTS_Q),
+            ("SELECT_FIELD_Q", SELECT_FIELD_Q),
+            ("PROJECT_COLUMNS_Q", PROJECT_COLUMNS_Q),
+            ("PROJECT_FIELD_NAMES_Q", PROJECT_FIELD_NAMES_Q),
+            ("SET_OPTION", SET_OPTION),
+        ] {
+            assert_eq!(q.matches('{').count(), q.matches('}').count(), "{name}: unbalanced braces");
+        }
+    }
 
     #[test]
     fn endpoints_for_github_and_ghe() {
