@@ -99,6 +99,14 @@ export function isStalled(
   return run.status == null && now - run.last_activity_ms >= STALL_MS;
 }
 
+/** The `result_status` of a completed ticket-pass run that ended Failed (#707), with its reason; merged, no-ticket, no-project, deploy-only and planned stay Finished. */
+const FAILED_RESULT = new Map([
+  ['blocked', msg('Blocked')],
+  ['merge-failed', msg('Merge failed')],
+  ['failed', msg('Run failed')],
+]);
+const TURN_RESULT = new Set(['not-doable', 'needs-decision']);
+
 export function stateOfRun(
   run: WorkflowBoardRun,
   sessions: readonly SessionInfo[],
@@ -108,7 +116,9 @@ export function stateOfRun(
   // First: a run waiting on you is quiet, not stalled.
   if (session && stateOf(session, now) === 'needs') return 'needs';
   if (run.status == null) return isStalled(run, now) ? 'stalled' : 'working';
-  return run.status === 'completed' || run.status === 'killed' ? 'finished' : 'failed';
+  if (run.status !== 'completed') return run.status === 'killed' ? 'finished' : 'failed';
+  if (FAILED_RESULT.has(run.result_status ?? '')) return 'failed';
+  return TURN_RESULT.has(run.result_status ?? '') ? 'turn' : 'finished';
 }
 
 /** Why a session is Failed or Stopped: the user's stop, its exit code, else the error preview. */
@@ -119,9 +129,15 @@ export function reasonOf(s: Pick<SessionInfo, 'exit_code' | 'status' | 'claude' 
   return null;
 }
 
-/** Why a run is Failed ("Phase: error line") or Stopped; `null` while running or completed. */
-export function reasonOfRun(run: Pick<WorkflowBoardRun, 'status' | 'phase' | 'error'>): string | null {
+/** Why a run is Failed ("Phase: error line") or Stopped; `null` while running or completed without a Failed result. */
+export function reasonOfRun(
+  run: Pick<WorkflowBoardRun, 'status' | 'result_status' | 'phase' | 'error'>,
+): string | null {
   if (run.status === 'killed') return t('Stopped');
-  if (run.status == null || run.status === 'completed') return null;
+  if (run.status === 'completed') {
+    const word = FAILED_RESULT.get(run.result_status ?? '');
+    return word ? t(word) : null;
+  }
+  if (run.status == null) return null;
   return [run.phase, run.error ?? t('Run failed')].filter(Boolean).join(': ');
 }

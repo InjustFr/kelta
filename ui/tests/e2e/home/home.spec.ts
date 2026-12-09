@@ -218,6 +218,21 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(done).toHaveCount(n);
 });
 
+test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 12));
+  await open(page);
+  const blocked = row(page, 'wf_r0a7b8c9d');
+  await expect(blocked).toHaveAttribute('data-state', 'failed');
+  await expect(blocked).toContainText('Blocked');
+  await expect(row(page, 'wf_r4a7b8c9d')).toHaveCount(0);
+  const done = lane(page, 'shop').locator('[data-state="finished"]');
+  await lane(page, 'shop').getByTestId('home-fold').click();
+  await expect(done.filter({ hasText: 'Completed blocked' })).toHaveCount(0);
+  await expect(done.filter({ hasText: 'Completed no-ticket' })).toHaveCount(1);
+});
+
 const DROP = 'Control+Shift+Backspace';
 
 test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ drops it, U brings it back', async ({

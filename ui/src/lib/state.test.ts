@@ -160,6 +160,24 @@ describe('stateOfRun', () => {
     expect(reasonOfRun(ended())).toBeNull();
   });
 
+  it.each([
+    ['merged', 'finished', null],
+    ['no-ticket', 'finished', null],
+    ['no-project', 'finished', null],
+    ['deploy-only', 'finished', null],
+    ['planned', 'finished', null],
+    [null, 'finished', null],
+    ['blocked', 'failed', 'Blocked'],
+    ['merge-failed', 'failed', 'Merge failed'],
+    ['failed', 'failed', 'Run failed'],
+    ['not-doable', 'turn', null],
+    ['needs-decision', 'turn', null],
+  ])('a completed run with result %s is %s (#707)', (result, state, reason) => {
+    const r = ended({ result_status: result });
+    expect(stateOfRun(r, [], NOW)).toBe(state);
+    expect(reasonOfRun(r)).toBe(reason);
+  });
+
   it('killed is finished, Stopped', () => {
     const r = run({ status: 'killed' });
     expect(stateOfRun(r, [], NOW)).toBe('finished');
