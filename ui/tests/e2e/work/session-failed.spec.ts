@@ -64,6 +64,21 @@ test('1 retries and the page follows the new run without going back to Home (#72
   await expect(page.getByTestId('session-status')).not.toContainText('Failed');
 });
 
+test('1 then Esc before the run starts leaves you on Home (#722)', async ({ page }) => {
+  await openFailed(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { releaseRun: () => void };
+    w.releaseRun = window.__keltaMock!.holdNext('workflow_run') as () => void;
+  });
+  await page.keyboard.press('1');
+  await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { releaseRun: () => void }).releaseRun());
+  await expect(page.getByTestId('toasts')).toContainText('kelta-ticket-pass started on SHOP-151');
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+});
+
 test('2 opens the terminal', async ({ page }) => {
   await openFailed(page);
   await page.keyboard.press('2');
