@@ -234,9 +234,11 @@
             }}
             ondragleave={() => (rowOver = null)}
             ondrop={(e) => {
+              // A foreign project's pane bubbles to the list, which opens it in a new tab of its own project.
+              if (paneDrag.current?.projectId !== r.project) return;
               e.preventDefault();
               rowOver = null;
-              if (paneDrag.current) paneDrag.drop(r.project, { tabId: r.tab.id });
+              paneDrag.drop(r.project, { tabId: r.tab.id });
             }}
             ondragend={(e) => {
               if (rowDrag && droppedOutside(e)) void detachTab(r.project, r.tab.id);
