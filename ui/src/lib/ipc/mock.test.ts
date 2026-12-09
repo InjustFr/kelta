@@ -593,7 +593,7 @@ describe('mock transport', () => {
     expect(new Set(runs.map((r) => r.workflow))).toEqual(new Set(['ticket-pass', 'feature-build']));
     expect(runs.every((r) => r.phases.length > 0)).toBe(true);
     const states = new Set(runs.map((r) => stateOfRun(r, controls.state.sessions)));
-    expect(states).toEqual(new Set(['working', 'stalled', 'finished', 'needs', 'failed']));
+    expect(states).toEqual(new Set(['working', 'stalled', 'finished', 'needs', 'failed', 'turn']));
   });
 
   it('reset restores the fixtures', async () => {

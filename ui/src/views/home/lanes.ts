@@ -51,9 +51,14 @@ export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
   r.run ? r.run.status === 'killed' : !!r.session?.stopped;
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
-export function counts(rows: readonly Pick<HomeRow, 'state' | 'item'>[]): Record<Bucket, number> {
+export function counts(
+  rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session'>[],
+): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
-  for (const r of rows) c[bucketOf(r)]++;
+  for (const r of rows) {
+    const b = bucketOf(r);
+    if (b !== 'done' || !isStopped(r)) c[b]++;
+  }
   return c;
 }
 
