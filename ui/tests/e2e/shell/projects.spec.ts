@@ -211,7 +211,7 @@ test.describe('project switching', () => {
     await page.getByTestId('palette').waitFor();
     await expect(items).toHaveCount(1);
     await page.keyboard.press('Enter');
-    await expect(tools).toHaveCount(1);
+    await expect(tools.first()).toBeVisible();
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
   });
 });

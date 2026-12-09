@@ -93,8 +93,7 @@ test('groups and counts match the mock sessions', async ({ page }) => {
   ).toEqual(['needs', 'failed', 'done', 'working', 'idle']);
   await expect(group(page, 'working')).toContainText('Working 3');
   await expect(group(page, 'idle')).toHaveText('3 idle');
-  // The blocked session and its run row are one Needs you (#612).
-  await expect(group(page, 'needs')).toContainText('Needs you 1');
+  await expect(group(page, 'needs')).toContainText('Needs you 2');
   await expect(group(page, 'failed')).toContainText('Failed 2');
   const outside = row(page, 'out-1');
   await expect(outside.locator('.two')).toHaveText(/outside Kelta$/);

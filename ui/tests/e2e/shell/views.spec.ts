@@ -79,7 +79,7 @@ test('Now, Reviews and Tickets fill the window: the pane reaches the bottom, eve
   for (const height of [900, 600]) {
     await page.setViewportSize({ width: 1440, height });
     for (const view of ['inbox', 'reviews', 'tickets']) {
-      await page.getByTestId(`sidebar-${view}`).click();
+      await dispatch(page, `${view}.open`);
       const pane = host.getByTestId(`${view}-pane`);
       // No list has a key hints line any more (#399, #437): the pane itself must reach the bottom.
       await expect(pane).toBeVisible();
@@ -110,8 +110,8 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
   await expect(host.getByTestId('review-brief')).toBeVisible();
   for (const [width, beside] of [
     [1440, true],
-    [936 + 176, true], // the sidebar takes 240px, not the old 64px column
-    [860 + 176, false],
+    [872, true], // no sidebar outside Terminals: the pane is the window
+    [796, false],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await expect(pane.locator('.row[data-key]').first()).toBeVisible();

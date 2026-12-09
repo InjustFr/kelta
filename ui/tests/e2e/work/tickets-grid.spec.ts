@@ -88,6 +88,7 @@ test('the title takes the free width: its cell keeps a fixed share of the row wi
   page,
 }) => {
   await openRailTickets(page);
+  await page.setViewportSize({ width: 1440 - 264, height: 900 }); // the pane the 264px sidebar used to leave (#655)
   await expect(page.getByTestId('ticket-detail')).toBeVisible();
   const row = page.locator('[data-key="jira-acme:SHOP-9111"]');
   await expect(row).not.toHaveAttribute('aria-current', 'true');

@@ -30,9 +30,8 @@ test('detail w: the run opens a background tab, the toast opens its session', as
   const [run] = await callsOf(page, 'workflow_run');
   expect(run?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, workflow: 'kelta-ticket-pass' });
   await expect(detail).toBeFocused();
-  // The run's Claude has no work item: a row of its own (#435).
+  // The run's Claude has no work item: a row of its own (#435), listed once the Terminals view shows.
   const tab = page.locator('[data-testid="sidebar-tab"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
-  await expect(tab).toHaveCount(1);
   // The row puts the run with Claude and names it in its tooltip (#400); the detail names it too.
   await expect(row).toHaveAttribute('title', /kelta-ticket-pass · Starting/);
   await expect(detail.locator('[data-run]')).toContainText('kelta-ticket-pass · Starting');

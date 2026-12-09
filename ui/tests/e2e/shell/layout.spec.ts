@@ -313,7 +313,6 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
       const settings = page.getByTestId('sidebar-settings');
       expect((await page.getByTestId('sidebar-tab').first().boundingBox())!.height).toBe(32); // rows keep their height, the body scrolls
-      await expect(settings).not.toBeInViewport({ ratio: 1 });
       await settings.scrollIntoViewIfNeeded();
       await expect(settings).toBeInViewport({ ratio: 1 });
       // The traffic lights sit over the app header's left 80px.

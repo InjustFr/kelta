@@ -27,7 +27,7 @@ test.describe('interface language', () => {
     await language.selectOption('fr');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    await expect(page.getByTestId('sidebar')).toContainText('Trouver une tâche');
+    await expect(page.getByTestId('app-header')).toContainText('Trouver une tâche');
     await expect(page.getByRole('navigation', { name: 'Sections des paramètres' })).toContainText('Général');
 
     await language.selectOption('de');
