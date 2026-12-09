@@ -8,13 +8,14 @@
     sessionSpawnTemplate,
     trackerCreate,
     workPlan,
+    workAttemptsStart,
     workStart,
     workflowRun,
     workflowsIn,
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
-  import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput } from '$lib/ui';
+  import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput, Toggle } from '$lib/ui';
 
   import {
     activateProject,
@@ -33,6 +34,7 @@
   const want = captureProject();
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
   let text = $state('');
+  let tries = $state(false); // Try 3 ways (#672)
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
@@ -68,7 +70,8 @@
     failure = null;
     pending += 1;
     const id = projectId;
-    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
+    const ways = tries;
+    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id, ways)));
   }
 
   // First line is the title, the rest the body; then ticket-pass runs on the new ticket.
@@ -150,7 +153,7 @@
     );
   }
 
-  async function start(task: string, projectId: ProjectId): Promise<void> {
+  async function start(task: string, projectId: ProjectId, ways: boolean): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
@@ -168,17 +171,20 @@
         // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
         const pane = focusedPane(projectId);
-        const item = await workStart({ plan });
-        work.upsert(item);
-        if (item.state.kind === 'failed') {
-          toasts.warn(t('{branch}: start failed at {step}', { branch: item.branch, step: item.state.step }));
+        const items = ways ? await workAttemptsStart({ plan, n: 3 }) : [await workStart({ plan })];
+        for (const i of items) work.upsert(i);
+        const failed = items.find((i) => i.state.kind === 'failed');
+        if (failed?.state.kind === 'failed') {
+          toasts.warn(
+            t('{branch}: start failed at {step}', { branch: failed.branch, step: failed.state.step }),
+          );
           return;
         }
         if (before && pane && projects.activeId === projectId && ui.view === null) {
           await layout.load(projectId).catch(() => null);
           focusPaneById(projectId, before.id, pane.id);
         }
-        sessionId = item.session_ids[0] ?? null;
+        sessionId = items[0]?.session_ids[0] ?? null;
       } else {
         // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
@@ -274,6 +280,12 @@
       placeholder={t('What should get done?')}
       bind:value={text}
       {onkeydown}
+    />
+    <Toggle
+      label={t('Try 3 ways')}
+      bind:checked={tries}
+      disabled={!projects.byId(projectId)?.repos.length}
+      onchange={refocus}
     />
     {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
     {#if pending > 0}

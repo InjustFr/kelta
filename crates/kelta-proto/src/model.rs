@@ -815,6 +815,24 @@ pub struct WorkItem {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub ticket_source: Option<String>,
+    /// One of 2 or 3 attempts of a task (#672); `None` = a plain item, or the attempt that was kept.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub attempt: Option<Attempt>,
+}
+
+/// A work item's place among the attempts of one task (#672, `work_attempts_start`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Attempt {
+    /// Attempt 1's item id: names the task's attempts.
+    pub group: WorkItemId,
+    /// 1, 2 or 3 (never A/B/C).
+    pub n: u8,
+    /// How many attempts the task started with.
+    pub of: u8,
+    /// Another attempt was kept (`work_attempt_keep`): hidden, untouched until `work_attempts_commit`.
+    #[serde(default)]
+    pub dropped: bool,
 }
 
 /// A background run's claim on a ticket and how far it got (MCP `claim_ticket` / `report_progress`).

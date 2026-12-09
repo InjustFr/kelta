@@ -28,6 +28,8 @@ export interface OverviewRow {
   outside: OutsideSession | null;
   /** A workflow run's row (#579); its session is the Kelta one whose claude.session_uuid matches, else null. */
   run: WorkflowRecentRun | null;
+  /** Attempts of one task shown as this row (#672); absent or 1: a plain row. */
+  attempts?: number;
 }
 
 /** Kelta's Claude sessions Overview lists: those of open projects. */

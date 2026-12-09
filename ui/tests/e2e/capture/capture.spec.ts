@@ -77,6 +77,24 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line').locator('use[href="#i-bot"]')).toHaveCount(1);
   });
 
+  test('Try 3 ways: one start, one Overview row whose line splits into 3 (#672)', async ({ page }) => {
+    await page.getByTestId('header-home').click();
+    await page.getByTestId('overview-pane').waitFor();
+    const rows = page.getByTestId('overview-row');
+    const before = await rows.count();
+    await page.keyboard.press('Meta+N');
+    await dialog(page).getByText('Try 3 ways').click();
+    await submitTask(page, 'shop', 'Speed up search');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    expect(await callsOf(page, 'work_attempts_start')).toHaveLength(1);
+    expect(await callsOf(page, 'work_start')).toHaveLength(0);
+    await page.keyboard.press('Escape');
+    await expect(rows).toHaveCount(before + 1);
+    const tried = rows.filter({ has: page.locator('[data-testid="line-track"] .attempt') });
+    await expect(tried).toHaveCount(1);
+    await expect(tried.locator('.attempt')).toHaveCount(3);
+  });
+
   test('three tasks in two projects make three worktree starts and three log lines; the view does not move', async ({
     page,
   }) => {

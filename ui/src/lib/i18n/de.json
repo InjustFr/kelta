@@ -2989,5 +2989,7 @@
   "Choose 9": "Wählen 9",
   "Terminal 9": "Terminal 9",
   "What should get done?": "Was soll erledigt werden?",
-  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}."
+  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
+  "Try 3 ways": "Auf 3 Arten versuchen",
+  "{n} attempts, keep one": "{n} Versuche, einen behalten"
 }

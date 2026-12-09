@@ -8,6 +8,7 @@ import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
 import { isDecision } from '$lib/state';
+import { workAttemptKeep, workAttemptsStart, workPlan } from '$lib/ipc/commands';
 import { canDrop, decisions, dropRow, nextAttention, overviewRows } from './rows';
 
 let mock: MockControls;
@@ -117,5 +118,27 @@ describe('dropRow (⌘⌫, #661)', () => {
     const run = overviewRows().find((r) => r.run)!;
     expect(canDrop(run)).toBe(false);
     expect(canDrop(claudeRow())).toBe(true);
+  });
+});
+
+describe('attempts (#672)', () => {
+  it('3 attempts are one row that splits, reads keep one at their prompt, and is the kept one after keep', async () => {
+    const plan = await workPlan({
+      project_id: 'shop',
+      source: { kind: 'branch', name: '', task: 'Try caching', repo: null },
+    });
+    const items = await workAttemptsStart({ plan, n: 3 });
+    await Promise.all([sessions.load(), work.load()]);
+    const ids = items.map((i) => i.session_ids[0]!);
+    const mine = () => overviewRows().filter((r) => ids.includes(r.id));
+    expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'working']]);
+
+    for (const id of ids) sessions.byId[id] = { ...sessions.byId[id]!, status: 'waiting_user' };
+    expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'turn']]);
+    expect(decisions(overviewRows()).some((r) => r.id === mine()[0]!.id)).toBe(true);
+
+    await workAttemptKeep({ id: items[1]!.id });
+    await work.load();
+    expect(mine().map((r) => [r.id, r.attempts])).toEqual([[ids[1], 1]]);
   });
 });

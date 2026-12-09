@@ -9,6 +9,7 @@
 //! (`kelta_plugins::PluginHost::run_blocking`). Without a host (tests), MCP config is omitted and
 //! blocking pre-events are only published.
 
+mod attempts;
 mod claim;
 pub mod claude;
 pub mod editor;

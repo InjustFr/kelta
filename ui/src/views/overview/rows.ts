@@ -4,7 +4,15 @@ import { SvelteSet } from 'svelte/reactivity';
 
 import type { ProjectId, SessionInfo } from '$lib/gen';
 import { findSession } from '$lib/layout';
-import { isDecision, STATE_WORD, stateOf, stateOfOutside, stateOfRun } from '$lib/state';
+import {
+  isDecision,
+  isRunning,
+  STATE_WORD,
+  stateOf,
+  stateOfOutside,
+  stateOfRun,
+  type RunState,
+} from '$lib/state';
 import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
 
 import { hud } from '../../shell/hud.svelte';
@@ -21,6 +29,30 @@ export type BaseRow = Omit<OverviewRow, 'at'> & { first: number };
 
 const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
+// #658/#673: Home's row and Compare read the same grouping: WorkItem.attempt.{group,n,of,dropped}.
+const attemptOf = (s: SessionInfo) => (s.work_item_id ? work.get(s.work_item_id)?.attempt : null) ?? null;
+
+/** Attempts of one task are one row (#672): the first attempt that needs you or works, else attempt 1 reading Your turn (keep one); dropped attempts hide. */
+function byTask(
+  listed: readonly SessionInfo[],
+  now: number,
+): { s: SessionInfo; state: RunState; attempts?: number }[] {
+  const out: { s: SessionInfo; state: RunState; attempts?: number }[] = [];
+  const tries = new Map<string, SessionInfo[]>();
+  for (const s of listed) {
+    const a = attemptOf(s);
+    if (!a) out.push({ s, state: stateOf(s, now) });
+    else if (!a.dropped) tries.set(a.group, [...(tries.get(a.group) ?? []), s]);
+  }
+  for (const ss of tries.values()) {
+    ss.sort((x, y) => attemptOf(x)!.n - attemptOf(y)!.n);
+    const busy = ss.find((s) => stateOf(s, now) === 'needs') ?? ss.find((s) => isRunning(stateOf(s, now)));
+    const s = busy ?? ss[0]!;
+    out.push({ s, state: busy || ss.length === 1 ? stateOf(s, now) : 'turn', attempts: ss.length });
+  }
+  return out;
+}
+
 /** `asked` keeps the run rows that wait on a listed session (the palette finds every run). */
 export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
@@ -29,12 +61,12 @@ export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
     listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
   );
   return [
-    ...listed.map((s) => {
+    ...byTask(listed, now).map(({ s, state, attempts }) => {
       const key = (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
       const name = sessionTitle(s);
       return {
         id: s.id,
-        state: stateOf(s, now),
+        state,
         title: key && name.startsWith(key) ? name.slice(key.length).trim() || name : name,
         key,
         project: projects.byId(s.project_id),
@@ -42,6 +74,7 @@ export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
         session: s,
         outside: null,
         run: null,
+        attempts,
       };
     }),
     ...sessions.elsewhere.map((o) => ({

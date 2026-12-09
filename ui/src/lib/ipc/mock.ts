@@ -786,6 +786,8 @@ export function createMockTransport(options: MockOptions = {}): {
     if (!w) throw err('not_found', `work item not found: ${id}`);
     return w;
   };
+  const attemptsOf = (group: string): WorkItem[] =>
+    state.work.filter((w) => w.attempt?.group === group).sort((a, b) => a.attempt!.n - b.attempt!.n);
   const notesOf = (id: string): ReviewNotes => ({
     worktree: work(id).worktree,
     notes: clone(state.notes[id] ?? []),
@@ -2231,6 +2233,63 @@ export function createMockTransport(options: MockOptions = {}): {
       backendLayoutChange(w.project_id, l);
       emit({ type: 'work.updated', work: clone(w) });
       return clone(w);
+    },
+    work_attempts_start: ({ plan, n }) => {
+      if (n < 2 || n > 3 || plan.source.kind !== 'branch' || typeof plan.source.task !== 'string')
+        throw err('invalid_argument', 'attempts: 2 or 3, for a New work task');
+      const items = Array.from(
+        { length: n },
+        (_, k) =>
+          handlers.work_start({
+            plan:
+              k === 0
+                ? plan
+                : {
+                    ...plan,
+                    branch: `${plan.branch}-${k + 1}`,
+                    worktree_path: `${plan.worktree_path}-${k + 1}`,
+                  },
+          }) as WorkItem,
+      );
+      items.forEach((it, k) => {
+        const w = work(it.id);
+        w.attempt = { group: items[0]!.id, n: k + 1, of: n, dropped: false };
+        emit({ type: 'work.updated', work: clone(w) });
+      });
+      return clone(attemptsOf(items[0]!.id));
+    },
+    work_attempts: ({ group }) => clone(attemptsOf(group)),
+    work_attempt_keep: ({ id }) => {
+      const a = work(id).attempt;
+      if (!a || a.dropped) throw err('invalid_argument', `work item ${id} is not a live attempt`);
+      for (const w of attemptsOf(a.group)) {
+        if (w.id === id || w.state.kind === 'finished') continue;
+        w.attempt = { ...w.attempt!, dropped: true };
+        emit({ type: 'work.updated', work: clone(w) });
+      }
+      return clone(attemptsOf(a.group));
+    },
+    work_attempts_undo: ({ group }) => {
+      for (const w of attemptsOf(group)) {
+        if (!w.attempt!.dropped || w.state.kind === 'finished') continue;
+        w.attempt = { ...w.attempt!, dropped: false };
+        emit({ type: 'work.updated', work: clone(w) });
+      }
+      return clone(attemptsOf(group));
+    },
+    work_attempts_commit: ({ group }) => {
+      const all = attemptsOf(group);
+      const dropped = all.filter((w) => w.attempt!.dropped && w.state.kind !== 'finished');
+      const kept = all.find((w) => !w.attempt!.dropped && w.state.kind !== 'finished');
+      if (!kept || dropped.length === 0) throw err('conflict', `no attempt kept in ${group}`);
+      for (const w of dropped)
+        handlers.work_finish({
+          id: w.id,
+          opts: { remove_worktree: true, delete_branch: true, force: true, transition_to: null },
+        });
+      kept.attempt = null;
+      emit({ type: 'work.updated', work: clone(kept) });
+      return clone(kept);
     },
     work_queue_front: ({ id }) => {
       const w = work(id);

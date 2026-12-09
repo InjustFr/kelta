@@ -1,8 +1,8 @@
 <script lang="ts">
   // One Overview row (DIRECTION §5.1): state icon, title, project, Claude or workflow icon, elapsed; a second line by state.
   import { t } from '$lib/i18n/index.svelte';
-  import { reasonOf, reasonOfRun, STATE_MARK } from '$lib/state';
-  import { Icon, InlineConfirm, LineSwatch, StateIcon, relativeTime } from '$lib/ui';
+  import { isDecision, reasonOf, reasonOfRun, STATE_MARK } from '$lib/state';
+  import { Icon, InlineConfirm, LineSwatch, LineTrack, StateIcon, relativeTime } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { chordFor } from '../../shell/labels';
@@ -28,6 +28,8 @@
   let { row, selected, tint, elapsed, now, onselect, onopen, onmenu, ontinted, confirm }: Props = $props();
 
   const second = $derived.by(() => {
+    if ((row.attempts ?? 1) > 1 && row.state === 'turn')
+      return t('{n} attempts, keep one', { n: row.attempts ?? 1 });
     if (row.run) return reasonOfRun(row.run) ?? [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
     const { session: s, outside: o } = row;
     if (o) return o.preview ?? '';
@@ -79,6 +81,13 @@
     <span class="title"
       >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
     >
+    {#if (row.attempts ?? 1) > 1}<LineTrack
+        color={row.project?.color}
+        compact
+        at="build"
+        attempts={row.attempts}
+        state={isDecision(row.state) ? 'needs' : 'working'}
+      />{/if}
     {#if row.project}<span class="project" title={row.project.name}
         ><LineSwatch color={row.project.color} /><span class="pname">{row.project.name}</span></span
       >{/if}
@@ -142,6 +151,9 @@
     white-space: nowrap;
     font-size: var(--k-text-body);
     font-weight: 500;
+  }
+  .one :global(.k-line-track) {
+    flex: none;
   }
   .key {
     margin-right: var(--k-s1);
