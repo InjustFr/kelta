@@ -758,9 +758,9 @@
     margin-top: var(--row-gap);
   }
 
-  /* Tabs hang under the project name: their icon starts where the name does (12 + 4 chip + 8 gap). */
+  /* Tabs hang under the project name: their icon starts where the name does (12 + 12 swatch + 8 gap). */
   .tab-row {
-    padding-left: var(--k-s5);
+    padding-left: var(--k-s6);
   }
 
   /* A dragged pane lands in this tab, or in a new tab of this group. */
