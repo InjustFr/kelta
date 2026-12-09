@@ -63,6 +63,7 @@
   let filter = $state<Bucket | null>(null);
   let panelId = $state<string | null>(null);
   const expanded = new SvelteSet<string>();
+  const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
   const doneShown = (l: Lane) => filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
   const headline = $derived(phrases(counts(all)));
@@ -271,7 +272,7 @@
       {shown}
       onleave={() => {
         selId = null;
-        listbox?.focus();
+        listbox?.focus({ preventScroll: true });
       }}
       oncurrent={(id) => (panelId = id)}
     />
@@ -348,13 +349,16 @@
               class="fold"
               data-testid="home-fold"
               aria-selected="false"
+              aria-label={doneShown(lane)
+                ? t('{label}, shown', { label: foldLabel(lane) })
+                : t('{label}, hidden', { label: foldLabel(lane) })}
               onclick={() => {
                 if (filter === 'done') return; // already shown
                 if (!expanded.delete(lane.key)) expanded.add(lane.key);
               }}
             >
               <LineTrunk color={lane.project?.color} />
-              {tn('{n} done today', '{n} done today', lane.done.length)}
+              {foldLabel(lane)}
               <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
             </button>
             {#if doneShown(lane)}
@@ -379,7 +383,7 @@
     onselect={() => {
       inlineConfirm.cancel();
       selId = row.id;
-      listbox?.focus();
+      listbox?.focus({ preventScroll: true });
     }}
     onopen={() => void openRow(row)}
   />

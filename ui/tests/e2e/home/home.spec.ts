@@ -185,7 +185,10 @@ test('the listbox owns only options and groups, and an option reads its key, a s
   const keyed = rowsOf(page)
     .filter({ has: page.locator('.key') })
     .first();
-  await expect(keyed).toHaveAccessibleName(/^\S+ \S/);
+  const key = (await keyed.locator('.key').textContent())!.trim();
+  const title = (await keyed.locator('.title').textContent())!.replace(key, '').trim();
+  const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await expect(keyed).toHaveAccessibleName(new RegExp(`^${escape(key)} ${escape(title)}`));
 });
 
 test('Enter on a run without a session reaches its outside Claude, not a board', async ({ page }) => {
@@ -208,10 +211,12 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   const fold = lane(page, 'shop').getByTestId('home-fold');
   const done = lane(page, 'shop').locator('[data-state="finished"]');
   await expect(fold).toHaveText(/^\s*\d+ done today/);
+  await expect(fold).toHaveAccessibleName(/^\d+ done today, hidden$/);
   await expect(done).toHaveCount(0);
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
   await expect(done).toHaveCount(n);
+  await expect(fold).toHaveAccessibleName(/^\d+ done today, shown$/);
   await fold.click();
   await expect(done).toHaveCount(0);
   await lane(page, 'shop').getByTestId('home-row').first().click();
