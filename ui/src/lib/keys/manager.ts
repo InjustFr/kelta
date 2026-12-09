@@ -67,6 +67,8 @@ export interface KeyManagerOptions {
   extraBindings?: () => readonly ExtraBinding[];
   /** Reads the clipboard for a text-field paste on Linux (Ctrl+Shift+V, or Super+V with `linux_modifier = "super"`). */
   readClipboard?: () => Promise<string>;
+  /** Actions an open overlay lets through besides palette and switcher (⌘1-9 over New work, #659). */
+  overlayAllows?: (actionId: string) => boolean;
   onError?: (err: unknown, actionId: string) => void;
   /** Timer functions (tests inject fakes). The prefix timer (hint or timeout) is the only one: event-armed. */
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -421,7 +423,8 @@ export class KeyManager {
   }
 
   #runnable(binding: Binding, ctx: KeyContext): boolean {
-    if (ctx.overlay && !OVERLAY_ACTIONS.has(binding.action)) return false;
+    if (ctx.overlay && !OVERLAY_ACTIONS.has(binding.action) && !this.#opts.overlayAllows?.(binding.action))
+      return false;
     if (!contextAllows(binding.context, ctx)) return false;
     const has = this.#opts.hasAction;
     return has ? has(binding.action) : true;

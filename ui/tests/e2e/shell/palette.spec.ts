@@ -187,7 +187,7 @@ test.describe('palette', () => {
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette-input').fill('new session');
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('new-session')).toBeVisible();
+    await expect(page.getByTestId('capture')).toBeVisible();
   });
 
   test('⌘P opens the one palette; a project row switches to it (#660)', async ({ page }) => {

@@ -5,7 +5,7 @@
 import { t } from '$lib/i18n/index.svelte';
 import { dispatch, hasAction } from '$lib/actions';
 import { clipboardRead } from '$lib/ipc/commands';
-import { settings, toasts, tools } from '$lib/stores';
+import { settings, toasts, tools, ui } from '$lib/stores';
 
 import { KeyManager, type ExtraBinding } from './manager';
 
@@ -61,5 +61,7 @@ export const keyManager = new KeyManager({
   hasAction: (id) => hasAction(id) && !settings.hides(id),
   readClipboard: () => clipboardRead({ kind: 'clipboard' }),
   extraBindings: toolBindings,
+  // ⌘1-9 keep their meaning over New work (#659); TerminalPane leaves the field focused while it shows.
+  overlayAllows: (id) => ui.overlay === 'capture' && ui.sheets.length === 0 && id.startsWith('project.goto.'),
   onError: (err, id) => toasts.error(err, t('Action {id} failed', { id })),
 });

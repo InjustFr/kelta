@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Quick capture (DIRECTION §5.4, #578): a floating panel that starts Claude in any project and stays open.
+  // New work (#659): one sentence, ⌘↩ starts Claude in a new worktree, ⌘⇧↩ ticket-pass on a new ticket; stays open for more.
   import { t } from '$lib/i18n/index.svelte';
   import type { ProjectId, SessionId, Ticket, WorkflowInfo } from '$lib/gen';
+  import { stateOf, type RunState } from '$lib/state';
   import {
     openExternal,
     sessionSpawnTemplate,
@@ -13,7 +14,7 @@
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
-  import { Icon, ICON_FOR, Select, Sheet, Spinner, Tabs, TextInput } from '$lib/ui';
+  import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput } from '$lib/ui';
 
   import {
     activateProject,
@@ -24,90 +25,54 @@
     revealSession,
   } from '../../shell/nav';
   import { openContent } from '../work/nav';
+  import { captureProject } from './lane.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
   const rail = railProjects();
-  const want = ui.captureProject ?? projects.activeId;
+  const want = captureProject();
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
-  // shortcut: no per-project worktree setting exists yet, so Project folder is the default; read it here once Settings › Projects has one.
-  let where = $state<'folder' | 'worktree'>('folder');
   let text = $state('');
   let pending = $state(0);
   let failure = $state<string | null>(null);
-  let log = $state<{ icon: string; text: string; open: (() => void) | null }[]>([]);
+  let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
+    [],
+  );
 
-  // The last mode is remembered, like the template in NewSessionSheet.
-  const MODE_KEY = 'kelta.capture.mode.v1';
-  type Mode = 'claude' | 'ticket';
-  function readMode(): Mode {
-    try {
-      return localStorage.getItem(MODE_KEY) === 'ticket' ? 'ticket' : 'claude';
-    } catch {
-      return 'claude';
-    }
-  }
-  let mode = $state<Mode>(readMode());
-  function setMode(m: Mode): void {
-    mode = m;
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {
-      /* storage unavailable: Claude stays the default */
-    }
-  }
-
-  let then = $state('');
-  let workflows = $state<WorkflowInfo[]>([]);
-
-  const repos = $derived(projects.byId(projectId)?.repos ?? []);
   const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
   const noTracker = $derived(
     projects.byId(projectId)?.tracker?.views.length
       ? null
       : t('{project} has no tracker. Add one in Settings › Projects.', { project: projectName }),
   );
-  $effect(() => {
-    if (repos.length === 0) where = 'folder';
-  });
-  $effect(() => {
-    // another project has other workflows: drop the old list (and with it the chosen one) at once
-    workflows = [];
-    if (mode !== 'ticket' || noTracker) return;
-    const id = projectId;
-    workflowsIn({ project_id: id }).then(
-      (l) => {
-        if (projectId === id) workflows = l;
-      },
-      () => {
-        if (projectId === id) workflows = [];
-      },
-    );
-  });
-  $effect(() => {
-    if (then && !workflows.some((w) => w.name === then)) then = '';
-  });
+  const stateOfId = (id: SessionId): RunState | null => {
+    const s = sessions.get(id);
+    return s ? stateOf(s) : null;
+  };
+  function cycle(delta: 1 | -1): void {
+    const i = rail.findIndex((p) => p.id === projectId);
+    projectId = rail[(i + delta + rail.length) % rail.length]?.id ?? projectId;
+  }
 
   // Submits run one after another: a second task typed while the first starts is queued, never dropped.
   let queue: Promise<void> = Promise.resolve();
 
-  function submit(): void {
+  function submit(kind: 'claude' | 'ticket'): void {
     const task = text.trim();
-    if (task === '' || (mode === 'ticket' && noTracker)) return;
+    if (kind === 'ticket' && noTracker) {
+      failure = noTracker; // the text stays
+      return;
+    }
+    if (kind === 'ticket' && task === '') return; // a ticket needs a title; Claude may start with none
     text = '';
     failure = null;
     pending += 1;
-    const target = { projectId, where };
-    if (mode === 'ticket') {
-      const wf = workflows.find((w) => w.name === then) ?? null;
-      queue = queue.then(() => file(task, target.projectId, wf));
-    } else {
-      queue = queue.then(() => start(task, target.projectId, target.where));
-    }
+    const id = projectId;
+    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
   }
 
-  // First line is the title, the rest the body; then, when chosen, the workflow runs on the new ticket.
-  async function file(task: string, projectId: ProjectId, wf: WorkflowInfo | null): Promise<void> {
+  // First line is the title, the rest the body; then ticket-pass runs on the new ticket.
+  async function file(task: string, projectId: ProjectId): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       const at = task.indexOf('\n');
@@ -136,9 +101,15 @@
           icon: ICON_FOR.ticket,
           text: t('Filed {key} in {project}', { key, project: name }),
           open: () => openTicket(ticket, projectId),
+          session: null,
         },
       ];
-      if (!wf) return;
+      const all = await workflowsIn({ project_id: projectId }).catch(() => [] as WorkflowInfo[]);
+      const wf = all.find((w) => w.name === 'ticket-pass') ?? all.find((w) => w.name.endsWith('ticket-pass'));
+      if (!wf) {
+        failure = t('No ticket-pass workflow in {project}.', { project: name });
+        return;
+      }
       try {
         const run = await workflowRun({
           ticket: ticket.ref,
@@ -151,6 +122,7 @@
             icon: ICON_FOR.workflow,
             text: t('Started {workflow} on {key}', { workflow: wf.label, key }),
             open: () => open(run.session.id),
+            session: run.session.id,
           },
         ];
       } catch (err) {
@@ -178,14 +150,20 @@
     );
   }
 
-  async function start(task: string, projectId: ProjectId, where: 'folder' | 'worktree'): Promise<void> {
+  async function start(task: string, projectId: ProjectId): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
-      if (where === 'worktree' && (projects.byId(projectId)?.repos.length ?? 0) > 0) {
+      if ((projects.byId(projectId)?.repos.length ?? 0) > 0) {
         const plan = await workPlan({
           project_id: projectId,
-          source: { kind: 'branch', name: '', task, repo: null },
+          // An empty task has no title to name the branch from, so it gets a name of its own.
+          source: {
+            kind: 'branch',
+            name: task ? '' : `wip/new-${Date.now().toString(36)}`,
+            task,
+            repo: null,
+          },
         });
         // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
@@ -202,6 +180,7 @@
         }
         sessionId = item.session_ids[0] ?? null;
       } else {
+        // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
           project_id: projectId,
           template_id: 'claude',
@@ -226,6 +205,7 @@
           icon: ICON_FOR.claude,
           text: t('Started Claude in {project}', { project: name }),
           open: id ? () => open(id) : null,
+          session: id,
         },
       ];
     } catch (err) {
@@ -238,24 +218,20 @@
     }
   }
 
-  function onkeydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault();
-      void submit();
-    } else if (e.key === '@' && text === '') {
-      // only on an empty field: Claude prompts use @file mentions
-      e.preventDefault();
-      document.getElementById('capture-project')?.focus();
-    }
-  }
+  // The sheet stays open for more: after the Start button or a project pick, typing and ⌘↩ go back to the field.
+  const refocus = (): void => document.getElementById('capture-text')?.focus();
 
-  function modeKeys(e: KeyboardEvent): void {
-    // Physical keys (like the keymap): the AZERTY digit row types `&` and `é`.
-    const digit = /^(?:Digit|Numpad)([12])$/.exec(e.code)?.[1];
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && digit) {
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      if (digit === '2' && noTracker) return;
-      setMode(digit === '1' ? 'claude' : 'ticket');
+      e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
+      if (e.repeat) return; // a held chord must not start one worktree per repeat
+      submit(e.shiftKey ? 'ticket' : 'claude');
+    } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation(); // not the Sheet's focus trap (modal.ts:44)
+      cycle(e.shiftKey ? -1 : 1);
     }
   }
 
@@ -265,28 +241,8 @@
   }
 </script>
 
-<svelte:window onkeydown={modeKeys} />
-
 <Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
   <div class="capture" data-testid="capture" aria-busy={pending > 0}>
-    <Tabs
-      label={t('What to start')}
-      items={[
-        { id: 'claude', label: t('Claude session'), icon: ICON_FOR.claude },
-        {
-          id: 'ticket',
-          label: t('Ticket'),
-          icon: ICON_FOR.ticket,
-          disabled: noTracker !== null,
-          title: noTracker ?? undefined,
-        },
-      ]}
-      value={mode}
-      onchange={setMode}
-    />
-    {#if mode === 'ticket' && noTracker}<p class="reason" data-testid="capture-no-tracker">
-        {noTracker}
-      </p>{/if}
     <div class="row">
       <div class="pick">
         <Icon name={ICON_FOR.project} />
@@ -295,45 +251,27 @@
           label={t('Project')}
           options={rail.map((p) => ({ value: p.id, label: p.name }))}
           bind:value={projectId}
+          onchange={refocus}
         />
       </div>
-      {#if mode === 'claude'}
-        <div class="pick">
-          <Icon name={ICON_FOR.branch} />
-          <Select
-            id="capture-where"
-            label={t('Where')}
-            options={[
-              { value: 'folder', label: t('Project folder') },
-              { value: 'worktree', label: t('New worktree'), disabled: repos.length === 0 },
-            ]}
-            bind:value={where}
-          />
-        </div>
-      {:else}
-        <div class="pick">
-          <Icon name={ICON_FOR.workflow} />
-          <Select
-            id="capture-then"
-            label={t('Then')}
-            options={[
-              { value: '', label: t('Nothing') },
-              ...workflows.map((w) => ({ value: w.name, label: t('Run {workflow}', { workflow: w.label }) })),
-            ]}
-            bind:value={then}
-            disabled={noTracker !== null}
-          />
-        </div>
-      {/if}
+      <Button
+        variant="primary"
+        chord="mod+enter"
+        data-testid="capture-start"
+        onclick={() => {
+          submit('claude');
+          refocus();
+        }}
+      >
+        {t('Start')}
+      </Button>
     </div>
     <TextInput
       multiline
       rows={3}
       id="capture-text"
       autofocus
-      placeholder={mode === 'ticket'
-        ? t('Title, then details on the next lines')
-        : t('What should Claude do?')}
+      placeholder={t('What should get done?')}
       bind:value={text}
       {onkeydown}
     />
@@ -353,6 +291,7 @@
             {:else}
               {entry.text}
             {/if}
+            {#if entry.session}<StateIcon state={stateOfId(entry.session)} label />{/if}
           </li>
         {/each}
       </ul>
@@ -365,6 +304,10 @@
   .row {
     display: flex;
     gap: var(--k-space-3);
+  }
+
+  .row {
+    align-items: flex-end;
   }
 
   .capture {
@@ -386,12 +329,6 @@
     width: 100%;
     min-width: 0;
     text-overflow: ellipsis;
-  }
-
-  .reason {
-    margin: 0;
-    color: var(--k-fg-subtle);
-    font-size: var(--k-font-size-xs);
   }
 
   .starting {
