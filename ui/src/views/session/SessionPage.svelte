@@ -6,17 +6,20 @@
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
-  import { Button, DURATION, EmptyState, LineSwatch, morph } from '$lib/ui';
+  import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
+  import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
 
+  import { inlineConfirm } from '../../shell/confirm.svelte';
+  import { hud } from '../../shell/hud.svelte';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
-  import { tip } from '../../shell/labels';
+  import { chordFor, tip } from '../../shell/labels';
   import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { homeRows, isRunRow, kindOf, openRow } from '../home/rows';
+  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
@@ -51,7 +54,7 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
-  const turn = $derived(!!row && kindOf(row) === 'turn');
+  const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
@@ -87,6 +90,10 @@
     !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
   );
 
+  const droppable = $derived(!!row && canDrop(row));
+  const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
+  const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
+
   const review = $derived(reviewing(item, phase));
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(new ReviewDraft(draftId));
@@ -107,7 +114,7 @@
   });
   async function reply(text = ''): Promise<void> {
     quote = text;
-    replying = true;
+    if (!steer) replying = true;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
   }
@@ -127,11 +134,23 @@
     replying = false;
     root?.focus();
   }
+  function drop(): void {
+    if (!row || !droppable)
+      hud.show(
+        row && (row.attempts ?? 1) > 1
+          ? t('{n} attempts, keep one', { n: row.attempts ?? 1 })
+          : t('Only a Claude session Kelta started can be dropped'),
+      );
+    else if (inlineConfirm.press(row.id)) {
+      dropRow(row);
+      if (tabId === GLOBAL) back();
+    }
+  }
   $effect(() => {
     if (!visible || !focused) return;
-    return pageKeys({
+    const off = pageKeys({
       'page.leave': () => {
-        if (replying) replying = false;
+        if (inlineConfirm.pending) inlineConfirm.cancel();
         else if (tabId === GLOBAL) back();
       },
       'page.terminal': () => {
@@ -141,15 +160,28 @@
         if (review) ship?.request();
         else if (session) void reply();
       },
+      'lane.drop': drop,
     });
+    return () => {
+      off();
+      inlineConfirm.cancel();
+    };
   });
 
   const footer = $derived<FooterKey[]>([
     { ids: ['page.leave'] },
-    ...(row ? [{ ids: ['page.terminal'] }] : []),
+    ...(phase === 'failed' && row
+      ? [
+          { ids: ['decision.choose.1'], label: t('Retry') },
+          { ids: ['decision.choose.2'], label: t('Open terminal') },
+        ]
+      : row
+        ? [{ ids: ['page.terminal'] }]
+        : []),
     ...(session || review ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
+    ...(droppable ? [{ ids: ['lane.drop'] }] : []),
     { ids: ['palette.open'] },
   ]);
 </script>
@@ -192,6 +224,10 @@
         </p>
       </div>
       <div class="actions">
+        {#if confirming && row}<InlineConfirm question={dropQuestion(row)} chord={dropChord} />{/if}
+        <span class="k-visually-hidden" aria-live="polite"
+          >{confirming && row ? confirmSentence(dropQuestion(row), dropChord) : ''}</span
+        >
         <Button
           size="sm"
           variant="ghost"
@@ -257,7 +293,6 @@
         {#if steer && session}
           <ClaudeCentre
             {session}
-            {turn}
             working={phase === 'working'}
             focus={visible && focused && turn}
             onleave={leaveReply}
@@ -372,9 +407,16 @@
   }
 
   .actions {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     gap: var(--k-s1);
+  }
+
+  .actions > :global(.k-inline-confirm) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40ch;
   }
 
   .cols {

@@ -5,12 +5,11 @@
 
   interface Props {
     session: SessionInfo;
-    turn: boolean;
     working: boolean;
     focus: boolean;
     onleave: () => void;
   }
-  let { session, turn, working, focus, onleave }: Props = $props();
+  let { session, working, focus, onleave }: Props = $props();
 
   let box = $state<HTMLElement>();
   $effect(() => {
@@ -29,7 +28,7 @@
   <ClaudeAnswer
     {session}
     numbered={false}
-    placeholder={turn ? undefined : t('Write to Claude while it works')}
+    placeholder={working ? t('Write to Claude while it works') : undefined}
     {onleave}
   />
 </div>

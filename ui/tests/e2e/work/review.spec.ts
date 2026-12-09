@@ -17,6 +17,9 @@ async function openReview(page: Page): Promise<void> {
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
   await page.keyboard.press('Enter');
+  await expect(page.getByTestId('claude-reply')).toBeFocused();
+  await expect(page.getByTestId('claude-reply')).toHaveAttribute('placeholder', 'Reply to Claude');
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
   await expect(page.getByTestId('diff-row').first()).toBeVisible();
 }

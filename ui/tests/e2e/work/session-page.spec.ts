@@ -5,6 +5,8 @@ import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpe
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+const DROP = 'Control+Shift+Backspace';
+
 const rowOf = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
 
 const writes = (page: Page, id: string) =>
@@ -28,7 +30,7 @@ test('↩ on a lane opens its page; Esc returns to Home with that row focused', 
   const ids = await page
     .getByTestId('home-row')
     .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-  const id = ids.at(-1)!;
+  const id = SESSIONS.shopClaude;
   expect(ids[0]).not.toBe(id);
   await openPage(page, id);
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
@@ -95,6 +97,41 @@ test('R steers a working Claude: Esc keeps the draft, ↩ pastes it into its ter
     .toEqual(['\x1b[200~Keep the default\x1b[201~', '\r']);
 });
 
+test('after R on a working page, Esc leaves the field, R finds the draft, Esc Esc goes Home with the row selected', async ({
+  page,
+}) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press('r');
+  await page.keyboard.type('Keep the default');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('claude-reply')).toHaveValue('Keep the default');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await expect(rowOf(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('⌘⌫ on a working page asks inline, a second ⌘⌫ drops it, goes Home and offers Undo', async ({
+  page,
+}) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('session-page').getByTestId('inline-confirm')).toContainText(
+    'again, Esc to keep',
+  );
+  await expect(page.getByTestId('key-footer')).toContainText('Drop');
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await expect(rowOf(page, SESSIONS.shopClaude)).toHaveCount(0);
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText(/Dropped /);
+  await expect(toasts.getByRole('button', { name: /Undo/ })).toBeVisible();
+});
+
 test('a Your turn session opens with the reply box focused under its last message', async ({ page }) => {
   await boot(page);
   await page.evaluate((id) => {
@@ -110,6 +147,7 @@ test('a Your turn session opens with the reply box focused under its last messag
   await rowOf(page, SESSIONS.shopClaude).click();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('claude-reply')).toBeFocused();
+  await expect(page.getByTestId('claude-reply')).toHaveAttribute('placeholder', 'Reply to Claude');
   await expect(page.getByTestId('session-said')).toContainText('Should I update the API docs too?');
   await expect(page.getByTestId('session-activity')).toHaveCount(0);
 });
