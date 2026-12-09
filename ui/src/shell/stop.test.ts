@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
@@ -81,5 +82,22 @@ describe('stop (#654)', () => {
     await stopSession(SHOP_CLAUDE, AT);
     expect(calls('session_kill')).toEqual([]);
     expect(stopUi.confirm?.id).toBe(SHOP_CLAUDE);
+  });
+
+  it('a confirm whose session is gone does not block later stops', async () => {
+    const mount = (await import('svelte')).mount;
+    const unmount = (await import('svelte')).unmount;
+    const StopConfirm = (await import('./StopConfirm.svelte')).default;
+    const app = mount(StopConfirm, { target: document.body });
+    stopUi.confirm = { id: SHOP_CLAUDE, ...AT };
+    await tick();
+    const { [SHOP_CLAUDE]: _gone, ...rest } = sessions.byId;
+    sessions.byId = rest;
+    await tick();
+    expect(stopUi.confirm).toBeNull();
+    const other = sessions.all.find((x) => x.lifecycle === 'live')!.id;
+    await stopSession(other, AT);
+    expect(calls('session_stop')).toEqual([{ id: other }]);
+    void unmount(app);
   });
 });

@@ -62,6 +62,21 @@ test('Overview row: ⌘. stops the selected session and Stopped shows; a second 
   expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
+test('Overview row: a second ⌘. right after the first asks to kill the same session, not the next row', async ({
+  page,
+}) => {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  const row = page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.shopClaude}"]`);
+  await row.click();
+  await page.keyboard.press('Control+Shift+Period');
+  await expect(row).toHaveCount(0); // folded into the collapsed Finished group, Finished stays closed
+  await page.keyboard.press('Control+Shift+Period');
+  await expect(confirm(page)).toBeVisible();
+  await expect(confirm(page)).toContainText('Stop and close');
+  expect(await stops(page)).toHaveLength(1);
+});
+
 test('palette: Stop session stops the focused session', async ({ page }) => {
   await boot(page);
   await page.keyboard.press('Control+Shift+K');

@@ -111,8 +111,9 @@
 
   const rowEl = (r: Row): Element | null | undefined =>
     root?.querySelector(`[data-id="${CSS.escape(r.id)}"]`);
-  /** `⌘.` (#654): stops the selected row's session or run. */
-  const stopSelected = (): boolean => !!cur && stopRow(cur, anchorOf(rowEl(cur)));
+  /** `⌘.` (#654): stops the row the user selected; a handed-over selection falls through to stopAction's `last`. */
+  const stopSelected = (): boolean =>
+    !!cur && (selId === null || cur.id === selId) && stopRow(cur, anchorOf(rowEl(cur)));
   const rowItems = (r: Row): MenuItem[] => (r.run ? runStopItems(r.run) : stopItems(r.session));
 
   $effect(() => {

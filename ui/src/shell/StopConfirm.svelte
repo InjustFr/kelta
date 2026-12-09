@@ -10,6 +10,11 @@
 
   const c = $derived(stopUi.confirm);
   const s = $derived(c ? sessions.get(c.id) : null);
+
+  // A confirm whose session is gone is closed: otherwise it would block every later Stop.
+  $effect(() => {
+    if (stopUi.confirm && !s) stopUi.confirm = null;
+  });
 </script>
 
 {#if c && s}
