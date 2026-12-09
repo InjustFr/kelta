@@ -80,13 +80,11 @@ async function open(page: Page): Promise<void> {
     },
     [FAILED],
   );
-  await page.getByTestId('sidebar-overview').click();
+  await page.getByTestId('header-home').click();
   await expect(pane(page)).toBeFocused();
 }
 
-test('groups and counts match the mock sessions; the sidebar badge reads the same counts', async ({
-  page,
-}) => {
+test('groups and counts match the mock sessions', async ({ page }) => {
   await open(page);
   expect(
     await page
@@ -95,9 +93,9 @@ test('groups and counts match the mock sessions; the sidebar badge reads the sam
   ).toEqual(['needs', 'failed', 'done', 'working', 'idle']);
   await expect(group(page, 'working')).toContainText('Working 3');
   await expect(group(page, 'idle')).toHaveText('3 idle');
-  // The blocked session and its run row are one Needs you in the badge (#612).
-  await expect(page.getByTestId('overview-needs')).toHaveText('Needs you 1');
-  await expect(page.getByTestId('overview-failed')).toHaveText('Failed 2');
+  // The blocked session and its run row are one Needs you (#612).
+  await expect(group(page, 'needs')).toContainText('Needs you 1');
+  await expect(group(page, 'failed')).toContainText('Failed 2');
   const outside = row(page, 'out-1');
   await expect(outside.locator('.two')).toHaveText(/outside Kelta$/);
   await expect(outside).toHaveAttribute('data-project', 'shop');

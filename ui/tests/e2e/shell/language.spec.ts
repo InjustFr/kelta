@@ -11,7 +11,7 @@ test.describe('interface language', () => {
     test('the interface follows the OS language', async ({ page }) => {
       await boot(page);
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-      await expect(page.getByTestId('sidebar')).toContainText('Übersicht');
+      await expect(page.getByTestId('app-header')).toContainText('Aufgabe finden');
       await expect(page.getByTestId('sidebar-settings')).toHaveAttribute('aria-label', 'Einstellungen');
     });
   });
@@ -20,22 +20,22 @@ test.describe('interface language', () => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await boot(page);
-    await expect(page.getByTestId('sidebar')).toContainText('Overview');
+    await expect(page.getByTestId('app-header')).toContainText('Find work');
 
     await dispatch(page, 'settings.open', { section: 'general' });
     const language = page.locator('[data-testid="field"][data-path="app.language"]').getByRole('combobox');
     await language.selectOption('fr');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    await expect(page.getByTestId('sidebar')).toContainText('Vue d’ensemble');
+    await expect(page.getByTestId('sidebar')).toContainText('Trouver une tâche');
     await expect(page.getByRole('navigation', { name: 'Sections des paramètres' })).toContainText('Général');
 
     await language.selectOption('de');
-    await expect(page.getByTestId('sidebar')).toContainText('Übersicht');
+    await expect(page.getByTestId('app-header')).toContainText('Aufgabe finden');
 
     await language.selectOption('system');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByTestId('sidebar')).toContainText('Overview');
+    await expect(page.getByTestId('app-header')).toContainText('Find work');
     expect(errors).toEqual([]);
   });
 });

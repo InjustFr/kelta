@@ -34,13 +34,13 @@ async function nothingRunning(page: Page): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
-  await page.getByTestId('sidebar-overview').click();
+  await page.getByTestId('header-home').click();
   await expect(pane(page)).toBeFocused();
 }
 
 async function noMatch(page: Page): Promise<void> {
   await boot(page);
-  await page.getByTestId('sidebar-overview').click();
+  await page.getByTestId('header-home').click();
   await expect(pane(page)).toBeFocused();
   await page.keyboard.press('/');
   await page.keyboard.type('zzzz-no-such-row');

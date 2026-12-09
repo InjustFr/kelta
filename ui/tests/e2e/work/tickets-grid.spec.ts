@@ -2,7 +2,7 @@
 // track centred on the row, a toolbar of at most six controls, and what drops as the list narrows.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, withTracker } from '../shell/helpers';
+import { boot, dispatch, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -44,7 +44,7 @@ async function seed(page: Page): Promise<void> {
 async function openRailTickets(page: Page): Promise<void> {
   await boot(page);
   await seed(page);
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   await page.getByTestId('tickets-pane').press('Control+Shift+R'); // past the lists loaded at boot
   // These specs were written for Status; Mine opens on To start (#418), whose first ticket sits below the seeded rows.
   await page.getByRole('button', { name: /^View/ }).click();
