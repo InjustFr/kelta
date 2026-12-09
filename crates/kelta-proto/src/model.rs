@@ -328,6 +328,10 @@ pub struct SessionInfo {
     pub rows: u16,
     /// RFC 3339.
     pub created_at: String,
+    /// Epoch ms when `status` or `attention` last changed (#658): Home's time in state. In memory only, `None` until the first change since launch.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub status_at_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]

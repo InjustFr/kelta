@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ProjectInfo, SessionInfo } from '$lib/gen';
+import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, settings, toasts, work, workflowRuns } from '$lib/stores';
@@ -7,8 +9,8 @@ import { layout, projects, sessions, settings, toasts, work, workflowRuns } from
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
-import { isDecision } from '$lib/state';
-import { canDrop, decisions, dropRow, nextAttention, overviewRows } from './rows';
+import { FINISHED_LIST_MS, isDecision } from '$lib/state';
+import { canDrop, decisions, dropRow, homeRows, listedSessions, nextAttention, projectOfCwd } from './rows';
 
 let mock: MockControls;
 
@@ -72,7 +74,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
     ],
   ])('%s', async (_name, setup) => {
     setup();
-    const rows = overviewRows();
+    const rows = homeRows();
     const waiting = rows.filter((r) => isDecision(r.state));
     const queue = decisions(rows);
     expect(queue.length).toBe(waiting.length);
@@ -86,7 +88,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
 
 describe('dropRow (⌘⌫, #661)', () => {
   const kills = () => mock.calls.filter((c) => c.cmd === 'session_kill');
-  const claudeRow = () => overviewRows().find((r) => r.session && !r.run)!;
+  const claudeRow = () => homeRows().find((r) => r.session && !r.run)!;
 
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => {
@@ -97,9 +99,9 @@ describe('dropRow (⌘⌫, #661)', () => {
   it('hides the row now; U brings it back and the session is never killed', () => {
     const row = claudeRow();
     dropRow(row);
-    expect(overviewRows().some((r) => r.id === row.id)).toBe(false);
+    expect(homeRows().some((r) => r.id === row.id)).toBe(false);
     expect(toasts.undo()).toBe(true);
-    expect(overviewRows().some((r) => r.id === row.id)).toBe(true);
+    expect(homeRows().some((r) => r.id === row.id)).toBe(true);
     vi.advanceTimersByTime(10_000);
     expect(kills()).toEqual([]);
   });
@@ -114,8 +116,73 @@ describe('dropRow (⌘⌫, #661)', () => {
   });
 
   it('only a Claude session row can be dropped', () => {
-    const run = overviewRows().find((r) => r.run)!;
+    const run = homeRows().find((r) => r.run)!;
     expect(canDrop(run)).toBe(false);
     expect(canDrop(claudeRow())).toBe(true);
+  });
+});
+
+describe('Home rows (#658)', () => {
+  const base: SessionInfo = {
+    ...sessionInfo,
+    status: 'running',
+    attention: 'none',
+    seen: true,
+    lifecycle: 'live',
+    exit_code: null,
+    claude: { ...sessionInfo.claude!, question: null },
+  };
+  const s = (over: Partial<SessionInfo>): SessionInfo => ({ ...base, ...over });
+  const proj = (id: string): ProjectInfo => ({
+    ...projectInfo,
+    id,
+    name: id,
+    open: true,
+    repos: [{ ...projectInfo.repos[0]!, path: `/code/${id}` }],
+  });
+
+  it('lists Claude sessions of open projects only', () => {
+    const shell = s({ id: 'sh', kind: { type: 'shell' } });
+    const closed = s({ id: 'cl', project_id: 'ops' });
+    const listed = listedSessions([shell, closed, base], (id) => id !== 'ops');
+    expect(listed.map((x) => x.id)).toEqual([base.id]);
+  });
+
+  it('drops a Finished session 24 h after its state change, not a Failed one', () => {
+    const NOW = 1_800_000_000_000;
+    const old = NOW - FINISHED_LIST_MS - 1;
+    const done = (id: string, status_at_ms: number, exit_code = 0) =>
+      s({ id, lifecycle: 'exited', status: 'exited', exit_code, status_at_ms });
+    const listed = listedSessions(
+      [done('old', old), done('recent', NOW - 60_000), done('failed', old, 1)],
+      () => true,
+      NOW,
+    );
+    expect(listed.map((x) => x.id)).toEqual(['recent', 'failed']);
+  });
+
+  it('projectOfCwd matches a repo path or a path below it, not a sibling prefix', () => {
+    const shop = proj('shop');
+    expect(projectOfCwd([shop], '/code/shop/src')).toBe(shop);
+    expect(projectOfCwd([shop], '/code/shop2')).toBeNull();
+    expect(projectOfCwd([shop], null)).toBeNull();
+  });
+
+  it("a session row's state time is status_at_ms, else its creation", () => {
+    const x = homeRows().find((r) => r.session && !r.run)!.session!;
+    sessions.byId[x.id] = { ...x, status_at_ms: 123 };
+    expect(homeRows().find((r) => r.id === x.id)!.since).toBe(123);
+    sessions.byId[x.id] = { ...x, status_at_ms: null };
+    expect(homeRows().find((r) => r.id === x.id)!.since).toBe(Date.parse(x.created_at));
+  });
+
+  it('decisions: Needs you before Your turn, each oldest first', () => {
+    const q = decisions();
+    const states = q.map((r) => r.state);
+    expect(states).toEqual([...states].sort((a, b) => (a === b ? 0 : a === 'needs' ? -1 : 1)));
+    for (const st of ['needs', 'turn'] as const) {
+      const sinces = q.filter((r) => r.state === st).map((r) => r.since);
+      expect(sinces).toEqual([...sinces].sort((a, b) => a - b));
+    }
   });
 });

@@ -272,7 +272,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
         ['pull requests', () => dispatch(page, 'reviews.open')],
         ['settings', () => dispatch(page, 'settings.open', { section: 'general' })],
         [
-          'overview pane',
+          'home pane',
           () =>
             page.evaluate(() => {
               window.__kelta!.stores.layout.open('shop', {

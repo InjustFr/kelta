@@ -86,7 +86,6 @@
   import ViewHeader from './ViewHeader.svelte';
   import WhichKey from './WhichKey.svelte';
   import Workspace from './Workspace.svelte';
-  import FilterChip from '../views/overview/FilterChip.svelte';
   import { GLOBAL_VIEWS, loadGlobalLayout } from '../views/work/nav';
 
   let prefixArmed = $state(false);
@@ -213,7 +212,7 @@
     if (!placeRestored) {
       placeRestored = true;
       // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
-      const start = projects.list.every((p) => p.builtin) ? 'overview' : saved;
+      const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved; // the Workflows board is Home now (#658)
       if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView))
         return openView(start as GlobalView);
     }
@@ -380,7 +379,6 @@
 
   const VIEW_ICONS: Record<GlobalView, string> = {
     overview: ICON_FOR.overview,
-    workflows: ICON_FOR.workflow,
     now: ICON_FOR.queue,
     tickets: ICON_FOR.ticket,
     reviews: ICON_FOR.pullRequest,
@@ -411,12 +409,6 @@
   const header = $derived.by(
     (): { icon: string; title: string; state?: RunState | null; description?: string } => {
       if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
-      if (ui.view === 'workflows' && ui.workflowHeader)
-        return {
-          icon: VIEW_ICONS.workflows,
-          title: ui.workflowHeader.name,
-          description: ui.workflowHeader.description,
-        };
       if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
       if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
       return tab
@@ -464,7 +456,6 @@
               {scoped} · {t('Show all projects')}
             </Button>
           {/if}
-          {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
           {#if usage}
             <span class="usage" data-testid="view-header-usage"
               >{#if usage.context_pct !== null}<span

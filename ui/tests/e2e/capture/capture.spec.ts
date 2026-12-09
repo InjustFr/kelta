@@ -23,9 +23,9 @@ const projectName = (page: Page, id: string) =>
 test.describe('new work', () => {
   test.beforeEach(({ page }) => boot(page, 'macos'));
 
-  test('⌘N opens it from Overview with no animation and Esc gives focus and view back', async ({ page }) => {
+  test('⌘N opens it from Home with no animation and Esc gives focus and view back', async ({ page }) => {
     await page.getByTestId('header-home').click();
-    await page.getByTestId('overview-pane').waitFor();
+    await page.getByTestId('home-pane').waitFor();
     const before = await activeTestId(page);
     expect(before).not.toBeNull();
     await page.keyboard.press('Meta+N');
@@ -275,7 +275,7 @@ test.describe('new work', () => {
 
   test('starts Claude, then ticket-pass, without closing; both rows show on the list', async ({ page }) => {
     await page.getByTestId('header-home').click();
-    await page.getByTestId('overview-pane').waitFor();
+    await page.getByTestId('home-pane').waitFor();
     await page.keyboard.press('Meta+N');
     await page.locator('#capture-project').selectOption('shop');
     await text(page).focus();
@@ -295,12 +295,12 @@ test.describe('new work', () => {
     expect(ids.claude).toBeTruthy();
     expect(ids.run).toBeTruthy();
     for (const id of [ids.claude, ids.run])
-      await expect(page.locator(`[data-testid="overview-row"][data-id="${id}"]`)).toHaveCount(1);
+      await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
   });
 
   test('with a Billing row focused, N opens on Billing; Tab moves to the next project', async ({ page }) => {
     await page.getByTestId('header-home').click();
-    const row = page.locator('[data-testid="overview-row"][data-project="billing"]').first();
+    const row = page.locator('[data-testid="home-row"][data-project="billing"]').first();
     await row.click();
     await expect(row).toHaveAttribute('aria-current', 'true');
     await page.keyboard.press('n');
@@ -312,7 +312,7 @@ test.describe('new work', () => {
     await expect(page.locator('#capture-project')).toHaveValue('billing');
   });
 
-  test('an Overview pane beside a focused terminal gives no lane: N opens on the active project', async ({
+  test('a Home pane beside a focused terminal gives no lane: N opens on the active project', async ({
     page,
   }) => {
     const project = (await activeProject(page)) ?? '';
@@ -325,7 +325,7 @@ test.describe('new work', () => {
         work_item_id: null,
       });
     }, project);
-    await expect(page.getByTestId('overview-pane')).toBeVisible();
+    await expect(page.getByTestId('home-pane')).toBeVisible();
     await page.locator('[data-testid="pane"][data-focused="true"]').click();
     await page.keyboard.press('Meta+N');
     await expect(page.locator('#capture-project')).toHaveValue(project);

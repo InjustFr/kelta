@@ -12,6 +12,7 @@ export { default as Kbd } from './Kbd.svelte';
 export { default as InlineConfirm } from './InlineConfirm.svelte';
 export { default as LineSwatch } from './LineSwatch.svelte';
 export { default as LineTrack } from './LineTrack.svelte';
+export { default as LineTrunk } from './LineTrunk.svelte';
 export { default as LoadBar } from './LoadBar.svelte';
 export { default as Mark } from './Mark.svelte';
 export { default as Menu, type MenuItem } from './Menu.svelte';

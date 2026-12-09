@@ -159,18 +159,10 @@ for (const [width, height] of [
   [900, 600],
   [1440, 900],
 ] as const) {
-  test(`long options wrap whole in the Overview detail and the pane strip at ${width}x${height} (#645)`, async ({
-    page,
-  }) => {
+  test(`long options wrap whole in the pane strip at ${width}x${height} (#645)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await boot(page);
     await ask(page, 'working', 'Which one?', LONG);
-    await page.getByTestId('header-home').click();
-    await page.locator(`[data-testid="overview-row"][data-id="${SID}"]`).click();
-    const detail = page.getByTestId('overview-detail');
-    await expect(detail).toHaveAttribute('data-id', SID);
-    await expectWhole(detail);
-
     await dispatch(page, 'session.reveal', { session_id: SID });
     const strip = page
       .locator(`[data-testid="terminal-pane"][data-session-id="${SID}"]`)

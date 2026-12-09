@@ -180,8 +180,8 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   page,
 }) => {
   await boot(page);
-  // Home's Needs you caption counts outside sessions too.
-  const badge = page.locator('[data-testid="overview-group"][data-state="needs"]');
+  // Home's Needs you headline phrase counts outside sessions too.
+  const badge = page.locator('[data-testid="home-headline"] [data-bucket="needs"]');
   const waiting = async (): Promise<number> =>
     (await badge.count()) ? Number((await badge.textContent())!.match(/\d+/)![0]) : 0;
   await page.getByTestId('header-home').click();

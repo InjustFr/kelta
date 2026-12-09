@@ -526,7 +526,7 @@ export function defaultTitle(content: PaneContent): string {
       return msg('Workflows');
     case 'overview':
     case 'welcome':
-      return msg('Overview');
+      return msg('Home');
     case 'diagnostics':
       return msg('Diagnostics');
     case 'empty':
