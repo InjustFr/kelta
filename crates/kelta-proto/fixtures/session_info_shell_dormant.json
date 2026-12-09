@@ -20,6 +20,7 @@
   "seen": true,
   "status": "unknown",
   "status_source": "none",
+  "stopped": false,
   "title": null,
   "work_item_id": null
 }

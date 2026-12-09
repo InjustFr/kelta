@@ -454,7 +454,8 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | Next / previous decision (Needs you, Your turn) | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
 | Palette | `⌘K` | `Ctrl+Shift+K` | `:` |
 | Palette (switch project) | `⌘P` | `Ctrl+Shift+P` | `p` |
-| Actions of what has focus | `⌘.` | `Ctrl+Shift+.` | `.` |
+| Actions of what has focus | `⇧⌘.` | `Ctrl+Alt+Shift+.` | `>` |
+| Stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `.` |
 | Info drawer | `⌘I` | `Ctrl+Shift+I` | `i` |
 | Toggle sidebar (`rail.toggle`) | `⌘B` | `Ctrl+Shift+B` | `b` |
 | Back / forward | `⌘⌃←` / `⌘⌃→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` |

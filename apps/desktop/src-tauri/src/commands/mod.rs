@@ -161,6 +161,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         session::session_resize,
         session::session_ack,
         session::session_kill,
+        session::session_stop,
         session::session_restart,
         session::session_rename,
         session::session_list,

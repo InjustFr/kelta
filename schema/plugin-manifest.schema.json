@@ -4096,7 +4096,7 @@
         },
         "work_actions": {
           "default": [],
-          "description": "Rows of the work menu (⌘.), after the built-ins.",
+          "description": "Rows of the work menu (⇧⌘.), after the built-ins.",
           "items": {
             "additionalProperties": false,
             "description": "Button on ticket/review detail panes, row of the work menu.",

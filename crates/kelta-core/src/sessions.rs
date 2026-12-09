@@ -375,6 +375,7 @@ impl Core {
                 pid: None,
                 exit_code: None,
                 last_output_ms: None,
+                stopped: false,
                 work_item_id: row.work_item_id.clone(),
                 claude,
                 editor,
@@ -889,6 +890,7 @@ impl Core {
             pid: None,
             exit_code: None,
             last_output_ms: None,
+            stopped: false,
             work_item_id: spec.work_item_id.clone(),
             claude: is_claude.then(|| ClaudeMeta {
                 session_uuid: claude_uuid.clone().unwrap_or_default(),
@@ -1186,6 +1188,9 @@ impl Core {
         // markers) start with ESC; text and Enter don't.
         if typed && bytes.first() != Some(&0x1b) {
             self.clear_question(id);
+            if !interrupts(bytes) {
+                self.clear_stopped(id);
+            }
         }
         // No hook fires when a permission prompt is answered (#278) or a turn is interrupted: the
         // keystroke itself is the signal.
@@ -1242,6 +1247,19 @@ impl Core {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// `session_stop` (#654): Ctrl+C to the PTY (SIGINT to its foreground job; Claude ends its turn through `interrupts`), and the session reads Finished/Stopped until the next input.
+    pub fn session_stop(&self, id: &SessionId) -> Result<(), KeltaError> {
+        self.write_session(id, b"\x03")?; // Conflict when not live
+        let info = {
+            let mut s = self.sessions.lock();
+            let Some(e) = s.get_mut(id) else { return Ok(()) };
+            e.info.stopped = true;
+            e.info.clone()
+        };
+        self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
+        Ok(())
     }
 
     pub(crate) fn remove_session(&self, id: &SessionId) {
@@ -1301,6 +1319,7 @@ impl Core {
         let (spec, lifecycle, restore) = {
             let mut s = self.sessions.lock();
             let e = s.get_mut(id).ok_or_else(|| KeltaError::not_found(format!("session {id}")))?;
+            e.info.stopped = false;
             if e.info.lifecycle == Lifecycle::Live {
                 e.restarting = true;
             }
@@ -1619,6 +1638,12 @@ impl Core {
             timers.hooks.cancel();
             timers.quiet.cancel();
         }
+        // A background task can start a new turn after a stop: a new prompt or a permission ask ends Stopped.
+        if d.status == SessionStatus::NeedsInput
+            || change.raw_event == kelta_proto::hooks::names::USER_PROMPT_SUBMIT
+        {
+            self.clear_stopped(id);
+        }
         self.apply_decision(id, d, StatusSource::Hook, change.preview.clone());
         Ok(())
     }
@@ -1658,6 +1683,17 @@ impl Core {
         };
         self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
         Ok(())
+    }
+
+    /// Typed input after a stop means the session goes on: drops the `stopped` flag.
+    fn clear_stopped(&self, id: &SessionId) {
+        let info = {
+            let mut s = self.sessions.lock();
+            let Some(e) = s.get_mut(id).filter(|e| e.info.stopped) else { return };
+            e.info.stopped = false;
+            e.info.clone()
+        };
+        self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
     }
 
     /// Any typed input answers an `ask` question, a button or the terminal alike.

@@ -19,6 +19,7 @@
     ICON_FOR,
     LineSwatch,
     Menu,
+    type MenuItem,
   } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { DURATION, glide } from '$lib/ui/motion';
@@ -29,10 +30,19 @@
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor, elapsed } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
+  import {
+    anchorOf,
+    recentStop,
+    runStopItem,
+    runStopItems,
+    stopItems,
+    stopRow,
+  } from '../../shell/stop.svelte';
   import { pageKeys } from '../../shell/pageKeys';
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import { blockedReason } from '../work/actions';
   import { questionOf } from '../work/phase';
+  import { onStop } from '../work/ui.svelte';
   import { lane } from '../capture/lane.svelte';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
@@ -117,9 +127,17 @@
   let filtering = $state(false);
   let filterEl = $state<HTMLInputElement>();
   let menu = $state<{ x: number; y: number } | null>(null);
+  let rowMenu = $state<{ row: Row; x: number; y: number } | null>(null);
+
+  const rowEl = (r: Row): Element | null | undefined =>
+    root?.querySelector(`[data-id="${CSS.escape(r.id)}"]`);
+  /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened; else it falls through to stopAction's `last`. */
+  const stopSelected = (): boolean =>
+    !!cur && (cur.id === selId || !recentStop()) && stopRow(cur, anchorOf(rowEl(cur)));
+  const rowItems = (r: Row): MenuItem[] => (r.run ? runStopItems(r.run) : stopItems(r.session));
 
   $effect(() => {
-    if (focused && !filtering && !menu && root && !root.contains(document.activeElement))
+    if (focused && !filtering && !menu && !rowMenu && root && !root.contains(document.activeElement))
       root.focus({ preventScroll: true });
   });
 
@@ -273,6 +291,7 @@
   data-page
   data-testid="overview-pane"
   bind:this={root}
+  use:onStop={stopSelected}
   tabindex="0"
   role="group"
   aria-label={t('Overview')}
@@ -323,6 +342,10 @@
               root?.focus();
             }}
             onopen={() => void openRow(l.row)}
+            onmenu={(e) => {
+              selId = l.row.id;
+              if (rowItems(l.row).length) rowMenu = { row: l.row, x: e.clientX, y: e.clientY };
+            }}
             confirm={inlineConfirm.pending === l.row.id ? dropQuestion(l.row) : null}
             ontinted={() => fresh.delete(l.row.id)}
           />
@@ -399,6 +422,23 @@
   {/if}
   <div class="foot"><KeyFooter keys={footer} /></div>
 </section>
+{#if rowMenu}
+  {@const target = rowMenu}
+  <Menu
+    items={rowItems(target.row)}
+    x={target.x}
+    y={target.y}
+    label={t('Row actions')}
+    onselect={(id) =>
+      id === 'stop'
+        ? stopRow(target.row, target)
+        : target.row.session && runStopItem(id, target.row.session.id, target)}
+    onclose={() => {
+      rowMenu = null;
+      root?.focus();
+    }}
+  />
+{/if}
 {#if menu}
   <Menu
     x={menu.x}

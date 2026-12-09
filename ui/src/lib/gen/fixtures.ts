@@ -396,6 +396,7 @@ export const sessionInfo: SessionInfo = {
   "seen": false,
   "status": "needs_input",
   "status_source": "hook",
+  "stopped": false,
   "title": "✳ Rate-limit login",
   "work_item_id": "01928f6e-3c5d-7b20-8d4e-6f7081920314"
 };
@@ -422,6 +423,7 @@ export const sessionInfoShellDormant: SessionInfo = {
   "seen": true,
   "status": "unknown",
   "status_source": "none",
+  "stopped": false,
   "title": null,
   "work_item_id": null
 };
@@ -2218,6 +2220,7 @@ export const settingsDefault: Settings = {
       "rail.toggle": "b",
       "reviews.open": "r",
       "session.new": "c",
+      "session.stop": "q",
       "settings.open": ",",
       "tab.next": "n",
       "tab.prev": "N",
@@ -3527,6 +3530,7 @@ export const uiEventSessionUpdated: UiEvent = {
     "seen": false,
     "status": "needs_input",
     "status_source": "hook",
+    "stopped": false,
     "title": "✳ Rate-limit login",
     "work_item_id": "01928f6e-3c5d-7b20-8d4e-6f7081920314"
   },

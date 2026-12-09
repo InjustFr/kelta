@@ -273,6 +273,34 @@ describe('context-dependent actions', () => {
     expect(ids()).toEqual(['terminal.copy', 'work.start', 'work.start']);
   });
 
+  it('⌘. stops outside terminals and reaches a focused terminal (#654)', () => {
+    const { manager, ids, setCtx } = setup();
+    const stop = (): KeyboardEvent => ctrlShift('Period', '>');
+    expect(manager.handleKeyDown(stop())).toBe('consumed');
+    setCtx(TERMINAL);
+    expect(manager.handleKeyDown(stop())).toBe('pass');
+    expect(ids()).toEqual(['session.stop']);
+    const mac = setup({ platform: 'macos', ctx: TERMINAL });
+    expect(mac.manager.handleKeyDown(press({ code: 'Period', key: '.', metaKey: true }))).toBe('pass');
+    expect(mac.ids()).toEqual([]);
+  });
+
+  it('the prefix twin of ⌘. stops from a terminal too (#654)', () => {
+    const { manager, ids } = setup({ ctx: TERMINAL });
+    manager.handleKeyDown(ctrlShift('Space', ' '));
+    expect(manager.handleKeyDown(press({ code: 'KeyQ', key: 'q' }))).toBe('consumed');
+    expect(ids()).toEqual(['session.stop']);
+  });
+
+  it('a held ⌘. does not repeat the stop', () => {
+    const { manager, ids } = setup();
+    const stop = (repeat: boolean): KeyboardEvent =>
+      press({ code: 'Period', key: '>', ctrlKey: true, shiftKey: true, repeat });
+    manager.handleKeyDown(stop(false));
+    expect(manager.handleKeyDown(stop(true))).toBe('consumed');
+    expect(ids()).toEqual(['session.stop']);
+  });
+
   it('editor.send_selection only fires in editor sessions', () => {
     const { manager, ids, setCtx } = setup({ ctx: TERMINAL });
     expect(manager.handleKeyDown(ctrlShift('KeyL', 'L'))).toBe('pass');
@@ -430,7 +458,7 @@ describe('prefix state machine', () => {
     expect(manager.prefixArmed).toBe(false);
 
     manager.handleKeyDown(prefix());
-    expect(manager.handleKeyDown(next('q'))).toBe('consumed');
+    expect(manager.handleKeyDown(next('y'))).toBe('consumed');
     expect(manager.prefixArmed).toBe(false);
     expect(ids()).toEqual([]);
   });

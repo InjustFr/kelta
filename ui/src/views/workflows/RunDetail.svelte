@@ -6,6 +6,7 @@
   import { sessions, settings } from '$lib/stores';
   import { Button, Icon, IconButton, StateIcon } from '$lib/ui';
 
+  import { anchorOf, runStopReason, stopRun } from '../../shell/stop.svelte';
   import { detailPhases } from './board';
 
   interface Props {
@@ -32,6 +33,7 @@
   const phases = $derived(detailPhases(run, claude));
   const logs = $derived(claude?.logs.slice(-10) ?? []);
   const browser = $derived(!settings.trackerViews);
+  const stopWhy = $derived(runStopReason(run));
   let el = $state<HTMLElement | null>(null);
   // The keys follow the detail on open; Esc hands them back to the pane.
   $effect(() => el?.focus({ preventScroll: true }));
@@ -64,6 +66,15 @@
   </ol>
   {#if logs.length}<pre class="logs">{logs.join('\n')}</pre>{/if}
   <div class="links">
+    {#if run.status == null}<Button
+        size="sm"
+        variant="ghost"
+        icon="square"
+        data-testid="run-stop"
+        disabled={!!stopWhy}
+        title={stopWhy ?? undefined}
+        onclick={(e) => void stopRun(run, anchorOf(e.currentTarget))}>{t('Stop')}</Button
+      >{/if}
     {#if onsession}<Button size="sm" variant="ghost" icon="bot" onclick={onsession}
         >{t('Open session')}</Button
       >{/if}
@@ -90,6 +101,7 @@
       </Button>
     {/if}
   </div>
+  {#if run.status == null && stopWhy}<p class="why" data-testid="run-stop-reason">{stopWhy}</p>{/if}
 </aside>
 
 <style>
@@ -171,6 +183,12 @@
     font-size: var(--k-font-size-xs);
     white-space: pre-wrap;
     word-break: break-all;
+  }
+
+  .why {
+    margin: 0;
+    font-size: var(--k-font-size-xs);
+    color: var(--k-fg-subtle);
   }
 
   .links {

@@ -212,6 +212,7 @@
       "rail.toggle": "b",
       "reviews.open": "r",
       "session.new": "c",
+      "session.stop": "q",
       "settings.open": ",",
       "tab.next": "n",
       "tab.prev": "N",

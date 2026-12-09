@@ -40,7 +40,7 @@ export const TICKET_ACTIONS: readonly { id: TicketAction; key: string }[] = [
 ];
 
 /** Opens the detail's More menu (fallback label; the chord is work.menu's). */
-export const MORE_CHORD = 'mod+.';
+export const MORE_CHORD = 'mod+shift+.';
 
 /**
  * Why `action` cannot run on `item` (null = it can). `branch` is the ticket's branch, if any;

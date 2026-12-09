@@ -26,6 +26,7 @@
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
+  import { runStopItem, stopItems, type Anchor } from './stop.svelte';
   import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
 
@@ -82,13 +83,21 @@
       ...(session && canMakeWorkItem(session)
         ? [{ id: 'make_work', label: t('Make this a work item'), icon: 'git-branch' }]
         : []),
+      ...stopItems(session, true, false),
       ...(projects.byId(project)?.builtin
         ? []
         : [{ id: 'close_project', label: t('Close project'), icon: 'x', separator: true }]),
     ];
   }
 
-  function onRowMenu(project: ProjectId, tab: Tab, id: string, session: SessionInfo | null): void {
+  function onRowMenu(
+    project: ProjectId,
+    tab: Tab,
+    id: string,
+    session: SessionInfo | null,
+    at: Anchor,
+  ): void {
+    if (session && runStopItem(id, session.id, at)) return;
     if (id === 'make_work' && session) void dispatch('session.make_work', { session_id: session.id });
     else if (id === 'close') void requestCloseTab(project, tab.id);
     else if (id === 'detach') void detachTab(project, tab.id);
@@ -316,7 +325,7 @@
     x={rowMenu.x}
     y={rowMenu.y}
     label={t('Row actions')}
-    onselect={(id) => onRowMenu(target.project, target.tab, id, target.session)}
+    onselect={(id) => onRowMenu(target.project, target.tab, id, target.session, target)}
     onclose={() => (rowMenu = null)}
   />
 {/if}

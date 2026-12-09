@@ -317,6 +317,10 @@ pub struct SessionInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub last_output_ms: Option<u64>,
+    /// Stopped by the user (#654, Ctrl+C from `session_stop`): Finished/Stopped until the next typed input or a restart; in memory only.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub stopped: bool,
     pub work_item_id: Option<WorkItemId>,
     pub claude: Option<ClaudeMeta>,
     pub editor: Option<EditorMeta>,

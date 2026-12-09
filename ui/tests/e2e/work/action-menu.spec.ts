@@ -1,5 +1,5 @@
-// ⌘. on any selection (#404), on the IPC mock: the selected row's menu in the Queue, the Tickets list and
-// board and Reviews, its next step first and lit so ⌘. ↵ runs it; a focused detail's More menu.
+// ⇧⌘. on any selection (#404), on the IPC mock: the selected row's menu in the Queue, the Tickets list and
+// board and Reviews, its next step first and lit so ⇧⌘. ↵ runs it; a focused detail's More menu.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
