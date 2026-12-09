@@ -6,6 +6,7 @@ import { boot, callsOf } from '../shell/helpers';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const pane = (p: Page) => p.getByTestId('home-pane');
+const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
 
 /** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
@@ -35,7 +36,7 @@ async function nothingRunning(page: Page): Promise<void> {
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
   await page.getByTestId('header-home').click();
-  await expect(pane(page)).toBeFocused();
+  await expect(listbox(page)).toBeFocused();
 }
 
 test('first run: Home shows Add a project to start, Add project... opens the project sheet', async ({

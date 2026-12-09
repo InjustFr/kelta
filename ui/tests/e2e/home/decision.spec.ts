@@ -39,7 +39,7 @@ async function only(page: Page, patch: Record<string, Patch>): Promise<void> {
     window.__kelta!.stores.workflowRuns.list = [];
   }, patch);
   await page.getByTestId('header-home').click();
-  await expect(page.getByTestId('home-pane')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
 }
 
 async function twoQuestions(page: Page): Promise<void> {
