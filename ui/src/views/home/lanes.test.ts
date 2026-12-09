@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
+import type { ProjectInfo, SessionInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo } from '$lib/gen/fixtures';
 import type { RunState } from '$lib/state';
 
@@ -351,6 +351,12 @@ describe('detailOf', () => {
 
   it('several attempts on a turn say keep one', () => {
     expect(detailOf(row({ state: 'turn', attempts: 3 }))).toBe('3 attempts, keep one');
+  });
+
+  it('a working row adds what Claude does now, a turn row does not', () => {
+    const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
+    expect(detailOf(row({ state: 'working', session }))).toBe('Editing src/a.rs');
+    expect(detailOf(row({ state: 'turn', session }))).toBeNull();
   });
 
   it('one attempt, or another state, says nothing', () => {

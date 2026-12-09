@@ -45,3 +45,13 @@ describe('StripMap states mirror LineTrack', () => {
     expect((q('.lamp') as SVGElement).style.fill).toBe('var(--signal-mark)');
   });
 });
+
+describe('StripMap without stations', () => {
+  it('draws nothing and no NaN', () => {
+    const { container } = render(StripMap, {
+      props: { color: 'line:azure', state: 'failed', stations: [], notes: [], pr: null, ci: null },
+    });
+    expect(container.innerHTML).not.toContain('NaN');
+    expect(container.querySelector('svg')).toBeNull();
+  });
+});

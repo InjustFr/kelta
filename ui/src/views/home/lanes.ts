@@ -40,6 +40,7 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState } {
 }
 
 export function detailOf(r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts'>): string | null {
+  if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });
   if (r.state !== 'failed' && r.state !== 'finished') return null;

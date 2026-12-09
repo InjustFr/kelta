@@ -3090,5 +3090,14 @@
   "{n} line comments go with it": {
     "one": "{n} commentaire de ligne l’accompagne",
     "other": "{n} commentaires de ligne l’accompagnent"
-  }
+  },
+  "Claude's plan": "Plan de Claude",
+  "{done} of {n} done": "{done} sur {n} faites",
+  "Claude's last message": "Dernier message de Claude",
+  "Write to Claude while it works": "Écrire à Claude pendant qu’il travaille",
+  "Why it failed": "Pourquoi ça a échoué",
+  "Failing check: {name}": "Vérification en échec : {name}",
+  "This failed: “{reason}”. Try again.": "Ceci a échoué : « {reason} ». Réessayez.",
+  "Kelta did not start this run on a ticket": "Kelta n’a pas lancé ce run sur un ticket",
+  "Kelta did not start this session": "Kelta n’a pas lancé cette session"
 }

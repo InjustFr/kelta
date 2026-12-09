@@ -4,6 +4,9 @@
 //! derives changes from terminal output (heuristic). Both are folded into the session state by the
 //! functions below, which are table-tested.
 
+use std::path::Path;
+use std::time::{Duration, Instant};
+
 use kelta_proto::hooks::{HookPayload, names};
 use kelta_proto::model::{Attention, ClaudeTask, ClaudeTaskState, SessionStatus, StatusChange};
 use serde_json::Value;
@@ -314,6 +317,54 @@ pub fn apply_tasks(tasks: &mut Vec<ClaudeTask>, p: &HookPayload) -> bool {
     *tasks != before
 }
 
+pub const ACTIVITY_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Folds a hook into Claude's activity (#670): `Some(wait)` publishes the session after `wait`, `None` when nothing changed or a publish is already due. `published` is the last or next publish.
+pub fn claude_activity(
+    activity: &mut Option<String>,
+    published: &mut Option<Instant>,
+    p: &HookPayload,
+    now: Instant,
+) -> Option<Duration> {
+    let turn_end = match p.hook_event_name.as_str() {
+        names::PRE_TOOL_USE => false,
+        names::STOP | names::STOP_FAILURE | names::SESSION_END | names::USER_PROMPT_SUBMIT => true,
+        _ => return None,
+    };
+    let next = if turn_end { None } else { activity_words(p) };
+    if *activity == next {
+        return None;
+    }
+    *activity = next;
+    let wait = match *published {
+        Some(t) if !turn_end && t > now => return None,
+        Some(t) if !turn_end => (t + ACTIVITY_INTERVAL).saturating_duration_since(now),
+        _ => Duration::ZERO,
+    };
+    *published = Some(now + wait);
+    Some(wait)
+}
+
+fn activity_words(p: &HookPayload) -> Option<String> {
+    let input = p.tool_input.as_ref()?;
+    let text = |k: &str| input.get(k).and_then(Value::as_str);
+    let file = || {
+        let path = Path::new(text("file_path")?);
+        let short =
+            p.cwd.as_deref().and_then(|c| path.strip_prefix(c).ok()).or(path.file_name().map(Path::new))?;
+        Some(short.display().to_string())
+    };
+    match p.tool_name.as_deref()? {
+        "Edit" | "Write" | "MultiEdit" => Some(format!("Editing {}", file()?)),
+        "Read" => Some(format!("Reading {}", file()?)),
+        "Bash" => {
+            let line = text("command")?.lines().find(|l| !l.trim().is_empty())?;
+            Some(format!("Running {}", truncate_preview(line)))
+        }
+        _ => None,
+    }
+}
+
 fn task_state(s: &str) -> Option<ClaudeTaskState> {
     match s {
         "pending" => Some(ClaudeTaskState::Pending),
@@ -338,6 +389,45 @@ mod tests {
 
     fn task(id: Option<&str>, title: &str, state: ClaudeTaskState) -> ClaudeTask {
         ClaudeTask { id: id.map(Into::into), title: title.into(), state }
+    }
+
+    #[test]
+    fn activity_in_words_cleared_at_turn_end_and_throttled() {
+        let pre = |tool: &str, input: Value| {
+            hook(
+                json!({ "hook_event_name": "PreToolUse", "cwd": "/repo", "tool_name": tool, "tool_input": input }),
+            )
+        };
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let mut a = None;
+        let mut published = None;
+
+        let edit = pre("Edit", json!({ "file_path": "/repo/src/auth/login.rs" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &edit, t0), Some(Duration::ZERO));
+        assert_eq!(a.as_deref(), Some("Editing src/auth/login.rs"));
+
+        let bash = pre("Bash", json!({ "command": "cargo test -p auth\necho done" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &bash, t0 + ms(400)), Some(ms(600)));
+        assert_eq!(a.as_deref(), Some("Running cargo test -p auth"));
+
+        let read = pre("Read", json!({ "file_path": "/elsewhere/invoices.rs" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &read, t0 + ms(700)), None);
+        assert_eq!(a.as_deref(), Some("Reading invoices.rs"));
+
+        let post = tool("Read", json!({ "file_path": "/repo/a.rs" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &post, t0 + ms(750)), None);
+        assert_eq!(a.as_deref(), Some("Reading invoices.rs"));
+
+        let grep = pre("Grep", json!({ "pattern": "x" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &grep, t0 + ms(780)), None);
+        assert_eq!(a, None);
+        assert_eq!(claude_activity(&mut a, &mut published, &read, t0 + ms(790)), None);
+
+        let stop = hook(json!({ "hook_event_name": "Stop" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &stop, t0 + ms(800)), Some(Duration::ZERO));
+        assert_eq!(a, None);
+        assert_eq!(claude_activity(&mut a, &mut published, &stop, t0 + ms(900)), None);
     }
 
     #[test]

@@ -62,6 +62,8 @@ pub struct SessionTimers {
     pub quiet: OneShot,
     /// Auto-park (#142, `crate::park`).
     pub park: OneShot,
+    /// Publishes the latest activity once the 1 s throttle is up (#670).
+    pub activity: OneShot,
 }
 
 impl SessionTimers {
@@ -69,6 +71,7 @@ impl SessionTimers {
         self.hooks.cancel();
         self.quiet.cancel();
         self.park.cancel();
+        self.activity.cancel();
     }
 }
 
@@ -107,6 +110,7 @@ pub struct SessionEntry {
     pub heuristic: bool,
     /// Last delivered OSC 9/777 notification (rate limit).
     pub last_program_notify: Option<Instant>,
+    pub activity_at: Option<Instant>,
     /// When the shell's current command started (OSC 133 C, #527).
     pub command_started: Option<Instant>,
     pub timers: Arc<SessionTimers>,
@@ -402,6 +406,7 @@ impl Core {
                 http_ref: false,
                 heuristic: false,
                 last_program_notify: None,
+                activity_at: None,
                 command_started: None,
                 timers: Arc::new(SessionTimers::default()),
                 claude_runs: Default::default(),
@@ -986,6 +991,7 @@ impl Core {
                 http_ref,
                 heuristic: false,
                 last_program_notify: None,
+                activity_at: None,
                 command_started: None,
                 timers: Arc::new(SessionTimers::default()),
                 claude_runs: Default::default(),
@@ -1669,6 +1675,32 @@ impl Core {
         };
         self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
         self.persist_session(id);
+    }
+
+    pub(crate) fn apply_claude_activity(&self, id: &SessionId, p: &kelta_proto::hooks::HookPayload) {
+        let (wait, info, timers) = {
+            let mut s = self.sessions.lock();
+            let Some(e) = s.get_mut(id) else { return };
+            let Some(c) = e.info.claude.as_mut() else { return };
+            let Some(wait) = status::claude_activity(&mut c.activity, &mut e.activity_at, p, Instant::now())
+            else {
+                return;
+            };
+            (wait, e.info.clone(), e.timers.clone())
+        };
+        if wait.is_zero() {
+            self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
+            return;
+        }
+        let weak = self.me.clone();
+        let sid = id.clone();
+        timers.activity.arm(&self.rt, wait, async move {
+            let Some(core) = weak.upgrade() else { return };
+            let info = core.sessions.lock().get(&sid).map(|e| e.info.clone());
+            if let Some(info) = info {
+                core.emit(UiEvent::SessionUpdated { session: Box::new(info) });
+            }
+        });
     }
 
     /// Keep the last statusline snapshot; the growth of its cost since the previous one is unsaved spend.

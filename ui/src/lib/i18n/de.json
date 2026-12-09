@@ -3090,5 +3090,14 @@
   "{n} line comments go with it": {
     "one": "{n} Zeilenkommentar geht mit",
     "other": "{n} Zeilenkommentare gehen mit"
-  }
+  },
+  "Claude's plan": "Claudes Plan",
+  "{done} of {n} done": "{done} von {n} erledigt",
+  "Claude's last message": "Claudes letzte Nachricht",
+  "Write to Claude while it works": "Claude schreiben, während es arbeitet",
+  "Why it failed": "Warum es fehlgeschlagen ist",
+  "Failing check: {name}": "Fehlgeschlagene Prüfung: {name}",
+  "This failed: “{reason}”. Try again.": "Das ist fehlgeschlagen: „{reason}“. Versuchen Sie es erneut.",
+  "Kelta did not start this run on a ticket": "Kelta hat diesen Lauf nicht auf einem Ticket gestartet",
+  "Kelta did not start this session": "Kelta hat diese Sitzung nicht gestartet"
 }

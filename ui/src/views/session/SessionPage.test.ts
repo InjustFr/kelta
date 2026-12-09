@@ -47,10 +47,18 @@ describe('Session page (work_item pane)', () => {
     );
   });
 
-  it('a Claude session: its tasks in the left column and one current station', async () => {
+  it('a working Claude: its plan 3 of 5 done on the left, its activity and a steer box in the centre', async () => {
     mount('0199a6b2-0000-7000-8000-000000000001');
     const list = await screen.findByTestId('session-task-list');
     expect(list.querySelectorAll('li')).toHaveLength(5);
+    expect(screen.getByTestId('session-tasks').querySelector('summary')!.textContent).toMatch(
+      /Claude's plan\s*3 of 5 done/,
+    );
+    expect(list.querySelector('li[aria-current="step"]')!.textContent).toContain(
+      'Cover the burst case in rate_limit_test.rs',
+    );
+    expect(screen.getByTestId('session-activity').textContent).toBe('Editing src/rate_limit.rs');
+    expect(screen.getByPlaceholderText('Write to Claude while it works')).toBeTruthy();
     expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
   });
 });

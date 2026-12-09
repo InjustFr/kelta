@@ -41,6 +41,7 @@ pub mod names {
     pub const USER_PROMPT_SUBMIT: &str = "UserPromptSubmit";
     pub const PERMISSION_REQUEST: &str = "PermissionRequest";
     pub const NOTIFICATION: &str = "Notification";
+    pub const PRE_TOOL_USE: &str = "PreToolUse";
     pub const POST_TOOL_USE: &str = "PostToolUse";
     pub const STOP: &str = "Stop";
     pub const STOP_FAILURE: &str = "StopFailure";
@@ -56,6 +57,7 @@ pub mod names {
         USER_PROMPT_SUBMIT,
         PERMISSION_REQUEST,
         NOTIFICATION,
+        PRE_TOOL_USE,
         POST_TOOL_USE,
         STOP,
         STOP_FAILURE,
@@ -68,8 +70,8 @@ pub mod names {
     pub const NOTIFICATION_MATCHER: &str =
         "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input";
     /// PostToolUse matcher Kelta installs: every tool, so a run after a permission prompt clears
-    /// NeedsInput (#278); also edited files and `Workflow` launches (#272). One loopback hook per
-    /// tool call.
+    /// NeedsInput (#278); also edited files and `Workflow` launches (#272). PreToolUse uses it too,
+    /// for Claude's activity (#670). Two loopback hooks per tool call.
     pub const POST_TOOL_USE_MATCHER: &str = "*";
 }
 
@@ -107,7 +109,9 @@ pub fn claude_settings(
         };
         let group = match *event {
             names::NOTIFICATION => json!({ "matcher": names::NOTIFICATION_MATCHER, "hooks": [handler] }),
-            names::POST_TOOL_USE => json!({ "matcher": names::POST_TOOL_USE_MATCHER, "hooks": [handler] }),
+            names::PRE_TOOL_USE | names::POST_TOOL_USE => {
+                json!({ "matcher": names::POST_TOOL_USE_MATCHER, "hooks": [handler] })
+            }
             _ => json!({ "hooks": [handler] }),
         };
         hooks.insert((*event).to_owned(), Value::Array(vec![group]));

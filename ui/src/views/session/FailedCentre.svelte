@@ -1,0 +1,197 @@
+<script lang="ts">
+  import { t } from '$lib/i18n/index.svelte';
+  import { sessionTextTail } from '$lib/ipc/commands';
+  import { sessions, toasts } from '$lib/stores';
+  import { Button, InlineConfirm } from '$lib/ui';
+  import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
+
+  import { inlineConfirm } from '../../shell/confirm.svelte';
+  import { chordFor } from '../../shell/labels';
+  import { pageKeys } from '../../shell/pageKeys';
+  import { detailOf } from '../home/lanes';
+  import { canDrop, dropQuestion, dropRow, isRunRow, openRow, type BaseRow } from '../home/rows';
+  import { runWorkflow } from '../tickets/workflow.svelte';
+  import { runWorkAction } from '../work/actions';
+  import { prOf } from '../work/live';
+
+  interface Props {
+    row: BaseRow;
+    keys: boolean;
+    onreply: (text: string) => void;
+    onleave: () => void;
+  }
+  let { row, keys, onreply, onleave }: Props = $props();
+
+  const ERROR = /error|failed|panicked|timed out/i;
+  const reason = $derived(detailOf(row) ?? t('Failed'));
+  const check = $derived(row.item ? prOf(row.item)?.failed_check_names[0] : undefined);
+  const runRow = $derived(row.run && isRunRow(row) ? row.run : null);
+  const blocked = $derived(
+    runRow
+      ? runRow.ticket
+        ? null
+        : t('Kelta did not start this run on a ticket')
+      : row.item?.state.kind === 'failed' || row.session
+        ? null
+        : t('Kelta did not start this session'),
+  );
+  const droppable = $derived(canDrop(row));
+  const chord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
+  const confirming = $derived(inlineConfirm.pending === row.id);
+
+  const sid = $derived(row.session?.id ?? null);
+  let tail = $state('');
+  $effect(() => {
+    if (!sid) return;
+    let alive = true;
+    sessionTextTail({ id: sid, max_lines: 12 })
+      .then((text) => {
+        if (alive) tail = text;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      tail = '';
+    };
+  });
+  const lines = $derived(tail ? tail.trimEnd().split('\n') : []);
+
+  function retry(): void {
+    if (blocked) return;
+    if (runRow?.ticket) void runWorkflow(runRow.ticket, runRow.workflow);
+    else if (row.item?.state.kind === 'failed') void runWorkAction('retry', row.item);
+    else if (row.session?.lifecycle === 'live' && row.session.kind.type === 'claude')
+      onreply(t('This failed: “{reason}”. Try again.', { reason }));
+    else if (row.session) {
+      void sessions.restart(row.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
+    }
+  }
+  function drop(): void {
+    if (droppable && inlineConfirm.press(row.id)) {
+      dropRow(row);
+      onleave();
+    }
+  }
+  $effect(() => {
+    if (!keys) return;
+    const off = pageKeys({
+      'decision.choose.1': retry,
+      'decision.choose.2': () => void openRow(row),
+      'lane.drop': drop,
+    });
+    return () => {
+      off();
+      inlineConfirm.cancel();
+    };
+  });
+</script>
+
+<section class="failed" data-testid="failed-centre" aria-label={t('Why it failed')}>
+  <h2 class="title">{t('Why it failed')}</h2>
+  <p class="reason k-selectable" data-testid="failed-reason">{reason}</p>
+  {#if check}
+    <p class="check k-selectable" data-testid="failed-check">{t('Failing check: {name}', { name: check })}</p>
+  {/if}
+  {#if lines.length}
+    <h3 class="label">{t('Log')}</h3>
+    <ol class="log k-selectable" aria-label={t('Log')} data-testid="failed-log">
+      {#each lines as l, i (i)}
+        <li class:err={ERROR.test(l)}>{l}</li>
+      {/each}
+    </ol>
+  {/if}
+  <div class="opts" role="group" aria-label={t('Failed')}>
+    <Button
+      size="sm"
+      data-testid="failed-retry"
+      disabled={!!blocked}
+      title={blocked ?? undefined}
+      onclick={retry}><span class="num">1</span>{t('Retry')}</Button
+    >
+    <Button size="sm" data-testid="failed-terminal" onclick={() => void openRow(row)}
+      ><span class="num">2</span>{t('Open terminal')}</Button
+    >
+    {#if droppable}
+      <Button size="sm" variant="ghost" {chord} data-testid="failed-drop" onclick={drop}>{t('Drop')}</Button>
+      {#if confirming}<InlineConfirm question={dropQuestion(row)} {chord} />{/if}
+    {/if}
+  </div>
+  {#if blocked}
+    <p class="meta" data-testid="failed-retry-blocked">{blocked}</p>
+  {/if}
+  <p class="k-visually-hidden" aria-live="polite">
+    {confirming ? confirmSentence(dropQuestion(row), chord) : ''}
+  </p>
+</section>
+
+<style>
+  .failed {
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s3);
+  }
+  .title {
+    margin: 0;
+    font: var(--type-title);
+  }
+  .reason {
+    margin: 0;
+    font: var(--type-body);
+    color: var(--ink-1);
+    max-width: 720px;
+    overflow-wrap: anywhere;
+  }
+  .check,
+  .meta {
+    margin: 0;
+    font: var(--type-meta);
+    color: var(--ink-2);
+  }
+  .label {
+    margin: 0;
+    font: var(--type-label);
+  }
+  .log {
+    margin: 0;
+    padding: var(--k-s1) 0;
+    list-style: none;
+    font: var(--type-code);
+    background: var(--ground);
+    border: 1px solid var(--rule-1);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  .log li {
+    padding: 0 var(--k-s3);
+    white-space: pre;
+    width: max-content;
+    min-width: 100%;
+    box-sizing: border-box;
+    color: var(--ink-2);
+  }
+  .log li.err {
+    color: var(--ink-1);
+    box-shadow: inset 2px 0 0 var(--fail);
+    background: color-mix(in srgb, var(--fail) 14%, transparent);
+  }
+  .opts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s1);
+  }
+  .opts :global(.k-button.sm) {
+    height: auto;
+    min-height: var(--k-control-height-sm);
+    max-width: 100%;
+    padding-block: var(--k-s1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .num {
+    margin-right: var(--k-s1);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

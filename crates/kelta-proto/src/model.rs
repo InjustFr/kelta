@@ -352,6 +352,10 @@ pub struct ClaudeMeta {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub usage: Option<ClaudeUsage>,
+    /// What Claude does now, in words (#670), in memory only; cleared when its turn ends.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub activity: Option<String>,
     /// The open MCP `ask` question (#356), in memory only; the next input to the session clears it.
     #[serde(default)]
     #[ts(optional = nullable)]

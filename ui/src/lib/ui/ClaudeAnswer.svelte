@@ -19,10 +19,11 @@
     tail?: string;
     /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
     numbered?: boolean;
+    placeholder?: string;
+    draft?: string;
   }
-  let { session, onleave, tail = '', numbered = true }: Props = $props();
+  let { session, onleave, tail = '', numbered = true, placeholder, draft = $bindable('') }: Props = $props();
 
-  let draft = $state('');
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
   const busy = $derived(session.status === 'needs_input');
 
@@ -72,8 +73,8 @@
     <input
       bind:value={draft}
       class="k-filter"
-      placeholder={t('Reply to Claude')}
-      aria-label={t('Reply to Claude')}
+      placeholder={placeholder ?? t('Reply to Claude')}
+      aria-label={placeholder ?? t('Reply to Claude')}
       title={busy ? t('Answer the prompt open in this session first') : undefined}
       disabled={busy}
       data-testid="claude-reply"

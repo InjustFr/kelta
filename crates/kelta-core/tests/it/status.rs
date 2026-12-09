@@ -767,6 +767,28 @@ async fn workflow_runs_follow_hooks_and_files() {
     assert!(h.core.claude_run_tail(&s.id, "wf_other", "a1").is_err());
 }
 
+#[tokio::test]
+async fn pre_tool_use_sets_the_activity_and_stop_clears_it() {
+    use kelta_proto::hooks::HookPayload;
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    let activity = || h.core.session_get(&s.id).unwrap().claude.unwrap().activity;
+    let pre = HookPayload {
+        hook_event_name: "PreToolUse".into(),
+        tool_name: Some("Read".into()),
+        tool_input: Some(serde_json::json!({ "file_path": "/x/invoices.rs" })),
+        ..Default::default()
+    };
+    h.core.session_claude_runs_hook(&s.id, &pre);
+    assert_eq!(activity().as_deref(), Some("Reading invoices.rs"));
+    h.core.session_claude_runs_hook(
+        &s.id,
+        &HookPayload { hook_event_name: "Stop".into(), ..Default::default() },
+    );
+    assert_eq!(activity(), None);
+}
+
 fn first_toast(h: &H) -> Toast {
     h.ui.events()
         .into_iter()

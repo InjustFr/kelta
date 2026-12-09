@@ -2,6 +2,7 @@
   "session": {
     "attention": "needs_input",
     "claude": {
+      "activity": null,
       "files_touched": [
         "src/login.rs"
       ],

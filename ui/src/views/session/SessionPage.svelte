@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
 
   import type { PaneProps } from '$app/registry';
-  import { formatDate, t, tn } from '$lib/i18n/index.svelte';
+  import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
   import { Button, EmptyState, LineSwatch } from '$lib/ui';
@@ -16,7 +16,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { homeRows, isRunRow, openRow } from '../home/rows';
+  import { homeRows, isRunRow, kindOf, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
@@ -26,6 +26,8 @@
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
   import DiffView from './DiffView.svelte';
+  import ClaudeCentre from './ClaudeCentre.svelte';
+  import FailedCentre from './FailedCentre.svelte';
   import { stations } from './page';
   import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
@@ -49,6 +51,8 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
+  const turn = $derived(!!row && kindOf(row) === 'turn');
+  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
@@ -89,6 +93,7 @@
   let ship = $state<ReturnType<typeof ShipPanel>>();
 
   let replying = $state(false);
+  let quote = $state('');
   let root = $state<HTMLElement>();
 
   $effect(() => {
@@ -100,10 +105,15 @@
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
-  async function reply(): Promise<void> {
+  async function reply(text = ''): Promise<void> {
+    quote = text;
     replying = true;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
+  }
+  function leaveReply(): void {
+    replying = false;
+    root?.focus();
   }
   $effect(() => {
     if (!visible || !focused) return;
@@ -204,12 +214,13 @@
       <section class="left" data-testid="session-left">
         {#if tasks.length}
           <Section
-            title={t('Tasks')}
+            title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
             testid="session-tasks"
             open
-            summary={tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, {
+            summary={t('{done} of {n} done', {
               done: tasks.filter((k) => k.state === 'completed').length,
+              n: tasks.length,
             })}
           >
             <ClaudeTasks {tasks} testid="session-task-list" />
@@ -221,17 +232,26 @@
         {/if}
       </section>
       <section class="centre" data-testid="session-centre">
-        {#if replying && session}
-          <ClaudeAnswer
-            {session}
-            numbered={false}
-            onleave={() => {
-              replying = false;
-              root?.focus();
-            }}
+        {#if phase === 'failed' && row}
+          <FailedCentre
+            {row}
+            keys={visible && focused}
+            onreply={(text) => void reply(text)}
+            onleave={() => tabId === GLOBAL && openView('overview', row.id)}
           />
         {:else if review && item}
           <DiffView {item} {draft} active={visible && focused} />
+        {/if}
+        {#if steer && session}
+          <ClaudeCentre
+            {session}
+            {turn}
+            working={phase === 'working'}
+            focus={visible && focused && turn}
+            onleave={leaveReply}
+          />
+        {:else if replying && session}
+          <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
         {/if}
       </section>
       <aside class="right" data-testid="session-ship">

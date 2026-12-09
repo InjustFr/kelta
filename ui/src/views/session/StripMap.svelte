@@ -27,81 +27,91 @@
 </script>
 
 <div class="strip" data-testid="strip-map">
-  <svg width="100%" height="64" aria-hidden="true">
-    {#if ahead}
+  {#if n}
+    <svg width="100%" height="64" aria-hidden="true">
+      {#if ahead}
+        <line
+          class="ahead"
+          x1={x(at)}
+          x2={x(n - 1)}
+          y1="40"
+          y2="40"
+          stroke-width="3"
+          stroke-dasharray="2 9"
+          stroke-linecap="round"
+          style:stroke="var(--rule-2)"
+        />
+      {/if}
       <line
-        class="ahead"
-        x1={x(at)}
-        x2={x(n - 1)}
-        y1="40"
-        y2="40"
-        stroke-width="3"
-        stroke-dasharray="2 9"
-        stroke-linecap="round"
-        style:stroke="var(--rule-2)"
-      />
-    {/if}
-    <line class="travelled" x1={x(0)} x2={x(at)} y1="40" y2="40" stroke-width="8" style:stroke={line.color} />
-    {#if line.cased}
-      <line
-        class="cased"
+        class="travelled"
         x1={x(0)}
         x2={x(at)}
         y1="40"
         y2="40"
-        stroke-width="2"
-        style:stroke="var(--ground)"
+        stroke-width="8"
+        style:stroke={line.color}
       />
-    {/if}
-    {#each stations as s, i (i)}
-      {#if i !== at}
-        <circle
-          cx={x(i)}
-          cy="40"
-          r="5"
+      {#if line.cased}
+        <line
+          class="cased"
+          x1={x(0)}
+          x2={x(at)}
+          y1="40"
+          y2="40"
           stroke-width="2"
-          style:fill="var(--ground)"
-          style:stroke={s.state === 'passed' ? 'var(--ink-1)' : 'var(--ink-4)'}
+          style:stroke="var(--ground)"
         />
       {/if}
-    {/each}
-    {#if failed}
-      <line
-        class="buffer"
-        x1={x(at)}
-        x2={x(at)}
-        y1="26"
-        y2="54"
-        stroke-width="4"
-        style:stroke="var(--fail)"
-      />
-    {:else if at >= 0 && state === 'merged'}
-      <circle
-        class="ring"
-        cx={x(at)}
-        cy="40"
-        r="8"
-        stroke-width="3"
-        style:fill="var(--ground)"
-        style:stroke="var(--ink-1)"
-      />
-    {:else if at >= 0 && state === 'ended'}
-      <circle class="end" cx={x(at)} cy="40" r="5" style:fill="var(--ink-3)" />
-    {:else if at >= 0}
-      <circle
-        class={state === 'needs' ? 'lamp' : 'disc'}
-        cx={x(at)}
-        cy="40"
-        r="12"
-        stroke-width="4"
-        style:fill={state === 'needs' ? 'var(--signal-mark)' : line.color}
-        style:stroke="var(--ground)"
-      />
-      {#if pr}
-        <text class="pr" x={x(at)} y="43.5" text-anchor="middle">{pr}</text>
+      {#each stations as s, i (i)}
+        {#if i !== at}
+          <circle
+            cx={x(i)}
+            cy="40"
+            r="5"
+            stroke-width="2"
+            style:fill="var(--ground)"
+            style:stroke={s.state === 'passed' ? 'var(--ink-1)' : 'var(--ink-4)'}
+          />
+        {/if}
+      {/each}
+      {#if failed}
+        <line
+          class="buffer"
+          x1={x(at)}
+          x2={x(at)}
+          y1="26"
+          y2="54"
+          stroke-width="4"
+          style:stroke="var(--fail)"
+        />
+      {:else if at >= 0 && state === 'merged'}
+        <circle
+          class="ring"
+          cx={x(at)}
+          cy="40"
+          r="8"
+          stroke-width="3"
+          style:fill="var(--ground)"
+          style:stroke="var(--ink-1)"
+        />
+      {:else if at >= 0 && state === 'ended'}
+        <circle class="end" cx={x(at)} cy="40" r="5" style:fill="var(--ink-3)" />
+      {:else if at >= 0}
+        <circle
+          class={state === 'needs' ? 'lamp' : 'disc'}
+          cx={x(at)}
+          cy="40"
+          r="12"
+          stroke-width="4"
+          style:fill={state === 'needs' ? 'var(--signal-mark)' : line.color}
+          style:stroke="var(--ground)"
+        />
+        {#if pr}
+          <text class="pr" x={x(at)} y="43.5" text-anchor="middle">{pr}</text>
+        {/if}
       {/if}
-    {/if}
-  </svg>
+    </svg>
+  {/if}
   <ol aria-label={t('Phases')} style:grid-template-columns="repeat({n}, minmax(0, 1fr))">
     {#each stations as s, i (i)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

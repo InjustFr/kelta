@@ -37,7 +37,7 @@ pub fn claude_hooks_settings(ctl: &Path, extra: &BTreeMap<String, serde_json::Va
         let mut entry = serde_json::json!({ "hooks": [hook(*name != names::SESSION_END)] });
         if *name == names::NOTIFICATION {
             entry["matcher"] = serde_json::json!(names::NOTIFICATION_MATCHER);
-        } else if *name == names::POST_TOOL_USE {
+        } else if matches!(*name, names::PRE_TOOL_USE | names::POST_TOOL_USE) {
             entry["matcher"] = serde_json::json!(names::POST_TOOL_USE_MATCHER);
         }
         hooks.insert((*name).to_owned(), serde_json::json!([entry]));
@@ -502,6 +502,7 @@ mod tests {
             h["Notification"][0]["matcher"],
             "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input"
         );
+        assert_eq!(h["PreToolUse"][0]["matcher"], "*");
         assert_eq!(h["SessionEnd"][0]["hooks"][0].get("async"), None);
         assert_eq!(h["Stop"][0]["hooks"][0]["async"], true);
         assert_eq!(h["Stop"][0]["hooks"][0]["command"], "'/d/bin/current/kelta-ctl' hook");
