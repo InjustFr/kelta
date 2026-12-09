@@ -78,11 +78,7 @@ async fn three_attempts_then_keep_two_archives_the_others() {
     assert_eq!(refs.len(), 2, "{refs:?}");
     assert!(refs.iter().any(|r| r.ends_with(&format!("/{b}"))));
     let three_ref = refs.iter().find(|r| r.ends_with(&format!("/{b}-3"))).expect("archive ref of attempt 3");
-    assert_eq!(
-        git(&fx.repo, &["show", &format!("{three_ref}:three.txt")]),
-        "x",
-        "edits survive the removal"
-    );
+    assert_eq!(git(&fx.repo, &["show", &format!("{three_ref}:three.txt")]), "x", "edits survive the removal");
     let all = w.attempts(&items[0].id).await.unwrap();
     assert_eq!(all.len(), 2, "the kept item is a plain one now");
     assert!(all.iter().all(|i| i.state == WorkState::Finished));
