@@ -9,17 +9,20 @@ import { ICON_FOR } from '$lib/ui/icons';
 const css = readFileSync('src/styles/tokens.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const doc = readFileSync('../docs/DESIGN.md', 'utf8');
 
-/** `--k-name: value;` of one block, whitespace collapsed as DESIGN.md writes it. */
+/** `--name: value;` of one block, every custom property, whitespace collapsed as DESIGN.md writes it. */
 const decls = (block: string): Record<string, string> =>
   Object.fromEntries(
-    [...block.matchAll(/(--k-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.replace(/\s+/g, ' ').trim()]),
+    [...block.matchAll(/(--[a-z][\w-]*):\s*([^;]+);/g)].map((m) => [
+      m[1]!,
+      m[2]!.replace(/\s+/g, ' ').trim(),
+    ]),
   );
 const light = decls(css.slice(0, css.indexOf('@media')));
 const dark = { ...light, ...decls(css.slice(css.indexOf(":root[data-theme='dark']"))) };
 
 describe('docs/DESIGN.md', () => {
   it('token tables give the tokens.css value in both themes', () => {
-    const rows = [...doc.matchAll(/^\| `(--k-[\w-]+)` \| `([^`]+)` \|(?: `([^`]+)` \|)?/gm)];
+    const rows = [...doc.matchAll(/^\| `(--[\w-]+)` \| `([^`]+)` \|(?: `([^`]+)` \|)?/gm)];
     expect(rows.length).toBeGreaterThan(80);
     for (const [, name, l, d] of rows) {
       expect(light[name!], `${name} light`).toBe(l);
@@ -28,7 +31,7 @@ describe('docs/DESIGN.md', () => {
   });
 
   it('names every token of tokens.css, and no other', () => {
-    const named = new Set(doc.match(/--k-[a-z0-9]+(?:-[a-z0-9]+)*/g));
+    const named = new Set(doc.match(/--[a-z][a-z0-9]*(?:-[a-z0-9]+)*/g));
     expect(
       [...named].filter((n) => !(n in light)),
       'not in tokens.css',

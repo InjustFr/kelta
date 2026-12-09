@@ -41,7 +41,7 @@
 
 <aside class="detail" data-testid="overview-detail" data-id={session.id} aria-label={row.title}>
   <h3 class="title" title={row.title}>
-    {#if row.key}<span class="k-mono key">{row.key}</span>{/if}{row.title}
+    {#if row.key}<span class="key">{row.key}</span>{/if}{row.title}
   </h3>
   <p class="meta">
     {#if row.project}<span>{row.project.name}</span>{/if}

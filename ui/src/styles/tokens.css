@@ -1,9 +1,9 @@
-/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token (see the list below). No web fonts. */
+/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token (see the list below). Archivo and JetBrains Mono (as Kelta Mono) are bundled (base.css @font-face). Signal palette #649. */
 :root {
   --k-font-ui:
-    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif;
-  --k-font-mono:
-    ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
+    'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans',
+    sans-serif;
+  --k-font-mono: 'Kelta Mono', ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
   --k-font-size-xs: var(--k-text-meta); /* floor: ages, counts, kbd, badges, sidebar sub-lines */
   --k-font-size-sm: var(
     --k-text-body
@@ -69,6 +69,17 @@
   --k-leading-title: 20px;
   --k-text-hero: 20px;
   --k-leading-hero: 26px;
+  /* Type scale (#649): font shorthands. Width (font-stretch) and tracking per token: DESIGN §3. */
+  --type-display: 800 32px/36px var(--k-font-ui);
+  --type-status: 600 20px/28px var(--k-font-ui);
+  --type-question: 700 22px/28px var(--k-font-ui);
+  --type-title: 700 17px/24px var(--k-font-ui);
+  --type-lane: 600 15px/20px var(--k-font-ui);
+  --type-body: 500 14px/20px var(--k-font-ui);
+  --type-meta: 500 13px/18px var(--k-font-ui);
+  --type-label: 600 12px/16px var(--k-font-ui);
+  --type-station: 700 11px/14px var(--k-font-ui);
+  --type-code: 400 12px/18px var(--k-font-mono);
 
   /* Spacing, radius, heights (§6.3) */
   --k-s1: 4px;
@@ -78,6 +89,7 @@
   --k-s5: 24px;
   --k-s6: 32px;
   --k-r-control: 4px;
+  --k-r-button: 6px; /* buttons */
   --k-r-float: 8px;
   --k-h-header: 40px;
   --k-h-sidebar-row: 32px;
@@ -97,43 +109,71 @@
   --k-dur-tint: 600ms;
   --k-ease-overlay: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* Signal palette (#649): light "signage paper" here, dark in the two blocks below. Blue lives only in the line colours. */
+  --ground: #f3f4f0;
+  --surface-1: #ffffff;
+  --surface-2: #e9ebe6;
+  --surface-3: #dfe2dc;
+  --rule-1: #dce0da;
+  --rule-2: #c3c9c3;
+  --ink-1: #121614;
+  --ink-2: #4a524e;
+  --ink-3: #5f6863;
+  --ink-4: #7f8883; /* graphics only */
+  --signal: #ffb21a;
+  --signal-ink: #1a1200;
+  --signal-text: #8f5600;
+  --signal-mark: #b26b00;
+  --signal-wash: #fff1cf;
+  --fail: #c8102e;
+  --focus: var(--ink-1);
+  --diff-add-bg: #dcefe2;
+  --diff-add-mark: #17783f;
+  --diff-del-bg: #f8e1de;
+  --diff-del-mark: #b3261e;
+  --line-teal: #00897b;
+  --line-azure: #0b6fd0;
+  --line-cobalt: #3a4fd6;
+  --line-violet: #6e3fd6;
+  --line-orchid: #a13bb5;
+  --line-silver: #7d8782;
+
   /* Colour roles (§6.2): the sidebar is the sign panel, dark in both themes */
-  --k-sign: #16181d;
-  --k-sign-ink: #e9eaec;
-  --k-sign-ink-2: #9a9da5;
+  --k-sign: #151a18;
+  --k-sign-ink: #eef1ea;
+  --k-sign-ink-2: #939c96;
   --k-sign-hover: rgba(255, 255, 255, 0.06);
-  --k-sign-selected: rgba(255, 255, 255, 0.11);
-  /* On the sign panel the dark-theme primary and state marks are used in both themes (§6.2): light --k-primary (#17181b) would vanish on --k-sign */
-  --k-sign-primary: #ededef;
-  --k-sign-primary-ink: #141518;
-  --k-sign-working: #6aa8ff;
-  --k-sign-needs: #ffc53d;
-  --k-sign-done: #4cc58a;
-  --k-sign-failed: #ff6e61;
-  --k-sign-idle: #6f727a;
-  --k-ground: #fbfaf7;
-  --k-raised: #ffffff;
-  --k-sunken: #f3f2ee;
-  --k-float: #ffffff;
-  --k-line: #e4e2dc;
-  --k-line-strong: #c9c6be;
-  --k-ink: #17181b;
-  --k-ink-2: #55575e;
-  --k-ink-3: #6d6f76;
-  --k-select: #eceae4;
-  --k-primary: #17181b;
-  --k-primary-ink: #ffffff;
-  --k-focus: #2b6cd4;
+  --k-sign-selected: rgba(255, 255, 255, 0.1);
+  --k-sign-primary: #eef1ea;
+  --k-sign-primary-ink: #0f1312;
+  --k-sign-working: #eef1ea;
+  --k-sign-needs: #ffb21a;
+  --k-sign-done: #c3cac4;
+  --k-sign-failed: #ff5f4f;
+  --k-sign-idle: #6b746f;
+  --k-ground: var(--ground);
+  --k-raised: var(--surface-2);
+  --k-sunken: var(--surface-1);
+  --k-float: var(--surface-2);
+  --k-line: var(--rule-1);
+  --k-line-strong: var(--rule-2);
+  --k-ink: var(--ink-1);
+  --k-ink-2: var(--ink-2);
+  --k-ink-3: var(--ink-3);
+  --k-select: var(--surface-3);
+  --k-primary: var(--ink-1);
+  --k-primary-ink: var(--ground);
+  --k-focus: var(--focus);
   --k-overlay: rgba(22, 24, 29, 0.3);
-  --k-shadow: 0 8px 24px rgba(22, 24, 29, 0.14), 0 0 0 1px #e4e2dc;
+  --k-shadow: 0 0 0 1px var(--rule-2); /* no panel shadows: floating layers get a ring */
 
   /* State marks and tints (§6.2, §7): marks, never body text */
-  --k-state-working: #2563c9;
-  --k-state-needs: #b98500;
-  --k-state-done: #1e7f4e;
-  --k-state-failed: #c2362b;
-  --k-state-idle: #8b8d93;
-  --k-state-needs-tint: #fff3cc;
+  --k-state-working: var(--ink-1);
+  --k-state-needs: var(--signal-mark);
+  --k-state-done: var(--ink-2);
+  --k-state-failed: var(--fail);
+  --k-state-idle: var(--ink-4);
+  --k-state-needs-tint: var(--signal-wash);
   --k-state-failed-tint: #fbe7e4;
 
   /* Old names kept for plugin screens (lib/plugin-host/bridge.ts THEME_TOKENS pushes --k-bg, --k-bg-elev,
@@ -161,9 +201,8 @@
   --k-accent-fg: var(--k-primary-ink);
   --k-danger: var(--k-state-failed);
   --k-danger-fg: var(--k-primary-ink);
-  /* text colours: the state marks fail AA as text on light grounds, so light keeps the old literals until #588 */
-  --k-warn: #915c08;
-  --k-ok: #137738;
+  --k-warn: var(--signal-text);
+  --k-ok: var(--ink-2);
   --k-info: var(--k-state-working);
 
   /* terminal (mirror of lib/terminal/theme.ts LIGHT, which is the source of truth) */
@@ -178,33 +217,32 @@
 /* dark: same block twice (media + explicit). The sign panel and every old name follow through the aliases in :root. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --k-sign: #0b0c0e;
-    --k-sign-ink-2: #8e919a;
-    --k-sign-selected: rgba(255, 255, 255, 0.1);
-    --k-ground: #141518;
-    --k-raised: #1a1b1f;
-    --k-sunken: #101113;
-    --k-float: #222328;
-    --k-line: #2a2b30;
-    --k-line-strong: #3a3c42;
-    --k-ink: #ededef;
-    --k-ink-2: #a6a8af;
-    --k-ink-3: #7f828a;
-    --k-select: #23252a;
-    --k-primary: #ededef;
-    --k-primary-ink: #141518;
-    --k-focus: #6aa8ff;
+    --ground: #0f1312;
+    --surface-1: #151a18;
+    --surface-2: #1b2220;
+    --surface-3: #232b28;
+    --rule-1: #26302c;
+    --rule-2: #3a4641;
+    --ink-1: #eef1ea;
+    --ink-2: #c3cac4;
+    --ink-3: #939c96;
+    --ink-4: #6b746f;
+    --signal-text: #ffb21a;
+    --signal-mark: #ffb21a;
+    --signal-wash: #2a220c;
+    --fail: #ff5f4f;
+    --diff-add-bg: #13261e;
+    --diff-add-mark: #5fd08a;
+    --diff-del-bg: #2c1614;
+    --diff-del-mark: #ff8a7a;
+    --line-teal: #2ec8b8;
+    --line-azure: #4aa8ff;
+    --line-cobalt: #6f86ff;
+    --line-violet: #9c7cff;
+    --line-orchid: #d77be6;
+    --line-silver: #aeb9b3;
     --k-overlay: rgba(0, 0, 0, 0.55);
-    --k-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #2a2b30;
-    --k-state-working: #6aa8ff;
-    --k-state-needs: #ffc53d;
-    --k-state-done: #4cc58a;
-    --k-state-failed: #ff6e61;
-    --k-state-idle: #6f727a;
-    --k-state-needs-tint: rgba(255, 197, 61, 0.12);
     --k-state-failed-tint: rgba(255, 110, 97, 0.1);
-    --k-warn: var(--k-state-needs);
-    --k-ok: var(--k-state-done);
     --k-bg-hover: rgba(234, 235, 238, 0.06);
     --k-bg-active: rgba(234, 235, 238, 0.1);
     --k-term-bg: #18191c;
@@ -216,33 +254,32 @@
 }
 
 :root[data-theme='dark'] {
-  --k-sign: #0b0c0e;
-  --k-sign-ink-2: #8e919a;
-  --k-sign-selected: rgba(255, 255, 255, 0.1);
-  --k-ground: #141518;
-  --k-raised: #1a1b1f;
-  --k-sunken: #101113;
-  --k-float: #222328;
-  --k-line: #2a2b30;
-  --k-line-strong: #3a3c42;
-  --k-ink: #ededef;
-  --k-ink-2: #a6a8af;
-  --k-ink-3: #7f828a;
-  --k-select: #23252a;
-  --k-primary: #ededef;
-  --k-primary-ink: #141518;
-  --k-focus: #6aa8ff;
+  --ground: #0f1312;
+  --surface-1: #151a18;
+  --surface-2: #1b2220;
+  --surface-3: #232b28;
+  --rule-1: #26302c;
+  --rule-2: #3a4641;
+  --ink-1: #eef1ea;
+  --ink-2: #c3cac4;
+  --ink-3: #939c96;
+  --ink-4: #6b746f;
+  --signal-text: #ffb21a;
+  --signal-mark: #ffb21a;
+  --signal-wash: #2a220c;
+  --fail: #ff5f4f;
+  --diff-add-bg: #13261e;
+  --diff-add-mark: #5fd08a;
+  --diff-del-bg: #2c1614;
+  --diff-del-mark: #ff8a7a;
+  --line-teal: #2ec8b8;
+  --line-azure: #4aa8ff;
+  --line-cobalt: #6f86ff;
+  --line-violet: #9c7cff;
+  --line-orchid: #d77be6;
+  --line-silver: #aeb9b3;
   --k-overlay: rgba(0, 0, 0, 0.55);
-  --k-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #2a2b30;
-  --k-state-working: #6aa8ff;
-  --k-state-needs: #ffc53d;
-  --k-state-done: #4cc58a;
-  --k-state-failed: #ff6e61;
-  --k-state-idle: #6f727a;
-  --k-state-needs-tint: rgba(255, 197, 61, 0.12);
   --k-state-failed-tint: rgba(255, 110, 97, 0.1);
-  --k-warn: var(--k-state-needs);
-  --k-ok: var(--k-state-done);
   --k-bg-hover: rgba(234, 235, 238, 0.06);
   --k-bg-active: rgba(234, 235, 238, 0.1);
   --k-term-bg: #18191c;

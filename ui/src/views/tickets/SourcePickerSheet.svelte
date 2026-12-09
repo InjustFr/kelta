@@ -285,10 +285,7 @@
     width: 56px;
     color: var(--k-fg-muted);
     font-size: var(--k-font-size-sm);
-  }
-
-  .kind::first-letter {
-    text-transform: uppercase;
+    text-transform: capitalize;
   }
 
   .label {

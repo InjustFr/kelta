@@ -12,12 +12,12 @@ Kelta is where you start Claude sessions and workflow runs in any of your projec
 
 Three surfaces and one overlay. Everything else (Settings, the palette, the tracker views) is reached from these and never shown beside them.
 
-| Surface  | Key       | Where                                                  |
-| -------- | --------- | ------------------------------------------------------ |
-| Overview | `⌘0`      | `views/overview/OverviewPane.svelte`, the home screen  |
-| Session  | `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte`     |
-| Workflows | `⌘E`     | `views/workflows/WorkflowBoardPane.svelte`             |
-| New      | `⌘N`      | `views/capture/CaptureOverlay.svelte`, an overlay      |
+| Surface | Key | Where |
+| --- | --- | --- |
+| Overview | `⌘0` | `views/overview/OverviewPane.svelte`, the home screen |
+| Session | `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
+| Workflows | `⌘E` | `views/workflows/WorkflowBoardPane.svelte` |
+| New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
 With the default setting you can start Claude anywhere (in the project folder or a fresh worktree), file tickets and hand them to a workflow, see what every session and run is doing, answer Claude without opening its terminal, and split panes beside Claude. Browsing tickets, reviewing pull requests, shipping and merging need the tracker setting.
 
@@ -33,35 +33,69 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 `ui/src/styles/tokens.css` is the source. The sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint only, with no side bar (#625). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
+The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
+
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--k-sign` | `#16181d` | `#0b0c0e` | sidebar ground |
-| `--k-sign-ink` | `#e9eaec` | `#e9eaec` | sidebar text |
-| `--k-sign-ink-2` | `#9a9da5` | `#8e919a` | sidebar muted text |
+| `--ground` | `#f3f4f0` | `#0f1312` | page ground |
+| `--surface-1` | `#ffffff` | `#151a18` | panels, inputs |
+| `--surface-2` | `#e9ebe6` | `#1b2220` | raised layers, menus, cards |
+| `--surface-3` | `#dfe2dc` | `#232b28` | selected rows, wells |
+| `--rule-1` | `#dce0da` | `#26302c` | 1px rules between regions |
+| `--rule-2` | `#c3c9c3` | `#3a4641` | input borders, rings on floating layers |
+| `--ink-1` | `#121614` | `#eef1ea` | text, focus, primary button, links, toggles |
+| `--ink-2` | `#4a524e` | `#c3cac4` | muted text, "Passed" and done |
+| `--ink-3` | `#5f6863` | `#939c96` | subtle text |
+| `--ink-4` | `#7f8883` | `#6b746f` | graphics only, never text |
+| `--signal` | `#ffb21a` | `#ffb21a` | Needs you fill (lamp, button) |
+| `--signal-ink` | `#1a1200` | `#1a1200` | text on a `--signal` fill |
+| `--signal-text` | `#8f5600` | `#ffb21a` | amber text |
+| `--signal-mark` | `#b26b00` | `#ffb21a` | amber marks |
+| `--signal-wash` | `#fff1cf` | `#2a220c` | Needs you row ground |
+| `--fail` | `#c8102e` | `#ff5f4f` | failure text and marks |
+| `--focus` | `var(--ink-1)` | `var(--ink-1)` | focus ring |
+| `--diff-add-bg` | `#dcefe2` | `#13261e` | added lines, diffs only |
+| `--diff-add-mark` | `#17783f` | `#5fd08a` | added marks and counts, diffs only |
+| `--diff-del-bg` | `#f8e1de` | `#2c1614` | removed lines |
+| `--diff-del-mark` | `#b3261e` | `#ff8a7a` | removed marks and counts |
+| `--line-teal` | `#00897b` | `#2ec8b8` | project line colour |
+| `--line-azure` | `#0b6fd0` | `#4aa8ff` | project line colour |
+| `--line-cobalt` | `#3a4fd6` | `#6f86ff` | project line colour |
+| `--line-violet` | `#6e3fd6` | `#9c7cff` | project line colour |
+| `--line-orchid` | `#a13bb5` | `#d77be6` | project line colour |
+| `--line-silver` | `#7d8782` | `#aeb9b3` | project line colour |
+
+The old colour names, as aliases of the tokens above (the sign panel keeps literals).
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--k-sign` | `#151a18` | `#151a18` | sidebar ground |
+| `--k-sign-ink` | `#eef1ea` | `#eef1ea` | sidebar text |
+| `--k-sign-ink-2` | `#939c96` | `#939c96` | sidebar muted text |
 | `--k-sign-hover` | `rgba(255, 255, 255, 0.06)` | `rgba(255, 255, 255, 0.06)` | sidebar row hover |
-| `--k-sign-selected` | `rgba(255, 255, 255, 0.11)` | `rgba(255, 255, 255, 0.1)` | sidebar selected row |
-| `--k-sign-primary` | `#ededef` | `#ededef` | New row fill on the sign panel |
-| `--k-sign-primary-ink` | `#141518` | `#141518` | text on it |
-| `--k-sign-working` | `#6aa8ff` | `#6aa8ff` | Working mark on the sign panel |
-| `--k-sign-needs` | `#ffc53d` | `#ffc53d` | Needs you mark on the sign panel |
-| `--k-sign-done` | `#4cc58a` | `#4cc58a` | Done mark on the sign panel |
-| `--k-sign-failed` | `#ff6e61` | `#ff6e61` | Failed mark on the sign panel |
-| `--k-sign-idle` | `#6f727a` | `#6f727a` | Idle mark on the sign panel |
-| `--k-ground` | `#fbfaf7` | `#141518` | content |
-| `--k-raised` | `#ffffff` | `#1a1b1f` | detail panels, Info drawer |
-| `--k-sunken` | `#f3f2ee` | `#101113` | pane label rows |
-| `--k-float` | `#ffffff` | `#222328` | palette, capture, menus, toasts, dialogs |
-| `--k-line` | `#e4e2dc` | `#2a2b30` | 1px borders between regions |
-| `--k-line-strong` | `#c9c6be` | `#3a3c42` | input borders |
-| `--k-ink` | `#17181b` | `#ededef` | text |
-| `--k-ink-2` | `#55575e` | `#a6a8af` | muted text |
-| `--k-ink-3` | `#6d6f76` | `#7f828a` | subtle text, empty-state icons |
-| `--k-select` | `#eceae4` | `#23252a` | selected row |
-| `--k-primary` | `#17181b` | `#ededef` | primary button fill |
-| `--k-primary-ink` | `#ffffff` | `#141518` | text on a primary fill |
-| `--k-focus` | `#2b6cd4` | `#6aa8ff` | focus ring |
+| `--k-sign-selected` | `rgba(255, 255, 255, 0.1)` | `rgba(255, 255, 255, 0.1)` | sidebar selected row |
+| `--k-sign-primary` | `#eef1ea` | `#eef1ea` | New row fill on the sign panel |
+| `--k-sign-primary-ink` | `#0f1312` | `#0f1312` | text on it |
+| `--k-sign-working` | `#eef1ea` | `#eef1ea` | Working mark on the sign panel |
+| `--k-sign-needs` | `#ffb21a` | `#ffb21a` | Needs you mark on the sign panel |
+| `--k-sign-done` | `#c3cac4` | `#c3cac4` | Done mark on the sign panel |
+| `--k-sign-failed` | `#ff5f4f` | `#ff5f4f` | Failed mark on the sign panel |
+| `--k-sign-idle` | `#6b746f` | `#6b746f` | Idle mark on the sign panel |
+| `--k-ground` | `var(--ground)` | `var(--ground)` | content |
+| `--k-raised` | `var(--surface-2)` | `var(--surface-2)` | detail panels, Info drawer |
+| `--k-sunken` | `var(--surface-1)` | `var(--surface-1)` | pane label rows |
+| `--k-float` | `var(--surface-2)` | `var(--surface-2)` | palette, capture, menus, toasts, dialogs |
+| `--k-line` | `var(--rule-1)` | `var(--rule-1)` | 1px borders between regions |
+| `--k-line-strong` | `var(--rule-2)` | `var(--rule-2)` | input borders |
+| `--k-ink` | `var(--ink-1)` | `var(--ink-1)` | text |
+| `--k-ink-2` | `var(--ink-2)` | `var(--ink-2)` | muted text |
+| `--k-ink-3` | `var(--ink-3)` | `var(--ink-3)` | subtle text, empty-state icons |
+| `--k-select` | `var(--surface-3)` | `var(--surface-3)` | selected row |
+| `--k-primary` | `var(--ink-1)` | `var(--ink-1)` | primary button fill |
+| `--k-primary-ink` | `var(--ground)` | `var(--ground)` | text on a primary fill |
+| `--k-focus` | `var(--focus)` | `var(--focus)` | focus ring |
 | `--k-overlay` | `rgba(22, 24, 29, 0.3)` | `rgba(0, 0, 0, 0.55)` | scrim under sheets |
-| `--k-shadow` | `0 8px 24px rgba(22, 24, 29, 0.14), 0 0 0 1px #e4e2dc` | `0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #2a2b30` | floating layers only |
+| `--k-shadow` | `0 0 0 1px var(--rule-2)` | `0 0 0 1px var(--rule-2)` | floating layers: a 1px ring, no blur |
 
 ### 2.1 Project colours
 
@@ -69,31 +103,34 @@ With the default setting you can start Claude anywhere (in the project folder or
 - The pre-#253 swatch hexes read as the slot closest in oklch hue (harbor to blue, moss to green, ochre to yellow, brick to red, plum to magenta, teal to cyan, rose to bright-magenta, cobalt to bright-blue, olive to bright-yellow). Slate has no slot and stays a hex. This is a read-time table; no config file is rewritten.
 - The picker offers the active theme's slot colours minus the ones the theme paints alike (within 0.05 in oklab of an earlier slot), unless that slot is the selected one.
 - Project colour appears in three places only: the 4x14px line chip (sidebar group, Overview row, view header), the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`), and the chip on Workflows cards. The window never takes the project's hue.
+- The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. Lanes adopt them later; `ProjectInfo.color` still paints projects today.
 
 ### 2.2 Contrast floor
 
-`ui/src/lib/theme/floor.test.ts` asserts these pairs:
+`ui/src/lib/theme/floor.test.ts` asserts these pairs, in light and dark:
 
-- `--k-ink-3` on `--k-ground`, and `--k-sign-ink-2` on `--k-sign`, at 4.5:1 or more in the light block and both dark blocks.
-- `--k-warn` and `--k-ok` on `--k-ground`, `--k-sunken` and `--k-select` at 4.5:1 or more in light.
+- Text tokens (`--ink-1`, `--ink-2`, `--ink-3`, `--signal-text`, `--fail` and the two diff marks) at 4.5:1 or more on `--ground` and `--surface-2`.
+- `--ink-4`, `--signal-mark` and the six line tokens at 3:1 or more on `--ground`.
+- `--signal-ink` on `--signal`, and `--k-sign-ink-2` on `--k-sign`, at 4.5:1 or more.
+- The `@media` dark block and `:root[data-theme='dark']` hold the same values.
 
 State colours are marks (3:1), never body text. A theme that misses the floor gets fixes from `lib/theme/floor.ts`, listed on its card in Settings › Terminal › Colours.
 
 ### 2.3 State marks and tints
 
-Marks are icons, dots and tints. The `--k-warn` and `--k-ok` rows are text colours: light keeps the old literals until #588.
+Marks are icons, dots and tints. The `--k-warn` and `--k-ok` rows are text colours. "Passed" and done read in ink-2.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--k-state-working` | `#2563c9` | `#6aa8ff` | Working mark |
-| `--k-state-needs` | `#b98500` | `#ffc53d` | Needs you mark |
-| `--k-state-done` | `#1e7f4e` | `#4cc58a` | Done mark |
-| `--k-state-failed` | `#c2362b` | `#ff6e61` | Failed mark |
-| `--k-state-idle` | `#8b8d93` | `#6f727a` | Idle mark |
-| `--k-state-needs-tint` | `#fff3cc` | `rgba(255, 197, 61, 0.12)` | Needs you row and strip ground |
+| `--k-state-working` | `var(--ink-1)` | `var(--ink-1)` | Working mark |
+| `--k-state-needs` | `var(--signal-mark)` | `var(--signal-mark)` | Needs you mark |
+| `--k-state-done` | `var(--ink-2)` | `var(--ink-2)` | Done mark |
+| `--k-state-failed` | `var(--fail)` | `var(--fail)` | Failed mark |
+| `--k-state-idle` | `var(--ink-4)` | `var(--ink-4)` | Idle mark |
+| `--k-state-needs-tint` | `var(--signal-wash)` | `var(--signal-wash)` | Needs you row and strip ground |
 | `--k-state-failed-tint` | `#fbe7e4` | `rgba(255, 110, 97, 0.1)` | Failed row and card ground |
-| `--k-warn` | `#915c08` | `var(--k-state-needs)` | warning text |
-| `--k-ok` | `#137738` | `var(--k-state-done)` | success text |
+| `--k-warn` | `var(--signal-text)` | `var(--signal-text)` | warning text |
+| `--k-ok` | `var(--ink-2)` | `var(--ink-2)` | success text |
 
 Yellow belongs to Needs you and is never a project colour.
 
@@ -107,7 +144,8 @@ Yellow belongs to Needs you and is never a project colour.
 | `--k-s4` | `16px` | spacing |
 | `--k-s5` | `24px` | spacing |
 | `--k-s6` | `32px` | spacing |
-| `--k-r-control` | `4px` | buttons, inputs, chips, badges, rows |
+| `--k-r-control` | `4px` | inputs, chips, badges, keycaps, rows |
+| `--k-r-button` | `6px` | buttons |
 | `--k-r-float` | `8px` | palette, capture, menus, toasts, dialogs |
 | `--k-h-header` | `40px` | view header |
 | `--k-h-sidebar-row` | `32px` | sidebar row |
@@ -123,7 +161,7 @@ Yellow belongs to Needs you and is never a project colour.
 | `--k-radius-screen` | `0` | panes sit flush |
 | `--k-gap` | `0px` | pane gap, kept for plugins |
 
-Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` between regions only. Lists have no card borders: rows are separated by space. Shadows belong to floating layers only.
+Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` between regions only. Lists have no card borders: rows are separated by space. No shadows: floating layers carry a 1px `--rule-2` ring (`--k-shadow`). Radii are 4, 6 and 8px, nothing above.
 
 ### 2.5 Layers
 
@@ -138,12 +176,13 @@ Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` 
 
 ### 2.6 Old names
 
-These names stay as aliases for plugin screens and older components (`lib/plugin-host/bridge.ts` `THEME_TOKENS` pushes the colour ones into plugin frames). Each one points at a Wayfinding token in `tokens.css`. New code uses the Wayfinding names.
+These names stay as aliases for plugin screens and older components (`lib/plugin-host/bridge.ts` `THEME_TOKENS` pushes the colour ones into plugin frames). Each one points at a Signal token in `tokens.css`. New code uses the Signal names.
 
 - Type: `--k-font-size-xs`, `--k-font-size-sm`, `--k-font-size`, `--k-font-size-lg`, `--k-font-size-xl`.
 - Space: `--k-space-1`, `--k-space-2`, `--k-space-3`, `--k-space-4`, `--k-space-5`, `--k-space-6`, `--k-space-7`, `--k-space-8`.
 - Radius: `--k-radius-sm`, `--k-radius`, `--k-radius-lg`.
 - Heights: `--k-sidebar-row-height`, `--k-toolbar-height`, `--k-pane-header-height`, `--k-control-height`, `--k-control-height-sm`.
+- Colours: `--k-ground`, `--k-raised`, `--k-sunken`, `--k-float`, `--k-line`, `--k-line-strong`, `--k-ink`, `--k-ink-2`, `--k-ink-3`, `--k-select`, `--k-primary`, `--k-primary-ink`, `--k-focus`, `--k-state-working`, `--k-state-needs`, `--k-state-done`, `--k-state-failed`, `--k-state-idle`, `--k-warn`, `--k-ok`.
 - Surfaces: `--k-bg`, `--k-bg-elev`, `--k-bg-sunken`, `--k-bg-float`, `--k-bg-hover`, `--k-bg-active`, `--k-bg-selected`, `--k-bg-selected-row`.
 - Text: `--k-fg`, `--k-fg-strong`, `--k-fg-muted`, `--k-fg-subtle`, `--k-fg-chrome`, `--k-fg-subtle-sel`, `--k-fg-muted-sel`.
 - Borders: `--k-border`, `--k-border-strong`.
@@ -151,13 +190,13 @@ These names stay as aliases for plugin screens and older components (`lib/plugin
 
 ## 3. Type
 
-One family, no web fonts. Mono only for strings you paste: keys, branches, paths. Numbers are tabular everywhere (`font-variant-numeric: tabular-nums`).
+Archivo (variable, width axis 62-125%) for all UI text, and JetBrains Mono bundled as `Kelta Mono` for code, paths, branches and commands only; both ship in `ui/src/assets/fonts` (OFL) and load with no network. Terminals keep the user's font. Times and counts are tabular (`font-variant-numeric: tabular-nums`). Sentence case everywhere: no uppercase, no tracked labels.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--k-font-ui` | `system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif` | all UI text |
-| `--k-font-mono` | `ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace` | terminals, keys, branches, paths |
-| `--k-text-caption` | `11px` | group captions only, uppercase, +0.06em, weight 600 |
+| `--k-font-ui` | `'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif` | all UI text |
+| `--k-font-mono` | `'Kelta Mono', ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace` | code, paths, branches, commands |
+| `--k-text-caption` | `11px` | station names; never uppercase |
 | `--k-leading-caption` | `16px` | caption line height |
 | `--k-text-meta` | `12px` | second lines, elapsed, chips, badges |
 | `--k-leading-meta` | `16px` | meta line height |
@@ -173,7 +212,22 @@ One family, no web fonts. Mono only for strings you paste: keys, branches, paths
 | `--k-weight-medium` | `500` | titles in rows |
 | `--k-weight-strong` | `600` | headings, captions |
 
-Weights in use: 400, 500, 600. The middle dot joins meta segments only: "2 running · 1 failed", "ctx 43% · $1.20".
+The type scale. Each token is a font shorthand; apply the width as `font-stretch` and the tracking as `letter-spacing`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | status line, wdth 100% |
+| `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
+| `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100% |
+| `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
+| `--type-body` | `500 14px/20px var(--k-font-ui)` | body text, wdth 100% |
+| `--type-meta` | `500 13px/18px var(--k-font-ui)` | second lines, wdth 100% |
+| `--type-label` | `600 12px/16px var(--k-font-ui)` | section labels, sentence case, wdth 85%, +0.01em |
+| `--type-station` | `700 11px/14px var(--k-font-ui)` | station names, wdth 85% |
+| `--type-code` | `400 12px/18px var(--k-font-mono)` | code, paths, branches, commands |
+
+Weights in use: 400, 500, 600, 700, 800. The middle dot joins meta segments only: "2 running · 1 failed", "ctx 43% · $1.20".
 
 ## 4. Icons
 
