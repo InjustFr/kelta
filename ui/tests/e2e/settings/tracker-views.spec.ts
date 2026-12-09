@@ -17,10 +17,6 @@ test('off by default: no tracker rows, commands or keys; the toggle brings them 
   page,
 }) => {
   await boot(page, 'macos');
-  for (const id of ['sidebar-inbox', 'sidebar-tickets', 'sidebar-reviews'])
-    await expect(page.getByTestId(id)).toHaveCount(0);
-  await expect(page.getByTestId('sidebar-workflows')).toBeVisible();
-
   const find = async (label: string): Promise<void> => {
     await page.keyboard.press('Meta+K');
     await page.getByTestId('palette').waitFor();
@@ -35,8 +31,6 @@ test('off by default: no tracker rows, commands or keys; the toggle brings them 
   await expect.poll(() => view(page)).toBeNull();
 
   await flip(page);
-  for (const id of ['sidebar-inbox', 'sidebar-tickets', 'sidebar-reviews'])
-    await expect(page.getByTestId(id)).toBeVisible();
   await find('Open Queue');
   await expect(page.getByTestId('palette-item').getByText('Open Queue', { exact: true })).not.toHaveCount(0);
   await page.keyboard.press('Escape');

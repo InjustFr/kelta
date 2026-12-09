@@ -10,13 +10,13 @@ const host = (page: Page) => page.getByTestId('global-host');
 
 test('no scope select on screen', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   await expect(page.getByTestId('list-scope')).toHaveCount(0);
 });
 
 test('a set scope shows in the header and its button clears it', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   await expect(page.getByTestId('scope-clear')).toHaveCount(0);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   const clear = page.getByTestId('scope-clear');
@@ -28,7 +28,7 @@ test('a set scope shows in the header and its button clears it', async ({ page }
 
 test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that scope', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-tickets').click();
+  await dispatch(page, 'tickets.open');
   const shop = host(page).locator('[data-key="jira-acme:SHOP-142"]');
   const billing = host(page).locator('[data-key="redmine-corp:4567"]');
   await expect(shop).toBeVisible();
@@ -38,7 +38,7 @@ test('Tickets: scoping to Shop leaves its tickets, and Reviews opens in that sco
   await expect(billing).toHaveCount(0);
   await expect(shop).toBeVisible();
 
-  await page.getByTestId('sidebar-reviews').click();
+  await dispatch(page, 'reviews.open');
   const pane = host(page).getByTestId('reviews-pane');
   await expect(pane.locator('[data-key="github-acme:acme/shop-api#311"]')).toBeVisible();
   await expect(pane.locator('[data-key="gitlab-corp:fin/billing/core#42"]')).toHaveCount(0);
@@ -51,7 +51,7 @@ test('Reviews: scoping to Billing leaves its pull requests, scope.clear brings t
   page,
 }) => {
   await boot(page);
-  await page.getByTestId('sidebar-reviews').click();
+  await dispatch(page, 'reviews.open');
   const pane = host(page).getByTestId('reviews-pane');
   const shopPr = pane.locator('[data-key="github-acme:acme/shop-api#311"]');
   const billingPr = pane.locator('[data-key="gitlab-corp:fin/billing/core#42"]');

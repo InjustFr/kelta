@@ -1,7 +1,16 @@
 // Project switching keeps sessions alive and re-uses pooled terminal views (ARCH §9.1, SPEC §1).
 import { expect, type Page, test } from '@playwright/test';
 
-import { activeProject, boot, callLog, callsOf, SESSIONS, waitForAttached, withTracker } from './helpers';
+import {
+  activeProject,
+  boot,
+  callLog,
+  callsOf,
+  dispatch,
+  SESSIONS,
+  waitForAttached,
+  withTracker,
+} from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -120,46 +129,12 @@ test.describe('project switching', () => {
     for (const t of measures.slice(-8)) expect(t).toBeLessThanOrEqual(50);
   });
 
-  test('sidebar: row states and caption menu reorder', async ({ page }) => {
+  test('sidebar: row states', async ({ page }) => {
     await boot(page);
     const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
-    const billing = page.locator('[data-testid="sidebar-project"][data-project-id="billing"]');
     await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
     await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
     await expect(row('kt-t1')).toHaveAttribute('data-state', 'turn');
-
-    // Context menu: Move up reorders the rail without touching sessions.
-    await billing.click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Move up' }).click();
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid="sidebar-project"]')].map((e) =>
-            e.getAttribute('data-project-id'),
-          ),
-        ),
-      )
-      .toEqual(['billing', 'shop', 'kelta-tools', 'home']);
-    expect((await callsOf(page, 'project_reorder')).length).toBe(1);
-    expect((await callsOf(page, 'session_kill')).length).toBe(0);
-  });
-
-  test('dragging a project on the rail reorders it', async ({ page }) => {
-    await boot(page);
-    const item = (id: string) => page.locator(`[data-testid="sidebar-project"][data-project-id="${id}"]`);
-    await item('kelta-tools').dragTo(item('shop'));
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid="sidebar-project"]')].map((e) =>
-            e.getAttribute('data-project-id'),
-          ),
-        ),
-      )
-      .toEqual(['kelta-tools', 'shop', 'billing', 'home']);
-    const order = (await callsOf(page, 'project_reorder'))[0]!.args as { ids: string[] };
-    expect(order.ids.indexOf('kelta-tools')).toBeLessThan(order.ids.indexOf('shop'));
-    expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
   test('a backend ui.open request opens the pane and brings its project to the front', async ({ page }) => {
@@ -185,10 +160,11 @@ test.describe('project switching', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
-  test('a rail row of another project opens from Now, with its pane focused', async ({ page }) => {
+  test('a terminal row of another project opens from Now, with its pane focused', async ({ page }) => {
     await boot(page);
-    await page.getByTestId('sidebar-inbox').click();
+    await dispatch(page, 'inbox.open');
     await expect(page.getByTestId('global-host')).toBeVisible();
+    await page.getByTestId('header-terminals').click();
     const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]');
     await row.click();
     await expect(page.getByTestId('global-host')).toBeHidden();
@@ -203,8 +179,8 @@ test.describe('project switching', () => {
 
   test('closing a project keeps its sessions running unless stop is chosen', async ({ page }) => {
     await boot(page);
-    const tools = page.locator('[data-testid="sidebar-project"][data-project-id="kelta-tools"]');
-    await tools.click({ button: 'right' });
+    const tools = page.locator('[data-testid="sidebar-tab"][data-project-id="kelta-tools"]');
+    await tools.first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
     await expect(tools).toHaveCount(0);
     expect((await callsOf(page, 'project_close'))[0]?.args).toMatchObject({
@@ -216,10 +192,10 @@ test.describe('project switching', () => {
 
   test('a closed project reopens from the palette', async ({ page }) => {
     await boot(page);
-    const tools = page.locator('[data-testid="sidebar-project"][data-project-id="kelta-tools"]');
+    const tools = page.locator('[data-testid="sidebar-tab"][data-project-id="kelta-tools"]');
     const items = page.getByTestId('palette-item');
     const close = async () => {
-      await tools.click({ button: 'right' });
+      await tools.first().click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
       await expect(tools).toHaveCount(0);
     };
@@ -235,7 +211,7 @@ test.describe('project switching', () => {
     await page.getByTestId('palette').waitFor();
     await expect(items).toHaveCount(1);
     await page.keyboard.press('Enter');
-    await expect(tools).toHaveCount(1);
+    await expect(tools.first()).toBeVisible();
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
   });
 });
