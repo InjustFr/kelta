@@ -304,7 +304,7 @@ test.describe('new work', () => {
       .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]')
       .first();
     await row.click();
-    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('n');
     await expect(page.locator('#capture-project')).toHaveValue('shop');
     await expect(text(page)).toBeFocused();

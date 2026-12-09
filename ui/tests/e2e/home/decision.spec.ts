@@ -180,7 +180,7 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
   await boot(page);
   await only(page, {});
   await page.keyboard.press('ArrowDown');
-  const id = await page.locator('[data-testid="home-list"] [aria-current="true"]').getAttribute('data-id');
+  const id = await page.locator('[data-testid="home-list"] [aria-selected="true"]').getAttribute('data-id');
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;

@@ -46,6 +46,8 @@
 
 <button
   type="button"
+  id="home-row-{row.id}"
+  role="option"
   tabindex="-1"
   class="row"
   class:selected
@@ -54,7 +56,7 @@
   data-lane
   data-state={row.state}
   data-project={row.project?.id}
-  aria-current={selected ? 'true' : undefined}
+  aria-selected={selected}
   onclick={onselect}
   ondblclick={onopen}
 >

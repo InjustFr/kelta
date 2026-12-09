@@ -20,7 +20,20 @@
 <div class="toasts" aria-live="polite" data-testid="toasts">
   {#each toasts.list as entry (entry.id)}
     <!-- A toast slides in from the edge (Toast's CSS), fades out, and the stack closes up (#398). -->
-    <div animate:glide out:fadeMove={{ x: 16 }}>
+    <div
+      role="presentation"
+      animate:glide
+      out:fadeMove={{ x: 16 }}
+      onpointerenter={() => toasts.pause(entry.id)}
+      onpointerleave={(e) => {
+        if (!e.currentTarget.contains(document.activeElement)) toasts.resume(entry.id);
+      }}
+      onfocusin={() => toasts.pause(entry.id)}
+      onfocusout={(e) => {
+        if (!e.currentTarget.matches(':hover') && !e.currentTarget.contains(e.relatedTarget as Node | null))
+          toasts.resume(entry.id);
+      }}
+    >
       <Toast
         toast={entry.toast}
         ondismiss={() => toasts.dismiss(entry.id)}
@@ -36,7 +49,7 @@
   .toasts {
     position: fixed;
     right: var(--k-space-5);
-    bottom: var(--k-space-4);
+    top: calc(44px + var(--k-h-header) + var(--k-space-3));
     z-index: var(--k-z-toast);
     display: flex;
     flex-direction: column;

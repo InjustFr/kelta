@@ -424,7 +424,7 @@ describe('ReviewsPane workflows (#355)', () => {
     const pick = async () => {
       const sheet = render(Sheet, { props });
       const name = `Run workflow on ${review.repo}#${review.number}`;
-      await fireEvent.keyDown(screen.getByRole('textbox', { name }), { key: 'Enter' });
+      await fireEvent.keyDown(screen.getByRole('combobox', { name }), { key: 'Enter' });
       sheet.unmount();
     };
     await pick();

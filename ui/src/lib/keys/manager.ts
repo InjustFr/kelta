@@ -183,6 +183,8 @@ export function effectiveBindings(
   return out;
 }
 
+const OWN_KEYS = '[role="menu"], [role="dialog"], [role="listbox"]:not([data-page])';
+
 export function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   const tag = target.tagName;
@@ -205,7 +207,7 @@ export function contextFromEvent(event: KeyboardEvent): KeyContext {
     overlay: typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]') !== null,
     page:
       !!target?.closest('[data-page]') &&
-      !target.closest('[role="menu"], [role="dialog"], [role="listbox"]') &&
+      !target.closest(OWN_KEYS) &&
       !((event.key === 'Enter' || event.key === ' ') && !!target.closest('button:not([data-lane]), a[href]')),
   };
 }
@@ -216,7 +218,7 @@ export function isListKey(event: KeyboardEvent, ctx: KeyContext): boolean {
     return false;
   if (ctx.terminal || ctx.textInput || ctx.overlay) return false;
   const target = event.target instanceof Element ? event.target : null;
-  return !target?.closest('[role="menu"], [role="dialog"], [role="listbox"]');
+  return !target?.closest(OWN_KEYS);
 }
 
 function contextAllows(context: ActionContext, ctx: KeyContext): boolean {

@@ -28,6 +28,7 @@
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
   import { canDrop, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
+  import SinceYouLooked from './SinceYouLooked.svelte';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -118,6 +119,7 @@
     const want = ui.select;
     if (want?.view !== 'overview') return;
     selId = want.key;
+    if (untrack(() => filter && !visible.some((r) => r.id === want.key))) filter = null;
     const l = untrack(() => settled.find((x) => x.done.some((r) => r.id === want.key)));
     if (l) expanded.add(l.key);
     ui.select = null;
@@ -229,16 +231,16 @@
   const branchOf = (l: Lane) => (l.project?.repos.find((r) => r.primary) ?? l.project?.repos[0])?.base;
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<section
+<div
   class="k-listpane home"
   data-page
   data-testid="home-pane"
   bind:this={root}
   use:onStop={stopSelected}
   tabindex="0"
-  role="group"
+  role="listbox"
   aria-label={t('Home')}
+  aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
   {onkeydown}
   onfocusin={() => (held ??= openIds(live))}
   onfocusout={(e) => {
@@ -261,6 +263,7 @@
       {/each}
     </p>
   {/if}
+  <SinceYouLooked {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
       {rows}
@@ -306,6 +309,7 @@
     {#each view as lane (lane.key)}
       <section
         class="lane"
+        role="group"
         data-testid="home-lane"
         data-project={lane.key}
         aria-label={lane.project?.name ?? t('No project')}
@@ -352,7 +356,7 @@
     {/each}
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
-</section>
+</div>
 
 {#snippet laneRow(row: HomeRow)}
   <LaneRow
@@ -373,7 +377,8 @@
   .home {
     --home-cols: 24px minmax(0, 300px) 280px minmax(0, 1fr) 88px;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   .headline {
     grid-row: 1;
@@ -406,7 +411,7 @@
     color: var(--ink-3);
   }
   .list {
-    grid-row: 2;
+    grid-row: 3;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -484,6 +489,7 @@
     }
   }
   .foot {
-    grid-row: 3;
+    grid-row: 4;
+    grid-column: 1 / -1;
   }
 </style>
