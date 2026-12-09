@@ -1,10 +1,11 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import type { RunState } from '$lib/state';
+import { reasonOf, reasonOfRun, type RunState } from '$lib/state';
 import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
-import { kindOf, type HomeRow } from './rows';
+import { questionOf } from '../work/phase';
+import { isRunRow, kindOf, type HomeRow } from './rows';
 
 /** The names of the list header's five stations (#650). */
 export const STATION_WORD: Record<LineStage, string> = {
@@ -36,6 +37,14 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState } {
     at: merged ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
     state: merged ? 'merged' : STATE_LINE[shownState(r)],
   };
+}
+
+export function detailOf(r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts'>): string | null {
+  if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
+  if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });
+  if (r.state !== 'failed' && r.state !== 'finished') return null;
+  if (r.run && isRunRow(r)) return reasonOfRun(r.run);
+  return r.session ? reasonOf(r.session) : null;
 }
 
 /** The headline's phrases, in this order: one per status word a row shows. */

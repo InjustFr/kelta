@@ -1,13 +1,12 @@
 <script lang="ts">
   // One Home row (#658): 28px, one line: title, track, status word, time in the state.
   import { t } from '$lib/i18n/index.svelte';
-  import { reasonOf, reasonOfRun, STATE_MARK, STATE_WORD } from '$lib/state';
+  import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
 
   import { chordFor } from '../../shell/labels';
-  import { questionOf } from '../work/phase';
-  import { shownState, trackOf } from './lanes';
-  import { isRunRow, type HomeRow } from './rows';
+  import { detailOf, shownState, trackOf } from './lanes';
+  import type { HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -22,19 +21,7 @@
   let { row, selected, time, confirm, onselect, onopen }: Props = $props();
 
   const shown = $derived(shownState(row));
-  const detail = $derived(
-    row.state === 'needs' && row.session
-      ? (questionOf(row.session)?.question ?? null)
-      : row.state === 'turn' && (row.attempts ?? 1) > 1
-        ? t('{n} attempts, keep one', { n: row.attempts ?? 1 })
-        : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
-          ? row.run && isRunRow(row)
-            ? reasonOfRun(row.run)
-            : row.session
-              ? reasonOf(row.session)
-              : null
-          : null,
-  );
+  const detail = $derived(detailOf(row));
 
   // The full title shows after 500 ms of hover: a one-shot, always cleared.
   let tip = $state(false);

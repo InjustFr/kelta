@@ -419,6 +419,8 @@
   const header = $derived.by(
     (): { icon: string; title: string; state?: RunState | null; description?: string } => {
       if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
+      if (ui.view === 'overview' && ui.page)
+        return { icon: VIEW_ICONS.overview, title: `${VIEW_NAMES.overview} › ${ui.page.title}` };
       if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
       if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
       return tab

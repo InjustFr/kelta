@@ -1,7 +1,7 @@
 // Home (#658): every work item grouped by project, each on its own line track, with the keys.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, cssColor, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, cssColor, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -137,7 +137,7 @@ test('a session enters Needs you; its row moves to the top of its project only a
     .toBe(true);
 });
 
-test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
+test("J and K move the focus, Enter opens the selected row's page", async ({ page }) => {
   await open(page);
   const all = await page
     .locator('[data-testid="home-lane"] [data-testid="home-row"]')
@@ -156,13 +156,7 @@ test("J and K move the focus, Enter opens the selected session's tab", async ({ 
   await row(page, SESSIONS.shopClaude).click();
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
-  await expect.poll(() => activeProject(page)).toBe('shop');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
-  await expect(
-    page.locator(
-      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
-    ),
-  ).toHaveCount(1);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
 test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
@@ -189,11 +183,13 @@ test('the listbox owns only options and groups, and an option reads its key, a s
   await expect(keyed).toHaveAccessibleName(new RegExp(`^${escape(key)} ${escape(title)}`));
 });
 
-test('Enter on a run without a session reaches its outside Claude, not a board', async ({ page }) => {
+test('Enter on a run opens its page, its phases on the strip', async ({ page }) => {
   await open(page);
   await row(page, 'wf_b2c3d4e5').click();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('workflow-board')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_b2c3d4e5');
+  await expect(page.locator('[data-testid="strip-map"] li')).toHaveCount(7);
+  await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/PR/);
 });
 
 test('done today folds into "N done today"; a click or the right arrow expands it', async ({ page }) => {

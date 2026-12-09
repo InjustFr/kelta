@@ -10,6 +10,7 @@ import {
   BUCKETS,
   bucketOf,
   counts,
+  detailOf,
   holdOrder,
   lanes,
   phrases,
@@ -341,5 +342,19 @@ describe('trackOf', () => {
     expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({ at: 'done', state: 'merged' });
     const open = { phase: 'Review', result_status: null } as WorkflowRecentRun;
     expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({ at: 'review', state: 'ended' });
+  });
+});
+
+describe('detailOf', () => {
+  const row = (over: Partial<HomeRow>) =>
+    ({ id: 'x', state: 'working', run: null, session: null, attempts: 1, ...over }) as HomeRow;
+
+  it('several attempts on a turn say keep one', () => {
+    expect(detailOf(row({ state: 'turn', attempts: 3 }))).toBe('3 attempts, keep one');
+  });
+
+  it('one attempt, or another state, says nothing', () => {
+    expect(detailOf(row({ state: 'turn' }))).toBeNull();
+    expect(detailOf(row({ state: 'working', attempts: 3 }))).toBeNull();
   });
 });
