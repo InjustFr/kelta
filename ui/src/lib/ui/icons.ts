@@ -136,7 +136,6 @@ export const ICON_FOR = {
   ticket: 'ticket',
   pullRequest: 'git-pull-request',
   queue: 'inbox',
-  background: 'layers',
   working: 'circle-dot',
   needs: 'message-circle-question-mark', // Lucide 1.50's name for message-circle-question
   done: 'circle-check',

@@ -875,6 +875,17 @@ export function createMockTransport(options: MockOptions = {}): {
   });
   const liveSession = (id: string): SessionInfo | null =>
     state.sessions.find((x) => x.id === id && x.lifecycle === 'live') ?? null;
+  // Mirrors core's `claude_name` (templates.rs, #653).
+  const claudeName = (task: string, key: string, title: string, projectName: string): string => {
+    let name = '';
+    for (const w of task.split(/\s+/).filter(Boolean)) {
+      const next = name ? `${name} ${w}` : w;
+      if (next.length > 40) break;
+      name = next;
+    }
+    name ||= task.trim().split(/\s+/)[0]?.slice(0, 40) ?? '';
+    return name || `${key} ${title}`.trim() || `Claude in ${projectName}`;
+  };
   const spawn = (
     projectId: string,
     kind: SessionKind,
@@ -1209,13 +1220,8 @@ export function createMockTransport(options: MockOptions = {}): {
     },
     session_spawn_template: ({ project_id, template_id, placement, ctx }) => {
       const item = ctx.work_item_id ? state.work.find((w) => w.id === ctx.work_item_id) : undefined;
-      const tabTitle = item
-        ? item.ticket
-          ? `${item.ticket.key} ${ticketItem(item.ticket).ticket.title}`
-          : item.title
-            ? `wip ${item.title}`
-            : item.branch
-        : template_id;
+      const task = ctx.extra.task ?? '';
+      const name = claudeName(task, ctx.extra.key ?? '', ctx.extra.title ?? '', project(project_id).name);
       const kinds: SessionKind[] =
         template_id === 'claude+editor'
           ? [{ type: 'claude' }, { type: 'editor', adapter: 'nvim' }]
@@ -1224,7 +1230,17 @@ export function createMockTransport(options: MockOptions = {}): {
             : template_id === 'nvim' || template_id === 'editor'
               ? [{ type: 'editor', adapter: 'nvim' }]
               : [{ type: 'shell' }];
-      const spawned = kinds.map((k) => spawn(project_id, k, null, null));
+      const spawned = kinds.map((k) => {
+        const s = spawn(project_id, k, k.type === 'claude' ? name : null, null);
+        return k.type === 'claude' && task.trim() ? updateSession(session(s.id), { status: 'working' }) : s;
+      });
+      const tabTitle = item
+        ? item.ticket
+          ? `${item.ticket.key} ${ticketItem(item.ticket).ticket.title}`
+          : item.title
+            ? `wip ${item.title}`
+            : item.branch
+        : (spawned.find((s) => s.kind.type === 'claude')?.name ?? template_id);
       let layout = layoutOf(project_id);
       spawned.forEach((s, i) => {
         layout = openPane(layout, {

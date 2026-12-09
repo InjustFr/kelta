@@ -23,7 +23,6 @@ import {
   openRuns,
   openView,
   railProjects,
-  backgroundSessions,
   requestCloseTab,
   revealSession,
   selectRow,
@@ -151,19 +150,6 @@ describe('projects', () => {
     openView('now');
     cycleTab(1);
     expect([ui.view, ...at()]).toEqual([null, 'shop', 'shop-t1']);
-  });
-
-  it('a live Claude whose work item is finished, tab closed, is a background session', () => {
-    const item = work.get('0199a6b2-0000-7000-8000-00000000a004')!;
-    work.apply({ type: 'work.updated', work: { ...item, state: { kind: 'finished' } } as typeof item });
-    sessions.upsert({
-      ...sessions.get(SHOP_CLAUDE)!,
-      id: 'orphan',
-      work_item_id: item.id,
-      lifecycle: 'live',
-      attention: 'needs_input',
-    });
-    expect(backgroundSessions('shop').map((s) => s.id)).toContain('orphan');
   });
 
   it('project cycling follows the rail order and wraps around', async () => {

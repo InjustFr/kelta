@@ -83,16 +83,6 @@ export function railTools(): ToolInfo[] {
   return tools.list(railToolsOf());
 }
 
-/** Live sessions of a project that no pane shows (tools aside), by start time. */
-export function backgroundSessions(projectId: ProjectId): SessionInfo[] {
-  const l = layout.get(projectId);
-  if (!l) return [];
-  return sessions
-    .forProject(projectId)
-    .filter((s) => s.lifecycle === 'live' && s.kind.type !== 'tool' && !findSession(l, s.id))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-
 /** Renames a session after a prompt (pane label menu, `session.rename`). */
 export async function renameSession(s: SessionInfo): Promise<void> {
   const name = await prompts.ask({ title: t('Rename session'), label: t('Name'), value: s.name });

@@ -122,7 +122,7 @@ The sidebar on the left is the only navigation. Top to bottom:
 - With **Tickets and pull requests** on, a TRACKER group: the **Queue**, **Tickets** and **Pull requests**.
 - **PROJECTS**: one group per open project, with its tabs in the order you opened them, so a row never moves under
   you. `Cmd+1` to `Cmd+9` jump to the first nine. A row shows its state icon, and how long it has been working or
-  waiting. Background sessions fold into one **n in background** row; click it to see them.
+  waiting. A session you keep running after closing its tab is listed in the command palette.
 - The footer shows your Claude usage, "Restart needed" or "Update ready · Restart" when there is one, and
   **Settings**.
 

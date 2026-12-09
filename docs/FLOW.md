@@ -24,7 +24,7 @@ Kelta has three surfaces, an overlay and a sidebar (DESIGN §1.1). **Overview**,
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Your move**, **Claude working**, **Waiting on others**. It answers both questions on one screen.
 - **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions ⌘.`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
-- **Sidebar**: New, Overview, Workflows, the Tracker group (the three places above), then each project's tabs in a stable order (the order they started); background sessions fold into one **n in background** row per project.
+- **Sidebar**: New, Overview, Workflows, the Tracker group (the three places above), then each project's tabs in a stable order (the order they started).
 
 The loop runs through them: pick a ticket in the Library, start it (`s`), Claude works in its work tab, the Queue calls you back when it stops (`⌘J`), you review (`↵`), ship (`p`), and the pull request waits on others in the Queue until it merges.
 

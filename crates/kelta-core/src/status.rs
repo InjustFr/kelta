@@ -55,6 +55,11 @@ impl Decision {
     }
 }
 
+/// A Claude spawned with a prompt works on it from the start (#653), not Idle until UserPromptSubmit.
+pub fn started_working(prev: &SessState) -> Decision {
+    Decision { status: SessionStatus::Working, ..Decision::keep(prev) }
+}
+
 /// Attention for a state the user may not have looked at: none while visible.
 fn unless_visible(prev: &SessState, a: Attention) -> (Attention, bool) {
     if prev.visible { (Attention::None, true) } else { (a, false) }
@@ -82,7 +87,10 @@ pub fn apply_hook(prev: &SessState, change: &StatusChange) -> Decision {
         // PostToolUse & co: status unchanged.
         SessionStatus::Unknown => {}
         SessionStatus::Starting | SessionStatus::Running => {
-            d.status = SessionStatus::Running;
+            // SessionStart: a Claude already Working (given a prompt at spawn #653, or compacting mid-turn) stays Working.
+            if prev.status != SessionStatus::Working {
+                d.status = SessionStatus::Running;
+            }
             d.hooks_active = Some(true);
         }
         SessionStatus::Working => {
