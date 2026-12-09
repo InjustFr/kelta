@@ -41,6 +41,7 @@
     setMotion,
   } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
+  import { decisions } from '../views/home/rows';
   import { info } from '../views/work/info.svelte';
 
   import { confirms, prompts } from './confirm.svelte';
@@ -160,6 +161,15 @@
   const unlockOnce = startupUnlock();
   $effect(() => {
     if (!detached) unlockOnce(settings.value()); // asked once, in the main window
+  });
+
+  const waiting = $derived(decisions().length);
+  $effect(() => {
+    if (detached || import.meta.env.VITE_IPC === 'mock') return;
+    const n = waiting;
+    void import('@tauri-apps/api/window')
+      .then(({ getCurrentWindow }) => getCurrentWindow().setBadgeCount(n || undefined))
+      .catch(() => {});
   });
 
   // ---- layouts ---------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 //! `UiBridge` implementation (owner: L10, ARCHITECTURE §4): `UiEvent` fan-out to every
-//! `events_subscribe` channel, dock badge, attention request, notifications, window state, reload.
+//! `events_subscribe` channel, attention request, notifications, window state, reload.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -226,19 +226,6 @@ impl UiBridge for TauriBridge {
             _ => {
                 let _ = self.hub.fan_out(&ev, all, send_ev);
             }
-        }
-    }
-
-    fn set_badge(&self, needs_input: u32) {
-        #[cfg(target_os = "macos")]
-        {
-            let label = (needs_input > 0).then(|| needs_input.to_string());
-            let _ =
-                self.handle.run_on_main_thread(move || crate::platform::dock::set_badge(label.as_deref()));
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = needs_input;
         }
     }
 

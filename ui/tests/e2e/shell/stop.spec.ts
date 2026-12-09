@@ -79,7 +79,10 @@ test('Home: the default selection does not take the second ⌘. from the stopped
   await dispatch(page, 'overview.open');
   // The "working" filter puts a stoppable row first; no row is clicked, so the default one is selected.
   await page.locator('[data-testid="home-headline"] [data-bucket="working"]').click();
-  await expect(page.getByTestId('home-row').first()).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await expect(page.locator('[data-testid="home-lane"] [data-testid="home-row"]').first()).toHaveAttribute(
+    'data-id',
+    SESSIONS.shopClaude,
+  );
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
   await page.keyboard.press('Control+Shift+Period');
@@ -117,7 +120,7 @@ test('Home: a run whose session Kelta did not start cannot be stopped, and says 
   await page.keyboard.press('Control+Shift+Period');
   await expect(page.getByText('This run belongs to a session Kelta did not start')).toBeVisible();
   expect(await stops(page)).toHaveLength(0);
-  await page.locator('[data-testid="home-row"][data-id="wf_a1b2c3d4"]').click();
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
   await page.keyboard.press('Control+Shift+Period');
   await expect
     .poll(async () => (await stops(page)).map((c) => c.args))

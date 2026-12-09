@@ -5,7 +5,15 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
 
-import { confirmStop, resetStop, runStopReason, stopAction, stopSession, stopUi } from './stop.svelte';
+import {
+  confirmStop,
+  resetStop,
+  runStopReason,
+  stopAction,
+  stopRow,
+  stopSession,
+  stopUi,
+} from './stop.svelte';
 
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 const AT = { x: 10, y: 10 };
@@ -74,6 +82,13 @@ describe('stop (#654)', () => {
     s.lifecycle = 'exited';
     expect(runStopReason({ session_uuid: uuid })).toBe("This run's session is not running");
     s.lifecycle = live;
+  });
+
+  it('a session row that folded a run of another session stops its own session', () => {
+    const session = sessions.get(SHOP_CLAUDE)!;
+    const run = { run_id: 'run-1', session_uuid: 'f0000000-0000-4000-8000-0000000000ff', status: null };
+    expect(stopRow({ id: SHOP_CLAUDE, session, run }, AT)).toBe(true);
+    expect(calls('session_stop')).toEqual([{ id: SHOP_CLAUDE }]);
   });
 
   it('with the confirm open, stop presses do not kill', async () => {

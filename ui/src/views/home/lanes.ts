@@ -1,11 +1,11 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import { isDecision, reasonOf, reasonOfRun, type RunState } from '$lib/state';
+import { reasonOf, reasonOfRun, type RunState } from '$lib/state';
 import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
 import { questionOf } from '../work/phase';
-import type { HomeRow } from './rows';
+import { isRunRow, kindOf, type HomeRow } from './rows';
 
 /** The names of the list header's five stations (#650). */
 export const STATION_WORD: Record<LineStage, string> = {
@@ -36,10 +36,10 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState } {
   };
 }
 
-export function detailOf(r: Pick<HomeRow, 'state' | 'run' | 'session'>): string | null {
+export function detailOf(r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session'>): string | null {
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state !== 'failed' && r.state !== 'finished') return null;
-  if (r.run) return reasonOfRun(r.run);
+  if (r.run && isRunRow(r)) return reasonOfRun(r.run);
   return r.session ? reasonOf(r.session) : null;
 }
 
@@ -48,8 +48,9 @@ export const BUCKETS = ['needs', 'working', 'review', 'failed', 'done'] as const
 export type Bucket = (typeof BUCKETS)[number];
 
 export function bucketOf(r: Shape): Bucket {
-  if (isDecision(r.state)) return 'needs';
-  if (r.state === 'failed') return 'failed';
+  const k = kindOf(r);
+  if (k === 'failed') return 'failed';
+  if (k) return 'needs';
   if (r.state === 'finished') return 'done';
   const at = trackOf(r).at;
   return at === 'review' || at === 'ship' ? 'review' : 'working';
@@ -91,7 +92,10 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
     .map((x) => x.r);
 }
 
-const pin = (r: HomeRow): number => (isDecision(r.state) ? 0 : r.state === 'failed' ? 1 : 2);
+const pin = (r: HomeRow): number => {
+  const k = kindOf(r);
+  return !k ? 2 : k === 'failed' ? 1 : 0;
+};
 
 /**
  * Lanes in `projects` order. Open rows: Needs you (oldest first), Failed, then by start time; ties by title, id.

@@ -2993,6 +2993,10 @@
     "one": "{n} fehlgeschlagen",
     "other": "{n} fehlgeschlagen"
   },
+  "{n} CI failing": {
+    "one": "{n} CI fehlgeschlagen",
+    "other": "{n} CI fehlgeschlagen"
+  },
   "What should get done?": "Was soll erledigt werden?",
   "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
   "Open terminal": "Terminal öffnen",
@@ -3001,8 +3005,21 @@
   "started {time}": "gestartet um {time}",
   "since {time}": "seit {time}",
   "Phases": "Phasen",
+  "Decision": "Entscheidung",
+  "{what} · {i} of {n} · waiting {time}": "{what} · {i} von {n} · wartet seit {time}",
+  "Review ready": "Review bereit",
+  "Allow once": "Einmal erlauben",
+  "Always allow in {project}": "Immer erlauben in {project}",
+  "Deny": "Ablehnen",
+  "Always allow adds it to {project}'s allowed commands": "Immer erlauben fügt es den erlaubten Befehlen von {project} hinzu",
+  "Or answer in your own words, ↩ sends": "Oder antworten Sie mit eigenen Worten, ↩ sendet",
+  "Answered: {answer}": "Beantwortet: {answer}",
+  "Show the question again": "Frage erneut anzeigen",
+  "Approve and merge": "Freigeben und mergen",
+  "Open the review": "Review öffnen",
+  "Nothing needs you.": "Nichts wartet auf Sie.",
   "Since you looked at {time}": "Seit Ihrem letzten Besuch um {time}",
-  "Since {time}: {what}": "Seit {time}: {what}",
+  "Since {time}:": "Seit {time}:",
   "{n} released": {
     "one": "{n} veröffentlicht",
     "other": "{n} veröffentlicht"
