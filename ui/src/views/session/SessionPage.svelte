@@ -25,10 +25,11 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
-  import DiffView from './DiffView.svelte';
   import ClaudeCentre from './ClaudeCentre.svelte';
+  import Compare from './Compare.svelte';
+  import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
-  import { stations } from './page';
+  import { compareKeys, stations } from './page';
   import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
@@ -51,8 +52,9 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
+  const compare = $derived(!!row && (row.attempts ?? 1) > 1);
   const turn = $derived(!!row && kindOf(row) === 'turn');
-  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
+  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
@@ -87,7 +89,7 @@
     !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
   );
 
-  const review = $derived(reviewing(item, phase));
+  const review = $derived(!compare && reviewing(item, phase));
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(new ReviewDraft(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
@@ -150,6 +152,7 @@
     ...(session || review ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
+    ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     { ids: ['palette.open'] },
   ]);
 </script>
@@ -244,7 +247,9 @@
         {/if}
       </section>
       <section class="centre" data-testid="session-centre">
-        {#if phase === 'failed' && row}
+        {#if compare && row}
+          <Compare {row} active={visible && focused} onleave={() => tabId === GLOBAL && back()} />
+        {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
             keys={visible && focused}

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkflowRecentRun } from '$lib/gen';
 import { ui } from '$lib/stores';
 
-import { openPage, stations } from './page';
+import { failedNote, keepText, openPage, stations } from './page';
 
 const run = (over: Partial<WorkflowRecentRun>) =>
   ({ phases: [], status: null, ...over }) as WorkflowRecentRun;
@@ -62,5 +62,17 @@ describe('openPage', () => {
   it('keys the page by row id with key and title', () => {
     openPage({ id: 'x', key: 'SHOP-142', title: 'Rate-limit login' });
     expect(ui.page).toEqual({ id: 'x', title: 'SHOP-142 Rate-limit login' });
+  });
+});
+
+describe('keep one', () => {
+  it('names the kept attempt and the ones dropped', () => {
+    expect(keepText(2, [1, 3])).toBe('Keep 2, drop 1 and 3');
+    expect(keepText(2, [1])).toBe('Keep 2, drop 1');
+  });
+
+  it('a failed attempt says where it failed when a check is known', () => {
+    expect(failedNote(3, '3 refund tests', 'gate')).toBe('Attempt 3 failed at gate: 3 refund tests');
+    expect(failedNote(3, 'x')).toBe('Attempt 3 failed: x');
   });
 });

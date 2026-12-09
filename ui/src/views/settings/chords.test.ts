@@ -33,6 +33,7 @@ describe('actionArea', () => {
       'work.ship': 'work',
       'lane.drop': 'home',
       'decision.choose.1': 'home',
+      'compare.next': 'home',
       'page.leave': 'home',
       'page.undo': 'home',
       'palette.open': 'app',

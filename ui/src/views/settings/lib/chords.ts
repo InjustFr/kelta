@@ -160,6 +160,7 @@ const AREA_OF: Record<string, KeyArea> = {
   editor: 'work',
   lane: 'home',
   decision: 'home',
+  compare: 'home',
   page: 'home',
 };
 

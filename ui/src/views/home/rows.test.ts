@@ -161,9 +161,11 @@ describe('attempts (#672)', () => {
     for (const id of ids) sessions.byId[id] = { ...sessions.byId[id]!, status: 'waiting_user' };
     expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'turn']]);
     expect(decisions(homeRows()).some((r) => r.id === mine()[0]!.id)).toBe(true);
+    expect(kindOf(mine()[0]!)).toBe('keep');
+    expect(mine()[0]!.tries?.map((s) => s.id)).toEqual(ids);
     expect(
       kindOf({ ...mine()[0]!, item: { ...mine()[0]!.item!, state: { kind: 'pr_open' } as never } }),
-    ).toBe('turn');
+    ).toBe('keep');
 
     await workAttemptKeep({ id: items[1]!.id });
     await work.load();

@@ -4,7 +4,7 @@
 // Also owns `work.start`.
 
 import { msg, t } from '$lib/i18n/index.svelte';
-import { registerAction } from '$lib/actions';
+import { dispatch, hasAction, registerAction } from '$lib/actions';
 import type { ReviewRef, TicketRef, WorkItem } from '$lib/gen';
 import type { MenuItem } from '$lib/ui';
 import {
@@ -106,6 +106,9 @@ async function reviewDiff(
 /** A Story › Changes row: the delta since the last look, at `path`. */
 export const reviewDeltaFile = (item: WorkItem, path: string): Promise<void> =>
   reviewDiff({ item, phase: phaseNow(item) }, { delta: true, path });
+
+export const diffAgainst = (item: WorkItem, from: string): Promise<void> =>
+  reviewDiff({ item, phase: phaseNow(item) }, { from });
 
 /** `v`: own items since the last review; a review item since the PR head I reviewed. */
 const reviewDelta = (c: Ctx): Promise<void> =>
@@ -570,6 +573,7 @@ for (const a of WORK_ACTIONS)
 registerAction('work.finish_merged', () => ui.openSheet('finish_merged'));
 
 registerAction('work.start', async (args) => {
+  if (!args?.ticket && hasAction('compare.keep')) return void dispatch('compare.keep');
   // Marked tickets (#141): the chord starts them, as the key hints say ("Start marked").
   if (!args?.ticket && batch.list.length > 0) return void ui.openSheet('start_batch');
   const ticket = (args?.ticket as TicketRef | undefined) ?? selection.ticket;
