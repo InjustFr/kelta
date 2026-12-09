@@ -11,7 +11,7 @@
     size?: 'sm' | 'md';
     icon?: string;
     loading?: boolean;
-    /** Chord shown after the label (decorative: the accessible name stays the label). */
+    /** Chord shown in the tooltip only (#661): keycaps live in the footer, tooltips and menus. */
     chord?: string;
     children?: Snippet;
   }
@@ -27,12 +27,13 @@
     children,
     ...rest
   }: Props = $props();
-  // Plain glyphs, no keycap: the Kbd mark stays for menus, tooltips and settings.
+  // Plain glyphs for the tooltip.
   const glyphs = $derived(chord ? formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+') : '');
 </script>
 
 <button
   {...rest}
+  title={rest.title ?? (glyphs || undefined)}
   {type}
   class="k-button {variant} {size} {rest.class ?? ''}"
   disabled={disabled || loading}
@@ -44,7 +45,6 @@
     <Icon name={icon} size={size === 'sm' ? 14 : 16} />
   {/if}
   {#if children}<span class="label">{@render children()}</span>{/if}
-  {#if chord}<kbd class="chord" aria-hidden="true">{glyphs}</kbd>{/if}
 </button>
 
 <style>
@@ -70,18 +70,6 @@
     height: var(--k-control-height-sm);
     padding: 0 var(--k-space-3);
     font-size: var(--k-font-size-sm);
-  }
-
-  .chord {
-    margin-left: var(--k-space-2);
-    color: var(--k-fg-subtle);
-    font-size: var(--k-font-size-xs);
-  }
-
-  .k-button.primary .chord,
-  .k-button.danger .chord {
-    color: inherit;
-    opacity: 0.75;
   }
 
   .k-button:not(.primary, .danger, .ghost):hover:not(:disabled) {

@@ -21,6 +21,8 @@ const OWNED = ACTIONS.map((a) => a.id).filter(
     id.startsWith('tab.') ||
     id === 'session.new' ||
     id === 'capture.open' ||
+    id === 'page.undo' ||
+    id === 'page.new' ||
     id === 'session.rename' ||
     id === 'session.restart' ||
     id.startsWith('pane.') ||
@@ -85,6 +87,16 @@ describe('shell actions', () => {
     expect(ui.captureProject).toBe('billing');
     ui.closeOverlay();
     expect(ui.captureProject).toBeNull();
+  });
+
+  it('page.undo runs the undo toast; page.new opens quick capture', async () => {
+    const undo = vi.fn();
+    toasts.undoable('Dropped #203', undo);
+    await dispatch('page.undo');
+    expect(undo).toHaveBeenCalledTimes(1);
+    await dispatch('page.new');
+    expect(ui.overlay).toBe('capture');
+    ui.closeOverlay();
   });
 
   it('project.goto.N (sidebar tab N), project.next and inbox.open navigate', async () => {

@@ -16,16 +16,7 @@
   import { dispatch } from '$lib/actions';
   import { outsideJump, sessionTextTail } from '$lib/ipc/commands';
   import { LAMP_STATE, stateOf } from '$lib/state';
-  import {
-    Button,
-    currentPlatform,
-    EmptyState,
-    ErrorState,
-    Kbd,
-    Menu,
-    StateIcon,
-    type MenuItem,
-  } from '$lib/ui';
+  import { Button, currentPlatform, EmptyState, ErrorState, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte'; // by path: the $lib/ui index would make a cycle
 
   import { phaseNow } from '../work/live';
@@ -320,11 +311,6 @@
               ? t('Exited on a signal.')
               : t('Exited with code {code}.', { code: exitCode })}</span
         >
-        <!-- The buttons carry the actions; the key hints drop out first when the pane is narrow. -->
-        <span class="keys" aria-hidden="true">
-          <span class="key"><Kbd chord="enter" /> {t('Restart')}</span>
-          <span class="key"><Kbd chord="x" /> {t('Close')}</span>
-        </span>
         <Button size="sm" variant="primary" icon="refresh-cw" onclick={restart}>{t('Restart')}</Button>
         <Button size="sm" icon="x" onclick={close}>{t('Close')}</Button>
       </div>
@@ -437,28 +423,6 @@
   .what {
     flex: none;
     white-space: nowrap;
-  }
-
-  /* One line tall: hints that do not fit wrap out of view, the buttons keep their place. */
-  .keys {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--k-space-4);
-    flex: 1;
-    min-width: 0;
-    height: var(--k-control-height-sm);
-    overflow: hidden;
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
-    white-space: nowrap;
-  }
-
-  .key {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    height: var(--k-control-height-sm);
   }
 
   .overlay {

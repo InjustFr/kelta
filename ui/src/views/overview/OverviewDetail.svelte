@@ -71,7 +71,7 @@
   /* Slides in 160ms (--k-dur-move = DURATION.move); the motion tokens zero it under reduced motion. */
   .detail {
     grid-column: 2;
-    grid-row: 1 / -1;
+    grid-row: 1 / 3;
     width: max(360px, 38cqi);
     min-height: 0;
     overflow: auto;

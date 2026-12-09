@@ -156,7 +156,7 @@ describe('Now', () => {
     ).toBeTruthy();
     const primary = brief.querySelector<HTMLElement>('.btn.primary')!;
     expect(primary.textContent).toMatch(/^Review changes/);
-    expect(primary.querySelector('kbd')).not.toBeNull();
+    expect(primary.querySelector('kbd')).toBeNull();
     expect(within(brief).getByRole('button', { name: /^\d+ more actions/ })).toBeTruthy();
     const shown = brief.querySelectorAll('.btn:not(.more)').length;
     expect(shown).toBe(3);
@@ -207,7 +207,7 @@ describe('Now', () => {
     const ask = await within(brief).findByTestId('ask');
     expect(ask.textContent).toContain('Keep 3 tries?');
     expect(ask.textContent).toContain('backoff constant');
-    expect([...ask.querySelectorAll('button kbd')].map((k) => k.textContent)).toEqual(['1', '2']);
+    expect([...ask.querySelectorAll('button kbd')]).toEqual([]);
     expect(within(brief).getByTestId('now-reply')).toBeTruthy();
 
     // A permission prompt in the same session: no buttons, no field, the digits do nothing.

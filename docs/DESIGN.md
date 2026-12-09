@@ -14,7 +14,7 @@ Three surfaces and one overlay. Everything else (Settings, the palette, the trac
 
 | Surface | Key | Where |
 | --- | --- | --- |
-| Overview | `⌘0` | `views/overview/OverviewPane.svelte`, the home screen |
+| Home | `⌘0` | `views/overview/OverviewPane.svelte`, the home screen |
 | Session | `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
 | Workflows | `⌘E` | `views/workflows/WorkflowBoardPane.svelte` |
 | New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
@@ -447,13 +447,14 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | Action | macOS | Linux | Prefix |
 | --- | --- | --- | --- |
 | New (quick capture) | `⌘N` | `Ctrl+Shift+N` | `w` |
+| Drop (inline confirm, 10 s undo) | `⌘⌫` | `Ctrl+Shift+Backspace` | none |
 | Overview | `⌘0` | `Ctrl+Shift+0` | `0` |
 | Workflows | `⌘E` | `Ctrl+Shift+E` | `W` |
-| Go to sidebar row 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
+| Terminals 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
 | Next / previous decision (Needs you, Your turn) | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
-| Palette | `⌘K` | `Ctrl+Shift+K` | `:` |
+| Find work | `⌘K` | `Ctrl+Shift+K` | `:` |
 | Palette on projects | `⌘P` | `Ctrl+Shift+P` | `p` |
-| Actions of what has focus | `⌘.` | `Ctrl+Shift+.` | `.` |
+| Actions of what has focus | — | — | `.` |
 | Info drawer | `⌘I` | `Ctrl+Shift+I` | `i` |
 | Toggle sidebar (`rail.toggle`) | `⌘B` | `Ctrl+Shift+B` | `b` |
 | Back / forward | `⌘⌃←` / `⌘⌃→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` |
@@ -464,8 +465,9 @@ Split, focus, zoom, close, search, copy and paste keep their chords.
 
 In-view keys:
 
-- Overview: `j` `k` and the arrows move, `Enter` opens, `1`-`9` answer an option, `r` focuses the reply field, `i` folds Finished, `/` filters by text, `p` filters by project, `Esc` clears the filter.
-- Workflows: `j` `k` and the arrows move between cards in a column, `h` `l` and the arrows between columns, `[` `]` switch workflow, `Enter` opens the run's session (its detail when it has none), `Space` opens the detail, `o` opens its ticket, `Esc` closes the detail.
+- One map on Home and work pages, the same on every platform: `R` write to Claude, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work, `Space` next decision, `J` `K` and the arrows move, `Enter` opens, `1`-`9` choose in the open decision. `Esc` leaves a text field with its draft kept, then the page. Overview keeps `i` (fold Finished), `/` (filter by text) and `p` (filter by project). "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`.
+- Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
+- Workflows: `j` `k` and the arrows move between cards in a column, `h` `l` and the arrows between columns, `[` `]` switch workflow, `Enter` opens the run's session (its detail when it has none), `Space` opens the detail, `o` opens its ticket, `Esc` closes the detail, then leaves the page.
 
 Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows on focus-visible.
 

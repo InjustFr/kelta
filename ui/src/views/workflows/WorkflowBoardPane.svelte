@@ -16,8 +16,11 @@
   import { DURATION, EmptyState, ErrorState, Icon, Spinner, StateIcon, glide, movePair } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
+  import { navStep } from '../../shell/jumplist';
+  import KeyFooter from '../../shell/KeyFooter.svelte';
   import { elapsed } from '../../shell/labels';
   import { openRuns } from '../../shell/nav';
+  import { pageKeys } from '../../shell/pageKeys';
   import { jumpOutside } from '../inbox/now';
   import { openFromNow, openReview, persistPaneContent } from '../work/nav';
   import { cardKey, columns, moveOnBoard, titleOf, workflowList } from './board';
@@ -207,6 +210,22 @@
         .catch((err) => toasts.error(err, t('Open in browser')));
   }
 
+  // The one key map (#661): move, open and leave; Space, h/l, [ ] and o stay the board's own below.
+  $effect(() => {
+    if (!visible) return;
+    return pageKeys({
+      'lane.next': () => move(0, 1),
+      'lane.prev': () => move(0, -1),
+      'lane.open': () => {
+        const r = cur?.run;
+        if (!r) return;
+        if (canSession(r)) openSession(r);
+        else detailOpen = true;
+      },
+      'page.leave': () => (detailOpen ? closeDetail() : navStep(-1)),
+    });
+  });
+
   function onkeydown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement) return;
     // A button that is not a run card (a workflow, a detail link) keeps its own Enter and Space.
@@ -219,21 +238,12 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const r = cur?.run;
     if (e.key === ']' || e.key === '[') cycle(e.key === ']' ? 1 : -1);
-    else if (e.key === 'Escape') {
-      // Esc is the detail's only while it is open.
-      if (!detailOpen) return;
-      closeDetail();
-    } else if (!r) return;
-    else if (e.key === 'j' || e.key === 'ArrowDown') move(0, 1);
-    else if (e.key === 'k' || e.key === 'ArrowUp') move(0, -1);
+    else if (!r) return;
     else if (e.key === 'l' || e.key === 'ArrowRight') move(1, 0);
     else if (e.key === 'h' || e.key === 'ArrowLeft') move(-1, 0);
     // Space shows or hides the detail (as in the Tickets list); the keyboard's way in to phases, agents, logs and the PR link.
     else if (e.key === ' ') {
       if (detailOpen) closeDetail();
-      else detailOpen = true;
-    } else if (e.key === 'Enter') {
-      if (canSession(r)) openSession(r);
       else detailOpen = true;
     } else if (e.key === 'o') openTicket(r);
     else return;
@@ -255,6 +265,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     class="wrap"
+    data-page
     data-testid="workflow-board"
     bind:this={root}
     tabindex="0"
@@ -333,6 +344,7 @@
                   class:selected={cur?.run === r}
                   aria-current={cur?.run === r ? 'true' : undefined}
                   data-run={r.run_id}
+                  data-lane
                   data-state={state}
                   style:--project-color={color(r)}
                   animate:glide={{ duration: DURATION.move }}
@@ -387,6 +399,17 @@
         onclose={closeDetail}
       />
     {/if}
+    <div class="foot">
+      <KeyFooter
+        keys={[
+          { ids: ['lane.prev', 'lane.next'], label: t('Move') },
+          ...(cur ? [{ ids: ['lane.open'] }] : []),
+          { ids: ['page.leave'] },
+          { ids: ['page.new'] },
+          { ids: ['palette.open'] },
+        ]}
+      />
+    </div>
   </div>
 {/if}
 
@@ -400,8 +423,13 @@
   .wrap {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
+  }
+
+  .foot {
+    grid-column: 1 / -1;
   }
 
   .main {

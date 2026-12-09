@@ -26,7 +26,7 @@
   import type { Toast } from '$lib/gen';
 
   import IconButton from './IconButton.svelte';
-  import Kbd from './Kbd.svelte';
+  import { currentPlatform, formatChord } from './format';
 
   interface Props {
     toast: Toast;
@@ -47,8 +47,9 @@
   <p class="text k-selectable">{t(toast.text)}</p>
   {#if toast.action && onaction}
     <button type="button" class="action" onclick={() => toast.action && onaction?.(toast.action)}>
-      {t(toast.action.label)}
-      {#if kbd}<Kbd chord={kbd} />{/if}
+      {#if kbd}<span class="key" aria-hidden="true"
+          >{formatChord(kbd).join(currentPlatform() === 'macos' ? '' : '+')}</span
+        >{/if}{t(toast.action.label)}
     </button>
   {/if}
   {#if toast.secondary && onsecondary}
@@ -108,6 +109,10 @@
     background: transparent;
     color: var(--k-accent);
     cursor: pointer;
+  }
+
+  .key {
+    color: var(--k-fg-subtle);
   }
 
   .action:hover {

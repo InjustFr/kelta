@@ -100,7 +100,7 @@ describe('work tab header', () => {
     mountHeader(item(3));
     const primary = await screen.findByTestId('work-primary');
     expect(chordFor('work.start')).toBeTruthy();
-    expect(primary.querySelector('kbd')?.textContent).toBe(glyphs(chordFor('work.start')!));
+    expect(primary.title).toBe(glyphs(chordFor('work.start')!));
   });
 
   it('the mark follows the phase: to review is my move, a failed start is broken', async () => {

@@ -3,9 +3,10 @@
   import { t } from '$lib/i18n/index.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { reasonOf, reasonOfRun, STATE_MARK } from '$lib/state';
-  import { Icon, StateIcon, relativeTime } from '$lib/ui';
+  import { Icon, InlineConfirm, StateIcon, relativeTime } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
+  import { chordFor } from '../../shell/labels';
   import { questionOf } from '../work/phase';
   import { runTrack, type OverviewRow } from './overview';
 
@@ -20,9 +21,11 @@
     onselect: () => void;
     onopen: () => void;
     ontinted: () => void;
+    /** The inline confirm's question (⌘⌫ pressed once): it replaces the second line. */
+    confirm: string | null;
   }
 
-  let { row, selected, tint, elapsed, now, onselect, onopen, ontinted }: Props = $props();
+  let { row, selected, tint, elapsed, now, onselect, onopen, ontinted, confirm }: Props = $props();
 
   const second = $derived.by(() => {
     if (row.run) return reasonOfRun(row.run) ?? [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
@@ -58,6 +61,7 @@
   class:tint
   data-testid="overview-row"
   data-id={row.id}
+  data-lane
   data-state={row.state}
   data-project={row.project?.id}
   aria-current={selected ? 'true' : undefined}
@@ -85,17 +89,20 @@
     <span class="elapsed k-num">{elapsed}</span>
   </span>
   <span class="two" title={[second, row.outside && t('outside Kelta')].filter(Boolean).join(' · ')}>
-    <span class="preview">{second}</span>{#if row.run && track}<span
-        class="mini"
-        role="img"
-        aria-label={t('Phase {n} of {total}, {phase}', {
-          n: track.indexOf('current') + 1,
-          total: track.length,
-          phase: row.run.phase,
-        })}
-        style:--dot={`var(--k-state-${STATE_MARK[row.state]})`}
-        >{#each track as s, i (i)}<i class={s}></i>{/each}</span
-      >{/if}{#if row.outside}<span class="outside">{second ? '· ' : ''}{t('outside Kelta')}</span>{/if}
+    {#if confirm}<InlineConfirm
+        question={confirm}
+        chord={chordFor('lane.drop') ?? 'mod+backspace'}
+      />{:else}<span class="preview">{second}</span>{#if row.run && track}<span
+          class="mini"
+          role="img"
+          aria-label={t('Phase {n} of {total}, {phase}', {
+            n: track.indexOf('current') + 1,
+            total: track.length,
+            phase: row.run.phase,
+          })}
+          style:--dot={`var(--k-state-${STATE_MARK[row.state]})`}
+          >{#each track as s, i (i)}<i class={s}></i>{/each}</span
+        >{/if}{#if row.outside}<span class="outside">{second ? '· ' : ''}{t('outside Kelta')}</span>{/if}{/if}
   </span>
 </button>
 

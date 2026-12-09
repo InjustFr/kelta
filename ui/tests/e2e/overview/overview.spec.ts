@@ -1,7 +1,7 @@
 // Overview (#575, DIRECTION §5.1): every Claude session and workflow run by state, across open projects, with the keys.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, SESSIONS } from '../shell/helpers';
+import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -221,7 +221,7 @@ test("Enter opens the selected session's tab", async ({ page }) => {
   ).toHaveCount(1);
 });
 
-test('`/` filters by text and Esc clears', async ({ page }) => {
+test('`/` filters by text; Esc leaves the field, the next Esc clears', async ({ page }) => {
   await open(page);
   await page.keyboard.press('/');
   await expect(page.getByTestId('overview-filter')).toBeFocused();
@@ -229,10 +229,72 @@ test('`/` filters by text and Esc clears', async ({ page }) => {
   await expect(rowsOf(page)).toHaveCount(2); // the session and its run
   await expect(row(page, SESSIONS.shopClaude)).toBeVisible();
   await expect(chip(page)).toBeVisible();
+  await page.keyboard.press('Escape'); // leaves the field, keeps the text
+  await expect(page.getByTestId('overview-filter')).toHaveValue('Rate-limit');
+  await expect(rowsOf(page)).toHaveCount(2);
+  await expect(pane(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(rowsOf(page)).toHaveCount(8);
   await expect(chip(page)).toHaveCount(0);
   await expect(pane(page)).toBeFocused();
+});
+
+const DROP = 'Control+Shift+Backspace';
+
+test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ drops it, U brings it back', async ({
+  page,
+}) => {
+  await open(page);
+  const shop = row(page, SESSIONS.shopClaude);
+  await shop.click();
+  await page.keyboard.press(DROP);
+  await expect(shop.getByTestId('inline-confirm')).toContainText('again, Esc to keep');
+  await expect(shop.getByTestId('inline-confirm')).toHaveText(/^Drop /);
+  await page.keyboard.press('Escape');
+  await expect(shop.getByTestId('inline-confirm')).toHaveCount(0);
+  await expect(shop).toBeVisible();
+  await page.keyboard.press(DROP);
+  await page.keyboard.press(DROP);
+  await expect(shop).toHaveCount(0);
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText(/Dropped /);
+  await expect(toasts.getByRole('button', { name: /Undo/ })).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(shop).toBeVisible();
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
+});
+
+test('Esc in the reply field blurs it and keeps the draft; a second Esc leaves Home', async ({ page }) => {
+  await open(page);
+  await dispatch(page, 'workflows.open');
+  await page.getByTestId('header-home').click();
+  await ask(page);
+  await row(page, NEEDS).click();
+  await page.keyboard.press('r');
+  const reply = page.getByTestId('claude-reply');
+  await expect(reply).toBeFocused();
+  await page.keyboard.type('half a thought');
+  await page.keyboard.press('Escape');
+  await expect(reply).not.toBeFocused();
+  await expect(reply).toHaveValue('half a thought');
+  await expect(pane(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('global-host').getByTestId('workflow-board')).toBeVisible();
+  await expect(pane(page)).toHaveCount(0);
+});
+
+test('Home shows keycaps only in the footer, tooltips and menus', async ({ page }) => {
+  await open(page);
+  await ask(page);
+  await row(page, NEEDS).click();
+  await expect(page.getByTestId('key-footer')).toContainText('Move');
+  const stray = await page
+    .locator('kbd')
+    .evaluateAll(
+      (ks) =>
+        ks.filter((k) => !k.closest('[data-testid="key-footer"], [role="tooltip"], [role="menu"]')).length,
+    );
+  expect(stray).toBe(0);
 });
 
 test('`p` filters by project and the chip clears it', async ({ page }) => {

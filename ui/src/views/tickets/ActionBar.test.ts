@@ -29,11 +29,11 @@ describe('ActionBar', () => {
     expect(row(b)).toEqual(['Start work', 'Move', 'Comment', 'More']);
     expect(b.getByRole('button', { name: 'Start work' }).classList.contains('primary')).toBe(true);
     expect(b.getByRole('button', { name: 'Move' }).classList.contains('primary')).toBe(false);
-    expect(
-      ['Start work', 'Move', 'Comment'].map(
-        (n) => b.getByRole('button', { name: n }).querySelector('kbd')?.textContent,
-      ),
-    ).toEqual(['S', 'M', 'C']);
+    expect(['Start work', 'Move', 'Comment'].map((n) => b.getByRole('button', { name: n }).title)).toEqual([
+      'Start work (S)',
+      'Move (M)',
+      'Comment (C)',
+    ]);
     await fireEvent.click(b.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('menuitem', { name: /^Assign to me/ })).toBeTruthy();
   });

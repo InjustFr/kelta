@@ -38,7 +38,7 @@ describe('toolKeyConflict', () => {
   const others = [{ id: 'lazygit', label: 'lazygit', keybinding: 'ctrl+alt+g' }];
   it('names the action, the reserved list or the other tool', () => {
     expect(toolKeyConflict('ctrl+shift+k', 'x', bindings, others, 'linux')).toMatch(
-      /is already "Command palette"; this tool's key will not work/,
+      /is already "Find work"; this tool's key will not work/,
     );
     expect(toolKeyConflict('ctrl+space', 'x', bindings, others, 'linux')).toMatch(/reserved/);
     expect(toolKeyConflict('ctrl+alt+g', 'x', bindings, others, 'linux')).toMatch(/"lazygit"/);
@@ -172,7 +172,7 @@ describe('Add tool form', () => {
     await openForm();
     const rec = screen.getByTestId('tool-key');
     await fireEvent.keyDown(rec, { code: 'KeyK', key: 'K', ctrlKey: true, shiftKey: true });
-    expect(screen.getByTestId('tool-key-conflict').textContent).toMatch(/Command palette/);
+    expect(screen.getByTestId('tool-key-conflict').textContent).toMatch(/Find work/);
     await fireEvent.keyDown(rec, { code: 'Space', key: ' ', ctrlKey: true });
     expect(screen.getByTestId('tool-key-conflict').textContent).toMatch(/reserved/);
     await fireEvent.keyDown(rec, { code: 'KeyY', key: 'Y', ctrlKey: true, altKey: true, shiftKey: true });

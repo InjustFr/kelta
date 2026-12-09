@@ -229,10 +229,6 @@
         {t(
           "Touched / untouched is a heuristic: a change within 5 lines of the note after Claude's next stop.",
         )}
-        {t('Keys:')} <kbd>s</kbd>
-        {t('send')}, <kbd>x</kbd>
-        {t('resolve')}, <kbd>e</kbd>
-        {t('open in editor')}.
       </p>
       <Button icon="send" disabled={openNotes === 0} loading={busy} onclick={() => void sendNotes()}
         >{tn('Send {n} open note to Claude', 'Send {n} open notes to Claude', openNotes)}</Button
