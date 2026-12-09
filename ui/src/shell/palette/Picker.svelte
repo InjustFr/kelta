@@ -54,6 +54,18 @@
     return [...items].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   });
 
+  // Meta grid (#660): a column no item uses collapses, so plain pickers keep the full title width.
+  const columns = $derived(
+    [
+      '16px minmax(0, 1fr)',
+      items.some((i) => i.project) && 'auto',
+      items.some((i) => i.state || i.value || i.checked !== undefined) && '96px',
+      items.some((i) => i.kbd) && '120px',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+
   let selected = $state(0);
   let list = $state<HTMLElement>();
   const current = $derived(shown[selected]);
@@ -101,7 +113,7 @@
       />
       {#if busy}<Spinner size={16} />{/if}
     </div>
-    <div class="list" bind:this={list} role="listbox" aria-label={t('Results')}>
+    <div class="list" bind:this={list} role="listbox" aria-label={t('Results')} style:--columns={columns}>
       {#each shown as item, i (item.id)}
         {#if item.group && item.group !== shown[i - 1]?.group}
           <div class="group" role="presentation">{t(item.group)}</div>
@@ -129,18 +141,18 @@
             ><span class="label">{item.label}</span>{#if item.detail}<span class="detail">{item.detail}</span
               >{/if}</span
           >
-          <span class="project">{item.project ?? ''}</span>
-          <span class="state"
-            >{#if item.state}<span aria-hidden="true">{t(STATE_WORD[item.state])}</span
-              >{:else if item.value}{item.value}{:else if item.checked !== undefined}<span
-                class="switch"
-                class:on={item.checked}
-                aria-hidden="true"
-              ></span>{/if}</span
-          >
-          <span class="key"
-            >{#if item.kbd}<Kbd chord={item.kbd} />{/if}</span
-          >
+          {#if columns.includes('auto')}<span class="project">{item.project ?? ''}</span>{/if}
+          {#if columns.includes('96px')}<span class="state"
+              >{#if item.state}<span aria-hidden="true">{t(STATE_WORD[item.state])}</span
+                >{:else if item.value}{item.value}{:else if item.checked !== undefined}<span
+                  class="switch"
+                  class:on={item.checked}
+                  aria-hidden="true"
+                ></span>{/if}</span
+            >{/if}
+          {#if columns.includes('120px')}<span class="key"
+              >{#if item.kbd}<Kbd chord={item.kbd} />{/if}</span
+            >{/if}
         </div>
       {:else}
         <p class="empty">{empty ?? t('No results')}</p>
@@ -213,7 +225,7 @@
   .row {
     display: grid;
     /* Meta grid (#660): mark, title, project, state 96px, key 120px. */
-    grid-template-columns: 16px minmax(0, 1fr) auto 96px 120px;
+    grid-template-columns: var(--columns);
     align-items: center;
     column-gap: var(--k-space-3);
     height: var(--k-row-height);

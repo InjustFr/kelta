@@ -7,7 +7,7 @@ import { setTransport } from '$lib/ipc/transport';
 import { tickets, work } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 
-import { workTitle } from './live';
+import { keyed, workTitle } from './live';
 
 let mock: MockControls;
 
@@ -18,6 +18,16 @@ beforeEach(async () => {
   tickets.lists = {};
   tickets.details = {};
   await work.load();
+});
+
+describe('keyed', () => {
+  it('drops the key only when the title carries the whole key', () => {
+    expect(keyed('SHOP-142', 'SHOP-142 fix it')).toBe('SHOP-142 fix it');
+    expect(keyed('SHOP-142', 'SHOP-142')).toBe('SHOP-142');
+    expect(keyed('SHOP-1', 'SHOP-12 x')).toBe('SHOP-1 SHOP-12 x');
+    expect(keyed('wip', 'wipe x')).toBe('wip wipe x');
+    expect(keyed('#12', '#123 x')).toBe('#12 #123 x');
+  });
 });
 
 describe('workTitle', () => {

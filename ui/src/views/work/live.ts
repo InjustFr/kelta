@@ -92,8 +92,11 @@ export function workTitle(item: WorkItem): string {
 }
 
 /** `KEY title`, or the title alone when it already starts with the key (no "SHOP-142 SHOP-142", #660). */
-export const keyed = (key: string, title: string): string =>
-  title.startsWith(key) ? title : `${key} ${title}`;
+export const keyed = (key: string, title: string): string => {
+  const rest = title.slice(key.length);
+  // The key must end at a word boundary: "SHOP-12 x" does not carry "SHOP-1".
+  return title.startsWith(key) && (rest === '' || /^[^\w-]/.test(rest)) ? title : `${key} ${title}`;
+};
 
 /** `KEY`, or `KEY #12` / `KEY feat/x-2` while the ticket has other unfinished items (#456). */
 export function siblingKey(item: WorkItem): string {
