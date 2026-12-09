@@ -80,9 +80,11 @@ test('a session enters Needs you; its row moves to the top of its project only a
 }) => {
   await open(page);
   const quiet = (
-    await rowsOf(lane(page, 'shop')).evaluateAll((l) =>
-      l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
-    )
+    await lane(page, 'shop')
+      .getByTestId('home-row')
+      .evaluateAll((l) =>
+        l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
+      )
   )
     .filter(
       (r) => !r.id.startsWith('wf_') && !r.id.startsWith('out-') && !['needs', 'turn'].includes(r.state),
