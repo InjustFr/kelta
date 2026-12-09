@@ -311,6 +311,45 @@ test.describe('new work', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(page.locator('#capture-project')).toHaveValue('billing');
   });
+
+  test('an Overview pane beside a focused terminal gives no lane: N opens on the active project', async ({
+    page,
+  }) => {
+    const project = (await activeProject(page)) ?? '';
+    await page.evaluate((p) => {
+      window.__kelta!.stores.layout.open(p, {
+        content: { kind: 'overview' },
+        placement: 'split_right',
+        focus: false,
+        tab_title: null,
+        work_item_id: null,
+      });
+    }, project);
+    await expect(page.getByTestId('overview-pane')).toBeVisible();
+    await page.locator('[data-testid="pane"][data-focused="true"]').click();
+    await page.keyboard.press('Meta+N');
+    await expect(page.locator('#capture-project')).toHaveValue(project);
+  });
+
+  test('the Start button and a project pick hand the keyboard back to the field; a held ⌘↩ starts once', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await page.getByTestId('capture-start').click();
+    await expect(text(page)).toBeFocused();
+    await page.locator('#capture-project').selectOption('billing');
+    await expect(text(page)).toBeFocused();
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    const before = (await callsOf(page, 'work_start')).length;
+    await page.keyboard.down('Meta');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.keyboard.up('Meta');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(2);
+    expect(await callsOf(page, 'work_start')).toHaveLength(before + 1);
+  });
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

@@ -108,7 +108,7 @@
   });
   // New work opens on the selected lane's project (#659).
   $effect(() => {
-    if (!shown) return;
+    if (!shown || !focused) return; // a terminal focused beside this pane has no focused lane
     lane.project = cur?.project?.id ?? projCur?.id ?? null;
     return () => (lane.project = null);
   });

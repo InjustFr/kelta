@@ -218,11 +218,15 @@
     }
   }
 
+  // The sheet stays open for more: after the Start button or a project pick, typing and ⌘↩ go back to the field.
+  const refocus = (): void => document.getElementById('capture-text')?.focus();
+
   function onkeydown(e: KeyboardEvent): void {
     if (e.isComposing) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
+      if (e.repeat) return; // a held chord must not start one worktree per repeat
       submit(e.shiftKey ? 'ticket' : 'claude');
     } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -247,13 +251,17 @@
           label={t('Project')}
           options={rail.map((p) => ({ value: p.id, label: p.name }))}
           bind:value={projectId}
+          onchange={refocus}
         />
       </div>
       <Button
         variant="primary"
         chord="mod+enter"
         data-testid="capture-start"
-        onclick={() => submit('claude')}
+        onclick={() => {
+          submit('claude');
+          refocus();
+        }}
       >
         {t('Start')}
       </Button>
