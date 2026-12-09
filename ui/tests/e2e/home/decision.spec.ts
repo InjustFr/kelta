@@ -187,7 +187,10 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
     Object.assign(s, { status: 'error', lifecycle: 'live' });
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, id!);
+  await expect(panel(page)).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await page.getByTestId('home-pane').focus();
   await page.keyboard.press(DROP);
   await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
   await page.keyboard.press(DROP);

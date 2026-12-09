@@ -49,7 +49,13 @@
   const openIds = (ls: Lane[]) => ls.flatMap((l) => l.open.map((r) => r.id));
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
+  let heldPanel = $state(false);
   let over = false;
+  const hold = (): void => {
+    if (held) return;
+    heldPanel = panelId !== null;
+    held = openIds(live);
+  };
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
 
   let since = $state<SinceYouLooked>();
@@ -95,6 +101,14 @@
   $effect(() => {
     const i = visible.findIndex((r) => r.id === home.selId);
     if (i >= 0) home.lastIdx = i;
+  });
+  let revealed = false;
+  $effect(() => {
+    if (revealed || !cur) return;
+    const el = root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`);
+    if (!el) return;
+    revealed = true;
+    el.scrollIntoView({ block: 'nearest' });
   });
   // New work opens on the selected lane's project (#659).
   $effect(() => {
@@ -227,13 +241,13 @@
   aria-label={t('Home')}
   aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
   {onkeydown}
-  onfocusin={() => (held ??= openIds(live))}
+  onfocusin={hold}
   onfocusout={(e) => {
     if (!over && !root?.contains(e.relatedTarget as Node | null)) held = null;
   }}
   onpointerenter={() => {
     over = true;
-    held ??= openIds(live);
+    hold();
   }}
   onpointerleave={() => {
     over = false;
@@ -258,7 +272,7 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      {rows}
+      rows={held && !heldPanel ? [] : rows}
       now={clock.now}
       {shown}
       onleave={() => {

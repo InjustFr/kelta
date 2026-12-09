@@ -279,6 +279,54 @@ test('with the pointer over Home, an arriving decision moves no row until the po
     .toBe(true);
 });
 
+test('with nothing needing you, an arriving decision under the pointer moves no row and mounts no panel until the pointer leaves', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+      Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+  });
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+  await expect(page.getByTestId('decision-panel')).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const boxes = () =>
+    rowsOf(page).evaluateAll((l) =>
+      l.map((e) => {
+        const b = e.getBoundingClientRect();
+        return [(e as HTMLElement).dataset.id!, b.x, b.y, b.width, b.height];
+      }),
+    );
+  const first = (await laneRowIds(page))[0]!;
+  await row(page, first).hover();
+  const before = await boxes();
+  await needs(page, SESSIONS.shopClaude);
+  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('data-state', 'needs');
+  await expect(page.getByTestId('decision-panel')).toHaveCount(0);
+  expect(await boxes()).toEqual(before);
+  await page.getByTestId('header-home').hover();
+  await expect(page.getByTestId('decision-panel')).toHaveCount(1);
+});
+
+test('the restored selection is scrolled into view on a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 420 });
+  await open(page);
+  const all = await laneRowIds(page);
+  const last = all.at(-1)!;
+  for (let i = 0; i < all.length - 1; i++) await page.keyboard.press('j');
+  await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('header-terminals').click();
+  await page.keyboard.press(HOME);
+  await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, last)).toBeInViewport();
+});
+
 test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ drops it, U brings it back', async ({
   page,
 }) => {
