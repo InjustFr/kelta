@@ -191,13 +191,15 @@
 
   .c-stage {
     grid-column: -3 / -2;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    position: relative;
   }
 
+  /* Under the track, out of flow: the track stays centred on the row (#400). */
   .word {
+    position: absolute;
+    top: 100%;
+    left: var(--k-space-4);
+    white-space: nowrap;
     font-size: var(--k-text-meta);
     color: var(--k-fg-muted);
   }
@@ -382,6 +384,13 @@
     .c-stage {
       grid-column: 2 / 4;
       grid-row: 2;
+      display: flex;
+      align-items: center;
+      gap: var(--k-space-2);
+    }
+
+    .word {
+      position: static;
     }
 
     .c-age {

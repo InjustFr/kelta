@@ -1403,7 +1403,7 @@
   .list {
     display: flex;
     flex-direction: column;
-    --tk-stage: 216px; /* the 200px track and the cell's 16px padding */
+    --tk-stage: 184px; /* the 200px track scales down into it, past the cell's 16px padding */
     --tk-age: 64px;
   }
 
