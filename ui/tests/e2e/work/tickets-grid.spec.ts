@@ -106,7 +106,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('key, stage mark and age are centred on the row (#400)', async ({ page }, info) => {
       await openRailTickets(page);
       const row = page.locator('[data-key="jira-acme:SHOP-142"]'); // work, PR, two-line title
-      await expect(row.locator('[data-mark]')).toBeVisible();
+      await expect(row.locator('[data-testid="line-track"]')).toBeVisible();
       const m = await row.evaluate((r) => {
         const mid = (el: Element): number => {
           const b = el.getBoundingClientRect();
@@ -115,7 +115,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const rb = r.getBoundingClientRect();
         return {
           row: rb.top + rb.height / 2,
-          marks: ['.c-key', '.c-stage .mark', '.c-age'].map((s) => mid(r.querySelector(s)!)),
+          marks: ['.c-key', '.c-stage svg', '.c-age'].map((s) => mid(r.querySelector(s)!)),
         };
       });
       for (const y of m.marks) expect(Math.abs(y - m.row)).toBeLessThanOrEqual(1.5);

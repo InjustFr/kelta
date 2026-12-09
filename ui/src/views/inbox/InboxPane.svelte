@@ -24,13 +24,13 @@
   import { reviewKey } from '$lib/stores/reducers';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import type { TagKind } from '$lib/stores/tags.svelte';
-  import { resolveProjectColor } from '$lib/theme';
   import {
     Button,
     EmptyState,
     ErrorState,
     Icon,
     IconButton,
+    LineTrack,
     LoadBar,
     Menu,
     ROW_HEIGHT,
@@ -73,11 +73,21 @@
   import ListKeys from '../work/shared/ListKeys.svelte';
   import { queueKeys } from '../work/shared/keymap';
   import Loading from '../work/shared/Loading.svelte';
-  import StageTrack from '../work/shared/StageTrack.svelte';
   import StateBanner from '../work/shared/StateBanner.svelte';
   import { selectTicket } from '../work/selection.svelte';
   import { onActions, onRefresh } from '../work/ui.svelte';
-  import { CLAUDE, DEPLOY, PR, REVIEW, STAGES, TICKET, stage, workStage, type Stage } from '../work/stage';
+  import {
+    CLAUDE,
+    DEPLOY,
+    lineOf,
+    PR,
+    REVIEW,
+    STAGES,
+    TICKET,
+    stage,
+    workStage,
+    type Stage,
+  } from '../work/stage';
   import RowButton from '../tickets/RowButton.svelte';
   import {
     isNextUp,
@@ -1010,7 +1020,6 @@
                       drop(l.row);
                     }}
                     ondragend={() => (dragId = overId = null)}
-                    style:--hue={resolveProjectColor(v.color) ?? 'transparent'}
                     onclick={() => (selId = l.row.id)}
                     ondblclick={() => void enterRow(l.row)}
                     oncontextmenu={(e) => rowMenu(e, l.row)}
@@ -1026,7 +1035,7 @@
                         {#if v.tagged}<TagChips kind={v.tagged.kind} itemKey={v.tagged.key} />{/if}
                       </span>
                     </span>
-                    <span class="stage"><StageTrack stage={v.stage} named={sel} /></span>
+                    <span class="stage"><LineTrack color={v.color} compact {...lineOf(v.stage)} /></span>
                     <!-- The next step is a real control (#399): it runs, it is not a styled label. -->
                     <span class="next">
                       {#if next}<RowButton
@@ -1062,6 +1071,7 @@
               project={v.project}
               title={v.title}
               stage={v.stage}
+              color={v.color}
               where={asker ? t('Claude asks you to choose') : (v.why ?? v.reason)}
               primary={v.actions.filter((a) => a.key === 'enter').map(track)[0] ?? null}
               actions={v.actions.filter((a) => a.key !== 'enter').map(track)}
@@ -1352,7 +1362,6 @@
     min-height: 56px;
     padding-block: var(--k-space-2);
     border: 0;
-    box-shadow: inset 3px 0 0 var(--hue);
     background: transparent;
     color: inherit;
     font: inherit;

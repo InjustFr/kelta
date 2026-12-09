@@ -16,10 +16,9 @@
     type GlobalView,
   } from '$lib/stores';
   import { isRunning, STATE_WORD, stateOfRun } from '$lib/state';
-  import { resolveProjectColor } from '$lib/theme';
   import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
-  import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
+  import { Icon, IconButton, LineSwatch, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
   import { ICON_FOR } from '$lib/ui/icons';
   import { stateClock } from '$lib/ui/stateClock.svelte';
@@ -391,7 +390,6 @@
           aria-label={p.name}
           data-testid="sidebar-group"
           data-project-id={p.id}
-          style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
           ondragover={(e) => {
             if (paneDrag.current?.projectId !== p.id) return;
             groupOver = e.defaultPrevented ? null : p.id; // a row took it
@@ -440,7 +438,7 @@
               overId = null;
             }}
           >
-            <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
+            <LineSwatch color={p.color} /><span class="name">{p.name}</span>
           </button>
           {#if !sidebar.folded[p.id]}
             <ul>
@@ -711,14 +709,6 @@
 
   .caption.over {
     box-shadow: 0 -2px 0 0 var(--k-accent);
-  }
-
-  .chip {
-    flex: none;
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--project-color);
   }
 
   .name {

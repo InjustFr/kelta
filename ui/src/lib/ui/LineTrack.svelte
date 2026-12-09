@@ -1,0 +1,144 @@
+<script lang="ts">
+  // The compact line track (#650): one SVG, only 0°, 45° and 90°. The travelled part is the project's
+  // line (4px), the way ahead is dashed, the mark says where the work stands. Colour is stroke only.
+  // aria-hidden: the row carries the status word.
+  import { projectLine } from '$lib/theme/projectColor';
+
+  import { LINE_STAGES, type LineStage, type LineState } from './lineStage';
+
+  interface Props {
+    /** The project's stored colour (projectLine); none draws --ink-4. */
+    color: string | null | undefined;
+    at: LineStage;
+    state?: LineState;
+    /** More than one: the line splits into thin parallels (up to 3) before the current station. */
+    attempts?: number;
+    /** 200×24 for 24px rows; default 280×28 for 28px rows. */
+    compact?: boolean;
+    /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
+    branch?: boolean;
+  }
+
+  let { color, at, state = 'working', attempts = 1, compact = false, branch = false }: Props = $props();
+
+  const W = $derived(compact ? 200 : 280);
+  const H = $derived(compact ? 24 : 28);
+  const cy = $derived(H / 2);
+  const x0 = $derived(branch ? 16 : 6);
+  const step = $derived((W - x0 - 10) / 4);
+  const i = $derived(LINE_STAGES.indexOf(at));
+  const X = $derived(x0 + i * step);
+  const end = $derived(x0 + 4 * step);
+  const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
+  const ahead = $derived((state === 'working' || state === 'paused') && i < 4);
+  const n = $derived(Math.min(attempts, 3));
+  const split = $derived(n > 1 && i > 0 ? X - step / 2 : X);
+  const offsets = $derived(Array.from({ length: n > 1 ? n : 0 }, (_, k) => (k - (n - 1) / 2) * 4));
+</script>
+
+<svg
+  class="k-line-track"
+  width={W}
+  height={H}
+  viewBox="0 0 {W} {H}"
+  aria-hidden="true"
+  data-testid="line-track"
+  data-state={state}
+  data-at={at}
+>
+  {#if branch}
+    <path
+      class="branch"
+      d="M2 {cy - 8} L10 {cy} H{x0}"
+      fill="none"
+      stroke-width="4"
+      stroke-linejoin="round"
+      style:stroke={line.color}
+    />
+  {/if}
+  {#if ahead}
+    <line
+      class="ahead"
+      x1={X}
+      y1={cy}
+      x2={end}
+      y2={cy}
+      stroke-width="2"
+      stroke-dasharray="2 4"
+      stroke-linecap="round"
+      style:stroke="var(--rule-2)"
+    />
+  {/if}
+  {#if split > x0}
+    <line class="travelled" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="4" style:stroke={line.color} />
+    {#if line.cased}
+      <line class="cased" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="1" style:stroke="var(--ground)" />
+    {/if}
+  {/if}
+  {#each offsets as dy, k (k)}
+    <path
+      class="attempt"
+      d="M{split} {cy} l{Math.abs(dy)} {dy} H{X}"
+      fill="none"
+      stroke-width="1.5"
+      style:stroke={line.color}
+    />
+  {/each}
+  {#if state === 'working'}
+    <circle
+      class="train"
+      cx={X}
+      {cy}
+      r="5"
+      stroke-width="2"
+      style:fill="var(--ink-1)"
+      style:stroke="var(--ground)"
+    />
+  {:else if state === 'needs'}
+    <circle
+      class="lamp"
+      cx={X}
+      {cy}
+      r="5"
+      stroke-width="2"
+      style:fill="var(--signal)"
+      style:stroke="var(--ground)"
+    />
+  {:else if state === 'failed'}
+    <rect class="buffer" x={X - 1.5} y={cy - 8} width="3" height="16" style:fill="var(--fail)" />
+  {:else if state === 'merged'}
+    <circle
+      class="ring"
+      cx={X}
+      {cy}
+      r="4"
+      stroke-width="2"
+      style:fill="var(--ground)"
+      style:stroke="var(--ink-1)"
+    />
+  {:else if state === 'released'}
+    <rect
+      class="capsule"
+      x={X - 9}
+      y={cy - 5}
+      width="18"
+      height="10"
+      rx="5"
+      stroke-width="2"
+      style:fill="var(--ground)"
+      style:stroke="var(--ink-1)"
+    />
+  {:else}
+    <rect class="pause" x={X - 3} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
+    <rect class="pause" x={X + 1} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
+  {/if}
+</svg>
+
+<style>
+  .k-line-track {
+    display: block;
+    flex: none;
+    max-width: 100%;
+    height: auto;
+  }
+</style>

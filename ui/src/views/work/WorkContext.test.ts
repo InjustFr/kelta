@@ -75,22 +75,14 @@ async function openMenu(): Promise<HTMLElement> {
 const glyphs = (chord: string): string => formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+');
 
 describe('work tab header', () => {
-  it('the stage strip: why and the stage track; key, title and Actions live in the view header (#576), the strip in the Info drawer (#582)', async () => {
+  it('the stage strip: why and the line track; key, title and Actions live in the view header (#576), the strip in the Info drawer (#582)', async () => {
     const w = item(0); // SHOP-142, Claude working
     mountHeader(w);
     const header = await screen.findByTestId('work-header');
     expect(header.dataset.phase).toBe('working');
-    expect(header.querySelector('.track')?.getAttribute('data-mark')).toBe('wait');
-    // All six stages named, the current one bold (#438).
-    expect([...header.querySelectorAll('.track .name')].map((n) => n.textContent)).toEqual([
-      'Ticket',
-      'Claude',
-      'PR',
-      'Review',
-      'Merge',
-      'Deploy',
-    ]);
-    expect(header.querySelector('.track .name.now')?.textContent).toBe('Claude');
+    const track = header.querySelector('[data-testid="line-track"]')!;
+    expect(track.getAttribute('data-state')).toBe('working');
+    expect(track.getAttribute('data-at')).toBe('build');
     expect(screen.getByTestId('work-why').textContent).toBe('Waiting on others: Claude working');
     for (const id of ['work-header-key', 'work-menu-button', 'work-status', 'work-phase', 'work-pr'])
       expect(screen.queryByTestId(id)).toBeNull();

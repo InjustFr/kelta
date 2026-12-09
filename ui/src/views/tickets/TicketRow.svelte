@@ -3,12 +3,12 @@
   import type { TicketItem } from '$lib/gen';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
-  import { Icon, relativeTime, Spinner } from '$lib/ui';
+  import { Icon, LineTrack, relativeTime, Spinner } from '$lib/ui';
 
   import { waitChip } from '../people/waiting';
   import { batch } from '../work/batch.svelte';
   import { initials } from '../work/common';
-  import StageTrack from '../work/shared/StageTrack.svelte';
+  import { lineOf } from '../work/stage';
   import { fieldText } from './fields';
   import { ageDays, type GroupBy } from './group';
   import RowButton from './RowButton.svelte';
@@ -129,7 +129,7 @@
         >{tk.assignee ? initials(tk.assignee.name) : '–'}</span
       ></span
     >{/if}
-  <span class="c-stage"><StageTrack stage={standing.stage} named={selected} /></span>
+  <span class="c-stage"><LineTrack color={null} compact {...lineOf(standing.stage)} /></span>
   <span
     class="c-age"
     class:stale={days !== null && days > STALE}

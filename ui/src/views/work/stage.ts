@@ -3,6 +3,7 @@
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { Review, WorkItem } from '$lib/gen';
+import type { LineStage, LineState } from '$lib/ui/lineStage';
 
 import { ZONES, zoneOf } from '../inbox/groups';
 import type { Phase, PhaseId } from './phase';
@@ -66,6 +67,12 @@ export const stage = (at: number, mark: Mark, reached = at): Stage => ({
 
 /** The name of the stage the item is at, translated. */
 export const stageName = (s: Stage): string => t(STAGES[s.at]!);
+
+/** The line track's place for a six-stage Stage (#650): Ticket → Plan, Claude → Build, PR and Review → Review, Merge and Deploy → Ship. */
+export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
+  at: (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
+  state: ({ you: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[s.mark],
+});
 
 /** A work item's stage. `mine`: its row is in Your move. `deploying`: its ticket waits for a deploy. */
 export function workStage(

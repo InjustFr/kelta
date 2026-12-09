@@ -19,18 +19,19 @@
   import type { Snippet } from 'svelte';
 
   import { t, tn } from '$lib/i18n/index.svelte';
-  import { Button, Kbd, Spinner } from '$lib/ui';
+  import { Button, Kbd, LineTrack, Spinner } from '$lib/ui';
 
-  import type { Stage } from '../stage';
-  import StageTrack from './StageTrack.svelte';
+  import { lineOf, type Stage } from '../stage';
 
   interface Props {
     id?: string;
     /** Next to the id. */
     project?: string | null;
     title: string;
-    /** The labelled stage track under the title (#438). */
+    /** The line track under the title. */
     stage?: Stage;
+    /** The project's stored colour, for the track. */
+    color?: string | null;
     /** Where it stands, in a sentence. */
     where?: string;
     /** Filled, first. */
@@ -59,6 +60,7 @@
     project = null,
     title,
     stage,
+    color = null,
     where = '',
     primary = null,
     quiet = false,
@@ -98,7 +100,7 @@
           >{/if}</span
       >{/if}
     <h3>{title}</h3>
-    {#if stage}<div class="track"><StageTrack {stage} labels /></div>{/if}
+    {#if stage}<div class="track"><LineTrack {color} {...lineOf(stage)} /></div>{/if}
     {#if where}<p class="where">{where}</p>{/if}
     {@render sub?.()}
   </div>
@@ -175,8 +177,6 @@
 
   .track {
     margin-block: var(--k-space-3) var(--k-space-2);
-    /* The mark's halo takes the brief's background. */
-    --track-bg: var(--k-bg-elev);
   }
 
   h3 {

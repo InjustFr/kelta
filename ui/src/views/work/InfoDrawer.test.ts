@@ -55,11 +55,11 @@ describe('Info drawer', () => {
     );
   });
 
-  it('tracker views on: the stage track, then Ticket, Changes and Pull request', async () => {
+  it('tracker views on: the line track, then Ticket, Changes and Pull request', async () => {
     const tab = await setup({ settings: { 'app.tracker_views': true } });
     render(InfoDrawer, { props: { projectId: 'shop', tab } });
     const header = await screen.findByTestId('work-header');
-    expect(header.querySelector('.track')).toBeTruthy();
+    expect(header.querySelector('[data-testid="line-track"]')).toBeTruthy();
     expect(screen.getByTestId('story-ticket').querySelectorAll('summary .k-icon')).toHaveLength(1);
     expect(screen.getByTestId('story-changes')).toBeTruthy();
     expect(screen.getByTestId('story-pr')).toBeTruthy();

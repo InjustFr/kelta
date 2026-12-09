@@ -219,7 +219,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   await page.getByRole('tab', { name: 'List' }).click();
   // The Tickets row puts it with Claude, my move (#400), and says why in its tooltip.
   const ticket = page.locator('[data-key="jira-acme:SHOP-151"]');
-  await expect(ticket.locator('[data-mark]')).toHaveAttribute('data-mark', 'you');
+  await expect(ticket.locator('[data-testid="line-track"]')).toHaveAttribute('data-state', 'needs');
   await expect(ticket).toHaveAttribute('title', /Claude needs you, outside Kelta/);
 
   await page.evaluate(() => {

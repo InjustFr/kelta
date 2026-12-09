@@ -5,9 +5,8 @@
   import type { ProjectId, TabId } from '$lib/gen';
   import { dispatch } from '$lib/actions';
   import { pluginEnable } from '$lib/ipc/commands';
-  import { lampOf, plugins, projects, sessions, toasts } from '$lib/stores';
+  import { lampOf, plugins, sessions, toasts } from '$lib/stores';
   import { stateOf } from '$lib/state';
-  import { resolveProjectColor } from '$lib/theme';
   import { Button, ErrorState, Icon, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
 
   import { detached } from './detached';
@@ -184,7 +183,6 @@
   <section class="pane" class:focused aria-label={paneTitle(content, session)}>
     {#if labelled}
       <header
-        style:--project-color={resolveProjectColor(projects.byId(projectId)?.color)}
         class:asks={level === 'needs_input'}
         draggable="true"
         data-testid="pane-header"
@@ -313,7 +311,7 @@
 
   .pane.focused header {
     box-shadow:
-      inset 0 2px 0 var(--project-color, var(--k-accent)),
+      inset 0 2px 0 var(--k-accent),
       inset 0 -1px 0 var(--k-border);
   }
 
@@ -327,7 +325,7 @@
 
   .pane.focused header.asks {
     box-shadow:
-      inset 0 2px 0 var(--project-color, var(--k-accent)),
+      inset 0 2px 0 var(--k-accent),
       inset 0 -1px 0 var(--k-border);
   }
 

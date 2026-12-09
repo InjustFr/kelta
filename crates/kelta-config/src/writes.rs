@@ -32,6 +32,35 @@ pub(crate) struct Target {
     pub kind: FileKind,
 }
 
+/// Project lines (#650), in assignment order (the UI's LINES, ui/src/lib/theme/projectColor.ts).
+const LINES: [&str; 6] = ["teal", "azure", "cobalt", "violet", "orchid", "silver"];
+
+/// A theme slot's nearest line (#650); the UI reads a slot not yet moved the same way (SLOT_LINE).
+fn slot_line(slot: &str) -> &'static str {
+    match slot {
+        "blue" => "azure",
+        "bright-blue" => "cobalt",
+        "magenta" => "violet",
+        "red" | "bright-red" | "bright-magenta" => "orchid",
+        "yellow" | "bright-yellow" => "silver",
+        _ => "teal", // green, cyan and their bright twins
+    }
+}
+
+/// The next project's line (#650): the least used hue, first in LINES order; a hue already taken
+/// comes back cased (a ground stripe down its middle), so the 7th project reuses teal.
+fn next_line<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
+    let mut n = [0usize; LINES.len()];
+    for c in taken {
+        let hue = c.strip_prefix("line:").map(|h| h.trim_end_matches("-cased"));
+        if let Some(i) = hue.and_then(|h| LINES.iter().position(|l| *l == h)) {
+            n[i] += 1;
+        }
+    }
+    let i = (0..LINES.len()).min_by_key(|&i| n[i]).unwrap_or(0); // min_by_key keeps the first minimum
+    format!("line:{}{}", LINES[i], if n[i] > 0 { "-cased" } else { "" })
+}
+
 fn ensure_newline(mut s: String) -> String {
     if !s.is_empty() && !s.ends_with('\n') {
         s.push('\n');
@@ -508,10 +537,12 @@ impl ConfigService {
             &["project", "name"],
             json!(if draft.name.is_empty() { id.clone() } else { draft.name.clone() }),
         )?;
-        if let Some(c) = &draft.color {
-            set(&mut doc, &["project", "color"], json!(c))?;
-            check_color(&doc)?;
-        }
+        let color = match &draft.color {
+            Some(c) => c.clone(),
+            None => next_line(self.inner.read().projects.values().filter_map(|e| e.config.color.as_deref())),
+        };
+        set(&mut doc, &["project", "color"], json!(color))?;
+        check_color(&doc)?;
         if let Some(i) = &draft.icon {
             set(&mut doc, &["project", "icon"], json!(i))?;
         }
@@ -700,6 +731,49 @@ impl ConfigService {
             self.commit_text_locked(&g, &target, Self::finish_text(&target, &doc))?;
         }
         Ok(found.len())
+    }
+
+    /// Project colours become stored lines (#650), once: a `theme:<slot>` takes its nearest hue, a project
+    /// without a colour the next line in creation order (file birth time, else mtime, then id). A hex and a
+    /// colour the load rejected (a warning on `project.color`) stay as they are. Returns the files rewritten.
+    pub fn migrate_project_lines(&self) -> Result<usize, KeltaError> {
+        let g = self.gate.lock();
+        let mut taken: Vec<String> = Vec::new();
+        let mut moves: Vec<(PathBuf, String)> = Vec::new();
+        let mut bare = Vec::new();
+        for (stem, e) in &self.inner.read().projects {
+            if e.file.issues.iter().any(|i| i.path == "project.color") {
+                continue;
+            }
+            match e.config.color.as_deref() {
+                Some(c) if c.starts_with("theme:") => {
+                    let line = format!("line:{}", slot_line(&c[6..]));
+                    taken.push(line.clone());
+                    moves.push((e.file.path.clone(), line));
+                }
+                Some(c) => taken.push(c.to_owned()),
+                None => {
+                    let born = std::fs::metadata(&e.file.path)
+                        .and_then(|m| m.created().or_else(|_| m.modified()))
+                        .ok();
+                    bare.push((born, stem.clone(), e.file.path.clone()));
+                }
+            }
+        }
+        bare.sort();
+        for (_, _, path) in bare {
+            let line = next_line(taken.iter().map(String::as_str));
+            taken.push(line.clone());
+            moves.push((path, line));
+        }
+        for (path, line) in &moves {
+            let target = Target { path: path.clone(), kind: FileKind::Project };
+            let mut doc = self.read_doc(&target)?;
+            edit::set_path(&mut doc, &["project".to_owned(), "color".to_owned()], &json!(line))
+                .map_err(KeltaError::invalid)?;
+            self.commit_text_locked(&g, &target, Self::finish_text(&target, &doc))?;
+        }
+        Ok(moves.len())
     }
 
     /// Tools are personal (#243): move every project file's `[[tools]]` to the global file, once.

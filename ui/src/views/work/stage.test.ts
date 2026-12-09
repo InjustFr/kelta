@@ -3,7 +3,19 @@ import { describe, expect, it } from 'vitest';
 import * as samples from '$lib/gen/fixtures';
 
 import { phaseOf, type PhaseGit, type PhaseItem, type PhasePr } from './phase';
-import { CLAUDE, DEPLOY, MERGE, PR, REVIEW, workHeader, workStage, type Mark } from './stage';
+import {
+  CLAUDE,
+  DEPLOY,
+  lineOf,
+  MERGE,
+  PR,
+  REVIEW,
+  stage,
+  TICKET,
+  workHeader,
+  workStage,
+  type Mark,
+} from './stage';
 
 const item = { pr_url: null, review: null, feedback_at: null };
 
@@ -126,5 +138,13 @@ describe('workHeader (#428): the mark per phase row of FLOW §2.2', () => {
       section: 'in_flight',
     } as const;
     expect(workHeader(w(), waiting, null).why).toBe('Waiting on others: Claude working');
+  });
+});
+
+describe('lineOf (#650)', () => {
+  it('maps the six stages onto the five stations', () => {
+    expect(lineOf(stage(TICKET, 'you'))).toEqual({ at: 'plan', state: 'needs' });
+    expect(lineOf(stage(REVIEW, 'wait'))).toEqual({ at: 'review', state: 'working' });
+    expect(lineOf(stage(DEPLOY, 'broken'))).toEqual({ at: 'ship', state: 'failed' });
   });
 });

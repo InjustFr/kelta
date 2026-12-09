@@ -2109,9 +2109,13 @@ pub fn sources_from_trackers(existing: &[Source], projects: &[ProjectConfig]) ->
     out
 }
 
-/// A project or status colour: `theme:<slot>` or a hex.
+/// A status or tag colour: `theme:<slot>` or a hex.
 const COLOR_PATTERN: &str =
     r"^(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|theme:(bright-)?(red|green|yellow|blue|magenta|cyan))$";
+
+/// A project colour (#650): its line (`line:<hue>`, `-cased` from the 7th project on), or a slot or hex
+/// still read as before (a slot moves to its nearest line at startup).
+const PROJECT_COLOR_PATTERN: &str = r"^(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|theme:(bright-)?(red|green|yellow|blue|magenta|cyan)|line:(teal|azure|cobalt|violet|orchid|silver)(-cased)?)$";
 
 /// `[project]` table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS, JsonSchema)]
@@ -2120,9 +2124,10 @@ pub struct ProjectConfig {
     /// Must equal the file stem.
     pub id: ProjectId,
     pub name: String,
-    /// `theme:<slot>` follows the active theme's ANSI colour (`red`..`cyan`, `bright-red`..`bright-cyan`);
-    /// a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).
-    #[schemars(regex(pattern = COLOR_PATTERN))]
+    /// The project's line: teal, azure, cobalt, violet, orchid or silver as `line:<hue>` (`line:<hue>-cased` when
+    /// every hue is taken), set at creation in creation order. A legacy `theme:<slot>` moves to its nearest line
+    /// at startup; a `#rrggbb` hex stays as typed (`#rgb` reads as `#rrggbb`).
+    #[schemars(regex(pattern = PROJECT_COLOR_PATTERN))]
     pub color: Option<String>,
     /// 1-2 chars or sprite icon name.
     pub icon: Option<String>,

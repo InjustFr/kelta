@@ -27,7 +27,7 @@
   import { configFromSettings, terminalPool } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
   import type { RunState } from '$lib/state';
-  import { resolveProjectColor, resolveTheme } from '$lib/theme';
+  import { resolveTheme } from '$lib/theme';
   import { ICON_FOR } from '$lib/ui/icons';
   import {
     Badge,
@@ -36,6 +36,7 @@
     EmptyState,
     Icon,
     IconButton,
+    LineSwatch,
     resolveMotion,
     setMotion,
   } from '$lib/ui';
@@ -445,11 +446,8 @@
       >
         {#snippet meta()}
           {#if tab && active}
-            <span
-              class="project"
-              data-testid="view-header-project"
-              style:--project-color={resolveProjectColor(active.color) ?? 'var(--k-line-strong)'}
-              ><span class="chip" aria-hidden="true"></span>{active.name}</span
+            <span class="project" data-testid="view-header-project"
+              ><LineSwatch color={active.color} />{active.name}</span
             >
             {#if tabItem}
               <span class="branch" data-testid="view-header-branch"
@@ -607,14 +605,6 @@
     flex: none;
     color: var(--k-fg-muted);
     font-weight: normal;
-  }
-
-  .chip {
-    flex: none;
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--project-color);
   }
 
   .branch {

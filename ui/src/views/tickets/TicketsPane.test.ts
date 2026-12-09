@@ -648,7 +648,7 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     await waitFor(() => expect(row(container, 'SHOP-142')).not.toBeNull());
     expect(groupNames(container)).toEqual(['Up next 1', 'In the queue 1', 'Blocked 1']);
     expect(row(container, 'SHOP-142').classList.contains('dim')).toBe(true);
-    expect(row(container, 'SHOP-142').querySelector('.c-stage [role="img"]')).not.toBeNull();
+    expect(row(container, 'SHOP-142').querySelector('.c-stage [data-testid="line-track"]')).not.toBeNull();
     expect(row(container, 'SHOP-151').classList.contains('dim')).toBe(false);
     await press('G');
     await waitFor(() => expect(groupNames(container)).toEqual(['To Do 1', 'In Progress 1', 'Blocked 1']));
@@ -959,19 +959,19 @@ describe('TicketsPane split view', () => {
     expect(icon.getAttribute('aria-label')).not.toMatch(/^(Done|Working|Needs you|Failed|Idle)$/);
   });
 
-  it('a row with work sits on the stage track; Enter runs the next step, g opens the detail (#417)', async () => {
+  it('a row with work sits on the line track; Enter runs the next step, g opens the detail (#417)', async () => {
     await work.load();
     const w = work.forTicket({ account: 'jira-acme', key: 'SHOP-142', id: '10142' })!;
     work.upsert({ ...w, review_due: true });
     const { container } = mountBoard('list');
     await ready(container, 'SHOP-142');
-    // Now's stage track (#399, #400): a diff to review sits with Claude, my move; named on the selected row
-    const track = row(container, 'SHOP-142').querySelector('[role="img"]')!;
-    expect(track.getAttribute('aria-label')).toMatch(/^At Claude, your move/);
-    expect(track.textContent?.trim()).toBe('Claude');
-    expect(row(container, 'SHOP-151').querySelector('[role="img"]')?.getAttribute('aria-label')).toMatch(
-      /^At Ticket/,
-    );
+    // The line track (#650): a diff to review sits in Build, my move; a ticket without work in Plan
+    const track = row(container, 'SHOP-142').querySelector('[data-testid="line-track"]')!;
+    expect(track.getAttribute('data-state')).toBe('needs');
+    expect(track.getAttribute('data-at')).toBe('build');
+    expect(
+      row(container, 'SHOP-151').querySelector('[data-testid="line-track"]')?.getAttribute('data-at'),
+    ).toBe('plan');
     await press('?');
     expect(screen.getByTestId('list-keys').textContent).toContain('Review changes'); // named before Enter
     await press('Escape');

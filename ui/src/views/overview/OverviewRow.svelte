@@ -1,8 +1,7 @@
 <script lang="ts">
   // One Overview row (DIRECTION §5.1): state icon, title, project, Claude or workflow icon, elapsed; a second line by state.
   import { t } from '$lib/i18n/index.svelte';
-  import { resolveProjectColor } from '$lib/theme';
-  import { Icon, StateIcon } from '$lib/ui';
+  import { Icon, LineSwatch, StateIcon } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { questionOf } from '../work/phase';
@@ -63,10 +62,8 @@
     <span class="title"
       >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
     >
-    {#if row.project}<span
-        class="project"
-        style:--project-color={resolveProjectColor(row.project.color) ?? 'var(--k-line)'}
-        title={row.project.name}>{row.project.name}</span
+    {#if row.project}<span class="project" title={row.project.name}
+        ><LineSwatch color={row.project.color} />{row.project.name}</span
       >{/if}
     <span class="obj"
       >{#if row.run}<Icon name={ICON_FOR.workflow} size={14} label={t('Workflow run')} />{:else}<Icon
@@ -130,13 +127,14 @@
     margin-right: var(--k-s1);
   }
   .project {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
     flex: none;
     max-width: 16ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding-left: var(--k-s1);
-    border-left: 3px solid var(--project-color);
     font-size: var(--k-text-meta);
     color: var(--k-fg-muted);
   }

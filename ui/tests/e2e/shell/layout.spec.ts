@@ -222,11 +222,7 @@ test.describe('layout', () => {
     expect((await edge(0)).w).toBe('0px');
     const [b0, b1] = await Promise.all([sections.nth(0).boundingBox(), sections.nth(1).boundingBox()]);
     expect(b1!.x - (b0!.x + b0!.width)).toBe(1);
-    const projectColor = await panes(page)
-      .first()
-      .getByTestId('pane-header')
-      .evaluate((e) => getComputedStyle(e).getPropertyValue('--project-color').trim());
-    const accentLine = `${await cssColor(page, projectColor)} 0px 2px 0px 0px inset`;
+    const accentLine = `${await cssColor(page, 'var(--k-accent)')} 0px 2px 0px 0px inset`;
     const shadow = (i: number) =>
       panes(page)
         .nth(i)

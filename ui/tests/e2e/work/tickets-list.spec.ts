@@ -98,16 +98,16 @@ test('a background run claim shows on the ticket row and follows report_progress
       },
       [state, phase, note] as const,
     );
-  // The row's stage track (#400): with Claude, waiting while it runs, broken once it is blocked.
-  const mark = row(page, 'SHOP-160').locator('[data-mark]');
+  // The row's line track (#650): working while it runs, failed once it is blocked.
+  const mark = row(page, 'SHOP-160').locator('[data-testid="line-track"]');
   const run = page.getByTestId('ticket-detail').locator('[data-run]');
 
   await report('running', 'Implement', null);
-  await expect(mark).toHaveAttribute('data-mark', 'wait');
+  await expect(mark).toHaveAttribute('data-state', 'working');
   await expect(run).toContainText('kelta-ticket-pass · Implement');
 
   await report('blocked', 'Review', '2 unresolved review findings');
-  await expect(mark).toHaveAttribute('data-mark', 'broken');
+  await expect(mark).toHaveAttribute('data-state', 'failed');
   await expect(run).toContainText('kelta-ticket-pass · Review');
   await expect(run).toHaveAttribute('title', '2 unresolved review findings');
 
@@ -115,7 +115,7 @@ test('a background run claim shows on the ticket row and follows report_progress
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   const nowRow = page.getByTestId('inbox-pane').locator('[data-row="w:wi-run-160"]');
   await expect(nowRow).toContainText('2 unresolved review findings');
-  await expect(nowRow.locator('[data-mark]')).toHaveAttribute('data-mark', 'broken');
+  await expect(nowRow.locator('[data-testid="line-track"]')).toHaveAttribute('data-state', 'failed');
 });
 
 test('b in the detail blocks the ticket: the row shows Blocked; b again unblocks', async ({ page }) => {
