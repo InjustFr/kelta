@@ -67,7 +67,7 @@
     role="presentation"
     onpointerenter={() => hover(true)}
     onpointerleave={() => hover(false)}
-    >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
+    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}</span
   >
   <LineTrack color={row.project?.color} {...trackOf(row)} />
   <span class="status">
@@ -113,7 +113,6 @@
     padding: 0 var(--k-s3) 0 var(--k-s1);
   }
   .key {
-    margin-right: var(--k-s1);
     color: var(--ink-3);
   }
   .status {

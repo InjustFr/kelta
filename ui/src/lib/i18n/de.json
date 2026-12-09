@@ -3039,5 +3039,7 @@
   "PR opened": "PR geöffnet",
   "CI passing": "CI erfolgreich",
   "CI failing": "CI fehlgeschlagen",
-  "Failed at {phase}": "Fehlgeschlagen bei {phase}"
+  "Failed at {phase}": "Fehlgeschlagen bei {phase}",
+  "{label}, shown": "{label}, angezeigt",
+  "{label}, hidden": "{label}, ausgeblendet"
 }

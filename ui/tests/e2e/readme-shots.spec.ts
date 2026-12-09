@@ -165,7 +165,7 @@ test('overview: Home, every work item grouped by project on line tracks', async 
   await ask(page);
   await page.getByTestId('header-home').click();
   await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`).click();
-  await expect(page.getByTestId('home-pane')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
   await shoot(page, 'overview');
 });
 
@@ -173,7 +173,7 @@ test('capture: New over Home, one task started, the next typed', async ({ page }
   await boot(page, 'macos');
   await tailBilling(page);
   await page.getByTestId('header-home').click();
-  await expect(page.getByTestId('home-pane')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
   await page.keyboard.press('Meta+N');
   await expect(page.locator('#capture-text')).toBeFocused();
   await page.keyboard.type('Add a Retry-After header to the 429 response');

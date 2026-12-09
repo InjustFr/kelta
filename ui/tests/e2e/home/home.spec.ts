@@ -8,6 +8,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const FAILED = '0199a6b2-0000-7000-8000-0000000000f1';
 
 const pane = (p: Page) => p.getByTestId('home-pane');
+const listbox = (p: Page) => p.getByTestId('home-listbox');
 const rowsOf = (p: Page) => p.getByTestId('home-row');
 const row = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
 const lane = (p: Page, id: string) => p.locator(`[data-testid="home-lane"][data-project="${id}"]`);
@@ -55,7 +56,7 @@ async function open(page: Page): Promise<void> {
     [FAILED],
   );
   await page.getByTestId('header-home').click();
-  await expect(pane(page)).toBeFocused();
+  await expect(listbox(page)).toBeFocused();
 }
 
 async function pushEvents(page: Page, n: number): Promise<void> {
@@ -141,17 +142,17 @@ test("J and K move the focus, Enter opens the selected session's tab", async ({ 
   const all = await page
     .locator('[data-testid="home-lane"] [data-testid="home-row"]')
     .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-  await expect(pane(page)).toHaveAttribute('role', 'listbox');
+  await expect(listbox(page)).toHaveAttribute('role', 'listbox');
   await expect(lane(page, 'shop')).toHaveAttribute('role', 'group');
   await expect(row(page, all[0]!)).toHaveAttribute('role', 'option');
   await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
-  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await page.keyboard.press('j');
   await expect(row(page, all[1]!)).toHaveAttribute('aria-selected', 'true');
-  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[1]}`);
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[1]}`);
   await page.keyboard.press('k');
   await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
-  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await row(page, SESSIONS.shopClaude).click();
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
@@ -162,6 +163,30 @@ test("J and K move the focus, Enter opens the selected session's tab", async ({ 
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
     ),
   ).toHaveCount(1);
+});
+
+test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
+  page,
+}) => {
+  await open(page);
+  const stray = await listbox(page).evaluate((box) => [
+    ...[...box.children].filter((e) => e.getAttribute('role') !== 'group').map((e) => e.tagName),
+    ...[
+      ...box.querySelectorAll(
+        'button, a[href], input, select, nav, aside, header, footer, main, [role="region"], [role="navigation"]',
+      ),
+    ]
+      .filter((e) => e.getAttribute('role') !== 'option')
+      .map((e) => e.tagName),
+  ]);
+  expect(stray).toEqual([]);
+  const keyed = rowsOf(page)
+    .filter({ has: page.locator('.key') })
+    .first();
+  const key = (await keyed.locator('.key').textContent())!.trim();
+  const title = (await keyed.locator('.title').textContent())!.replace(key, '').trim();
+  const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await expect(keyed).toHaveAccessibleName(new RegExp(`^${escape(key)} ${escape(title)}`));
 });
 
 test('Enter on a run without a session reaches its outside Claude, not a board', async ({ page }) => {
@@ -180,21 +205,21 @@ test('done today folds into "N done today"; a click or the right arrow expands i
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   });
   await page.getByTestId('header-home').click();
-  await expect(pane(page)).toBeFocused();
+  await expect(listbox(page)).toBeFocused();
   const fold = lane(page, 'shop').getByTestId('home-fold');
   const done = lane(page, 'shop').locator('[data-state="finished"]');
   await expect(fold).toHaveText(/^\s*\d+ done today/);
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold).toHaveAccessibleName(/^\d+ done today, hidden$/);
   await expect(done).toHaveCount(0);
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(done).toHaveCount(n);
+  await expect(fold).toHaveAccessibleName(/^\d+ done today, shown$/);
   await fold.click();
   await expect(done).toHaveCount(0);
   await lane(page, 'shop').getByTestId('home-row').first().click();
   await page.keyboard.press('ArrowRight');
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(done).toHaveCount(n);
 });
 
 const DROP = 'Control+Shift+Backspace';
@@ -340,12 +365,12 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await expect(failed).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid="home-list"] [aria-selected="true"]')).toHaveCount(1);
-  await expect(pane(page)).toBeFocused();
+  await expect(listbox(page)).toBeFocused();
   await page.waitForTimeout(3100);
   await page.getByTestId('header-terminals').click();
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
   await page.getByTestId('header-home').click();
-  await expect(pane(page)).toBeFocused();
+  await expect(listbox(page)).toBeFocused();
   await expect(since).toHaveCount(0);
   await expect(page.getByTestId('home-since-line')).toHaveCount(0);
 });
