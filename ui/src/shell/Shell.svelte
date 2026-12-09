@@ -6,7 +6,7 @@
 
   import type { AnyComponent } from '$app/registry';
   import { dispatch } from '$lib/actions';
-  import { setLocale, t, tn } from '$lib/i18n/index.svelte';
+  import { setLocale, t } from '$lib/i18n/index.svelte';
   import { onUiEvent } from '$lib/ipc/events';
   import { appInfo, sessionSpawnTemplate, terminalSetPalette } from '$lib/ipc/commands';
   import { keyManager } from '$lib/keys';
@@ -44,7 +44,6 @@
 
   import { confirms, prompts } from './confirm.svelte';
   import { closeDetachedWindow, detached } from './detached';
-  import { focus } from './focus.svelte';
   import DialogHost from './DialogHost.svelte';
   import JumpHud from './JumpHud.svelte';
   import GlobalHost from './GlobalHost.svelte';
@@ -425,7 +424,7 @@
 </script>
 
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
-  {#if !detached && !focus.on && !sidebar.collapsed}
+  {#if !detached && !sidebar.collapsed}
     <Sidebar />
   {/if}
   <div class="main">
@@ -494,17 +493,6 @@
             ></span
           >
         {/if}
-        {#if focus.on}
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('Leave focus')}
-            title={`${t('Leave focus')} ${t('or Esc Esc outside a terminal')}`}
-            data-testid="work-leave-focus"
-            chord={chordFor('view.focus')}
-            onclick={() => void focus.leave()}>{t('Leave focus')}</Button
-          >
-        {/if}
         {#if tab && hasInfo(tab)}
           <IconButton
             icon={ICON_FOR.info}
@@ -569,11 +557,6 @@
   <SheetHost />
   <DialogHost />
   <ToastHost />
-  {#if focus.held > 0}
-    <div class="held" role="status" data-testid="focus-held">
-      {tn('{n} update held until you leave focus', '{n} updates held until you leave focus', focus.held)}
-    </div>
-  {/if}
   <JumpHud />
 </main>
 
@@ -652,7 +635,6 @@
     flex: none;
   }
 
-  /* Focus mode (#442): what leaving will sum up, quiet at the bottom right, under the toasts. */
   .prefix {
     position: absolute;
     left: var(--k-space-3);
@@ -664,19 +646,6 @@
     color: var(--k-accent);
     font-size: var(--k-font-size-sm);
     font-weight: var(--k-weight-strong);
-    pointer-events: none;
-  }
-
-  .held {
-    position: fixed;
-    right: var(--k-space-5);
-    bottom: var(--k-space-2);
-    padding: var(--k-space-1) var(--k-space-3);
-    border: 1px solid var(--k-border);
-    border-radius: 999px;
-    background: var(--k-bg-float);
-    color: var(--k-fg-muted);
-    font-size: var(--k-font-size-sm);
     pointer-events: none;
   }
 </style>

@@ -6,6 +6,8 @@ import { msg, t } from '$lib/i18n/index.svelte';
 import { settings } from '$lib/stores';
 import type { SettingsSectionId } from '$app/registry';
 
+import { TRACKER_KEYS } from '../copy/worktree';
+
 export const SECTION_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>> = {
   general: ['app', 'window'],
   keys: ['keys'],
@@ -53,6 +55,9 @@ export const pageOf = (id: SettingsSectionId): SettingsSectionId =>
 const TRACKER_SECTIONS: readonly SettingsSectionId[] = ['sources', 'reviews', 'tags'];
 export const sectionShown = (id: SettingsSectionId): boolean =>
   settings.trackerViews || !TRACKER_SECTIONS.includes(id);
+
+/** A key with a row to show: ticket and PR keys have none while `app.tracker_views` is off. */
+export const keyShown = (path: string): boolean => settings.trackerViews || !TRACKER_KEYS.includes(path);
 
 /** Rarely changed keys: rendered under the section's collapsed "Advanced" block, still searchable. */
 export const ADVANCED: readonly string[] = [
@@ -129,7 +134,7 @@ export const SECTION_BLURB: Partial<Record<SettingsSectionId, string>> = {
   editors: msg(
     'Editors Kelta can open files in. A preset set here replaces the one with the same name from a broader level.',
   ),
-  worktree: msg('What Kelta does to tickets, branches and pull requests as work moves from start to merge.'),
+  worktree: msg('What Kelta does to branches and branch folders as work moves from start to merge.'),
   reviews: msg('Which pull / merge requests appear in the review lists.'),
   tags: msg(
     'Local tags: reminders you put on tickets and pull requests. Kept in Kelta, never sent to a tracker or code host.',

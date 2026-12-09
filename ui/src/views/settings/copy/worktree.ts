@@ -4,11 +4,29 @@ import type { CopyTable } from './index';
 
 const STARTING = msg('Starting');
 const FOLDER = msg('Branch folder');
-const PR = msg('Pull request');
+export const PR = msg('Pull request');
 const MERGE = msg('After merge');
 const LIMITS = msg('Limits');
 /** Group headings in the order work happens; Worktree.svelte links to each. */
 export const STAGES = [STARTING, FOLDER, PR, MERGE, LIMITS] as const;
+
+/** Ticket and pull request keys: Work items leaves them out while `app.tracker_views` is off (DIRECTION §3). */
+export const TRACKER_KEYS: readonly string[] = [
+  'work.on_start.assign_me',
+  'work.on_start.transition_to',
+  'work.on_start.comment',
+  'work.on_pr.transition_to',
+  'work.on_pr.comment',
+  'work.on_merge.transition_to',
+  'work.pr.title_template',
+  'work.pr.body_template',
+  'work.pr.draft',
+  'work.pr.merge_method',
+  'work.solo',
+  'tickets.wip_limit',
+  'work.review_template',
+  'worktree.type_map',
+];
 
 const BOARD_WINS = msg("A source's status map, when set, overrides this move.");
 
@@ -136,7 +154,7 @@ export default {
     group: MERGE,
     order: 30,
     label: msg('Offer to delete the branch folder'),
-    help: msg('Once the pull request is merged, Finish offers to remove the branch folder.'),
+    help: msg('Once the work is merged, Finish offers to remove the branch folder.'),
   },
 
   'tickets.wip_limit': {
@@ -163,7 +181,7 @@ export default {
   'work.on_merge.transition_to': { label: msg('Ticket move after merge'), help: BOARD_WINS },
   'work.scratch_branch_template': {
     label: msg('Scratch branch name'),
-    help: msg('Branch of a work item started without a ticket; {slug} is its first line as a slug.'),
+    help: msg('Branch of a scratch work item; {slug} is its first line as a slug.'),
   },
   'work.review_template': {
     label: msg('Sessions a review opens'),
@@ -187,9 +205,7 @@ export default {
   },
   'worktree.cleanup': {
     label: msg('Branch folder cleanup'),
-    help: msg(
-      'Ask, delete automatically or keep the branch folder once its pull request is merged or its ticket is done.',
-    ),
+    help: msg('Ask, delete automatically or keep the branch folder once its work is finished.'),
   },
   'ports.range': {
     label: msg('Port range'),

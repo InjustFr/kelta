@@ -552,28 +552,6 @@ describe('Esc Esc in a tool terminal (#412)', () => {
   });
 });
 
-describe('Esc Esc outside a terminal (#421)', () => {
-  const esc = () => press({ code: 'Escape', key: 'Escape' });
-
-  it('leaves focus mode only while view.unfocus is registered, never from a terminal or a field', () => {
-    let focused = true;
-    const { manager, ids, setCtx } = setup({ hasAction: (id) => id !== 'view.unfocus' || focused });
-    expect(manager.handleKeyDown(esc())).toBe('pass');
-    expect(manager.handleKeyDown(esc())).toBe('consumed');
-    expect(ids()).toEqual(['view.unfocus']);
-    focused = false;
-    manager.handleKeyDown(esc());
-    expect(manager.handleKeyDown(esc())).toBe('pass');
-    focused = true;
-    for (const ctx of [TERMINAL, { ...GLOBAL, textInput: true }, { ...GLOBAL, overlay: true }]) {
-      setCtx(ctx);
-      manager.handleKeyDown(esc());
-      expect(manager.handleKeyDown(esc())).toBe('pass');
-    }
-    expect(ids()).toEqual(['view.unfocus']);
-  });
-});
-
 describe('which-key panel', () => {
   const prefix = (): KeyboardEvent => ctrlShift('Space', ' ');
   const key = (k: string, code = `Key${k.toUpperCase()}`): KeyboardEvent => press({ code, key: k });
@@ -661,7 +639,7 @@ describe('which-key panel', () => {
     expect(off.groups.map((g) => g.group)).toEqual(['goto', 'panes', 'tools']);
     const goto = off.groups.find((g) => g.group === 'goto')!.hints;
     expect(goto).toContainEqual({ key: 't', action: 'tickets.open', label: 'Tickets' });
-    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Work row' }); // one line
+    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Tab 1–9' }); // one line
     const keys = off.groups.flatMap((g) => g.hints.map((h) => h.key));
     expect(keys).not.toContain('ArrowLeft');
     expect(keys).not.toContain('h'); // bound, not listed

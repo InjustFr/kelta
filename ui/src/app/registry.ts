@@ -28,7 +28,6 @@ export interface PaneProps<K extends PaneKind = PaneKind> {
 
 export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
   terminal: () => import('../views/terminal/TerminalPane.svelte'),
-  claude_runs: () => import('../views/terminal/WorkflowRunsPane.svelte'),
   tickets: () => import('../views/tickets/TicketsPane.svelte'),
   ticket_detail: () => import('../views/tickets/TicketDetailPane.svelte'),
   reviews: () => import('../views/reviews/ReviewsPane.svelte'),

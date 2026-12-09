@@ -1,4 +1,4 @@
-// Action handlers owned by the shell (BUILD_PLAN §2.4): palette.*, project.*, inbox.open, rail.toggle, view.focus, tab.*,
+// Action handlers owned by the shell (BUILD_PLAN §2.4): palette.*, project.*, inbox.open, rail.toggle, tab.*,
 // session.new, capture.open, pane.*, attention.*, nav.*, terminal.*, editor.send_selection, editor.quickfix_claude, and the
 // terminal file links, app.restart. Loaded eagerly by main.ts.
 
@@ -31,7 +31,6 @@ import {
   toggleZoomFocused,
 } from './nav';
 import { navStep, toggleNow } from './jumplist';
-import { focus } from './focus.svelte';
 import { listScope } from './scope.svelte'; // also wires the layout migration's scope (#409) before any layout loads
 import { sidebar } from './sidebar-state.svelte';
 import { restartApp } from './updates.svelte';
@@ -154,7 +153,6 @@ registerAction('overview.open', () => openView('overview'));
 registerAction('scope.clear', () => listScope.set(null));
 registerAction('workflows.open', () => openView('workflows'));
 registerAction('rail.toggle', () => sidebar.toggle());
-registerAction('view.focus', () => focus.toggle());
 registerAction('toast.run_last', async () => {
   const last = toasts.lastActionable;
   if (last) await toasts.run(last.id);

@@ -23,7 +23,7 @@ import TrackerSources from './TrackerSources.svelte';
 let mock: MockControls;
 
 beforeEach(async () => {
-  const created = createMockTransport();
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
   mock = created.controls;
   setTransport(created.transport);
   await ipc.settingsSet({ layer: 'global', path: 'accounts.jira-acme', value: { kind: 'jira' } });

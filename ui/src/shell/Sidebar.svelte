@@ -68,7 +68,7 @@
   const failed = $derived(counts.failed);
   const running = $derived(workflowRuns.list.filter((r) => isRunning(stateOfRun(r, sessions.all))).length);
 
-  // The footer line (DIRECTION §4.7): what the status bar said, `Claude 3/4 · 5h 41%`.
+  // The footer line (DIRECTION §4.7): `Claude 3/4 · 5h 41%`.
   const slots = $derived(claudeSlots());
   const five = $derived(latestWindow(sessions.all, 'five_hour'));
   const usage = $derived(
