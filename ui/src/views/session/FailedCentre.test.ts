@@ -73,6 +73,7 @@ describe('FailedCentre', () => {
       now: Date.now(),
       shown: false,
       onleave: () => {},
+      selected: false,
       onpick: () => {},
       oncurrent: () => {},
     });
