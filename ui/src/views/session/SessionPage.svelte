@@ -319,7 +319,6 @@
 
 <style>
   .session {
-    container: session / inline-size;
     display: grid;
     grid-template-rows: 72px 64px minmax(0, 1fr) auto;
     height: 100%;
@@ -448,7 +447,7 @@
     border-left: 1px solid var(--rule-1);
   }
 
-  @container session (max-width: 1279px) {
+  @media (max-width: 1279px) {
     .cols,
     .cols:has(> .right) {
       grid-template-columns: 260px minmax(0, 1fr);

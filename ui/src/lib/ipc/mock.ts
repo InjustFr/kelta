@@ -152,6 +152,7 @@ export interface MockState {
   outside: OutsideSession[];
   /** `session_text_tail` text per session id, over the generated lines (e2e: a Claude menu in the tail, #580). */
   tails: Record<string, string>;
+  diffText?: FileDiff[];
   /** `app_update_status`; `app_update_check` stamps `checked_at`. */
   update: UpdateStatus;
 }
@@ -2132,7 +2133,7 @@ export function createMockTransport(options: MockOptions = {}): {
     work_delta_files: ({ id }) => (work(id).delta ? clone(DELTA_FILES) : []),
     work_diff_text: ({ id }) => {
       work(id);
-      return clone(DIFF_TEXT);
+      return clone(state.diffText ?? DIFF_TEXT);
     },
     work_send: ({ id, prompt, files, threads, feedback_at }) => {
       const w = work(id);
