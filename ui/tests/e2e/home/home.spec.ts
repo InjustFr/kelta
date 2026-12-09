@@ -349,8 +349,31 @@ test('with nothing needing you, an arriving decision under the pointer moves no 
   await needs(page, SESSIONS.shopClaude);
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('data-state', 'needs');
   await expect(page.getByTestId('decision-panel')).toHaveCount(0);
+  await expect(page.getByTestId('home-headline')).not.toContainText('Nothing needs you');
   expect(await boxes()).toEqual(before);
   await page.getByTestId('header-home').hover();
+  await expect(page.getByTestId('decision-panel')).toHaveCount(1);
+});
+
+test('a run that failed while you were away reaches the decision panel on the next visit', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+      Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+  });
+  await page.getByTestId('header-terminals').click();
+  await expect(pane(page)).toHaveCount(0);
+  await page.evaluate(() => {
+    const stores = window.__kelta!.stores;
+    stores.workflowRuns.list = stores.workflowRuns.list.filter((r) => r.run_id !== 'wf_f6a7b8c9');
+  });
+  await page.keyboard.press(HOME);
+  await expect(listbox(page)).toBeFocused();
   await expect(page.getByTestId('decision-panel')).toHaveCount(1);
 });
 

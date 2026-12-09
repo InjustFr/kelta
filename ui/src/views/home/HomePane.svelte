@@ -1,7 +1,7 @@
 <script lang="ts">
   // Home (#658): every work item, grouped by project, each on its own line track.
   import type { PaneProps } from '$app/registry';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
@@ -27,7 +27,7 @@
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
+  import { canDrop, decisions, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
   import { expanded, home } from './state.svelte';
 
@@ -42,7 +42,14 @@
 
   // The runs (#579): the store refreshes them while Home shows.
   $effect(() => {
-    if (shown) return workflowRuns.watch();
+    if (!shown) return;
+    const off = workflowRuns.watch();
+    void workflowRuns.settled.then(tick).then(() => {
+      if (!mounting) return;
+      mounting = false;
+      if (root?.contains(document.activeElement)) hold();
+    });
+    return off;
   });
 
   const rail = $derived(railProjects());
@@ -56,9 +63,14 @@
     held = null;
     asked.clear();
   };
+  let mounting = true;
   const hold = (): void => {
     if (held) return;
     held = openIds(live);
+  };
+  const touch = (): void => {
+    mounting = false;
+    hold();
   };
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
 
@@ -67,6 +79,7 @@
   const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
   const doneShown = (l: Lane) => home.filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
+  const queued = $derived(decisions(rows).length);
   const headline = $derived(phrases(counts(all)));
   const view = $derived(
     settled
@@ -227,6 +240,7 @@
   ]);
 
   function onkeydown(e: KeyboardEvent): void {
+    touch();
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
     if (e.key !== 'ArrowRight' || !cur) return;
     const l = view.find((x) => x.open.includes(cur) || x.done.includes(cur));
@@ -247,13 +261,13 @@
   tabindex="-1"
   onfocus={() => listbox?.focus({ preventScroll: true })}
   {onkeydown}
-  onfocusin={hold}
+  onfocusin={() => !mounting && hold()}
   onfocusout={(e) => {
     if (!over && !root?.contains(e.relatedTarget as Node | null)) release();
   }}
   onpointerenter={() => {
     over = true;
-    hold();
+    touch();
   }}
   onpointerleave={() => {
     over = false;
@@ -263,7 +277,7 @@
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length}
     <p class="headline" data-testid="home-headline">
-      {#if !panelId}{t('Nothing needs you.') + ' '}{/if}
+      {#if !queued}{t('Nothing needs you.') + ' '}{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
