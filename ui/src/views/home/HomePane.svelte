@@ -452,7 +452,7 @@
   }
   /* A narrow pane keeps the status word: the track shrinks, the stations header goes. */
   @container (max-width: 700px) {
-    .home {
+    .list {
       --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
     }
     .stations {
