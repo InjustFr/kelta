@@ -135,9 +135,29 @@ const SLOT_LINE: Record<Slot, Line> = {
   'bright-cyan': 'teal',
 };
 
+const LINE_HEX: Record<Line, string> = {
+  teal: '#2ec8b8',
+  azure: '#4aa8ff',
+  cobalt: '#6f86ff',
+  violet: '#9c7cff',
+  orchid: '#d77be6',
+  silver: '#aeb9b3',
+};
+
+const LINE_OKLAB = LINES.map((l) => oklab(parseHex(LINE_HEX[l])!));
+
+/** The nearest line of a hex in oklab, against the dark-theme line colours (writes.rs hex_line). */
+function nearestLine(hex: string): Line {
+  const c = oklab(parseHex(hex)!);
+  const dist = (o: readonly number[]) => Math.hypot(o[0]! - c[0], o[1]! - c[1], o[2]! - c[2]);
+  return LINES.reduce((best, l, i) =>
+    dist(LINE_OKLAB[i]!) < dist(LINE_OKLAB[LINES.indexOf(best)]!) ? l : best,
+  );
+}
+
 /** How a project's stored colour paints its line: stroke only, in LineTrack and LineSwatch (never text or
- *  fills). `line:<hue>[-cased]`; a slot not yet moved reads as its nearest line, a legacy Bezel hex too;
- *  any other hex as typed. */
+ *  fills). `line:<hue>[-cased]`; a slot not yet moved reads as its nearest line, a legacy Bezel hex too and
+ *  any other hex the nearest line by oklab distance, so no project line is ever red or amber. */
 export function projectLine(stored: string | null | undefined): { color: string; cased: boolean } | null {
   const m = stored?.match(/^line:([a-z]+)(-cased)?$/);
   if (m) {
@@ -146,5 +166,5 @@ export function projectLine(stored: string | null | undefined): { color: string;
       : null;
   }
   const c = parseProjectColor(stored);
-  return c && { color: 'hex' in c ? c.hex : `var(--line-${SLOT_LINE[c.slot]})`, cased: false };
+  return c && { color: `var(--line-${'hex' in c ? nearestLine(c.hex) : SLOT_LINE[c.slot]})`, cased: false };
 }

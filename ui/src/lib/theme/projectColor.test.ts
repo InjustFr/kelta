@@ -9,6 +9,7 @@ import {
   LEGACY_SWATCHES,
   parseProjectColor,
   pickerSlots,
+  LINES,
   projectLine,
   resolveProjectColor,
   slotLabel,
@@ -102,10 +103,24 @@ describe('projectLine (#650)', () => {
     ['theme:blue', line('azure')],
     ['theme:bright-magenta', line('orchid')],
     ['#3e7cb1', line('azure')],
-    ['#ff8800', { color: '#ff8800', cased: false }],
-    ['#f80', { color: '#ff8800', cased: false }],
+    ['#ff8800', line('silver')],
+    ['#f80', line('silver')],
+    ['#e07a5f', line('silver')],
+    ['#3d85c6', line('cobalt')],
+    ['#81b29a', line('silver')],
+    ['#2ec8b8', line('teal')],
     [null, null],
   ])('%s', (stored, want) => expect(projectLine(stored)).toEqual(want));
+});
+
+describe('projectLine hexes', () => {
+  it('snaps every sampled hex to one of the six line hues', () => {
+    const lines = new Set(LINES.map((l) => `var(--line-${l})`));
+    const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+    for (let n = 0; n <= 0xffffff; n += 0x1357f) {
+      expect(lines.has(projectLine(hex(n))!.color)).toBe(true);
+    }
+  });
 });
 
 describe('pickerSlots', () => {
