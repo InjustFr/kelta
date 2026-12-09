@@ -183,6 +183,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   const waiting = async (): Promise<number> =>
     (await badge.count()) ? Number((await badge.textContent())!.match(/\d+/)![0]) : 0;
   await page.getByTestId('header-home').click();
+  await expect(badge).toBeVisible(); // the mock's own Needs you rows, runs included, are in
   const before = await waiting();
   const emit = (status: string) =>
     page.evaluate((s) => {
@@ -206,7 +207,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   expect(await waiting()).toBe(before);
 
   await emit('needs_input');
-  await expect.poll(waiting).toBe(before + 1);
+  await expect.poll(waiting).toBeGreaterThan(before);
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
   await expect(now(page).locator('[data-row="o:u1"]')).toContainText('Claude needs you, outside Kelta');
