@@ -160,7 +160,7 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `palette.open` | Cmd+K | Ctrl+Shift+K | `:` |
 | `project.switcher` (the palette filtered to projects) | Cmd+P | Ctrl+Shift+P | `p` |
 | `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it) | unbound | unbound | |
-| `project.goto.1..9` (label "Go to rail row N": row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
+| `project.goto.1..9` (label "Go to tab N": tab row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
 | `tool.goto.1..9` (tool N in config order: opens it zoomed in the current tab, pressed again while in front hides it; a web tool in front goes back with `nav.back`, one that takes a project asks for another project) | Cmd+Alt+1..9 | Ctrl+Alt+Shift+1..9 | |
 | `overview.open` (label "Open Overview") | Cmd+0 | Ctrl+Shift+0 | `0` |
 | `inbox.open` (label "Open Queue"; only with `app.tracker_views` on; on the Queue the chord goes back, FLOW §7) | Cmd+Shift+0 | Ctrl+Alt+Shift+0 | |
@@ -198,7 +198,6 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `terminal.copy` / `terminal.paste` | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V | `[` / `]` |
 | `settings.open` | Cmd+, | Ctrl+Shift+, | `,` |
 | `rail.toggle` ("Toggle sidebar": hides or shows the sidebar; no icon column) | Cmd+B | Ctrl+Shift+B | `b` |
-| `view.focus` ("Focus mode", #421: hides the sidebar and the Info drawer; background info toasts and desktop notifications are held, a blocked Claude still notifies and still counts on Overview's badge while `notifications.focus_allow_blocked`; `Esc` `Esc` outside a terminal leaves with one toast summing up what was held; the layout comes back as it was; palette and prefix `f` only, no chord) | unbound | unbound | `f` |
 | `app.restart` (the sidebar footer's Update ready · Restart; asks first when a working Claude session would stop) | unbound | unbound | |
 | `window.toggle` (global) | via `kelta-ctl toggle` bound in the compositor/system | | |
 

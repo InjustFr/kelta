@@ -87,7 +87,7 @@ describe('shell actions', () => {
     expect(ui.captureProject).toBeNull();
   });
 
-  it('project.goto.N (rail row N), project.next and inbox.open navigate', async () => {
+  it('project.goto.N (sidebar tab N), project.next and inbox.open navigate', async () => {
     await layout.ensure('billing');
     await layout.ensure('shop');
     await dispatch('project.goto.4'); // sidebar rows: shop's 3 tabs, then billing's

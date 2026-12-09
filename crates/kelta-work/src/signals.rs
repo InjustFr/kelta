@@ -84,7 +84,7 @@ impl WorkService {
         // changes waits on Louis (`claude_blocked`); ready to review and finished can wait (`claude_done`).
         let settings = core.settings(Some(&item.project_id));
         let ns = &settings.notifications;
-        // Critical = blocked: focus mode (#421) lets only those through.
+        // Critical = blocked.
         let (en, on, urgency) = match delta {
             Some(Some(_)) => ("{} ready to review", ns.claude_done, Urgency::Normal),
             Some(None) => ("{}: Claude replied", ns.claude_blocked, Urgency::Critical),

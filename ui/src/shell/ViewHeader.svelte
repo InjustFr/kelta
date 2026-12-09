@@ -10,7 +10,6 @@
   import type { RunState } from '$lib/state';
   import { currentPlatform, Icon, IconButton, StateIcon } from '$lib/ui';
 
-  import { focus } from './focus.svelte';
   import { sidebar } from './sidebar-state.svelte';
 
   let {
@@ -74,7 +73,7 @@
 
 <header
   class="view-header"
-  class:inset={custom && mac && (sidebar.collapsed || focus.on)}
+  class:inset={custom && mac && sidebar.collapsed}
   data-tauri-drag-region
   data-testid="view-header"
   data-custom={custom || undefined}

@@ -22,18 +22,18 @@ And the two questions behind them, asked many times a day with many things in fl
 Kelta has three surfaces, an overlay and a sidebar (DESIGN §1.1). **Overview**, **Session** and **Workflows** come first; the places below exist with `app.tracker_views` on:
 
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Your move**, **Claude working**, **Waiting on others**. It answers both questions on one screen.
-- **Desk**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions ⌘.`) and the Info drawer, the item's story in stage order (§2.4).
+- **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions ⌘.`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
 - **Sidebar**: New, Overview, Workflows, the Tracker group (the three places above), then each project's tabs in a stable order (the order they started).
 
-The loop runs through them: pick a ticket in the Library, start it (`s`), Claude works on the Desk, the Queue calls you back when it stops (`⌘J`), you review (`↵`), ship (`p`), and the pull request waits on others in the Queue until it merges.
+The loop runs through them: pick a ticket in the Library, start it (`s`), Claude works in its work tab, the Queue calls you back when it stops (`⌘J`), you review (`↵`), ship (`p`), and the pull request waits on others in the Queue until it merges.
 
 ### 1.2 Rules
 
 - **The work item is the unit of parallel work.** One branch, one worktree, one Claude conversation, at most one PR, with or without a ticket. Everything Louis does to his own code goes through a work item. A ticket that ships as several PRs (parts, two repos, a follow-up fix) holds several unfinished work items, one per PR (#456).
 - **Every work item has exactly one next action**, derived from its state. The same action is `↵` on its row in the Queue, the primary button in its Info drawer, and `⌘↵` (or `⌘.` `↵`) from inside Claude or nvim. Learn one key, use it everywhere.
-- **Five keys first.** `↵` the next step, `⌘.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
-- **One call signal (the attention budget).** In the window only a Claude blocked on you calls: Overview's badge in the sidebar, `⌘J`, the row's state icon. Everything else waits in the Queue without asking: a finished Claude does not notify by default (`notifications.claude_done`), and an info toast closes when you leave the view that raised it. Focus mode (§7) holds the other desktop notifications (review requests, checks, merges) and background toasts too, never a blocked Claude.
+- **Five keys first.** `↵` the next step, `⌘.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` Overview, `⇧⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
+- **One call signal (the attention budget).** In the window only a Claude blocked on you calls: Overview's badge in the sidebar, `⌘J`, the row's state icon. Everything else waits in the Queue without asking: a finished Claude does not notify by default (`notifications.claude_done`), and an info toast closes when you leave the view that raised it.
 - **"Claude finished" is durable** until Louis acts on it. A glance at a tab never clears it.
 - **Menus show what can run now.** What cannot comes last, with its reason (§2.5).
 - **Automatic when reversible, confirmed when destructive.** Reading state, fetching, moving a ticket after merge: automatic. Force push, removing a worktree: confirmed in one keystroke, never batched.
@@ -151,7 +151,7 @@ Writes are field-level (§8): the hook listener never overwrites `pr_url` or `st
 | Sidebar row (DESIGN §6.2) | the state icon, `KEY title` and its elapsed time, in its project's group, in the order the work started. The state folds in `review_due`, `claude_replied` and work-item errors, not just sessions; a session that needs input shows Needs you. |
 | View header (DESIGN §6.3) | the item's title, project and branch; the session's context and cost; a Claude blocked on you counts in Overview's badge. |
 | Info drawer, top (`⌘I`; DESIGN §6.4) | key, project and title; one sentence of why, the Queue's zone and the phase label and detail (`Your move: To review, +212 −3`); the stage track (`workStage`) with its stage named and the mark of whose move; the primary button; **Actions ⌘.** (§2.5). |
-| Info drawer sections (`⌘I`, right of the Desk; DESIGN §6.4) | the item's story in stage order: Ticket (status and acceptance criteria), Claude (status, task list, last message, cost), Changes (file by file since you looked), Pull request (checks, reviewers, threads), Log (start steps, open by itself on a failed step with Retry / Skip step). The current stage's section is open, the others fold to a one-line summary. |
+| Info drawer sections (`⌘I`, right of the work tab; DESIGN §6.4) | the item's story in stage order: Ticket (status and acceptance criteria), Claude (status, task list, last message, cost), Changes (file by file since you looked), Pull request (checks, reviewers, threads), Log (start steps, open by itself on a failed step with Retry / Skip step). The current stage's section is open, the others fold to a one-line summary. |
 | Queue | one row in its section's zone, with its stage track and next step; selected, the brief beside the list (§3.2). |
 | Palette | Work items group (§3.5), and Recent once you have been there. |
 
@@ -159,9 +159,9 @@ The footer of the sidebar carries no segment per item. The ticket status, the PR
 
 ### 2.5 The work menu (`⌘.`)
 
-`⌘.` works on any selection: it opens the action menu of whatever has the keys. In the Queue, Tickets (list and board) and Pull requests it is the selected row's menu, anchored on the row like its `⋯`, the next step first and lit, so `⌘.` `↵` runs it; in a detail column (or a ticket detail in its own pane) that has the keys, the detail's More menu; on the Desk, the work menu below. With nothing selected it opens the palette, never a toast.
+`⌘.` works on any selection: it opens the action menu of whatever has the keys. In the Queue, Tickets (list and board) and Pull requests it is the selected row's menu, anchored on the row like its `⋯`, the next step first and lit, so `⌘.` `↵` runs it; in a detail column (or a ticket detail in its own pane) that has the keys, the detail's More menu; on a work tab, the work menu below. With nothing selected it opens the palette, never a toast.
 
-On the Desk, `work.menu` opens a menu anchored to the Actions button of the focused tab's header, from any pane including terminals (it is a Mod chord, like `⌘K`). Single letters run actions; `↵` runs the primary.
+On a work tab, `work.menu` opens a menu anchored to the Actions button of the focused tab's header, from any pane including terminals (it is a Mod chord, like `⌘K`). Single letters run actions; `↵` runs the primary.
 
 It lists only what can run now: the next step first (`↵`, its own letter runs it too and is not listed twice), then the available actions grouped by what they act on: the work item, its ticket, its branch or PR. With no next step it starts with its first available action; "No next action" is never an entry. Actions of this kind of item that cannot run now come last, under **Not available now (n)**, each with its reason on a second line: at most 5, those whose group sits nearest the phase's stage (§2.2, the stage track) first. In the Queue, `⌘.` on a work row opens this menu too: its Continue / Abort rebase and Skip step letters are not Queue keys. Actions that belong to one situation are left out while it does not hold: Continue / Abort rebase and Open conflicts without a stopped rebase, Skip step without a failed step, Link and Create ticket on a ticketed item, Open ticket without one, and a review checkout's read-only keys. The letters never change: a key whose entry is not available, listed or not, does nothing and flashes its reason (as outside the menu).
 
@@ -295,7 +295,7 @@ The Queue's other keys:
 | `P` | Park the work row (same gate as the work menu's `P`) |
 | `/` | filter on id, title, project, branch |
 | `⇧⌘R` | refresh |
-| `Esc` | clear the filter, then the marks, then the brief's extra actions; with nothing to clear, back where `⌘0` came from (§7) |
+| `Esc` | clear the filter, then the marks, then the brief's extra actions; with nothing to clear, back where `⇧⌘0` came from (§7) |
 
 In the Tickets list (not the Queue; the Library's Tickets, in the scope of §3; the board toggle shows once one source is in effect): `Enter` the next step (§3.3: a ticket with work runs its phase's action, another starts work), `1` `2` `3` Mine / Unassigned / Team, `f` `v` choose sources (all by default, "Add source…" at the end), `Shift+g` cycle the grouping (Flow, Status, Priority, Sprint, Assignee, Source, Parent, None), `f` `s` current sprint only, `x` mark the ticket, `b` mark it for a batch start (`⌘↵` starts the marked tickets, on the board too), `Shift+j` / `Shift+k` extend the marks (`Esc` clears them), `m` open the status picker (on the marked tickets when there are any; `1`-`9` picks a transition, only statuses every marked ticket can reach are listed), `s` Start or Resume work through the plan sheet (`work.plan_preview`), `S` start with no sheet, `p` open the linked PR in the review detail (browser when the code host is not bound) and `P` always in the browser, `a` / `A` assign to me / unassign, `c` comment, `w` run a workflow (§4.8), `t` put a local tag on the ticket or take it off, `o` open in the tracker. The detail column on the right follows the selection: `Space` shows or hides it (in Pull requests too), `g` moves the keys into it (`y` copies the branch there, `b` blocks or unblocks the ticket, `r` refines the ticket with Claude, `u` assigns to anyone the tracker offers, `!` changes the priority; in a narrow pane `g` opens the detail pane), `Esc` returns them to the list, `Shift+Enter` opens the standalone detail pane.
 
@@ -334,7 +334,7 @@ Keystroke counts use macOS chords. Typing free text (a prompt, a search) counts 
 
 ### 4.1 Flow 1: ticket, Claude, review
 
-1. `⌘0`, `j`×N to the ticket in Up next (or Board, or `⌘K` + key). `s`.
+1. `⇧⌘0`, `j`×N to the ticket in Up next (or Board, or `⌘K` + key). `s`.
 2. Start sheet (existing `StartWorkSheet`) with **Start focused**: `⌘↵`.
    - **Finish first** (#354, `work.finish_first`, default on). A new ticket start (never a Resume) with other work unfinished opens on that list: my unfinished work items, then my tickets in progress or in review that have none, closest to done first (merged, approved, in review, in progress), each with its phase or status and a Blocked chip when the tracker says so. A row goes to that item and closes the sheet. **Start anyway** (`Enter`) shows the plan. **Don't ask again** sets `work.finish_first = false`. It asks, it never forbids, and it shows even when `work.plan_preview` is off or the start was `S`.
    - Then the plan. Its first field is **Project** when several open projects have a repository: the default follows the six ticket rules of SPEC §3.1 (unfinished work item, explicit pick, source route, last pick for the source, the source's projects, the active project); when it is only a guess, the sheet always shows, focus starts on Project and a hint says Kelta will remember the pick. Under the Claude prompt sit the **start options** (#357): checkboxes (one value) and choices (several) that the ticket's route or the template declares (`options`, SETTINGS §2). The picked values go into the prompt at `{options}`, else after it; the last picks are remembered per route or template and a start without the sheet uses them. Assign me, move to In Progress and the comment run after the sessions are up (existing saga). The new work tab opens and takes focus (mock must do this too, bug B5).
@@ -347,9 +347,9 @@ Keystroke counts use macOS chords. Typing free text (a prompt, a search) counts 
 
 | | Before | After |
 |---|---|---|
-| Start | `⌘0`, `j`×N, `s`, click Start: 3+N | `⌘0`, `j`×N, `s`, `⌘↵`: 3+N, no mouse |
-| Know Claude is done | green dot on a rail tile, cleared by any glance | durable To review row + header count |
-| Open the diff | `⌘N` project, `⇧⌘]`×k, `⌥⌘→`, type `:DiffviewOpen origin/main...HEAD`: 4+k, misses uncommitted work | `⌘0` `Enter`, or `⌘J` `⌘.` `Enter`: 2-3, includes uncommitted work |
+| Start | `⇧⌘0`, `j`×N, `s`, click Start: 3+N | `⇧⌘0`, `j`×N, `s`, `⌘↵`: 3+N, no mouse |
+| Know Claude is done | green dot on a sidebar tab, cleared by any glance | durable To review row + header count |
+| Open the diff | `⌘N` project, `⇧⌘]`×k, `⌥⌘→`, type `:DiffviewOpen origin/main...HEAD`: 4+k, misses uncommitted work | `⇧⌘0` `Enter`, or `⌘J` `⌘.` `Enter`: 2-3, includes uncommitted work |
 | Ship and open PR | Create PR, Create, Open PR: 3 clicks | `⌘.` `p` `⌘↵` `⇧⌘O`: 4 keys |
 
 ### 4.2 Flow 2: feedback into the previous Claude conversation
@@ -358,7 +358,7 @@ Trigger: a changes-requested review (GitLab: unresolved blocking discussions) or
 
 New comments: the authored poll reports per PR its unresolved threads and `last_comment_at`, the newest last comment of an unresolved thread that is not mine (GitHub: a `Threads` fragment in the authored search only; GitLab: `/discussions` per MR, fetched again only when `(updated_at, user_notes_count)` moved). A thread I (or Claude, through my token) replied to last is answered. `WorkItem.feedback_at` is the watermark: the newest comment or review time the sheet showed at the last send. Times are compared as instants. PRs without a work item never get this row (nothing would clear it); Bitbucket and Gitea report nothing.
 
-1. `⌘0`, the item is at or near the top of Fix. `Enter` (or `f`; or `⌘.` `f` from the work tab). On a **Checks failed** row `Enter` is `fix_checks`, **Send failures to Claude**: no sheet, `work_feedback` is read, only its failed checks go to `feedback.md` with `claude.prompt_templates.checks`, and step 3 runs at once ("Sent 2 failed checks to Claude."). With no failed check left it sends nothing: "No failed check on #142 any more." `f` still opens the sheet.
+1. `⇧⌘0`, the item is at or near the top of Fix. `Enter` (or `f`; or `⌘.` `f` from the work tab). On a **Checks failed** row `Enter` is `fix_checks`, **Send failures to Claude**: no sheet, `work_feedback` is read, only its failed checks go to `feedback.md` with `claude.prompt_templates.checks`, and step 3 runs at once ("Sent 2 failed checks to Claude."). With no failed check left it sends nothing: "No failed check on #142 any more." `f` still opens the sheet.
 2. **Fix with Claude** sheet (`FixSheet.svelte`, mockup `f3-fix-sheet.png`):
    - `work_feedback` lists unresolved review threads (author, `path:line`, body), review summaries with a body, and failed checks (check runs and legacy commit statuses) with the last 80 log lines, cleaned of ANSI sequences, GitLab section markers, `\r` overwrites and GitHub timestamps, a GitHub log cut after its last `##[error]` line. Threads and reviews newer than `feedback_at` (all of them while it is unset) and every failed check are checked; older threads and reviews, and threads I answered last, are listed unchecked under **Seen before** in their group. `j`/`k` + `Space` toggle (§7.1).
    - Prompt from `claude.prompt_templates.feedback` (`checks` when the feedback is failed checks only), editable, focused.
@@ -383,11 +383,11 @@ Own PRs in the PR detail pane no longer offer Approve / Request changes; they of
 
 | | Before | After |
 |---|---|---|
-| Read the feedback | `⌘0`, `j`×N, `o`, read on GitHub | in the sheet |
+| Read the feedback | `⇧⌘0`, `j`×N, `o`, read on GitHub | in the sheet |
 | Get back to the right Claude | `⌘K`, type key, `Enter`, `s`, click Resume: 5, and possibly the wrong conversation after `/clear`; `s` on the PR row made a duplicate worktree | part of the same action |
 | Hand over the feedback | copy-paste each comment: 2 per comment | 0 |
 | Re-request review, resolve threads | on GitHub: 2 + 1 per thread | `⇧⌘O` on the push toast, palette for the second |
-| Total | 8+N plus 2 per comment, plus the host | `⌘0`, `j`×N, `Enter`, `⌘↵`: 3+N |
+| Total | 8+N plus 2 per comment, plus the host | `⇧⌘0`, `j`×N, `Enter`, `⌘↵`: 3+N |
 
 ### 4.3 Flow 3: ticket-free (scratch) work
 
@@ -455,7 +455,7 @@ Rebase is single-item. No bulk update and no merge strategy (§11.2).
 | | Before | After |
 |---|---|---|
 | Notice the merge | on GitHub; the item stays PR open forever | Merged row in the Queue, also for merges while Kelta was closed; ticket already moved when unambiguous |
-| Clean up | `⌘N`, `⇧⌘]`×k, click Finish, confirm: 3+k | `⌘0`, `j`×N, `Enter`, `⌘↵`: 3+N |
+| Clean up | `⌘N`, `⇧⌘]`×k, click Finish, confirm: 3+k | `⇧⌘0`, `j`×N, `Enter`, `⌘↵`: 3+N |
 
 ### 4.7 Reviewing other people's PRs
 
@@ -465,7 +465,7 @@ Rebase is single-item. No bulk update and no merge strategy (§11.2).
 - `o` in the Queue: open on the host. In the Pull requests view `w` runs a workflow on the PR (§4.8) and `t` puts a local tag on it (SPEC §3.4c).
 - **My PRs** (Pull requests pane): `waiting on Anna · 26h` (names merged from tracker and code host, SPEC §3.4a), amber past `reviews.sla_hours`, for the reviewers still asked (since their latest request) or who requested changes before my last push (since the head commit; GitLab: `/reviewers` not reviewed yet). `n`: Re-request review from those it waits on (`CodeHost::rerequest_review` with `waiting_on`) or Comment ping (`reviews.nudge_template`); one nudge per PR per 24 h (`nudges` table), the picker greys both out meanwhile. No extra poll: the authored list query carries it.
 - **Team** (Pull requests pane, `2`): what the team ships on the repos of my sources' projects, mine included, with who each PR waits on; `G` groups the PRs by ticket so the api and web PRs of SHOP-142 sit together. A row opens in the split column like any other; `s` reviews it locally with the PR rules of the project binding its repo.
-- `s` (the Queue or the detail), then `⌘↵`: review locally. Existing Review source: worktree on `kelta/pr-<n>`, `review` layout (Claude in plan mode with the `review` prompt, nvim with `review_args` diff, a shell with `git diff --stat`). The row stays in Review requests and shows the local Claude's lamp. The work bar's primary is **Open review**.
+- `s` (the Queue or the detail), then `⌘↵`: review locally. Existing Review source: worktree on `kelta/pr-<n>`, `review` layout (Claude in plan mode with the `review` prompt, nvim with `review_args` diff, a shell with `git diff --stat`). The row stays in Review requests and shows the local Claude's lamp. The view header's primary is **Open review**.
 - Line comments without leaving Kelta: MCP tool `add_review_comment{path, line, body}` adds to a **pending (draft) review** on the host. Claude adds its findings, Louis asks it to add his own notes; the detail pane shows "n pending comments" and `a` / `c` / `m` submit them with the decision. No thread UI in Kelta.
 - When `my_state` stops being pending (submitted in Kelta or on github.com, seen by the `get` refresh), the row moves to Ship and clean up as "Reviewed", `Enter` = Finish (removes the review worktree).
 
@@ -547,34 +547,32 @@ All follow DESIGN §6.13: one sentence saying what happened, one or two actions.
 
 | Key | macOS | Linux | Prefix | Action id | What it does |
 |---|---|---|---|---|---|
-| next step | `↵` | `Enter` | | (the list's or the header's primary) | the selected row's next step in any list; on the Desk `⌘↵` (or `⌘.` `↵`) from any pane, terminals included (§2.4, §2.5) |
-| actions | `⌘.` | `Ctrl+Shift+.` | `.` | `work.menu` | the menu of what has the keys: a selected row, a detail, the Desk (§2.5); else the palette |
+| next step | `↵` | `Enter` | | (the list's or the header's primary) | the selected row's next step in any list; on a work tab `⌘↵` (or `⌘.` `↵`) from any pane, terminals included (§2.4, §2.5) |
+| actions | `⌘.` | `Ctrl+Shift+.` | `.` | `work.menu` | the menu of what has the keys: a selected row, a detail, a work tab (§2.5); else the palette |
 | find anything | `⌘K` | `Ctrl+Shift+K` | `:` | `palette.open` | the palette (§3.5) |
 | next that needs you | `⌘J` (`⇧⌘J` back) | `Ctrl+Shift+J` (`Ctrl+Alt+Shift+J`) | `u` (`U`) | `attention.next` | goes to the next waiting row's place (§3.4) |
-| zoom out and back | `⌘0` | `Ctrl+Shift+0` | `0` | `inbox.open` | opens the Queue, recording the tab and pane that had focus as the way back (the `‹` tooltip names it); on the Queue, returns there through the jumplist, focused. The palette entry and the which-key panel only open it |
+| Overview | `⌘0` | `Ctrl+Shift+0` | `0` | `overview.open` | opens Overview, the home screen |
 
-`Esc` on the Queue clears what the list holds first (the filter, then the marks, then the brief's extra actions; an open menu closes itself) and, with nothing left to clear, goes back like `⌘0`.
+`Esc` on the Queue clears what the list holds first (the filter, then the marks, then the brief's extra actions; an open menu closes itself) and, with nothing left to clear, goes back like `⇧⌘0`.
 
-**The prefix** (`⌃⇧Space` on both, `keys.prefix`, then one key) reaches every action, terminals included. After `keys.prefix_hint_ms` (400ms) without a second key, the which-key panel lists the curated keys that follow, at most 6 per group: Go to (Queue, next that needs you, Tickets, Pull requests, Search, `1–9` as one line), This work (on a work tab: `↵` with the next step's label, `g` `v` `d` `e`), Panes, Tools here (the tools with a key, Settings); every other prefix key stays bound, `?` lists them all; the prefix stays armed until a key or `Esc`, and `?` opens Settings › Keys.
+**The prefix** (`⌃⇧Space` on both, `keys.prefix`, then one key) reaches every action, terminals included. After `keys.prefix_hint_ms` (400ms) without a second key, the which-key panel lists the curated keys that follow, at most 6 per group: Go to (Overview, next that needs you, Tickets, Pull requests, Search, `1–9` as one line), This work (on a work tab: `↵` with the next step's label, `g` `v` `d` `e`), Panes, Tools here (the tools with a key, Settings); every other prefix key stays bound, `?` lists them all; the prefix stays armed until a key or `Esc`, and `?` opens Settings › Keys.
 
 The other window-level chords:
 
 | Action id | macOS | Linux | Prefix | Context |
 |---|---|---|---|---|
+| `inbox.open` ("Open Queue") | `⇧⌘0` | `Ctrl+Alt+Shift+0` | | global, with `app.tracker_views` on: opens the Queue, recording the tab and pane that had focus as the way back (the `‹` tooltip names it); on the Queue the chord returns there through the jumplist, focused. The palette entry only opens it |
 | `tickets.open` ("Open tickets") | `⇧⌘B` | `Ctrl+Alt+Shift+B` | `t` | global, the Library's Tickets |
 | `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as `⌘.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist |
 | `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
 | `info.toggle` ("Info") | `⌘I` | `Ctrl+Shift+I` | `i` | global, on a tab with a Claude session or a work item: shows or hides the Info drawer |
 | `work.start` ("Start or continue work") | `⌘↵` | `Ctrl+Shift+Enter` | `s` | anywhere but text fields, terminals included: submits the open work sheet or dialog, starts the marked or selected tickets, else on a work tab runs the next step (§2.4) |
-| `view.focus` ("Focus mode") | unbound | unbound | `f` | global, palette and prefix only (below) |
 | `rail.toggle` ("Toggle sidebar") | `⌘B` | `Ctrl+Shift+B` | `b` | global |
-| `project.goto.N` | `⌘1`–`⌘9` | `Ctrl+Shift+1`–`9` | `1`–`9` | global, the nth work row of the sidebar |
+| `project.goto.N` | `⌘1`–`⌘9` | `Ctrl+Shift+1`–`9` | `1`–`9` | global, the nth tab row of the sidebar, across projects |
 | `tool.goto.N` | `⌥⌘1`–`⌥⌘9` | `Ctrl+Alt+Shift+1`–`9` | | global, a tool zoomed in the current tab |
 | `toast.run_last` ("Run last toast action") | `⇧⌘O` | `Ctrl+Shift+O` | `o` | global, runs the primary action of the most recent toast still shown |
 | `settings.open` | `⌘,` | `Ctrl+Shift+,` | `,` | global; Settings opens over the window, `Esc` or `⌘,` closes it |
-
-**Focus mode** (`view.focus`): the sidebar and the Info drawer hide, While it is on, background info toasts and the desktop notifications about other work are held; a blocked Claude still notifies and still counts on Overview's badge (`notifications.focus_allow_blocked`). `Esc` `Esc` outside a terminal (inside one `Esc` belongs to the program; `view.unfocus` exists only while focus mode is on) or the chord again leaves it, the layout as it was, and one toast sums up what was held: "While you were focused: SHOP-12 ready to review, PR approved".
 
 The Queue's single keys are in §3.3, the work menu's in §2.5.
 
@@ -644,7 +642,7 @@ Settings: `claude.prompt_templates.feedback`, `claude.prompt_templates.conflicts
 
 | Id | Bug | Fix |
 |---|---|---|
-| B1 | `Enter` in the Inbox (and on "Needs input" rows) never leaves the Inbox; the pane opens hidden as a split inside an unrelated tab ([b06](images/flow-audit/b06-inbox-enter-landed-as-split.png)) | §3.3: leave Now, `new_tab` with reuse |
+| B1 | `Enter` in the Inbox (and on "Needs input" rows) never leaves the Inbox; the pane opens hidden as a split inside an unrelated tab ([b06](images/flow-audit/b06-inbox-enter-landed-as-split.png)) | §3.3: leave the Queue, `new_tab` with reuse |
 | B2 | Review locally on my own PR creates a duplicate `kelta/pr-N` worktree and a fresh Claude ([b05](images/flow-audit/b05-s-on-own-pr-with-work-item.png)) | `existing_for` matches Review sources on `pr_url` and on repo + head branch; adoption of PRs made outside Kelta (§2.1) |
 | B3 | `WorkItem.claude_uuid` goes stale after `/clear` or in-Claude `/resume`, so resume picks the wrong conversation | listener updates it from hooks |
 | B4 | `behind` compares with the branch's upstream after the first push | compare with `<remote>/<base>` |
@@ -660,23 +658,23 @@ Settings: `claude.prompt_templates.feedback`, `claude.prompt_templates.conflicts
 All nine are built. Each ticket shipped with mock support for its states and an E2E path on the mock; `bash scripts/ci-local.sh` is the gate.
 
 1. **Navigation fixes**: B1, B5, palette Work items group and `KEY claude` session names. Small, unblocks the rest.
-2. **Phase model and work bar**: `phase.ts` + tests (including the Flow 2 ordering cases of §2.2), work bar (primary action, `⌘.` menu with all letters and review-item gating, phase → WorkItemPane), tab lamp. `work_status_all`, B4, `GitStatus` additions.
+2. **Phase model and view header**: `phase.ts` + tests (including the Flow 2 ordering cases of §2.2), view header (primary action, `⌘.` menu with all letters and review-item gating, phase → WorkItemPane), tab lamp. `work_status_all`, B4, `GitStatus` additions.
 3. **To review and Claude replied**: `review_due` and `claude_replied` (model, listener, clear rules, field-level writes + race test), Mark reviewed, `work_diff` (merge base to working tree, `dirty` tag), B3.
-4. **Now**: sections and in-flight sub-order, row grammar, expanded row, keys, split header and badge tooltip, Next waiting, §7.1 keyboard rules, `toast.run_last`.
+4. **The Queue**: sections and in-flight sub-order, row grammar, expanded row, keys, split header and badge tooltip, Next waiting, §7.1 keyboard rules, `toast.run_last`.
 5. **Scratch work items**: quick capture, `WorkSource::Branch{task}`, slug template, `kelta-ctl start --task`, Link to ticket.
 6. **Feedback loop**: `CodeHost::feedback` (GitHub, GitLab), GitLab changes-requested decision, `decision_head`, `work_feedback`, `work_send` (private run dir, hook-only paste), `LaunchMode` prompts (B8), Fix sheet, re-request review and resolve sent threads, MCP `get_review_feedback`, own-PR detail actions, B2 and PR adoption, PR-to-item join by branch.
 7. **Rebase**: `work_rebase` (base and remote branch), `RebaseState` with `pre_head`/`remote_sha`, conflicts state and prompt, `diverged`/`remote_new`, `work_push` with lease + `--force-if-includes`, Force push dialog, Remote has new commits phase. Single item only.
-8. **Ship and finish**: Ship dialog rename and preconditions (Claude busy, `origin`), drafts in Authored (B6), Authored subscription for open work-item PRs (B7), startup/Now-open `get` check, `pr.merged` / `pr.closed`, `WorkState::Merged`, guarded auto transition, Finish all merged.
-9. **Reviewing others**: `reviewed-by:@me` query, `get` refresh of review items on Now open/focus, review detail keys, MCP `add_review_comment` and pending-review submit.
+8. **Ship and finish**: Ship dialog rename and preconditions (Claude busy, `origin`), drafts in Authored (B6), Authored subscription for open work-item PRs (B7), startup/Queue-open `get` check, `pr.merged` / `pr.closed`, `WorkState::Merged`, guarded auto transition, Finish all merged.
+9. **Reviewing others**: `reviewed-by:@me` query, `get` refresh of review items on Queue open/focus, review detail keys, MCP `add_review_comment` and pending-review submit.
 
 ---
 
 ## 11. Decisions
 
-- **Now replaces the Inbox instead of adding a "My work" view.** The two questions are one question ("what do I do next?") and deserve one screen. A separate work list would show the same items without priority. The Inbox's slot, chord and action id are kept, so nothing Louis configured breaks.
+- **The Queue replaces the Inbox instead of adding a "My work" view.** The two questions are one question ("what do I do next?") and deserve one screen. A separate work list would show the same items without priority. The Inbox's slot, chord and action id are kept, so nothing Louis configured breaks.
 - **One row per thing, placed by urgency, not grouped by project.** With many items in flight, grouping by project hides the order of work; the project-hue bar keeps "which project" readable at a glance.
 - **The header is split in decision order** ("Claude: asks, ready · Teammates · Fix · working · up next"), not one "waiting" number. It answers "review LLM work or grab a feature?" without reading the list.
-- **One next action per work item, same key everywhere** (`Enter` in Now, primary button, `⌘.` `Enter`). This is the main keystroke saving and the main learning saving.
+- **One next action per work item, same key everywhere** (`Enter` in the Queue, primary button, `⌘.` `Enter`). This is the main keystroke saving and the main learning saving.
 - **"To review" and "Claude replied" are work-item flags owned by the backend, not a UI seen-state.** They must survive restarts and glances, and only real Stop hooks set them. "Claude replied" exists because a turn ending in a question is the most common way a parallel slot dies silently.
 - **Local work beats remote verdicts.** `review_due` ranks above Changes requested, and Changes requested needs the local HEAD to be the PR head. Otherwise a fixed-but-unpushed item asks for the same fix again.
 - **"Needs you" means `status = NeedsInput`, never `WaitingUser`.** An idle, finished Claude is safe to paste into and is not an interrupt.
@@ -689,7 +687,7 @@ All nine are built. Each ticket shipped with mock support for its states and an 
 - **`editor.review_args` is the single diff setting** for both own work and others' PRs; own work diffs merge base to working tree so uncommitted work is visible; empty falls back to `git diff` in a shell.
 - **Force push only over my own commits.** Diverged means "the remote tip is inside my pre-rebase work"; anything else is someone else's commits and gets Rebase onto the remote branch instead. Lease plus `--force-if-includes`, never bulk, never automatic.
 - **The ticket moves on merge automatically only when unambiguous**, the worktree is removed only on confirmation. Matches "automatic when reversible" without guessing between Done and Won't Do.
-- **Merge detection does not depend on Kelta running at merge time.** Startup and Now open check every open work-item PR missing from the list.
+- **Merge detection does not depend on Kelta running at merge time.** Startup and Queue open check every open work-item PR missing from the list.
 - **Changes requested on an old head does not count.** Otherwise every fixed PR would sit in Fix until the reviewer returns.
 - **Own PRs adopted by branch, not `kelta/pr-N`; PRs are joined to items by branch too.** A local branch that is not the PR's head cannot update the PR, and a PR Claude opened by itself is still that item's PR.
 - **Line comments go through a pending review on the host, written by Claude over MCP.** Kelta gets the decision keys, the host keeps the threads.
@@ -702,7 +700,7 @@ All 28 issues were checked against the code at `316bc1d` (`github.rs:377` draft 
 |---|---|
 | Phase order vs Flow 2 (raised twice) | §2.2: `review_due` is row 8, above Changes requested, which also requires local HEAD = PR head; phase.ts test cases listed |
 | Drafts missing from authored poll | §3.6, §8 Feeds, B6, ticket 8 |
-| Merges while Kelta is closed | §3.6 startup/Now-open `get` check, idempotent `pr.merged` listener |
+| Merges while Kelta is closed | §3.6 startup/Queue-open `get` check, idempotent `pr.merged` listener |
 | `.kelta/feedback.md` in the worktree (raised twice) | §4.2 step 3, §4.4 conflicts brief, §11: private run dir |
 | Force push drops others' commits | §4.4 step 5: `pre_head`/`remote_sha`, ancestor check, `--force-if-includes`, row 10 Remote has new commits |
 | Resume has no prompt | §8 `LaunchMode`, B8, §6 fallback message |
@@ -712,7 +710,7 @@ All 28 issues were checked against the code at `316bc1d` (`github.rs:377` draft 
 | Ship/Push races Claude; MCP ship clears review | §4.5, §8 `work_push`, `work_create_pr{origin}` |
 | Hook listener lost updates | §2.3, §8 Store writes + race test |
 | GitLab never "changes requested" | §2.2 notes, §8 CodeHost |
-| Review requests can't come back / my_state stale | §3.6, §4.7: `get` refresh on Now open/focus, `reviewed-by:@me` |
+| Review requests can't come back / my_state stale | §3.6, §4.7: `get` refresh on Queue open/focus, `reviewed-by:@me` |
 | Sapling out of scope | removed from §4.4, §6, §8, ticket 7; §11.2 |
 | Auto on_merge picks wrong status | §4.6, §5, §6 |
 | Work menu not gated for review items | §2.5 |
@@ -730,8 +728,8 @@ All 28 issues were checked against the code at `316bc1d` (`github.rs:377` draft 
 ### 11.2 Not doing (and why)
 
 - Review threads in the PR detail pane: the Fix sheet is where they are acted on; reading them on the host remains one key (`o`).
-- A merge button in Kelta that merges now, snoozing rows, per-project dashboards, priority drag-and-drop: nobody asked, and Now's order already encodes priority. Merge when ready (§4.6) only arms the host's own auto-merge.
+- A merge button in Kelta that merges now, snoozing rows, per-project dashboards, priority drag-and-drop: nobody asked, and the Queue's order already encodes priority. Merge when ready (§4.6) only arms the host's own auto-merge.
 - **Sapling**: work items are git worktrees only and `sl push --force` has no lease. Revisit once there is a Sapling work-item backend with a lease-equivalent check.
 - **`work.update_strategy = merge`**: Louis's repos rebase. Add if a project forbids force push.
 - **Bulk "Update all work items from base"**: it would mean N force-push confirmations and N CI runs on PRs in review. Revisit if Louis asks after a week of single-item rebase.
-- A status strip segment for the work item: duplicates the work bar.
+- A status strip segment for the work item: duplicates the view header.

@@ -113,7 +113,7 @@
           icon="folder-plus"
           title={t('No projects yet')}
           body={t(
-            'Only the Home project exists. Create a project from a folder to get tickets, reviews and worktrees.',
+            'Only the Home project exists. Create a project from a folder to run sessions and worktrees in it.',
           )}
         />
       {:else}
@@ -182,16 +182,16 @@
                     >{t('Colour ignored: {reason}', { reason: colorWarnings[p.id] ?? '' })}</span
                   >
                 {/if}
-                {#if fedBy(p.id).length > 0}
+                {#if settings.trackerViews && fedBy(p.id).length > 0}
                   <span class="muted" data-testid="fed-by"
                     >{t('Fed by')}
-                    {#each fedBy(p.id) as s, i (s.id)}{i > 0 ? ', ' : ''}{#if settings.trackerViews}<button
-                          type="button"
-                          class="k-link"
-                          onclick={() =>
-                            void dispatch('settings.open', { section: 'sources', source_id: s.id })}
-                          >{s.label}</button
-                        >{:else}{s.label}{/if}{/each}</span
+                    {#each fedBy(p.id) as s, i (s.id)}{i > 0 ? ', ' : ''}<button
+                        type="button"
+                        class="k-link"
+                        onclick={() =>
+                          void dispatch('settings.open', { section: 'sources', source_id: s.id })}
+                        >{s.label}</button
+                      >{/each}</span
                   >
                 {/if}
               {/if}

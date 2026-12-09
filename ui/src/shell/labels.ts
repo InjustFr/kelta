@@ -1,4 +1,4 @@
-// Display labels for sessions and panes (headers, palette, status bar).
+// Display labels for sessions and panes (headers, palette, sidebar).
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import type {
@@ -63,8 +63,6 @@ export function paneIcon(content: PaneContent, session: SessionInfo | null): str
   switch (content.kind) {
     case 'terminal':
       return session ? sessionIcon(session.kind) : 'square-terminal';
-    case 'claude_runs':
-      return 'list-tree';
     case 'web':
       return 'globe';
     case 'plugin_screen':

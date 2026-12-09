@@ -4,7 +4,7 @@ import type { CopyTable } from './index';
 
 export default {
   performance: { label: msg('Performance') },
-  'performance.hud': { label: msg('Show memory use in the status bar') },
+  'performance.hud': { label: msg('Show memory use in a corner panel') },
   web: { label: msg('Web views') },
   'web.embed_default': {
     label: msg('Open web tools'),

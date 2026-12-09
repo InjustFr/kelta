@@ -640,7 +640,7 @@ describe('ToastsStore', () => {
     vi.useRealTimers();
   });
 
-  it('a toast with only a secondary link auto-dismisses, is held in focus mode and is not the run-last one (#482)', () => {
+  it('a toast with only a secondary link auto-dismisses and is not the run-last one (#482)', () => {
     vi.useFakeTimers();
     const store = new ToastsStore();
     const link = {
@@ -655,10 +655,6 @@ describe('ToastsStore', () => {
     store.apply(ev);
     expect(store.lastActionable).toBeNull();
     vi.advanceTimersByTime(5001);
-    expect(store.list).toHaveLength(0);
-    store.held = [];
-    store.apply(ev);
-    expect(store.held).toEqual(['ready']);
     expect(store.list).toHaveLength(0);
     vi.useRealTimers();
   });

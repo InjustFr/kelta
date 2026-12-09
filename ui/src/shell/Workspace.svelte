@@ -4,13 +4,12 @@
   import { dispatch } from '$lib/actions';
   import type { ProjectId, TabId } from '$lib/gen';
   import { activeTab, findTab, nodeAt, resizeGutter, updateTab } from '$lib/layout';
-  import { layout, projects } from '$lib/stores';
+  import { layout, projects, settings } from '$lib/stores';
   import { Button, EmptyState, ErrorState, Spinner } from '$lib/ui';
 
   import { info } from '../views/work/info.svelte';
   import { applyZoom, dropTarget, layoutGeometry, type Gutter as GutterSpec } from './geometry';
   import GutterView from './Gutter.svelte';
-  import { focus } from './focus.svelte';
   import { chordFor } from './labels';
   import { lazyComponents } from './lazy.svelte';
   import { attachTab, detachTab, hasInfo } from './nav';
@@ -129,9 +128,11 @@
           <Button icon="plus" chord={chordFor('session.new')} onclick={() => dispatch('session.new')}
             >{t('New session…')}</Button
           >
-          <Button icon="ticket" chord={chordFor('tickets.open')} onclick={() => dispatch('tickets.open')}
-            >{t('Tickets')}</Button
-          >
+          {#if !settings.hides('tickets.open')}
+            <Button icon="ticket" chord={chordFor('tickets.open')} onclick={() => dispatch('tickets.open')}
+              >{t('Tickets')}</Button
+            >
+          {/if}
         {/snippet}
       </EmptyState>
     {/if}
@@ -202,7 +203,7 @@
           </div>
         {/if}
       </div>
-      {#if InfoComponent && info.isOpen(tab.id) && hasInfo(tab) && !focus.on}
+      {#if InfoComponent && info.isOpen(tab.id) && hasInfo(tab)}
         <InfoComponent {projectId} {tab} />
       {/if}
     </div>

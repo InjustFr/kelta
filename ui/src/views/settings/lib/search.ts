@@ -23,6 +23,7 @@ import {
   type SchemaNode,
 } from './schema';
 import {
+  keyShown,
   SECTION_BLURB,
   SECTION_KEYWORDS,
   SECTION_ROOTS,
@@ -128,22 +129,24 @@ export function buildSearchIndex(
       leafFields(
         schema,
         roots.filter((r) => onThisPlatform(COPY[r])),
-      ).map((f) => ({
-        id: `key:${f.path}`,
-        kind: 'key',
-        section: s.id,
-        label: labelOf(f.path),
-        realLabel: !!COPY[f.path]?.label,
-        keywords: keywordsOf(f.path),
-        crumb: crumb(COPY[f.path]?.group),
-        help: helpOf(f.path, f.node),
-        options: enumOptions(f.node, f.path).map((o) => o.label),
-        path: f.path,
-        node: f.node,
-        field: f.kind,
-        toml,
-        advanced: underAdvanced(f.path),
-      }));
+      )
+        .filter((f) => keyShown(f.path))
+        .map((f) => ({
+          id: `key:${f.path}`,
+          kind: 'key',
+          section: s.id,
+          label: labelOf(f.path),
+          realLabel: !!COPY[f.path]?.label,
+          keywords: keywordsOf(f.path),
+          crumb: crumb(COPY[f.path]?.group),
+          help: helpOf(f.path, f.node),
+          options: enumOptions(f.node, f.path).map((o) => o.label),
+          path: f.path,
+          node: f.node,
+          field: f.kind,
+          toml,
+          advanced: underAdvanced(f.path),
+        }));
     out.push(...keys(SECTION_ROOTS[s.id] ?? [], false), ...keys(TOML_ROOTS[s.id] ?? [], true));
     for (const r of SECTION_ROWS[s.id] ?? [])
       out.push({

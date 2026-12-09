@@ -22,10 +22,6 @@ const MAX_TOASTS = 5;
 export class ToastsStore {
   list = $state<ToastEntry[]>([]);
   #nextId = 1;
-  /** Focus mode (#421): the background info toasts held for its summary; `null` = not focused. */
-  held = $state<string[] | null>(null);
-  /** The desktop notifications the backend held meanwhile (`focus.held`, #442). */
-  heldRemote = $state(0);
   /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
@@ -33,15 +29,10 @@ export class ToastsStore {
 
   /**
    * Shows a toast. `timeoutMs: 0` keeps it until dismissed. `view` overrides the view it is tied to
-   * (`null`: none, for background work). Returns its id (0 when focus mode held it).
+   * (`null`: none, for background work). Returns its id.
    */
   push(toast: Toast, opts: PushOpts = {}): number {
     const view = opts.view === undefined ? this.where() : opts.view;
-    // Errors, warnings, toasts with an action and those of the view on screen still show.
-    if (this.held && view === null && toast.level === 'info' && !toast.action) {
-      this.held.push(toast.text);
-      return 0;
-    }
     const id = this.#nextId++;
     this.list = [...this.list, { id, toast, createdAt: Date.now(), view }].slice(-MAX_TOASTS);
     const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS[toast.level];
@@ -125,6 +116,5 @@ export class ToastsStore {
     // A toast asking a choice stays until answered.
     if (ev.type === 'toast')
       this.push(ev.toast, { view: null, ...(ev.toast.action && ev.toast.secondary && { timeoutMs: 0 }) });
-    else if (ev.type === 'focus.held') this.heldRemote = ev.count;
   }
 }
