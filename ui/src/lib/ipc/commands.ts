@@ -66,6 +66,7 @@ import type {
   SessionId,
   SendFile,
   SessionInfo,
+  SinceYouLooked,
   SourceField,
   SourceHit,
   SpawnRequest,
@@ -374,6 +375,10 @@ export interface Commands {
   work_mark_reviewed: { args: { id: WorkItemId }; result: WorkItem };
   work_set_note: { args: { id: WorkItemId; note: string | null }; result: WorkItem };
   work_left: { args: { id: WorkItemId }; result: WorkItem };
+  /** "Since you looked" (#666): the outcomes after the stored cursor. */
+  work_since: { args: NoArgs; result: SinceYouLooked };
+  /** Leaving Home moves the cursor to `seq` (never back). */
+  work_since_mark: { args: { seq: number }; result: null };
   work_seen: { args: { id: WorkItemId }; result: WorkItem };
   /** Start a queued item now, over `claude.max_live`. */
   work_start_now: { args: { id: WorkItemId }; result: WorkItem };
@@ -566,6 +571,8 @@ export const COMMAND_NAMES = [
   'work_mark_reviewed',
   'work_set_note',
   'work_left',
+  'work_since',
+  'work_since_mark',
   'work_seen',
   'work_start_now',
   'work_queue_front',
@@ -822,6 +829,8 @@ export const workDeltaFiles = wrap('work_delta_files');
 export const workMarkReviewed = wrap('work_mark_reviewed');
 export const workSetNote = wrap('work_set_note');
 export const workLeft = wrap('work_left');
+export const workSince = wrap('work_since');
+export const workSinceMark = wrap('work_since_mark');
 export const workSeen = wrap('work_seen');
 export const workStartNow = wrap('work_start_now');
 export const workQueueFront = wrap('work_queue_front');

@@ -1,6 +1,7 @@
 {
   "run": {
     "duration_ms": null,
+    "error": null,
     "logs": [
       "Picked #222"
     ],

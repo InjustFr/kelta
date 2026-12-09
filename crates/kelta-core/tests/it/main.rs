@@ -6,6 +6,7 @@ mod daemon;
 mod feeds;
 mod layout;
 mod oauth;
+mod outcomes;
 mod park;
 mod projects;
 mod providers;

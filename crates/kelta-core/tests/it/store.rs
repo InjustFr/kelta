@@ -5,7 +5,7 @@ use std::path::Path;
 use kelta_core::store::{Store, migrations, q};
 use kelta_proto::api::{GrantStore, TrustStore, WorkStore};
 use kelta_proto::ids::{PluginId, SessionId, WorkItemId};
-use kelta_proto::model::{NextUpItem, NoteState, ReviewNote, StepStatus, WorkState};
+use kelta_proto::model::{NextUpItem, NoteState, ReviewNote, StepStatus, WorkItem, WorkState, WorkStatus};
 use kelta_proto::store::{SCHEMA_VERSION, TriggerLogRow, tables};
 use kelta_proto::tracker::TicketRef;
 
@@ -74,6 +74,35 @@ async fn next_up_keeps_its_order_snoozes_and_seen_marks_across_a_restart() {
     assert_eq!(got.seen, ["jira:A-2"]);
     s.call(move |c| q::next_up_remove(c, &t("A-1"))).await.unwrap();
     assert_eq!(s.call(|c| q::next_up(c)).await.unwrap().items.len(), 2);
+}
+
+#[tokio::test]
+async fn work_events_after_cursor_in_order_and_the_cursor_survives_a_restart() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("kelta.db");
+    let mut w = WorkItem { state: WorkState::Active, pr_url: None, ..kelta_proto::samples::work_item() };
+    {
+        let s = Store::open(&db).unwrap();
+        s.put_item(&w).await.unwrap();
+        w.pr_url = Some("https://github.com/acme/shop-api/pull/7".into());
+        s.put_item(&w).await.unwrap();
+        s.put_item(&w).await.unwrap(); // identical: nothing new
+        w.state = WorkState::Failed { step: "gate".into(), message: "2 tests".into() };
+        s.put_item(&w).await.unwrap();
+        let (id, p) = (w.id.clone(), w.project_id.clone());
+        s.call(move |c| q::work_event_add(c, &id, &p, &WorkStatus::Merged { sha: None })).await.unwrap();
+        let events = s.call(|c| q::work_events_after(c, 0, 200)).await.unwrap();
+        let words: Vec<_> = events.iter().map(|e| e.words.as_str()).collect();
+        assert_eq!(words, ["Review ready · PR #7", "Failed at gate: 2 tests", "Merged"]);
+        assert!(events.windows(2).all(|p| p[0].seq < p[1].seq));
+        let (a, b) = (events[0].seq, events[1].seq);
+        s.call(move |c| q::since_mark(c, b)).await.unwrap();
+        s.call(move |c| q::since_mark(c, a)).await.unwrap(); // never back
+    }
+    let s = Store::open(&db).unwrap();
+    let cursor = s.call(|c| q::since_cursor(c)).await.unwrap();
+    let after = s.call(move |c| q::work_events_after(c, cursor, 200)).await.unwrap();
+    assert_eq!(after.iter().map(|e| e.words.as_str()).collect::<Vec<_>>(), ["Merged"]);
 }
 
 #[tokio::test]

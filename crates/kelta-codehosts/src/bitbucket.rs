@@ -387,6 +387,11 @@ impl CodeHost for BitbucketHost {
             reviewers,
             checks,
             files,
+            merge_sha: pull
+                .pointer("/merge_commit/hash")
+                .and_then(Value::as_str)
+                .filter(|_| state == PrState::Merged)
+                .map(str::to_owned),
         })
     }
 

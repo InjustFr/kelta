@@ -54,6 +54,15 @@ pub fn project_root(p: &ProjectInfo) -> PathBuf {
     p.repos.iter().find(|r| r.primary).or_else(|| p.repos.first()).map(|r| r.path.clone()).unwrap_or_default()
 }
 
+/// The repo of `p` that holds `cwd`, else the primary one, else the first.
+pub fn repo_at<'a>(p: &'a ProjectInfo, cwd: &Path) -> Option<&'a RepoInfo> {
+    p.repos
+        .iter()
+        .find(|r| cwd.starts_with(&r.path))
+        .or_else(|| p.repos.iter().find(|r| r.primary))
+        .or(p.repos.first())
+}
+
 /// Shared placeholder context (SETTINGS §6).
 pub fn base_ctx(project: &ProjectInfo, repo: Option<&RepoInfo>, dirs: &kelta_proto::dirs::Dirs) -> Ctx {
     let mut c = Ctx::new();
