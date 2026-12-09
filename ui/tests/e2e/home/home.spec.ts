@@ -351,27 +351,34 @@ test('with nothing needing you, an arriving decision under the pointer moves no 
   await expect(page.getByTestId('decision-panel')).toHaveCount(1);
 });
 
-test('a run that failed while you were away reaches the decision panel on the next visit', async ({
-  page,
-}) => {
-  await boot(page);
-  await page.evaluate(() => {
-    const mock = window.__keltaMock!;
-    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
-      Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
-      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+for (const pointer of [false, true]) {
+  test(`a run that failed while you were away reaches the decision panel on the next visit${pointer ? ' with the pointer resting over Home' : ''}`, async ({
+    page,
+  }) => {
+    await boot(page);
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+        Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    });
+    await page.getByTestId('header-terminals').click();
+    await expect(pane(page)).toHaveCount(0);
+    await page.evaluate(() => {
+      window.__keltaMock!.delay('workflow_runs_recent', 500);
+      window.__kelta!.stores.workflowRuns.list = [];
+    });
+    await page.keyboard.press(HOME);
+    await expect(page.getByTestId('decision-panel')).toHaveCount(0);
+    await expect(listbox(page)).toBeFocused();
+    if (pointer) {
+      const box = (await pane(page).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     }
+    await expect(page.getByTestId('decision-panel')).toHaveCount(1);
   });
-  await page.getByTestId('header-terminals').click();
-  await expect(pane(page)).toHaveCount(0);
-  await page.evaluate(() => {
-    const stores = window.__kelta!.stores;
-    stores.workflowRuns.list = stores.workflowRuns.list.filter((r) => r.run_id !== 'wf_f6a7b8c9');
-  });
-  await page.keyboard.press(HOME);
-  await expect(listbox(page)).toBeFocused();
-  await expect(page.getByTestId('decision-panel')).toHaveCount(1);
-});
+}
 
 test('the restored selection is scrolled into view on a short window', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 420 });
@@ -526,7 +533,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await failed.focus();
   await expect(failed).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-testid="home-list"] [aria-selected="true"]')).toHaveCount(1);
+  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', /^home-row-.+/);
   await expect(listbox(page)).toBeFocused();
   await page.waitForTimeout(3100);
   await page.getByTestId('header-terminals').click();

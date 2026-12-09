@@ -33,11 +33,13 @@
     rows: readonly HomeRow[];
     now: number;
     shown: boolean;
+    selected: boolean;
     onleave: () => void;
+    onpick: (row: HomeRow) => void;
     oncurrent: (id: string | null) => void;
   }
 
-  let { rows, now, shown, onleave, oncurrent }: Props = $props();
+  let { rows, now, shown, selected, onleave, onpick, oncurrent }: Props = $props();
 
   const WORD: Record<DecisionKind, string> = {
     question: msg('Needs you'),
@@ -242,10 +244,10 @@
     {#key cur.id}
       <LaneRow
         row={cur}
-        selected={false}
+        {selected}
         time={stateTime(now - cur.at)}
         confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
-        onselect={onleave}
+        onselect={() => onpick(cur)}
         onopen={() => void openRow(cur)}
       />
     {/key}

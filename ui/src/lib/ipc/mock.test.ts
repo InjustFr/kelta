@@ -1,6 +1,6 @@
 // The mock must implement every command and its JSON fixtures must respect the generated types'
 // enums and invariants (JSON imports are not type-checked literally).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   CiState,
@@ -597,6 +597,25 @@ describe('mock transport', () => {
     expect(runs.every((r) => r.phases.length > 0)).toBe(true);
     const states = new Set(runs.map((r) => stateOfRun(r, controls.state.sessions)));
     expect(states).toEqual(new Set(['working', 'stalled', 'finished', 'needs', 'failed', 'turn']));
+  });
+
+  it('delay parks every call of one command until reset', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, controls } = createMockTransport();
+      setTransport(transport);
+      controls.delay('workflow_runs_recent', 300);
+      let done = false;
+      void call('workflow_runs_recent', {}).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(299);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+      controls.reset();
+      await call('workflow_runs_recent', {});
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reset restores the fixtures', async () => {

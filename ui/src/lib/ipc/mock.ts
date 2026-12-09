@@ -100,6 +100,8 @@ export interface MockControls {
   clearFailures(): void;
   /** Parks the next call of `cmd` until the returned function runs (with an error: it rejects). */
   holdNext(cmd: CommandName): (error?: Partial<KeltaError> & { code: KeltaError['code'] }) => void;
+  /** Makes every call of `cmd` take `ms` more until `reset()` (0 clears it). */
+  delay(cmd: CommandName, ms: number): void;
   /** Pushes a UiEvent to every `events_subscribe` channel. */
   emit(event: UiEvent): void;
   /** Sends raw output to an attached session (Data frame). */
@@ -761,6 +763,7 @@ export function createMockTransport(options: MockOptions = {}): {
   const failOnce = new Map<string, KeltaError>();
   const held = new Map<string, Promise<KeltaError | null>>();
   const failAlways = new Map<string, KeltaError>();
+  const delays = new Map<string, number>();
   const eventChannels = new Set<IpcChannel<UiEvent>>();
   const attached = new Map<string, { generation: number; channel: IpcChannel<Uint8Array> }>();
   let generation = 0;
@@ -2539,6 +2542,8 @@ export function createMockTransport(options: MockOptions = {}): {
       } else {
         await Promise.resolve();
       }
+      const lag = delays.get(cmd);
+      if (lag) await new Promise((resolve) => setTimeout(resolve, lag));
       const hold = held.get(cmd);
       if (hold) {
         held.delete(cmd);
@@ -2577,6 +2582,7 @@ export function createMockTransport(options: MockOptions = {}): {
       held.set(cmd, new Promise((resolve) => (release = resolve)));
       return (e) => release(e ? toError(e) : null);
     },
+    delay: (cmd, ms) => void delays.set(cmd, ms),
     clearFailures: () => {
       failOnce.clear();
       failAlways.clear();
@@ -2592,6 +2598,7 @@ export function createMockTransport(options: MockOptions = {}): {
       }
       calls.length = 0;
       attached.clear();
+      delays.clear();
     },
     get state() {
       return state;

@@ -72,7 +72,7 @@
     void workflowRuns.settled.then(tick).then(() => {
       if (!mounting) return;
       mounting = false;
-      if (root?.contains(document.activeElement)) hold();
+      if (over || root?.contains(document.activeElement)) hold();
     });
     return off;
   });
@@ -96,8 +96,7 @@
     held = openIds(live);
   };
   const touch = (): void => {
-    mounting = false;
-    hold();
+    if (!mounting) hold();
   };
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
 
@@ -140,8 +139,11 @@
   const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
 
   // A selected row that leaves the list hands the selection to the row now at its index.
+  const panelRow = $derived(rows.find((r) => r.id === panelId) ?? null);
   const cur = $derived(
-    visible.find((r) => r.id === home.selId) ?? visible[Math.min(home.lastIdx, visible.length - 1)] ?? null,
+    [...visible, ...(panelRow ? [panelRow] : [])].find((r) => r.id === home.selId) ??
+      visible[Math.min(home.lastIdx, visible.length - 1)] ??
+      null,
   );
   $effect(() => {
     const i = visible.findIndex((r) => r.id === home.selId);
@@ -201,10 +203,9 @@
   }
 
   const curItem = $derived(cur?.item ?? null);
-  const panelDrop = $derived.by(() => {
-    const r = rows.find((x) => x.id === panelId);
-    return r && kindOf(r) === 'failed' && canDrop(r) ? r : null;
-  });
+  const panelDrop = $derived(
+    panelRow && kindOf(panelRow) === 'failed' && canDrop(panelRow) ? panelRow : null,
+  );
   const picked = $derived(visible.some((r) => r.id === home.selId));
   const dropTarget = $derived(!picked && panelDrop ? panelDrop : cur);
 
@@ -322,8 +323,13 @@
       rows={held && panelId === null ? rows.filter((r) => asked.has(r.id)) : rows}
       now={clock.now}
       {shown}
+      selected={!!cur && cur.id === panelId}
       onleave={() => {
         home.selId = null;
+        listbox?.focus({ preventScroll: true });
+      }}
+      onpick={(r) => {
+        select(r);
         listbox?.focus({ preventScroll: true });
       }}
       oncurrent={(id) => {
@@ -370,6 +376,7 @@
       data-testid="home-listbox"
       bind:this={listbox}
       aria-label={t('Home')}
+      aria-owns={cur && cur.id === panelId ? `home-row-${cur.id}` : undefined}
       aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
     >
       {#each view as lane (lane.key)}

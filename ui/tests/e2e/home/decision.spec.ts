@@ -75,6 +75,33 @@ test('two questions: 2 answers the first, then the second shows as 1 of 1', asyn
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Beta');
 });
 
+test('clicking the panel row makes it the Enter target, and a lane selection takes it back', async ({
+  page,
+}) => {
+  await twoQuestions(page);
+  await panel(page).getByTestId('home-row').click();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
+    'aria-activedescendant',
+    `home-row-${SESSIONS.shopClaude}`,
+  );
+  await expect(page.getByTestId('home-lane').locator('[aria-selected="true"]')).toHaveCount(0);
+  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
+    'aria-owns',
+    `home-row-${SESSIONS.shopClaude}`,
+  );
+  await page.keyboard.press('j');
+  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByTestId('home-listbox')).not.toHaveAttribute(
+    'aria-activedescendant',
+    `home-row-${SESSIONS.shopClaude}`,
+  );
+  await panel(page).getByTestId('home-row').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
 test('U within 10 s shows the question again', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);
