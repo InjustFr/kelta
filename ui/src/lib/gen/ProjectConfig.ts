@@ -20,7 +20,11 @@ color: string | null,
 /**
  * 1-2 chars or sprite icon name.
  */
-icon: string | null, default_template: string | null, repos: Array<RepoConfig>, 
+icon: string | null, default_template: string | null, 
+/**
+ * Unset: the project has no deploy step (no "Then deploy to production" on approve); otherwise that checkbox's default.
+ */
+deploy_after_merge: boolean | null, repos: Array<RepoConfig>, 
 /**
  * Deprecated: boards live in the global `[[sources]]`. Still read for one release, and moved
  * there at startup (SETTINGS §3).

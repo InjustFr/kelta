@@ -77,6 +77,7 @@ export type * from './Feedback';
 export type * from './FeedbackReview';
 export type * from './FeedbackThread';
 export type * from './FileChange';
+export type * from './FileDiff';
 export type * from './FinishMergedReport';
 export type * from './FinishOpts';
 export type * from './FollowEdits';

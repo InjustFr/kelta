@@ -84,6 +84,7 @@ impl ConfigBackend for MemConfig {
             color: draft.color.clone(),
             icon: draft.icon.clone(),
             default_template: draft.default_template.clone(),
+            deploy_after_merge: None,
             repos: draft
                 .repos
                 .iter()

@@ -2129,6 +2129,8 @@ pub struct ProjectConfig {
     /// 1-2 chars or sprite icon name.
     pub icon: Option<String>,
     pub default_template: Option<String>,
+    /// Unset: the project has no deploy step (no "Then deploy to production" on approve); otherwise that checkbox's default.
+    pub deploy_after_merge: Option<bool>,
     pub repos: Vec<RepoConfig>,
     /// Deprecated: boards live in the global `[[sources]]`. Still read for one release, and moved
     /// there at startup (SETTINGS §3).

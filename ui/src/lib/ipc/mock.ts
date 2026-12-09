@@ -12,6 +12,7 @@ import type {
   WorkflowRecentRun,
   Column,
   DeltaFile,
+  FileDiff,
   EffectiveSettings,
   FinishMergedReport,
   FinishOpts,
@@ -492,6 +493,21 @@ function freshState(): MockState {
 const prKey = (r: { repo: string; number: number }): string => `${r.repo}#${r.number}`;
 const refKey = (r: TicketRef): string => `${r.account}:${r.key}`;
 const sameRef = (a: TicketRef, b: TicketRef): boolean => a.account === b.account && a.key === b.key;
+const DIFF_TEXT: FileDiff[] = [
+  {
+    path: 'src/auth/rate_limit.rs',
+    text: '@@ -0,0 +1,6 @@\n+use std::time::{Duration, Instant};\n+\n+pub struct LoginLimiter {\n+    window: Duration,\n+    max_failures: usize,\n+}\n',
+  },
+  {
+    path: 'src/auth/login.rs',
+    text: '@@ -10,3 +10,4 @@ pub async fn login(\n     let ip = client_ip(&req);\n-    check(&creds)?;\n+    limiter.check(ip)?;\n+    check(&creds)?;\n@@ -40,3 +41,3 @@\n fn reset() {\n-    todo!()\n+    limiter.reset();\n }\n',
+  },
+  {
+    path: 'tests/login.rs',
+    text: '@@ -0,0 +1,3 @@\n+#[test]\n+fn sixth_failure_is_429() {\n+}\n',
+  },
+];
+
 /** Fixture items whose worktree has uncommitted changes (the failed billing item, the merged wip). */
 // SHOP-155's `reviewed..last` (the fixture's delta: 212 lines in 9 files, a 1800-line lockfile).
 const DELTA_FILES: DeltaFile[] = [
@@ -913,6 +929,7 @@ export function createMockTransport(options: MockOptions = {}): {
     review_due: false,
     claude_replied: false,
     auto_finish: false,
+    deploy_after_merge: false,
     nvim_kept: 0,
     run,
   });
@@ -1933,6 +1950,7 @@ export function createMockTransport(options: MockOptions = {}): {
         review_due: false,
         claude_replied: false,
         auto_finish: false,
+        deploy_after_merge: false,
         nvim_kept: 0,
         ticket_source: plan.ticket_source ?? null,
       };
@@ -2109,6 +2127,10 @@ export function createMockTransport(options: MockOptions = {}): {
       return updateSession(session(s.id), { work_item_id: w.id });
     },
     work_delta_files: ({ id }) => (work(id).delta ? clone(DELTA_FILES) : []),
+    work_diff_text: ({ id }) => {
+      work(id);
+      return clone(DIFF_TEXT);
+    },
     work_send: ({ id, prompt, files, threads, feedback_at }) => {
       const w = work(id);
       if (!prompt.trim()) throw err('invalid_argument', 'the prompt is empty');
@@ -2356,15 +2378,17 @@ export function createMockTransport(options: MockOptions = {}): {
       emit({ type: 'work.updated', work: clone(work(id)) });
       return notesOf(id);
     },
-    work_arm_merge: ({ id }) => {
+    work_arm_merge: ({ id, deploy }) => {
       const w = work(id);
       w.auto_finish = true;
+      w.deploy_after_merge = !!deploy;
       emit({ type: 'work.updated', work: clone(w) });
       return clone(w);
     },
     work_disarm_merge: ({ id }) => {
       const w = work(id);
       w.auto_finish = false;
+      w.deploy_after_merge = false;
       emit({ type: 'work.updated', work: clone(w) });
       return clone(w);
     },

@@ -156,6 +156,12 @@ pub async fn work_diff(
     core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref()).await
 }
 
+/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_diff_text(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<FileDiff>> {
+    core.work().diff_text(&id).await
+}
+
 /// The files of the delta since the last review (`reviewed..last`), for the Story panel's Changes.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_delta_files(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<DeltaFile>> {
@@ -168,13 +174,15 @@ pub async fn work_mark_reviewed(core: State<'_, Arc<Core>>, id: WorkItemId) -> R
 }
 
 /// Merge when ready: the host's native auto-merge, then Finish once the merge is seen (#143).
+/// `deploy`: then deploy to production (`WorkItem.deploy_after_merge`).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_arm_merge(
     core: State<'_, Arc<Core>>,
     id: WorkItemId,
     method: MergeMethod,
+    deploy: Option<bool>,
 ) -> Res<WorkItem> {
-    core.work().arm_merge(&id, method).await
+    core.work().arm_merge(&id, method, deploy.unwrap_or(false)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]

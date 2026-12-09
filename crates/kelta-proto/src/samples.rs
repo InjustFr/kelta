@@ -216,6 +216,7 @@ pub fn project_info() -> ProjectInfo {
             exists: true,
         }],
         tracker: Some(tracker_binding()),
+        deploy_after_merge: None,
         open: true,
         active: true,
         attention: AttentionSummary { level: Attention::NeedsInput, needs_input: 1 },

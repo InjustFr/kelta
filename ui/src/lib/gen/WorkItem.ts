@@ -76,7 +76,7 @@ port_base?: number | null,
 /**
  * Merge when ready armed (`work_arm_merge`): the host merges the PR, then Kelta runs Finish once.
  */
-auto_finish: boolean, 
+auto_finish: boolean, deploy_after_merge: boolean, 
 /**
  * When Park (`work_park`, #142) stopped the item's Claude; cleared when that Claude spawns again.
  */

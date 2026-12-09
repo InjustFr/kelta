@@ -75,7 +75,7 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         OpenPaneRequest, PaneRef, WorkKind, WorkState, StepStatus, WorkStepStatus, WorkItem, Attempt,
         WorkSource, BranchChoice, BranchExists, ClaudePlan, SideEffects, TemplatePreview, StartWorkPlan, PlanOptions, FinishOpts,
         GitStatus, EditorTarget, TemplateCtx, RebaseState, RunClaim, RunState, RebaseOnto, RebaseOp, SendFile,
-        FinishMergedReport, SkippedItem, ShipOrigin, ReviewDelta, DeltaFile, NoteState, ReviewNote, ReviewNotes,
+        FinishMergedReport, SkippedItem, ShipOrigin, ReviewDelta, DeltaFile, FileDiff, NoteState, ReviewNote, ReviewNotes,
         NextUpItem, NextUp, LocalTags, LocalTag, WorkflowInfo, WorkflowSource, WorkflowStart, ClaudeRun, ClaudeRunPhase, ClaudeRunAgent, OutsideSession,
         WorkStatus, WorkEvent, SinceYouLooked, TranscriptLine, WorkflowBoard, WorkflowBoardPhase, WorkflowBoardRun, WorkflowRecentRun,
         // tracker / codehost

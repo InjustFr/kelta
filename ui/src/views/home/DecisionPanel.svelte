@@ -2,16 +2,17 @@
   // The decision panel (#656): the one decision Home asks of you, pinned under the headline; digits always answer it.
   import { dispatch } from '$lib/actions';
   import { answer, detectMenu } from '$lib/claudeAnswer';
-  import type { SessionId, SessionInfo, WorkItem } from '$lib/gen';
+  import type { SessionId, SessionInfo } from '$lib/gen';
   import { msg, t } from '$lib/i18n/index.svelte';
-  import { sessionTextTail, sessionWrite, workArmMerge, workDisarmMerge } from '$lib/ipc/commands';
-  import { sessions, settings, toasts, work } from '$lib/stores';
+  import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
+  import { sessions, toasts } from '$lib/stores';
   import { Button } from '$lib/ui';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { runWorkAction } from '../work/actions';
+  import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
   import { detailOf, stateTime } from './lanes';
   import LaneRow from './LaneRow.svelte';
@@ -113,26 +114,6 @@
     );
   }
 
-  async function approve(item: WorkItem): Promise<void> {
-    const method = settings.value(item.project_id)?.work.pr.merge_method ?? 'squash';
-    try {
-      work.upsert(await workArmMerge({ id: item.id, method }));
-    } catch (err) {
-      toasts.error(err, t('Merge when ready…'));
-      return;
-    }
-    toasts.undoable(
-      t('{name}: merges when ready, then finishes', { name: item.ticket?.key ?? item.branch }),
-      () =>
-        void workDisarmMerge({ id: item.id }).then(
-          (w) => void work.upsert(w),
-          (err: unknown) => toasts.error(err, t('Disarm merge when ready')),
-        ),
-      undefined,
-      t('Cancel'),
-    );
-  }
-
   async function retry(r: HomeRow): Promise<void> {
     if (r.item?.state.kind === 'failed') return runWorkAction('retry', r.item);
     if (r.session)
@@ -146,7 +127,7 @@
     const item = r.item;
     if (kind === 'review' && item) {
       return [
-        { label: t('Approve and merge'), run: () => void approve(item) },
+        { label: t('Approve and merge'), run: () => void armMerge(item) },
         { label: t('Open the review'), run: () => void dispatch('work.review_diff', { id: item.id }) },
       ];
     }

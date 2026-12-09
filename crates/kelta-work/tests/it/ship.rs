@@ -284,7 +284,7 @@ async fn merge_moves_the_ticket_to_done_once_and_close_is_pr_closed() {
     let other = started(&fx, &w, "SHOP-143").await;
     let review = with_pr(&fx, &other, 92).await;
     let before = fx.tracker.ticket("SHOP-143").unwrap().ticket.status;
-    assert!(w.arm_merge(&other.id, MergeMethod::Squash).await.unwrap().auto_finish);
+    assert!(w.arm_merge(&other.id, MergeMethod::Squash, false).await.unwrap().auto_finish);
     publish_end(&fx, bus::PR_CLOSED, &review);
     let closed = wait_state(&fx, &other, |s| *s == WorkState::PrClosed).await;
     assert!(!closed.auto_finish, "a closed PR never finishes: disarmed");
@@ -301,7 +301,7 @@ async fn ambiguous_done_is_never_auto_picked() {
     w.ensure_listener();
     let item = started(&fx, &w, "SHOP-141").await;
     let review = with_pr(&fx, &item, 93).await;
-    assert!(w.arm_merge(&item.id, MergeMethod::Squash).await.unwrap().auto_finish);
+    assert!(w.arm_merge(&item.id, MergeMethod::Squash, false).await.unwrap().auto_finish);
     publish_end(&fx, bus::PR_MERGED, &review);
     let got = wait_state(&fx, &item, |s| matches!(s, WorkState::Merged { .. })).await;
     assert_eq!(got.state, WorkState::Merged { detail: Some("choose Done status".into()) });
@@ -364,14 +364,16 @@ async fn armed_merge_finishes_once_and_keeps_a_dirty_worktree_flagged() {
     }
     // A refusal surfaces the host's message and arms nothing.
     fx.host.fail_next(KeltaError::upstream("auto-merge is not allowed for this repository"));
-    let e = w.arm_merge(&clean.id, MergeMethod::Squash).await.unwrap_err();
+    let e = w.arm_merge(&clean.id, MergeMethod::Squash, false).await.unwrap_err();
     assert!(e.message.contains("auto-merge is not allowed"));
     assert!(!fx.store.get_item(&clean.id).await.unwrap().unwrap().auto_finish);
     for it in [&clean, &dirty] {
-        assert!(w.arm_merge(&it.id, MergeMethod::Squash).await.unwrap().auto_finish);
+        assert!(w.arm_merge(&it.id, MergeMethod::Squash, false).await.unwrap().auto_finish);
     }
     assert!(!w.disarm_merge(&dirty.id).await.unwrap().auto_finish);
-    assert!(w.arm_merge(&dirty.id, MergeMethod::Merge).await.unwrap().auto_finish);
+    assert!(!fx.store.get_item(&dirty.id).await.unwrap().unwrap().deploy_after_merge);
+    assert!(w.arm_merge(&dirty.id, MergeMethod::Merge, true).await.unwrap().auto_finish);
+    assert!(fx.store.get_item(&dirty.id).await.unwrap().unwrap().deploy_after_merge);
     let calls = fx.host.calls();
     assert!(calls.iter().any(|c| c == "arm_auto_merge:97:Squash"), "{calls:?}");
     assert!(calls.iter().any(|c| c == "disarm_auto_merge:98"), "{calls:?}");

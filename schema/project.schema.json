@@ -2766,6 +2766,14 @@
             "null"
           ]
         },
+        "deploy_after_merge": {
+          "default": null,
+          "description": "Unset: the project has no deploy step (no \"Then deploy to production\" on approve); otherwise that checkbox's default.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "icon": {
           "default": null,
           "description": "1-2 chars or sprite icon name.",

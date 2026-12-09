@@ -21,6 +21,7 @@ import type {
   Column,
   Cursor,
   DeltaFile,
+  FileDiff,
   Diagnostics,
   EditorTarget,
   EffectiveSettings,
@@ -373,6 +374,8 @@ export interface Commands {
   };
   /** The files of `reviewed..last` with their `+a −b` (empty before Claude's first `Stop`). */
   work_delta_files: { args: { id: WorkItemId }; result: DeltaFile[] };
+  /** `<base>...HEAD` per file: the session page's review. */
+  work_diff_text: { args: { id: WorkItemId }; result: FileDiff[] };
   work_mark_reviewed: { args: { id: WorkItemId }; result: WorkItem };
   work_set_note: { args: { id: WorkItemId; note: string | null }; result: WorkItem };
   work_left: { args: { id: WorkItemId }; result: WorkItem };
@@ -400,7 +403,10 @@ export interface Commands {
   /** The open notes in one message to the item's Claude (held while it works). */
   work_notes_send: { args: { id: WorkItemId }; result: ReviewNotes };
   /** Merge when ready: the host's auto-merge, then Finish once merged (`auto_finish`). */
-  work_arm_merge: { args: { id: WorkItemId; method: MergeMethod }; result: WorkItem };
+  work_arm_merge: {
+    args: { id: WorkItemId; method: MergeMethod; deploy?: boolean | null };
+    result: WorkItem;
+  };
   work_disarm_merge: { args: { id: WorkItemId }; result: WorkItem };
   editor_open: { args: { target: EditorTarget; path: string; line?: number | null }; result: null };
   editor_send_selection: { args: { editor_session: SessionId; claude_session: SessionId }; result: null };
@@ -574,6 +580,7 @@ export const COMMAND_NAMES = [
   'work_create_ticket',
   'work_status_all',
   'work_diff',
+  'work_diff_text',
   'work_delta_files',
   'work_mark_reviewed',
   'work_set_note',
@@ -838,6 +845,7 @@ export const workLink = wrap('work_link');
 export const workCreateTicket = wrap('work_create_ticket');
 export const workStatusAll = wrap('work_status_all');
 export const workDiff = wrap('work_diff');
+export const workDiffText = wrap('work_diff_text');
 export const workDeltaFiles = wrap('work_delta_files');
 export const workMarkReviewed = wrap('work_mark_reviewed');
 export const workSetNote = wrap('work_set_note');

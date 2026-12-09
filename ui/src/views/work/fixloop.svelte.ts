@@ -326,6 +326,30 @@ export async function sendToClaude(
   }
 }
 
+export async function disarmMerge(item: WorkItem): Promise<void> {
+  try {
+    work.upsert(await ipc.workDisarmMerge({ id: item.id }));
+  } catch (err) {
+    toasts.error(err, t('Cancel the merge'));
+  }
+}
+
+export async function armMerge(item: WorkItem, deploy?: boolean): Promise<void> {
+  const method = settings.value(item.project_id)?.work.pr.merge_method ?? 'squash';
+  try {
+    work.upsert(await ipc.workArmMerge({ id: item.id, method, deploy }));
+  } catch (err) {
+    toasts.error(err, t('Merge when ready…'));
+    return;
+  }
+  toasts.undoable(
+    t('{name}: merges when ready, then finishes', { name: item.ticket?.key ?? item.branch }),
+    () => void disarmMerge(item),
+    undefined,
+    t('Cancel'),
+  );
+}
+
 /** Work item owning a PR, adopting a PR made outside Kelta first (FLOW §3.3 `f`). */
 async function itemForReview(review: ReviewRef, projectId: ProjectId): Promise<WorkItem | null> {
   try {

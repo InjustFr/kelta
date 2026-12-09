@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dispatch, hasAction } from '$lib/actions';
+import { dispatch, hasAction, registerAction } from '$lib/actions';
 import { ACTIONS } from '$lib/gen/actions';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -101,6 +101,19 @@ describe('shell actions', () => {
     await dispatch('page.new');
     expect(ui.overlay).toBe('capture');
     ui.closeOverlay();
+  });
+
+  it("page.undo with no undo toast runs the page's page.cancel", async () => {
+    const cancel = vi.fn();
+    const off = registerAction('page.cancel', cancel);
+    await dispatch('page.undo');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    const undo = vi.fn();
+    toasts.undoable('x', undo);
+    await dispatch('page.undo');
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    off();
   });
 
   it('project.goto.N (sidebar tab N), project.next and inbox.open navigate', async () => {
