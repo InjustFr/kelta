@@ -1,5 +1,5 @@
 //! Hook StatusChange → status / attention / notification decision tables; attention
-//! max-aggregation + badge; hooks-inactive one-shot and heuristic status; ctl hook dispatch;
+//! max-aggregation; hooks-inactive one-shot and heuristic status; ctl hook dispatch;
 //! OSC 52 policy.
 
 use std::time::Duration;
@@ -187,7 +187,7 @@ fn attention_events(ui: &kelta_proto_testing::FakeUiBridge) -> Vec<(String, Atte
 }
 
 #[tokio::test]
-async fn hooks_drive_status_attention_badge_and_notifications() {
+async fn hooks_drive_status_attention_and_notifications() {
     let tmp = tempfile::tempdir().unwrap();
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
     h.core.project_activate(&ProjectId::new("shop")).unwrap();
@@ -215,10 +215,9 @@ async fn hooks_drive_status_attention_badge_and_notifications() {
     assert_eq!((info.status, info.status_source), (S::Running, StatusSource::Hook));
     assert!(info.claude.unwrap().hooks_active);
 
-    // b needs input while the window is focused but b is hidden → notification + badge
+    // b needs input while the window is focused but b is hidden → notification
     h.core.session_apply_hook(&b.id, ch(S::NeedsInput)).await.unwrap();
     assert_eq!(h.core.session_get(&b.id).unwrap().attention, A::NeedsInput);
-    assert_eq!(h.ui.badge(), 1);
     assert_eq!(h.ui.notifications().len(), 1);
     assert_eq!(h.ui.notifications()[0].session_id.as_ref(), Some(&b.id));
     // a done while visible + focused → no attention, no notification
@@ -235,10 +234,9 @@ async fn hooks_drive_status_attention_badge_and_notifications() {
     h.core.session_apply_hook(&a.id, ch(S::Error)).await.unwrap();
     let last = attention_events(&h.ui).last().cloned().unwrap();
     assert_eq!(last, ("shop".into(), A::NeedsInput, 1, 1));
-    // b answered → project level drops to Error, badge 0
+    // b answered → project level drops to Error
     h.core.session_apply_hook(&b.id, ch(S::Working)).await.unwrap();
     assert_eq!(attention_events(&h.ui).last().cloned().unwrap(), ("shop".into(), A::Error, 0, 0));
-    assert_eq!(h.ui.badge(), 0);
     // PostToolUse: status unchanged, file recorded
     h.core
         .session_apply_hook(
@@ -294,7 +292,6 @@ async fn answering_a_permission_prompt_clears_needs_input() {
     h.core.session_write(&s.id, b"1").await.unwrap();
     let info = h.core.session_get(&s.id).unwrap();
     assert_eq!((info.status, info.attention, info.status_source), (S::Working, A::None, StatusSource::Hook));
-    assert_eq!(h.ui.badge(), 0);
     // Raw keys, then their kitty CSI-u presses (#306).
     for answer in [
         &b"\r"[..],

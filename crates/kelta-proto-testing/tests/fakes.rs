@@ -202,9 +202,7 @@ async fn fake_settings_secrets_bridge_and_stores() {
 
     let b = FakeUiBridge::new();
     b.emit(UiEvent::SessionRemoved { id: SessionId::new("x") });
-    b.set_badge(3);
     assert_eq!(b.event_names(), vec!["session.removed"]);
-    assert_eq!(b.badge(), 3);
 
     let ws = MemWorkStore::new();
     let id = WorkItemId::new("w1");

@@ -553,6 +553,13 @@ describe('one key map (#661)', () => {
     }
   });
 
+  it('a held digit chooses once', () => {
+    const { manager, ids } = setup({ ctx: PAGE });
+    manager.handleKeyDown(press({ ...D(2) }));
+    expect(manager.handleKeyDown(press({ ...D(2), repeat: true }))).toBe('consumed');
+    expect(ids()).toEqual(['decision.choose.2']);
+  });
+
   it('linux with Super keeps the same plain keys', () => {
     setLinuxSuper(true);
     for (const [id, init] of PLAIN) {

@@ -1,0 +1,338 @@
+<script lang="ts">
+  // The decision panel (#656): the one decision Home asks of you, pinned under the headline; digits always answer it.
+  import { dispatch } from '$lib/actions';
+  import { answer, detectMenu } from '$lib/claudeAnswer';
+  import type { SessionId, WorkItem } from '$lib/gen';
+  import { msg, t } from '$lib/i18n/index.svelte';
+  import { sessionTextTail, sessionWrite, workArmMerge, workDisarmMerge } from '$lib/ipc/commands';
+  import { reasonOf, reasonOfRun } from '$lib/state';
+  import { sessions, settings, toasts, work } from '$lib/stores';
+  import { Button } from '$lib/ui';
+
+  import { pageKeys } from '../../shell/pageKeys';
+  import { runWorkAction } from '../work/actions';
+  import { questionOf } from '../work/phase';
+  import { stateTime } from './lanes';
+  import LaneRow from './LaneRow.svelte';
+  import {
+    answered,
+    answerKey,
+    canDrop,
+    decisions,
+    dropRow,
+    kindOf,
+    openRow,
+    type DecisionKind,
+    type HomeRow,
+  } from './rows';
+
+  interface Props {
+    rows: readonly HomeRow[];
+    now: number;
+    shown: boolean;
+    onleave: () => void;
+    oncurrent: (id: string | null) => void;
+  }
+
+  let { rows, now, shown, onleave, oncurrent }: Props = $props();
+
+  const WORD: Record<DecisionKind, string> = {
+    question: msg('Needs you'),
+    turn: msg('Your turn'),
+    review: msg('Review ready'),
+    failed: msg('Failed'),
+  };
+  const GUARD_MS = 250;
+
+  interface Option {
+    label: string;
+    run: () => void;
+  }
+
+  const queue = $derived(decisions(rows));
+  let pinned = $state<string | null>(null);
+  const cur = $derived(queue.find((r) => r.id === pinned) ?? queue[0] ?? null);
+  const kind = $derived(cur && kindOf(cur));
+  const s = $derived(cur?.session ?? null);
+  const busy = $derived(s?.status === 'needs_input');
+  const ask = $derived(questionOf(s));
+  const project = $derived(cur?.project?.name ?? '');
+
+  const tailOf = $derived(s && busy && !ask ? s.id : null);
+  let tail = $state('');
+  $effect(() => {
+    if (!tailOf) return;
+    let alive = true;
+    sessionTextTail({ id: tailOf, max_lines: 20 })
+      .then((text) => {
+        if (alive) tail = text;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      tail = '';
+    };
+  });
+  const menu = $derived(tail ? detectMenu(tail) : null);
+  const permission = $derived(
+    !!menu && menu.length === 3 && /^Yes\b/.test(menu[0]!.label) && /^No\b/.test(menu[2]!.label),
+  );
+
+  const write = (id: SessionId, data: string): Promise<boolean> =>
+    sessionWrite(id, data).then(
+      () => true,
+      (err: unknown) => (toasts.error(err, t('Sending to the session failed')), false),
+    );
+
+  function settle(r: HomeRow, label: string, send: () => Promise<boolean>): void {
+    const k = answerKey(r);
+    answered.add(k);
+    toasts.undoable(
+      t('Answered: {answer}', { answer: label }),
+      () => {
+        answered.delete(k);
+        pinned = r.id;
+      },
+      () =>
+        void send().then((ok) => {
+          if (!ok) answered.delete(k);
+        }),
+      t('Show the question again'),
+    );
+  }
+
+  async function approve(item: WorkItem): Promise<void> {
+    const method = settings.value(item.project_id)?.work.pr.merge_method ?? 'squash';
+    try {
+      work.upsert(await workArmMerge({ id: item.id, method }));
+    } catch (err) {
+      toasts.error(err, t('Merge when ready…'));
+      return;
+    }
+    toasts.undoable(
+      t('{name}: merges when ready, then finishes', { name: item.ticket?.key ?? item.branch }),
+      () =>
+        void workDisarmMerge({ id: item.id }).then(
+          (w) => void work.upsert(w),
+          (err: unknown) => toasts.error(err, t('Disarm merge when ready')),
+        ),
+      undefined,
+      t('Cancel'),
+    );
+  }
+
+  async function retry(r: HomeRow): Promise<void> {
+    if (r.item?.state.kind === 'failed') return runWorkAction('retry', r.item);
+    if (r.session)
+      await sessions.restart(r.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
+  }
+
+  const options = $derived.by((): Option[] => {
+    const r = cur;
+    if (!r || !kind) return [];
+    const open = { label: t('Open'), run: () => void openRow(r) };
+    const item = r.item;
+    if (kind === 'review' && item) {
+      return [
+        { label: t('Approve and merge'), run: () => void approve(item) },
+        { label: t('Open the review'), run: () => void dispatch('work.review_diff', { id: item.id }) },
+      ];
+    }
+    if (kind === 'failed') {
+      return [
+        ...(item?.state.kind === 'failed' || r.session
+          ? [{ label: t('Retry'), run: () => void retry(r) }]
+          : []),
+        open,
+      ];
+    }
+    if (!r.session) return [open];
+    if (kind === 'turn') return [];
+    const id = r.session.id;
+    if (ask && !busy) {
+      return ask.options.map((o) => ({ label: o, run: () => settle(r, o, () => answer(id, o)) }));
+    }
+    if (menu) {
+      const labels = permission
+        ? [t('Allow once'), t('Always allow in {project}', { project }), t('Deny')]
+        : menu.map((m) => m.label);
+      return menu.map((m, i) => {
+        const label = labels[i]!;
+        return { label, run: () => settle(r, label, () => write(id, m.key)) };
+      });
+    }
+    return [open];
+  });
+
+  let changedAt = 0;
+  $effect(() => {
+    pinned = cur?.id ?? null;
+    oncurrent(pinned);
+    void options.length;
+    changedAt = performance.now();
+  });
+
+  let draft = $state('');
+  let field = $state<HTMLInputElement>();
+  $effect(() => {
+    void cur?.id;
+    draft = '';
+  });
+
+  function choose(i: number): void {
+    if (performance.now() - changedAt >= GUARD_MS) options[i]?.run();
+  }
+
+  $effect(() => {
+    if (!shown) return;
+    return pageKeys({
+      ...Object.fromEntries(
+        Array.from({ length: 9 }, (_, i) => [`decision.choose.${i + 1}`, () => choose(i)]),
+      ),
+      'decision.next': () => {
+        const next = queue[(queue.indexOf(cur!) + 1) % queue.length];
+        if (next) pinned = next.id;
+      },
+      'lane.reply': () => field?.focus(),
+    });
+  });
+
+  function send(): void {
+    const text = draft.trim();
+    if (!text || !cur || !s) return;
+    const id = s.id;
+    draft = '';
+    settle(cur, text, () => answer(id, text));
+    onleave();
+  }
+
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.key === 'Enter' && !e.isComposing) send();
+    else if (e.key === 'Escape') onleave();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  const heading = $derived.by((): string | null => {
+    if (!cur) return null;
+    if (kind === 'failed') return (cur.run ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
+    if (kind === 'review') return t('Ready to merge');
+    if (kind === 'turn') return null;
+    return ask?.question ?? s?.claude?.preview ?? t('Asks you');
+  });
+  const context = $derived(
+    kind === 'turn' || (kind === 'question' && ask) ? (s?.claude?.preview ?? null) : null,
+  );
+</script>
+
+{#if cur && kind}
+  <section
+    class="decision"
+    aria-label={t('Decision')}
+    data-testid="decision-panel"
+    data-kind={kind}
+    data-id={cur.id}
+  >
+    <p class="meta" data-testid="decision-meta">
+      {t('{what} · {i} of {n} · waiting {time}', {
+        what: t(WORD[kind]),
+        i: queue.indexOf(cur) + 1,
+        n: queue.length,
+        time: stateTime(now - cur.at),
+      })}
+    </p>
+    <LaneRow
+      row={cur}
+      selected={false}
+      time={stateTime(now - cur.at)}
+      confirm={null}
+      onselect={onleave}
+      onopen={() => void openRow(cur)}
+    />
+    {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
+    <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
+      {#each options as o, i (i)}
+        <Button size="sm" data-testid="decision-option" onclick={o.run}
+          ><span class="num">{i + 1}</span>{o.label}</Button
+        >
+      {/each}
+      {#if kind === 'failed' && canDrop(cur)}
+        <Button size="sm" variant="ghost" onclick={() => dropRow(cur)}>{t('Drop')}</Button>
+      {/if}
+      {#if s && !busy && kind !== 'failed'}
+        <input
+          bind:this={field}
+          bind:value={draft}
+          class="k-filter"
+          placeholder={t('Or answer in your own words, ↩ sends')}
+          aria-label={t('Reply to Claude')}
+          data-testid="decision-reply"
+          {onkeydown}
+        />
+      {/if}
+    </div>
+    {#if context}<p class="context" class:long={kind === 'turn'}>{context}</p>{/if}
+    {#if permission}
+      <p class="context">
+        {t("Always allow adds it to {project}'s allowed commands", { project })}
+      </p>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .decision {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s1);
+    box-sizing: border-box;
+    min-height: 132px;
+    margin-bottom: var(--k-s3);
+    padding: var(--k-s2) var(--k-s4);
+    background: var(--signal-wash);
+    border-left: 2px solid var(--signal);
+  }
+  .meta {
+    margin: 0;
+    font: var(--type-meta);
+    font-weight: 600;
+    color: var(--signal-text);
+  }
+  .q {
+    margin: 0;
+    font: var(--type-question);
+  }
+  .opts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s1);
+  }
+  .num {
+    margin-right: var(--k-s1);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .opts input {
+    flex: 1 1 230px;
+    min-width: 0;
+  }
+  .context {
+    margin: 0;
+    font: var(--type-body);
+    color: var(--ink-2);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .context.long {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+</style>

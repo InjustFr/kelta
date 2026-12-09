@@ -161,7 +161,6 @@ impl SettingsSource for FakeSettings {
 /// Records everything core sends to the UI.
 pub struct FakeUiBridge {
     events: Mutex<Vec<UiEvent>>,
-    badge: Mutex<u32>,
     attention_requests: Mutex<u32>,
     notifications: Mutex<Vec<Notification>>,
     notify_fails: Mutex<bool>,
@@ -174,7 +173,6 @@ impl FakeUiBridge {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             events: Mutex::new(Vec::new()),
-            badge: Mutex::new(0),
             attention_requests: Mutex::new(0),
             notifications: Mutex::new(Vec::new()),
             notify_fails: Mutex::new(false),
@@ -205,9 +203,6 @@ impl FakeUiBridge {
         std::mem::take(&mut *self.events.lock())
     }
 
-    pub fn badge(&self) -> u32 {
-        *self.badge.lock()
-    }
 
     pub fn attention_requests(&self) -> u32 {
         *self.attention_requests.lock()
@@ -227,9 +222,6 @@ impl UiBridge for FakeUiBridge {
         self.events.lock().push(ev);
     }
 
-    fn set_badge(&self, needs_input: u32) {
-        *self.badge.lock() = needs_input;
-    }
 
     fn request_attention(&self) {
         *self.attention_requests.lock() += 1;

@@ -2994,5 +2994,18 @@
     "other": "{n} fehlgeschlagen"
   },
   "What should get done?": "Was soll erledigt werden?",
-  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}."
+  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
+  "Decision": "Entscheidung",
+  "{what} · {i} of {n} · waiting {time}": "{what} · {i} von {n} · wartet seit {time}",
+  "Review ready": "Review bereit",
+  "Allow once": "Einmal erlauben",
+  "Always allow in {project}": "Immer erlauben in {project}",
+  "Deny": "Ablehnen",
+  "Always allow adds it to {project}'s allowed commands": "Immer erlauben fügt es den erlaubten Befehlen von {project} hinzu",
+  "Or answer in your own words, ↩ sends": "Oder antworten Sie mit eigenen Worten, ↩ sendet",
+  "Answered: {answer}": "Beantwortet: {answer}",
+  "Show the question again": "Frage erneut anzeigen",
+  "Approve and merge": "Freigeben und mergen",
+  "Open the review": "Review öffnen",
+  "Nothing needs you.": "Nichts wartet auf Sie."
 }

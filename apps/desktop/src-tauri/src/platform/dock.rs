@@ -1,37 +1,10 @@
-//! macOS Dock: tile badge (sessions needing input) and Dock Quit (`terminate:`). Call on the main
-//! thread.
+//! macOS Dock: Dock Quit (`terminate:`). Call on the main thread.
 
 use std::sync::OnceLock;
 
 use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{class, msg_send, sel};
-use objc2_foundation::NSString;
-
-/// Sets the Dock badge label (`None` clears it).
-pub fn set_badge(label: Option<&str>) {
-    // SAFETY: AppKit calls on the main thread (callers use `run_on_main_thread`); both receivers
-    // are valid for the process lifetime and `setBadgeLabel:` accepts nil.
-    unsafe {
-        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
-        if app.is_null() {
-            return;
-        }
-        let tile: *mut AnyObject = msg_send![app, dockTile];
-        if tile.is_null() {
-            return;
-        }
-        match label {
-            Some(text) => {
-                let s = NSString::from_str(text);
-                let _: () = msg_send![tile, setBadgeLabel: &*s];
-            }
-            None => {
-                let _: () = msg_send![tile, setBadgeLabel: std::ptr::null::<NSString>()];
-            }
-        }
-    }
-}
 
 /// Asked by `applicationShouldTerminate:`: true quits now, false cancels the terminate.
 static SHOULD_TERMINATE: OnceLock<Box<dyn Fn() -> bool + Send + Sync>> = OnceLock::new();

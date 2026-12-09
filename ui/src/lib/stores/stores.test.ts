@@ -635,6 +635,13 @@ describe('ToastsStore', () => {
     vi.useRealTimers();
   });
 
+  it('an undo toast can name its button', () => {
+    const store = new ToastsStore();
+    store.undoable('Answered: Beta', vi.fn(), undefined, 'Show the question again');
+    const action = store.list[0]!.toast.action;
+    expect([action?.label, action?.command]).toEqual(['Show the question again', 'page.undo']);
+  });
+
   it('pushes, caps and auto-dismisses with one-shot timers', () => {
     vi.useFakeTimers();
     const store = new ToastsStore();

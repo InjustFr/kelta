@@ -4,13 +4,24 @@ import type { ProjectInfo, SessionInfo } from '$lib/gen';
 import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, settings, toasts, work, workflowRuns } from '$lib/stores';
+import { layout, projects, reviews, sessions, settings, toasts, work, workflowRuns } from '$lib/stores';
 
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
-import { FINISHED_LIST_MS, isDecision } from '$lib/state';
-import { canDrop, decisions, dropRow, homeRows, listedSessions, nextAttention, projectOfCwd } from './rows';
+import { FINISHED_LIST_MS } from '$lib/state';
+import { counts } from './lanes';
+import {
+  canDrop,
+  decisions,
+  dropRow,
+  homeRows,
+  KINDS,
+  kindOf,
+  listedSessions,
+  nextAttention,
+  projectOfCwd,
+} from './rows';
 
 let mock: MockControls;
 
@@ -75,11 +86,13 @@ describe('the badge equals the decisions waiting (#651)', () => {
   ])('%s', async (_name, setup) => {
     setup();
     const rows = homeRows();
-    const waiting = rows.filter((r) => isDecision(r.state));
+    const waiting = rows.filter((r) => kindOf(r));
     const queue = decisions(rows);
     expect(queue.length).toBe(waiting.length);
-    const turn = queue.findIndex((r) => r.state === 'turn');
-    if (turn >= 0) expect(queue.slice(turn).every((r) => r.state === 'turn')).toBe(true);
+    const c = counts(rows);
+    expect(queue.length).toBe(c.needs + c.failed);
+    const ranks = queue.map((r) => KINDS.indexOf(kindOf(r)!));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     await nextAttention();
     if (queue.length === 0) expect(hud.text).toBe('nothing waiting');
     else expect(hud.text).toMatch(new RegExp(`^\\d+ of ${queue.length} · `)); // the cycle position carries over from earlier tests
@@ -176,13 +189,40 @@ describe('Home rows (#658)', () => {
     expect(homeRows().find((r) => r.id === x.id)!.since).toBe(Date.parse(x.created_at));
   });
 
-  it('decisions: Needs you before Your turn, each oldest first', () => {
+  it('decisions: by kind, each oldest first', () => {
     const q = decisions();
-    const states = q.map((r) => r.state);
-    expect(states).toEqual([...states].sort((a, b) => (a === b ? 0 : a === 'needs' ? -1 : 1)));
-    for (const st of ['needs', 'turn'] as const) {
-      const sinces = q.filter((r) => r.state === st).map((r) => r.since);
+    const ranks = q.map((r) => KINDS.indexOf(kindOf(r)!));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    for (const k of KINDS) {
+      const sinces = q.filter((r) => kindOf(r) === k).map((r) => r.since);
       expect(sinces).toEqual([...sinces].sort((a, b) => a - b));
     }
+  });
+});
+
+describe('the decision queue (#656)', () => {
+  const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+
+  it('orders one decision of each kind: question, turn, review, failed', async () => {
+    await reviews.load({ kind: 'all' }, 'authored');
+    workflowRuns.list = [];
+    sessions.byId = Object.fromEntries(
+      Object.entries(sessions.byId).map(([k, x]) => [
+        k,
+        k.endsWith('0001')
+          ? { ...x, status: 'waiting_user' as const }
+          : k.endsWith('0011')
+            ? { ...x, lifecycle: 'live' as const, status: 'error' as const }
+            : x,
+      ]),
+    );
+    expect(decisions().map(kindOf)).toEqual(['question', 'turn', 'review', 'failed']);
+  });
+
+  it('an armed merge is no decision', async () => {
+    await reviews.load({ kind: 'all' }, 'authored');
+    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('review');
+    work.upsert({ ...work.get(A003)!, auto_finish: true });
+    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
   });
 });
