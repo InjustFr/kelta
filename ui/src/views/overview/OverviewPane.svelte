@@ -154,7 +154,7 @@
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
     if (!shown) return;
-    return pageKeys({
+    const off = pageKeys({
       'lane.next': () => step(1),
       'lane.prev': () => step(-1),
       'lane.open': () => {
@@ -185,6 +185,10 @@
         else navStep(-1);
       },
     });
+    return () => {
+      off();
+      inlineConfirm.cancel(); // a half-asked drop does not wait for the next visit
+    };
   });
 
   const footer = $derived<FooterKey[]>([
@@ -289,6 +293,7 @@
             elapsed={elapsed(clock.now - l.row.at)}
             now={clock.now}
             onselect={() => {
+              inlineConfirm.cancel();
               selId = l.row.id;
               root?.focus();
             }}
