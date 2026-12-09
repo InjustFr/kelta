@@ -263,7 +263,7 @@ test('Enter on a row then ⌘0 lands back on that row', async ({ page }) => {
   expect(all.indexOf(SESSIONS.shopClaude)).toBeGreaterThan(0);
   await row(page, SESSIONS.shopClaude).click();
   await page.keyboard.press('Enter');
-  await expect.poll(() => activeProject(page)).toBe('shop');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
   await page.keyboard.press(HOME);
   await expect(listbox(page)).toBeFocused();
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
@@ -631,8 +631,7 @@ test('since you looked: with a lane row focused, Esc folds the expanded line and
   await expect(line).toHaveAttribute('aria-expanded', 'false');
   await expect(listbox(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect.poll(() => activeProject(page)).toBe('shop');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
 test('since you looked: a visit with nothing new still records the looked-at time', async ({ page }) => {
