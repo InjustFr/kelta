@@ -26,15 +26,22 @@ export function wordOf(e: WorkEvent): string {
   }
 }
 
-export function summaryOf(events: WorkEvent[]): string {
+export interface SummaryPart {
+  text: string;
+  fail: boolean;
+}
+
+export function summaryOf(events: WorkEvent[]): SummaryPart[] {
   const n = (k: WorkStatus['kind']) => events.filter((e) => e.status.kind === k).length;
   const [r, m, f] = [n('released'), n('merged'), n('failed')];
+  const ci = events.filter((e) => ciFailing(e.status)).length;
   const parts = [
-    ...(r ? [tn('{n} released', '{n} released', r)] : []),
-    ...(m ? [tn('{n} merged', '{n} merged', m)] : []),
-    ...(f ? [tn('{n} failed', '{n} failed', f)] : []),
+    ...(r ? [{ text: tn('{n} released', '{n} released', r), fail: false }] : []),
+    ...(m ? [{ text: tn('{n} merged', '{n} merged', m), fail: false }] : []),
+    ...(f ? [{ text: tn('{n} failed', '{n} failed', f), fail: true }] : []),
+    ...(ci ? [{ text: tn('{n} CI failing', '{n} CI failing', ci), fail: true }] : []),
   ];
-  return parts.length ? parts.join(', ') : tn('{n} event', '{n} events', events.length);
+  return parts.length ? parts : [{ text: tn('{n} event', '{n} events', events.length), fail: false }];
 }
 
 const RESUMABLE: ReadonlySet<WorkItem['state']['kind']> = new Set([

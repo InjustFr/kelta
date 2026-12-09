@@ -253,6 +253,18 @@ describe('stopped rows', () => {
     expect(ids(l.done)).toEqual(['ok']);
     expect(counts([...l.open, ...l.done]).done).toBe(1);
   });
+
+  it('a completed run stays done when its launching session is stopped', () => {
+    const run = { status: 'completed' } as WorkflowRecentRun;
+    const r = row({
+      id: 'r',
+      state: 'finished',
+      at: MIDNIGHT + MIN,
+      run,
+      session: { stopped: true } as HomeRow['session'],
+    });
+    expect(ids(lanes([r], PROJECTS, NOW)[0]!.done)).toEqual(['r']);
+  });
 });
 
 describe('stateTime', () => {

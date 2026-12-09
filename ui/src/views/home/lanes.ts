@@ -48,7 +48,7 @@ export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
 };
 
 export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
-  r.run?.status === 'killed' || !!r.session?.stopped;
+  r.run ? r.run.status === 'killed' : !!r.session?.stopped;
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
 export function counts(rows: readonly Pick<HomeRow, 'state' | 'item'>[]): Record<Bucket, number> {

@@ -2990,6 +2990,10 @@
     "one": "{n} échouée",
     "other": "{n} échouées"
   },
+  "{n} CI failing": {
+    "one": "{n} CI en échec",
+    "other": "{n} CI en échec"
+  },
   "{n} stalled": {
     "one": "{n} bloquée",
     "other": "{n} bloquées"
@@ -3014,7 +3018,7 @@
   "Open the review": "Ouvrir la revue",
   "Nothing needs you.": "Rien ne vous attend.",
   "Since you looked at {time}": "Depuis votre dernier passage à {time}",
-  "Since {time}: {what}": "Depuis {time} : {what}",
+  "Since {time}:": "Depuis {time} :",
   "{n} released": {
     "one": "{n} publiée",
     "other": "{n} publiées"

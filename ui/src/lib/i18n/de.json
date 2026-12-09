@@ -2990,6 +2990,10 @@
     "one": "{n} fehlgeschlagen",
     "other": "{n} fehlgeschlagen"
   },
+  "{n} CI failing": {
+    "one": "{n} CI fehlgeschlagen",
+    "other": "{n} CI fehlgeschlagen"
+  },
   "{n} stalled": {
     "one": "{n} hängt",
     "other": "{n} hängen"
@@ -3014,7 +3018,7 @@
   "Open the review": "Review öffnen",
   "Nothing needs you.": "Nichts wartet auf Sie.",
   "Since you looked at {time}": "Seit Ihrem letzten Besuch um {time}",
-  "Since {time}: {what}": "Seit {time}: {what}",
+  "Since {time}:": "Seit {time}:",
   "{n} released": {
     "one": "{n} veröffentlicht",
     "other": "{n} veröffentlicht"
