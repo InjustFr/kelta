@@ -15,7 +15,7 @@
     workflowRuns,
     type GlobalView,
   } from '$lib/stores';
-  import { isRunning, STATE_WORD, stateOf, stateOfRun } from '$lib/state';
+  import { isRunning, STATE_WORD, stateOfRun } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
   import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
@@ -29,14 +29,12 @@
   import { canMakeWorkItem } from '../views/work/live';
   import { confirms } from './confirm.svelte';
   import { flushJump } from './jumplist';
-  import { chordFor, elapsed, sessionIcon, sessionTitle } from './labels';
+  import { chordFor, elapsed } from './labels';
   import {
     activateProject,
     attachTab,
-    backgroundSessions,
     detachTab,
     liveSessionsOfTab,
-    openRow,
     openView,
     railProjects,
     requestCloseTab,
@@ -120,7 +118,6 @@
   let rowOver = $state<string | null>(null);
   // A pane dragged over a group but not over one of its rows: dropping opens it in a new tab.
   let groupOver = $state<ProjectId | null>(null);
-  let openBg = $state<Record<string, boolean>>({});
 
   function menuItems(p: ProjectInfo): MenuItem[] {
     const index = reorderable.findIndex((x) => x.id === p.id);
@@ -388,7 +385,6 @@
     <div class="scroll">
       {#each rail as p (p.id)}
         {@const tabs = layout.get(p.id)?.tabs ?? []}
-        {@const bg = backgroundSessions(p.id)}
         <section
           class="group"
           class:pane-target={groupOver === p.id && paneDrag.current}
@@ -523,44 +519,6 @@
                   </button>
                 </li>
               {/each}
-              {#if bg.length}
-                <!-- Live sessions with no tab (#452). -->
-                <li>
-                  <button
-                    type="button"
-                    data-nav
-                    class="item tab-row"
-                    aria-expanded={!!openBg[p.id]}
-                    data-testid="sidebar-background"
-                    data-project-id={p.id}
-                    onclick={() => (openBg[p.id] = !openBg[p.id])}
-                  >
-                    <Icon name={ICON_FOR.background} size={16} />
-                    <span class="name">{t('{n} in background', { n: bg.length })}</span>
-                  </button>
-                </li>
-                {#if openBg[p.id]}
-                  {#each bg as s (s.id)}
-                    {@const st = stateOf(s)}
-                    <li>
-                      <button
-                        type="button"
-                        data-nav
-                        class="item tab-row sub"
-                        data-testid="sidebar-background-row"
-                        data-session-id={s.id}
-                        onclick={() => openRow({ project: p.id, tab: null, session: s })}
-                      >
-                        {#if s.kind.type === 'claude'}<StateIcon state={st} />{:else}<Icon
-                            name={sessionIcon(s.kind)}
-                            size={16}
-                          />{/if}
-                        <span class="name">{sessionTitle(s)}</span>
-                      </button>
-                    </li>
-                  {/each}
-                {/if}
-              {/if}
             </ul>
           {/if}
         </section>
@@ -813,11 +771,6 @@
   /* Tabs hang under the project name: their icon starts where the name does (12 + 4 chip + 8 gap). */
   .tab-row {
     padding-left: var(--k-s5);
-  }
-
-  /* Background sessions line up with the tab titles. */
-  .tab-row.sub {
-    padding-left: calc(var(--k-s5) * 2);
   }
 
   /* A dragged pane lands in this tab, or in a new tab of this group. */

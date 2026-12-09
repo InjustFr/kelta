@@ -251,7 +251,6 @@ One meaning, one icon, used everywhere. Views ask `ICON_FOR` for the meaning, ne
 | `ticket` | Ticket | `ticket` |
 | `pullRequest` | Pull request | `git-pull-request` |
 | `queue` | Queue | `inbox` |
-| `background` | Background sessions | `layers` |
 | `working` | Working | `circle-dot` |
 | `needs` | Needs you | `message-circle-question-mark` |
 | `done` | Done | `circle-check` |
@@ -327,7 +326,7 @@ The cursor is neutral, never project-coloured.
 3. Overview (`radar`): badge with the Needs you count, plus a second red number when something failed.
 4. Workflows (`workflow`): badge with the running count, neutral.
 5. With the tracker setting on, the caption TRACKER, then Queue, Tickets, Pull requests, one line each.
-6. The caption PROJECTS, then a group per open project: the line chip and the name (13px, 600; a click folds it), then a row per tab. A tab row shows the state icon for a Claude tab or the object icon (`square-terminal`, `file-code`, `wrench`), the title, and elapsed time only when Working or Needs you. A row "n in background" (`layers`) appears only when n is above 0 and unfolds in place.
+6. The caption PROJECTS, then a group per open project: the line chip and the name (13px, 600; a click folds it), then a row per tab. A tab row shows the state icon for a Claude tab or the object icon (`square-terminal`, `file-code`, `wrench`), the title, and elapsed time only when Working or Needs you.
 7. The footer, pinned: the usage line (`sidebar-usage`, `gauge`), "Restart needed" or "Update ready · Restart" when there is one, and the Settings gear, aligned with the row icons.
 
 Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column.

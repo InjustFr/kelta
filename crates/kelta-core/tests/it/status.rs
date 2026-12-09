@@ -35,6 +35,7 @@ fn hook_decision_table() {
     // (previous state, incoming status) → (status, attention, seen, notify)
     let rows: Vec<(SessState, S, S, A, bool, Option<NotifyKind>)> = vec![
         (st(S::Starting, A::None, true, false), S::Running, S::Running, A::None, true, None),
+        (st(S::Working, A::None, true, false), S::Running, S::Working, A::None, true, None),
         (st(S::Running, A::None, true, false), S::Working, S::Working, A::Activity, false, None),
         (st(S::Running, A::None, true, true), S::Working, S::Working, A::None, true, None),
         (st(S::NeedsInput, A::NeedsInput, false, false), S::Working, S::Working, A::Activity, false, None),
