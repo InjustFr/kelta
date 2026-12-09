@@ -34,10 +34,11 @@
     now: number;
     shown: boolean;
     onleave: () => void;
+    onpick: (row: HomeRow) => void;
     oncurrent: (id: string | null) => void;
   }
 
-  let { rows, now, shown, onleave, oncurrent }: Props = $props();
+  let { rows, now, shown, onleave, onpick, oncurrent }: Props = $props();
 
   const WORD: Record<DecisionKind, string> = {
     question: msg('Needs you'),
@@ -243,7 +244,7 @@
       selected={false}
       time={stateTime(now - cur.at)}
       confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
-      onselect={onleave}
+      onselect={() => onpick(cur)}
       onopen={() => void openRow(cur)}
     />
     {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}

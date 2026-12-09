@@ -73,6 +73,7 @@ describe('FailedCentre', () => {
       now: Date.now(),
       shown: false,
       onleave: () => {},
+      onpick: () => {},
       oncurrent: () => {},
     });
     expect(within(panel.container).getByTestId('decision-question').textContent).toBe(REASON);
