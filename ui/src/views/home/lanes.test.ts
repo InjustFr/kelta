@@ -6,7 +6,17 @@ import type { RunState } from '$lib/state';
 
 import { STATE_WORD } from '$lib/state';
 
-import { BUCKETS, bucketOf, counts, holdOrder, lanes, phrases, stateTime, trackOf } from './lanes';
+import {
+  BUCKETS,
+  bucketOf,
+  counts,
+  holdOrder,
+  lanes,
+  phrases,
+  shownState,
+  stateTime,
+  trackOf,
+} from './lanes';
 import type { HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
@@ -186,14 +196,14 @@ describe.each<[string, () => HomeRow[]]>([
 });
 
 describe('phrases', () => {
-  const zero = { needs: 0, turn: 0, failed: 0, stalled: 0, working: 0, done: 0 };
+  const zero = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
   const text = (c: Partial<typeof zero>) => phrases({ ...zero, ...c }).map((p) => p.text);
 
   it('BUCKETS order, plurals, zeros omitted', () => {
     expect(text({ needs: 1, working: 4, stalled: 1, failed: 2, turn: 3, done: 2 })).toEqual([
       '1 needs you',
-      '3 your turn',
       '2 failed',
+      '3 your turn',
       '1 stalled',
       '4 working',
       '2 done today',
@@ -216,6 +226,18 @@ describe('phrases', () => {
       done: 'Finished',
     }[bucket];
     expect([...words]).toEqual(rows.length ? [word] : []);
+  });
+});
+
+describe('an armed merge', () => {
+  const armed = { state: { kind: 'pr_open' }, auto_finish: true, pr_url: 'x' } as WorkItem;
+
+  it('reads Working on its row and in the headline, outside the decisions', () => {
+    const r = row({ state: 'turn', item: armed });
+    expect(bucketOf(r)).toBe('working');
+    expect(shownState(r)).toBe('working');
+    expect(trackOf(r).state).toBe('working');
+    expect(counts([r])).toMatchObject({ turn: 0, working: 1 });
   });
 });
 
@@ -265,5 +287,12 @@ describe('trackOf', () => {
       state: 'ended',
     });
     expect(trackOf({ state: 'finished', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
+  });
+
+  it('a run that merged shows the ring at Done, one that did not does not', () => {
+    const done = { phase: 'Deploy', result_status: 'merged' } as WorkflowRecentRun;
+    expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({ at: 'done', state: 'merged' });
+    const open = { phase: 'Review', result_status: null } as WorkflowRecentRun;
+    expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({ at: 'review', state: 'ended' });
   });
 });

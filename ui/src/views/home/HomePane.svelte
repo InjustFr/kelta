@@ -401,7 +401,7 @@
   .fold:focus-visible {
     outline-offset: -2px;
   }
-  .headline [data-bucket='needs'] {
+  .headline :is([data-bucket='needs'], [data-bucket='turn']) {
     color: var(--signal-text);
   }
   .headline [data-bucket='failed'] {

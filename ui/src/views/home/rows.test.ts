@@ -226,6 +226,9 @@ describe('the decision queue (#656)', () => {
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('review');
     work.upsert({ ...work.get(A003)!, auto_finish: true });
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
+    const rows = homeRows();
+    const c = counts(rows);
+    expect(decisions(rows).length).toBe(c.needs + c.turn + c.failed);
   });
 
   it.each([

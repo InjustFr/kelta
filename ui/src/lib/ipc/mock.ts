@@ -297,6 +297,7 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       last_activity_ms: ago(15),
       ended_at_ms: ago(15),
       duration_ms: 2_100_000,
+      result_status: null,
       ticket_number: 141,
       title: 'Export orders as CSV',
       review: null,

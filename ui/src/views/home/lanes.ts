@@ -26,27 +26,33 @@ const STATE_LINE: Record<RunState, LineState> = {
 
 type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 
+export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
+  r.state === 'turn' && !kindOf(r) ? 'working' : r.state;
+
 /** Where the row sits on its LineTrack (#650). */
 export function trackOf(r: Shape): { at: LineStage; state: LineState } {
-  const merged = r.item?.state.kind === 'merged';
+  const merged = r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
   return {
     at: merged ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
-    state: merged ? 'merged' : STATE_LINE[r.state],
+    state: merged ? 'merged' : STATE_LINE[shownState(r)],
   };
 }
 
 /** The headline's phrases, in this order: one per status word a row shows. */
-export const BUCKETS = ['needs', 'turn', 'failed', 'stalled', 'working', 'done'] as const;
+export const BUCKETS = ['needs', 'failed', 'turn', 'stalled', 'working', 'done'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-export const bucketOf = (r: Pick<HomeRow, 'state'>): Bucket => (r.state === 'finished' ? 'done' : r.state);
+export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
+  const s = shownState(r);
+  return s === 'finished' ? 'done' : s;
+};
 
 export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
   r.run?.status === 'killed' || !!r.session?.stopped;
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
-export function counts(rows: readonly Pick<HomeRow, 'state'>[]): Record<Bucket, number> {
-  const c = { needs: 0, turn: 0, failed: 0, stalled: 0, working: 0, done: 0 };
+export function counts(rows: readonly Pick<HomeRow, 'state' | 'item'>[]): Record<Bucket, number> {
+  const c = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) c[bucketOf(r)]++;
   return c;
 }
@@ -54,8 +60,8 @@ export function counts(rows: readonly Pick<HomeRow, 'state'>[]): Record<Bucket, 
 export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: string }[] {
   const text: Record<Bucket, (n: number) => string> = {
     needs: (n) => tn('{n} needs you', '{n} need you', n),
-    turn: (n) => tn('{n} your turn', '{n} your turn', n),
     failed: (n) => tn('{n} failed', '{n} failed', n),
+    turn: (n) => tn('{n} your turn', '{n} your turn', n),
     stalled: (n) => tn('{n} stalled', '{n} stalled', n),
     working: (n) => tn('{n} working', '{n} working', n),
     done: (n) => tn('{n} done today', '{n} done today', n),

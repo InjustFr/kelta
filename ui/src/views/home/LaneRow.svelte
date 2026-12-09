@@ -6,7 +6,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { questionOf } from '../work/phase';
-  import { trackOf } from './lanes';
+  import { shownState, trackOf } from './lanes';
   import type { HomeRow } from './rows';
 
   interface Props {
@@ -21,6 +21,7 @@
 
   let { row, selected, time, confirm, onselect, onopen }: Props = $props();
 
+  const shown = $derived(shownState(row));
   const detail = $derived(
     row.state === 'needs' && row.session
       ? (questionOf(row.session)?.question ?? null)
@@ -73,8 +74,9 @@
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else}<span class="word" data-mark={STATE_MARK[row.state]}>{t(STATE_WORD[row.state])}</span
-      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
+      />{:else}<span class="word" data-mark={STATE_MARK[shown]}>{t(STATE_WORD[shown])}</span>{#if detail}<span
+          class="detail">, {detail}</span
+        >{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
