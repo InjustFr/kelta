@@ -36,6 +36,11 @@ const writes = (): string[] =>
     .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data));
 
 describe('ClaudeAnswer', () => {
+  it('a draft prop prefills the reply field', () => {
+    render(ClaudeAnswer, { session: asking(), draft: 'This failed' });
+    expect((screen.getByTestId('claude-reply') as HTMLInputElement).value).toBe('This failed');
+  });
+
   it('an option button sends the option text then Enter', async () => {
     const onleave = vi.fn();
     render(ClaudeAnswer, { session: asking(), onleave });

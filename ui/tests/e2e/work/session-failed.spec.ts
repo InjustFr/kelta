@@ -1,0 +1,65 @@
+// The failed landing (#671): the page of a failed run opens on why, the red station and the log; 1 retries, 2 opens the terminal.
+import { expect, test, type Page } from '@playwright/test';
+
+import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const RUN = 'wf_f6a7b8c9';
+
+async function openFailed(page: Page): Promise<void> {
+  await boot(page);
+  await page.evaluate((id) => {
+    window.__keltaMock!.state.tails[id] = [
+      'running 24 tests',
+      'test cart::total ... ok',
+      'test cart::tax ... ok',
+      'test coupon::valid ... ok',
+      'test coupon::expired ... FAILED',
+      'test coupon::unknown ... FAILED',
+      '',
+      'failures:',
+      "thread 'coupon::expired' panicked at src/coupon.rs:41:9:",
+      'assertion failed: code.is_valid()',
+      'test result: FAILED. 22 passed; 2 failed',
+      'error: test failed, to rerun pass `--lib`',
+    ].join('\n');
+  }, SESSIONS.shopClaude);
+  await dispatch(page, 'overview.open');
+  await page.getByTestId('home-listbox').locator(`[data-id="${RUN}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+}
+
+test('a failed run opens on the reason, the red station and the log', async ({ page }) => {
+  await openFailed(page);
+  await expect(page.getByTestId('session-status')).toContainText('Failed');
+  await expect(page.getByTestId('failed-reason')).toHaveText('Code: cargo nextest: 2 tests failed');
+  await expect(page.locator('[data-testid="strip-map"] li[data-state="failed"]')).toHaveText(/Code/);
+  await expect(page.locator('[data-testid="strip-map"] .buffer')).toHaveCount(1);
+  await expect(page.locator('[data-testid="failed-log"] li')).toHaveCount(12);
+  await expect(page.locator('[data-testid="failed-log"] li.err').first()).toContainText('FAILED');
+});
+
+test('1 retries the run on its ticket', async ({ page }) => {
+  await openFailed(page);
+  await page.keyboard.press('1');
+  await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  expect((await callsOf(page, 'workflow_run'))[0]?.args).toMatchObject({
+    ticket: { key: 'SHOP-151' },
+    workflow: 'kelta-ticket-pass',
+  });
+  await expect(page.getByTestId('toasts')).toContainText('kelta-ticket-pass started on SHOP-151');
+});
+
+test('2 opens the terminal', async ({ page }) => {
+  await openFailed(page);
+  await page.keyboard.press('2');
+  await expect.poll(() => activeProject(page)).toBe('shop');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+});
