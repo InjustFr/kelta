@@ -225,6 +225,7 @@ test('done today folds into "N done today"; a click or the right arrow expands i
 test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 12));
   await open(page);
   const blocked = row(page, 'wf_r0a7b8c9d');
   await expect(blocked).toHaveAttribute('data-state', 'failed');

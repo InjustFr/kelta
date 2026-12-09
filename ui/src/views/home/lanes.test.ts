@@ -266,6 +266,11 @@ describe('an armed merge', () => {
 });
 
 describe('stopped rows', () => {
+  it('a stopped session that still asks counts as needs', () => {
+    const r = row({ state: 'needs', session: { stopped: true } as HomeRow['session'] });
+    expect(counts([r])).toMatchObject({ needs: 1, done: 0 });
+  });
+
   it('a killed run or a stopped session is not counted done', () => {
     const killed = row({ state: 'finished', run: { status: 'killed' } as WorkflowRecentRun });
     const stopped = row({ state: 'finished', session: { stopped: true } as HomeRow['session'] });

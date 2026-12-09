@@ -55,7 +55,10 @@ export function counts(
   rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session'>[],
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
-  for (const r of rows) if (!isStopped(r)) c[bucketOf(r)]++;
+  for (const r of rows) {
+    const b = bucketOf(r);
+    if (b !== 'done' || !isStopped(r)) c[b]++;
+  }
   return c;
 }
 
