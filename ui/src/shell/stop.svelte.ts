@@ -94,10 +94,7 @@ export function stopRow(
   },
   at: Anchor,
 ): boolean {
-  if (
-    r.run &&
-    (r.id === undefined || r.id === r.run.run_id || r.run.session_uuid !== r.session?.claude?.session_uuid)
-  ) {
+  if (r.run && (r.id === undefined || r.id === r.run.run_id)) {
     if (r.run.status != null) return false;
     void stopRun(r.run, at);
     return true;
