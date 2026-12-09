@@ -26,7 +26,7 @@ export type SheetKey =
   | 'groom';
 export type OverlayKey = 'palette' | 'switcher' | 'capture';
 /** The cross-project views (SPEC §1), shown outside any project. */
-export type GlobalView = 'tickets' | 'now' | 'reviews' | 'workflows' | 'overview';
+export type GlobalView = 'tickets' | 'now' | 'reviews' | 'overview';
 /** The global views' built-in layout (a tab per view) and `projectId` of their panes: never a real
  *  project, never opened into. */
 export const GLOBAL = 'global';

@@ -213,9 +213,6 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
   get reviews() {
     return t('Pull requests');
   },
-  get workflows() {
-    return t('Workflows');
-  },
   get overview() {
     return t('Home');
   },

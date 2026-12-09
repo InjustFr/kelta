@@ -211,7 +211,7 @@
     if (!placeRestored) {
       placeRestored = true;
       // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
-      const start = projects.list.every((p) => p.builtin) ? 'overview' : saved;
+      const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved; // the Workflows board is Home now (#658)
       if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView))
         return openView(start as GlobalView);
     }
@@ -378,7 +378,6 @@
 
   const VIEW_ICONS: Record<GlobalView, string> = {
     overview: ICON_FOR.overview,
-    workflows: ICON_FOR.workflow,
     now: ICON_FOR.queue,
     tickets: ICON_FOR.ticket,
     reviews: ICON_FOR.pullRequest,

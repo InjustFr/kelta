@@ -4,7 +4,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { untrack } from 'svelte';
 
-  import { dispatch } from '$lib/actions';
+  import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
@@ -74,6 +74,10 @@
       .filter((l) => !filter || l.open.length || l.done.length),
   );
   const visible = $derived(view.flatMap((l) => [...l.open, ...(doneShown(l) ? l.done : [])]));
+  // A filter whose phrase is gone (the last waiting session answered, midnight) clears itself instead of leaving a blank list.
+  $effect(() => {
+    if (filter && !headline.some((p) => p.bucket === filter)) filter = null;
+  });
 
   // First run (DIRECTION §11): no project of Kelta's own yet, Home only.
   const firstRun = $derived(projects.loaded && projects.list.every((p) => p.builtin));
@@ -144,7 +148,7 @@
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
     if (!shown) return;
-    const off = pageKeys({
+    const keys: Record<string, ActionHandler> = {
       'lane.next': () => step(1),
       'lane.prev': () => step(-1),
       'lane.open': () => {
@@ -170,7 +174,11 @@
         else if (filter) filter = null;
         else navStep(-1);
       },
-    });
+    };
+    // A key of the map is activity too: it re-arms the 2 s hold (these keys never reach the section's onkeydown).
+    const off = pageKeys(
+      Object.fromEntries(Object.entries(keys).map(([id, fn]) => [id, (a) => (poked++, fn(a))])),
+    );
     return () => {
       off();
       inlineConfirm.cancel(); // a half-asked drop does not wait for the next visit
@@ -231,7 +239,6 @@
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
-          tabindex="-1"
           data-bucket={p.bucket}
           aria-pressed={filter === p.bucket}
           onclick={() => (filter = filter === p.bucket ? null : p.bucket)}
@@ -302,7 +309,10 @@
             class="fold"
             data-testid="home-fold"
             aria-expanded={doneShown(lane)}
-            onclick={() => (expanded.has(lane.key) ? expanded.delete(lane.key) : expanded.add(lane.key))}
+            onclick={() => {
+              if (filter === 'done') return; // already shown
+              if (!expanded.delete(lane.key)) expanded.add(lane.key);
+            }}
           >
             <LineTrunk color={lane.project?.color} />
             {tn('{n} done today', '{n} done today', lane.done.length)}
@@ -353,6 +363,14 @@
     background: transparent;
     font: inherit;
     color: inherit;
+    cursor: pointer;
+  }
+  .headline button:hover {
+    color: var(--ink-1);
+  }
+  .headline button:focus-visible,
+  .fold:focus-visible {
+    outline-offset: -2px;
   }
   .headline [data-bucket='needs'] {
     color: var(--signal-text);
@@ -396,15 +414,22 @@
     background: var(--surface-1);
   }
   .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font: var(--type-lane);
     font-weight: 700;
   }
   .branch {
+    flex: none;
     font: var(--type-code);
     color: var(--ink-3);
   }
   .words {
     margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding-right: var(--k-s2);
     font: var(--type-meta);
     color: var(--ink-3);
@@ -421,6 +446,18 @@
     background: transparent;
     color: var(--ink-2);
     font: var(--type-meta);
+  }
+  .fold:hover {
+    background: var(--k-bg-hover);
+  }
+  /* A narrow pane keeps the status word: the track shrinks, the stations header goes. */
+  @container (max-width: 700px) {
+    .home {
+      --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
+    }
+    .stations {
+      display: none;
+    }
   }
   .foot {
     grid-row: 3;

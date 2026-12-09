@@ -98,7 +98,7 @@ export async function openFrom(
 }
 
 const ALL = { kind: 'all' } as const;
-export const GLOBAL_VIEWS: readonly GlobalView[] = ['tickets', 'now', 'reviews', 'workflows', 'overview'];
+export const GLOBAL_VIEWS: readonly GlobalView[] = ['tickets', 'now', 'reviews', 'overview'];
 type TicketsContent = Extract<PaneContent, { kind: 'tickets' }>;
 type TicketsState = Partial<Omit<TicketsContent, 'kind' | 'scope' | 'mode'>>;
 
@@ -134,7 +134,6 @@ const reviewsContent = (tab: ReviewKind | null): PaneContent => ({ kind: 'review
 function seedContent(view: GlobalView, fresh: boolean): PaneContent {
   if (view === 'overview') return { kind: 'overview' };
   if (view === 'now') return { kind: 'inbox' };
-  if (view === 'workflows') return { kind: 'workflow_board', workflow: null };
   if (view === 'reviews')
     return reviewsContent(fresh ? (legacy<{ tab?: ReviewKind }>('kelta.view.reviews')?.tab ?? null) : null);
   return ticketsContent(fresh ? legacy<TicketsState>('kelta.view.tickets') : null);

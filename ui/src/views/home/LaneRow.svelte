@@ -93,6 +93,9 @@
     color: inherit;
     text-align: left;
   }
+  .row:hover:not(.selected) {
+    background: var(--k-bg-hover);
+  }
   .row.selected {
     background: var(--surface-1);
     box-shadow: inset 3px 0 0 var(--ink-1);
