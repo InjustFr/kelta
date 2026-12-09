@@ -38,7 +38,7 @@
   --k-control-height-sm: var(--k-h-control-sm); /* smallest target anywhere */
   --k-row-height: 32px; /* list rows, menu items, picker rows; mirrored by ROW_HEIGHT in lib/ui */
   --k-gap: 0px; /* panes sit flush, one 1px --k-border line between them (#552); kept for plugins */
-  --k-gutter-hit: 10px;
+  --k-gutter-hit: 12px;
 
   --k-z-pane: 1;
   --k-z-drawer: 25; /* overlay sidebar, Info drawer: above panes, below menus */

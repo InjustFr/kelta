@@ -119,13 +119,19 @@ test('a session enters Needs you; its row moves to the top of its project only a
 test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
   await open(page);
   const all = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await expect(pane(page)).toHaveAttribute('role', 'listbox');
+  await expect(lane(page, 'shop')).toHaveAttribute('role', 'group');
+  await expect(row(page, all[0]!)).toHaveAttribute('role', 'option');
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await page.keyboard.press('j');
-  await expect(row(page, all[1]!)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, all[1]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[1]}`);
   await page.keyboard.press('k');
-  await expect(row(page, all[0]!)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
   await row(page, NEEDS).click();
-  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect.poll(() => activeProject(page)).toBe('billing');
   await expect(page.getByTestId('global-host')).toHaveCount(0);

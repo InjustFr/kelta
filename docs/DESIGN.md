@@ -154,7 +154,7 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-h-control-sm` | `28px` | compact control |
 | `--k-h-menu-item` | `28px` | menu item |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
-| `--k-gutter-hit` | `10px` | pane gutter hit area |
+| `--k-gutter-hit` | `12px` | pane gutter hit area |
 | `--k-radius-screen` | `0` | panes sit flush |
 | `--k-gap` | `0px` | pane gap, kept for plugins |
 

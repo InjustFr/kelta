@@ -225,16 +225,16 @@
   const branchOf = (l: Lane) => (l.project?.repos.find((r) => r.primary) ?? l.project?.repos[0])?.base;
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<section
+<div
   class="k-listpane home"
   data-page
   data-testid="home-pane"
   bind:this={root}
   use:onStop={stopSelected}
   tabindex="0"
-  role="group"
+  role="listbox"
   aria-label={t('Home')}
+  aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
   {onkeydown}
   onfocusin={() => (held ??= openIds(live))}
   onfocusout={(e) => {
@@ -291,6 +291,7 @@
     {#each view as lane (lane.key)}
       <section
         class="lane"
+        role="group"
         data-testid="home-lane"
         data-project={lane.key}
         aria-label={lane.project?.name ?? t('No project')}
@@ -337,7 +338,7 @@
     {/each}
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
-</section>
+</div>
 
 {#snippet laneRow(row: HomeRow)}
   <LaneRow

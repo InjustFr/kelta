@@ -658,6 +658,17 @@ describe('one key map (#661)', () => {
       stop();
       document.body.innerHTML = '';
     });
+
+    it('a page that is itself a listbox keeps its page keys; a listbox inside it does not (#648)', () => {
+      const { section, calls, stop } = page('<div role="listbox" tabindex="0" id="inner"></div>');
+      section.setAttribute('role', 'listbox');
+      section.dispatchEvent(press({ code: 'KeyJ', key: 'j' }));
+      expect(calls).toEqual(['lane.next']);
+      section.querySelector('#inner')!.dispatchEvent(press({ code: 'KeyJ', key: 'j' }));
+      expect(calls).toEqual(['lane.next']);
+      stop();
+      document.body.innerHTML = '';
+    });
   });
 });
 
