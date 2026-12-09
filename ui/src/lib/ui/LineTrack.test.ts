@@ -69,6 +69,13 @@ describe('LineTrack (#650)', () => {
     expect(q('.ahead')).not.toBeNull();
   });
 
+  it('ended: a plain disc, nothing ahead, no ring', () => {
+    const { q } = draw({ at: 'review', state: 'ended' });
+    expect(q('.end')).not.toBeNull();
+    expect(q('.ahead')).toBeNull();
+    expect(q('.ring')).toBeNull();
+  });
+
   it('compact is 200×24, the branch elbow is 45°', () => {
     const { svg, q } = draw({ at: 'build', compact: true, branch: true });
     expect(svg.getAttribute('width')).toBe('200');

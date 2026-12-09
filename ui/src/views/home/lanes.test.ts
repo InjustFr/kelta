@@ -4,7 +4,9 @@ import type { ProjectInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo } from '$lib/gen/fixtures';
 import type { RunState } from '$lib/state';
 
-import { bucketOf, counts, holdOrder, lanes, phrases, stateTime, trackOf } from './lanes';
+import { STATE_WORD } from '$lib/state';
+
+import { BUCKETS, bucketOf, counts, holdOrder, lanes, phrases, stateTime, trackOf } from './lanes';
 import type { HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
@@ -184,15 +186,50 @@ describe.each<[string, () => HomeRow[]]>([
 });
 
 describe('phrases', () => {
+  const zero = { needs: 0, turn: 0, failed: 0, stalled: 0, working: 0, done: 0 };
+  const text = (c: Partial<typeof zero>) => phrases({ ...zero, ...c }).map((p) => p.text);
+
   it('BUCKETS order, plurals, zeros omitted', () => {
-    const text = (c: Parameters<typeof phrases>[0]) => phrases(c).map((p) => p.text);
-    expect(text({ needs: 1, working: 4, review: 2, failed: 0, done: 2 })).toEqual([
+    expect(text({ needs: 1, working: 4, stalled: 1, failed: 2, turn: 3, done: 2 })).toEqual([
       '1 needs you',
+      '3 your turn',
+      '2 failed',
+      '1 stalled',
       '4 working',
-      '2 in review',
       '2 done today',
     ]);
-    expect(text({ needs: 2, working: 0, review: 0, failed: 1, done: 0 })).toEqual(['2 need you', '1 failed']);
+    expect(text({ needs: 2, failed: 1 })).toEqual(['2 need you', '1 failed']);
+  });
+
+  it.each(BUCKETS)('the %s filter shows only rows whose status word matches its phrase', (bucket) => {
+    const shown = lanes(fixture(), PROJECTS, NOW).flatMap((l) => [...l.open, ...l.done]);
+    const rows = shown.filter((r) => bucketOf(r) === bucket);
+    const words = new Set(rows.map((r) => STATE_WORD[r.state]));
+    expect(words.size).toBe(rows.length ? 1 : 0);
+    expect(counts(shown)[bucket]).toBe(rows.length);
+    const word = {
+      needs: 'Needs you',
+      turn: 'Your turn',
+      failed: 'Failed',
+      stalled: 'Stalled',
+      working: 'Working',
+      done: 'Finished',
+    }[bucket];
+    expect([...words]).toEqual(rows.length ? [word] : []);
+  });
+});
+
+describe('stopped rows', () => {
+  it('a killed run or a stopped session is not done today', () => {
+    const at = MIDNIGHT + MIN;
+    const rows = [
+      row({ id: 'ok', state: 'finished', at }),
+      row({ id: 'k', state: 'finished', at, run: { status: 'killed' } as WorkflowRecentRun }),
+      row({ id: 's', state: 'finished', at, session: { stopped: true } as HomeRow['session'] }),
+    ];
+    const l = lanes(rows, PROJECTS, NOW)[0]!;
+    expect(ids(l.done)).toEqual(['ok']);
+    expect(counts([...l.open, ...l.done]).done).toBe(1);
   });
 });
 
@@ -220,5 +257,13 @@ describe('trackOf', () => {
     });
     expect(trackOf({ state: 'working', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
     expect(trackOf({ state: 'stalled', run: null, item: null })).toEqual({ at: 'build', state: 'paused' });
+  });
+
+  it('a finished run ends where it stopped, with no ring; only merged work reaches Done with the ring', () => {
+    expect(trackOf({ state: 'finished', run: run('Review'), item: null })).toEqual({
+      at: 'review',
+      state: 'ended',
+    });
+    expect(trackOf({ state: 'finished', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
   });
 });

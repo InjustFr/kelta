@@ -2,7 +2,7 @@
 // workflow phases (board.ts, ticket-pass titles) and work phases (stage.ts PhaseIds).
 export const LINE_STAGES = ['plan', 'build', 'review', 'ship', 'done'] as const;
 export type LineStage = (typeof LINE_STAGES)[number];
-export type LineState = 'working' | 'needs' | 'failed' | 'merged' | 'released' | 'paused';
+export type LineState = 'working' | 'needs' | 'failed' | 'merged' | 'released' | 'paused' | 'ended';
 
 const BY_PHASE: Record<string, LineStage> = {
   triage: 'plan',

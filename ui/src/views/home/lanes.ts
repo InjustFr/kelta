@@ -21,7 +21,7 @@ const STATE_LINE: Record<RunState, LineState> = {
   working: 'working',
   stalled: 'paused',
   failed: 'failed',
-  finished: 'merged',
+  finished: 'ended',
 };
 
 type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
@@ -30,27 +30,23 @@ type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 export function trackOf(r: Shape): { at: LineStage; state: LineState } {
   const merged = r.item?.state.kind === 'merged';
   return {
-    at: merged || r.state === 'finished' ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
+    at: merged ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
     state: merged ? 'merged' : STATE_LINE[r.state],
   };
 }
 
-/** The headline's phrases, in this order. */
-export const BUCKETS = ['needs', 'working', 'review', 'failed', 'done'] as const;
+/** The headline's phrases, in this order: one per status word a row shows. */
+export const BUCKETS = ['needs', 'turn', 'failed', 'stalled', 'working', 'done'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-export function bucketOf(r: Shape): Bucket {
-  const k = kindOf(r);
-  if (k === 'failed') return 'failed';
-  if (k) return 'needs';
-  if (r.state === 'finished') return 'done';
-  const at = trackOf(r).at;
-  return at === 'review' || at === 'ship' ? 'review' : 'working';
-}
+export const bucketOf = (r: Pick<HomeRow, 'state'>): Bucket => (r.state === 'finished' ? 'done' : r.state);
+
+export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
+  r.run?.status === 'killed' || !!r.session?.stopped;
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
-export function counts(rows: readonly Shape[]): Record<Bucket, number> {
-  const c: Record<Bucket, number> = { needs: 0, working: 0, review: 0, failed: 0, done: 0 };
+export function counts(rows: readonly Pick<HomeRow, 'state'>[]): Record<Bucket, number> {
+  const c = { needs: 0, turn: 0, failed: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) c[bucketOf(r)]++;
   return c;
 }
@@ -58,9 +54,10 @@ export function counts(rows: readonly Shape[]): Record<Bucket, number> {
 export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: string }[] {
   const text: Record<Bucket, (n: number) => string> = {
     needs: (n) => tn('{n} needs you', '{n} need you', n),
-    working: (n) => tn('{n} working', '{n} working', n),
-    review: (n) => tn('{n} in review', '{n} in review', n),
+    turn: (n) => tn('{n} your turn', '{n} your turn', n),
     failed: (n) => tn('{n} failed', '{n} failed', n),
+    stalled: (n) => tn('{n} stalled', '{n} stalled', n),
+    working: (n) => tn('{n} working', '{n} working', n),
     done: (n) => tn('{n} done today', '{n} done today', n),
   };
   return BUCKETS.filter((b) => c[b] > 0).map((bucket) => ({ bucket, text: text[bucket](c[bucket]) }));
@@ -115,7 +112,7 @@ export function lanes(
           a.id.localeCompare(b.id),
       );
     const done = mine
-      .filter((r) => r.state === 'finished' && !keep?.has(r.id) && r.at >= midnight)
+      .filter((r) => r.state === 'finished' && !isStopped(r) && !keep?.has(r.id) && r.at >= midnight)
       .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
     return { key, project, open: held ? holdOrder(open, held) : open, done };
   };

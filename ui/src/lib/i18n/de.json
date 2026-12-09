@@ -2986,13 +2986,17 @@
     "one": "{n} läuft",
     "other": "{n} laufen"
   },
-  "{n} in review": {
-    "one": "{n} im Review",
-    "other": "{n} im Review"
-  },
   "{n} failed": {
     "one": "{n} fehlgeschlagen",
     "other": "{n} fehlgeschlagen"
+  },
+  "{n} stalled": {
+    "one": "{n} hängt",
+    "other": "{n} hängen"
+  },
+  "{n} your turn": {
+    "one": "{n} Sie sind dran",
+    "other": "{n} Sie sind dran"
   },
   "What should get done?": "Was soll erledigt werden?",
   "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",

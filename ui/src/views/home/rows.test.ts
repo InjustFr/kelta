@@ -91,7 +91,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
     const queue = decisions(rows);
     expect(queue.length).toBe(waiting.length);
     const c = counts(rows);
-    expect(queue.length).toBe(c.needs + c.failed);
+    expect(queue.length).toBe(c.needs + c.turn + c.failed);
     const ranks = queue.map((r) => KINDS.indexOf(kindOf(r)!));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     await nextAttention();
