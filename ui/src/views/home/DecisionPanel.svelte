@@ -5,7 +5,6 @@
   import type { SessionId, SessionInfo, WorkItem } from '$lib/gen';
   import { msg, t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite, workArmMerge, workDisarmMerge } from '$lib/ipc/commands';
-  import { reasonOf, reasonOfRun } from '$lib/state';
   import { sessions, settings, toasts, work } from '$lib/stores';
   import { Button } from '$lib/ui';
 
@@ -14,7 +13,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { runWorkAction } from '../work/actions';
   import { questionOf } from '../work/phase';
-  import { stateTime } from './lanes';
+  import { detailOf, stateTime } from './lanes';
   import LaneRow from './LaneRow.svelte';
   import {
     answered,
@@ -23,7 +22,6 @@
     decisions,
     dropQuestion,
     dropRow,
-    isRunRow,
     kindOf,
     openRow,
     type DecisionKind,
@@ -233,8 +231,7 @@
 
   const heading = $derived.by((): string | null => {
     if (!cur) return null;
-    if (kind === 'failed')
-      return (cur.run && isRunRow(cur) ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
+    if (kind === 'failed') return detailOf(cur) ?? t('Failed');
     if (kind === 'review') return t('Ready to merge');
     if (kind === 'turn') return null;
     return ask?.question ?? s?.claude?.preview ?? t('Asks you');
