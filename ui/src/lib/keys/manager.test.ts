@@ -360,15 +360,20 @@ describe('prefix state machine', () => {
     expect(ids()).toEqual(['pane.close']);
   });
 
+  it('Shift held from the prefix chord still reaches p (project switcher), not an uppercase work key', () => {
+    const { manager, ids } = setup();
+    manager.handleKeyDown(prefix());
+    manager.handleKeyDown(press({ code: 'KeyP', key: 'P', ctrlKey: true, shiftKey: true }));
+    expect(ids()).toEqual(['project.switcher']);
+  });
+
   it('runs the work keys after the prefix (Enter is the next step)', () => {
     const { manager, ids } = setup();
-    for (const key of ['Enter', 'g', 'v', 'P']) {
+    for (const key of ['Enter', 'g', 'v']) {
       manager.handleKeyDown(prefix());
-      manager.handleKeyDown(
-        press({ code: key === 'Enter' ? key : `Key${key.toUpperCase()}`, key, shiftKey: key === 'P' }),
-      );
+      manager.handleKeyDown(press({ code: key === 'Enter' ? key : `Key${key.toUpperCase()}`, key }));
     }
-    expect(ids()).toEqual(['work.next', 'work.go_claude', 'work.review_delta', 'work.ship']);
+    expect(ids()).toEqual(['work.next', 'work.go_claude', 'work.review_delta']);
   });
 
   it('times out after prefix_timeout_ms', () => {
@@ -565,6 +570,14 @@ describe('one key map (#661)', () => {
     expect(manager.handleKeyDown(press({ code: 'KeyR', key: 'r' }))).toBe('pass');
     expect(manager.handleKeyDown(ctrlShift('Backspace', 'Backspace'))).toBe('consumed');
     expect(ids()).toEqual(['lane.drop']);
+  });
+
+  it('keys.list_keys = false keeps arrows, Enter and Esc on the page', () => {
+    const { manager, ids } = setup({ ctx: PAGE, keys: keys({ list_keys: false }) });
+    for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) {
+      expect(manager.handleKeyDown(press({ code: key, key }))).toBe('consumed');
+    }
+    expect(ids()).toEqual(['lane.next', 'lane.prev', 'lane.open', 'page.leave']);
   });
 
   describe('in the DOM', () => {

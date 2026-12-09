@@ -126,7 +126,6 @@ export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]
     { actions: ['work.next'], label: msg('Next step') },
     { actions: ['work.go_claude'], label: msg('Claude pane') },
     { actions: ['work.review_delta'], label: msg('Changes since you looked') },
-    { actions: ['work.ship'], label: msg('Ship / Push') },
   ],
   panes: [
     { actions: ['pane.split_right'], label: msg('Split right') },
@@ -362,13 +361,9 @@ export class KeyManager {
     const binding = compiled.chords.get(chordToString(chord));
     if (binding) {
       const ctx = this.#context(event);
-      // `keys.list_keys = false` turns the plain page keys off, not ⌘⌫.
+      // `keys.list_keys = false` turns the single printable page keys off; arrows, Enter, Esc, Space and ⌘⌫ stay.
       const off =
-        binding.context === 'page' &&
-        !chord.ctrl &&
-        !chord.meta &&
-        !chord.alt &&
-        this.#opts.keys?.()?.list_keys === false;
+        binding.context === 'page' && this.#opts.keys?.()?.list_keys === false && isListKey(event, ctx);
       if (!off && this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
         // `reviews.open` only refreshes the pane in focus when the chord itself (not the leader key or
         // the palette) ran it (#417).

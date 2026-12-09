@@ -194,7 +194,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("info.toggle", "Info", ["cmd+i"], Some("i"), Global),
     a!("work.review_delta", "Work: Review changes since last look", [], Some("v"), Global),
     a!("work.review_diff", "Work: Review diff", [], None, Global),
-    a!("work.ship", "Work: Ship / Push", [], Some("P"), Global),
+    a!("work.ship", "Work: Ship / Push", [], None, Global),
     a!("work.mark_reviewed", "Work: Mark reviewed", [], None, Global),
     a!("work.edit_note", "Work: Edit next: note", [], None, Global),
     a!("work.fix", "Work: Fix with Claude", [], None, Global),
@@ -336,7 +336,7 @@ mod tests {
         }
         assert_eq!(find("lane.drop").unwrap().mac, ["cmd+backspace"]);
         assert!(find("work.menu").unwrap().mac.is_empty());
-        assert_eq!(find("work.ship").unwrap().prefix, Some("P"));
+        assert_eq!(find("work.ship").unwrap().prefix, None);
         assert_eq!(find("palette.open").unwrap().label, "Find work");
         assert_eq!(find("overview.open").unwrap().label, "Home");
         assert_eq!(find("project.goto.1").unwrap().label, "Terminal 1");

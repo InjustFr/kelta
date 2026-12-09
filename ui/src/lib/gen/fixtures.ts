@@ -2230,7 +2230,6 @@ export const settingsDefault: Settings = {
       "work.menu": ".",
       "work.next": "Enter",
       "work.review_delta": "v",
-      "work.ship": "P",
       "work.start": "s",
       "workflows.open": "W"
     },

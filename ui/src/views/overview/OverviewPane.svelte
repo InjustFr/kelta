@@ -12,6 +12,7 @@
   import { inflight } from '$lib/stores/inflight.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, Menu } from '$lib/ui';
+  import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
@@ -191,6 +192,14 @@
     };
   });
 
+  const dropQuestion = (r: Row) => t('Drop {what}?', { what: r.key ?? r.title });
+  const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
+  // The row's own question is inside a button, so a screen reader hears this region instead.
+  const announce = $derived.by(() => {
+    const r = visible.find((v) => v.id === inlineConfirm.pending);
+    return r ? confirmSentence(dropQuestion(r), dropChord) : '';
+  });
+
   const footer = $derived<FooterKey[]>([
     { ids: ['lane.prev', 'lane.next'], label: t('Move') },
     ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
@@ -254,6 +263,7 @@
   aria-label={t('Overview')}
   {onkeydown}
 >
+  <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if filtering || overviewFilter.text}
     <input
       class="k-filter filter"
@@ -298,9 +308,7 @@
               root?.focus();
             }}
             onopen={() => void openRow(l.row)}
-            confirm={inlineConfirm.pending === l.row.id
-              ? t('Drop {what}?', { what: l.row.key ?? l.row.title })
-              : null}
+            confirm={inlineConfirm.pending === l.row.id ? dropQuestion(l.row) : null}
             ontinted={() => fresh.delete(l.row.id)}
           />
         {/if}

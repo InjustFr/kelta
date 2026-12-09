@@ -223,7 +223,7 @@ export const ACTIONS: readonly ActionMeta[] = [
   { id: "info.toggle", label: "Info", mac: ["cmd+i"], linux: ["ctrl+shift+i"], prefix: "i", context: "global" },
   { id: "work.review_delta", label: "Work: Review changes since last look", mac: [], linux: [], prefix: "v", context: "global" },
   { id: "work.review_diff", label: "Work: Review diff", mac: [], linux: [], prefix: null, context: "global" },
-  { id: "work.ship", label: "Work: Ship / Push", mac: [], linux: [], prefix: "P", context: "global" },
+  { id: "work.ship", label: "Work: Ship / Push", mac: [], linux: [], prefix: null, context: "global" },
   { id: "work.mark_reviewed", label: "Work: Mark reviewed", mac: [], linux: [], prefix: null, context: "global" },
   { id: "work.edit_note", label: "Work: Edit next: note", mac: [], linux: [], prefix: null, context: "global" },
   { id: "work.fix", label: "Work: Fix with Claude", mac: [], linux: [], prefix: null, context: "global" },
