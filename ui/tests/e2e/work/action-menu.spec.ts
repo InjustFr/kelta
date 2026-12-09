@@ -32,6 +32,8 @@ test('Queue: ⌘. opens the selected row’s actions, ↵ runs its next step', a
 });
 
 async function openTickets(page: Page, mode: 'List' | 'Board'): Promise<void> {
+  // Tall enough for the menu to open under the row, not clamped up over the pointer (a hover would light another entry).
+  await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: mode }).click();
