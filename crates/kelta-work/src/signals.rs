@@ -11,6 +11,7 @@ use kelta_proto::ids::{SessionId, WorkItemId};
 use kelta_proto::model::{SessionKind, WorkItem, WorkKind, WorkState};
 
 use crate::WorkService;
+use crate::git;
 
 /// Short name of an item in notifications: ticket key, `#n` for a review, else the branch.
 pub(crate) fn item_key(item: &WorkItem) -> String {
@@ -48,9 +49,18 @@ impl WorkService {
         // Review checkouts are someone else's code: no "to review" signal for them.
         let own = item.kind != WorkKind::Review;
         // Stop: snapshot, then what changed since Louis's last look (`None` = nothing new).
+        let mut branch = None;
         let delta = match event {
             names::STOP if own => {
                 let env = self.env(&item.project_id, &item.repo_id)?;
+                // A scratch item without a PR follows the branch Claude switched to, so the branch join finds its PR (#666).
+                if item.kind == WorkKind::Branch && item.pr_url.is_none() {
+                    branch = git::worktree_at(&env.repo.path, &item.worktree)
+                        .await
+                        .ok()
+                        .flatten()
+                        .and_then(|w| w.branch);
+                }
                 Some(self.stop_delta(&env, &item).await?)
             }
             _ => None,
@@ -62,6 +72,10 @@ impl WorkService {
                 let before = (w.review_due, w.claude_replied, w.claude_uuid.clone());
                 if uuid.is_some() {
                     w.claude_uuid.clone_from(&uuid);
+                }
+                let moved = branch.as_ref().is_some_and(|b| *b != w.branch);
+                if let Some(b) = &branch {
+                    w.branch.clone_from(b);
                 }
                 if asks || event == names::STOP {
                     w.claude_at = Some(kelta_proto::now_rfc3339());
@@ -77,6 +91,7 @@ impl WorkService {
                     _ => {}
                 }
                 asks || event == names::STOP
+                    || moved
                     || before != (w.review_due, w.claude_replied, w.claude_uuid.clone())
             })
             .await?;

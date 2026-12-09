@@ -990,6 +990,7 @@ impl CodeHost for GithubHost {
             checks,
             files,
             pending_comments,
+            merge_sha: s(&pull, "merge_commit_sha").filter(|_| state == PrState::Merged).map(str::to_owned),
         })
     }
 

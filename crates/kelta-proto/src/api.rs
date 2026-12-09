@@ -574,6 +574,8 @@ pub trait UiBridge: Send + Sync {
 #[async_trait]
 pub trait WorkStore: Send + Sync {
     async fn put_item(&self, item: &WorkItem) -> Result<(), KeltaError>;
+    /// [`put_item`](Self::put_item) without recording outcome events (#666: a task item handed over to a ticket).
+    async fn put_item_quiet(&self, item: &WorkItem) -> Result<(), KeltaError>;
     async fn get_item(&self, id: &WorkItemId) -> Result<Option<WorkItem>, KeltaError>;
     async fn list_items(&self, project: Option<&ProjectId>) -> Result<Vec<WorkItem>, KeltaError>;
     async fn set_step(

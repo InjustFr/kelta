@@ -154,6 +154,55 @@ impl WorkService {
         Ok(item)
     }
 
+    /// #666: the item of a Claude started with a task outside a work item (quick capture in the project
+    /// folder): a scratch item on `cwd` and whatever branch it has checked out (possibly the base, which Ship
+    /// and Push refuse), titled by the task. No git needed: the branch stays empty when `cwd` is not a worktree.
+    pub async fn task_item(
+        &self,
+        project: &ProjectId,
+        cwd: &Path,
+        task: &str,
+    ) -> Result<WorkItem, KeltaError> {
+        self.ensure_listener();
+        let core = self.api()?;
+        let p = core.project(project).ok_or_else(|| KeltaError::not_found(format!("project {project}")))?;
+        let repo = plan::repo_at(&p, cwd)
+            .ok_or_else(|| KeltaError::invalid(format!("project {project} has no repo")))?;
+        let branch =
+            git::worktree_at(&repo.path, cwd).await.ok().flatten().and_then(|w| w.branch).unwrap_or_default();
+        let mut item = WorkItem {
+            id: WorkItemId::new(format!("{TASK_ID_PREFIX}{}", WorkItemId::generate())),
+            project_id: project.clone(),
+            kind: WorkKind::Branch,
+            repo_id: repo.id.clone(),
+            worktree: cwd.to_path_buf(),
+            branch,
+            base: repo.base.clone(),
+            title: Some(crate::plan::task_title(task)),
+            state: WorkState::Active,
+            created_at: kelta_proto::now_rfc3339(),
+            ..WorkItem::default()
+        };
+        self.save(&mut item).await?;
+        Ok(item)
+    }
+
+    /// #666: a ticket claim takes `sid` over, so its task item (a [`is_task_scratch`]) ends and the ticket's
+    /// item carries the work and its outcomes. Best effort.
+    pub async fn end_task_item(&self, sid: &SessionId) {
+        let Some(w) = self.for_session(sid).await.filter(is_task_scratch) else { return };
+        if let Err(e) = self
+            .update_as(&w.id, true, |w| {
+                w.state = WorkState::Finished;
+                w.session_ids.retain(|s| s != sid);
+                true
+            })
+            .await
+        {
+            tracing::warn!(work = %w.id, error = %e.message, "task item not ended");
+        }
+    }
+
     /// #502: refuses `worktree` when it has the project's base branch checked out (Ship would push it).
     pub async fn ensure_off_base(&self, project: &ProjectId, worktree: &Path) -> Result<(), KeltaError> {
         let core = self.api()?;
@@ -450,8 +499,25 @@ impl WorkService {
     }
 }
 
-/// Ship pushes the item's branch: never the base itself.
-fn off_base(repo: &RepoInfo, branch: &str, worktree: &Path) -> Result<(), KeltaError> {
+/// Id prefix of the items [`Work::task_item`] makes: tells them from New-work and `scratch_on` items.
+const TASK_ID_PREFIX: &str = "task-";
+
+/// A work item made by `task_item` from a task: no ticket, run or PR yet, so a ticket claim can take over.
+/// New-work (saga) and `scratch_on` items are not: they track their own branch.
+pub fn is_task_scratch(w: &WorkItem) -> bool {
+    w.id.as_str().starts_with(TASK_ID_PREFIX)
+        && w.kind == WorkKind::Branch
+        && w.ticket.is_none()
+        && w.run.is_none()
+        && w.pr_url.is_none()
+        && w.state != WorkState::Finished
+}
+
+/// Ship pushes the item's branch: never the base itself, and never none.
+pub(crate) fn off_base(repo: &RepoInfo, branch: &str, worktree: &Path) -> Result<(), KeltaError> {
+    if branch.is_empty() {
+        return Err(KeltaError::invalid(format!("{} has no branch checked out", worktree.display())));
+    }
     if branch == repo.base {
         return Err(KeltaError::invalid(format!(
             "{} is on the base branch {branch}: pick a worktree on its own branch",

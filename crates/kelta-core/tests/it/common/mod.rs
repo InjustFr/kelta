@@ -223,12 +223,14 @@ impl CodeHost for ListHost {
         let (review, state) = open
             .or_else(|| self.ended.lock().iter().find(|(x, _)| &x.r#ref == r).cloned())
             .ok_or_else(|| KeltaError::not_found(format!("{}", r.number)))?;
+        let merge_sha = (state == PrState::Merged).then(|| review.head_sha.clone());
         Ok(ReviewDetail {
             review,
             state,
             body_html: String::new(),
             reviewers: vec![],
             pending_comments: 0,
+            merge_sha,
             checks: vec![],
             files: vec![],
         })

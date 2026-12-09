@@ -12,7 +12,7 @@ use kelta_proto::codehost::{CiState, PrSource, PrState, Review, ReviewKind, Revi
 use kelta_proto::events::{BusEvent, UiEvent, bus};
 use kelta_proto::ids::{AccountId, ProjectId};
 use kelta_proto::ipc::WindowState;
-use kelta_proto::model::{RunClaim, Scope, WorkItem, WorkKind, WorkState};
+use kelta_proto::model::{RunClaim, Scope, WorkItem, WorkKind, WorkState, WorkStatus};
 use kelta_proto::settings::{AccountKind, CodeHostBinding, ColumnSpec, ProjectConfig, Settings, TrackerView};
 use kelta_proto::store::ProviderCacheRow;
 use kelta_proto::tracker::{Assignee, StatusCategory, TicketRef, WaitWhy, Who};
@@ -663,6 +663,14 @@ async fn work_item_prs_keep_authored_subscribed_without_panes() {
     e.h.cfg.update(|s| s.notifications.enabled = false);
     settle().await;
     assert_eq!(e.h.core.scheduler_snapshot().subscriptions, 0);
+    let mut waiting = work_item("feat/waiting", None);
+    e.h.core.publish(BusEvent::new(bus::WORK_UPDATED, serde_json::json!({ "work": waiting })));
+    settle().await;
+    assert_eq!(e.h.core.scheduler_snapshot().subscriptions, 1, "an active item still waits for its PR");
+    waiting.state = WorkState::Finished;
+    e.h.core.publish(BusEvent::new(bus::WORK_UPDATED, serde_json::json!({ "work": waiting })));
+    settle().await;
+    assert_eq!(e.h.core.scheduler_snapshot().subscriptions, 0);
     let mut w = work_item("feat/x", Some("https://github.com/acme/shop-api/pull/90"));
     e.h.core.publish(BusEvent::new(bus::WORK_UPDATED, serde_json::json!({ "work": w })));
     settle().await;
@@ -753,6 +761,35 @@ async fn authored_pr_on_an_item_branch_is_joined_once() {
     // on_pr ran once: one move to In Review.
     let moves = e.tracker.calls().iter().filter(|c| c.starts_with("transition:SHOP-142")).count();
     assert_eq!(moves, 1, "{:?}", e.tracker.calls());
+}
+
+/// #666: PR opened, CI and merged are recorded whatever `app.tracker_views` says.
+#[tokio::test]
+async fn work_item_outcomes_are_recorded_with_tracker_views_off() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut pr = review("acme/shop-api", 93, ReviewKind::Authored);
+    pr.url = "https://github.com/acme/shop-api/pull/93".into();
+    pr.source_branch = "wip/fix-login".into();
+    pr.ci = CiState::Pending;
+    pr.head_sha = "abc123".into();
+    let e = env(tmp.path(), vec![pr.clone()]);
+    e.h.cfg.update(|s| s.app.tracker_views = false);
+    let item = work_item("wip/fix-login", None);
+    let it = item.clone();
+    e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
+    e.h.core.check_work_prs().await.unwrap(); // startup: starts the work listener
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
+    wait_work(&e, |w| w.id == item.id && w.pr_url.is_some()).await;
+    e.host.reviews.lock()[0].ci = CiState::Success;
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
+    e.host.reviews.lock().clear();
+    e.host.ended.lock().push((pr, PrState::Merged));
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
+    wait_work(&e, |w| w.id == item.id && w.state.pr_done()).await;
+    let events = e.h.core.work_since().await.unwrap().events;
+    let words: Vec<_> = events.iter().map(|e| e.words.as_str()).collect();
+    assert_eq!(words, ["Review ready · PR #93", "Review ready · PR #93, CI passing", "Merged"]);
+    assert_eq!(events[2].status, WorkStatus::Merged { sha: Some("abc123".into()) });
 }
 
 #[tokio::test]
