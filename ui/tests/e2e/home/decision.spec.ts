@@ -196,3 +196,44 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
+
+test('answering the only decision while Home is focused, a new decision mounts no panel and moves no row until blur', async ({
+  page,
+}) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: {
+      status_at_ms: Date.now() - 120_000,
+      ask: { question: 'First?', options: ['Alpha', 'Beta'] },
+    },
+  });
+  await expect(meta(page)).toContainText('1 of 1');
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(panel(page)).toHaveCount(0);
+  const boxes = () =>
+    page.getByTestId('home-row').evaluateAll((l) =>
+      l.map((e) => {
+        const b = e.getBoundingClientRect();
+        return [(e as HTMLElement).dataset.id!, b.x, b.y, b.width, b.height];
+      }),
+    );
+  const before = await boxes();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'needs_input', status_at_ms: Date.now() });
+    if (s.claude) s.claude.question = { question: 'Second?', options: ['Gamma', 'Delta'], body_html: null };
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, REVIEW);
+  await expect(page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`)).toHaveAttribute(
+    'data-state',
+    'needs',
+  );
+  await expect(panel(page)).toHaveCount(0);
+  expect(await boxes()).toEqual(before);
+  await dismissToast(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
+  await expect(panel(page)).toHaveCount(1);
+});

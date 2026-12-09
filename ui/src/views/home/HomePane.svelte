@@ -49,11 +49,9 @@
   const openIds = (ls: Lane[]) => ls.flatMap((l) => l.open.map((r) => r.id));
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
-  let heldPanel = $state(false);
   let over = false;
   const hold = (): void => {
     if (held) return;
-    heldPanel = panelId !== null;
     held = openIds(live);
   };
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
@@ -272,7 +270,7 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      rows={held && !heldPanel ? [] : rows}
+      rows={held && panelId === null ? [] : rows}
       now={clock.now}
       {shown}
       onleave={() => {
