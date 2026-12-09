@@ -340,7 +340,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await failed.focus();
   await expect(failed).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(row(page, NEEDS)).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, NEEDS)).toHaveAttribute('aria-selected', 'true');
   await expect(pane(page)).toBeFocused();
   await page.getByTestId('header-terminals').click();
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
