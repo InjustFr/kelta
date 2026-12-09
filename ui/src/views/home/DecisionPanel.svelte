@@ -178,6 +178,7 @@
     return [open];
   });
 
+  const grouped = $derived((cur?.attempts ?? 1) > 1);
   const curId = $derived(cur?.id ?? null);
   const sig = $derived([curId, kind, options.map((o) => o.label).join('\u0001')].join('\n'));
   let changedAt = 0;
@@ -239,7 +240,7 @@
     return ask?.question ?? s?.claude?.preview ?? t('Asks you');
   });
   const context = $derived(
-    kind === 'turn' || (kind === 'question' && ask) ? (s?.claude?.preview ?? null) : null,
+    (kind === 'turn' && !grouped) || (kind === 'question' && ask) ? (s?.claude?.preview ?? null) : null,
   );
 </script>
 
@@ -279,7 +280,7 @@
           >{t('Drop')}</Button
         >
       {/if}
-      {#if s && !busy && kind !== 'failed'}
+      {#if s && !busy && kind !== 'failed' && !(grouped && kind === 'turn')}
         <input
           bind:this={field}
           bind:value={draft}
