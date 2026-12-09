@@ -71,7 +71,7 @@ async function open(page: Page): Promise<void> {
         preview: 'Reading files',
         updated_at: '2026-10-09T08:00:00Z',
       };
-      // The stalled run and the one that just ended lose their session: Enter takes them to Workflows, and the ended one stays Done.
+      // The stalled run and the one that just ended lose their session: Enter takes them to Workflows, and the ended one stays Finished.
       for (const id of ['wf_b2c3d4e5', 'wf_d4e5f6a7'])
         mock.state.workflowRuns.find((r) => r.run_id === id)!.session_uuid =
           '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a00ff';
@@ -90,10 +90,9 @@ test('groups and counts match the mock sessions', async ({ page }) => {
     await page
       .getByTestId('overview-group')
       .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.state)),
-  ).toEqual(['needs', 'failed', 'done', 'working', 'idle']);
+  ).toEqual(['needs', 'turn', 'failed', 'stalled', 'working', 'finished']);
   await expect(group(page, 'working')).toContainText('Working 3');
-  await expect(group(page, 'idle')).toHaveText('3 idle');
-  await expect(group(page, 'needs')).toContainText('Needs you 2');
+  await expect(group(page, 'finished')).toHaveText('2 finished');
   await expect(group(page, 'failed')).toContainText('Failed 2');
   const outside = row(page, 'out-1');
   await expect(outside.locator('.two')).toHaveText(/outside Kelta$/);
@@ -104,7 +103,14 @@ test('icons: each row shows its state icon and the 14px bot (session) or workflo
   page,
 }) => {
   await open(page);
-  const words = { needs: 'Needs you', failed: 'Failed', done: 'Done', working: 'Working' } as const;
+  const words = {
+    needs: 'Needs you',
+    turn: 'Your turn',
+    failed: 'Failed',
+    stalled: 'Stalled',
+    working: 'Working',
+    finished: 'Finished',
+  } as const;
   for (const r of await rowsOf(page).all()) {
     const state = (await r.getAttribute('data-state')) as keyof typeof words;
     await expect(r.getByRole('img', { name: words[state] })).toBeVisible();
@@ -112,17 +118,20 @@ test('icons: each row shows its state icon and the 14px bot (session) or workflo
     const obj = r.getByRole('img', { name: run ? 'Workflow run' : 'Claude session' });
     expect(await obj.evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([14, 14]);
   }
-  for (const [state, word] of Object.entries(words)) await expect(group(page, state)).toContainText(word);
+  for (const [state, word] of Object.entries(words))
+    await expect(group(page, state)).toContainText(word, { ignoreCase: true });
 });
 
-test('workflow runs: Working, Done and Failed rows with the workflow icon, Phase › agent and a named mini line', async ({
+test('workflow runs: Working, Finished, Stalled and Failed rows with the workflow icon, Phase › agent and a named mini line', async ({
   page,
 }) => {
   await open(page);
+  await group(page, 'finished').click(); // Finished is folded
   for (const [id, state] of [
     ['wf_a1b2c3d4', 'working'],
-    ['wf_d4e5f6a7', 'done'],
-    ['wf_b2c3d4e5', 'failed'],
+    ['wf_d4e5f6a7', 'finished'],
+    ['wf_b2c3d4e5', 'stalled'],
+    ['wf_f6a7b8c9', 'failed'],
   ] as const)
     await expect(row(page, id)).toHaveAttribute('data-state', state);
   const r = row(page, 'wf_a1b2c3d4');
@@ -137,7 +146,9 @@ test('workflow runs: Working, Done and Failed rows with the workflow icon, Phase
       .first()
       .evaluate((e) => [e.clientWidth, e.clientHeight]),
   ).toEqual([6, 6]);
-  await expect(row(page, 'wf_e5f6a7b8').getByRole('img', { name: 'Phase 1 of 3, Backend' })).toBeVisible();
+  await expect(row(page, 'wf_d4e5f6a7').getByRole('img', { name: 'Phase 3 of 3, Review' })).toBeVisible();
+  // A failed run says why (#651).
+  await expect(row(page, 'wf_f6a7b8c9').locator('.two')).toContainText('Code: cargo nextest: 2 tests failed');
 });
 
 test('mini lines end at the row edge so the lines line up; a run with no declared phases has none', async ({
@@ -193,8 +204,8 @@ test('a session switched to needs_input through the mock moves to Needs you', as
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   });
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('data-state', 'needs');
-  // Its two runs (a1b2, c3d4) share the session: they wait on you too.
-  await expect(group(page, 'needs')).toContainText('5');
+  // Its two runs (a1b2, c3d4) share the session: they are its decision, not rows of their own (#651).
+  await expect(group(page, 'needs')).toContainText('2');
 });
 
 test("Enter opens the selected session's tab", async ({ page }) => {
@@ -210,17 +221,6 @@ test("Enter opens the selected session's tab", async ({ page }) => {
   ).toHaveCount(1);
 });
 
-test('`e` moves a Done row to Idle', async ({ page }) => {
-  await open(page);
-  await row(page, DONE).click();
-  await page.keyboard.press('e');
-  await expect(group(page, 'done')).toContainText('1'); // the run that just ended stays Done
-  await expect(group(page, 'idle')).toHaveText('4 idle');
-  await expect
-    .poll(async () => (await callsOf(page, 'session_mark_seen')).map((c) => (c.args as { id: string }).id))
-    .toContain(DONE);
-});
-
 test('`/` filters by text and Esc clears', async ({ page }) => {
   await open(page);
   await page.keyboard.press('/');
@@ -230,7 +230,7 @@ test('`/` filters by text and Esc clears', async ({ page }) => {
   await expect(row(page, SESSIONS.shopClaude)).toBeVisible();
   await expect(chip(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(rowsOf(page)).toHaveCount(9);
+  await expect(rowsOf(page)).toHaveCount(8);
   await expect(chip(page)).toHaveCount(0);
   await expect(pane(page)).toBeFocused();
 });
@@ -243,7 +243,7 @@ test('`p` filters by project and the chip clears it', async ({ page }) => {
   await expect(rowsOf(page).first()).toHaveAttribute('data-project', 'billing');
   await expect(chip(page)).toContainText('Billing');
   await chip(page).getByRole('button', { name: 'Clear filter' }).click();
-  await expect(rowsOf(page)).toHaveCount(9);
+  await expect(rowsOf(page)).toHaveCount(8);
 });
 
 test('worst case: 80-character titles and a 40-character project name ellipsize, 200 sessions scroll without layout shift', async ({
@@ -321,8 +321,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme });
     test(`overview screenshot ${colorScheme}`, async ({ page }) => {
       await open(page);
-      await group(page, 'idle').click();
-      await expect(page.getByTestId('overview-group')).toHaveCount(5);
+      await group(page, 'finished').click();
+      await expect(page.getByTestId('overview-group')).toHaveCount(6);
       const path = test.info().outputPath(`overview-${colorScheme}.png`);
       await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
       await test.info().attach(`overview-${colorScheme}`, { path, contentType: 'image/png' });

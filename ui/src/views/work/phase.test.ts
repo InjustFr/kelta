@@ -379,12 +379,12 @@ describe('background run claims (#235)', () => {
     ]);
     const blocked = phaseOf(run('blocked', '2 unresolved review findings'), null, null, null);
     expect([blocked.lamp, blocked.section, blocked.detail]).toEqual([
-      'error',
+      'needs_input',
       'needs_you',
       '2 unresolved review findings',
     ]);
     expect(phaseOf(run('failed'), null, null, null)).toMatchObject({
-      lamp: 'needs_input',
+      lamp: 'error',
       section: 'needs_you',
     });
     expect(phaseOf(run('orphaned'), null, null, null)).toMatchObject({

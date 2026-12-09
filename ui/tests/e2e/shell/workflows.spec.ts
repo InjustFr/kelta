@@ -137,7 +137,7 @@ test('the list shows every workflow with its counts, and ] moves the board to th
   const items = host.locator('[data-workflow]');
   await expect(items).toHaveCount(2);
   await expect(items.first()).toHaveAttribute('data-workflow', 'ticket-pass');
-  await expect(host.locator('[data-workflow="ticket-pass"] .counts')).toHaveText('1 running · 1 failed');
+  await expect(host.locator('[data-workflow="ticket-pass"] .counts')).toHaveText('2 running · 1 failed');
   await expect(host.locator('[data-workflow="feature-build"] .counts')).toHaveText('1 running');
   await expect(items.first().locator('svg.k-icon')).toHaveCount(1);
   await expect(host.getByTestId('workflow-board')).toBeFocused();
@@ -148,6 +148,36 @@ test('the list shows every workflow with its counts, and ] moves the board to th
     .poll(async () => (await callsOf(page, 'workflow_board')).at(-1)?.args)
     .toEqual({ workflow: 'feature-build' });
   await expect(host.locator('[data-workflow="feature-build"]')).toHaveAttribute('aria-current', 'true');
+});
+
+test('a failed run shows its failing phase and reason in the detail (#651)', async ({ page }) => {
+  await boot(page);
+  await dispatch(page, 'workflows.open');
+  const host = page.getByTestId('global-host');
+  await expect(host.locator('[data-column]')).toHaveCount(8);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    mock.state.workflowBoard.runs.push({
+      ...structuredClone(mock.state.workflowBoard.runs[0]!),
+      run_id: 'wf_failed',
+      phase: 'Code',
+      status: 'failed',
+      result_status: 'failed',
+      error: 'cargo nextest: 2 tests failed',
+      ended_at_ms: Date.now() - 60_000,
+      ticket_number: 141,
+      title: 'Retry the payment webhook',
+    });
+    mock.emit({ type: 'workflow.updated', run: { run_id: 'wf_failed' } as never });
+  });
+  await expect(
+    host.locator('[data-column="Code"] [data-run="wf_failed"][data-state="failed"]'),
+  ).toBeVisible();
+  await host.locator('[data-run="wf_failed"]').click();
+  const detail = host.getByTestId('run-detail');
+  await expect(detail.getByTestId('run-reason')).toHaveText('Code: cargo nextest: 2 tests failed');
+  await expect(detail.locator('header')).toContainText('Failed');
+  await expect(detail.locator('header')).not.toContainText('Failed failed');
 });
 
 test('clicking a run opens its detail with its phases and agents; Ticket opens the browser with the tracker setting off', async ({

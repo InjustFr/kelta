@@ -56,7 +56,7 @@ describe('Sidebar', () => {
     const status = (tab: string) => within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent;
     expect(status('shop-t1')).toBe('Working');
     expect(status('billing-t1')).toBe('Needs you');
-    expect(status('kt-t1')).toBe('Done');
+    expect(status('kt-t1')).toBe('Your turn');
     expect(status('shop-t2')).toBeUndefined();
   });
 

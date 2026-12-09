@@ -31,7 +31,11 @@ status: string | null,
 /**
  * `result.status` (`merged`, `not-doable`, ...).
  */
-result_status: string | null, ticket_key: string | null, ticket_number: number | null, title: string | null, 
+result_status: string | null, 
+/**
+ * The final record's `error`, its first line without `Error: ` (#651): why a failed run failed.
+ */
+error?: string | null, ticket_key: string | null, ticket_number: number | null, title: string | null, 
 /**
  * The badge text.
  */

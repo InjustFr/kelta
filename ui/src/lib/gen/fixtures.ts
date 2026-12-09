@@ -387,6 +387,7 @@ export const sessionInfo: SessionInfo = {
   "kind": {
     "type": "claude"
   },
+  "last_output_ms": null,
   "lifecycle": "live",
   "name": "SHOP-142 claude",
   "pid": 4242,
@@ -412,6 +413,7 @@ export const sessionInfoShellDormant: SessionInfo = {
     "tool_id": "lazydocker",
     "type": "tool"
   },
+  "last_output_ms": null,
   "lifecycle": "dormant",
   "name": "Docker",
   "pid": null,
@@ -3516,6 +3518,7 @@ export const uiEventSessionUpdated: UiEvent = {
     "kind": {
       "type": "claude"
     },
+    "last_output_ms": null,
     "lifecycle": "live",
     "name": "SHOP-142 claude",
     "pid": 4242,

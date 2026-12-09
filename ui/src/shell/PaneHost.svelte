@@ -7,6 +7,7 @@
   import { pluginEnable } from '$lib/ipc/commands';
   import { lampOf, plugins, projects, sessions, toasts } from '$lib/stores';
   import { stateOf } from '$lib/state';
+  import { stateClock } from '$lib/ui/stateClock.svelte';
   import { resolveProjectColor } from '$lib/theme';
   import { Button, ErrorState, Icon, Menu, Spinner, StateIcon, type MenuItem } from '$lib/ui';
 
@@ -43,6 +44,10 @@
 
   const content = $derived(node.content);
   const session = $derived(content.kind === 'terminal' ? sessions.get(content.session_id) : null);
+  // A silent session emits nothing: the clock re-evaluates its state (Stalled) at render.
+  const now = () => clock.now; // the closure defers the read until the clock exists
+  const paneState = $derived(session ? stateOf(session, now()) : null);
+  const clock = stateClock(() => (session ? [[session.id, paneState] as const] : []));
   const loader = $derived(paneComponent(content.kind));
   const entry = $derived(lazyComponents.get(`pane:${content.kind}`));
   const Component = $derived(entry.component as AnyComponent | null);
@@ -208,8 +213,8 @@
       >
         <Icon name={paneIcon(content, session)} size={14} />
         <span class="title" data-testid="pane-title">{paneTitle(content, session)}</span>
-        {#if session && (session.kind.type === 'claude' || stateOf(session) === 'failed')}
-          <StateIcon state={stateOf(session)} size={14} />
+        {#if session && paneState && (session.kind.type === 'claude' || paneState === 'failed')}
+          <StateIcon state={paneState} size={14} />
         {/if}
       </header>
     {/if}

@@ -141,7 +141,7 @@
     if (focused && visible && view && untrack(() => ui.overlay) !== 'capture') view.focus();
   });
 
-  // Viewing a session marks it as seen (clears "done" / "activity" attention).
+  // Viewing a session marks it seen (clears its attention); Your turn stays until a prompt (#651).
   $effect(() => {
     const s = session;
     if (visible && focused && ui.focused && s && !s.seen) void sessions.markSeen(s.id).catch(() => {});

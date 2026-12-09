@@ -134,7 +134,7 @@ test.describe('project switching', () => {
     const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
     await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
     await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
-    await expect(row('kt-t1')).toHaveAttribute('data-state', 'done');
+    await expect(row('kt-t1')).toHaveAttribute('data-state', 'turn');
   });
 
   test('a backend ui.open request opens the pane and brings its project to the front', async ({ page }) => {

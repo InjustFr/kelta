@@ -221,15 +221,12 @@
     "other": "Quickfix-Liste: {n} von Claude geänderte Dateien (]q / [q)"
   },
   "Starting": "Startet",
-  "Running": "Läuft",
   "Working": "Arbeitet",
   "Needs you": "Braucht Sie",
   "Your turn": "Sie sind dran",
   "Needs input": "Braucht Eingabe",
-  "Waiting for you": "Wartet auf Sie",
   "Done": "Fertig",
   "Error": "Fehler",
-  "Exited": "Beendet",
   "New output": "Neue Ausgabe",
   "Ready to review": "Bereit zur Prüfung",
   "Parked": "Geparkt",
@@ -2934,7 +2931,6 @@
   "Tickets and pull requests": "Tickets und Pull Requests",
   "Tracker views": "Tracker-Ansichten",
   "Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.": "Fügt Warteschlange, Tickets und Pull Requests zur Seitenleiste hinzu, mit ihren Tastenkürzeln, Palettenbefehlen und den Ticketschritten eines Arbeitselements.",
-  "Idle": "Untätig",
   "A source's status map, when set, overrides this move.": "Die Statuszuordnung einer Quelle ersetzt diese Verschiebung, wenn sie gesetzt ist.",
   "Board-wide MCP writes (move, comment, edit, close any ticket by key); off = read-only board tools.": "MCP-Schreibzugriffe auf das ganze Board (beliebiges Ticket per Schlüssel verschieben, kommentieren, bearbeiten, schließen); aus = Board-Werkzeuge nur lesend.",
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget; ersetzt die Ziele von `work.on_*` für dieses Board.",
@@ -2945,13 +2941,8 @@
   "Claude session": "Claude-Sitzung",
   "Clear filter": "Filter löschen",
   "outside Kelta": "außerhalb von Kelta",
-  "{n} idle": {
-    "one": "{n} untätig",
-    "other": "{n} untätig"
-  },
   "Filter by title, ticket or project (/)": "Nach Titel, Ticket oder Projekt filtern (/)",
   "Filter by project": "Nach Projekt filtern",
-  "Marking the session seen failed": "Die Sitzung konnte nicht als gesehen markiert werden",
   "Open session": "Sitzung öffnen",
   "Edit settings file": "Einstellungsdatei bearbeiten",
   "Back to All projects": "Zurück zu Alle Projekte",
@@ -2993,5 +2984,12 @@
   "Terminals": "Terminals",
   "Find work": "Aufgabe finden",
   "Main navigation": "Hauptnavigation",
-  "Switch to a project, or create one from a code folder.": "Wechseln Sie zu einem Projekt oder erstellen Sie eines aus einem Code-Ordner."
+  "Switch to a project, or create one from a code folder.": "Wechseln Sie zu einem Projekt oder erstellen Sie eines aus einem Code-Ordner.",
+  "Last output {ago}": "Letzte Ausgabe {ago}",
+  "Stopped": "Gestoppt",
+  "Run failed": "Lauf fehlgeschlagen",
+  "{n} finished": {
+    "one": "{n} beendet",
+    "other": "{n} beendet"
+  }
 }
