@@ -22,11 +22,12 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
+  import { openPage } from '../session/page';
   import { blockedReason } from '../work/actions';
   import { onStop } from '../work/ui.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
-  import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
+  import { canDrop, dropRow, homeRows, type HomeRow } from './rows';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -160,7 +161,7 @@
       'lane.next': () => step(1),
       'lane.prev': () => step(-1),
       'lane.open': () => {
-        if (cur) void openRow(cur);
+        if (cur) openPage(cur);
         else if (projCur) startIn(projCur.id);
       },
       'lane.diff': () => {
@@ -350,7 +351,7 @@
       selId = row.id;
       root?.focus();
     }}
-    onopen={() => void openRow(row)}
+    onopen={() => openPage(row)}
   />
 {/snippet}
 

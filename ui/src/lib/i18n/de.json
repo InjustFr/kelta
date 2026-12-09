@@ -2376,7 +2376,6 @@
   "Not started": "Nicht gestartet",
   "Nothing new": "Nichts Neues",
   "Since you left": "Seit du weg warst",
-  "Story": "Verlauf",
   "Files touched": "Geänderte Dateien",
   "Worktree and branch": "Worktree und Branch",
   "Spend": "Kosten",
@@ -2994,5 +2993,11 @@
     "other": "{n} fehlgeschlagen"
   },
   "What should get done?": "Was soll erledigt werden?",
-  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}."
+  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
+  "Open terminal": "Terminal öffnen",
+  "Passed": "Bestanden",
+  "Ahead": "Ausstehend",
+  "started {time}": "gestartet um {time}",
+  "since {time}": "seit {time}",
+  "Phases": "Phasen"
 }

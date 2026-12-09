@@ -124,5 +124,16 @@ test('Home: a run whose session Kelta did not start cannot be stopped, and says 
     .toEqual([{ id: SESSIONS.shopClaude }]);
 });
 
-// The work session page is #657: not landed yet.
-test.skip('work session page: Stop', () => {});
+test('work session page: ⌘. stops its session, Stopped shows, no confirm', async ({ page }) => {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('Control+Shift+Period');
+  await expect
+    .poll(async () => (await stops(page)).map((c) => c.args))
+    .toEqual([{ id: SESSIONS.shopClaude }]);
+  await expect(confirm(page)).toHaveCount(0);
+  await expect(page.getByTestId('session-status')).toContainText('Stopped');
+});

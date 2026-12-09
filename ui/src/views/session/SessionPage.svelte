@@ -1,0 +1,332 @@
+<script lang="ts">
+  // The work session page (#657): where one piece of work stands, over Home; the terminal is its drill-down.
+  import type { PaneProps } from '$app/registry';
+  import { formatDate, t, tn } from '$lib/i18n/index.svelte';
+  import { reasonOf, reasonOfRun, STATE_MARK, STATE_WORD } from '$lib/state';
+  import { projects, sessions, work, workflowRuns } from '$lib/stores';
+  import { Button, EmptyState, LineSwatch } from '$lib/ui';
+  import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
+  import { ICON_FOR } from '$lib/ui/icons';
+
+  import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
+  import { tip } from '../../shell/labels';
+  import { openView } from '../../shell/nav';
+  import { pageKeys } from '../../shell/pageKeys';
+  import { anchorOf, stopRow } from '../../shell/stop.svelte';
+  import { homeRows, openRow } from '../home/rows';
+  import { ciGlyph } from '../work/common';
+  import { prOf } from '../work/live';
+  import { questionOf } from '../work/phase';
+  import { onStop } from '../work/ui.svelte';
+  import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
+  import Log from '../work/story/Log.svelte';
+  import PullRequest from '../work/story/PullRequest.svelte';
+  import Section from '../work/story/Section.svelte';
+  import { runOf, stations } from './page';
+  import StripMap from './StripMap.svelte';
+
+  let { content, visible, focused }: PaneProps<'work_item'> = $props();
+
+  const row = $derived(
+    homeRows(Date.now(), true).find((r) => r.id === content.id || r.item?.id === content.id) ?? null,
+  );
+  const item = $derived(row?.item ?? work.get(content.id) ?? null);
+  const session = $derived(row?.session ?? null);
+  const run = $derived(row ? runOf(row) : null);
+  const project = $derived(row?.project ?? (item ? projects.byId(item.project_id) : null));
+  const title = $derived(
+    row
+      ? [row.key, row.title].filter(Boolean).join(' ')
+      : (item?.title ?? item?.ticket?.key ?? item?.branch ?? ''),
+  );
+  const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
+  const phase = $derived(row?.state ?? 'working');
+  const detail = $derived(
+    phase === 'needs' && session
+      ? (questionOf(session)?.question ?? null)
+      : phase === 'failed' || phase === 'finished'
+        ? row?.run
+          ? reasonOfRun(row.run)
+          : session
+            ? reasonOf(session)
+            : null
+        : null,
+  );
+  const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
+  const tasks = $derived(session?.claude?.tasks ?? []);
+  const pr = $derived(item ? prOf(item) : null);
+  const prNum = $derived(
+    pr?.ref.number ?? item?.pr_url?.match(/\/(\d+)\/?$/)?.[1] ?? run?.review?.number ?? null,
+  );
+  const ci = $derived(pr?.ci ? ciGlyph(pr.ci).label : null);
+  const claude = $derived(
+    session && run ? sessions.runs[session.id]?.find((r) => r.run_id === run.run_id) : undefined,
+  );
+  const strip = $derived(row || item ? stations({ state: phase, run, item }, claude) : []);
+  const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
+  const notes = $derived(
+    strip.map((s, i) =>
+      [
+        s.state === 'passed' ? t('Passed') : s.state === 'ahead' ? t('Ahead') : status,
+        i === 0 && (run?.started_at_ms ?? row?.started)
+          ? t('started {time}', { time: hhmm((run?.started_at_ms ?? row?.started)!) })
+          : null,
+        (s.state === 'now' || s.state === 'failed') && row
+          ? t('since {time}', { time: hhmm(row.since) })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+    ),
+  );
+  const stoppable = $derived(!!row && (row.run ? row.run.status == null : row.session?.lifecycle === 'live'));
+
+  let replying = $state(false);
+  let root = $state<HTMLElement>();
+
+  $effect(() => {
+    if (session && run) void sessions.loadRuns(session.id);
+  });
+  $effect(() => {
+    if (visible) return workflowRuns.watch();
+  });
+  $effect(() => {
+    if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  });
+  $effect(() => {
+    if (replying) root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
+  });
+  $effect(() => {
+    if (!visible || !focused) return;
+    return pageKeys({
+      'page.leave': () => {
+        if (replying) replying = false;
+        else openView('overview', row?.id);
+      },
+      'page.terminal': () => {
+        if (row) void openRow(row);
+      },
+      'lane.reply': () => {
+        if (session) replying = true;
+      },
+    });
+  });
+
+  const footer = $derived<FooterKey[]>([
+    { ids: ['page.leave'] },
+    ...(row ? [{ ids: ['page.terminal'] }] : []),
+    ...(session ? [{ ids: ['lane.reply'] }] : []),
+    ...(stoppable ? [{ ids: ['session.stop'] }] : []),
+    { ids: ['palette.open'] },
+  ]);
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<section
+  class="session"
+  class:empty={!row && !item}
+  data-page
+  data-testid="session-page"
+  data-id={row?.id ?? content.id}
+  bind:this={root}
+  use:onStop={() => !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
+  tabindex="0"
+  role="group"
+  aria-label={title}
+>
+  {#if row || item}
+    <header class="head" data-testid="session-header">
+      <div class="id">
+        <h1 class="title" data-testid="session-title" {title}>{title}</h1>
+        <p class="meta">
+          <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
+          {#if project}
+            <span class="project"><LineSwatch color={project.color} />{project.name}</span>
+          {/if}
+          {#if branch}
+            <span class="branch" data-testid="session-branch" title={branch}>{branch}</span>
+          {/if}
+        </p>
+      </div>
+      <div class="actions">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ICON_FOR.shell}
+          title={tip(t('Open terminal'), 'page.terminal')}
+          data-testid="session-terminal"
+          disabled={!row}
+          onclick={() => row && void openRow(row)}>{t('Open terminal')}</Button
+        >
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ICON_FOR.send}
+          title={tip(t('Write to Claude'), 'lane.reply')}
+          data-testid="session-reply"
+          disabled={!session}
+          onclick={() => (replying = true)}>{t('Write to Claude')}</Button
+        >
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ICON_FOR.stop}
+          title={tip(t('Stop'), 'session.stop')}
+          data-testid="session-stop"
+          disabled={!stoppable}
+          onclick={(e) => row && stopRow(row, anchorOf(e.currentTarget))}>{t('Stop')}</Button
+        >
+      </div>
+    </header>
+    <StripMap color={project?.color} stations={strip} {notes} pr={prNum} {ci} />
+    <div class="cols">
+      <section class="left" data-testid="session-left">
+        {#if tasks.length}
+          <Section
+            title={t('Tasks')}
+            icon={ICON_FOR.tasks}
+            testid="session-tasks"
+            open
+            summary={tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, {
+              done: tasks.filter((k) => k.state === 'completed').length,
+            })}
+          >
+            <ClaudeTasks {tasks} testid="session-task-list" />
+          </Section>
+        {/if}
+        {#if item}
+          <PullRequest {item} open />
+          <Log {item} />
+        {/if}
+      </section>
+      <section class="centre" data-testid="session-centre">
+        {#if replying && session}
+          <ClaudeAnswer
+            {session}
+            onleave={() => {
+              replying = false;
+              root?.focus();
+            }}
+          />
+        {/if}
+      </section>
+      <aside class="right" data-testid="session-ship"></aside>
+    </div>
+    <KeyFooter keys={footer} />
+  {:else}
+    <EmptyState
+      icon="git-branch"
+      title={t('Work item not found')}
+      body={t('It was finished and removed, or it belongs to another project.')}
+    />
+  {/if}
+</section>
+
+<style>
+  .session {
+    display: grid;
+    grid-template-rows: 72px 64px minmax(0, 1fr) auto;
+    height: 100%;
+    min-height: 0;
+    background: var(--ground);
+    color: var(--ink-1);
+  }
+
+  .session.empty {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s5);
+    padding: 0 var(--k-s5);
+    min-width: 0;
+  }
+
+  .id {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title {
+    margin: 0;
+    font: var(--type-display);
+    font-size: 30px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s3);
+    margin: 0;
+    min-width: 0;
+    font: var(--type-body);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+
+  .status[data-mark='needs'] {
+    color: var(--signal-text);
+  }
+
+  .status[data-mark='failed'] {
+    color: var(--fail);
+  }
+
+  .project {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
+  }
+
+  .branch {
+    flex-shrink: 1000;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: var(--type-code);
+    color: var(--ink-3);
+  }
+
+  .actions {
+    flex: none;
+    display: flex;
+    gap: var(--k-s1);
+  }
+
+  .cols {
+    display: grid;
+    grid-template-columns: 316px minmax(0, 1fr) 340px;
+    min-height: 0;
+  }
+
+  .left {
+    overflow: auto;
+    padding: var(--k-s3) var(--k-s5);
+    border-right: 1px solid var(--rule-1);
+  }
+
+  .centre {
+    overflow: auto;
+    min-width: 0;
+    padding: var(--k-s3) var(--k-s5);
+  }
+
+  .right {
+    overflow: auto;
+    background: var(--surface-1);
+    border-left: 1px solid var(--rule-1);
+  }
+</style>

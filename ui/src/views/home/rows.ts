@@ -173,7 +173,6 @@ async function closeSession(s: SessionInfo): Promise<void> {
 }
 
 // revealSession leaves the view (activateProject) and focuses the session's pane.
-// shortcut: a run without a Kelta session opens its outside Claude (the terminal); #657 opens the work session page.
 export async function openRow(r: HomeRow | BaseRow): Promise<void> {
   if (r.session) await revealSession(r.session.id);
   else await jumpOutside(r.run?.session_uuid ?? r.id);

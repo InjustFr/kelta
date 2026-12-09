@@ -1,0 +1,56 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { WorkItem } from '$lib/gen';
+import { createMockTransport, type MockControls } from '$lib/ipc/mock';
+import { setTransport } from '$lib/ipc/transport';
+import { layout, projects, sessions, settings, work } from '$lib/stores';
+
+import SessionPage from './SessionPage.svelte';
+
+let mock: MockControls;
+
+beforeEach(async () => {
+  const created = createMockTransport({ settings: { 'app.tracker_views': true } });
+  mock = created.controls;
+  setTransport(created.transport);
+  work.byId = {};
+  layout.byProject = {};
+  await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
+});
+
+const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
+const mount = (id: string) =>
+  render(SessionPage, {
+    props: {
+      projectId: 'shop',
+      tabId: 'tab-x',
+      paneId: 'p',
+      content: { kind: 'work_item', id },
+      visible: true,
+      focused: true,
+    },
+  });
+
+describe('Session page (work_item pane)', () => {
+  it('a work item without a row: header, and Log opens on a failed step; Skip step reruns the saga', async () => {
+    mount(item(1).id);
+    const log = await screen.findByTestId('story-log');
+    expect(screen.getByTestId('session-title').textContent).not.toBe('');
+    expect(log.hasAttribute('open')).toBe(true);
+    expect(log.textContent).toMatch(/failed/);
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip step' }));
+    await waitFor(() =>
+      expect(mock.calls.find((c) => c.cmd === 'work_retry_step')?.args).toMatchObject({
+        step: 'skip:tracker_side_effects',
+      }),
+    );
+  });
+
+  it('a Claude session: its tasks in the left column and one current station', async () => {
+    mount('0199a6b2-0000-7000-8000-000000000001');
+    const list = await screen.findByTestId('session-task-list');
+    expect(list.querySelectorAll('li')).toHaveLength(5);
+    expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
+  });
+});
