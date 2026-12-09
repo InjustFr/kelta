@@ -36,5 +36,6 @@
     padding: var(--k-space-2) var(--k-space-3);
     font-size: var(--k-font-size-xs);
     color: var(--k-fg-subtle);
+    overflow-wrap: anywhere; /* a path or URL title must wrap, not scroll */
   }
 </style>

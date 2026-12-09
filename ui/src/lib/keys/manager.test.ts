@@ -287,6 +287,22 @@ describe('context-dependent actions', () => {
     expect(mac.ids()).toEqual([]);
   });
 
+  it('the prefix twin of ⌘. stops from a terminal too (#654)', () => {
+    const { manager, ids } = setup({ ctx: TERMINAL });
+    manager.handleKeyDown(ctrlShift('Space', ' '));
+    expect(manager.handleKeyDown(press({ code: 'Period', key: '.' }))).toBe('consumed');
+    expect(ids()).toEqual(['session.stop']);
+  });
+
+  it('a held ⌘. does not repeat the stop', () => {
+    const { manager, ids } = setup();
+    const stop = (repeat: boolean): KeyboardEvent =>
+      press({ code: 'Period', key: '>', ctrlKey: true, shiftKey: true, repeat });
+    manager.handleKeyDown(stop(false));
+    expect(manager.handleKeyDown(stop(true))).toBe('consumed');
+    expect(ids()).toEqual(['session.stop']);
+  });
+
   it('editor.send_selection only fires in editor sessions', () => {
     const { manager, ids, setCtx } = setup({ ctx: TERMINAL });
     expect(manager.handleKeyDown(ctrlShift('KeyL', 'L'))).toBe('pass');

@@ -310,11 +310,13 @@
     right: 12px;
     z-index: 2;
     opacity: 0;
+    pointer-events: none; /* invisible: clicks reach the pane */
   }
 
   .slot:hover :global(.corner),
   .pane :global(.corner:focus-visible) {
     opacity: 1;
+    pointer-events: auto;
   }
 
   /* Flush: no rim, no ring. Focus is the project-colour line across the label row (#552, #576). */

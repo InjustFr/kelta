@@ -4,7 +4,7 @@ import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
 
-import { confirmStop, resetStop, runStopReason, stopSession, stopUi } from './stop.svelte';
+import { confirmStop, resetStop, runStopReason, stopAction, stopSession, stopUi } from './stop.svelte';
 
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 const AT = { x: 10, y: 10 };
@@ -64,5 +64,22 @@ describe('stop (#654)', () => {
     expect(runStopReason({ session_uuid: 'f0000000-0000-4000-8000-0000000000ff' })).toBe(
       'This run belongs to a session Kelta did not start',
     );
+  });
+
+  it('runStopReason says so when the run session is not live', () => {
+    const uuid = sessions.get(SHOP_CLAUDE)?.claude?.session_uuid ?? '';
+    const s = sessions.all.find((x) => x.id === SHOP_CLAUDE)!;
+    const live = s.lifecycle;
+    s.lifecycle = 'exited';
+    expect(runStopReason({ session_uuid: uuid })).toBe("This run's session is not running");
+    s.lifecycle = live;
+  });
+
+  it('with the confirm open, stop presses do not kill', async () => {
+    stopUi.confirm = { id: SHOP_CLAUDE, ...AT };
+    await stopAction();
+    await stopSession(SHOP_CLAUDE, AT);
+    expect(calls('session_kill')).toEqual([]);
+    expect(stopUi.confirm?.id).toBe(SHOP_CLAUDE);
   });
 });

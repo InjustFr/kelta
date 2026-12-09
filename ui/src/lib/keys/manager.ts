@@ -356,6 +356,8 @@ export class KeyManager {
     if (binding) {
       const ctx = this.#context(event);
       if (this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
+        // A held ⌘. must not walk through the stop confirm (#654).
+        if (event.repeat && binding.action === 'session.stop') return this.#consume(event);
         // `reviews.open` only refreshes the pane in focus when the chord itself (not the leader key or
         // the palette) ran it (#417).
         this.#run(
@@ -565,7 +567,11 @@ export class KeyManager {
     for (const meta of ACTIONS) {
       if (meta.context === 'external') continue;
       const key = keys?.prefix_bindings?.[meta.id] ?? meta.prefix;
-      const binding: Binding = { action: meta.id, context: meta.context };
+      // The prefix already says the key is meant for Kelta, so a no-terminal action runs in a terminal too.
+      const binding: Binding = {
+        action: meta.id,
+        context: meta.context === 'no_terminal' ? 'global' : meta.context,
+      };
       if (key && !prefixKeys.has(key)) prefixKeys.set(key, binding);
       const arrow = ARROW_PREFIX_KEYS[meta.id];
       if (arrow) prefixKeys.set(arrow, binding);

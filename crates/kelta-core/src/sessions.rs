@@ -1679,7 +1679,7 @@ impl Core {
         Ok(())
     }
 
-    /// Any typed input answers an `ask` question, a button or the terminal alike.
+    /// Typed input after a stop means the session goes on: drops the `stopped` flag.
     fn clear_stopped(&self, id: &SessionId) {
         let info = {
             let mut s = self.sessions.lock();
@@ -1690,6 +1690,7 @@ impl Core {
         self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
     }
 
+    /// Any typed input answers an `ask` question, a button or the terminal alike.
     fn clear_question(&self, id: &SessionId) {
         let info = {
             let mut s = self.sessions.lock();
