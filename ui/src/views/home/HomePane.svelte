@@ -20,8 +20,8 @@
   import { chordFor } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
+  import { lane as newWork } from '../capture/lane.svelte';
   import { blockedReason } from '../work/actions';
-  import { homeFocus } from './focus.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
   import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
@@ -96,10 +96,11 @@
     const i = visible.findIndex((r) => r.id === selId);
     if (i >= 0) lastIdx = i;
   });
-  // #659 reads the focused lane's project.
+  // New work opens on the selected lane's project (#659).
   $effect(() => {
-    homeFocus.project = cur?.project?.id ?? projCur?.id ?? null;
-    return () => (homeFocus.project = null);
+    if (!shown || !focused) return; // a terminal focused beside this pane has no focused lane
+    newWork.project = cur?.project?.id ?? projCur?.id ?? null;
+    return () => (newWork.project = null);
   });
 
   // A notification's run, or a palette pick: land on its row, unfolding the done fold that holds it.

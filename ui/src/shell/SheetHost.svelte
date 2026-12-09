@@ -8,7 +8,6 @@
   import { lazyComponents } from './lazy.svelte';
 
   function loaderFor(key: SheetEntry['key']): (() => Promise<{ default: AnyComponent }>) | null {
-    if (key === 'session_new') return () => import('./NewSessionSheet.svelte');
     return sheetRegistry[key as RegisteredSheetKey] ?? null;
   }
 

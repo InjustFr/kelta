@@ -116,10 +116,10 @@ test.describe('keys', () => {
     await page.keyboard.press('Control+Shift+Space');
     await expect(page.getByTestId('status-prefix')).toBeVisible();
     await page.keyboard.press('c'); // session.new
-    await expect(page.getByTestId('new-session')).toBeVisible();
+    await expect(page.getByTestId('capture')).toBeVisible();
     await expect(page.getByTestId('status-prefix')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('new-session')).toHaveCount(0);
+    await expect(page.getByTestId('capture')).toHaveCount(0);
 
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');

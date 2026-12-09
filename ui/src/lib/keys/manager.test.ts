@@ -289,6 +289,16 @@ describe('context-dependent actions', () => {
     expect(ids()).toEqual(['palette.open', 'project.switcher']);
   });
 
+  it('overlayAllows lets its actions through an open overlay (#659)', () => {
+    const { manager, ids } = setup({
+      ctx: { ...GLOBAL, overlay: true },
+      overlayAllows: (id) => id.startsWith('project.goto.'),
+    });
+    expect(manager.handleKeyDown(ctrlShift('Digit1', '!'))).toBe('consumed');
+    expect(manager.handleKeyDown(ctrlShift('KeyT', 'T'))).toBe('pass');
+    expect(ids()).toEqual(['project.goto.1']);
+  });
+
   it('macOS uses Cmd chords', () => {
     const { manager, ids } = setup({ platform: 'macos' });
     expect(manager.handleKeyDown(press({ code: 'KeyK', key: 'k', metaKey: true }))).toBe('consumed');

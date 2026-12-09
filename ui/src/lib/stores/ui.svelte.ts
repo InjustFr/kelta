@@ -11,7 +11,6 @@ export type SheetKey =
   | 'project_new'
   | 'plugin_install'
   | 'tool_picker'
-  | 'session_new'
   | 'ship'
   | 'finish'
   | 'finish_merged'

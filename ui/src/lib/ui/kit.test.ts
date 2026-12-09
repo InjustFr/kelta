@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -82,6 +85,14 @@ describe('format', () => {
 });
 
 describe('components', () => {
+  it('the house Select is the only <select> in ui/src (#659)', () => {
+    const src = join(import.meta.dirname, '../..');
+    const hits = (readdirSync(src, { recursive: true }) as string[]).filter(
+      (f) => f.endsWith('.svelte') && readFileSync(join(src, f), 'utf8').includes('<select'),
+    );
+    expect(hits).toEqual([join('lib', 'ui', 'Select.svelte')]);
+  });
+
   it('Button renders and clicks; loading disables', async () => {
     const onclick = vi.fn();
     const { rerender } = render(Button, { props: { onclick, icon: 'plus' } });

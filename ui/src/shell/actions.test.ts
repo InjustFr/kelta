@@ -74,9 +74,11 @@ describe('shell actions', () => {
     expect(ui.overlay).toBe('palette');
   });
 
-  it('session.new opens the new-session sheet', async () => {
+  it('session.new (⌘T) opens New work, no sheet', async () => {
     await dispatch('session.new');
-    expect(ui.sheet?.key).toBe('session_new');
+    expect(ui.overlay).toBe('capture');
+    expect(ui.sheets).toHaveLength(0);
+    ui.closeOverlay();
   });
 
   it('capture.open opens quick capture, on a given project when passed one', async () => {

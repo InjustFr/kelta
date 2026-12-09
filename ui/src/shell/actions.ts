@@ -7,7 +7,7 @@ import { dispatch, registerAction } from '$lib/actions';
 import type { SessionId, SessionInfo, Tab } from '$lib/gen';
 import { editorOpen, editorQuickfix, editorSendSelection, settingsSet } from '$lib/ipc/commands';
 import { allPanes, findSession, findTab, paneSession } from '$lib/layout';
-import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
+import { layout, sessions, toasts, ui, work } from '$lib/stores';
 import { terminalPool } from '$lib/terminal';
 import { terminalUi } from '$lib/terminal/ui.svelte';
 import type { TerminalView } from '$lib/terminal/view';
@@ -165,10 +165,7 @@ registerAction('project.next', () => cycleProject(1));
 registerAction('project.prev', () => cycleProject(-1));
 registerAction('tab.next', () => cycleTab(1));
 registerAction('tab.prev', () => cycleTab(-1));
-registerAction('session.new', () => {
-  if (projects.activeId && layout.get(projects.activeId) === null) void layout.ensure(projects.activeId);
-  ui.openSheet('session_new');
-});
+registerAction('session.new', async () => void (await dispatch('capture.open'))); // ⌘T: an alias of New work (#659)
 registerAction('capture.open', (args) => {
   ui.captureProject = typeof args?.project === 'string' ? args.project : null;
   ui.openOverlay('capture');

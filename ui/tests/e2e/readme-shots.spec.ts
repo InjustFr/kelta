@@ -177,7 +177,7 @@ test('capture: New over Home, one task started, the next typed', async ({ page }
   await page.keyboard.press('Meta+N');
   await expect(page.locator('#capture-text')).toBeFocused();
   await page.keyboard.type('Add a Retry-After header to the 429 response');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Meta+Enter');
   await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
   await page.keyboard.type('Bump vite to 8');
   await shoot(page, 'capture');
