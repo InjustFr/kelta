@@ -348,7 +348,7 @@ test.describe('terminal pane', () => {
     await set('app.dark_theme', 'bezel-dark');
     await expect.poll(lastPalette).toBe('#18191c');
     expect(await inline()).toBe(before); // every inline var the theme set is gone
-    expect(await css('--k-ground')).toBe('#141518');
+    expect(await css('--k-ground')).toBe('#0f1312');
     await expect.poll(viewBg).toBe('#18191c');
   });
 

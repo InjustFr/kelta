@@ -23,29 +23,36 @@ const moon: FloorUi = {
 };
 
 describe('contrast floor', () => {
-  it('Wayfinding subtle text meets 4.5:1 in both themes (light block, then the two dark blocks)', () => {
-    const css = readFileSync('src/styles/tokens.css', 'utf8'); // vitest runs from ui/
-    const values = (name: string) =>
-      [...css.matchAll(new RegExp(`--k-${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]!);
-    for (const [text, ground] of [
-      ['ink-3', 'ground'],
-      ['sign-ink-2', 'sign'],
-    ] as const) {
-      const [fg, bg] = [values(text), values(ground)];
-      expect(fg, text).toHaveLength(3);
-      expect(bg, ground).toHaveLength(3);
-      fg.forEach((c, i) =>
-        expect(contrast(c, bg[i]!), `${text} on ${ground}, block ${i}`).toBeGreaterThanOrEqual(4.5),
-      );
-    }
-  });
+  const css = readFileSync('src/styles/tokens.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); // vitest runs from ui/
+  const hexes = (s: string) =>
+    Object.fromEntries([...s.matchAll(/(--[\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
+  const dark0 = css.indexOf(":root[data-theme='dark']");
+  const light = hexes(css.slice(0, css.indexOf('@media')));
+  const media = { ...light, ...hexes(css.slice(css.indexOf('@media'), dark0)) };
+  const dark = { ...light, ...hexes(css.slice(dark0)) };
+  const LINES = ['teal', 'azure', 'cobalt', 'violet', 'orchid', 'silver'].map((l) => `--line-${l}`);
 
-  it('old text names --k-warn and --k-ok stay readable (4.5:1) on the light grounds they sit on', () => {
-    const css = readFileSync('src/styles/tokens.css', 'utf8');
-    const light = (name: string) => css.match(new RegExp(`--k-${name}: (#[0-9a-f]{6})`))![1]!;
-    for (const text of ['warn', 'ok'])
-      for (const ground of ['ground', 'sunken', 'select'])
-        expect(contrast(light(text), light(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+  it('the media and explicit dark blocks agree', () => expect(media).toEqual(dark));
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ] as const)('%s: text 4.5:1 on ground and surface-2, graphics 3:1 on ground', (_, v) => {
+    for (const text of [
+      '--ink-1',
+      '--ink-2',
+      '--ink-3',
+      '--signal-text',
+      '--fail',
+      '--diff-add-mark',
+      '--diff-del-mark',
+    ])
+      for (const g of ['--ground', '--surface-2'])
+        expect(contrast(v[text]!, v[g]!), `${text} on ${g}`).toBeGreaterThanOrEqual(4.5);
+    for (const mark of ['--ink-4', '--signal-mark', ...LINES])
+      expect(contrast(v[mark]!, v['--ground']!), mark).toBeGreaterThanOrEqual(3);
+    expect(contrast(v['--signal-ink']!, v['--signal']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(v['--k-sign-ink-2']!, v['--k-sign']!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(Object.entries(BUILTIN))('%s needs no fix', (_id, def) => {

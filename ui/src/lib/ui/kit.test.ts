@@ -11,6 +11,7 @@ import ErrorState from './ErrorState.svelte';
 import HtmlContent from './HtmlContent.svelte';
 import IconButton from './IconButton.svelte';
 import Kbd from './Kbd.svelte';
+import Mark from './Mark.svelte';
 import Menu from './Menu.svelte';
 import StateIcon from './StateIcon.svelte';
 import Tabs from './Tabs.svelte';
@@ -112,6 +113,26 @@ describe('components', () => {
     expect(render(Kbd, { props: { chord: 'k' } }).container.querySelector('kbd')?.classList).toContain(
       'k-kbd',
     );
+  });
+
+  it('Mark draws a trunk and two 45° branches, then Kelta', () => {
+    const { container } = render(Mark);
+    expect(screen.getByTestId('mark').textContent).toBe('Kelta');
+    expect(container.querySelector('svg')!.getAttribute('stroke-width')).toBe('4');
+    const n = (el: Element, a: string) => Number(el.getAttribute(a));
+    const trunk = container.querySelector('line.trunk')!;
+    expect(n(trunk, 'x1')).toBe(n(trunk, 'x2'));
+    for (const [cls, dir] of [
+      ['upper', -1],
+      ['lower', 1],
+    ] as const) {
+      const l = container.querySelector(`line.${cls}`)!;
+      const [dx, dy] = [n(l, 'x2') - n(l, 'x1'), n(l, 'y2') - n(l, 'y1')];
+      expect(n(l, 'x1')).toBe(n(trunk, 'x1'));
+      expect(dx).toBeGreaterThan(0);
+      expect(Math.abs(dy)).toBe(dx);
+      expect(Math.sign(dy)).toBe(dir);
+    }
   });
 
   it('Tabs selects with click and arrows', async () => {
