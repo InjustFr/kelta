@@ -242,7 +242,6 @@
   "Waiting for you": "Vous attend",
   "Done": "Terminé",
   "Error": "Erreur",
-  "Exited": "Terminée",
   "New output": "Nouvelle sortie",
   "Ready to review": "Prêt à relire",
   "Parked": "En pause",
@@ -2938,7 +2937,7 @@
   "Open Workflows": "Ouvrir les workflows",
   "{name} run": "Exécution de {name}",
   "{name} declares no phases in its meta. Columns come from the phases its runs report.": "{name} ne déclare aucune phase dans son meta. Les colonnes viennent des phases que ses exécutions signalent.",
-  "Finished": "Terminés",
+  "Finished": "Terminé",
   "Not in meta.phases": "Absent de meta.phases",
   "Stalled": "Bloquée",
   "Could not read the workflow runs": "Impossible de lire les exécutions du workflow",
@@ -2947,7 +2946,6 @@
   "Tickets and pull requests": "Tickets et pull requests",
   "Tracker views": "Vues du tracker",
   "Adds Queue, Tickets and Pull requests to the sidebar, with their keys, palette commands and the ticket steps of a work item.": "Ajoute la file d'attente, les tickets et les pull requests à la barre latérale, avec leurs raccourcis, leurs commandes de palette et les étapes de ticket d'un élément de travail.",
-  "Idle": "Inactif",
   "A source's status map, when set, overrides this move.": "La table de statuts d’une source, si elle est définie, remplace ce déplacement.",
   "Board-wide MCP writes (move, comment, edit, close any ticket by key); off = read-only board tools.": "Écritures MCP sur tout le tableau (déplacer, commenter, modifier, fermer n’importe quel ticket par sa clé) ; désactivé = outils du tableau en lecture seule.",
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget ; remplace les cibles `work.on_*` pour ce tableau.",
@@ -2958,13 +2956,8 @@
   "Claude session": "Session Claude",
   "Clear filter": "Effacer le filtre",
   "outside Kelta": "hors de Kelta",
-  "{n} idle": {
-    "one": "{n} inactive",
-    "other": "{n} inactives"
-  },
   "Filter by title, ticket or project (/)": "Filtrer par titre, ticket ou projet (/)",
   "Filter by project": "Filtrer par projet",
-  "Marking the session seen failed": "Impossible de marquer la session comme vue",
   "Open session": "Ouvrir la session",
   "Edit settings file": "Modifier le fichier de paramètres",
   "Back to All projects": "Revenir à Tous les projets",
@@ -3002,5 +2995,12 @@
   "Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows.": "Kelta liste les workflows .js de ~/.claude/workflows et du .claude/workflows de chaque projet.",
   "No run in the last 24 hours.": "Aucune exécution ces dernières 24 heures.",
   "Memory HUD.": "HUD mémoire.",
-  "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Couleurs d’interface d’un thème : l’interface garde ses propres jetons, `well` et `fg` servent au terminal\net `accent` n’est qu’une teinte pour la couleur de projet de repli."
+  "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Couleurs d’interface d’un thème : l’interface garde ses propres jetons, `well` et `fg` servent au terminal\net `accent` n’est qu’une teinte pour la couleur de projet de repli.",
+  "Last output {ago}": "Dernière sortie {ago}",
+  "Stopped": "Arrêtée",
+  "Run failed": "Échec de l’exécution",
+  "{n} finished": {
+    "one": "{n} terminée",
+    "other": "{n} terminées"
+  }
 }

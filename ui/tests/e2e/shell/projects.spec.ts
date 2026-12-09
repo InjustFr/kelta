@@ -126,7 +126,7 @@ test.describe('project switching', () => {
     const billing = page.locator('[data-testid="sidebar-project"][data-project-id="billing"]');
     await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
     await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
-    await expect(row('kt-t1')).toHaveAttribute('data-state', 'done');
+    await expect(row('kt-t1')).toHaveAttribute('data-state', 'turn');
 
     // Context menu: Move up reorders the rail without touching sessions.
     await billing.click({ button: 'right' });

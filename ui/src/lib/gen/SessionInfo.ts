@@ -10,7 +10,11 @@ import type { SessionStatus } from "./SessionStatus";
 import type { StatusSource } from "./StatusSource";
 import type { WorkItemId } from "./WorkItemId";
 
-export type SessionInfo = { id: SessionId, project_id: ProjectId, kind: SessionKind, name: string, title: string | null, cwd: string, status: SessionStatus, status_source: StatusSource, attention: Attention, seen: boolean, lifecycle: Lifecycle, pid: number | null, exit_code: number | null, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
+export type SessionInfo = { id: SessionId, project_id: ProjectId, kind: SessionKind, name: string, title: string | null, cwd: string, status: SessionStatus, status_source: StatusSource, attention: Attention, seen: boolean, lifecycle: Lifecycle, pid: number | null, exit_code: number | null, 
+/**
+ * Epoch ms of its last PTY output, stamped at most once a second (#651); in memory only, `None` until the first output since launch.
+ */
+last_output_ms?: number | null, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
 /**
  * RFC 3339.
  */

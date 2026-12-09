@@ -57,7 +57,7 @@ describe('Sidebar', () => {
     const r = await setup();
     expect(within(row(r, 'shop-t1')).getByRole('img', { name: 'Working' })).toBeTruthy();
     expect(row(r, 'billing-t1').dataset.state).toBe('needs');
-    expect(row(r, 'kt-t1').dataset.state).toBe('done');
+    expect(row(r, 'kt-t1').dataset.state).toBe('turn');
     expect(row(r, 'shop-t2').dataset.state).toBeUndefined();
   });
 
@@ -77,19 +77,19 @@ describe('Sidebar', () => {
         updated_at: '2020-01-01T00:00:00Z',
       },
     });
-    await expect.poll(() => r.getByTestId('overview-needs').textContent).toBe('Needs you 2');
+    await expect.poll(() => r.getByTestId('overview-needs').textContent).toBe('Waiting for you 3');
     sessions.apply({ type: 'outside.removed', id: 'u1' });
   });
 
   it('Overview counts Needs you and Failed, Workflows counts running runs', async () => {
     const r = await setup();
-    expect(r.getByTestId('overview-needs').textContent).toBe('Needs you 1');
+    expect(r.getByTestId('overview-needs').textContent).toBe('Waiting for you 2');
     expect(r.queryByTestId('overview-failed')).toBeNull();
     sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'error' });
     await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed 1');
     expect(r.queryByTestId('workflows-running')).toBeNull();
     await workflowRuns.load();
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Running 2');
+    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Running 3');
   });
 
   it('the Tracker group shows only with app.tracker_views', async () => {

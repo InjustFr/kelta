@@ -265,6 +265,7 @@ impl CoreApi for FakeCore {
             lifecycle: Lifecycle::Live,
             pid: Some(pid),
             exit_code: None,
+            last_output_ms: None,
             work_item_id: req.work_item_id.clone(),
             claude,
             editor: None,

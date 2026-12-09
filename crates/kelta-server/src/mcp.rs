@@ -362,7 +362,7 @@ pub(crate) fn tool_defs() -> Value {
         },
         {
             "name": "report_progress",
-            "description": "Report how far the run on a claimed ticket got. `phase` is free text (the workflow's phase title); `state` drives the lamp; blocked and failed runs show in Kelta's Queue with their `note`. `done` is final: claim the ticket again before reporting more.",
+            "description": "Report how far the run on a claimed ticket got. `phase` is free text (the workflow's phase title); `state` drives the lamp; blocked and failed runs show in Kelta's Queue with their `note`. `done` is final: claim the ticket again before reporting more. A `failed` state needs a `note`: the failing check or the error line.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -506,17 +506,17 @@ async fn call_tool(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, name: &str,
                 "done" => RunState::Done,
                 other => return Err(format!("InvalidArgument: unknown state {other:?}")),
             };
+            let note = opt_arg(args, "note");
+            if state == RunState::Failed && note.is_none() {
+                return Err(
+                    "InvalidArgument: a failed report needs a note: the failing check or the error line"
+                        .into(),
+                );
+            }
             let (key, phase) = (str_arg(args, "key")?, str_arg(args, "phase")?);
-            core.work_report(
-                key,
-                Some(phase.to_owned()),
-                state,
-                opt_arg(args, "note"),
-                opt_arg(args, "sha"),
-                sid,
-            )
-            .await
-            .map_err(coded)?;
+            core.work_report(key, Some(phase.to_owned()), state, note, opt_arg(args, "sha"), sid)
+                .await
+                .map_err(coded)?;
             Ok(format!("{key}: {phase} ({}).", str_arg(args, "state")?))
         }
         "release_ticket" => {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
-  import { STATE_ICON, STATE_WORD, type RunState } from '$lib/state';
+  import { STATE_ICON, STATE_MARK, STATE_WORD, type RunState } from '$lib/state';
 
   import Icon from './Icon.svelte';
 
@@ -19,7 +19,7 @@
 </script>
 
 {#if state}
-  <span class="k-state {state}" data-state={state}>
+  <span class="k-state {STATE_MARK[state]}" data-state={state}>
     <Icon name={STATE_ICON[state]} {size} label={label ? undefined : (name ?? word)} />
     {#if label}<span class="word">{word}</span>{/if}
   </span>

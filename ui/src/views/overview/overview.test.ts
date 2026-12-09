@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OutsideSession, ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
+import type { ProjectInfo, SessionInfo } from '$lib/gen';
 import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
-import { stateOf } from '$lib/state';
+import { FINISHED_LIST_MS, stateOf } from '$lib/state';
 
-import {
-  filterRows,
-  groupRows,
-  listedSessions,
-  projectOfCwd,
-  runTrack,
-  stateCounts,
-  type OverviewRow,
-} from './overview';
+import { filterRows, groupRows, listedSessions, projectOfCwd, runTrack, type OverviewRow } from './overview';
 
 const base: SessionInfo = {
   ...sessionInfo,
@@ -68,19 +60,19 @@ const rows = fixture.map(([x, at]) => rowOf(x, at));
 const ids = (g: ReturnType<typeof groupRows>) => g.map((x) => [x.state, x.rows.map((r) => r.id)]);
 
 describe('Overview rows', () => {
-  it('groups 12 sessions of 3 projects in the order Needs you, Failed, Done, Working, Idle', () => {
+  it('groups 12 sessions of 3 projects in the order Needs you, Your turn, Failed, Working, Finished', () => {
     expect(ids(groupRows(rows))).toEqual([
       ['needs', ['n2', 'n1']],
+      ['turn', ['n11', 'n5', 'n7', 'n6']],
       ['failed', ['n4', 'n3']],
-      ['done', ['n6', 'n7', 'n5']],
       ['working', ['n9', 'n10', 'n8']],
-      ['idle', ['n12', 'n11']],
+      ['finished', ['n12']],
     ]);
   });
 
   it('an empty group is not drawn', () => {
     const states = groupRows(rows.filter((r) => r.state !== 'failed')).map((g) => g.state);
-    expect(states).toEqual(['needs', 'done', 'working', 'idle']);
+    expect(states).toEqual(['needs', 'turn', 'working', 'finished']);
   });
 
   it('ties keep a stable order: title, then id', () => {
@@ -99,72 +91,17 @@ describe('Overview rows', () => {
     expect(listed.map((x) => x.id)).toEqual([base.id]);
   });
 
-  it('stateCounts adds outside sessions to the Kelta ones', () => {
-    const o: OutsideSession = {
-      id: 'u1',
-      cwd: null,
-      title: 'x',
-      status: 'needs_input',
-      pid: 1,
-      branch: null,
-      ticket: null,
-      preview: null,
-      updated_at: '2026-01-01T00:00:00Z',
-    };
-    expect(
-      stateCounts(
-        fixture.map(([x]) => x),
-        [o],
-        [],
-        () => true,
-      ),
-    ).toEqual({ needs: 3, failed: 2, done: 3, working: 3, idle: 2 });
-  });
-
-  const recent = (over: Partial<WorkflowRecentRun>): WorkflowRecentRun => ({
-    workflow: 'ticket-pass',
-    phases: [],
-    run_id: 'wf_e40221e5',
-    session_uuid: 'no-such-session',
-    phase: 'Code',
-    agent: null,
-    started_at_ms: 0,
-    last_activity_ms: 0,
-    ended_at_ms: null,
-    duration_ms: null,
-    status: null,
-    result_status: null,
-    ticket_key: null,
-    ticket_number: null,
-    title: null,
-    project: null,
-    project_id: null,
-    ticket: null,
-    review: null,
-    ...over,
-  });
-
-  it('stateCounts counts workflow runs by stateOfRun', () => {
-    const runs = [recent({ last_activity_ms: Date.now() }), recent({ status: 'failed', ended_at_ms: 1 })];
-    expect(stateCounts([], [], runs, () => true)).toEqual({
-      needs: 0,
-      failed: 1,
-      done: 0,
-      working: 1,
-      idle: 0,
-    });
-  });
-
-  it('stateCounts counts a blocked session once, however many runs wait on it', () => {
-    const blocked = s({ id: 'b1', project_id: 'shop', status: 'needs_input' });
-    const uuid = blocked.claude!.session_uuid;
-    const runs = [
-      recent({ session_uuid: uuid, run_id: 'wf_1' }),
-      recent({ session_uuid: uuid, run_id: 'wf_2' }),
-    ];
-    expect(stateCounts([blocked], [], runs, () => true).needs).toBe(1);
-    // Its project is closed: the session row is not listed, so a run still counts.
-    expect(stateCounts([blocked], [], runs, () => false).needs).toBe(2);
+  it('drops a Finished session 24 h after its last output, not a Failed one', () => {
+    const NOW = 1_800_000_000_000;
+    const old = NOW - FINISHED_LIST_MS - 1;
+    const done = (id: string, last_output_ms: number, exit_code = 0) =>
+      s({ id, lifecycle: 'exited', status: 'exited', exit_code, last_output_ms });
+    const listed = listedSessions(
+      [done('old', old), done('recent', NOW - 60_000), done('failed', old, 1)],
+      () => true,
+      NOW,
+    );
+    expect(listed.map((x) => x.id)).toEqual(['recent', 'failed']);
   });
 
   it('runTrack: stations up to the phase, a phase outside meta.phases last', () => {

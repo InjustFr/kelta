@@ -16,7 +16,7 @@ needs you or is done. nvim and a shell sit beside Claude, in one light desktop w
 ## Why Kelta
 
 - **One list for every Claude.** Overview groups every session and workflow run across your projects as Needs you,
-  Failed, Done, Working and Idle. Answer Claude's question from the list, without opening its terminal.
+  Your turn, Failed, Stalled, Working and Finished. Answer Claude's question from the list, without opening its terminal.
 - **Start many things fast.** `Cmd+N` opens quick capture over whatever you are doing: pick a project, start Claude
   in its folder or in a new worktree, or file a ticket and hand it to a workflow. It stays open for the next one.
 - **Many projects, one light window.** Every project and session stays live when you switch. Memory budget: under
@@ -29,8 +29,8 @@ Svelte 5 and Rust. The [user guide](docs/user/README.md) covers everything below
 
 **Claude sessions**
 
-- **Overview** lists every Claude session in every project, started in Kelta or outside it, by state. Five states
-  (working, needs you, done, failed, idle) come from Claude Code hooks:
+- **Overview** lists every Claude session in every project, started in Kelta or outside it, by state. Six states
+  (needs you, your turn, working, stalled, failed, finished) come from Claude Code hooks:
   [status on every pane](docs/user/claude-code.md#status-on-every-pane).
 - Answer a question or a permission prompt from Overview or from the strip above the pane, with number keys:
   [questions from Claude](docs/user/claude-code.md#questions-from-claude).

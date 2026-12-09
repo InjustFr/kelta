@@ -70,6 +70,7 @@ struct Info {
     label_number: Option<u64>,
     status: Option<String>,
     result_status: Option<String>,
+    error: Option<String>,
     pr: Option<u64>,
     start_ms: Option<u64>,
     duration_ms: Option<u64>,
@@ -79,7 +80,7 @@ fn mtime(p: &Path) -> Option<SystemTime> {
     std::fs::metadata(p).ok()?.modified().ok()
 }
 
-fn ms(t: SystemTime) -> u64 {
+pub(crate) fn ms(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
@@ -128,6 +129,9 @@ fn read_one(sess: &Path, run_id: &str) -> Info {
         label_number: label_number(agents.iter().map(|a| a.label.as_str())),
         status: fin.as_ref().map(|_| text(get("status")).unwrap_or_else(|| "finished".into())),
         result_status: text(get("result").and_then(|r| r.get("status"))),
+        error: text(get("error"))
+            .and_then(|e| e.lines().next().map(|l| l.trim_start_matches("Error: ").trim().to_owned()))
+            .filter(|l| !l.is_empty()),
         pr: get("result").and_then(|r| r.get("pr")).and_then(Value::as_u64),
         start_ms: get("startTime").and_then(Value::as_u64),
         duration_ms: get("durationMs").and_then(Value::as_u64),
@@ -291,6 +295,7 @@ pub(crate) fn scan_runs(
                     duration_ms: info.duration_ms,
                     status: info.status.clone(),
                     result_status: info.result_status.clone(),
+                    error: info.error.clone(),
                     ticket_key: a("/ticket/key").and_then(Value::as_str).map(str::to_owned),
                     ticket_number,
                     title: a("/ticket/title").and_then(Value::as_str).map(str::to_owned),
@@ -669,6 +674,7 @@ mod tests {
             duration_ms: None,
             status: None,
             result_status: None,
+            error: None,
             ticket_key: None,
             ticket_number: None,
             title: None,
@@ -727,6 +733,25 @@ mod tests {
             assert_eq!((r.status.as_deref(), r.result_status.as_deref()), (Some(want.0), want.1));
             assert_eq!((r.ticket_number, r.project.as_deref()), (Some(552), None));
         }
+    }
+
+    #[test]
+    fn failed_run_carries_its_error_line() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let sess = home.join(".claude/projects/-u-kelta/s1");
+        let failed = "{\"workflowName\":\"w\",\"status\":\"failed\",\"error\":\"Error: gate failed: 2 tests\\n    at x (y.js:1:2)\"}";
+        run(&sess, "wf_f", &started("t", "code-kelta#9", "Code"), Some(failed));
+        run(
+            &sess,
+            "wf_ok",
+            &started("t", "code-kelta#9", "Code"),
+            Some("{\"workflowName\":\"w\",\"status\":\"completed\"}"),
+        );
+        let got = scan_all(home, &mut Cache::default());
+        let err = |id: &str| got.iter().find(|(_, r)| r.run_id == id).unwrap().1.error.clone();
+        assert_eq!(err("wf_f").as_deref(), Some("gate failed: 2 tests"));
+        assert_eq!(err("wf_ok"), None);
     }
 
     #[test]

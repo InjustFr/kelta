@@ -56,8 +56,8 @@ describe('WorkflowBoardPane', () => {
     expect(screen.getByRole('button', { name: /^Working #142 Rate-limit login Shop spec-shop#142/ })).toBe(
       row('wf_a1b2c3d4'),
     );
-    expect(row('wf_a1b2c3d4').querySelector('.word')).toBeNull();
-    expect(within(row('wf_a1b2c3d4')).getAllByRole('img', { name: 'Working' })).toHaveLength(1);
+    // A state is always a word (#644): the icon beside it is decorative.
+    expect(row('wf_a1b2c3d4').querySelector('.word')!.textContent).toBe('Working');
     expect(screen.queryByTestId('card-session')).toBeNull();
   });
 
@@ -175,7 +175,7 @@ describe('WorkflowBoardPane', () => {
         [...document.querySelectorAll<HTMLElement>('[data-workflow]')].map((b) => b.dataset.workflow),
       ).toEqual(['ticket-pass', 'feature-build']),
     );
-    expect(item('ticket-pass').querySelector('.counts')!.textContent!.trim()).toBe('1 running · 1 failed');
+    expect(item('ticket-pass').querySelector('.counts')!.textContent!.trim()).toBe('2 running · 1 failed');
     expect(item('feature-build').querySelector('.counts')!.textContent!.trim()).toBe('1 running');
     expect(item('ticket-pass').getAttribute('aria-current')).toBe('true');
 

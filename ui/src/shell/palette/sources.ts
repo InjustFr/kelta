@@ -11,7 +11,7 @@ import { effectiveChords } from '$lib/keys/manager';
 import { paneSession } from '$lib/layout';
 import { trackerAssign } from '$lib/ipc/commands';
 import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
-import { stateOf, type RunState } from '$lib/state';
+import { reasonOf, STATE_WORD, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
 import { GROUPS } from '../../views/overview/overview';
@@ -36,7 +36,7 @@ import { goToWork } from '../../views/work/nav';
 import { startAnotherPr, startWorkOnTicket, ticketWork } from '../../views/work/startWork';
 import { workKey } from '../../views/work/phase';
 import { recentPlaces } from '../jumplist';
-import { sessionIcon, sessionKindName, statusLabel, toolIcon } from '../labels';
+import { sessionIcon, sessionKindName, toolIcon } from '../labels';
 import { activateProject, focusedPane, focusedSession, openContent, railTools, revealSession } from '../nav';
 
 export type PaletteGroup =
@@ -117,7 +117,12 @@ function projectName(id: ProjectId): string {
 function sessionDetail(s: SessionInfo): string {
   const kind = sessionKindName(s.kind);
   // The kind only adds information when the session was renamed ("claude" titled "claude" says it twice).
-  return [projectName(s.project_id), kind === s.name ? null : kind, statusLabel(s.status)]
+  return [
+    projectName(s.project_id),
+    kind === s.name ? null : kind,
+    s.kind.type === 'claude' || s.exit_code ? t(STATE_WORD[stateOf(s)]) : null,
+    reasonOf(s),
+  ]
     .filter(Boolean)
     .join(SEP);
 }
@@ -142,7 +147,7 @@ export function sessionItems(): PaletteItem[] {
 
 /** The runs of the last 24 h (#598), by state like sessions; a run opens as Overview's row does (its Claude session, else Workflows). */
 export function runItems(): PaletteItem[] {
-  return overviewRows()
+  return overviewRows(Date.now(), true)
     .filter((r) => r.run)
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
     .map((r) => ({

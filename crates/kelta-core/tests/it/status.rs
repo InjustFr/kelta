@@ -397,6 +397,18 @@ async fn ask_survives_the_stop_hook() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn output_stamps_the_last_output_time() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    assert_eq!(h.core.session_get(&s.id).unwrap().last_output_ms, None);
+    let timers = h.core.perf_snapshot().timers_armed;
+    h.term.emit(&s.id, TerminalEvent::Output);
+    assert!(h.core.session_get(&s.id).unwrap().last_output_ms.is_some());
+    assert_eq!(h.core.perf_snapshot().timers_armed, timers, "a stamp arms no timer");
+}
+
+#[tokio::test(start_paused = true)]
 async fn hooks_inactive_falls_back_to_heuristics() {
     let tmp = tempfile::tempdir().unwrap();
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
@@ -456,7 +468,7 @@ async fn stop_from_a_closed_client_marks_done_and_notifies() {
     assert_eq!((info.status, info.attention), (S::Done, A::Done), "Stop not applied within a second");
     let n = h.ui.notifications();
     assert_eq!(n.len(), 1);
-    assert_eq!((n[0].title.as_str(), n[0].body.as_deref()), ("claude finished", Some("All done")));
+    assert_eq!((n[0].title.as_str(), n[0].body.as_deref()), ("Your turn: claude", Some("All done")));
     assert_eq!(n[0].session_id.as_ref(), Some(&s.id));
 }
 
