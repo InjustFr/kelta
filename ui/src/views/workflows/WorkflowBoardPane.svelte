@@ -11,9 +11,18 @@
   import { toIpcError } from '$lib/ipc/transport';
   import { GLOBAL, projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
   import { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
-  import { resolveProjectColor } from '$lib/theme';
   import { reasonOfRun } from '$lib/state';
-  import { DURATION, EmptyState, ErrorState, Icon, Spinner, StateIcon, glide, movePair } from '$lib/ui';
+  import {
+    DURATION,
+    EmptyState,
+    ErrorState,
+    Icon,
+    LineSwatch,
+    Spinner,
+    StateIcon,
+    glide,
+    movePair,
+  } from '$lib/ui';
   import { relativeTime } from '$lib/ui/format';
 
   import { elapsed } from '../../shell/labels';
@@ -150,8 +159,6 @@
   // A string: the scroll effect re-runs when the selection changes, not on every refresh that rebuilds `cur`.
   const curId = $derived(cur?.run.run_id);
   const desc = $derived(board?.description ?? '');
-  const color = (r: WorkflowBoardRun) =>
-    resolveProjectColor(r.project_id ? projects.byId(r.project_id)?.color : null) ?? 'var(--k-line-strong)';
 
   // The pane takes the keys on open, as the Queue does (InboxPane.svelte:551-553).
   $effect(() => {
@@ -334,7 +341,6 @@
                   aria-current={cur?.run === r ? 'true' : undefined}
                   data-run={r.run_id}
                   data-state={state}
-                  style:--project-color={color(r)}
                   animate:glide={{ duration: DURATION.move }}
                   in:moveIn={{ key: r.run_id }}
                   out:moveOut={{ key: r.run_id }}
@@ -351,10 +357,9 @@
                   {#if r.project || detail}
                     <span class="meta">
                       {#if r.project}<span class="proj"
-                          ><span class="chip" aria-hidden="true"></span><span
-                            class="proj-name"
-                            title={r.project}>{r.project}</span
-                          ></span
+                          ><LineSwatch
+                            color={r.project_id ? projects.byId(r.project_id)?.color : null}
+                          /><span class="proj-name" title={r.project}>{r.project}</span></span
                         >{/if}
                       {#if detail}<span
                           class="detail"
@@ -725,15 +730,6 @@
     gap: var(--k-s1);
     min-width: 0;
     max-width: 50%;
-  }
-
-  /* The project line chip, as Overview's (OverviewPane.svelte). */
-  .chip {
-    flex: none;
-    width: 4px;
-    height: 12px;
-    border-radius: 1px;
-    background: var(--project-color);
   }
 
   .proj-name,

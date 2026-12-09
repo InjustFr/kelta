@@ -16,7 +16,7 @@
 
   import BrowseButton from '../../shell/BrowseButton.svelte';
 
-  import ColorPicker from './ColorPicker.svelte';
+  import LinePicker from './LinePicker.svelte';
   import { bindTracker, hasIssues, newRepo, removeRepo, setPrimary, slugify, validateDraft } from './draft';
 
   let { onclose, path: initialPath }: SheetProps = $props();
@@ -135,7 +135,7 @@
         hint={t('Becomes projects/<id>.toml.')}
       />
 
-      <ColorPicker value={draft.color} onchange={(c) => draft && (draft.color = c)} />
+      <LinePicker value={draft.color} onchange={(c) => draft && (draft.color = c)} />
       <TextInput
         label={t('Initial (optional)')}
         hint={t('One or two letters shown in the sidebar. Leave empty to use the first letter of the name.')}

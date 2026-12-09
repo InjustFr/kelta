@@ -3,15 +3,14 @@
   // the stage track and the primary step (moved from the work tab's strip, #428, #576).
   import { t } from '$lib/i18n/index.svelte';
 
-  import { settings, work } from '$lib/stores';
-  import { Button, currentPlatform } from '$lib/ui';
+  import { projects, settings, work } from '$lib/stores';
+  import { Button, currentPlatform, LineTrack } from '$lib/ui';
   import { formatChord } from '$lib/ui/format';
 
   import { chordFor } from '../../../shell/labels';
   import { blockedReason, runPrimary } from '../actions';
   import { phaseNow, prOf } from '../live';
-  import StageTrack from '../shared/StageTrack.svelte';
-  import { workHeader } from '../stage';
+  import { lineOf, workHeader } from '../stage';
 
   let { workItemId }: { workItemId: string } = $props();
 
@@ -38,7 +37,9 @@
       data-mark={head.stage.mark}
     >
       <span class="why" data-testid="work-why">{head.why}</span>
-      <span class="stage"><StageTrack stage={head.stage} labels /></span>
+      <span class="stage"
+        ><LineTrack color={projects.byId(item.project_id)?.color} {...lineOf(head.stage)} /></span
+      >
       {#if phase.primary}
         <!-- The wrapper carries the blocked reason: a disabled button shows no tooltip in WebKit. -->
         <span class="primary" title={primaryBlocked ?? (phase.id === 'failed' ? phase.detail : primaryTip)}>

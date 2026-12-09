@@ -5,9 +5,8 @@
   import type { ProjectId, SessionInfo, Tab } from '$lib/gen';
   import { layout, projects, sessions, settings, toasts, ui } from '$lib/stores';
   import { STATE_WORD } from '$lib/state';
-  import { resolveProjectColor } from '$lib/theme';
   import { frames } from '$lib/terminal/raf';
-  import { Icon, IconButton, Menu, type MenuItem } from '$lib/ui';
+  import { Icon, IconButton, LineSwatch, Menu, type MenuItem } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { claudeSlots } from '../views/work/batch.svelte';
@@ -195,7 +194,6 @@
             data-nav
             class="item"
             class:active
-            style:--project-color={resolveProjectColor(p?.color) ?? 'var(--k-line-strong)'}
             title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
             aria-current={active ? 'page' : undefined}
             data-testid="sidebar-tab"
@@ -246,7 +244,7 @@
               rowOver = null;
             }}
           >
-            <span class="chip" aria-hidden="true"></span>
+            <LineSwatch color={p?.color} />
             <span class="name">{text}</span>
             {#if st}<span class="status" data-testid="sidebar-tab-status">{t(STATE_WORD[st])}</span>{/if}
           </button>
@@ -404,14 +402,6 @@
   /* The scroller would clip the ring of a full-width row. */
   .item:focus-visible {
     outline-offset: -2px;
-  }
-
-  .chip {
-    flex: none;
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--project-color);
   }
 
   .name {

@@ -31,4 +31,32 @@ describe('chrome', () => {
     );
     expect(hits).toEqual([]);
   });
+
+  it('paints project lines only as strokes of the line graphics (#650)', () => {
+    const where = (re: RegExp) =>
+      files
+        .filter(([, s]) => re.test(s))
+        .map(([f]) => f)
+        .sort();
+    // projectLine() is the one way from a project's colour to paint; tags and status colours keep resolveProjectColor.
+    expect(where(/projectLine\(/)).toEqual(['lib/ui/LineSwatch.svelte', 'lib/ui/LineTrack.svelte']);
+    expect(where(/resolveProjectColor\(/)).toEqual([
+      'views/onboarding/ColorPicker.svelte',
+      'views/settings/sections/Tags.svelte',
+      'views/tags/TagChips.svelte',
+      'views/tags/TagFilter.svelte',
+      'views/tickets/StatusChip.svelte',
+    ]);
+    expect(where(/--project-color/)).toEqual([]);
+    const painted = files.flatMap(([f, s]) =>
+      s
+        .split('\n')
+        .filter(
+          (l) =>
+            /--line-(teal|azure|cobalt|violet|orchid|silver)/.test(l) && !/^\s*--line-[a-z]+:|stroke/.test(l),
+        )
+        .map((l) => `${f}: ${l.trim()}`),
+    );
+    expect(painted).toEqual([]);
+  });
 });

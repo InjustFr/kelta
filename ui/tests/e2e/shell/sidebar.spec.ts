@@ -136,7 +136,7 @@ test.describe('sidebar', () => {
       await boot(page);
       const left = (loc: Locator) => loc.evaluate((e) => e.getBoundingClientRect().left);
       const gear = await left(page.getByTestId('sidebar-settings').locator('svg').first());
-      expect(gear).toBe(await left(page.getByTestId('sidebar-tab').first().locator('.chip')));
+      expect(gear).toBe(await left(page.getByTestId('sidebar-tab').first().getByTestId('line-swatch')));
     });
   });
 
