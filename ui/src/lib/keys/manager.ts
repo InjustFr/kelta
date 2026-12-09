@@ -371,8 +371,12 @@ export class KeyManager {
       const off =
         binding.context === 'page' && this.#opts.keys?.()?.list_keys === false && isListKey(event, ctx);
       if (!off && this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
-        // A held ⌘. must not walk through the stop confirm (#654).
-        if (event.repeat && binding.action === 'session.stop') return this.#consume(event);
+        // A held ⌘. must not walk through the stop confirm (#654), nor a held digit through the decisions (#656).
+        if (
+          event.repeat &&
+          (binding.action === 'session.stop' || binding.action.startsWith('decision.choose.'))
+        )
+          return this.#consume(event);
         // `reviews.open` only refreshes the pane in focus when the chord itself (not the leader key or
         // the palette) ran it (#417).
         this.#run(

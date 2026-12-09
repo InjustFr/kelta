@@ -77,11 +77,11 @@ export class ToastsStore {
     });
   }
 
-  /** `text · U Undo` for 10 s: U or its button runs `undo`; when it ends (timeout, dismiss, the next undo toast) `commit` runs. */
-  undoable(text: string, undo: () => void, commit?: () => void): number {
+  /** `text · U <label>` (Undo by default) for 10 s: U or its button runs `undo`; when it ends (timeout, dismiss, the next undo toast) `commit` runs. */
+  undoable(text: string, undo: () => void, commit?: () => void, label = t('Undo')): number {
     if (this.undoId !== null) this.dismiss(this.undoId);
     const id = this.push(
-      { level: 'info', text, action: { label: t('Undo'), command: 'page.undo', args: null } },
+      { level: 'info', text, action: { label, command: 'page.undo', args: null } },
       { timeoutMs: UNDO_MS, view: null },
     );
     this.undoId = id;
