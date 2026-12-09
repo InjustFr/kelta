@@ -430,6 +430,7 @@ impl WorkService {
             return Err(KeltaError::conflict("The PR of this work item is already merged or closed."));
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
+        crate::claim::off_base(&env.repo, &item.branch, &item.worktree)?;
         // MCP: Claude is the caller, so its session is Working by definition.
         if origin == ShipOrigin::Ui {
             refuse_if_busy(&env, &item, &self.load_journal(id), "Ship")?;

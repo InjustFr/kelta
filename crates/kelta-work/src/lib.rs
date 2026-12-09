@@ -31,6 +31,7 @@ mod saga;
 mod signals;
 mod status;
 
+pub use claim::is_task_scratch;
 pub use ops::selection_ref;
 pub use plan::pr_title_with_key;
 pub use queue::live_claudes;
@@ -624,6 +625,16 @@ impl WorkService {
         id: &WorkItemId,
         f: impl FnOnce(&mut WorkItem) -> bool,
     ) -> Result<WorkItem, KeltaError> {
+        self.update_as(id, false, f).await
+    }
+
+    /// [`update`](Self::update); `quiet` writes without outcome events (#666).
+    pub(crate) async fn update_as(
+        &self,
+        id: &WorkItemId,
+        quiet: bool,
+        f: impl FnOnce(&mut WorkItem) -> bool,
+    ) -> Result<WorkItem, KeltaError> {
         let (mut item, changed) = {
             let _w = self.write_lock.lock().await;
             let mut item = self
@@ -633,7 +644,11 @@ impl WorkService {
                 .ok_or_else(|| KeltaError::not_found(format!("work item {id}")))?;
             let changed = f(&mut item);
             if changed {
-                self.store.put_item(&item).await?;
+                if quiet {
+                    self.store.put_item_quiet(&item).await?;
+                } else {
+                    self.store.put_item(&item).await?;
+                }
             }
             (item, changed)
         };

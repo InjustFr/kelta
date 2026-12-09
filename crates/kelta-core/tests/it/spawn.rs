@@ -227,6 +227,26 @@ async fn capture_task_is_the_prompt_in_a_background_tab() {
     assert_eq!(layout.active_tab, before);
 }
 
+/// #666: a Claude started with a task in the project folder (no ticket) is a scratch work item.
+#[tokio::test]
+async fn capture_task_in_the_project_folder_is_a_work_item() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let shop = ProjectId::new("shop");
+    h.core.session_spawn_template(&shop, "shell", TemplateCtx::default(), Placement::NewTab).await.unwrap();
+    assert!(h.core.work().list(None).await.unwrap().is_empty(), "a plain spawn is no work item");
+    let ctx = TemplateCtx { extra: map(&[("task", "Fix the login flake")]), ..TemplateCtx::default() };
+    let spawned = h.core.session_spawn_template(&shop, "claude", ctx, Placement::Background).await.unwrap();
+    let items = h.core.work().list(None).await.unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    let item = &items[0];
+    assert_eq!(item.kind, kelta_proto::model::WorkKind::Branch);
+    assert_eq!(item.title.as_deref(), Some("Fix the login flake"));
+    assert_eq!(item.worktree, tmp.path().join("repos/shop"));
+    assert!(item.session_ids.contains(&spawned[0].id));
+    assert_eq!(h.core.session_get(&spawned[0].id).unwrap().work_item_id, Some(item.id.clone()));
+}
+
 /// #496: a `⌘T` Claude has its own `mcp.json` (its MCP calls reach `/mcp/<sid>`); off with `claude.mcp`.
 #[tokio::test]
 async fn a_plain_claude_tab_gets_its_own_mcp_json() {

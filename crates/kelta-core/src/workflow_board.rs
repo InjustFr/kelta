@@ -129,9 +129,7 @@ fn read_one(sess: &Path, run_id: &str) -> Info {
         label_number: label_number(agents.iter().map(|a| a.label.as_str())),
         status: fin.as_ref().map(|_| text(get("status")).unwrap_or_else(|| "finished".into())),
         result_status: text(get("result").and_then(|r| r.get("status"))),
-        error: text(get("error"))
-            .and_then(|e| e.lines().next().map(|l| l.trim_start_matches("Error: ").trim().to_owned()))
-            .filter(|l| !l.is_empty()),
+        error: crate::claude_runs::error_line(get("error")),
         pr: get("result").and_then(|r| r.get("pr")).and_then(Value::as_u64),
         start_ms: get("startTime").and_then(Value::as_u64),
         duration_ms: get("durationMs").and_then(Value::as_u64),

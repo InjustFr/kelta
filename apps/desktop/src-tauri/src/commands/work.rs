@@ -215,6 +215,18 @@ pub async fn work_left(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkIt
     core.work().left(&id).await
 }
 
+/// "Since you looked": the outcomes after the cursor (#666).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_since(core: State<'_, Arc<Core>>) -> Res<SinceYouLooked> {
+    core.work_since().await
+}
+
+/// Leaving Home moves the cursor (never back).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn work_since_mark(core: State<'_, Arc<Core>>, seq: i64) -> Res<()> {
+    core.work_since_mark(seq).await
+}
+
 /// The item's tab is shown in the focused window: Claude's reply is read (#489).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_seen(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {

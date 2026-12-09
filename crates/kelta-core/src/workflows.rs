@@ -194,6 +194,27 @@ impl Core {
         }
     }
 
+    /// #666: a Claude started with a task outside a work item is the Claude of a scratch item on its folder.
+    /// Never fails the spawn.
+    pub(crate) async fn task_work_item(
+        &self,
+        project: &ProjectId,
+        cwd: &Path,
+        task: &str,
+        info: &SessionInfo,
+    ) {
+        let _guard = self.adopt_lock.lock().await;
+        if self.work.for_session(&info.id).await.is_some_and(|w| w.state != WorkState::Finished) {
+            return;
+        }
+        match self.work.task_item(project, cwd, task).await {
+            Ok(item) => {
+                self.adopt_session(&item, info).await;
+            }
+            Err(e) => tracing::warn!(error = %e.message, "task session is not a work item"),
+        }
+    }
+
     /// #494: the claiming session becomes the claimed item's Claude when it is a live Kelta Claude in no
     /// unfinished work item, whatever started it (a run, a trigger, a plain tab). Read from the store, so
     /// it holds after a restart; one session, at most one live item.
@@ -209,6 +230,8 @@ impl Core {
         };
         // shortcut: one lock for all sessions, adoptions are rare; shard per sid if it ever contends.
         let _guard = self.adopt_lock.lock().await;
+        // #666: a task item (quick capture) gives the session to the ticket it claims.
+        self.work.end_task_item(&info.id).await;
         if self.work.for_session(&info.id).await.is_some_and(|w| w.state != WorkState::Finished) {
             return item;
         }
@@ -230,7 +253,9 @@ impl Core {
             .ok_or_else(|| KeltaError::invalid(format!("session {sid} is not a live Claude session")))?;
         // Same lock as `adopt_claiming_session`: no MCP claim adopts the session between check and adoption.
         let _guard = self.adopt_lock.lock().await;
-        if let Some(w) = self.work.for_session(sid).await.filter(|w| w.state != WorkState::Finished) {
+        if let Some(w) = self.work.for_session(sid).await.filter(|w| {
+            w.state != WorkState::Finished && !(ticket.is_some() && kelta_work::is_task_scratch(w))
+        }) {
             return Err(KeltaError::conflict(format!("session {sid} is already in work item {}", w.id)));
         }
         self.work.ensure_off_base(&info.project_id, &worktree).await?;
@@ -241,6 +266,7 @@ impl Core {
             }
             None => self.work.scratch_on(&info.project_id, &worktree).await?,
         };
+        self.work.end_task_item(sid).await;
         self.adopt_session(&item, &info)
             .await
             .ok_or_else(|| KeltaError::internal(format!("work item {} did not adopt session {sid}", item.id)))
