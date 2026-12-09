@@ -250,7 +250,7 @@
   // ---- overlays ----------------------------------------------------------------------------------
 
   $effect(() => {
-    if (ui.overlay === 'palette' || ui.overlay === 'switcher' || ui.overlay === 'reopen')
+    if (ui.overlay === 'palette' || ui.overlay === 'switcher')
       lazyComponents.ensure('overlay:palette', () => import('./palette/Palette.svelte'));
   });
 
@@ -523,7 +523,7 @@
               <Button variant="primary" onclick={() => ui.openSheet('project_new')}
                 >{t('Create project from folder')}</Button
               >
-              <Button chord={chordFor('project.switcher')} onclick={() => ui.openOverlay('switcher')}
+              <Button chord={chordFor('project.switcher')} onclick={() => ui.openOverlay('palette')}
                 >{t('Switch project')}</Button
               >
             {/snippet}
@@ -539,19 +539,15 @@
     </div>
   </div>
 
-  {#if (ui.overlay === 'palette' || ui.overlay === 'switcher' || ui.overlay === 'reopen') && Palette}
-    <!-- ⌘K and ⌘P share one palette; the key remounts it when one swaps for the other. -->
+  {#if (ui.overlay === 'palette' || ui.overlay === 'switcher') && Palette}
+    <!-- ⌘K's palette, or ui.pickProject's project picker; the key remounts it when one swaps for the other. -->
     {#key ui.overlay}
       <Palette
         initialQuery={ui.paletteQuery}
         onclose={() => ui.closeOverlay()}
-        projectsOnly={ui.overlay === 'palette'
-          ? undefined
-          : {
-              closed: ui.overlay === 'reopen',
-              placeholder: ui.pick?.placeholder,
-              onpick: ui.pick ? (id: string) => ui.resolvePick(id) : undefined,
-            }}
+        projectsOnly={ui.pick
+          ? { placeholder: ui.pick.placeholder, onpick: (id: string) => ui.resolvePick(id) }
+          : undefined}
       />
     {/key}
   {:else if ui.overlay === 'capture'}

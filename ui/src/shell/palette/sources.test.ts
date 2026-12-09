@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { sheetRegistry } from '$app/registry';
 
-import type { ActionButtonDef, PaneContent, PluginInfo, ScreenDef, TemplateCtx } from '$lib/gen';
+import type {
+  ActionButtonDef,
+  PaneContent,
+  PluginInfo,
+  ScreenDef,
+  SessionInfo,
+  Tab,
+  TemplateCtx,
+} from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -21,11 +29,14 @@ import {
   workflowRuns,
 } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
+import { STALL_MS, STATE_WORD, stateOf, type RunState } from '$lib/state';
+import { StateIcon } from '$lib/ui';
 
 import '../actions';
 import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
-import { flushJump, noteFocus, noteRecent, RECENT_CAP, recentPlaces } from '../jumplist';
+import { overviewRows } from '../../views/overview/rows';
+import { tabState } from '../nav';
 import { rank } from './fuzzy';
 import Palette from './Palette.svelte';
 import {
@@ -36,7 +47,6 @@ import {
   itemText,
   parseQuery,
   projectItems,
-  recentItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -61,7 +71,6 @@ beforeEach(async () => {
 it('hides the tracker actions, pull requests and tracker settings sections while app.tracker_views is off', async () => {
   await settings.loadSchema();
   expect(actionItems().map((i) => i.id)).toContain('action:inbox.open');
-  expect(settingsItems().map((i) => i.id)).toContain('setting:sources');
   await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
   await settings.load();
   const actions = actionItems().map((i) => i.id);
@@ -69,13 +78,10 @@ it('hides the tracker actions, pull requests and tracker settings sections while
     expect(actions).not.toContain(`action:${id}`);
   expect(settings.hides('work.next')).toBe(true);
   expect(actions).toContain('action:workflows.open');
-  const sections = settingsItems().map((i) => i.id);
-  for (const id of ['sources', 'reviews', 'tags']) expect(sections).not.toContain(`setting:${id}`);
   expect(buildItems().some((i) => i.group === 'Pull requests')).toBe(false);
   await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: true });
   await settings.load();
   expect(actionItems().map((i) => i.id)).toContain('action:inbox.open');
-  expect(settingsItems().map((i) => i.id)).toContain('setting:sources');
 });
 
 /** The active project's only tab: one pane showing `content`, the tab owned by `workItemId`. */
@@ -227,21 +233,69 @@ describe('palette sources', () => {
     expect(items).toHaveLength(12);
     // Sessions of a work item are told apart by its key.
     expect(items.map((i) => i.label)).toContain('SHOP-155 claude');
-    expect(items[0]!.detail).toContain('Needs you');
     expect(items[0]!.state).toBe('needs');
-    expect(items[0]!.detail).toContain('Billing');
-    expect(items.every((i) => i.group === 'Sessions')).toBe(true);
+    expect(items[0]!.project).toBe('Billing');
+    expect(items.every((i) => i.group === 'Work')).toBe(true);
   });
 
-  it('lists unfinished work items with their phase', () => {
-    const items = workItems();
-    expect(items.map((i) => i.label)).toContain('SHOP-155 feat/SHOP-155-flaky-cart-test');
-    const toReview = items.find((i) => i.label.startsWith('SHOP-155'))!;
-    expect([toReview.group, toReview.icon, toReview.detail]).toEqual([
-      'Work items',
+  it('lists unfinished work items with project and state, the key once (#660)', () => {
+    const find = () => workItems().find((i) => i.label.startsWith('SHOP-155'))!;
+    const w = work.all.find((x) => x.ticket?.key === 'SHOP-155' && x.state.kind !== 'finished')!;
+    const item = find();
+    expect([item.group, item.icon, item.label, item.project]).toEqual([
+      'Work',
       'git-branch',
-      'To review\u2002\u2002feat/SHOP-155-flaky-cart-test',
+      'SHOP-155 feat/SHOP-155-flaky-cart-test',
+      projects.byId(w.project_id)!.name,
     ]);
+    expect(item.state).toBe('finished');
+    work.upsert({ ...w, title: 'SHOP-155 Flaky cart test' });
+    expect(find().label).toBe('SHOP-155 Flaky cart test');
+  });
+
+  it('palette rows show the word and icon of the sidebar and Overview rows, for each state (#660)', () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    const now = Date.now();
+    const base = sessions.all.find((s) => s.kind.type === 'claude' && s.lifecycle === 'live')!;
+    const make = (state: RunState, patch: Partial<SessionInfo>): SessionInfo => ({
+      ...base,
+      id: `st-${state}`,
+      name: `state ${state}`,
+      title: null,
+      work_item_id: null,
+      exit_code: null,
+      lifecycle: 'live',
+      last_output_ms: now,
+      claude: base.claude && { ...base.claude, question: null },
+      ...patch,
+    });
+    const six = [
+      make('needs', { status: 'needs_input' }),
+      make('turn', { status: 'waiting_user' }),
+      make('working', { status: 'working' }),
+      make('stalled', { status: 'working', last_output_ms: now - STALL_MS - 1 }),
+      make('failed', { status: 'error' }),
+      make('finished', { lifecycle: 'exited', status: 'exited' }),
+    ];
+    sessions.byId = { ...sessions.byId, ...Object.fromEntries(six.map((s) => [s.id, s])) };
+    const overview = new Map(overviewRows(now, true).map((r) => [r.id, r.state]));
+    render(Palette, { onclose: () => {}, initialQuery: 'state' });
+    for (const s of six) {
+      const want = s.id.slice(3) as RunState;
+      const sidebar = tabState(
+        {
+          root: { type: 'pane', id: 'p', content: { kind: 'terminal', session_id: s.id } },
+        } as unknown as Tab,
+        now,
+      )!;
+      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, want]);
+      const row = screen
+        .getAllByRole('option')
+        .find((o) => o.querySelector('.label')?.textContent === s.name)!;
+      expect(row.querySelector('.state')!.textContent).toBe(STATE_WORD[sidebar]); // the word the sidebar prints
+      const { container } = render(StateIcon, { state: overview.get(s.id)! }); // the icon Overview's row draws
+      expect(row.querySelector('.k-state')!.outerHTML).toBe(container.querySelector('.k-state')!.outerHTML);
+    }
   });
 
   it('lists every configured project, open or not', () => {
@@ -425,10 +479,10 @@ describe('palette sources', () => {
 
   it('every row shows an object or state icon, actions none (#585)', async () => {
     await workflowRuns.load();
-    for (const i of buildItems().filter((i) => i.group !== 'Actions' && i.group !== 'Commands'))
+    for (const i of buildItems().filter((i) => i.group !== 'Actions'))
       expect(Boolean(i.icon || i.state), i.id).toBe(true);
     expect(actionItems().every((i) => !i.icon && !i.state)).toBe(true);
-    const runs = buildItems().filter((i) => i.group === 'Workflow runs');
+    const runs = buildItems().filter((i) => i.id.startsWith('run:'));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.every((i) => i.id.startsWith('run:wf_'))).toBe(true);
     expect(runs.every((i) => i.icon === 'workflow' && i.state)).toBe(true);
@@ -436,55 +490,14 @@ describe('palette sources', () => {
 
   it('ranks across groups and keeps the display group order', () => {
     const all = buildItems();
-    expect(new Set(all.map((i) => i.group)).size).toBeGreaterThan(3);
+    expect(new Set(all.map((i) => i.group)).size).toBeGreaterThanOrEqual(3);
     for (const g of GROUP_ORDER) expect(GROUP_ORDER.includes(g)).toBe(true);
     const hits = rank(all, 'shop claude', itemText);
-    expect(hits[0]!.group).toBe('Sessions');
+    expect(hits[0]!.group).toBe('Work');
   });
 });
 
-describe('recent places, pull requests, settings keys and prefixes (#420)', () => {
-  const ticketPane = (key: string): PaneContent =>
-    ({ kind: 'ticket_detail', ticket: { account: 'jira-acme', key, id: key } }) as PaneContent;
-
-  it('lists the last places visited, most recent first, reopening a ticket no list holds', async () => {
-    const session = sessions.all[0]!;
-    noteRecent({ id: `session:${session.id}`, label: 'x' });
-    noteRecent({ id: 'setting:keys', label: 'keys' });
-    focus(ticketPane('SHOP-7'));
-    noteFocus({ project: projects.activeId!, tab: 'tab-1', pane: 'pane-1' });
-    flushJump();
-    noteRecent({ id: 'work:gone', label: 'finished' });
-
-    expect(
-      recentPlaces()
-        .map((r) => r.id)
-        .slice(0, 4),
-    ).toEqual(['work:gone', 'ticket:jira-acme:SHOP-7', 'setting:keys', `session:${session.id}`]);
-    const items = recentItems(buildItems());
-    // a work item no longer listed drops out; the others keep their item's label and run
-    expect(items.slice(0, 3).map((i) => [i.group, i.id, i.label])).toEqual([
-      ['Recent', 'recent:ticket:jira-acme:SHOP-7', 'T'],
-      ['Recent', 'recent:setting:keys', 'Settings: Keys'],
-      [
-        'Recent',
-        `recent:session:${session.id}`,
-        sessionItems().find((i) => i.id === `session:${session.id}`)!.label,
-      ],
-    ]);
-
-    focus({ kind: 'empty' });
-    await items[0]!.run();
-    const tabs = layout.get(projects.activeId!)!.tabs;
-    expect(tabs.at(-1)!.root).toMatchObject({ type: 'pane', content: ticketPane('SHOP-7') });
-  });
-
-  it('keeps the last 8 places', () => {
-    for (let i = 0; i < RECENT_CAP + 3; i += 1) noteRecent({ id: `setting:s${i}`, label: '' });
-    expect(recentPlaces()).toHaveLength(RECENT_CAP);
-    expect(recentPlaces()[0]!.id).toBe(`setting:s${RECENT_CAP + 2}`);
-  });
-
+describe('pull requests, settings keys and prefixes (#420)', () => {
   it('finds a pull request by its number', async () => {
     await reviews.load({ kind: 'all' }, 'team');
     const hit = rank(buildItems(), '311', itemText)[0]!;
@@ -493,20 +506,36 @@ describe('recent places, pull requests, settings keys and prefixes (#420)', () =
 
   it('finds a settings key by its label and opens Settings at that key', async () => {
     await settings.loadSchema();
-    const hit = rank(buildItems(), 'wip limit', itemText)[0]!;
+    const hit = rank(buildItems(), 'font size', itemText)[0]!;
     expect(hit).toMatchObject({
       group: 'Settings',
-      id: 'setting-key:tickets.wip_limit',
-      label: 'Work-in-progress limit',
+      id: 'setting-key:terminal.font_size',
+      label: 'Font size',
     });
-    expect(hit.detail).toContain('The Doing header warns above it');
-    expect(hit.value).toBe('3');
+    expect(hit.detail).toContain('In pixels.');
+    expect(hit.value).toBe('13');
     expect(hit.checked).toBeUndefined();
     await import('../../views/settings/actions');
     await hit.run();
-    expect(ui.settings).toEqual({ section: 'worktree' });
-    expect(takeKeyRequest()).toBe('tickets.wip_limit');
+    expect(ui.settings).toEqual({ section: 'terminal' });
+    expect(takeKeyRequest()).toBe('terminal.font_size');
     ui.settings = null;
+  });
+
+  it('offers only the settings a person looks for (#660)', async () => {
+    await settings.loadSchema();
+    const ids = settingsItems().map((i) => i.id);
+    expect(ids.filter((i) => i.startsWith('setting-key:')).sort()).toEqual([
+      'setting-key:app.theme',
+      'setting-key:app.tracker_views',
+      'setting-key:notifications.enabled',
+      'setting-key:terminal.font_family',
+      'setting-key:terminal.font_size',
+    ]);
+    expect(ids.filter((i) => i.startsWith('setting:') && !i.startsWith('setting:c')).sort()).toEqual([
+      'setting:keys',
+      'setting:notifications',
+    ]);
   });
 
   it('opens Settings on Changed by you (#474)', async () => {
@@ -528,15 +557,15 @@ describe('recent places, pull requests, settings keys and prefixes (#420)', () =
 
   it('matches a settings key by a keyword of the copy table', async () => {
     await settings.loadSchema();
-    const item = settingsItems().find((i) => i.id === 'setting-key:app.updates')!;
-    expect(item.label).toBe('Check for updates automatically');
-    expect(itemText(item)).toContain('upgrade');
+    const item = settingsItems().find((i) => i.id === 'setting-key:terminal.font_size')!;
+    expect(item.label).toBe('Font size');
+    expect(itemText(item)).toContain('zoom in');
   });
 
   it('prefixes narrow the query to their group', () => {
     expect(parseQuery('#311')).toEqual({ groups: ['Tickets'], text: '311' });
     expect(parseQuery('! 311')).toEqual({ groups: ['Pull requests'], text: '311' });
-    expect(parseQuery('>split')).toEqual({ groups: ['Actions', 'Commands', 'Tools'], text: 'split' });
+    expect(parseQuery('>split')).toEqual({ groups: ['Actions'], text: 'split' });
     expect(parseQuery(', wip limit ')).toEqual({ groups: ['Settings'], text: 'wip limit' });
     expect(parseQuery(' wip limit')).toEqual({ groups: null, text: 'wip limit' });
   });
@@ -544,57 +573,57 @@ describe('recent places, pull requests, settings keys and prefixes (#420)', () =
 
 describe('settings in place (#478)', () => {
   const keyItem = (path: string) => settingsItems().find((i) => i.id === `setting-key:${path}`)!;
-  const copyOnSelect = (): boolean =>
-    (settings.value() as unknown as { terminal: { copy_on_select: boolean } }).terminal.copy_on_select;
+  const notifOn = (): boolean =>
+    (settings.value() as unknown as { notifications: { enabled: boolean } }).notifications.enabled;
   const setCalls = (cmd: string) => mock.calls.filter((c) => c.cmd === cmd);
 
   it('shows on/off settings as a switch and others with their value', async () => {
     await settings.loadSchema();
-    const onOff = keyItem('terminal.copy_on_select');
-    expect(onOff.checked).toBe(false);
+    const onOff = keyItem('notifications.enabled');
+    expect(onOff.checked).toBe(true);
     expect(onOff.value).toBeUndefined();
     expect(onOff.open).toBeDefined();
-    expect(keyItem('tickets.wip_limit').value).toBe('3');
+    expect(keyItem('terminal.font_size').value).toBe('13');
   });
 
   it('↵ flips an on/off setting in All projects, with Undo', async () => {
     await settings.loadSchema();
-    await keyItem('terminal.copy_on_select').run();
+    await keyItem('notifications.enabled').run();
     expect(setCalls('settings_set').at(-1)!.args).toMatchObject({
       layer: 'global',
-      path: 'terminal.copy_on_select',
-      value: true,
+      path: 'notifications.enabled',
+      value: false,
     });
-    expect(copyOnSelect()).toBe(true);
+    expect(notifOn()).toBe(false);
     expect(ui.settings).toBeNull();
     const last = toasts.list.at(-1)!;
-    expect(last.toast.text).toBe('Copy text when you select it turned on');
+    expect(last.toast.text).toBe('Desktop notifications turned off');
     expect(last.toast.action).toMatchObject({
       command: 'settings.restore',
-      args: { path: 'terminal.copy_on_select', value: null },
+      args: { path: 'notifications.enabled', value: null },
     });
     await toasts.run(last.id);
     expect(setCalls('settings_reset').at(-1)!.args).toMatchObject({
       layer: 'global',
-      path: 'terminal.copy_on_select',
+      path: 'notifications.enabled',
     });
-    expect(copyOnSelect()).toBe(false);
+    expect(notifOn()).toBe(true);
   });
 
   it('a failed read of All projects aborts the flip with a toast, nothing written (#482)', async () => {
     await settings.loadSchema();
     mock.failNext('settings_layer_get', { code: 'internal', message: 'disk' });
-    await keyItem('terminal.copy_on_select').run();
+    await keyItem('notifications.enabled').run();
     expect(setCalls('settings_set')).toEqual([]);
     expect(toasts.list.at(-1)!.toast.level).toBe('error');
-    expect(copyOnSelect()).toBe(false);
+    expect(notifOn()).toBe(true);
   });
 
   it('⌘↵ opens an on/off setting on its row in Settings', async () => {
     await settings.loadSchema();
-    keyItem('terminal.copy_on_select').open!();
-    expect(ui.settings).toEqual({ section: 'terminal' });
-    expect(takeKeyRequest()).toBe('terminal.copy_on_select');
+    keyItem('notifications.enabled').open!();
+    expect(ui.settings).toEqual({ section: 'notifications' });
+    expect(takeKeyRequest()).toBe('notifications.enabled');
     ui.settings = null;
   });
 });

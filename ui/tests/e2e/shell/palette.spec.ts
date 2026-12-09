@@ -1,4 +1,4 @@
-// The one palette (⌘K, ⌘P on projects), the Overview and Workflows chords, ⌘J (attention.next) and the jumplist across projects.
+// The one palette (⌘K, ⌘P too: Work, Actions, Settings), the Overview and Workflows chords, ⌘J (attention.next) and the jumplist across projects.
 import { expect, test } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
@@ -29,6 +29,39 @@ test.describe('palette', () => {
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
+  test('⌘K shows the first row selected in the first frame, with no open animation (#660)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' }); // the config reduces motion (#398); measure the real CSS
+    await boot(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { __firstFrame?: unknown };
+      new MutationObserver((_, obs) => {
+        const p = document.querySelector('[data-testid="palette"]');
+        if (!p) return;
+        obs.disconnect();
+        const cs = getComputedStyle(p.closest('.k-sheet')!);
+        const row = p.querySelector('[data-testid="palette-item"]');
+        w.__firstFrame = {
+          animation: cs.animationName,
+          transition: cs.transitionDuration,
+          selected: row?.getAttribute('aria-selected') ?? null,
+        };
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    expect(await page.evaluate(() => (window as unknown as { __firstFrame?: unknown }).__firstFrame)).toEqual(
+      {
+        animation: 'none',
+        transition: '0s',
+        selected: 'true',
+      },
+    );
+    await expect(page.getByTestId('palette-item').first()).toHaveClass(/selected/);
+    await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Work');
+  });
+
   test('empty query lists sessions with state icons first, actions without icons', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
@@ -48,7 +81,7 @@ test.describe('palette', () => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette-input').fill('Retry failed webhooks');
-    await expect(page.getByTestId('palette').locator('.group')).toContainText(['Workflow runs']);
+    await expect(page.getByTestId('palette').locator('.group')).toContainText(['Work']);
     await expect(
       page
         .getByTestId('palette-item')
@@ -77,7 +110,7 @@ test.describe('palette', () => {
     await expect(page.getByTestId('palette')).toHaveCount(0);
   });
 
-  test('finds pull requests and settings keys, then lists them under Recent (#420)', async ({ page }) => {
+  test('finds pull requests and settings keys (#420)', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
     const input = page.getByTestId('palette-input');
@@ -88,21 +121,15 @@ test.describe('palette', () => {
     await expect(first).toContainText('acme/shop-api#311');
     await input.fill(',settings keys');
     await expect(first).toContainText('Settings: Keys');
-    await input.fill('wip limit');
-    await expect(first).toContainText('Work-in-progress limit');
-    await expect(first).toContainText('3');
+    await input.fill('font size');
+    await expect(first).toContainText('Font size');
+    await expect(first).toContainText('13');
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-testid="field"][data-path="tickets.wip_limit"]')).toHaveAttribute(
+    await expect(page.locator('[data-testid="field"][data-path="terminal.font_size"]')).toHaveAttribute(
       'data-revealed',
       '',
     );
     await expect(page.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('');
-
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+Shift+K');
-    await expect(input).toHaveValue('');
-    await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Recent');
-    await expect(page.getByTestId('palette-item').filter({ hasText: 'Settings:' }).first()).toBeVisible();
   });
 
   test('turns a setting on in place with Undo, ⌘↵ opens it in Settings (#478)', async ({ page }) => {
@@ -111,33 +138,33 @@ test.describe('palette', () => {
     const first = page.getByTestId('palette-item').first();
     const reopen = async (): Promise<void> => {
       await page.keyboard.press('Control+Shift+K');
-      await page.getByTestId('palette-input').fill('copy text when you select');
+      await page.getByTestId('palette-input').fill('desktop notifications');
     };
     await reopen();
-    await expect(first).toContainText('Copy text when you select it');
-    await expect(first).toHaveAttribute('aria-checked', 'false');
+    await expect(first).toContainText('Desktop notifications');
+    await expect(first).toHaveAttribute('aria-checked', 'true');
     await expect(palette.locator('.hints')).toContainText('Open in Settings');
 
     await page.keyboard.press('Enter');
     await expect(palette).toHaveCount(0);
     await expect
       .poll(async () => (await callsOf(page, 'settings_set')).at(-1)?.args)
-      .toMatchObject({ layer: 'global', path: 'terminal.copy_on_select', value: true });
-    await expect(page.getByTestId('toasts')).toContainText('Copy text when you select it turned on');
+      .toMatchObject({ layer: 'global', path: 'notifications.enabled', value: false });
+    await expect(page.getByTestId('toasts')).toContainText('Desktop notifications turned off');
 
     await reopen();
-    await expect(first).toHaveAttribute('aria-checked', 'true');
+    await expect(first).toHaveAttribute('aria-checked', 'false');
     await page.keyboard.press('Escape');
 
     await page.getByTestId('toasts').getByRole('button', { name: 'Undo' }).click();
     await expect
       .poll(async () => (await callsOf(page, 'settings_reset')).at(-1)?.args)
-      .toMatchObject({ layer: 'global', path: 'terminal.copy_on_select' });
+      .toMatchObject({ layer: 'global', path: 'notifications.enabled' });
 
     await reopen();
-    await expect(first).toHaveAttribute('aria-checked', 'false');
+    await expect(first).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Control+Enter');
-    await expect(page.locator('[data-testid="field"][data-path="terminal.copy_on_select"]')).toHaveAttribute(
+    await expect(page.locator('[data-testid="field"][data-path="notifications.enabled"]')).toHaveAttribute(
       'data-revealed',
       '',
     );
@@ -163,14 +190,17 @@ test.describe('palette', () => {
     await expect(page.getByTestId('new-session')).toBeVisible();
   });
 
-  test('⌘P opens the palette on projects', async ({ page }) => {
+  test('⌘P opens the one palette; a project row switches to it (#660)', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+P');
     // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
-    await expect(page.getByTestId('palette').locator('.group')).toHaveText(['Projects']);
-    await page.getByTestId('palette-input').fill('kelta');
-    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Work');
+    await page.getByTestId('palette-input').fill('kelta tools');
+    await page
+      .getByTestId('palette-item')
+      .filter({ has: page.locator('.label', { hasText: /^Kelta tools$/ }) })
+      .click();
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
     await expect(page.locator('[data-testid="workspace"][data-project-id="kelta-tools"]')).toBeVisible();
   });

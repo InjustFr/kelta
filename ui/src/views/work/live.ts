@@ -91,6 +91,13 @@ export function workTitle(item: WorkItem): string {
   return prOf(item)?.title ?? item.title ?? item.branch;
 }
 
+/** `KEY title`, or the title alone when it already starts with the key (no "SHOP-142 SHOP-142", #660). */
+export const keyed = (key: string, title: string): string => {
+  const rest = title.slice(key.length);
+  // The key must end at a word boundary: "SHOP-12 x" does not carry "SHOP-1".
+  return title.startsWith(key) && (rest === '' || /^[^\w-]/.test(rest)) ? title : `${key} ${title}`;
+};
+
 /** `KEY`, or `KEY #12` / `KEY feat/x-2` while the ticket has other unfinished items (#456). */
 export function siblingKey(item: WorkItem): string {
   const key = workKey(item);
@@ -111,5 +118,5 @@ export function siblingKey(item: WorkItem): string {
 export function sessionLabel(s: SessionInfo): string {
   const item = s.work_item_id ? work.get(s.work_item_id) : null;
   const name = sessionTitle(s);
-  return item ? `${siblingKey(item)} ${name}` : name;
+  return item ? keyed(siblingKey(item), name) : name;
 }

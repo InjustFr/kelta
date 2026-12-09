@@ -359,13 +359,13 @@ With custom decorations (Linux) it is the title bar and the window buttons sit a
 
 ### 6.6 Command palette and which-key panel
 
-`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. One palette (#619) does search, jump and actions. It lists recent sessions and runs first, with state icons, then commands with their chord on the right. `⌘P` opens it filtered to projects. The which-key panel shows the prefix key's continuations.
+`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. One palette (#619, #660) does search, jump and actions in three sections: Work (work items, sessions and runs by state, Needs you first, finished ones included, then projects), Actions (commands with their chord as a keycap in the UI font, right-aligned) and Settings (theme, font, notifications, tracker, keys; every other key stays in Settings). Rows sit on one grid: title, project, state 96px, key 120px. It opens at once with row 1 selected (`--k-select`, `--k-ink`). `⌘P` and Open project… open the same palette. The which-key panel shows the prefix key's continuations.
 
 ### 6.7 Capture, sheets, dialogs, menus, toasts
 
 - Capture is a `Sheet` 560px wide at 20vh over the 30% overlay (`CaptureOverlay.svelte`). Two modes with icons and words: Claude session and Ticket (`⌘1`, `⌘2`, remembered). A project picker, a "Where" select (Project folder or New worktree) in Claude mode, a "Then" select (Nothing or Run a workflow) in Ticket mode. `Enter` submits, `Shift+Enter` adds a line, the field clears and keeps focus, and a log under it lists what the capture made. `Esc` closes and returns focus to where it was.
 - Ticket mode is disabled with a reason when the project has no tracker.
-- Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus and the palette fade and scale in; see §8.
+- Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and capture open at once (#660); see §8.
 
 ### 6.8 Lists: Overview and the tracker lists
 
@@ -452,7 +452,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | Go to sidebar row 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
 | Next / previous decision (Needs you, Your turn) | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
 | Palette | `⌘K` | `Ctrl+Shift+K` | `:` |
-| Palette on projects | `⌘P` | `Ctrl+Shift+P` | `p` |
+| Palette (switch project) | `⌘P` | `Ctrl+Shift+P` | `p` |
 | Actions of what has focus | `⇧⌘.` | `Ctrl+Alt+Shift+.` | `>` |
 | Stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `.` |
 | Info drawer | `⌘I` | `Ctrl+Shift+I` | `i` |
@@ -474,7 +474,7 @@ Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows
 
 Four motions, nothing else:
 
-1. Overlays (palette, capture, menus): opacity 0 to 1 and scale 0.98 to 1 over `--k-dur-overlay` with `--k-ease-overlay`; out over `--k-dur-overlay-out`, opacity only.
+1. Overlays (menus): opacity 0 to 1 and scale 0.98 to 1 over `--k-dur-overlay` with `--k-ease-overlay`; out over `--k-dur-overlay-out`, opacity only. The palette and capture appear at once (#660).
 2. Detail panel and Info drawer: slide 12px and fade over `--k-dur-panel`.
 3. A card or row changing group: move over `--k-dur-move`.
 4. A row entering Needs you: the needs tint fades out over `--k-dur-tint`, once.

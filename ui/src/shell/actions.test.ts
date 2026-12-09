@@ -65,13 +65,13 @@ describe('shell actions', () => {
     }
   });
 
-  it('palette.open and project.switcher toggle their overlay', async () => {
+  it('palette.open, project.switcher and project.open open the one palette (#660)', async () => {
     await dispatch('palette.open');
     expect(ui.overlay).toBe('palette');
     await dispatch('palette.open');
     expect(ui.overlay).toBeNull();
     await dispatch('project.switcher');
-    expect(ui.overlay).toBe('switcher');
+    expect(ui.overlay).toBe('palette');
   });
 
   it('session.new opens the new-session sheet', async () => {

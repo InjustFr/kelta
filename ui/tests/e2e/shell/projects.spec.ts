@@ -199,18 +199,13 @@ test.describe('project switching', () => {
       await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
       await expect(tools).toHaveCount(0);
     };
-    // Palette: the "Open project" action opens the same closed-only picker.
+    // A closed project is a Work row of the palette (#660).
     await close();
     await page.keyboard.press('Control+Shift+K');
-    await page.getByTestId('palette-input').fill('open project');
-    await page
-      .getByTestId('palette-item')
-      .filter({ has: page.locator('.label', { hasText: /^Open project…$/ }) })
-      .click();
     // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
-    await expect(items).toHaveCount(1);
-    await page.keyboard.press('Enter');
+    await page.getByTestId('palette-input').fill('kelta tools');
+    await items.filter({ has: page.locator('.label', { hasText: /^Kelta tools$/ }) }).click();
     await expect(tools.first()).toBeVisible();
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
   });
