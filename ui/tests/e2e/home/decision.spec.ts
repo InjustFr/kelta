@@ -113,14 +113,14 @@ test('1 on review ready arms the merge and shows the cancel toast', async ({ pag
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
 });
 
-test('the headline need-you and failed counts equal the panel of N', async ({ page }) => {
+test('the headline need-you, your-turn and failed counts equal the panel of N', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();
   const n = Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
   expect(n).toBeGreaterThan(0);
   const counts = await page
     .locator(
-      '[data-testid="home-headline"] [data-bucket="needs"], [data-testid="home-headline"] [data-bucket="failed"]',
+      '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="failed"])',
     )
     .allTextContents();
   expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);

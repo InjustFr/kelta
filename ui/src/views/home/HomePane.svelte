@@ -259,7 +259,7 @@
           data-bucket={p.bucket}
           aria-pressed={filter === p.bucket}
           onclick={() => (filter = filter === p.bucket ? null : p.bucket)}
-          >{p.text}{p.bucket === 'needs' || i === headline.length - 1 ? '.' : ','}</button
+          >{p.text}{i === headline.length - 1 ? '.' : ','}</button
         >
       {/each}
     </p>
@@ -402,7 +402,7 @@
   .fold:focus-visible {
     outline-offset: -2px;
   }
-  .headline [data-bucket='needs'] {
+  .headline :is([data-bucket='needs'], [data-bucket='turn']) {
     color: var(--signal-text);
   }
   .headline [data-bucket='failed'] {

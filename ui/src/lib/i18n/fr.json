@@ -2986,10 +2986,6 @@
     "one": "{n} en cours",
     "other": "{n} en cours"
   },
-  "{n} in review": {
-    "one": "{n} en revue",
-    "other": "{n} en revue"
-  },
   "{n} failed": {
     "one": "{n} échouée",
     "other": "{n} échouées"
@@ -2997,6 +2993,14 @@
   "{n} CI failing": {
     "one": "{n} CI en échec",
     "other": "{n} CI en échec"
+  },
+  "{n} stalled": {
+    "one": "{n} bloquée",
+    "other": "{n} bloquées"
+  },
+  "{n} your turn": {
+    "one": "{n} à vous",
+    "other": "{n} à vous"
   },
   "What should get done?": "Que faut-il faire ?",
   "No ticket-pass workflow in {project}.": "Aucun workflow ticket-pass dans {project}.",

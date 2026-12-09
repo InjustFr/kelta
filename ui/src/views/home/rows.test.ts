@@ -92,7 +92,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
     const queue = decisions(rows);
     expect(queue.length).toBe(waiting.length);
     const c = counts(rows);
-    expect(queue.length).toBe(c.needs + c.failed);
+    expect(queue.length).toBe(c.needs + c.turn + c.failed);
     const ranks = queue.map((r) => KINDS.indexOf(kindOf(r)!));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     await nextAttention();
@@ -327,6 +327,9 @@ describe('the decision queue (#656)', () => {
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('review');
     work.upsert({ ...work.get(A003)!, auto_finish: true });
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
+    const rows = homeRows();
+    const c = counts(rows);
+    expect(decisions(rows).length).toBe(c.needs + c.turn + c.failed);
   });
 
   it.each([
