@@ -139,9 +139,6 @@ pub enum UiEvent {
     /// It ended (`SessionEnd`) or its process is gone.
     #[serde(rename = "outside.removed")]
     OutsideRemoved { id: String },
-    /// Focus mode (#442): how many desktop notifications it holds so far, for the UI's held pill.
-    #[serde(rename = "focus.held")]
-    FocusHeld { count: u32 },
     /// A desktop notification was clicked (#647, desktop shell → UI): open what raised it.
     #[serde(rename = "notification.clicked")]
     NotificationClicked {
@@ -174,7 +171,6 @@ impl UiEvent {
             Self::QuitRequested { .. } => "app.quit_requested",
             Self::OutsideUpdated { .. } => "outside.updated",
             Self::OutsideRemoved { .. } => "outside.removed",
-            Self::FocusHeld { .. } => "focus.held",
             Self::NotificationClicked { .. } => "notification.clicked",
         }
     }

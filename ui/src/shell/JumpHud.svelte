@@ -1,30 +1,11 @@
 <script lang="ts">
-  // Mod+J's HUD (ticket #136). With nothing waiting, `Enter` opens the offered view while it shows.
-  import { dispatch } from '$lib/actions';
-  import { Kbd } from '$lib/ui';
-
+  // Mod+J's HUD (ticket #136).
   import { hud } from './hud.svelte';
-
-  $effect(() => {
-    const enter = hud.enter;
-    if (!enter) return;
-    // Capture: the focused terminal must not see this Enter.
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      hud.hide();
-      void dispatch(enter.action);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  });
 </script>
 
 {#if hud.text}
   <div class="hud" role="status" data-testid="jump-hud">
     <span>{hud.text}</span>
-    {#if hud.enter}<span class="enter"><Kbd chord="enter" /> {hud.enter.label}</span>{/if}
   </div>
 {/if}
 
@@ -45,9 +26,5 @@
     color: var(--k-fg);
     font-size: var(--k-font-size-sm);
     pointer-events: none;
-  }
-
-  .enter {
-    color: var(--k-fg-muted);
   }
 </style>

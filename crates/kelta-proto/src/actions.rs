@@ -95,17 +95,17 @@ pub const ACTIONS: &[ActionMeta] = &[
     // The switcher filtered to closed projects (#363).
     a!("project.open", "Open project…", [], None, Global),
     a!("project.new", "Add project", [], None, Global),
-    // shortcut: `project.goto.N` selects rail row N (any project); the id is misnamed but keeps
+    // shortcut: `project.goto.N` selects sidebar tab N (any project); the id is misnamed but keeps
     // `[keys.bindings]` overrides valid. Rename it with an alias in `lib/keys/manager.ts` if that matters.
-    a!("project.goto.1", "Go to rail row 1", ["cmd+1"], Some("1"), Global),
-    a!("project.goto.2", "Go to rail row 2", ["cmd+2"], Some("2"), Global),
-    a!("project.goto.3", "Go to rail row 3", ["cmd+3"], Some("3"), Global),
-    a!("project.goto.4", "Go to rail row 4", ["cmd+4"], Some("4"), Global),
-    a!("project.goto.5", "Go to rail row 5", ["cmd+5"], Some("5"), Global),
-    a!("project.goto.6", "Go to rail row 6", ["cmd+6"], Some("6"), Global),
-    a!("project.goto.7", "Go to rail row 7", ["cmd+7"], Some("7"), Global),
-    a!("project.goto.8", "Go to rail row 8", ["cmd+8"], Some("8"), Global),
-    a!("project.goto.9", "Go to rail row 9", ["cmd+9"], Some("9"), Global),
+    a!("project.goto.1", "Go to tab 1", ["cmd+1"], Some("1"), Global),
+    a!("project.goto.2", "Go to tab 2", ["cmd+2"], Some("2"), Global),
+    a!("project.goto.3", "Go to tab 3", ["cmd+3"], Some("3"), Global),
+    a!("project.goto.4", "Go to tab 4", ["cmd+4"], Some("4"), Global),
+    a!("project.goto.5", "Go to tab 5", ["cmd+5"], Some("5"), Global),
+    a!("project.goto.6", "Go to tab 6", ["cmd+6"], Some("6"), Global),
+    a!("project.goto.7", "Go to tab 7", ["cmd+7"], Some("7"), Global),
+    a!("project.goto.8", "Go to tab 8", ["cmd+8"], Some("8"), Global),
+    a!("project.goto.9", "Go to tab 9", ["cmd+9"], Some("9"), Global),
     // Tool N of the rail's Tools section.
     a!("tool.goto.1", "Open tool 1", ["cmd+alt+1"], None, Global),
     a!("tool.goto.2", "Open tool 2", ["cmd+alt+2"], None, Global),
@@ -163,8 +163,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("terminal.paste", "Paste", ["cmd+v"], Some("]"), Terminal),
     a!("settings.open", "Open settings", ["cmd+,"], Some(","), Global),
     a!("rail.toggle", "Toggle sidebar", ["cmd+b"], Some("b"), Global),
-    // Hides the rail and the Info drawer, holds notifications about other work (#421). Palette only, no chord (DIRECTION §10).
-    a!("view.focus", "Focus mode", [], Some("f"), Global),
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
     // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
@@ -267,7 +265,6 @@ mod tests {
         ] {
             assert_eq!(linux(id), [want], "{id}");
         }
-        assert!(find("view.focus").unwrap().mac.is_empty());
         assert_eq!(find("terminal.search").unwrap().mac, ["cmd+f"]);
         assert_eq!(find("capture.open").unwrap().mac, ["cmd+n"]);
         assert!(find("work.new").is_none());

@@ -531,10 +531,6 @@ pub enum PaneContent {
     Terminal {
         session_id: SessionId,
     },
-    /// A Claude session's workflow runs (#392), split beside its terminal.
-    ClaudeRuns {
-        session_id: SessionId,
-    },
     Web {
         tool_instance_id: ToolInstanceId,
     },
@@ -605,6 +601,8 @@ pub enum PaneContent {
     /// The Overview view (#573; #575 fills it): every session and run that needs you, works or ended.
     Overview,
     Welcome,
+    /// Also what a saved pane of a kind this build dropped reads as (`claude_runs`, #646).
+    #[serde(other)]
     Empty,
 }
 
@@ -1470,6 +1468,13 @@ mod tests {
         assert!(matches!(c, PaneContent::Tickets { group: None, .. }));
         let c: PaneContent = serde_json::from_value(serde_json::json!({"kind":"tickets","scope":{"kind":"all"},"view_id":null,"mode":"board","group":"sprint"})).unwrap();
         assert!(matches!(c, PaneContent::Tickets { group: Some(TicketGroupBy::Sprint), .. }));
+    }
+
+    #[test]
+    fn a_claude_runs_pane_saved_before_646_loads_as_empty() {
+        let c: PaneContent =
+            serde_json::from_value(serde_json::json!({"kind":"claude_runs","session_id":"a"})).unwrap();
+        assert_eq!(c, PaneContent::Empty);
     }
 
     #[test]

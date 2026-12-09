@@ -344,7 +344,6 @@ Spacing (#626, `Sidebar.svelte` styles): 12px panel padding, 16px at the bottom,
 - the tracker scope button "Shop · Show all projects" (`scope.clear`);
 - the session usage "ctx 43% · $1.20" (in the needs colour above 85% context);
 - the "Live status off" badge with **Fix**;
-- Leave focus, in focus mode;
 - the Info icon button.
 
 With custom decorations (Linux) it is the title bar and the window buttons sit at its right end. It is the only bar above content.
@@ -461,7 +460,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | New shell or template in this tab | `⌘T` | `Ctrl+Shift+T` | `c` |
 | Settings | `⌘,` | `Ctrl+Shift+,` | `,` |
 
-Split, focus, zoom, close, search, copy and paste keep their chords. `view.focus` has no chord: palette and prefix `f`.
+Split, focus, zoom, close, search, copy and paste keep their chords.
 
 In-view keys:
 

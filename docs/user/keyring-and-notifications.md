@@ -52,15 +52,6 @@ Clicking a notification brings Kelta to the front on what raised it: the session
 Workflows board with the run's card selected. A Claude `Workflow` run that finishes notifies like a finished Claude
 (`notifications.claude_done`), and one that fails like a blocked one.
 
-### Focus mode
-
-`⇧⌘F` (`Ctrl+Alt+Shift+F` on Linux, or the prefix then `f`) hides the sidebar and the Info drawer so only the work in
-front of you stays, under its header. While it is on, desktop notifications and background toasts about other work
-(ready for review, approvals, checks, merges) wait. A blocked Claude still lights the "needs you" chip and still
-notifies, unless you turn off `notifications.focus_allow_blocked`. `Esc` `Esc` outside a terminal (inside one, `Esc`
-belongs to the program) or `⇧⌘F` again brings the layout back as it was, and one toast sums up what waited: "While
-you were focused: SHOP-12 ready to review, PR approved".
-
 ### Linux: notification daemon
 
 Notifications use `org.freedesktop.Notifications`. GNOME and KDE have one. On Sway and Hyprland install one:

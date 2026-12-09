@@ -2360,7 +2360,6 @@
           "terminal.search": "/",
           "tickets.open": "t",
           "toast.run_last": "o",
-          "view.focus": "f",
           "work.go_claude": "g",
           "work.menu": ".",
           "work.next": "Enter",
@@ -2463,7 +2462,6 @@
             "terminal.search": "/",
             "tickets.open": "t",
             "toast.run_last": "o",
-            "view.focus": "f",
             "work.go_claude": "g",
             "work.menu": ".",
             "work.next": "Enter",
@@ -2576,7 +2574,6 @@
         "claude_blocked": true,
         "claude_done": false,
         "enabled": true,
-        "focus_allow_blocked": true,
         "only_when_unfocused": true,
         "pr_approved": true,
         "pr_changes_requested": true,
@@ -2604,11 +2601,6 @@
         },
         "enabled": {
           "default": true,
-          "type": "boolean"
-        },
-        "focus_allow_blocked": {
-          "default": true,
-          "description": "Focus mode still lets a blocked Claude notify.",
           "type": "boolean"
         },
         "only_when_unfocused": {

@@ -162,6 +162,8 @@ pub const SOURCE_FIELD: &str = "a source field needs the tracker's field id";
 
 pub const PIPELINE_REMOVED: &str = "`pipeline` steps are gone (#565): status moves and comments come from `status_map` and `work.on_*`; the key is ignored";
 
+pub const FOCUS_REMOVED: &str = "focus mode is gone (#646): `notifications.focus_allow_blocked` is ignored";
+
 /// Keys a hand-written file may get wrong without losing the rest of it: on load and in the settings
 /// editor the key is dropped and its issue becomes this warning (`*` matches any one segment). IPC
 /// writes stay strict ([`layer_issues`]).
@@ -175,6 +177,8 @@ const SOFT_KEYS: &[(Layer, &[&str], &str)] = &[
     (Layer::Global, &["sources", "*", "tracker", "pipeline"], PIPELINE_REMOVED),
     (Layer::Project, &["work", "pipeline"], PIPELINE_REMOVED),
     (Layer::Project, &["project", "tracker", "pipeline"], PIPELINE_REMOVED),
+    (Layer::Global, &["notifications", "focus_allow_blocked"], FOCUS_REMOVED),
+    (Layer::Project, &["notifications", "focus_allow_blocked"], FOCUS_REMOVED),
 ];
 
 /// Load-time reading of a global, project or repo document: an issue under a [`SOFT_KEYS`] path drops

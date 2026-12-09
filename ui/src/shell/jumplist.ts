@@ -195,9 +195,9 @@ export function navStep(delta: 1 | -1): void {
   save();
 }
 
-/** `⌘0` (#415): opens the Queue, recording where focus was as the way back; on the Queue, goes back. */
+/** `⇧⌘0` (`inbox.open` by chord, #415): opens the Queue, recording where focus was as the way back; on the Queue, goes back. */
 export function toggleNow(): void {
   if (ui.view === 'now' && !ui.settings) return navStep(-1);
-  flushJump(); // a pane focused just before ⌘0 has not settled yet
+  flushJump(); // a pane focused just before ⇧⌘0 has not settled yet
   openView('now');
 }
