@@ -120,7 +120,7 @@ test('Home: a run whose session Kelta did not start cannot be stopped, and says 
   await page.keyboard.press('Control+Shift+Period');
   await expect(page.getByText('This run belongs to a session Kelta did not start')).toBeVisible();
   expect(await stops(page)).toHaveLength(0);
-  await page.locator('[data-testid="home-row"][data-id="wf_a1b2c3d4"]').click();
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
   await page.keyboard.press('Control+Shift+Period');
   await expect
     .poll(async () => (await stops(page)).map((c) => c.args))
