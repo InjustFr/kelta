@@ -37,6 +37,18 @@ const EXITED_HISTORY: usize = 200;
 /// How long a child may outlive the PTY hangup (SIGHUP) before its process group is killed.
 const HANGUP_GRACE: Duration = Duration::from_secs(2);
 
+/// Last-output stamps to core (#651): at most one `TerminalEvent::Output` a second per session.
+const OUTPUT_EVERY: Duration = Duration::from_secs(1);
+
+/// Compares instants on the output path; no timer (ARCHITECTURE §13).
+fn output_due(last: &mut Option<Instant>, now: Instant) -> bool {
+    if last.is_some_and(|t| now.duration_since(t) < OUTPUT_EVERY) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
 /// Start the reader thread of a session.
 pub(crate) fn start(
     session: Arc<Session>,
@@ -211,6 +223,9 @@ fn process(session: &Session, shared: &Shared, chunk: &[u8], now: Instant) {
             st.activity_pending = false;
             outs.push(Output::Event(TerminalEvent::Activity));
         }
+        if output_due(&mut st.last_output_event, now) {
+            outs.push(Output::Event(TerminalEvent::Output));
+        }
         #[cfg(test)]
         if chunk.windows(tests::PANIC.len()).any(|w| w == tests::PANIC) {
             panic!("test hook: model panic");
@@ -356,6 +371,17 @@ fn reap(session: &Session) -> (Option<i32>, Option<i32>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn output_event_goes_out_at_most_once_a_second() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let mut last = None;
+        assert!(super::output_due(&mut last, t0));
+        assert!(!super::output_due(&mut last, t0 + Duration::from_millis(999)));
+        assert!(super::output_due(&mut last, t0 + Duration::from_secs(1)));
+        assert!(!super::output_due(&mut last, t0 + Duration::from_millis(1500)));
+    }
+
     use std::collections::BTreeMap;
     use std::time::{Duration, Instant};
 

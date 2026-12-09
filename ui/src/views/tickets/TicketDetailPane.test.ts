@@ -111,7 +111,7 @@ describe('TicketDetailPane', () => {
     const row = screen.getByTestId('ticket-pr');
     await waitFor(() => expect(row.textContent).toContain('#305'));
     expect(row.textContent).toContain('Changes requested');
-    expect(row.querySelector('[data-state="done"]')).not.toBeNull();
+    expect(row.querySelector('[data-state="finished"]')).not.toBeNull();
   });
 
   it('opens the move menu from the status value and moves with a digit', async () => {

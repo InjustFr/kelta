@@ -487,11 +487,11 @@ const RUN_STATE: Record<RunState, string> = {
   orphaned: msg('orphaned'),
 };
 
-// Blocked is amber (the `error` lamp), failed red.
+// Blocked is amber (the `needs_input` lamp), failed red (the `error` lamp).
 const RUN_LAMP: Record<RunState, Lamp> = {
   running: 'working',
-  blocked: 'error',
-  failed: 'needs_input',
+  blocked: 'needs_input',
+  failed: 'error',
   done: 'none',
   orphaned: 'none',
 };

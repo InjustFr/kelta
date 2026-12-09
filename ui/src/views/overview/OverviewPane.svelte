@@ -7,8 +7,8 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
-  import { STATE_WORD, type RunState } from '$lib/state';
-  import { projects, sessions, toasts, ui, workflowRuns } from '$lib/stores';
+  import { isDecision, STATE_WORD, type RunState } from '$lib/state';
+  import { projects, toasts, ui, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import {
     Button,
@@ -36,13 +36,15 @@
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
   // The rows without their state clock: `first` is the fallback when this window never saw another state.
-  const base = $derived(overviewRows());
+  // The clock follows these rows and they read its `now` (Stalled, the 24 h cut); the closure defers the read until it exists.
+  const now = () => clock.now;
+  const base = $derived(overviewRows(now()));
 
   // Rows that just entered Needs you: the tint plays once.
   const fresh = new SvelteSet<string>();
   const clock = stateClock(
     () => base.map((r) => [r.id, r.state, r.first] as const),
-    (id, state) => state === 'needs' && fresh.add(id),
+    (id, state) => state !== null && isDecision(state) && fresh.add(id),
     60_000,
   );
   const rows = $derived(base.map((r) => ({ ...r, at: clock.since.get(r.id)?.at ?? r.first })));
@@ -54,8 +56,8 @@
 
   const groups = $derived(groupRows(filterRows(rows, overviewFilter.text, overviewFilter.project)));
   let idleOpen = $state(false);
-  // Only Idle rows left (all seen): the group unfolds by itself.
-  const idleShown = $derived(idleOpen || groups.every((g) => g.state === 'idle'));
+  // Only Finished rows left: the group unfolds by itself.
+  const idleShown = $derived(idleOpen || groups.every((g) => g.state === 'finished'));
 
   type Line = { key: string } & (
     | { type: 'caption'; state: RunState; count: number }
@@ -65,7 +67,7 @@
   const lines = $derived<Line[]>(
     groups.flatMap((g): Line[] => {
       const rs = g.rows.map((row): Line => ({ key: `r:${row.id}`, type: 'row', row }));
-      return g.state === 'idle'
+      return g.state === 'finished'
         ? [{ key: 'fold', type: 'fold', count: g.rows.length }, ...(idleShown ? rs : [])]
         : [{ key: `c:${g.state}`, type: 'caption', state: g.state, count: g.rows.length }, ...rs];
     }),
@@ -88,7 +90,7 @@
   const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
 
   let selId = $state<string | null>(null);
-  // A selected row that leaves the list (`e` on a Done row) hands the selection to the row now at its index.
+  // A selected row that leaves the list hands the selection to the row now at its index.
   let lastIdx = 0;
   const cur = $derived(
     visible.find((r) => r.id === selId) ?? visible[Math.min(lastIdx, visible.length - 1)] ?? null,
@@ -154,12 +156,6 @@
         if ((e.target as HTMLElement).closest('button.fold, .k-empty')) return; // these act on their own Enter
         if (cur) void openRow(cur);
         else if (projCur) startIn(projCur.id);
-        break;
-      case 'e':
-        if (cur?.session)
-          sessions
-            .markSeen(cur.session.id)
-            .catch((err: unknown) => toasts.error(err, t('Marking the session seen failed')));
         break;
       case 'i':
         idleOpen = !idleOpen;
@@ -241,12 +237,12 @@
             type="button"
             class="k-caption caption fold"
             data-testid="overview-group"
-            data-state="idle"
+            data-state="finished"
             aria-expanded={idleShown}
             onclick={() => (idleOpen = !idleOpen)}
           >
             <Icon name={idleShown ? 'chevron-down' : 'chevron-right'} size={14} />
-            {tn('{n} idle', '{n} idle', l.count)}
+            {tn('{n} finished', '{n} finished', l.count)}
           </button>
         {:else}
           <OverviewRow
@@ -254,6 +250,7 @@
             selected={cur?.id === l.row.id}
             tint={fresh.has(l.row.id)}
             elapsed={elapsed(clock.now - l.row.at)}
+            now={clock.now}
             onselect={() => {
               selId = l.row.id;
               root?.focus();

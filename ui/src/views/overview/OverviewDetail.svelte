@@ -4,6 +4,7 @@
   import { t } from '$lib/i18n/index.svelte';
   import type { SessionInfo } from '$lib/gen';
   import { sessionTextTail } from '$lib/ipc/commands';
+  import { isDecision } from '$lib/state';
   import { work } from '$lib/stores';
   import { Button, Icon, ICON_FOR } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
@@ -58,7 +59,7 @@
   {#if tail.id === session.id && tail.text}<pre
       class="tail"
       data-testid="overview-tail">{tail.text}</pre>{/if}
-  {#if row.state === 'needs'}{#key session.id}<ClaudeAnswer
+  {#if isDecision(row.state)}{#key session.id}<ClaudeAnswer
         {session}
         tail={tail.id === session.id ? tail.text : ''}
         {onleave}

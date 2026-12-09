@@ -1,7 +1,8 @@
 <script lang="ts">
   // One Overview row (DIRECTION §5.1): state icon, title, project, Claude or workflow icon, elapsed; a second line by state.
   import { t } from '$lib/i18n/index.svelte';
-  import { Icon, LineSwatch, StateIcon } from '$lib/ui';
+  import { reasonOf, reasonOfRun, STATE_MARK } from '$lib/state';
+  import { Icon, LineSwatch, StateIcon, relativeTime } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { questionOf } from '../work/phase';
@@ -13,15 +14,17 @@
     /** Just entered Needs you: the background tint plays once. */
     tint: boolean;
     elapsed: string;
+    /** The clock (ms) the last-output age reads. */
+    now: number;
     onselect: () => void;
     onopen: () => void;
     ontinted: () => void;
   }
 
-  let { row, selected, tint, elapsed, onselect, onopen, ontinted }: Props = $props();
+  let { row, selected, tint, elapsed, now, onselect, onopen, ontinted }: Props = $props();
 
   const second = $derived.by(() => {
-    if (row.run) return [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
+    if (row.run) return reasonOfRun(row.run) ?? [row.run.phase, row.run.agent].filter(Boolean).join(' › ');
     const { session: s, outside: o } = row;
     if (o) return o.preview ?? '';
     if (!s) return '';
@@ -29,11 +32,15 @@
       case 'needs':
         return questionOf(s)?.question ?? s.claude?.preview ?? '';
       case 'working':
-        return s.claude?.tasks.find((k) => k.state === 'in_progress')?.title ?? s.claude?.preview ?? '';
+      case 'stalled':
+        return [
+          s.claude?.tasks.find((k) => k.state === 'in_progress')?.title ?? s.claude?.preview,
+          s.last_output_ms != null && t('Last output {ago}', { ago: relativeTime(s.last_output_ms, now) }),
+        ]
+          .filter(Boolean)
+          .join(' · ');
       case 'failed':
-        return s.exit_code
-          ? t('Exited with code {code}.', { code: s.exit_code })
-          : (s.claude?.preview ?? t('Error'));
+        return reasonOf(s) ?? '';
       default:
         return s.claude?.preview ?? '';
     }
@@ -83,7 +90,7 @@
           total: track.length,
           phase: row.run.phase,
         })}
-        style:--dot={`var(--k-state-${row.state})`}
+        style:--dot={`var(--k-state-${STATE_MARK[row.state]})`}
         >{#each track as s, i (i)}<i class={s}></i>{/each}</span
       >{/if}{#if row.outside}<span class="outside">{second ? '· ' : ''}{t('outside Kelta')}</span>{/if}
   </span>

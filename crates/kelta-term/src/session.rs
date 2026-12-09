@@ -143,6 +143,8 @@ pub(crate) struct State {
     pub bytes_in: u64,
     /// Emit `Activity` on the next output (set at spawn and when the view goes away).
     pub activity_pending: bool,
+    /// When `TerminalEvent::Output` last went out (#651).
+    pub last_output_event: Option<Instant>,
     /// `(code, signal)` once the child exited.
     pub exit: Option<(Option<i32>, Option<i32>)>,
     pub last_viewed: u64,
@@ -162,6 +164,7 @@ impl State {
             sink: None,
             bytes_in: 0,
             activity_pending: true,
+            last_output_event: None,
             exit: None,
             last_viewed: 0,
             released_at: None,

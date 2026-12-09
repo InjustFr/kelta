@@ -514,6 +514,9 @@ async fn global_mcp_serves_the_board_tools() {
     assert_eq!(v["error"]["code"], -32602);
     let (text, err) = global_call(port, "list_review_requests", json!({})).await;
     assert!(!err, "{text}");
+    let (text, err) =
+        global_call(port, "report_progress", json!({"key":"SHOP-142","phase":"Code","state":"failed"})).await;
+    assert!(err && text.contains("needs a note"), "{text}");
 
     // A stale revision writes nothing.
     let (text, err) =

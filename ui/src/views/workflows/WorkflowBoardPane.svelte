@@ -11,7 +11,7 @@
   import { toIpcError } from '$lib/ipc/transport';
   import { GLOBAL, projects, sessions, settings, toasts, ui, workflowRuns } from '$lib/stores';
   import { REFRESH_MS } from '$lib/stores/workflowRuns.svelte';
-  import { isStalled } from '$lib/state';
+  import { reasonOfRun } from '$lib/state';
   import {
     DURATION,
     EmptyState,
@@ -332,8 +332,7 @@
             <div class="lane">
               {#each col.cards as { run: r, state } (r.run_id)}
                 {@const title = titleOf(r, name)}
-                {@const stalled = state === 'failed' && isStalled(r, now)}
-                {@const detail = stalled ? t('Stalled') : col.finished ? r.result_status : r.agent}
+                {@const detail = reasonOfRun(r) ?? (col.finished ? r.result_status : r.agent)}
                 <button
                   type="button"
                   tabindex="-1"
@@ -352,7 +351,7 @@
                     root?.focus({ preventScroll: true });
                   }}
                 >
-                  <StateIcon {state} label={state === 'needs' || state === 'failed'} />
+                  <StateIcon {state} label={!col.finished || state !== 'finished'} />
                   <span class="key k-mono" title={r.ticket_key ?? r.run_id}>{cardKey(r)}</span>
                   <span class="title" {title}>{title}</span>
                   {#if r.project || detail}
@@ -362,8 +361,10 @@
                             color={r.project_id ? projects.byId(r.project_id)?.color : null}
                           /><span class="proj-name" title={r.project}>{r.project}</span></span
                         >{/if}
-                      {#if detail}<span class="detail" class:k-mono={col.finished && !stalled} title={detail}
-                          >{detail}</span
+                      {#if detail}<span
+                          class="detail"
+                          class:k-mono={col.finished && r.status === 'completed'}
+                          title={detail}>{detail}</span
                         >{/if}
                     </span>
                   {/if}
@@ -710,7 +711,7 @@
     color: var(--k-ink);
   }
 
-  .card[data-state='idle'] .title {
+  .card[data-state='finished'] .title {
     color: var(--k-ink-2);
   }
 

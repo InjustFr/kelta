@@ -374,6 +374,7 @@ impl Core {
                 lifecycle: Lifecycle::Dormant,
                 pid: None,
                 exit_code: None,
+                last_output_ms: None,
                 work_item_id: row.work_item_id.clone(),
                 claude,
                 editor,
@@ -887,6 +888,7 @@ impl Core {
             lifecycle: Lifecycle::Live,
             pid: None,
             exit_code: None,
+            last_output_ms: None,
             work_item_id: spec.work_item_id.clone(),
             claude: is_claude.then(|| ClaudeMeta {
                 session_uuid: claude_uuid.clone().unwrap_or_default(),
@@ -1534,8 +1536,8 @@ impl Core {
         let project = self.project_info(&info.project_id).map(|p| p.name).unwrap_or_default();
         let tr = |en| kelta_proto::i18n::tr(settings.app.language, en).replace("{}", &info.name);
         let (title, urgency) = match kind {
-            NotifyKind::ClaudeNeedsInput => (tr("{} needs input"), Urgency::Critical),
-            NotifyKind::ClaudeDone => (tr("{} finished"), Urgency::Normal),
+            NotifyKind::ClaudeNeedsInput => (tr("Needs you: {}"), Urgency::Critical),
+            NotifyKind::ClaudeDone => (tr("Your turn: {}"), Urgency::Normal),
             NotifyKind::BellBackground => (tr("Bell in {}"), Urgency::Low),
             _ => (info.name.clone(), Urgency::Normal),
         };
@@ -1895,6 +1897,15 @@ impl Core {
                     };
                     self.apply_decision(id, status::apply_activity(&state, is_claude), source, None);
                 }
+            }
+            TerminalEvent::Output => {
+                let info = {
+                    let mut s = self.sessions.lock();
+                    let Some(e) = s.get_mut(id) else { return };
+                    e.info.last_output_ms = Some(crate::workflow_board::ms(std::time::SystemTime::now()));
+                    e.info.clone()
+                };
+                self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
             }
             TerminalEvent::Exited { code, signal } => self.on_exited(id, code, signal),
             TerminalEvent::AckTimeout { .. } => self.on_ack_timeout(),
