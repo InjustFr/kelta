@@ -231,6 +231,23 @@ describe('a run folds into its session row (#696)', () => {
     ).toEqual(expect.arrayContaining(['wf_x1', 'wf_x2']));
   });
 
+  it("a run on the session's ticket launched from another Claude folds into the session row", () => {
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === RUN ? { ...r, session_uuid: 'f0000000-0000-4000-8000-0000000000ff' } : r,
+    );
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.run?.run_id).toBe(RUN);
+  });
+
+  it('a failed or stalled run stays its own row, with its own state', () => {
+    workflowRuns.list = workflowRuns.list.map((r) => (r.run_id === RUN ? { ...r, status: 'failed' } : r));
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows.map((r) => [isRunRow(r), r.state])).toEqual(expect.arrayContaining([[true, 'failed']]));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => !isRunRow(r))!.run).toBeNull();
+  });
+
   it('the palette still lists every run as its own row', () => {
     expect(
       homeRows(Date.now(), true)

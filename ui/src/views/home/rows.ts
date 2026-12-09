@@ -97,20 +97,33 @@ const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 const ticketKeyOf = (s: SessionInfo): string | null =>
   (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
 
-/** The run each listed session's row carries, by session id: the run of its own ticket, else its only run. Runs of the same parent session for other work stay their own rows. */
-function foldedRuns(listed: readonly SessionInfo[]): Map<string, WorkflowRecentRun> {
+/** The live run each listed session's row carries, by session id: the most recent run on its own ticket, else the only run of its Claude session. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
+function foldedRuns(listed: readonly SessionInfo[], now: number): Map<string, WorkflowRecentRun> {
   const bySession = new Map<string, WorkflowRecentRun>();
   const taken = new Set<string>();
-  for (const s of listed) {
-    const key = ticketKeyOf(s);
-    const own = workflowRuns.list.filter(
-      (r) => r.session_uuid === s.claude?.session_uuid && !taken.has(r.run_id),
-    );
-    const only = own.length === 1 && !(key && own[0]!.ticket_key) ? own[0] : undefined;
-    const run = own.find((r) => key && r.ticket_key === key) ?? only;
-    if (!run) continue;
+  const live = workflowRuns.list.filter((r) =>
+    ['needs', 'working'].includes(stateOfRun(r, sessions.all, now)),
+  );
+  const free = () => live.filter((r) => !taken.has(r.run_id));
+  const claim = (s: SessionInfo, run: WorkflowRecentRun | undefined) => {
+    if (!run) return;
     bySession.set(s.id, run);
     taken.add(run.run_id);
+  };
+  for (const s of listed) {
+    const key = ticketKeyOf(s);
+    if (key)
+      claim(
+        s,
+        free()
+          .filter((r) => r.ticket_key === key)
+          .sort((a, b) => b.started_at_ms - a.started_at_ms)[0],
+      );
+  }
+  for (const s of listed) {
+    if (bySession.has(s.id)) continue;
+    const own = free().filter((r) => r.session_uuid === s.claude?.session_uuid);
+    if (own.length === 1 && !(ticketKeyOf(s) && own[0]!.ticket_key)) claim(s, own[0]);
   }
   return bySession;
 }
@@ -118,7 +131,7 @@ function foldedRuns(listed: readonly SessionInfo[]): Map<string, WorkflowRecentR
 /** `asked` keeps every run as its own row (the palette finds every run). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
-  const folded = asked ? new Map<string, WorkflowRecentRun>() : foldedRuns(listed);
+  const folded = asked ? new Map<string, WorkflowRecentRun>() : foldedRuns(listed, now);
   const foldedIds = new Set([...folded.values()].map((r) => r.run_id));
   return [
     ...listed.map((s) => {
