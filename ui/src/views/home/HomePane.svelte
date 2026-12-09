@@ -154,7 +154,8 @@
     const r = rows.find((x) => x.id === panelId);
     return r && kindOf(r) === 'failed' && canDrop(r) ? r : null;
   });
-  const dropTarget = $derived(!selId && panelDrop ? panelDrop : cur);
+  const picked = $derived(visible.some((r) => r.id === selId));
+  const dropTarget = $derived(!picked && panelDrop ? panelDrop : cur);
 
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
@@ -265,7 +266,10 @@
       {rows}
       now={clock.now}
       {shown}
-      onleave={() => root?.focus()}
+      onleave={() => {
+        selId = null;
+        root?.focus();
+      }}
       oncurrent={(id) => (panelId = id)}
     />
     {#if firstRun}

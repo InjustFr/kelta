@@ -175,3 +175,21 @@ test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
+
+test('Drop reaches a failed decision once the lane picked in the list has left it', async ({ page }) => {
+  await boot(page);
+  await only(page, {});
+  await page.keyboard.press('ArrowDown');
+  const id = await page.locator('[data-testid="home-list"] [aria-current="true"]').getAttribute('data-id');
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'error', lifecycle: 'live' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id!);
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await page.keyboard.press(DROP);
+  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
+});
