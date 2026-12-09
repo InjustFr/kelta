@@ -42,11 +42,8 @@
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import { blockedReason } from '../work/actions';
   import { questionOf } from '../work/phase';
-<<<<<<< HEAD
   import { onStop } from '../work/ui.svelte';
-=======
   import { lane } from '../capture/lane.svelte';
->>>>>>> origin/main
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
