@@ -2890,7 +2890,6 @@
   "Solo": "Solo",
   "I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.": "Ich arbeite allein: Mein offener, gepushter Pull Request mit bestandenen Prüfungen gilt als Bereit zum Mergen, nicht als In Review.",
   "Open Workflows": "Workflows öffnen",
-  "{name} run": "Lauf von {name}",
   "Finished": "Beendet",
   "Stalled": "Hängt",
   "Workspace": "Arbeitsbereich",

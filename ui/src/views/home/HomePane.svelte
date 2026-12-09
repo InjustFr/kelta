@@ -20,8 +20,10 @@
   import { chordFor } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
+  import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
   import { blockedReason } from '../work/actions';
+  import { onStop } from '../work/ui.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
   import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
@@ -145,6 +147,12 @@
 
   const curItem = $derived(cur?.item ?? null);
 
+  /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
+  const stopSelected = (): boolean =>
+    !!cur &&
+    (cur.id === selId || !recentStop()) &&
+    stopRow(cur, anchorOf(root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)));
+
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
     if (!shown) return;
@@ -223,6 +231,7 @@
   data-page
   data-testid="home-pane"
   bind:this={root}
+  use:onStop={stopSelected}
   tabindex="0"
   role="group"
   aria-label={t('Home')}

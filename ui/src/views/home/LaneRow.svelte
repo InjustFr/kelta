@@ -24,7 +24,7 @@
   const detail = $derived(
     row.state === 'needs' && row.session
       ? (questionOf(row.session)?.question ?? null)
-      : row.state === 'failed'
+      : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
         ? row.run
           ? reasonOfRun(row.run)
           : row.session
