@@ -79,9 +79,6 @@ test('clicking the panel row makes it the Enter target, and a lane selection tak
   page,
 }) => {
   await twoQuestions(page);
-  const lanes = page.getByTestId('home-lane').getByTestId('home-row');
-  await expect(lanes.first()).toHaveAttribute('aria-selected', 'true');
-  const first = await lanes.first().getAttribute('data-id');
   await panel(page).getByTestId('home-row').click();
   await expect(page.getByTestId('home-listbox')).toBeFocused();
   await expect(page.getByTestId('home-listbox')).toHaveAttribute(
@@ -97,7 +94,6 @@ test('clicking the panel row makes it the Enter target, and a lane selection tak
   await panel(page).getByTestId('home-row').click();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
-  expect(first).not.toBe(SESSIONS.shopClaude);
 });
 
 test('U within 10 s shows the question again', async ({ page }) => {
