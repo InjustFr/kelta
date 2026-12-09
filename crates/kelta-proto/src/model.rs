@@ -28,6 +28,9 @@ pub struct ProjectInfo {
     pub icon: Option<String>,
     pub repos: Vec<RepoInfo>,
     pub tracker: Option<TrackerBinding>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub deploy_after_merge: Option<bool>,
     pub open: bool,
     pub active: bool,
     pub attention: AttentionSummary,
@@ -803,6 +806,8 @@ pub struct WorkItem {
     /// Merge when ready armed (`work_arm_merge`): the host merges the PR, then Kelta runs Finish once.
     #[serde(default)]
     pub auto_finish: bool,
+    #[serde(default)]
+    pub deploy_after_merge: bool,
     /// When Park (`work_park`, #142) stopped the item's Claude; cleared when that Claude spawns again.
     #[serde(default)]
     #[ts(optional = nullable)]
@@ -1010,6 +1015,12 @@ pub struct DeltaFile {
     pub deletions: u32,
     pub test: bool,
     pub generated: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FileDiff {
+    pub path: String,
+    pub text: String,
 }
 
 /// Lifecycle of a review note: `sent` with the next message to Claude, then `touched` /

@@ -50,8 +50,9 @@ use kelta_proto::events::{BusEvent, bus};
 use kelta_proto::ext::BlockingOutcome;
 use kelta_proto::ids::{AccountId, ProjectId, SessionId, WorkItemId};
 use kelta_proto::model::{
-    DeltaFile, EditorTarget, FinishMergedReport, FinishOpts, GitStatus, RebaseOp, SendFile, SessionInfo,
-    ShipOrigin, StartWorkPlan, StepStatus, TemplatePreview, WORK_STEPS, WorkItem, WorkSource, WorkStepStatus,
+    DeltaFile, EditorTarget, FileDiff, FinishMergedReport, FinishOpts, GitStatus, RebaseOp, SendFile,
+    SessionInfo, ShipOrigin, StartWorkPlan, StepStatus, TemplatePreview, WORK_STEPS, WorkItem, WorkSource,
+    WorkStepStatus,
 };
 use kelta_proto::tracker::TicketRef;
 use parking_lot::{Mutex, RwLock};
@@ -348,14 +349,19 @@ impl WorkService {
     }
 
     /// `work_arm_merge`: the host merges the PR when ready, then the merge runs Finish (`auto_finish`).
-    pub async fn arm_merge(&self, id: &WorkItemId, method: MergeMethod) -> Result<WorkItem, KeltaError> {
+    pub async fn arm_merge(
+        &self,
+        id: &WorkItemId,
+        method: MergeMethod,
+        deploy: bool,
+    ) -> Result<WorkItem, KeltaError> {
         self.ensure_listener();
-        self.arm_merge_impl(id, Some(method)).await
+        self.arm_merge_impl(id, Some(method), deploy).await
     }
 
     /// `work_disarm_merge`.
     pub async fn disarm_merge(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {
-        self.arm_merge_impl(id, None).await
+        self.arm_merge_impl(id, None, false).await
     }
 
     /// `work_resolve_sent_threads`: resolve the threads the last Fix with Claude handed over.
@@ -395,6 +401,11 @@ impl WorkService {
         path: Option<&str>,
     ) -> Result<SessionInfo, KeltaError> {
         self.diff_impl(id, delta, from, path).await
+    }
+
+    /// `work_diff_text`: `<base>...HEAD` per file (the session page's review).
+    pub async fn diff_text(&self, id: &WorkItemId) -> Result<Vec<FileDiff>, KeltaError> {
+        self.diff_text_impl(id).await
     }
 
     /// `work_delta_files`: the files of `reviewed..last` with their `+a −b` (empty before the first `Stop`).
@@ -581,7 +592,7 @@ impl WorkService {
 
     /// Persist + publish `work.updated`. The hook-owned fields (`review_due`, `claude_replied`, `claude_at`,
     /// `claude_message`, `delta`, `cost_usd`, a stored `claude_uuid`), Louis's `next_note` / `left_at`, the park (`parked_at`, `nvim_kept`), a run's claim (`run`), the armed merge
-    /// (`auto_finish`), `rebase` and the fix loop's `sent_threads` / `feedback_at` are never written here: `item` takes the stored ones, so a long
+    /// (`auto_finish`, `deploy_after_merge`), `rebase` and the fix loop's `sent_threads` / `feedback_at` are never written here: `item` takes the stored ones, so a long
     /// operation's final save cannot undo a hook that arrived while it ran (FLOW §2.3). Only
     /// [`Self::update`] writes them; `item`'s uuid is kept only while none is stored (first start).
     pub(crate) async fn save(&self, item: &mut WorkItem) -> Result<(), KeltaError> {
@@ -601,6 +612,7 @@ impl WorkService {
                 item.nvim_kept = cur.nvim_kept;
                 item.run = cur.run;
                 item.auto_finish = cur.auto_finish;
+                item.deploy_after_merge = cur.deploy_after_merge;
                 item.rebase = cur.rebase;
                 item.sent_threads = cur.sent_threads;
                 item.feedback_at = cur.feedback_at;

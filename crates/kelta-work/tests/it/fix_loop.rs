@@ -416,7 +416,7 @@ async fn a_resume_in_flight_keeps_an_armed_merge_and_the_checks_sent_meanwhile()
     }
     assert_eq!(writes(), 1);
     // ...meanwhile the user arms the merge, and Claude's next turn gets the failing checks held.
-    assert!(w.arm_merge(&item.id, MergeMethod::Squash).await.unwrap().auto_finish);
+    assert!(w.arm_merge(&item.id, MergeMethod::Squash, false).await.unwrap().auto_finish);
     set_status(&fx, &sid, SessionStatus::Working, StatusSource::Hook);
     assert_eq!(w.fix_checks(&pr).await.unwrap(), "sent 1 failed check");
     gate.add_permits(1000);

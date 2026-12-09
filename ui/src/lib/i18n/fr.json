@@ -3050,5 +3050,41 @@
   "CI failing": "CI en échec",
   "Failed at {phase}": "Échec à {phase}",
   "{label}, shown": "{label}, affichées",
-  "{label}, hidden": "{label}, masquées"
+  "{label}, hidden": "{label}, masquées",
+  "Next file": "Fichier suivant",
+  "Previous file": "Fichier précédent",
+  "Comment on line": "Commenter la ligne",
+  "Mark viewed": "Marquer comme vu",
+  "The change": "Le changement",
+  "Claude's summary": "Résumé de Claude",
+  "File {n} of {total}": "Fichier {n} sur {total}",
+  "File": "Fichier",
+  "Change": "Changement",
+  "You": "Vous",
+  "{who}, on this line:": "{who}, sur cette ligne :",
+  "Comment on this line": "Commenter cette ligne",
+  "Binary file": "Fichier binaire",
+  "No change against the base branch.": "Aucun changement par rapport à la branche de base.",
+  "Approve and merge after CI": "Approuver et fusionner après la CI",
+  "Approve now and it merges as soon as CI passes.": "Approuvez maintenant : la fusion se fait dès que la CI passe.",
+  "Then deploy to production": "Puis déployer en production",
+  "What should change? It goes back to Claude on the same branch.": "Que faut-il changer ? Cela retourne à Claude sur la même branche.",
+  "Send back to Claude": "Renvoyer à Claude",
+  "Sent back to Claude.": "Renvoyé à Claude.",
+  "Merging now": "Fusion en cours",
+  "Merging when {check} passes": "Fusion quand {check} passe",
+  "Merging when CI passes": "Fusion quand la CI passe",
+  "Cancel the merge": "Annuler la fusion",
+  "+{add} −{del} in {n} files": {
+    "one": "+{add} −{del} dans {n} fichier",
+    "other": "+{add} −{del} dans {n} fichiers"
+  },
+  "{n} files ▾": {
+    "one": "{n} fichier ▾",
+    "other": "{n} fichiers ▾"
+  },
+  "{n} line comments go with it": {
+    "one": "{n} commentaire de ligne l’accompagne",
+    "other": "{n} commentaires de ligne l’accompagnent"
+  }
 }

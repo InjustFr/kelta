@@ -24,7 +24,10 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
+  import DiffView from './DiffView.svelte';
   import { stations } from './page';
+  import { disarm, mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
+  import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
@@ -79,6 +82,10 @@
     !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
   );
 
+  const review = $derived(reviewing(item, phase));
+  const draft = $derived(new ReviewDraft(item?.id ?? content.id));
+  let ship = $state<ReturnType<typeof ShipPanel>>();
+
   let replying = $state(false);
   let root = $state<HTMLElement>();
 
@@ -107,7 +114,8 @@
         if (row) void openRow(row);
       },
       'lane.reply': () => {
-        if (session) void reply();
+        if (review) ship?.request();
+        else if (session) void reply();
       },
     });
   });
@@ -115,8 +123,9 @@
   const footer = $derived<FooterKey[]>([
     { ids: ['page.leave'] },
     ...(row ? [{ ids: ['page.terminal'] }] : []),
-    ...(session ? [{ ids: ['lane.reply'] }] : []),
+    ...(session || review ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
+    ...(review ? reviewKeys(!!item?.auto_finish) : []),
     { ids: ['palette.open'] },
   ]);
 </script>
@@ -140,6 +149,16 @@
         <h1 class="title" data-testid="session-title" {title}>{title}</h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
+          {#if review && item?.auto_finish}
+            <span class="merging" data-testid="session-merging">{mergingWord(item)}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="session-merge-cancel"
+              title={tip(t('Cancel the merge'), 'page.undo')}
+              onclick={() => item && void disarm(item)}>{t('Cancel')}</Button
+            >
+          {/if}
           {#if project}
             <span class="project"><LineSwatch color={project.color} />{project.name}</span>
           {/if}
@@ -209,9 +228,15 @@
               root?.focus();
             }}
           />
+        {:else if review && item}
+          <DiffView {item} {draft} active={visible && focused} />
         {/if}
       </section>
-      <aside class="right" data-testid="session-ship"></aside>
+      <aside class="right" data-testid="session-ship">
+        {#if review && item}
+          <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
+        {/if}
+      </aside>
     </div>
     <KeyFooter keys={footer} />
   {:else}
@@ -288,6 +313,12 @@
 
   .status[data-mark='failed'] {
     color: var(--fail);
+  }
+
+  .merging {
+    flex: none;
+    font-weight: 600;
+    color: var(--ink-1);
   }
 
   .project {

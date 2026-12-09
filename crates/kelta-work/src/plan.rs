@@ -400,6 +400,7 @@ pub async fn preview(
         icon: None,
         repos: vec![repo.clone()],
         tracker: None,
+        deploy_after_merge: None,
         open: true,
         active: true,
         attention: Default::default(),

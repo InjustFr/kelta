@@ -156,7 +156,7 @@ registerAction('scope.clear', () => listScope.set(null));
 // shortcut: the board is gone (#658), ⌘E lands on Home; retire the action in kelta-proto actions.rs when the keymap is next touched.
 registerAction('workflows.open', () => openView('overview'));
 registerAction('rail.toggle', () => sidebar.toggle());
-registerAction('page.undo', () => void toasts.undo());
+registerAction('page.undo', async () => void (toasts.undo() || (await dispatch('page.cancel'))));
 registerAction('page.new', async () => void (await dispatch('capture.open')));
 registerAction('toast.run_last', async () => {
   const last = toasts.lastActionable;

@@ -253,9 +253,13 @@ const V21: &str = "CREATE TABLE IF NOT EXISTS work_events (seq INTEGER PRIMARY K
 /// v22: a work item's attempt (#672, `WorkItem.attempt`).
 const V22: &str = "ALTER TABLE work_items ADD COLUMN attempt_json TEXT;";
 
+/// v23: deploy after the armed merge (#669, `WorkItem.deploy_after_merge`).
+const V23: &str = "ALTER TABLE work_items ADD COLUMN deploy_after_merge INTEGER NOT NULL DEFAULT 0;";
+
 /// Ordered migrations; `MIGRATIONS.len()` == `kelta_proto::store::SCHEMA_VERSION`.
-pub const MIGRATIONS: &[&str] =
-    &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22];
+pub const MIGRATIONS: &[&str] = &[
+    V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23,
+];
 
 fn backfill_ticket_sources(c: &Connection, sources: &[Source]) -> rusqlite::Result<()> {
     let rows: Vec<(String, String)> = c

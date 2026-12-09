@@ -1,0 +1,63 @@
+// Review and ship on the session page (#669): the diff, request changes, approve and cancel the merge.
+import { expect, test, type Page } from '@playwright/test';
+
+import { boot, callsOf, dispatch } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+
+async function openReview(page: Page): Promise<void> {
+  await boot(page);
+  await page.evaluate((id) => {
+    const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
+    if (s) Object.assign(s, { status: 'done', attention: 'done' });
+  }, REVIEW);
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await expect(page.getByTestId('diff-row').first()).toBeVisible();
+}
+
+const dismissToast = (page: Page) =>
+  page.evaluate(() => {
+    const t = window.__kelta!.stores.toasts;
+    t.dismiss(t.undoId!);
+  });
+
+test('] and [ move between files', async ({ page }) => {
+  await openReview(page);
+  await expect(page.getByTestId('diff-file-at')).toHaveText('File 1 of 3');
+  await page.keyboard.press(']');
+  await expect(page.getByTestId('diff-file-at')).toHaveText('File 2 of 3');
+  await expect(page.getByRole('tab', { selected: true })).toContainText('login.rs');
+  await page.keyboard.press('[');
+  await expect(page.getByTestId('diff-file-at')).toHaveText('File 1 of 3');
+});
+
+test('C on a line, then ⌘↩, sends the comment to the session', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('diff-comment-input')).toBeFocused();
+  await page.keyboard.type('use the shared limiter');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect.poll(() => callsOf(page, 'work_send')).toHaveLength(1);
+  const args = (await callsOf(page, 'work_send'))[0]!.args as { id: string; prompt: string };
+  expect(args.id).toBe(A003);
+  expect(args.prompt).toContain('@src/auth/rate_limit.rs#L1');
+  expect(args.prompt).toContain('use the shared limiter');
+});
+
+test('A shows the cancel pill; U disarms the merge', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
+  await expect(page.getByTestId('session-merging')).toBeVisible();
+  await dismissToast(page);
+  await page.keyboard.press('u');
+  await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
+  await expect(page.getByTestId('session-merging')).toBeHidden();
+});

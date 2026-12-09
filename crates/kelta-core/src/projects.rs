@@ -140,6 +140,7 @@ impl Core {
                     })
                     .collect(),
                 tracker: self.project_binding(&c.id),
+                deploy_after_merge: c.deploy_after_merge,
                 open: st.open.contains(id),
                 active: st.active.as_ref() == Some(id),
                 attention,
@@ -152,6 +153,7 @@ impl Core {
                 icon: None,
                 repos: Vec::new(),
                 tracker: None,
+                deploy_after_merge: None,
                 open: st.open.contains(id),
                 active: st.active.as_ref() == Some(id),
                 attention,
