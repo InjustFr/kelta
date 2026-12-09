@@ -9,7 +9,7 @@ use kelta_proto::error::KeltaError;
 use kelta_proto::events::Toast;
 use kelta_proto::ids::{SessionId, WorkItemId};
 use kelta_proto::model::{
-    Lifecycle, NoteState, ReviewNote, ReviewNotes, SessionInfo, StatusSource, WorkItem,
+    FileDiff, Lifecycle, NoteState, ReviewNote, ReviewNotes, SessionInfo, StatusSource, WorkItem,
 };
 
 use crate::fixloop::{busy, claude_of};
@@ -72,6 +72,29 @@ pub(crate) fn hunks(diff: &str) -> Vec<(&str, u32, u32)> {
             let (Ok(s), Ok(c)) = (start.parse::<u32>(), count.parse::<u32>()) else { continue };
             // A pure insertion (`-s,0`) sits after line s.
             out.push((path, s, s + c.saturating_sub(1)));
+        }
+    }
+    out
+}
+
+pub(crate) fn file_diffs(diff: &str) -> Vec<FileDiff> {
+    let mut out: Vec<FileDiff> = Vec::new();
+    let mut header = false;
+    for l in diff.split_inclusive('\n') {
+        if let Some(rest) = l.strip_prefix("diff --git a/") {
+            header = true;
+            let path = rest.trim_end().rsplit_once(" b/").map_or("", |(_, b)| b);
+            out.push(FileDiff { path: path.to_owned(), text: String::new() });
+            continue;
+        }
+        let Some(f) = out.last_mut() else { continue };
+        if !header {
+            f.text.push_str(l);
+        } else if let Some(p) = l.strip_prefix("+++ b/") {
+            f.path = p.trim_end().to_owned();
+        } else if l.starts_with("@@ ") || l.starts_with("Binary files ") {
+            header = false;
+            f.text.push_str(l);
         }
     }
     out
@@ -405,5 +428,24 @@ mod tests {
         assert!(!touched(&h, &note("src/a.rs", 37, 44, "")));
         assert!(touched(&h, &note("src/a.rs", 55, 60, "")), "an insertion after line 50");
         assert!(!touched(&h, &note("src/b.rs", 30, 30, "")), "another file");
+    }
+
+    #[test]
+    fn file_diffs_split_per_file() {
+        let diff = "diff --git a/src/a.rs b/src/a.rs\nindex 1..2 100644\n--- a/src/a.rs\n+++ b/src/a.rs\n\
+                    @@ -1,2 +1,2 @@\n x\n-y\n+z\n\
+                    diff --git a/old.rs b/new.rs\nsimilarity index 80%\nrename from old.rs\nrename to new.rs\n\
+                    --- a/old.rs\n+++ b/new.rs\n@@ -3 +3 @@\n-a\n+b\n\
+                    diff --git a/gone.rs b/gone.rs\ndeleted file mode 100644\n--- a/gone.rs\n+++ /dev/null\n\
+                    @@ -1 +0,0 @@\n-q\n\
+                    diff --git a/logo.png b/logo.png\nnew file mode 100644\nBinary files /dev/null and b/logo.png differ\n";
+        let got: Vec<(String, String)> = file_diffs(diff).into_iter().map(|f| (f.path, f.text)).collect();
+        let want = [
+            ("src/a.rs", "@@ -1,2 +1,2 @@\n x\n-y\n+z\n"),
+            ("new.rs", "@@ -3 +3 @@\n-a\n+b\n"),
+            ("gone.rs", "@@ -1 +0,0 @@\n-q\n"),
+            ("logo.png", "Binary files /dev/null and b/logo.png differ\n"),
+        ];
+        assert_eq!(got, want.map(|(p, t)| (p.to_owned(), t.to_owned())));
     }
 }

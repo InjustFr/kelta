@@ -8,7 +8,7 @@ use std::path::Path;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use kelta_proto::error::KeltaError;
 use kelta_proto::ids::WorkItemId;
-use kelta_proto::model::{DeltaFile, ReviewDelta, WorkItem};
+use kelta_proto::model::{DeltaFile, FileDiff, ReviewDelta, WorkItem};
 
 use crate::WorkService;
 use crate::git::{self, LOCAL_TIMEOUT};
@@ -215,6 +215,30 @@ impl WorkService {
         let env = self.env(&item.project_id, &item.repo_id)?;
         let from = self.reviewed_base(&env, &item).await?;
         delta_files(wt, &from, &last, &env.settings.reviews.ignore_globs).await
+    }
+
+    pub(crate) async fn diff_text_impl(&self, id: &WorkItemId) -> Result<Vec<FileDiff>, KeltaError> {
+        let item = self.load(id).await?;
+        let wt = &item.worktree;
+        if !wt.is_dir() {
+            return Ok(Vec::new());
+        }
+        let env = self.env(&item.project_id, &item.repo_id)?;
+        let Some(base) = Self::base_ref(&env, &item).await? else { return Ok(Vec::new()) };
+        let range = format!("{base}...HEAD");
+        let args = [
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "-M",
+            "--no-color",
+            "--no-ext-diff",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            &range,
+        ];
+        let out = git::run_ok(wt, &args, LOCAL_TIMEOUT).await?;
+        Ok(crate::notes::file_diffs(&out.stdout))
     }
 
     /// Mark reviewed: `reviewed` = `last` (a fresh snapshot when Claude never stopped yet).

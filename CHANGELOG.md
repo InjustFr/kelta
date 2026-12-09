@@ -2,6 +2,14 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.25.0](https://github.com/InjustFr/kelta/compare/v1.24.0...v1.25.0) (2026-12-09)
+
+### Features
+
+* **ui:** failed landing shows the reason, where it stopped, the log, Retry or the terminal ([#714](https://github.com/InjustFr/kelta/issues/714)) ([75b93bc](https://github.com/InjustFr/kelta/commit/75b93bce81bb85aabad16be24acf9bd94152b880))
+* **ui:** review and ship in the session page: diff, request changes, approve merge ([#716](https://github.com/InjustFr/kelta/issues/716)) ([9aed9b1](https://github.com/InjustFr/kelta/commit/9aed9b193ccff456a7cf006666ab9e189ca86c66))
+* **ui:** running session shows Claude's activity, plan and a steer box; Your turn reply ([#715](https://github.com/InjustFr/kelta/issues/715)) ([b594e0f](https://github.com/InjustFr/kelta/commit/b594e0fa52b2595fe5c8138c00fb5a4d3e8ff487))
+
 ## [1.24.0](https://github.com/InjustFr/kelta/compare/v1.23.0...v1.24.0) (2026-12-09)
 
 ### Features

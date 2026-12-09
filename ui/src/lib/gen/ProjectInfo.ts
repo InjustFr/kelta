@@ -8,7 +8,7 @@ export type ProjectInfo = { id: ProjectId, name: string,
 /**
  * As stored: `line:<hue>[-cased]`, a legacy `theme:<slot>` or a `#rrggbb` hex; only the UI resolves it to a colour.
  */
-color: string | null, icon: string | null, repos: Array<RepoInfo>, tracker: TrackerBinding | null, open: boolean, active: boolean, attention: AttentionSummary, 
+color: string | null, icon: string | null, repos: Array<RepoInfo>, tracker: TrackerBinding | null, deploy_after_merge?: boolean | null, open: boolean, active: boolean, attention: AttentionSummary, 
 /**
  * `true` for the built-in Home project.
  */

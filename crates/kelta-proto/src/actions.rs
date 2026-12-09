@@ -169,6 +169,12 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("lane.prev", "Move up", ["k", "up"], linux["k", "up"], None, Page),
     a!("lane.open", "Open", ["enter"], linux["enter"], None, Page),
     a!("page.terminal", "Open terminal", ["t"], linux["t"], None, Page),
+    a!("diff.next_file", "Next file", ["]"], linux["]"], None, Page),
+    a!("diff.prev_file", "Previous file", ["["], linux["["], None, Page),
+    a!("diff.next_hunk", "Next hunk", ["."], linux["."], None, Page),
+    a!("diff.prev_hunk", "Previous hunk", [","], linux[","], None, Page),
+    a!("diff.comment", "Comment on line", ["c"], linux["c"], None, Page),
+    a!("diff.viewed", "Mark viewed", ["v"], linux["v"], None, Page),
     a!("decision.choose.1", "Choose 1", ["1"], linux["1"], None, Page),
     a!("decision.choose.2", "Choose 2", ["2"], linux["2"], None, Page),
     a!("decision.choose.3", "Choose 3", ["3"], linux["3"], None, Page),
@@ -331,6 +337,12 @@ mod tests {
             ("lane.prev".into(), vec!["k", "up"]),
             ("lane.open".into(), vec!["enter"]),
             ("page.terminal".into(), vec!["t"]),
+            ("diff.next_file".into(), vec!["]"]),
+            ("diff.prev_file".into(), vec!["["]),
+            ("diff.next_hunk".into(), vec!["."]),
+            ("diff.prev_hunk".into(), vec![","]),
+            ("diff.comment".into(), vec!["c"]),
+            ("diff.viewed".into(), vec!["v"]),
         ];
         for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] {
             keys.push((format!("decision.choose.{n}"), vec![n]));

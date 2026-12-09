@@ -310,3 +310,31 @@ async fn a_message_held_while_a_saga_step_runs_survives_the_step_save() {
     }
     assert_eq!(fx.core.written_text(&claude), "\x1b[200~held mid-step\x1b[201~\r");
 }
+
+#[tokio::test]
+async fn diff_text_returns_each_file_and_its_hunks() {
+    if !has_git() {
+        eprintln!("skipping: git not found");
+        return;
+    }
+    let fx = Fx::new();
+    let w = fx.service();
+    let mut t = samples::ticket_ref();
+    t.key = "SHOP-141".into();
+    let item = w.start(w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap()).await.unwrap();
+    let wt = &item.worktree;
+    std::fs::write(wt.join("a.rs"), "one\ntwo\n").unwrap();
+    std::fs::write(wt.join("b.rs"), "x\n").unwrap();
+    git(wt, &["add", "a.rs", "b.rs"]);
+    git(wt, &["commit", "-q", "-m", "a"]);
+    std::fs::write(wt.join("a.rs"), "one\n2\n").unwrap();
+    git(wt, &["commit", "-qam", "edit"]);
+    std::fs::write(wt.join("wip.rs"), "wip\n").unwrap();
+    let files = w.diff_text(&item.id).await.unwrap();
+    let rs: Vec<(&str, &str)> = files
+        .iter()
+        .filter(|f| f.path.ends_with(".rs"))
+        .map(|f| (f.path.as_str(), f.text.as_str()))
+        .collect();
+    assert_eq!(rs, [("a.rs", "@@ -0,0 +1,2 @@\n+one\n+2\n"), ("b.rs", "@@ -0,0 +1 @@\n+x\n")]);
+}

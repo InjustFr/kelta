@@ -298,6 +298,7 @@ impl WorkService {
         &self,
         id: &WorkItemId,
         method: Option<MergeMethod>,
+        deploy: bool,
     ) -> Result<WorkItem, KeltaError> {
         let item = self.load(id).await?;
         if item.kind == WorkKind::Review {
@@ -312,7 +313,12 @@ impl WorkService {
             None => host.disarm_auto_merge(&r).await?,
         }
         let on = method.is_some();
-        self.update(id, |w| std::mem::replace(&mut w.auto_finish, on) != on).await
+        self.update(id, |w| {
+            let changed = w.auto_finish != on || w.deploy_after_merge != deploy;
+            (w.auto_finish, w.deploy_after_merge) = (on, deploy);
+            changed
+        })
+        .await
     }
 
     pub(crate) async fn resolve_sent_impl(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {

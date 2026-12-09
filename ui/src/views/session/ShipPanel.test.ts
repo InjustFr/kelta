@@ -1,0 +1,54 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { ProjectInfo, WorkItem } from '$lib/gen';
+import { createMockTransport, type MockControls } from '$lib/ipc/mock';
+import { setTransport } from '$lib/ipc/transport';
+import { projects, settings, work } from '$lib/stores';
+
+import { ReviewDraft } from './review.svelte';
+import ShipPanel from './ShipPanel.svelte';
+
+let mock: MockControls;
+let item: WorkItem;
+let project: ProjectInfo;
+
+beforeEach(async () => {
+  const created = createMockTransport();
+  mock = created.controls;
+  setTransport(created.transport);
+  work.byId = {};
+  await Promise.all([work.load(), projects.load(), settings.load()]);
+  item = mock.state.work.find((w) => w.state.kind === 'pr_open')!;
+  project = projects.byId(item.project_id)!;
+});
+
+const mount = (deploy: boolean | null) =>
+  render(ShipPanel, {
+    props: {
+      item,
+      project: { ...project, deploy_after_merge: deploy },
+      draft: new ReviewDraft(item.id),
+      active: true,
+    },
+  });
+
+describe('ShipPanel', () => {
+  it('hides Then deploy for a project with no deploy step', () => {
+    mount(null);
+    expect(screen.queryByTestId('ship-deploy')).toBeNull();
+  });
+
+  it('a project with a deploy step ticks it by default and Approve stores it', async () => {
+    mount(true);
+    const box = screen.getByTestId('ship-deploy') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await fireEvent.click(screen.getByTestId('ship-approve'));
+    await waitFor(() =>
+      expect(mock.calls.find((c) => c.cmd === 'work_arm_merge')?.args).toMatchObject({
+        id: item.id,
+        deploy: true,
+      }),
+    );
+  });
+});
