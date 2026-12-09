@@ -48,7 +48,6 @@
   import { onActions, onRefresh } from '../work/ui.svelte';
   import AskBar from '../work/AskBar.svelte';
   import { askerOf, phaseNow } from '../work/live';
-  import { STAGES } from '../work/stage';
   import { outsidePhase, questionOf } from '../work/phase';
   import CommentDialog from './CommentDialog.svelte';
   import MoveDialogs from './MoveDialogs.svelte';
@@ -1123,7 +1122,7 @@
         <div class="list" style:--key-chars={keyChars}>
           <div class="cols" aria-hidden="true">
             <span></span>
-            <span class="ends"><span>{t(STAGES[0])}</span><span>{t(STAGES[STAGES.length - 1]!)}</span></span>
+            <span class="ends"><span>{t('Plan')}</span><span>{t('Done')}</span></span>
             <span class="right">{t('In status')}</span>
           </div>
           <VirtualList
@@ -1404,19 +1403,13 @@
   .list {
     display: flex;
     flex-direction: column;
-    --tk-stage: 166px;
+    --tk-stage: 216px; /* the 200px track and the cell's 16px padding */
     --tk-age: 64px;
   }
 
   .list > :global(:last-child) {
     flex: 1;
     min-height: 0;
-  }
-
-  @container (width < 1000px) {
-    .list {
-      --tk-stage: 136px;
-    }
   }
 
   .cols {

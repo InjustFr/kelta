@@ -742,7 +742,8 @@ impl ConfigService {
         let mut moves: Vec<(PathBuf, String)> = Vec::new();
         let mut bare = Vec::new();
         for (stem, e) in &self.inner.read().projects {
-            if e.file.issues.iter().any(|i| i.path == "project.color") {
+            // an invalid file cannot be written (commit_text_locked refuses): skip it, or it stalls the rest
+            if !e.file.valid || e.file.issues.iter().any(|i| i.path == "project.color") {
                 continue;
             }
             match e.config.color.as_deref() {

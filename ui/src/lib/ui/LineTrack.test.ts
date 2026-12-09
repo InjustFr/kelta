@@ -34,7 +34,7 @@ describe('LineTrack (#650)', () => {
 
   it('needs you: amber disc, nothing ahead', () => {
     const { q } = draw({ at: 'plan', state: 'needs' });
-    expect(q('.lamp')!.style.fill).toBe('var(--signal)');
+    expect(q('.lamp')!.style.fill).toBe('var(--signal-mark)');
     expect(q('.ahead')).toBeNull();
     expect(q('.travelled')).toBeNull(); // at Plan nothing is travelled yet
   });

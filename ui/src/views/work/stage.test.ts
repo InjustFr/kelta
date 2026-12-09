@@ -112,7 +112,7 @@ describe('workHeader (#428): the mark per phase row of FLOW §2.2', () => {
     ['in_review', w(withPr), null, pr(), git(), REVIEW, 'wait'],
     ['changes_requested', w(withPr), null, pr({ decision: 'changes_requested' }), git(), REVIEW, 'broken'],
     ['approved', w(withPr), null, pr({ decision: 'approved', ci: 'success' }), git(), MERGE, 'you'],
-    ['merged', w({ state: { kind: 'merged', detail: null } }), null, null, null, MERGE, 'you'],
+    ['merged', w({ state: { kind: 'merged', detail: null } }), null, null, null, MERGE, 'done'],
   ];
 
   it.each(rows)('%s', (id, item, session, p, g, at, mark) => {
@@ -146,5 +146,10 @@ describe('lineOf (#650)', () => {
     expect(lineOf(stage(TICKET, 'you'))).toEqual({ at: 'plan', state: 'needs' });
     expect(lineOf(stage(REVIEW, 'wait'))).toEqual({ at: 'review', state: 'working' });
     expect(lineOf(stage(DEPLOY, 'broken'))).toEqual({ at: 'ship', state: 'failed' });
+  });
+
+  it('puts a done mark (a done ticket, a merged work item) on Done', () => {
+    expect(lineOf(stage(DEPLOY, 'done'))).toEqual({ at: 'done', state: 'merged' });
+    expect(lineOf(stage(MERGE, 'done'))).toEqual({ at: 'done', state: 'merged' });
   });
 });

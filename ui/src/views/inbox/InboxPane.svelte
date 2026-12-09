@@ -1282,7 +1282,7 @@
   /* id, title and why, the stage track, the next step, the age: one grid for the header and the rows. */
   .grid {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr) 160px 180px 64px;
+    grid-template-columns: 76px minmax(0, 1fr) 216px 180px 64px;
     column-gap: var(--k-space-4);
     align-items: center;
     padding-inline: var(--k-space-4);
@@ -1541,7 +1541,7 @@
     }
 
     .grid {
-      grid-template-columns: 76px minmax(0, 1fr) 130px 64px;
+      grid-template-columns: 76px minmax(0, 1fr) 216px 64px;
       row-gap: var(--k-space-1);
     }
 

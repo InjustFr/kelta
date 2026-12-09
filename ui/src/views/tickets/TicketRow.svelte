@@ -8,7 +8,7 @@
   import { waitChip } from '../people/waiting';
   import { batch } from '../work/batch.svelte';
   import { initials } from '../work/common';
-  import { lineOf } from '../work/stage';
+  import { lineOf, stageName } from '../work/stage';
   import { fieldText } from './fields';
   import { ageDays, type GroupBy } from './group';
   import RowButton from './RowButton.svelte';
@@ -129,7 +129,11 @@
         >{tk.assignee ? initials(tk.assignee.name) : '–'}</span
       ></span
     >{/if}
-  <span class="c-stage"><LineTrack color={null} compact {...lineOf(standing.stage)} /></span>
+  <span class="c-stage"
+    ><LineTrack color={null} compact {...lineOf(standing.stage)} /><span class="word" data-stage-word
+      >{standing.stage.mark === 'done' ? t('Done') : stageName(standing.stage)}</span
+    ></span
+  >
   <span
     class="c-age"
     class:stale={days !== null && days > STALE}
@@ -187,6 +191,15 @@
 
   .c-stage {
     grid-column: -3 / -2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .word {
+    font-size: var(--k-text-meta);
+    color: var(--k-fg-muted);
   }
 
   .c-age {

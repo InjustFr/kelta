@@ -68,9 +68,9 @@ export const stage = (at: number, mark: Mark, reached = at): Stage => ({
 /** The name of the stage the item is at, translated. */
 export const stageName = (s: Stage): string => t(STAGES[s.at]!);
 
-/** The line track's place for a six-stage Stage (#650): Ticket → Plan, Claude → Build, PR and Review → Review, Merge and Deploy → Ship. */
+/** The line track's place for a six-stage Stage (#650): Ticket → Plan, Claude → Build, PR and Review → Review, Merge and Deploy → Ship; a done mark → Done. */
 export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
-  at: (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
+  at: s.mark === 'done' ? 'done' : (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
   state: ({ you: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[s.mark],
 });
 
@@ -88,7 +88,7 @@ export function workStage(
     ? stage(DEPLOY, 'wait')
     : stage(
         AT[phase.id] ?? CLAUDE,
-        phase.lamp === 'error' ? 'broken' : mine ? 'you' : 'wait',
+        phase.lamp === 'error' ? 'broken' : phase.id === 'merged' ? 'done' : mine ? 'you' : 'wait',
         reviewed ? REVIEW : opened ? PR : CLAUDE,
       );
   return s;

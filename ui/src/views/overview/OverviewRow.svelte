@@ -63,7 +63,7 @@
       >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
     >
     {#if row.project}<span class="project" title={row.project.name}
-        ><LineSwatch color={row.project.color} />{row.project.name}</span
+        ><LineSwatch color={row.project.color} /><span class="pname">{row.project.name}</span></span
       >{/if}
     <span class="obj"
       >{#if row.run}<Icon name={ICON_FOR.workflow} size={14} label={t('Workflow run')} />{:else}<Icon
@@ -132,11 +132,14 @@
     gap: var(--k-s1);
     flex: none;
     max-width: 16ch;
+    font-size: var(--k-text-meta);
+    color: var(--k-fg-muted);
+  }
+  .pname {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--k-text-meta);
-    color: var(--k-fg-muted);
   }
   .obj {
     display: inline-flex;

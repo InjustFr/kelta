@@ -101,7 +101,7 @@
       {cy}
       r="5"
       stroke-width="2"
-      style:fill="var(--signal)"
+      style:fill="var(--signal-mark)"
       style:stroke="var(--ground)"
     />
   {:else if state === 'failed'}

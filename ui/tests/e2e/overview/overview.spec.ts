@@ -289,7 +289,7 @@ test('worst case: 80-character titles and a 40-character project name ellipsize,
   ).toEqual([44]);
   const first = row(page, 'w-0');
   expect(await first.locator('.title').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
-  expect(await first.locator('.project').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(await first.locator('.project .pname').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
   expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
   const out = row(page, 'out-1'); // a 300-char preview ellipsizes and leaves the row's width alone
   await expect(out.locator('.outside')).toBeVisible();
