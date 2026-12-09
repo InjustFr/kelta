@@ -100,11 +100,18 @@ export function stopRow(
   return true;
 }
 
-/** Menu entries of a session on every surface: Stop (Ctrl+C) and Stop and close (asks). */
-export function stopItems(s: SessionInfo | null | undefined, separator = false): MenuItem[] {
+/** Menu entries of a session on every surface: Stop (Ctrl+C) and Stop and close (asks).
+ *  `withKey` false when `⌘.` would go to the session's terminal instead of stopping it. */
+export function stopItems(s: SessionInfo | null | undefined, separator = false, withKey = true): MenuItem[] {
   if (s?.lifecycle !== 'live') return [];
   return [
-    { id: 'stop', label: t('Stop'), icon: 'square', kbd: chordFor('session.stop'), separator },
+    {
+      id: 'stop',
+      label: t('Stop'),
+      icon: 'square',
+      kbd: withKey ? chordFor('session.stop') : undefined,
+      separator,
+    },
     { id: 'stop_close', label: t('Stop and close'), icon: 'x', danger: true },
   ];
 }

@@ -90,7 +90,7 @@
     if (session) {
       items.push({ id: 'rename', label: t('Rename'), icon: 'pencil', separator: true });
       items.push({ id: 'restart', label: t('Restart'), icon: 'refresh-cw' });
-      items.push(...stopItems(session, true));
+      items.push(...stopItems(session, true, false));
     }
     if (content.kind === 'terminal') {
       items.push(
