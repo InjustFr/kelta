@@ -1,11 +1,18 @@
 // The work session page (#657): ↩ on a Home lane opens it, Esc returns, T opens the terminal.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, dispatch, SESSIONS } from '../shell/helpers';
+import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const rowOf = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
+
+const writes = (page: Page, id: string) =>
+  callsOf(page, 'session_write').then((calls) =>
+    calls
+      .filter((c) => c.args?.id === id)
+      .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
+  );
 
 async function openPage(page: Page, id: string): Promise<void> {
   await dispatch(page, 'overview.open');
@@ -67,4 +74,42 @@ test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
   await expect(page.getByTestId('session-branch')).toHaveText(/^feat\/x{115}$/);
   await expect(page.getByTestId('session-title')).toHaveText('SHOP-142 Rate-limit login');
   expect(await page.getByTestId('session-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
+test('R steers a working Claude: Esc keeps the draft, ↩ pastes it into its terminal', async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-activity')).toHaveText('Editing src/rate_limit.rs');
+  const reply = page.getByTestId('claude-reply');
+  await expect(reply).toHaveAttribute('placeholder', 'Write to Claude while it works');
+  await page.keyboard.press('r');
+  await expect(reply).toBeFocused();
+  await page.keyboard.type('Keep the default');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('r');
+  await expect(reply).toHaveValue('Keep the default');
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(() => writes(page, SESSIONS.shopClaude))
+    .toEqual(['\x1b[200~Keep the default\x1b[201~', '\r']);
+});
+
+test('a Your turn session opens with the reply box focused under its last message', async ({ page }) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'done', attention: 'done' });
+    s.claude!.preview = 'Done: token bucket and 429. Should I update the API docs too?';
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+  }, SESSIONS.shopClaude);
+  await dispatch(page, 'overview.open');
+  await rowOf(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('claude-reply')).toBeFocused();
+  await expect(page.getByTestId('session-said')).toContainText('Should I update the API docs too?');
+  await expect(page.getByTestId('session-activity')).toHaveCount(0);
 });

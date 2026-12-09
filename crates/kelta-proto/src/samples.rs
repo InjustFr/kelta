@@ -262,6 +262,7 @@ pub fn session_info() -> SessionInfo {
             ],
             usage: statusline(true).usage().map(|u| ClaudeUsage { unsaved_usd: u.cost_usd, ..u }),
             question: None,
+            activity: None,
             host: None,
         }),
         editor: None,

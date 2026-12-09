@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
 
   import type { PaneProps } from '$app/registry';
-  import { formatDate, t, tn } from '$lib/i18n/index.svelte';
+  import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
   import { Button, EmptyState, LineSwatch } from '$lib/ui';
@@ -16,7 +16,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { homeRows, isRunRow, openRow } from '../home/rows';
+  import { homeRows, isRunRow, kindOf, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { onStop } from '../work/ui.svelte';
@@ -24,6 +24,7 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
+  import ClaudeCentre from './ClaudeCentre.svelte';
   import { stations } from './page';
   import StripMap from './StripMap.svelte';
 
@@ -45,6 +46,8 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
+  const turn = $derived(!!row && kindOf(row) === 'turn');
+  const steer = $derived(!!session?.claude && (turn || phase === 'working' || phase === 'stalled'));
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
@@ -95,6 +98,10 @@
     replying = true;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
+  }
+  function leaveReply(): void {
+    replying = false;
+    root?.focus();
   }
   $effect(() => {
     if (!visible || !focused) return;
@@ -183,12 +190,13 @@
       <section class="left" data-testid="session-left">
         {#if tasks.length}
           <Section
-            title={t('Tasks')}
+            title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
             testid="session-tasks"
             open
-            summary={tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, {
+            summary={t('{done} of {n} done', {
               done: tasks.filter((k) => k.state === 'completed').length,
+              n: tasks.length,
             })}
           >
             <ClaudeTasks {tasks} testid="session-task-list" />
@@ -200,15 +208,10 @@
         {/if}
       </section>
       <section class="centre" data-testid="session-centre">
-        {#if replying && session}
-          <ClaudeAnswer
-            {session}
-            numbered={false}
-            onleave={() => {
-              replying = false;
-              root?.focus();
-            }}
-          />
+        {#if steer && session}
+          <ClaudeCentre {session} {turn} focus={visible && focused && turn} onleave={leaveReply} />
+        {:else if replying && session}
+          <ClaudeAnswer {session} numbered={false} onleave={leaveReply} />
         {/if}
       </section>
       <aside class="right" data-testid="session-ship"></aside>

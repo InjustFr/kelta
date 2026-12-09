@@ -3050,5 +3050,9 @@
   "CI failing": "CI fehlgeschlagen",
   "Failed at {phase}": "Fehlgeschlagen bei {phase}",
   "{label}, shown": "{label}, angezeigt",
-  "{label}, hidden": "{label}, ausgeblendet"
+  "{label}, hidden": "{label}, ausgeblendet",
+  "Claude's plan": "Claudes Plan",
+  "{done} of {n} done": "{done} von {n} erledigt",
+  "Claude's last message": "Claudes letzte Nachricht",
+  "Write to Claude while it works": "Claude schreiben, während es arbeitet"
 }

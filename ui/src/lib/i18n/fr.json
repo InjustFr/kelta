@@ -3050,5 +3050,9 @@
   "CI failing": "CI en échec",
   "Failed at {phase}": "Échec à {phase}",
   "{label}, shown": "{label}, affichées",
-  "{label}, hidden": "{label}, masquées"
+  "{label}, hidden": "{label}, masquées",
+  "Claude's plan": "Plan de Claude",
+  "{done} of {n} done": "{done} sur {n} faites",
+  "Claude's last message": "Dernier message de Claude",
+  "Write to Claude while it works": "Écrire à Claude pendant qu’il travaille"
 }

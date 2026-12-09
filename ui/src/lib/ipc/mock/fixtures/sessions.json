@@ -22,6 +22,7 @@
       "preview": null,
       "files_touched": ["/Users/ada/code/shop-api.worktrees/SHOP-142/src/rate_limit.rs"],
       "hooks_active": true,
+      "activity": "Editing src/rate_limit.rs",
       "tasks": [
         { "id": "1", "title": "Read the rate limiter and its tests", "state": "completed" },
         { "id": "2", "title": "Add a per-key token bucket", "state": "completed" },
