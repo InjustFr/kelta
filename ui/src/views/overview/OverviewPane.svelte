@@ -133,8 +133,12 @@
     root?.querySelector(`[data-id="${CSS.escape(r.id)}"]`);
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened; else it falls through to stopAction's `last`. */
   const stopSelected = (): boolean =>
-    !!cur && (cur.id === selId || !recentStop()) && stopRow(cur, anchorOf(rowEl(cur)));
-  const rowItems = (r: Row): MenuItem[] => (r.run ? runStopItems(r.run) : stopItems(r.session));
+    !!cur &&
+    (cur.id === selId || !recentStop()) &&
+    // A row of attempts stops nothing: one Stop would hit one attempt of several (Compare, #673).
+    ((cur.attempts ?? 1) > 1 || stopRow(cur, anchorOf(rowEl(cur))));
+  const rowItems = (r: Row): MenuItem[] =>
+    (r.attempts ?? 1) > 1 ? [] : r.run ? runStopItems(r.run) : stopItems(r.session);
 
   $effect(() => {
     if (focused && !filtering && !menu && !rowMenu && root && !root.contains(document.activeElement))

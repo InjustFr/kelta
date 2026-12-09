@@ -16,6 +16,7 @@
   import { toIpcError } from '$lib/ipc/transport';
   import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
   import { Button, Icon, ICON_FOR, Select, Sheet, Spinner, StateIcon, TextInput, Toggle } from '$lib/ui';
+  import { currentPlatform, formatChord } from '$lib/ui/format';
 
   import {
     activateProject,
@@ -34,7 +35,8 @@
   const want = captureProject();
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
   let text = $state('');
-  let tries = $state(false); // Try 3 ways (#672)
+  let tries = $state(false); // Try 3 ways (#672): one start, then off again
+  const triesChord = formatChord('alt+t').join(currentPlatform() === 'macos' ? '' : '+');
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
@@ -70,7 +72,8 @@
     failure = null;
     pending += 1;
     const id = projectId;
-    const ways = tries;
+    const ways = kind === 'claude' && tries;
+    if (ways) tries = false;
     queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id, ways)));
   }
 
@@ -234,6 +237,9 @@
       e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
       if (e.repeat) return; // a held chord must not start one worktree per repeat
       submit(e.shiftKey ? 'ticket' : 'claude');
+    } else if (e.altKey && e.code === 'KeyT' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      tries = !tries; // the switch sits after the field, which keeps Tab for projects
     } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation(); // not the Sheet's focus trap (modal.ts:44)
@@ -281,12 +287,17 @@
       bind:value={text}
       {onkeydown}
     />
-    <Toggle
-      label={t('Try 3 ways')}
-      bind:checked={tries}
-      disabled={!projects.byId(projectId)?.repos.length}
-      onchange={refocus}
-    />
+    <span title={triesChord}>
+      <Toggle
+        label={t('Try 3 ways')}
+        bind:checked={tries}
+        disabled={!projects.byId(projectId)?.repos.length}
+        onchange={refocus}
+      />
+    </span>
+    {#if tries}<p class="starting" data-testid="capture-tries-hint">
+        {t('Only ⌘↩ tries 3 ways. ⌘⇧↩ files one ticket.')}
+      </p>{/if}
     {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
     {#if pending > 0}
       <p class="starting" data-testid="capture-pending">

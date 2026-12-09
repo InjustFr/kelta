@@ -95,6 +95,23 @@ test.describe('new work', () => {
     await expect(tried.locator('.attempt')).toHaveCount(3);
   });
 
+  test('Try 3 ways: ⌥T toggles it from the field, and it is off again after one start (#672)', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    const tries = dialog(page).getByRole('switch', { name: 'Try 3 ways' });
+    await text(page).focus();
+    await page.keyboard.press('Alt+KeyT');
+    await expect(tries).toBeChecked();
+    await expect(page.getByTestId('capture-tries-hint')).toBeVisible();
+    await submitTask(page, 'shop', 'Speed up search');
+    await expect(tries).not.toBeChecked();
+    await submitTask(page, 'shop', 'Fix the login flake');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(2);
+    expect(await callsOf(page, 'work_attempts_start')).toHaveLength(1);
+    expect(await callsOf(page, 'work_start')).toHaveLength(1);
+  });
+
   test('three tasks in two projects make three worktree starts and three log lines; the view does not move', async ({
     page,
   }) => {

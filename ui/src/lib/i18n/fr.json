@@ -2991,5 +2991,6 @@
   "What should get done?": "Que faut-il faire ?",
   "No ticket-pass workflow in {project}.": "Aucun workflow ticket-pass dans {project}.",
   "Try 3 ways": "Essayer de 3 façons",
-  "{n} attempts, keep one": "{n} essais, gardez-en un"
+  "{n} attempts, keep one": "{n} essais, gardez-en un",
+  "Only ⌘↩ tries 3 ways. ⌘⇧↩ files one ticket.": "Seul ⌘↩ essaie de 3 façons. ⌘⇧↩ crée un seul ticket."
 }

@@ -36,19 +36,32 @@ const attemptOf = (s: SessionInfo) => (s.work_item_id ? work.get(s.work_item_id)
 function byTask(
   listed: readonly SessionInfo[],
   now: number,
-): { s: SessionInfo; state: RunState; attempts?: number }[] {
-  const out: { s: SessionInfo; state: RunState; attempts?: number }[] = [];
+): { id: string; s: SessionInfo; state: RunState; attempts?: number }[] {
+  const out: { id: string; s: SessionInfo; state: RunState; attempts?: number }[] = [];
   const tries = new Map<string, SessionInfo[]>();
   for (const s of listed) {
     const a = attemptOf(s);
-    if (!a) out.push({ s, state: stateOf(s, now) });
+    if (!a) out.push({ id: s.id, s, state: stateOf(s, now) });
     else if (!a.dropped) tries.set(a.group, [...(tries.get(a.group) ?? []), s]);
   }
-  for (const ss of tries.values()) {
-    ss.sort((x, y) => attemptOf(x)!.n - attemptOf(y)!.n);
+  for (const all of tries.values()) {
+    // One session per attempt: a restarted Claude adds a session to the same attempt, so the live or newest one counts.
+    const byN = new Map<number, SessionInfo>();
+    for (const s of all) {
+      const n = attemptOf(s)!.n;
+      const prev = byN.get(n);
+      const better =
+        (s.lifecycle === 'live') !== (prev?.lifecycle === 'live')
+          ? s.lifecycle === 'live'
+          : Date.parse(s.created_at) > Date.parse(prev?.created_at ?? '');
+      if (!prev || better) byN.set(n, s);
+    }
+    const ss = [...byN.entries()].sort(([x], [y]) => x - y).map(([, s]) => s);
     const busy = ss.find((s) => stateOf(s, now) === 'needs') ?? ss.find((s) => isRunning(stateOf(s, now)));
     const s = busy ?? ss[0]!;
-    out.push({ s, state: busy || ss.length === 1 ? stateOf(s, now) : 'turn', attempts: ss.length });
+    // The group id keeps the row's selection when another attempt becomes the busy one.
+    const id = attemptOf(s)!.group;
+    out.push({ id, s, state: busy || ss.length === 1 ? stateOf(s, now) : 'turn', attempts: ss.length });
   }
   return out;
 }
@@ -61,11 +74,11 @@ export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
     listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
   );
   return [
-    ...byTask(listed, now).map(({ s, state, attempts }) => {
+    ...byTask(listed, now).map(({ id, s, state, attempts }) => {
       const key = (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
       const name = sessionTitle(s);
       return {
-        id: s.id,
+        id,
         state,
         title: key && name.startsWith(key) ? name.slice(key.length).trim() || name : name,
         key,
@@ -104,8 +117,9 @@ export function overviewRows(now = Date.now(), asked = false): BaseRow[] {
   ].filter((r) => !dropped.has(r.id));
 }
 
-/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped. */
-export const canDrop = (r: { session: SessionInfo | null; run: unknown }): boolean => !!r.session && !r.run;
+/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped; a row of attempts is not (keep one first: #673). */
+export const canDrop = (r: { session: SessionInfo | null; run: unknown; attempts?: number }): boolean =>
+  !!r.session && !r.run && (r.attempts ?? 1) <= 1;
 
 /** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends; U brings it back. */
 export function dropRow(r: BaseRow | OverviewRow): void {

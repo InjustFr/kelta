@@ -64,7 +64,7 @@ async fn three_attempts_then_keep_two_archives_the_others() {
     assert_eq!((uuids.len(), ports.len()), (3, 3));
     assert_eq!(fx.spawned_of(|k| *k == SessionKind::Claude).len(), 3);
 
-    std::fs::write(items[1].worktree.join("two.txt"), "x\n").unwrap();
+    std::fs::write(items[2].worktree.join("three.txt"), "x\n").unwrap(); // a dropped attempt's edits
     git(&fx.repo, &["update-ref", "refs/kelta/archive/1/old", "HEAD"]);
     w.keep_attempt(&items[1].id).await.unwrap();
     assert_eq!(fx.worktree_count(), 4, "nothing is removed before the window ends");
@@ -77,7 +77,12 @@ async fn three_attempts_then_keep_two_archives_the_others() {
     let refs = archived(&fx);
     assert_eq!(refs.len(), 2, "{refs:?}");
     assert!(refs.iter().any(|r| r.ends_with(&format!("/{b}"))));
-    assert!(refs.iter().any(|r| r.ends_with(&format!("/{b}-3"))));
+    let three_ref = refs.iter().find(|r| r.ends_with(&format!("/{b}-3"))).expect("archive ref of attempt 3");
+    assert_eq!(
+        git(&fx.repo, &["show", &format!("{three_ref}:three.txt")]),
+        "x",
+        "edits survive the removal"
+    );
     let all = w.attempts(&items[0].id).await.unwrap();
     assert_eq!(all.len(), 2, "the kept item is a plain one now");
     assert!(all.iter().all(|i| i.state == WorkState::Finished));
@@ -112,4 +117,17 @@ async fn attempts_need_a_new_work_task() {
     let source = WorkSource::Branch { name: String::new(), task: Some("x".into()), repo: None };
     let plan = w.plan(&project(), source).await.unwrap();
     assert_eq!(w.start_attempts(plan, 4).await.unwrap_err().code, ErrorCode::InvalidArgument);
+}
+
+#[tokio::test]
+async fn attempts_refuse_a_taken_suffix() {
+    need_git!();
+    let fx = Fx::new();
+    fx.settings(|s| s.ports.range = "20000-20049".into());
+    let w = fx.service();
+    let source = WorkSource::Branch { name: String::new(), task: Some("Speed up search".into()), repo: None };
+    let plan = w.plan(&project(), source).await.unwrap();
+    git(&fx.repo, &["branch", &format!("{}-2", plan.branch)]);
+    assert_eq!(w.start_attempts(plan, 3).await.unwrap_err().code, ErrorCode::Conflict);
+    assert_eq!(fx.worktree_count(), 1, "nothing was created");
 }

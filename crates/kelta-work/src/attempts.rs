@@ -24,38 +24,67 @@ impl WorkService {
         self.ensure_listener();
         let guard = self.start_lock.lock().await;
         let items = self.store.list_items(Some(&plan.project_id)).await?;
-        let source =
-            WorkSource::Branch { name: plan.branch.clone(), task: None, repo: Some(plan.repo_id.clone()) };
-        if plan::existing_for(&items, &source).is_some() {
-            return Err(KeltaError::conflict(format!(
-                "Branch {} has a work item. Edit the branch name or the task's first line.",
-                plan.branch
-            )));
+        let repo = self.env(&plan.project_id, &plan.repo_id)?.repo.path;
+        let at = |k: u8| {
+            if k == 1 {
+                return (plan.branch.clone(), plan.worktree_path.clone());
+            }
+            (
+                format!("{}-{k}", plan.branch),
+                PathBuf::from(format!("{}-{k}", plan.worktree_path.to_string_lossy())),
+            )
+        };
+        // Attempt 1's name is the plan's; `-2`/`-3` must be free too, or the saga would reuse a live worktree.
+        for k in 1..=n {
+            let (branch, path) = at(k);
+            let source =
+                WorkSource::Branch { name: branch.clone(), task: None, repo: Some(plan.repo_id.clone()) };
+            if plan::existing_for(&items, &source).is_some()
+                || (k > 1 && (git::local_branch_exists(&repo, &branch).await? || path.exists()))
+            {
+                return Err(KeltaError::conflict(format!(
+                    "Branch {branch} has a work item. Edit the branch name or the task's first line."
+                )));
+            }
         }
         let mut ids: Vec<WorkItemId> = Vec::new();
-        for k in 1..=n {
-            let mut p = plan.clone();
-            if k > 1 {
-                p.branch = format!("{}-{k}", plan.branch);
-                p.worktree_path = PathBuf::from(format!("{}-{k}", plan.worktree_path.to_string_lossy()));
+        let made: Result<(), KeltaError> = async {
+            for k in 1..=n {
+                let mut p = plan.clone();
+                (p.branch, p.worktree_path) = at(k);
+                ids.push(self.create_item(p).await?);
             }
-            ids.push(self.create_item(p).await?);
+            for (k, id) in (1u8..).zip(&ids) {
+                let group = ids[0].clone();
+                self.update(id, |w| {
+                    w.attempt = Some(Attempt { group, n: k, of: n, dropped: false });
+                    true
+                })
+                .await?;
+            }
+            Ok(())
         }
-        for (k, id) in (1u8..).zip(&ids) {
-            let group = ids[0].clone();
-            self.update(id, |w| {
-                w.attempt = Some(Attempt { group, n: k, of: n, dropped: false });
-                true
-            })
-            .await?;
+        .await;
+        if let Err(e) = made {
+            // Created items have no saga yet: finish them so none stays queued.
+            let opts =
+                FinishOpts { remove_worktree: false, delete_branch: false, force: true, transition_to: None };
+            for id in &ids {
+                let _ = self.finish_impl(id, opts.clone()).await;
+            }
+            return Err(e);
+        }
+        // Hold every item lock before releasing `start_lock` so a racing start sees them busy (as `start`).
+        let mut locks = Vec::new();
+        for id in &ids {
+            locks.push(self.item_lock(id).lock_owned().await);
         }
         drop(guard);
         let mut out = Vec::new();
         for id in &ids {
-            let lock = self.item_lock(id);
-            let _l = lock.lock().await;
             out.push(self.run_saga_locked(id).await?);
         }
+        drop(locks);
         Ok(out)
     }
 
@@ -142,6 +171,10 @@ async fn archive(repo: &Path, w: &WorkItem, until: u64) -> Result<(), KeltaError
         let msg = format!("Attempt {}, not kept", w.attempt.as_ref().map_or(0, |a| a.n));
         let args = ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", &msg];
         git::run_ok(&w.worktree, &args, git::LOCAL_TIMEOUT).await?;
+    }
+    // A saga that failed before its worktree step never made the branch: nothing to archive.
+    if !git::local_branch_exists(repo, &w.branch).await? {
+        return Ok(());
     }
     let to = format!("refs/kelta/archive/{until}/{}", w.branch);
     let from = format!("refs/heads/{}", w.branch);
