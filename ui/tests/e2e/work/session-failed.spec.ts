@@ -71,7 +71,6 @@ test('R, Esc, 1, Esc goes Home', async ({ page }) => {
   await expect(page.getByTestId('claude-reply')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
-  await expect(page.getByTestId('claude-reply')).toHaveCount(0);
   await page.keyboard.press('1');
   await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
   await page.keyboard.press('Escape');

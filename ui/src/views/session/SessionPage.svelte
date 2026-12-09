@@ -151,7 +151,6 @@
     const off = pageKeys({
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
-        else if (replying) replying = false;
         else if (tabId === GLOBAL) back();
       },
       'page.terminal': () => {
@@ -195,7 +194,6 @@
   data-testid="session-page"
   data-id={row?.id ?? content.id}
   bind:this={root}
-  onfocus={() => (replying = false)}
   use:onStop={() => !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
   tabindex="0"
   role="group"
@@ -409,9 +407,16 @@
   }
 
   .actions {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     gap: var(--k-s1);
+  }
+
+  .actions > :global(.k-inline-confirm) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40ch;
   }
 
   .cols {
