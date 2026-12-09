@@ -326,18 +326,19 @@ pub fn claude_activity(
     p: &HookPayload,
     now: Instant,
 ) -> Option<Duration> {
-    let next = match p.hook_event_name.as_str() {
-        names::PRE_TOOL_USE => activity_words(p),
-        names::STOP | names::STOP_FAILURE | names::SESSION_END | names::USER_PROMPT_SUBMIT => None,
+    let turn_end = match p.hook_event_name.as_str() {
+        names::PRE_TOOL_USE => false,
+        names::STOP | names::STOP_FAILURE | names::SESSION_END | names::USER_PROMPT_SUBMIT => true,
         _ => return None,
     };
+    let next = if turn_end { None } else { activity_words(p) };
     if *activity == next {
         return None;
     }
     *activity = next;
     let wait = match *published {
-        Some(t) if activity.is_some() && t > now => return None,
-        Some(t) if activity.is_some() => (t + ACTIVITY_INTERVAL).saturating_duration_since(now),
+        Some(t) if !turn_end && t > now => return None,
+        Some(t) if !turn_end => (t + ACTIVITY_INTERVAL).saturating_duration_since(now),
         _ => Duration::ZERO,
     };
     *published = Some(now + wait);
@@ -417,6 +418,11 @@ mod tests {
         let post = tool("Read", json!({ "file_path": "/repo/a.rs" }));
         assert_eq!(claude_activity(&mut a, &mut published, &post, t0 + ms(750)), None);
         assert_eq!(a.as_deref(), Some("Reading invoices.rs"));
+
+        let grep = pre("Grep", json!({ "pattern": "x" }));
+        assert_eq!(claude_activity(&mut a, &mut published, &grep, t0 + ms(780)), None);
+        assert_eq!(a, None);
+        assert_eq!(claude_activity(&mut a, &mut published, &read, t0 + ms(790)), None);
 
         let stop = hook(json!({ "hook_event_name": "Stop" }));
         assert_eq!(claude_activity(&mut a, &mut published, &stop, t0 + ms(800)), Some(Duration::ZERO));
