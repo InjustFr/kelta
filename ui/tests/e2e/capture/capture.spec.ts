@@ -115,6 +115,30 @@ test.describe('quick capture', () => {
     await expect(dialog(page)).toBeHidden();
   });
 
+  test('three folder tasks get three tabs named from their tasks, Working, focus kept (#653)', async ({
+    page,
+  }) => {
+    const tab = () => page.evaluate(() => window.__kelta!.stores.layout.get('shop')?.active_tab);
+    const tabBefore = await tab();
+    await page.keyboard.press('Meta+N');
+    for (const task of [
+      'Fix the login flake',
+      'Rewrite the invoice totals so that rounding happens per line',
+      'Bump deps',
+    ])
+      await submitTask(page, 'shop', 'folder', task);
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
+    for (const name of ['Fix the login flake', 'Rewrite the invoice totals so that', 'Bump deps']) {
+      const row = page
+        .locator('[data-testid="sidebar-tab"][data-project-id="shop"]')
+        .filter({ hasText: name });
+      await expect(row).toHaveCount(1);
+      await expect(row).toHaveAttribute('data-state', 'working');
+    }
+    expect(await tab()).toBe(tabBefore);
+    await expect(page.getByTestId('sidebar-background')).toHaveCount(0);
+  });
+
   test('New worktree in the project on screen keeps the active tab and the field focused', async ({
     page,
   }) => {

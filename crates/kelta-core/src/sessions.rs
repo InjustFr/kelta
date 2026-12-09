@@ -1331,7 +1331,7 @@ impl Core {
     // Metadata
     // =========================================================================================
 
-    fn update_info(
+    pub(crate) fn update_info(
         &self,
         id: &SessionId,
         f: impl FnOnce(&mut SessionEntry),
@@ -1345,6 +1345,18 @@ impl Core {
         self.persist_session(id);
         self.emit(UiEvent::SessionUpdated { session: Box::new(info.clone()) });
         Ok(info)
+    }
+
+    /// Mark a just-spawned Claude Working through the normal status path (bus event, auto-park, attention).
+    pub(crate) fn start_working(&self, id: &SessionId) -> Result<SessionInfo, KeltaError> {
+        let visible = self.is_visible(id);
+        let state = {
+            let s = self.sessions.lock();
+            s.get(id).ok_or_else(|| KeltaError::not_found(format!("session {id}")))?.state(visible)
+        };
+        self.apply_decision(id, status::started_working(&state), StatusSource::None, None);
+        let s = self.sessions.lock();
+        Ok(s.get(id).ok_or_else(|| KeltaError::not_found(format!("session {id}")))?.info.clone())
     }
 
     pub fn session_rename(&self, id: &SessionId, name: &str) -> Result<SessionInfo, KeltaError> {

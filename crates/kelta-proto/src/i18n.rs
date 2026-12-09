@@ -42,6 +42,7 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("CI failed", "CI en échec", "CI fehlgeschlagen"),
     ("PR approved", "PR approuvée", "PR genehmigt"),
     ("Changes requested", "Modifications demandées", "Änderungen angefordert"),
+    ("Claude in {}", "Claude dans {}", "Claude in {}"),
     ("Quit Kelta", "Quitter Kelta", "Kelta beenden"),
     ("Close Window", "Fermer la fenêtre", "Fenster schließen"),
     ("Edit", "Édition", "Bearbeiten"),
