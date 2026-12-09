@@ -1,0 +1,70 @@
+// The work session page (#657): ↩ on a Home lane opens it, Esc returns, T opens the terminal.
+import { expect, test, type Page } from '@playwright/test';
+
+import { activeProject, boot, dispatch, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const rowOf = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
+
+async function openPage(page: Page, id: string): Promise<void> {
+  await dispatch(page, 'overview.open');
+  await rowOf(page, id).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+}
+
+test('↩ on a lane opens its page; Esc returns to Home with that row focused', async ({ page }) => {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  await expect(page.getByTestId('home-row').first()).toBeVisible();
+  const ids = await page
+    .getByTestId('home-row')
+    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  const id = ids.at(-1)!;
+  expect(ids[0]).not.toBe(id);
+  await openPage(page, id);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
+  await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
+  await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the page header and strip of the shop Claude session', async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('view-header-title')).toContainText('Home › SHOP-142 Rate-limit login');
+  await expect(page.getByTestId('session-status')).toContainText('Working');
+  await expect(page.locator('[data-testid="strip-map"] li')).toHaveCount(7);
+  await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Spec/);
+});
+
+test("T opens the item's terminal", async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press('t');
+  await expect.poll(() => activeProject(page)).toBe('shop');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+});
+
+test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    const w = mock.state.work.find((x) => x.id === s.work_item_id)!;
+    w.branch = 'feat/' + 'x'.repeat(115);
+    mock.emit({ type: 'work.updated', work: structuredClone(w) });
+  }, SESSIONS.shopClaude);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-branch')).toHaveText(/^feat\/x{115}$/);
+  await expect(page.getByTestId('session-title')).toHaveText('SHOP-142 Rate-limit login');
+  expect(await page.getByTestId('session-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});

@@ -51,6 +51,7 @@ export class UiStore {
   settings = $state<{ section: string | null } | null>(null);
   /** A cross link's target in a global view (row key), read once by that view's pane on mount, then cleared. */
   select = $state<{ view: GlobalView; key: string } | null>(null);
+  page = $state<{ id: string; title: string } | null>(null);
   /** Quick capture's project, read once when the overlay mounts (Overview's project rows, #587); null = the active project. */
   captureProject = $state<ProjectId | null>(null);
 

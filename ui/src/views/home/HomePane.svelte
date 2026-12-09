@@ -8,7 +8,7 @@
   import type { ProjectId } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
-  import { projects, toasts, ui, workflowRuns } from '$lib/stores';
+  import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
   import { Button, currentPlatform, EmptyState, formatChord, Icon, ICON_FOR, LineTrunk } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { LINE_STAGES } from '$lib/ui/lineStage';
@@ -22,6 +22,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
+  import { openPage } from '../session/page';
   import { blockedReason } from '../work/actions';
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
@@ -31,7 +32,9 @@
   import SinceYouLooked from './SinceYouLooked.svelte';
   import { expanded, home } from './state.svelte';
 
-  let { focused, visible: shown }: PaneProps<'overview'> = $props();
+  let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
+
+  const open = (r: HomeRow) => (tabId === GLOBAL ? openPage(r) : void openRow(r));
 
   // The rows without their state clock: `since` (the core's time in state) is what this window falls back on.
   // The clock follows these rows and they read its `now` (Stalled, the 24 h cut); the closure defers the read until it exists.
@@ -195,7 +198,7 @@
       'lane.next': () => step(1),
       'lane.prev': () => step(-1),
       'lane.open': () => {
-        if (cur) void openRow(cur);
+        if (cur) open(cur);
         else if (projCur) startIn(projCur.id);
       },
       'lane.diff': () => {
@@ -413,7 +416,7 @@
       home.selId = row.id;
       listbox?.focus({ preventScroll: true });
     }}
-    onopen={() => void openRow(row)}
+    onopen={() => open(row)}
   />
 {/snippet}
 

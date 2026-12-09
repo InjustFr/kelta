@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { WorkflowRecentRun } from '$lib/gen';
+import { ui } from '$lib/stores';
+
+import { openPage, stations } from './page';
+
+const run = (over: Partial<WorkflowRecentRun>) =>
+  ({ phases: [], status: null, ...over }) as WorkflowRecentRun;
+const states = (s: ReturnType<typeof stations>) => s.map((x) => x.state);
+
+afterEach(() => {
+  ui.page = null;
+});
+
+describe('stations', () => {
+  it('a ticket-pass run: its 9 phases, the ones before it passed, it now, the rest ahead', () => {
+    const phases = ['Triage', 'Spec', 'Plan', 'Code', 'Gate', 'Review', 'PR and CI', 'Merge', 'Deploy'];
+    const s = stations({ state: 'needs', run: run({ phases, phase: 'PR and CI' }), item: null });
+    expect(s.map((x) => x.title)).toEqual(phases);
+    expect(states(s)).toEqual([...Array(6).fill('passed'), 'now', 'ahead', 'ahead']);
+  });
+
+  it('a plain session: the five line stations, at Build', () => {
+    const s = stations({ state: 'working', run: null, item: null });
+    expect(s.map((x) => x.title)).toEqual(['Plan', 'Build', 'Review', 'Ship', 'Done']);
+    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
+  });
+
+  it('a failed run ends at its phase', () => {
+    const phases = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
+    const s = stations({
+      state: 'failed',
+      run: run({ phases, phase: 'Code', status: 'failed' }),
+      item: null,
+    });
+    expect(states(s)).toEqual(['passed', 'passed', 'failed', 'ahead', 'ahead', 'ahead', 'ahead']);
+  });
+
+  it('a merged run is passed up to its last station', () => {
+    const phases = ['Triage', 'Code', 'Deploy'];
+    const s = stations({
+      state: 'finished',
+      run: run({ phases, phase: 'Code', result_status: 'merged' }),
+      item: null,
+    });
+    expect(states(s)).toEqual(['passed', 'passed', 'now']);
+  });
+
+  it('a finished plain session stays at its station', () => {
+    const s = stations({ state: 'finished', run: null, item: null });
+    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
+  });
+
+  it('a run that declares no phases falls back to detailPhases', () => {
+    const s = stations({ state: 'working', run: run({ phase: 'Code', agent: null }), item: null });
+    expect(s).toEqual([{ title: 'Code', state: 'now' }]);
+  });
+});
+
+describe('openPage', () => {
+  it('keys the page by row id with key and title', () => {
+    openPage({ id: 'x', key: 'SHOP-142', title: 'Rate-limit login' });
+    expect(ui.page).toEqual({ id: 'x', title: 'SHOP-142 Rate-limit login' });
+  });
+});

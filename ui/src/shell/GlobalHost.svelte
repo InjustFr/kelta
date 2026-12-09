@@ -18,6 +18,7 @@
   // Tickets and Reviews show the shared scope (#409); Now narrows its rows to it itself.
   const content = $derived.by((): PaneContent => {
     if (view === 'settings') return { kind: 'settings', section: ui.settings?.section ?? null };
+    if (view === 'overview' && ui.page) return { kind: 'work_item', id: ui.page.id };
     const c = globalContent(view);
     return c.kind === 'tickets' || c.kind === 'reviews' ? { ...c, scope: listScope.scope } : c;
   });

@@ -156,6 +156,7 @@ export async function activateProject(id: ProjectId): Promise<void> {
   const target = projects.byId(id);
   if (!target) return;
   ui.settings = null;
+  ui.page = null;
   const alreadyActive = projects.activeId === id && ui.view === null;
   if (alreadyActive) return;
   if (typeof performance !== 'undefined') performance.mark('kelta.switch.start');
@@ -221,6 +222,7 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
 /** Shows a global view on the rail; the active project stays as it is underneath. `select`: the row
  * key the view lands on (a cross link between Tickets and Reviews). */
 export function openView(view: GlobalView, select?: string): void {
+  ui.page = null;
   ui.select = select ? { view, key: select } : null;
   ui.settings = null;
   ui.view = view;
