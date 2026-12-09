@@ -24,6 +24,7 @@ fn expected_command_settings(ctl: &str) -> serde_json::Value {
         "UserPromptSubmit":  [ { "hooks": [ h ] } ],
         "PermissionRequest": [ { "hooks": [ h ] } ],
         "Notification":      [ { "matcher": "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input", "hooks": [ h ] } ],
+        "PreToolUse":        [ { "matcher": "*", "hooks": [ h ] } ],
         "PostToolUse":       [ { "matcher": "*", "hooks": [ h ] } ],
         "Stop":              [ { "hooks": [ h ] } ],
         "StopFailure":       [ { "hooks": [ h ] } ],
@@ -77,7 +78,8 @@ fn http_transport_and_extra_hooks() {
         hooks["Notification"][0]["matcher"],
         "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input"
     );
-    assert_eq!(hooks["PreToolUse"][0]["matcher"], "Bash");
+    assert_eq!(hooks["PreToolUse"][0]["matcher"], "*");
+    assert_eq!(hooks["PreToolUse"][1]["matcher"], "Bash");
     insta::assert_json_snapshot!("claude_settings_http", got);
 }
 

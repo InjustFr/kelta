@@ -342,6 +342,7 @@ export const spawnRequest: SpawnRequest = {
 export const sessionInfo: SessionInfo = {
   "attention": "needs_input",
   "claude": {
+    "activity": null,
     "files_touched": [
       "src/login.rs"
     ],
@@ -3482,6 +3483,7 @@ export const uiEventSessionUpdated: UiEvent = {
   "session": {
     "attention": "needs_input",
     "claude": {
+      "activity": null,
       "files_touched": [
         "src/login.rs"
       ],

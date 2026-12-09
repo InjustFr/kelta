@@ -93,7 +93,7 @@ fn preview(msg: &str) -> Option<String> {
 fn matcher_value(p: &HookPayload) -> Option<String> {
     match p.hook_event_name.as_str() {
         names::NOTIFICATION => p.notification_type.clone(),
-        names::PERMISSION_REQUEST | names::POST_TOOL_USE | "PreToolUse" => p.tool_name.clone(),
+        names::PERMISSION_REQUEST | names::PRE_TOOL_USE | names::POST_TOOL_USE => p.tool_name.clone(),
         names::SESSION_START => p.source.clone(),
         names::SESSION_END => p.reason.clone(),
         _ => None,

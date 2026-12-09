@@ -18,6 +18,10 @@ tasks: Array<ClaudeTask>,
  */
 usage?: ClaudeUsage | null, 
 /**
+ * What Claude does now, in words (#670), in memory only; cleared when its turn ends.
+ */
+activity?: string | null, 
+/**
  * The open MCP `ask` question (#356), in memory only; the next input to the session clears it.
  * Boxed: `UiEvent::SessionUpdated` stays under clippy's large-variant limit.
  */
