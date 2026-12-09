@@ -53,11 +53,13 @@ export const LAMP_STATE: Record<LampLevel, RunState | null> = {
 
 /** Hosted Claudes (claude.host, #347) need no branch: their wrapper relays status and exit code. */
 export function stateOf(s: SessionInfo, now = Date.now()): RunState {
-  if (s.stopped) return 'finished'; // the user stopped it (#654): an exit code after Ctrl+C is not a failure
+  const asks = s.status === 'needs_input' || s.claude?.question != null;
+  // The user stopped it (#654): an exit code after Ctrl+C is not a failure, but a later prompt still shows.
+  if (s.stopped && !asks) return 'finished';
   if (s.exit_code) return 'failed'; // set on exit only: null or 0 is a clean end
   // Shells, editors and tools have no Claude state; a dormant or exited Claude waits for nothing.
   if (s.kind.type !== 'claude' || s.lifecycle !== 'live') return 'finished';
-  if (s.status === 'needs_input' || s.claude?.question != null) return 'needs';
+  if (asks) return 'needs';
   if (s.status === 'error') return 'failed';
   if (s.status === 'starting' || s.status === 'working') {
     return s.last_output_ms != null && now - s.last_output_ms >= STALL_MS ? 'stalled' : 'working';

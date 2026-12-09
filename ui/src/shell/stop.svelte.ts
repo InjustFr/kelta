@@ -125,9 +125,8 @@ export function runStopItem(id: string, sessionId: SessionId, at: Anchor): boole
 }
 
 /** `session.stop`: a named session, a list's selection, the focused pane's, else the one just stopped. */
-export async function stopAction(args?: Record<string, unknown>): Promise<void> {
+export async function stopAction(): Promise<void> {
   if (stopUi.confirm) return;
-  if (typeof args?.session_id === 'string') return stopSession(args.session_id, anchorOf(null));
   if (askFocused(STOP_EVENT)) return;
   // In a global view the focused pane belongs to a hidden project (commandCtx in palette/sources.ts).
   const s = ui.view ? null : focusedSession();

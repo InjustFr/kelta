@@ -1638,6 +1638,12 @@ impl Core {
             timers.hooks.cancel();
             timers.quiet.cancel();
         }
+        // A background task can start a new turn after a stop: a new prompt or a permission ask ends Stopped.
+        if d.status == SessionStatus::NeedsInput
+            || change.raw_event == kelta_proto::hooks::names::USER_PROMPT_SUBMIT
+        {
+            self.clear_stopped(id);
+        }
         self.apply_decision(id, d, StatusSource::Hook, change.preview.clone());
         Ok(())
     }

@@ -188,7 +188,7 @@ registerAction('session.restart', () => {
   if (s) void restartSession(s);
 });
 // ⌘. (#654): a list's selection, else the focused pane's session; Ctrl+C first, kill only after an inline confirm.
-registerAction('session.stop', (args) => stopAction(args));
+registerAction('session.stop', () => stopAction());
 // Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
 registerAction('attention.next', async () => (await import('../views/overview/rows')).nextAttention(1));
 registerAction('attention.prev', async () => (await import('../views/overview/rows')).nextAttention(-1));

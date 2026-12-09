@@ -1736,6 +1736,7 @@
   "Keep": "Garder",
   "Stop": "Arrêter",
   "Stop session": "Arrêter la session",
+  "This run's session is not running": "La session de ce run n’est pas en cours",
   "Stop and close": "Arrêter et fermer",
   "Stop and close {name}? Esc to keep": "Arrêter et fermer {name} ? Échap pour garder",
   "This run belongs to a session Kelta did not start": "Ce run appartient à une session que Kelta n’a pas lancée",
