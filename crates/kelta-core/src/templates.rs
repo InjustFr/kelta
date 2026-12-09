@@ -462,6 +462,12 @@ impl Core {
             work_item_id: ctx.work_item_id.clone(),
         };
         self.open_node(project, node, &req)?;
+        let task = ctx.extra.get("task").map(|t| t.trim()).filter(|t| !t.is_empty());
+        if let (None, Some(task), Some(claude)) =
+            (&ctx.work_item_id, task, spawned.iter().find(|i| i.kind == SessionKind::Claude))
+        {
+            self.task_work_item(project, &cwd, task, claude).await;
+        }
         Ok(spawned)
     }
 

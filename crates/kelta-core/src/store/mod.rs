@@ -17,7 +17,8 @@ use kelta_proto::codehost::ReviewRef;
 use kelta_proto::error::KeltaError;
 use kelta_proto::ids::{PluginId, ProjectId, SessionId, TabId, WorkItemId};
 use kelta_proto::model::{
-    NextUp, NextUpItem, ReviewNote, StepStatus, WORK_STEPS, WorkItem, WorkKind, WorkState, WorkStepStatus,
+    NextUp, NextUpItem, ReviewNote, StepStatus, WORK_STEPS, WorkEvent, WorkItem, WorkKind, WorkState,
+    WorkStatus, WorkStepStatus,
 };
 use kelta_proto::settings::Source;
 use kelta_proto::store::{
@@ -477,6 +478,7 @@ pub mod q {
             (CASE WHEN json_valid(state_json) THEN json_extract(state_json, '$.kind') END) = 'finished'";
         c.execute_batch(&format!(
             "DELETE FROM work_steps WHERE work_item_id IN ({old});
+             DELETE FROM work_events WHERE work_item_id IN ({old});
              DELETE FROM notes WHERE work_item IN ({old});
              DELETE FROM work_items WHERE id IN ({old});"
         ))
@@ -526,6 +528,133 @@ pub mod q {
         )
         .map(|_| ())
         .map_err(db_err)
+    }
+
+    // ---- work_events (#666) ----------------------------------------------------------------------
+
+    const SINCE_KEY: &str = "since_you_looked";
+
+    fn event_kind(s: &WorkStatus) -> &'static str {
+        match s {
+            WorkStatus::ReviewReady { ci: None, .. } => "pr_opened",
+            WorkStatus::ReviewReady { .. } => "ci",
+            WorkStatus::Merged { .. } => "merged",
+            WorkStatus::Released { .. } => "released",
+            WorkStatus::Failed { .. } => "failed",
+            WorkStatus::FinishedNoChanges => "finished",
+            WorkStatus::Stopped => "stopped",
+            _ => "live",
+        }
+    }
+
+    /// Records an outcome. Everything but CI and failures is recorded once per item and value: their
+    /// callers only fire on a change, and the same CI result can come back after a different one.
+    pub fn work_event_add(c: &Connection, id: &WorkItemId, project: &ProjectId, s: &WorkStatus) -> R<()> {
+        let kind = event_kind(s);
+        let json = serde_json::to_string(s)?;
+        let once = if matches!(kind, "ci" | "failed") {
+            ""
+        } else {
+            " WHERE NOT EXISTS (SELECT 1 FROM work_events WHERE work_item_id = ?1 AND kind = ?3 AND status_json = ?4)"
+        };
+        c.execute(
+            &format!(
+                "INSERT INTO work_events (work_item_id, project_id, kind, status_json, at)
+                 SELECT ?1, ?2, ?3, ?4, ?5{once}"
+            ),
+            params![id.as_str(), project.as_str(), kind, json, kelta_proto::now_rfc3339()],
+        )
+        .map(|_| ())
+        .map_err(db_err)
+    }
+
+    /// `work_event_add` for every unfinished item on the PR `url`.
+    pub fn work_event_for_pr(c: &Connection, url: &str, s: &WorkStatus) -> R<()> {
+        let rows: Vec<(String, String)> = c
+            .prepare(
+                "SELECT id, project_id FROM work_items WHERE pr_url = ?1 AND
+                 (CASE WHEN json_valid(state_json) THEN json_extract(state_json, '$.kind') END) IS NOT 'finished'",
+            )
+            .map_err(db_err)?
+            .query_map([url], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db_err)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db_err)?;
+        for (id, project) in rows {
+            work_event_add(c, &WorkItemId::new(id), &ProjectId::new(project), s)?;
+        }
+        Ok(())
+    }
+
+    /// The outcomes after `after`, oldest first.
+    pub fn work_events_after(c: &Connection, after: i64, limit: u32) -> R<Vec<WorkEvent>> {
+        let mut st = c
+            .prepare(
+                "SELECT e.seq, e.work_item_id, e.project_id, COALESCE(w.title, json_extract(w.ticket_json, '$.key')),
+                        e.at, e.status_json
+                 FROM work_events e LEFT JOIN work_items w ON w.id = e.work_item_id
+                 WHERE e.seq > ?1 ORDER BY e.seq LIMIT ?2",
+            )
+            .map_err(db_err)?;
+        let rows = st
+            .query_map(params![after, limit], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get::<_, String>(5)?,
+                ))
+            })
+            .map_err(db_err)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db_err)?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(seq, id, project, title, at, json)| {
+                let status: WorkStatus = serde_json::from_str(&json).ok()?;
+                let words = status.words();
+                Some(WorkEvent {
+                    seq,
+                    work_item_id: WorkItemId::new(id),
+                    project_id: ProjectId::new(project),
+                    title,
+                    at,
+                    status,
+                    words,
+                })
+            })
+            .collect())
+    }
+
+    /// Merged outcomes (with a sha) of the last 30 days that have no Released yet: (item, project, repo, sha).
+    // shortcut: 30-day window, a repo that never tags stops being asked; make it a setting if asked.
+    pub fn work_unreleased(c: &Connection) -> R<Vec<(WorkItemId, ProjectId, String, String)>> {
+        c.prepare(
+            "SELECT e.work_item_id, e.project_id, w.repo_id, json_extract(e.status_json, '$.sha')
+             FROM work_events e JOIN work_items w ON w.id = e.work_item_id
+             WHERE e.kind = 'merged' AND json_extract(e.status_json, '$.sha') IS NOT NULL
+               AND julianday(e.at) > julianday('now', '-30 days')
+               AND NOT EXISTS (SELECT 1 FROM work_events r WHERE r.work_item_id = e.work_item_id AND r.kind = 'released')",
+        )
+        .map_err(db_err)?
+        .query_map([], |r| {
+            Ok((WorkItemId::new(r.get::<_, String>(0)?), ProjectId::new(r.get::<_, String>(1)?), r.get(2)?, r.get(3)?))
+        })
+        .map_err(db_err)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db_err)
+    }
+
+    /// The "Since you looked" cursor: the last event seq seen (0 = none).
+    pub fn since_cursor(c: &Connection) -> R<i64> {
+        Ok(ui_state_get(c, SINCE_KEY)?.and_then(|v| v.parse().ok()).unwrap_or(0))
+    }
+
+    /// Moves the cursor forward; never back.
+    pub fn since_mark(c: &Connection, seq: i64) -> R<()> {
+        ui_state_set(c, SINCE_KEY, &since_cursor(c)?.max(seq).to_string())
     }
 
     // ---- trigger_log ---------------------------------------------------------------------------
@@ -1055,7 +1184,16 @@ pub mod q {
 impl WorkStore for Store {
     async fn put_item(&self, item: &WorkItem) -> Result<(), KeltaError> {
         let item = item.clone();
-        self.call(move |c| q::work_put(c, &item)).await
+        self.call(move |c| {
+            // an unreadable old row only loses the diff, never the write
+            let old = q::work_get(c, &item.id).ok().flatten();
+            q::work_put(c, &item)?;
+            for s in crate::outcomes::outcomes_of(old.as_ref(), &item) {
+                q::work_event_add(c, &item.id, &item.project_id, &s)?;
+            }
+            Ok(())
+        })
+        .await
     }
 
     async fn get_item(&self, id: &WorkItemId) -> Result<Option<WorkItem>, KeltaError> {

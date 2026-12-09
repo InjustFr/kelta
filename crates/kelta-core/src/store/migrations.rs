@@ -247,9 +247,12 @@ CREATE TABLE IF NOT EXISTS ticket_steps (
 /// v20: ticket steps removed (#565): the step view is the Workflow board (#564). `work_steps` (the saga journal) stays.
 const V20: &str = "DROP TABLE IF EXISTS ticket_steps;";
 
+/// v21: work item outcomes (#666), read after the "Since you looked" cursor (`ui_state` key `since_you_looked`).
+const V21: &str = "CREATE TABLE IF NOT EXISTS work_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, work_item_id TEXT NOT NULL, project_id TEXT NOT NULL, kind TEXT NOT NULL, status_json TEXT NOT NULL, at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS work_events_item ON work_events(work_item_id, kind);";
+
 /// Ordered migrations; `MIGRATIONS.len()` == `kelta_proto::store::SCHEMA_VERSION`.
 pub const MIGRATIONS: &[&str] =
-    &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20];
+    &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21];
 
 fn backfill_ticket_sources(c: &Connection, sources: &[Source]) -> rusqlite::Result<()> {
     let rows: Vec<(String, String)> = c

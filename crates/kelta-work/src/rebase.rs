@@ -240,6 +240,7 @@ impl WorkService {
             return Err(KeltaError::conflict("Review checkout: read-only"));
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
+        crate::claim::off_base(&env.repo, &item.branch, &item.worktree)?;
         let j = self.load_journal(id);
         refuse_if_busy(&env, &item, &j, if force { "Force push" } else { "Push" })?;
         let wt = item.worktree.clone();

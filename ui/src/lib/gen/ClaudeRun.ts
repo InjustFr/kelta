@@ -26,4 +26,8 @@ phases: Array<ClaudeRunPhase>, duration_ms: number | null, total_tokens: number 
 /**
  * The run's result (pretty JSON unless a string), truncated.
  */
-result: string | null, logs: Array<string>, };
+result: string | null, logs: Array<string>, 
+/**
+ * The final record's error, first line without `Error: ` (as `WorkflowBoardRun.error`).
+ */
+error?: string | null, };

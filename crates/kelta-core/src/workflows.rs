@@ -194,6 +194,27 @@ impl Core {
         }
     }
 
+    /// #666: a Claude started with a task outside a work item is the Claude of a scratch item on its folder.
+    /// Never fails the spawn.
+    pub(crate) async fn task_work_item(
+        &self,
+        project: &ProjectId,
+        cwd: &Path,
+        task: &str,
+        info: &SessionInfo,
+    ) {
+        let _guard = self.adopt_lock.lock().await;
+        if self.work.for_session(&info.id).await.is_some_and(|w| w.state != WorkState::Finished) {
+            return;
+        }
+        match self.work.task_item(project, cwd, task).await {
+            Ok(item) => {
+                self.adopt_session(&item, info).await;
+            }
+            Err(e) => tracing::warn!(error = %e.message, "task session is not a work item"),
+        }
+    }
+
     /// #494: the claiming session becomes the claimed item's Claude when it is a live Kelta Claude in no
     /// unfinished work item, whatever started it (a run, a trigger, a plain tab). Read from the store, so
     /// it holds after a restart; one session, at most one live item.
