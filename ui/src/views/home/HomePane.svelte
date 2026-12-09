@@ -27,6 +27,7 @@
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Bucket, type Lane } from './lanes';
   import { canDrop, dropRow, homeRows, openRow, type HomeRow } from './rows';
+  import SinceYouLooked from './SinceYouLooked.svelte';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -256,6 +257,7 @@
       {/each}
     </p>
   {/if}
+  <SinceYouLooked {shown} />
   <div class="list" data-testid="home-list">
     {#if firstRun}
       <EmptyState
@@ -358,7 +360,8 @@
   .home {
     --home-cols: 24px minmax(0, 300px) 280px minmax(0, 1fr) 88px;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   .headline {
     grid-row: 1;
@@ -391,7 +394,7 @@
     color: var(--ink-3);
   }
   .list {
-    grid-row: 2;
+    grid-row: 3;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -469,6 +472,7 @@
     }
   }
   .foot {
-    grid-row: 3;
+    grid-row: 4;
+    grid-column: 1 / -1;
   }
 </style>

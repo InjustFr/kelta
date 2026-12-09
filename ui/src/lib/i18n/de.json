@@ -2994,5 +2994,28 @@
     "other": "{n} fehlgeschlagen"
   },
   "What should get done?": "Was soll erledigt werden?",
-  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}."
+  "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
+  "Since you looked at {time}": "Seit Ihrem letzten Besuch um {time}",
+  "Since {time}: {what}": "Seit {time}: {what}",
+  "{n} released": {
+    "one": "{n} veröffentlicht",
+    "other": "{n} veröffentlicht"
+  },
+  "{n} merged": {
+    "one": "{n} gemergt",
+    "other": "{n} gemergt"
+  },
+  "{n} events": {
+    "one": "{n} Ereignis",
+    "other": "{n} Ereignisse"
+  },
+  "and {n} more": {
+    "one": "und {n} weiteres",
+    "other": "und {n} weitere"
+  },
+  "Released": "Veröffentlicht",
+  "PR opened": "PR geöffnet",
+  "CI passing": "CI erfolgreich",
+  "CI failing": "CI fehlgeschlagen",
+  "Failed at {phase}": "Fehlgeschlagen bei {phase}"
 }
