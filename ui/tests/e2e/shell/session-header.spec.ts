@@ -145,7 +145,7 @@ test('audit: the Claude + nvim tab has at most 8 visible controls', async ({ pag
         ),
       ].filter(
         (e) =>
-          !e.closest('[data-testid="sidebar-group"]') &&
+          !e.closest('[data-testid="sidebar-list"]') &&
           !e.closest('.xterm') &&
           (e as HTMLElement).checkVisibility(),
       ).length,

@@ -333,13 +333,13 @@ test.describe('settings over the window (#410)', () => {
     await page.getByTestId('settings-pane').waitFor();
     await expect(page.getByTestId('settings-pane')).toBeVisible();
     await expect(page.getByTestId('workspace')).toHaveCount(0);
-    await expect(page.getByTestId('sidebar')).toBeVisible();
-    await expect(page.getByTestId('sidebar-settings')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('sidebar')).toHaveCount(0);
     expect(await where()).toEqual(before);
 
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);
     await expect(page.getByTestId('workspace')).toBeVisible();
+    await expect(page.getByTestId('sidebar')).toBeVisible();
     expect(await where()).toEqual(before);
 
     // ⌘, again closes it too.

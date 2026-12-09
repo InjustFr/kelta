@@ -85,7 +85,6 @@ describe('ViewHeader', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(screen.getByRole('button', { name: 'Maximize' })).toBeTruthy();
-    expect(header().classList.contains('inset')).toBe(false);
     await fireEvent.click(close);
     await waitFor(() => expect(win.close).toHaveBeenCalled());
   });

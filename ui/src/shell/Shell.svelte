@@ -44,6 +44,7 @@
 
   import { confirms, prompts } from './confirm.svelte';
   import { closeDetachedWindow, detached } from './detached';
+  import AppHeader from './AppHeader.svelte';
   import DialogHost from './DialogHost.svelte';
   import JumpHud from './JumpHud.svelte';
   import GlobalHost from './GlobalHost.svelte';
@@ -424,116 +425,119 @@
 </script>
 
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
-  {#if !detached && !sidebar.collapsed}
-    <Sidebar />
-  {/if}
-  <div class="main">
-    {#if detached}
-      <!-- A detached window (#342): its tab alone, under the native title bar. -->
-      {#if ui.settings}
-        <GlobalHost view="settings" />
-      {:else}
-        <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
-      {/if}
-    {:else}
-      <ViewHeader
-        icon={header.icon}
-        title={header.title}
-        runState={header.state}
-        description={header.description}
-      >
-        {#snippet meta()}
-          {#if tab && active}
-            <span
-              class="project"
-              data-testid="view-header-project"
-              style:--project-color={resolveProjectColor(active.color) ?? 'var(--k-line-strong)'}
-              ><span class="chip" aria-hidden="true"></span>{active.name}</span
-            >
-            {#if tabItem}
-              <span class="branch" data-testid="view-header-branch"
-                ><Icon name={ICON_FOR.branch} size={14} />{tabItem.branch}</span
-              >
-            {/if}
-          {/if}
-        {/snippet}
-        {#if scoped}
-          <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
-            {scoped} · {t('Show all projects')}
-          </Button>
-        {/if}
-        {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
-        {#if usage}
-          <span class="usage" data-testid="view-header-usage"
-            >{#if usage.context_pct !== null}<span
-                class:hot={ctxHot(usage)}
-                title={ctxHot(usage) ? t('Compacts soon') : t('Context window used')}
-                >{t('ctx')} {Math.round(usage.context_pct)}%</span
-              >&nbsp;·&nbsp;{/if}<span
-              class:over={overBudgetNow}
-              title={overBudgetNow ? t('Over budget') : t('Spent by this session')}
-              >{usd(usage.cost_usd)}</span
-            ></span
-          >
-        {/if}
-        {#if active && claude?.claude?.hooks_active === false}
-          <span class="hooks" data-testid="hooks-badge"
-            ><Badge
-              tone="warn"
-              title={t(
-                "Kelta can't tell when Claude is working or waiting. Fix installs the Claude Code status hooks.",
-              )}>{t('Live status off')}</Badge
-            >
-            <Button
-              size="sm"
-              variant="secondary"
-              onclick={() =>
-                openContent(active.id, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
-              >{t('Fix')}</Button
-            ></span
-          >
-        {/if}
-        {#if tab && hasInfo(tab)}
-          <IconButton
-            icon={ICON_FOR.info}
-            label={t('Info')}
-            chord={chordFor('info.toggle')}
-            size="sm"
-            active={info.isOpen(tab.id)}
-            data-testid="view-header-info"
-            onclick={() => void dispatch('info.toggle')}
-          />
-        {/if}
-      </ViewHeader>
-      {#if ui.settings}
-        <GlobalHost view="settings" />
-      {:else if ui.view}
-        <GlobalHost view={ui.view} />
-      {:else if active}
-        <Workspace projectId={active.id} />
-      {:else if projects.loaded}
-        <EmptyState
-          icon="folder"
-          title={t('No project open')}
-          body={t('Pick a project in the sidebar, or create one from a code folder.')}
-        >
-          {#snippet actions()}
-            <Button variant="primary" onclick={() => ui.openSheet('project_new')}
-              >{t('Create project from folder')}</Button
-            >
-            <Button chord={chordFor('project.switcher')} onclick={() => ui.openOverlay('switcher')}
-              >{t('Switch project')}</Button
-            >
-          {/snippet}
-        </EmptyState>
-      {:else}
-        <div class="grow"></div>
-      {/if}
-      {#if prefixHint}<WhichKey />{/if}
-      {#if prefixArmed}
-        <span class="prefix" role="status" data-testid="status-prefix">{t('Prefix: press a key')}</span>
-      {/if}
+  {#if !detached}<AppHeader />{/if}
+  <div class="row">
+    {#if !detached && !ui.view && !ui.settings && !sidebar.collapsed}
+      <Sidebar />
     {/if}
+    <div class="main">
+      {#if detached}
+        <!-- A detached window (#342): its tab alone, under the native title bar. -->
+        {#if ui.settings}
+          <GlobalHost view="settings" />
+        {:else}
+          <Workspace projectId={detached.project_id} tabId={detached.tab_id} />
+        {/if}
+      {:else}
+        <ViewHeader
+          icon={header.icon}
+          title={header.title}
+          runState={header.state}
+          description={header.description}
+        >
+          {#snippet meta()}
+            {#if tab && active}
+              <span
+                class="project"
+                data-testid="view-header-project"
+                style:--project-color={resolveProjectColor(active.color) ?? 'var(--k-line-strong)'}
+                ><span class="chip" aria-hidden="true"></span>{active.name}</span
+              >
+              {#if tabItem}
+                <span class="branch" data-testid="view-header-branch"
+                  ><Icon name={ICON_FOR.branch} size={14} />{tabItem.branch}</span
+                >
+              {/if}
+            {/if}
+          {/snippet}
+          {#if scoped}
+            <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
+              {scoped} · {t('Show all projects')}
+            </Button>
+          {/if}
+          {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
+          {#if usage}
+            <span class="usage" data-testid="view-header-usage"
+              >{#if usage.context_pct !== null}<span
+                  class:hot={ctxHot(usage)}
+                  title={ctxHot(usage) ? t('Compacts soon') : t('Context window used')}
+                  >{t('ctx')} {Math.round(usage.context_pct)}%</span
+                >&nbsp;·&nbsp;{/if}<span
+                class:over={overBudgetNow}
+                title={overBudgetNow ? t('Over budget') : t('Spent by this session')}
+                >{usd(usage.cost_usd)}</span
+              ></span
+            >
+          {/if}
+          {#if active && claude?.claude?.hooks_active === false}
+            <span class="hooks" data-testid="hooks-badge"
+              ><Badge
+                tone="warn"
+                title={t(
+                  "Kelta can't tell when Claude is working or waiting. Fix installs the Claude Code status hooks.",
+                )}>{t('Live status off')}</Badge
+              >
+              <Button
+                size="sm"
+                variant="secondary"
+                onclick={() =>
+                  openContent(active.id, { content: { kind: 'diagnostics' }, placement: 'new_tab' })}
+                >{t('Fix')}</Button
+              ></span
+            >
+          {/if}
+          {#if tab && hasInfo(tab)}
+            <IconButton
+              icon={ICON_FOR.info}
+              label={t('Info')}
+              chord={chordFor('info.toggle')}
+              size="sm"
+              active={info.isOpen(tab.id)}
+              data-testid="view-header-info"
+              onclick={() => void dispatch('info.toggle')}
+            />
+          {/if}
+        </ViewHeader>
+        {#if ui.settings}
+          <GlobalHost view="settings" />
+        {:else if ui.view}
+          <GlobalHost view={ui.view} />
+        {:else if active}
+          <Workspace projectId={active.id} />
+        {:else if projects.loaded}
+          <EmptyState
+            icon="folder"
+            title={t('No project open')}
+            body={t('Switch to a project, or create one from a code folder.')}
+          >
+            {#snippet actions()}
+              <Button variant="primary" onclick={() => ui.openSheet('project_new')}
+                >{t('Create project from folder')}</Button
+              >
+              <Button chord={chordFor('project.switcher')} onclick={() => ui.openOverlay('switcher')}
+                >{t('Switch project')}</Button
+              >
+            {/snippet}
+          </EmptyState>
+        {:else}
+          <div class="grow"></div>
+        {/if}
+        {#if prefixHint}<WhichKey />{/if}
+        {#if prefixArmed}
+          <span class="prefix" role="status" data-testid="status-prefix">{t('Prefix: press a key')}</span>
+        {/if}
+      {/if}
+    </div>
   </div>
 
   {#if (ui.overlay === 'palette' || ui.overlay === 'switcher' || ui.overlay === 'reopen') && Palette}
@@ -565,9 +569,17 @@
     position: relative;
     flex: 1;
     display: flex;
+    flex-direction: column;
     min-height: 0;
     min-width: 0;
     background: var(--k-sunken);
+  }
+
+  .row {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
   }
 
   .main {

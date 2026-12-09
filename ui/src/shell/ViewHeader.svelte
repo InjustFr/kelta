@@ -1,7 +1,7 @@
 <script lang="ts">
   // The one bar above a view (DIRECTION §4, #574): icon (or a state) + title, meta, at most two controls on the right.
   // Custom decorations: it is also the window's title bar (Kelta's own controls and resize handles; the
-  // macOS traffic lights sit in the sidebar, or inset here when it is hidden). Native decorations: its
+  // macOS traffic lights sit in the app header). Native decorations: its
   // title is the window title.
   import { onMount, type Snippet } from 'svelte';
 
@@ -9,8 +9,6 @@
   import { appInfo } from '$lib/ipc';
   import type { RunState } from '$lib/state';
   import { currentPlatform, Icon, IconButton, StateIcon } from '$lib/ui';
-
-  import { sidebar } from './sidebar-state.svelte';
 
   let {
     icon,
@@ -73,7 +71,6 @@
 
 <header
   class="view-header"
-  class:inset={custom && mac && sidebar.collapsed}
   data-tauri-drag-region
   data-testid="view-header"
   data-custom={custom || undefined}
@@ -120,11 +117,6 @@
     font-weight: 600;
     white-space: nowrap;
     user-select: none;
-  }
-
-  /* The macOS traffic lights, when the sidebar that holds them is hidden. */
-  .view-header.inset {
-    padding-left: 80px;
   }
 
   .title {

@@ -1,65 +1,36 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-
-  import { t, tn } from '$lib/i18n/index.svelte';
-
+  // The Terminals view's list (#655): one 32px row per open tab across projects, its title and status word; ⌘1-9 follow this order.
   import { dispatch } from '$lib/actions';
-  import type { ProjectId, ProjectInfo, SessionInfo, Tab } from '$lib/gen';
-  import {
-    layout,
-    projects,
-    sessions,
-    settings,
-    toasts,
-    ui,
-    workflowRuns,
-    type GlobalView,
-  } from '$lib/stores';
-  import { isRunning, STATE_WORD, stateOfRun } from '$lib/state';
+  import { t } from '$lib/i18n/index.svelte';
+  import type { ProjectId, SessionInfo, Tab } from '$lib/gen';
+  import { layout, projects, sessions, settings, toasts, ui } from '$lib/stores';
+  import { STATE_WORD } from '$lib/state';
   import { resolveProjectColor } from '$lib/theme';
-  import { appInfo } from '$lib/ipc';
   import { frames } from '$lib/terminal/raf';
-  import { Icon, IconButton, Menu, StateIcon, type MenuItem } from '$lib/ui';
-  import { currentPlatform, formatChord } from '$lib/ui/format';
+  import { Icon, IconButton, Menu, type MenuItem } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
-  import { stateClock } from '$lib/ui/stateClock.svelte';
 
-  import { decisions, overviewRows } from '../views/overview/rows';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
-  import { confirms } from './confirm.svelte';
-  import { flushJump } from './jumplist';
-  import { chordFor, elapsed } from './labels';
+  import { chordFor, tip } from './labels';
   import {
     activateProject,
     attachTab,
     detachTab,
     liveSessionsOfTab,
-    openView,
     railProjects,
     requestCloseTab,
     selectRow,
     sidebarRows,
-    tabIcon,
     tabState,
     tabTitle,
-    VIEW_NAMES,
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
   import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
 
-  const rail = $derived(railProjects());
-  const reorderable = $derived(rail.filter((p) => !p.builtin));
-  // `project.goto.N` index of each tab row.
-  const index = $derived(new Map(sidebarRows().map((r, i) => [`${r.project}/${r.tab.id}`, i + 1])));
-
-  // The badges: the decisions waiting (Needs you + Your turn) and the Failed rows Overview lists (#575, #651), and the runs isRunning (the board's running, board.ts workflowList).
-  const rows = $derived(overviewRows());
-  const needs = $derived(decisions(rows).length);
-  const failed = $derived(rows.filter((r) => r.state === 'failed').length);
-  const running = $derived(workflowRuns.list.filter((r) => isRunning(stateOfRun(r, sessions.all))).length);
+  const rows = $derived(sidebarRows());
 
   // The footer line (DIRECTION §4.7): `Claude 3/4 · 5h 41%`.
   const slots = $derived(claudeSlots());
@@ -74,29 +45,6 @@
       .join(' · '),
   );
 
-  // macOS custom chrome: the traffic lights sit over the sidebar's top 40px.
-  let lights = $state(false);
-  onMount(() => {
-    if (currentPlatform() === 'macos')
-      appInfo()
-        .then((i) => (lights = i.decorations === 'custom'))
-        .catch(() => {});
-  });
-
-  // ---- elapsed time of a Working or Needs you row ----
-
-  const states = $derived(
-    new Map(
-      railProjects().flatMap((p) =>
-        (layout.get(p.id)?.tabs ?? []).map((tab) => [`${p.id}/${tab.id}`, tabState(tab, clock.now)] as const),
-      ),
-    ),
-  );
-  const clock = stateClock(() => states);
-
-  // ---- menus and drags (the rail's) ----
-
-  let menu = $state<{ project: ProjectInfo; x: number; y: number } | null>(null);
   let rowMenu = $state<{
     project: ProjectId;
     tab: Tab;
@@ -104,131 +52,29 @@
     x: number;
     y: number;
   } | null>(null);
-  let dragId = $state<string | null>(null);
-  let overId = $state<string | null>(null);
   // A row dragged out of the window moves to its own window; rows keep their order (#430).
   let rowDrag = $state<{ project: ProjectId; tab: string } | null>(null);
   let rowOver = $state<string | null>(null);
-  // A pane dragged over a group but not over one of its rows: dropping opens it in a new tab.
-  let groupOver = $state<ProjectId | null>(null);
-
-  function menuItems(p: ProjectInfo): MenuItem[] {
-    const index = reorderable.findIndex((x) => x.id === p.id);
-    const items: MenuItem[] = [
-      { id: 'settings', label: t('Project settings…'), icon: 'settings' },
-      { id: 'add', label: t('Add project'), icon: 'plus' },
-    ];
-    if (!p.builtin) {
-      items.push(
-        { id: 'up', label: t('Move up'), icon: 'arrow-up', disabled: index <= 0, separator: true },
-        { id: 'down', label: t('Move down'), icon: 'arrow-down', disabled: index >= reorderable.length - 1 },
-        { id: 'close', label: t('Close project'), icon: 'x', separator: true },
-        { id: 'close_kill', label: t('Close and stop sessions'), icon: 'square', danger: true },
-        { id: 'remove', label: t('Remove project…'), icon: 'trash', danger: true },
-      );
-    }
-    return items;
-  }
-
-  async function onMenu(p: ProjectInfo, id: string): Promise<void> {
-    try {
-      switch (id) {
-        case 'settings':
-          await dispatch('settings.open', { section: 'projects', project_id: p.id });
-          break;
-        case 'add':
-          await dispatch('project.new');
-          break;
-        case 'up':
-        case 'down':
-          await reorder(p.id, indexOf(p.id) + (id === 'up' ? -1 : 1));
-          break;
-        case 'close':
-          await closeProject(p, false);
-          break;
-        case 'close_kill': {
-          const n = sessions.forProject(p.id).filter((s) => s.lifecycle === 'live').length;
-          const answer = await confirms.ask({
-            title: t('Close {name} and stop its sessions?', { name: p.name }),
-            body: tn(
-              '{n} running session will be terminated.',
-              '{n} running sessions will be terminated.',
-              n,
-            ),
-            tone: 'danger',
-            actions: [{ id: 'stop', label: t('Close and stop sessions'), variant: 'danger' }],
-          });
-          if (answer === 'stop') await closeProject(p, true);
-          break;
-        }
-        case 'remove': {
-          const answer = await confirms.ask({
-            title: t('Remove {name}?', { name: p.name }),
-            body: t('The project configuration is moved to projects/.trash. Running sessions keep running.'),
-            tone: 'danger',
-            actions: [{ id: 'remove', label: t('Remove project'), variant: 'danger' }],
-          });
-          if (answer === 'remove') {
-            const wasActive = p.active;
-            await projects.remove(p.id, false);
-            if (wasActive) fallbackActive();
-          }
-          break;
-        }
-      }
-    } catch (err) {
-      toasts.error(err, t('Project action failed'));
-    }
-  }
+  // A pane dragged over the list but not over one of its rows: dropping opens it in a new tab.
+  let listOver = $state(false);
 
   function fallbackActive(): void {
     const next = railProjects()[0];
     if (next) void activateProject(next.id);
   }
 
-  async function closeProject(p: ProjectInfo, kill: boolean): Promise<void> {
-    const wasActive = p.active;
-    await projects.close(p.id, kill);
+  async function closeProject(id: ProjectId): Promise<void> {
+    const wasActive = projects.activeId === id;
+    try {
+      await projects.close(id, false);
+    } catch (err) {
+      toasts.error(err, t('Project action failed'));
+      return;
+    }
     if (wasActive) fallbackActive();
   }
 
-  /** Moves `fromId` to `toIndex` among the reorderable projects; out of range does nothing. */
-  async function reorder(fromId: string, toIndex: number): Promise<void> {
-    const ids = reorderable.map((p) => p.id);
-    const at = ids.indexOf(fromId);
-    if (at < 0 || toIndex < 0 || toIndex >= ids.length) return;
-    ids.splice(toIndex, 0, ...ids.splice(at, 1));
-    await applyOrder(ids);
-  }
-
-  const indexOf = (id: string) => reorderable.findIndex((p) => p.id === id);
-
-  /** Writes the new order of the reorderable projects back into the full list order. */
-  async function applyOrder(orderedOpen: string[]): Promise<void> {
-    const openSet = new Set(reorderable.map((p) => p.id));
-    const queue = [...orderedOpen];
-    const all = projects.list.map((p) => (openSet.has(p.id) ? (queue.shift() ?? p.id) : p.id));
-    await projects.reorder(all);
-  }
-
-  async function onDrop(targetId: string): Promise<void> {
-    const from = dragId;
-    dragId = null;
-    overId = null;
-    if (!from || from === targetId) return;
-    try {
-      await reorder(from, indexOf(targetId));
-    } catch (err) {
-      toasts.error(err, t('Reordering projects failed'));
-    }
-  }
-
-  function openMenu(e: MouseEvent, p: ProjectInfo): void {
-    e.preventDefault();
-    menu = { project: p, x: e.clientX, y: e.clientY };
-  }
-
-  function rowMenuItems(tab: Tab, session: SessionInfo | null): MenuItem[] {
+  function rowMenuItems(project: ProjectId, tab: Tab, session: SessionInfo | null): MenuItem[] {
     return [
       { id: 'close', label: t('Close'), icon: 'x' },
       tab.detached
@@ -237,6 +83,9 @@
       ...(session && canMakeWorkItem(session)
         ? [{ id: 'make_work', label: t('Make this a work item'), icon: 'git-branch' }]
         : []),
+      ...(projects.byId(project)?.builtin
+        ? []
+        : [{ id: 'close_project', label: t('Close project'), icon: 'x', separator: true }]),
     ];
   }
 
@@ -245,6 +94,7 @@
     else if (id === 'close') void requestCloseTab(project, tab.id);
     else if (id === 'detach') void detachTab(project, tab.id);
     else if (id === 'attach') void attachTab(project, tab.id);
+    else if (id === 'close_project') void closeProject(project);
   }
 
   // ---- rows ----
@@ -253,12 +103,6 @@
     return (
       !ui.view && !ui.settings && projects.activeId === project && layout.get(project)?.active_tab === tabId
     );
-  }
-
-  /** `label (Ctrl+Shift+K)`: the tooltip names the chord. */
-  function tip(text: string, id: string): string {
-    const c = chordFor(id);
-    return c ? `${text} (${formatChord(c).join(currentPlatform() === 'macos' ? '' : '+')})` : text;
   }
 
   // ---- width: drag or arrow keys on the right edge (#362) ----
@@ -308,38 +152,6 @@
   }
 </script>
 
-<!-- A global view (SPEC §1): shown outside any project; the active project stays as it is. -->
-{#snippet place(view: GlobalView, icon: string, id: string)}
-  {@const on = ui.view === view && !ui.settings}
-  <button
-    type="button"
-    data-nav
-    class="item"
-    class:active={on}
-    onclick={() => {
-      flushJump(); // the place this click leaves is a stop on the way back, settled or not
-      openView(view);
-    }}
-    aria-current={on ? 'page' : undefined}
-    data-testid={`sidebar-${id}`}
-  >
-    <Icon name={icon} size={16} />
-    <span class="name">{VIEW_NAMES[view]}</span>
-    {#if view === 'overview'}
-      {#if needs}<span class="badge needs k-num" data-testid="overview-needs"
-          ><span class="k-visually-hidden">{t('Waiting for you')}</span> {needs}</span
-        >{/if}
-      {#if failed}<span class="badge failed k-num" data-testid="overview-failed"
-          ><span class="k-visually-hidden">{t(STATE_WORD.failed)}</span> {failed}</span
-        >{/if}
-    {:else if view === 'workflows' && running}
-      <span class="badge k-num" data-testid="workflows-running"
-        ><span class="k-visually-hidden">{t('Running')}</span> {running}</span
-      >
-    {/if}
-  </button>
-{/snippet}
-
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav
   class="sidebar"
@@ -349,173 +161,98 @@
   bind:this={nav}
   onkeydown={onNavKey}
 >
-  <!-- Outside the scrolling body: the traffic lights never scroll away and the strip stays a drag handle. -->
-  {#if lights}<div class="lights" data-tauri-drag-region></div>{/if}
   <!-- The body scrolls as a whole when the rows do not fit; the edge stays outside it, full height. -->
   <div class="body">
-    <button
-      type="button"
-      data-nav
-      class="item new"
-      title={tip(t('New'), 'capture.open')}
-      data-testid="sidebar-new"
-      onclick={() => void dispatch('capture.open')}
+    <!-- A pane dropped here, off a row, opens in a new tab of its own project. -->
+    <ul
+      class="scroll"
+      class:pane-target={listOver && paneDrag.current}
+      data-testid="sidebar-list"
+      ondragover={(e) => {
+        if (!paneDrag.current) return;
+        listOver = !e.defaultPrevented; // a row took it
+        e.preventDefault();
+      }}
+      ondragleave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) listOver = false;
+      }}
+      ondrop={(e) => {
+        listOver = false;
+        const from = paneDrag.current;
+        if (!from) return;
+        e.preventDefault();
+        paneDrag.drop(from.projectId, { tabId: null });
+      }}
     >
-      <Icon name={ICON_FOR.new} size={16} />
-      <span class="name">{t('New')}</span>
-    </button>
-    {@render place('overview', ICON_FOR.overview, 'overview')}
-    {@render place('workflows', ICON_FOR.workflow, 'workflows')}
-
-    {#if settings.trackerViews}
-      <h2 class="caption-text k-caption">{t('Tracker')}</h2>
-      {@render place('now', ICON_FOR.queue, 'inbox')}
-      {@render place('tickets', ICON_FOR.ticket, 'tickets')}
-      {@render place('reviews', ICON_FOR.pullRequest, 'reviews')}
-    {/if}
-
-    <h2 class="caption-text k-caption">{t('Projects')}</h2>
-    <div class="scroll">
-      {#each rail as p (p.id)}
-        {@const tabs = layout.get(p.id)?.tabs ?? []}
-        <section
-          class="group"
-          class:pane-target={groupOver === p.id && paneDrag.current}
-          aria-label={p.name}
-          data-testid="sidebar-group"
-          data-project-id={p.id}
-          style:--project-color={resolveProjectColor(p.color) ?? 'var(--k-line-strong)'}
-          ondragover={(e) => {
-            if (paneDrag.current?.projectId !== p.id) return;
-            groupOver = e.defaultPrevented ? null : p.id; // a row took it
-            e.preventDefault();
-          }}
-          ondragleave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) groupOver = null;
-          }}
-          ondrop={(e) => {
-            groupOver = null;
-            if (paneDrag.current?.projectId !== p.id) return;
-            e.preventDefault();
-            paneDrag.drop(p.id, { tabId: null });
-          }}
-        >
-          <!-- The caption: click folds the group, right-click = project menu, drag = reorder. -->
+      {#each rows as r, i (`${r.project}/${r.tab.id}`)}
+        {@const p = projects.byId(r.project)}
+        {@const st = tabState(r.tab)}
+        {@const text = tabTitle(r.tab)}
+        {@const active = isFront(r.project, r.tab.id)}
+        <li class:pane-over={rowOver === r.tab.id && paneDrag.current && paneDrag.current.tabId !== r.tab.id}>
           <button
             type="button"
             data-nav
-            class="item caption"
-            class:over={overId === p.id && dragId !== p.id}
-            title={p.name}
-            aria-expanded={!sidebar.folded[p.id]}
-            data-testid="sidebar-project"
-            data-project-id={p.id}
-            draggable={!p.builtin}
-            onclick={() => (sidebar.folded[p.id] = !sidebar.folded[p.id])}
-            oncontextmenu={(e) => openMenu(e, p)}
+            class="item"
+            class:active
+            style:--project-color={resolveProjectColor(p?.color) ?? 'var(--k-line-strong)'}
+            title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
+            aria-current={active ? 'page' : undefined}
+            data-testid="sidebar-tab"
+            data-project-id={r.project}
+            data-tab-id={r.tab.id}
+            data-work-id={r.tab.work_item_id ?? undefined}
+            data-state={st ?? undefined}
+            draggable="true"
+            onclick={() => selectRow(r.project, r.tab.id)}
+            onauxclick={(e) => {
+              if (e.button !== 1) return;
+              e.preventDefault();
+              void requestCloseTab(r.project, r.tab.id);
+            }}
+            onmousedown={(e) => {
+              if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
+            }}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              rowMenu = {
+                project: r.project,
+                tab: r.tab,
+                session: liveSessionsOfTab(r.tab).find((s) => s.kind.type === 'claude') ?? null,
+                x: e.clientX,
+                y: e.clientY,
+              };
+            }}
             ondragstart={(e) => {
-              dragId = p.id;
-              e.dataTransfer?.setData('text/plain', p.id);
-              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+              rowDrag = { project: r.project, tab: r.tab.id };
+              e.dataTransfer?.setData('text/plain', r.tab.id);
             }}
             ondragover={(e) => {
-              if (!dragId) return;
+              if (paneDrag.current?.projectId !== r.project) return;
               e.preventDefault();
-              overId = p.id;
+              rowOver = r.tab.id;
             }}
-            ondragleave={() => (overId = null)}
+            ondragleave={() => (rowOver = null)}
             ondrop={(e) => {
+              // A foreign project's pane bubbles to the list, which opens it in a new tab of its own project.
+              if (paneDrag.current?.projectId !== r.project) return;
               e.preventDefault();
-              void onDrop(p.id);
+              rowOver = null;
+              paneDrag.drop(r.project, { tabId: r.tab.id });
             }}
-            ondragend={() => {
-              dragId = null;
-              overId = null;
+            ondragend={(e) => {
+              if (rowDrag && droppedOutside(e)) void detachTab(r.project, r.tab.id);
+              rowDrag = null;
+              rowOver = null;
             }}
           >
-            <span class="chip" aria-hidden="true"></span><span class="name">{p.name}</span>
+            <span class="chip" aria-hidden="true"></span>
+            <span class="name">{text}</span>
+            {#if st}<span class="status" data-testid="sidebar-tab-status">{t(STATE_WORD[st])}</span>{/if}
           </button>
-          {#if !sidebar.folded[p.id]}
-            <ul>
-              {#each tabs as tab (tab.id)}
-                {@const st = states.get(`${p.id}/${tab.id}`) ?? null}
-                {@const n = index.get(`${p.id}/${tab.id}`)}
-                {@const text = tabTitle(tab)}
-                {@const label = `${p.name} › ${text}${st ? ` · ${t(STATE_WORD[st])}` : ''}`}
-                {@const active = isFront(p.id, tab.id)}
-                <li
-                  class:pane-over={rowOver === tab.id &&
-                    paneDrag.current &&
-                    paneDrag.current.tabId !== tab.id}
-                >
-                  <button
-                    type="button"
-                    data-nav
-                    class="item tab-row"
-                    class:active
-                    title={n && n <= 9 ? tip(label, `project.goto.${n}`) : label}
-                    aria-current={active ? 'page' : undefined}
-                    data-testid="sidebar-tab"
-                    data-project-id={p.id}
-                    data-tab-id={tab.id}
-                    data-work-id={tab.work_item_id ?? undefined}
-                    data-state={st ?? undefined}
-                    draggable="true"
-                    onclick={() => selectRow(p.id, tab.id)}
-                    onauxclick={(e) => {
-                      if (e.button !== 1) return;
-                      e.preventDefault();
-                      void requestCloseTab(p.id, tab.id);
-                    }}
-                    onmousedown={(e) => {
-                      if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
-                    }}
-                    oncontextmenu={(e) => {
-                      e.preventDefault();
-                      rowMenu = {
-                        project: p.id,
-                        tab,
-                        session: liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null,
-                        x: e.clientX,
-                        y: e.clientY,
-                      };
-                    }}
-                    ondragstart={(e) => {
-                      rowDrag = { project: p.id, tab: tab.id };
-                      e.dataTransfer?.setData('text/plain', tab.id);
-                    }}
-                    ondragover={(e) => {
-                      if (paneDrag.current?.projectId !== p.id) return;
-                      e.preventDefault();
-                      rowOver = tab.id;
-                    }}
-                    ondragleave={() => (rowOver = null)}
-                    ondrop={(e) => {
-                      e.preventDefault();
-                      rowOver = null;
-                      if (paneDrag.current) paneDrag.drop(p.id, { tabId: tab.id });
-                    }}
-                    ondragend={(e) => {
-                      if (rowDrag && droppedOutside(e)) void detachTab(p.id, tab.id);
-                      rowDrag = null;
-                      rowOver = null;
-                    }}
-                  >
-                    {#if st}<StateIcon state={st} />{:else}<Icon name={tabIcon(tab)} size={16} />{/if}
-                    <span class="name">{text}</span>
-                    {#if st === 'working' || st === 'needs'}
-                      <span class="time k-num"
-                        >{elapsed(clock.now - (clock.since.get(`${p.id}/${tab.id}`)?.at ?? clock.now))}</span
-                      >
-                    {/if}
-                  </button>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </section>
+        </li>
       {/each}
-    </div>
+    </ul>
 
     <div class="footer" data-testid="sidebar-footer">
       {#if usage}
@@ -577,24 +314,12 @@
 {#if rowMenu}
   {@const target = rowMenu}
   <Menu
-    items={rowMenuItems(target.tab, target.session)}
+    items={rowMenuItems(target.project, target.tab, target.session)}
     x={rowMenu.x}
     y={rowMenu.y}
     label={t('Row actions')}
     onselect={(id) => onRowMenu(target.project, target.tab, id, target.session)}
     onclose={() => (rowMenu = null)}
-  />
-{/if}
-
-{#if menu}
-  {@const target = menu.project}
-  <Menu
-    items={menuItems(target)}
-    x={menu.x}
-    y={menu.y}
-    label={t('Project actions')}
-    onselect={(id) => void onMenu(target, id)}
-    onclose={() => (menu = null)}
   />
 {/if}
 
@@ -681,30 +406,6 @@
     outline-offset: -2px;
   }
 
-  .new {
-    background: var(--k-sign-primary);
-    color: var(--k-sign-primary-ink);
-    margin-bottom: calc(var(--k-s2) - var(--row-gap));
-  }
-
-  .new:hover {
-    background: var(--k-sign-primary);
-    filter: brightness(0.92);
-  }
-
-  .caption-text {
-    margin: calc(var(--k-s5) - var(--row-gap)) var(--k-s3) calc(var(--k-s2) - var(--row-gap));
-    color: var(--k-sign-ink-2);
-  }
-
-  .caption {
-    font-weight: 600;
-  }
-
-  .caption.over {
-    box-shadow: 0 -2px 0 0 var(--k-accent);
-  }
-
   .chip {
     flex: none;
     width: 4px;
@@ -721,17 +422,8 @@
     white-space: nowrap;
   }
 
-  .time,
-  .badge {
+  .status {
     color: var(--k-sign-ink-2);
-  }
-
-  .badge.needs {
-    color: var(--k-sign-needs);
-  }
-
-  .badge.failed {
-    color: var(--k-sign-failed);
   }
 
   /* In a window too short for everything, the list keeps two rows and .body scrolls. */
@@ -739,11 +431,6 @@
     flex: 1;
     min-height: calc(2 * var(--k-h-sidebar-row));
     overflow: auto;
-  }
-
-  /* Padding, not margin: the gap between groups is part of the drop target and its ring. */
-  .group + .group {
-    padding-top: var(--k-s3);
   }
 
   ul {
@@ -755,19 +442,9 @@
     list-style: none;
   }
 
-  /* On the first row, not the list: a project with no rows renders an empty ul that must add nothing. */
-  ul > li:first-child {
-    margin-top: var(--row-gap);
-  }
-
-  /* Tabs hang under the project name: their icon starts where the name does (12 + 4 chip + 8 gap). */
-  .tab-row {
-    padding-left: var(--k-s5);
-  }
-
-  /* A dragged pane lands in this tab, or in a new tab of this group. */
+  /* A dragged pane lands in this tab, or in a new tab of its project. */
   li.pane-over,
-  .group.pane-target {
+  .scroll.pane-target {
     border-radius: var(--k-r-control);
     box-shadow: inset 0 0 0 2px var(--k-accent);
   }
@@ -800,11 +477,6 @@
 
   .note.warn {
     color: var(--k-sign-needs);
-  }
-
-  .lights {
-    flex: none;
-    height: 32px;
   }
 
   /* The right edge: drag it, or ←/→ (Shift: bigger steps). */
