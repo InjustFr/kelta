@@ -61,4 +61,12 @@ describe('Session page (work_item pane)', () => {
     expect(screen.getByPlaceholderText('Write to Claude while it works')).toBeTruthy();
     expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
   });
+
+  it('a Your turn page opens with the reply focused, without the while-it-works placeholder', async () => {
+    mount('0199a6b2-0000-7000-8000-000000000008');
+    const reply = await screen.findByTestId('claude-reply');
+    expect(screen.getByTestId('session-status').textContent).toMatch(/^Your turn/);
+    expect(reply.getAttribute('placeholder')).toBe('Reply to Claude');
+    await waitFor(() => expect(document.activeElement).toBe(reply));
+  });
 });

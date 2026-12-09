@@ -6,6 +6,7 @@ import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpe
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const RUN = 'wf_f6a7b8c9';
+const DROP = 'Control+Shift+Backspace';
 
 async function openFailed(page: Page): Promise<void> {
   await boot(page);
@@ -62,4 +63,50 @@ test('2 opens the terminal', async ({ page }) => {
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
     ),
   ).toHaveCount(1);
+});
+
+test('R, Esc, 1, Esc goes Home', async ({ page }) => {
+  await openFailed(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('claude-reply')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await expect(page.getByTestId('claude-reply')).toHaveCount(0);
+  await page.keyboard.press('1');
+  await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+});
+
+test('⌘⌫ on a failed run says why it cannot be dropped', async ({ page }) => {
+  await openFailed(page);
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('jump-hud')).toHaveText('Only a Claude session Kelta started can be dropped');
+  await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
+});
+
+test('a failed Claude session lists 1 Retry, 2 Open terminal and ⌘⌫ Drop in its footer', async ({ page }) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'error', lifecycle: 'live' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+  }, SESSIONS.shopClaude);
+  await dispatch(page, 'overview.open');
+  await page.getByTestId('home-listbox').locator(`[data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-status')).toContainText('Failed');
+  const footer = page.getByTestId('key-footer');
+  await expect(footer).toContainText('Retry');
+  await expect(footer).toContainText('Open terminal');
+  await expect(footer).toContainText('Drop');
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('failed-centre').getByTestId('inline-confirm')).toHaveCount(1);
+  await expect(page.getByTestId('inline-confirm')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toBeVisible();
 });
