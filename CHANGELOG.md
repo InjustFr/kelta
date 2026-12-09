@@ -2,6 +2,27 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.24.0](https://github.com/InjustFr/kelta/compare/v1.23.0...v1.24.0) (2026-12-09)
+
+### Features
+
+* **ui:** Since you looked, what got done while you were away ([#694](https://github.com/InjustFr/kelta/issues/694)) ([659231e](https://github.com/InjustFr/kelta/commit/659231e5663bd9598267b5aeff3604297e6bfdff)), closes [#668](https://github.com/InjustFr/kelta/issues/668) [#668](https://github.com/InjustFr/kelta/issues/668)
+* **ui:** the decision panel, one decision at a time on Home ([#702](https://github.com/InjustFr/kelta/issues/702)) ([ad8cddd](https://github.com/InjustFr/kelta/commit/ad8cddd25acb8e3b379094d9de9df03d8f3a2753))
+* **ui:** work session page with header, strip map in the project colour and plan ([#695](https://github.com/InjustFr/kelta/issues/695)) ([3810029](https://github.com/InjustFr/kelta/commit/3810029ce655ce92a946dab757146f5e9da2d64a))
+* **work:** attempts: start one task several ways and keep one ([#690](https://github.com/InjustFr/kelta/issues/690)) ([69028cb](https://github.com/InjustFr/kelta/commit/69028cb95327ee2a86e8a113f4814ee28c0605a1))
+
+### Bug Fixes
+
+* **ui:** completed workflow runs that ended blocked or not doable no longer read as done ([#710](https://github.com/InjustFr/kelta/issues/710)) ([e0fe2eb](https://github.com/InjustFr/kelta/commit/e0fe2eb97f721dc0e90fe83c67cc725a90761878)), closes [#707](https://github.com/InjustFr/kelta/issues/707)
+* **ui:** Home keeps your place across visits and never moves rows under the pointer ([#712](https://github.com/InjustFr/kelta/issues/712)) ([5bb7320](https://github.com/InjustFr/kelta/commit/5bb732073201cc0d2e49af66b8362adf2f279656)), closes [#699](https://github.com/InjustFr/kelta/issues/699)
+* **ui:** Home listbox owns only the lanes; option names read key then title ([#708](https://github.com/InjustFr/kelta/issues/708)) ([ba29138](https://github.com/InjustFr/kelta/commit/ba29138c44d1e6a90df50ce7a35199e663cd6c8d))
+* **ui:** Home lists a workflow run and its Claude session as one row ([#704](https://github.com/InjustFr/kelta/issues/704)) ([e166b17](https://github.com/InjustFr/kelta/commit/e166b17d18e0201319e41ef3e7228ef19b550cc8))
+* **ui:** Home tracks and headline say the truth, ring only when merged ([#705](https://github.com/InjustFr/kelta/issues/705)) ([512eef8](https://github.com/InjustFr/kelta/commit/512eef8a0467b73ea580575632009e1bed69e9e9))
+* **ui:** list and palette semantics for screen readers, toasts stop stacking over controls ([#693](https://github.com/InjustFr/kelta/issues/693)) ([c7bca9b](https://github.com/InjustFr/kelta/commit/c7bca9b230f40f6246d3796c0c76f489416754a5))
+* **ui:** project line docs and picker follow the hex-to-line snap ([#711](https://github.com/InjustFr/kelta/issues/711)) ([4109c7e](https://github.com/InjustFr/kelta/commit/4109c7e7cf74fc79bc1a6144db22b6cbd4cceaa6))
+* **ui:** project lines snap to the six line hues ([#703](https://github.com/InjustFr/kelta/issues/703)) ([8434b86](https://github.com/InjustFr/kelta/commit/8434b86de42476c49978b668baad82bf16aa2d41))
+* **ui:** Since you looked survives a reflex exit and counts CI failures ([#706](https://github.com/InjustFr/kelta/issues/706)) ([601d7ef](https://github.com/InjustFr/kelta/commit/601d7ef57ac65240e9dda0bf1e68a1ba82d598b9))
+
 ## [1.23.0](https://github.com/InjustFr/kelta/compare/v1.22.0...v1.23.0) (2026-12-09)
 
 ### Features
