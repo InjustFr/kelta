@@ -24,11 +24,12 @@
   let columnWidth = $state(0);
   let dwelled = $state(false);
   let toggle = $state<HTMLButtonElement>();
+  let line = $state<HTMLElement>();
 
   export function fold(): boolean {
     if (!open || columnWidth) return false;
     open = false;
-    toggle?.focus({ preventScroll: true });
+    if (line?.contains(document.activeElement)) toggle?.focus({ preventScroll: true });
     return true;
   }
 
@@ -44,23 +45,23 @@
     if (!shown) return;
     let live = true;
     let seen = 0;
+    let empty = false;
     lookedAt = Number(localStorage.getItem(KEY)) || null;
     workSince()
       .then((d) => {
         if (!live) return;
         events = [...d.events].reverse();
         seen = d.events.at(-1)?.seq ?? 0;
+        empty = d.events.length === 0;
       })
       .catch((err: unknown) => console.warn('[kelta] work_since failed', err));
     return () => {
       live = false;
-      if (dwelled) {
-        localStorage.setItem(KEY, String(Date.now()));
-        if (seen)
-          workSinceMark({ seq: seen }).catch((err: unknown) =>
-            console.warn('[kelta] work_since_mark failed', err),
-          );
-      }
+      if (dwelled || empty) localStorage.setItem(KEY, String(Date.now()));
+      if (dwelled && seen)
+        workSinceMark({ seq: seen }).catch((err: unknown) =>
+          console.warn('[kelta] work_since_mark failed', err),
+        );
       dwelled = false;
       events = [];
       open = false;
@@ -112,7 +113,7 @@
     <h2>{heading}</h2>
     {@render list()}
   </aside>
-  <div class="line" data-testid="home-since-compact">
+  <div class="line" data-testid="home-since-compact" bind:this={line}>
     <button
       type="button"
       class="toggle"

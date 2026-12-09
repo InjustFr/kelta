@@ -15,7 +15,33 @@ const laneIds = (p: Page, id: string) =>
   lane(p, id)
     .getByTestId('home-row')
     .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+const laneRowIds = (p: Page) =>
+  p
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
 const numbers = (text: string) => [...text.matchAll(/\d+/g)].reduce((a, m) => a + Number(m[0]), 0);
+
+async function quietIn(page: Page): Promise<string> {
+  const rows = await lane(page, 'shop')
+    .getByTestId('home-row')
+    .evaluateAll((l) =>
+      l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
+    );
+  return rows
+    .filter(
+      (r) => !r.id.startsWith('wf_') && !r.id.startsWith('out-') && !['needs', 'turn'].includes(r.state),
+    )
+    .at(-1)!.id;
+}
+
+async function needs(page: Page, id: string): Promise<void> {
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id);
+}
 
 /** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Home. */
 async function open(page: Page): Promise<void> {
@@ -101,48 +127,29 @@ test('a session enters Needs you; its row moves to the top of its project only a
   page,
 }) => {
   await open(page);
-  const quiet = (
-    await lane(page, 'shop')
-      .getByTestId('home-row')
-      .evaluateAll((l) =>
-        l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
-      )
-  )
-    .filter(
-      (r) => !r.id.startsWith('wf_') && !r.id.startsWith('out-') && !['needs', 'turn'].includes(r.state),
-    )
-    .at(-1)!;
+  const quiet = await quietIn(page);
   const before = await laneIds(page, 'shop');
-  expect(before.indexOf(quiet.id)).toBeGreaterThan(0);
-  await page.evaluate((id) => {
-    const mock = window.__keltaMock!;
-    const s = mock.state.sessions.find((x) => x.id === id)!;
-    Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
-    mock.emit({ type: 'session.updated', session: structuredClone(s) });
-  }, quiet.id);
-  await expect(row(page, quiet.id)).toHaveAttribute('data-state', 'needs');
+  expect(before.indexOf(quiet)).toBeGreaterThan(0);
+  await needs(page, quiet);
+  await expect(row(page, quiet)).toHaveAttribute('data-state', 'needs');
   // The list has focus: nothing moves.
   const held = await laneIds(page, 'shop');
   expect(held.filter((id) => before.includes(id))).toEqual(before.filter((id) => held.includes(id)));
-  expect(held.indexOf(quiet.id)).toBeGreaterThan(0);
+  expect(held.indexOf(quiet)).toBeGreaterThan(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect
     .poll(async () => {
       const now = await laneIds(page, 'shop');
-      const above = now.slice(0, now.indexOf(quiet.id));
+      const above = now.slice(0, now.indexOf(quiet));
       const states = await Promise.all(above.map((id) => row(page, id).getAttribute('data-state')));
-      return (
-        states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet.id) < before.indexOf(quiet.id)
-      );
+      return states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet) < before.indexOf(quiet);
     })
     .toBe(true);
 });
 
 test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
   await open(page);
-  const all = await page
-    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
-    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  const all = await laneRowIds(page);
   await expect(pane(page)).toHaveAttribute('role', 'listbox');
   await expect(lane(page, 'shop')).toHaveAttribute('role', 'group');
   await expect(row(page, all[0]!)).toHaveAttribute('role', 'option');
@@ -200,6 +207,77 @@ test('done today folds into "N done today"; a click or the right arrow expands i
 });
 
 const DROP = 'Control+Shift+Backspace';
+const HOME = 'Control+Shift+Digit0';
+
+test('the selected row survives a visit to Terminals and ⌘0', async ({ page }) => {
+  await open(page);
+  const all = await laneRowIds(page);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('j');
+  await expect(row(page, all[3]!)).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('header-terminals').click();
+  await expect(pane(page)).toHaveCount(0);
+  await page.keyboard.press(HOME);
+  await expect(pane(page)).toBeFocused();
+  await expect(row(page, all[3]!)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Enter on a row then ⌘0 lands back on that row', async ({ page }) => {
+  await open(page);
+  const all = await laneRowIds(page);
+  expect(all.indexOf(SESSIONS.shopClaude)).toBeGreaterThan(0);
+  await row(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeProject(page)).toBe('shop');
+  await page.keyboard.press(HOME);
+  await expect(pane(page)).toBeFocused();
+  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('an opened "N done today" fold stays open across Terminals and ⌘0', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  });
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+  const fold = lane(page, 'shop').getByTestId('home-fold');
+  const done = lane(page, 'shop').locator('[data-state="finished"]');
+  const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await page.getByTestId('header-terminals').click();
+  await page.keyboard.press(HOME);
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(done).toHaveCount(n);
+});
+
+test('with the pointer over Home, an arriving decision moves no row until the pointer leaves', async ({
+  page,
+}) => {
+  await open(page);
+  const quiet = await quietIn(page);
+  const before = await laneIds(page, 'shop');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await row(page, before[0]!).hover();
+  const ids = () => rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  const at = await ids();
+  await needs(page, quiet);
+  await expect(row(page, quiet)).toHaveAttribute('data-state', 'needs');
+  const held = await ids();
+  expect(held).toEqual(at.filter((id) => held.includes(id)));
+  await page.getByTestId('header-home').hover();
+  await expect
+    .poll(async () => {
+      const now = await laneIds(page, 'shop');
+      const above = now.slice(0, now.indexOf(quiet));
+      const states = await Promise.all(above.map((id) => row(page, id).getAttribute('data-state')));
+      return states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet) < before.indexOf(quiet);
+    })
+    .toBe(true);
+});
 
 test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ drops it, U brings it back', async ({
   page,
@@ -428,6 +506,36 @@ test('since you looked: Esc folds the expanded line first, a second Esc leaves H
   await expect(pane(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pane(page)).toBeHidden();
+});
+
+test('since you looked: with a lane row focused, Esc folds the expanded line and Enter opens the lane', async ({
+  page,
+}) => {
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.getByTestId('header-home').click();
+  const line = page.getByTestId('home-since-line');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  await row(page, SESSIONS.shopClaude).click();
+  await expect(pane(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(pane(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeProject(page)).toBe('shop');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+});
+
+test('since you looked: a visit with nothing new still records the looked-at time', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  await expect(pane(page)).toBeFocused();
+  await expect.poll(async () => (await callsOf(page, 'work_since')).length).toBeGreaterThan(0);
+  await page.getByTestId('header-terminals').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('kelta.since.v1'))).not.toBeNull();
+  expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
 });
 
 test('since you looked: Esc from a focused row folds the line and keeps page keys on Home', async ({
