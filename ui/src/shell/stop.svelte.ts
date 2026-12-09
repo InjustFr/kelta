@@ -28,6 +28,9 @@ export const stopUi = $state<{ confirm: (Anchor & { id: SessionId }) | null }>({
 
 let last: { id: SessionId; at: number; anchor: Anchor } | null = null;
 
+/** A stop happened within AGAIN_MS: the next `⌘.` belongs to that session, not to a row that took its place. */
+export const recentStop = (): boolean => !!last && Date.now() - last.at <= AGAIN_MS;
+
 export function anchorOf(el: Element | null | undefined): Anchor {
   const r = el?.getBoundingClientRect();
   return r
@@ -39,7 +42,7 @@ const fail = (err: unknown): void => void toasts.error(err, t('Stopping the sess
 
 export async function stopSession(id: SessionId, at: Anchor): Promise<void> {
   if (stopUi.confirm) return; // only Enter or a click on Stop and close kills
-  if (last?.id === id && Date.now() - last.at <= AGAIN_MS) return askStopAndClose(id, at);
+  if (last?.id === id && recentStop()) return askStopAndClose(id, at);
   last = { id, at: Date.now(), anchor: at };
   await sessionStop({ id }).catch(fail);
 }
@@ -131,6 +134,6 @@ export async function stopAction(args?: Record<string, unknown>): Promise<void> 
   if (s?.lifecycle === 'live')
     return stopSession(s.id, anchorOf(document.querySelector('[data-testid="pane"][data-focused="true"]')));
   // Nothing live is selected: the first stop's row may have folded into Finished, a second press goes on with it.
-  if (last && Date.now() - last.at <= AGAIN_MS) return stopSession(last.id, last.anchor);
+  if (last && recentStop()) return stopSession(last.id, last.anchor);
   toasts.info(t('Focus a running session to stop it'));
 }

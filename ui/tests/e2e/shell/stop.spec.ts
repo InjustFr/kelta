@@ -77,6 +77,18 @@ test('Overview row: a second ⌘. right after the first asks to kill the same se
   expect(await stops(page)).toHaveLength(1);
 });
 
+test('Overview: the default selection does not take the second ⌘. from the stopped row', async ({ page }) => {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  await expect(page.getByTestId('overview-row').first()).toBeVisible();
+  await expect(page.getByTestId('overview-pane')).toBeFocused(); // no click: the default row is selected
+  await page.keyboard.press('Control+Shift+Period');
+  await expect.poll(async () => (await stops(page)).length).toBe(1);
+  await page.keyboard.press('Control+Shift+Period');
+  await expect(confirm(page)).toBeVisible();
+  expect(await stops(page)).toHaveLength(1);
+});
+
 test('palette: Stop session stops the focused session', async ({ page }) => {
   await boot(page);
   await page.keyboard.press('Control+Shift+K');

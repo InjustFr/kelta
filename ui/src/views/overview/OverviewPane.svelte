@@ -26,7 +26,14 @@
 
   import { chordFor, elapsed } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
-  import { anchorOf, runStopItem, runStopItems, stopItems, stopRow } from '../../shell/stop.svelte';
+  import {
+    anchorOf,
+    recentStop,
+    runStopItem,
+    runStopItems,
+    stopItems,
+    stopRow,
+  } from '../../shell/stop.svelte';
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import { questionOf } from '../work/phase';
   import { onStop } from '../work/ui.svelte';
@@ -111,9 +118,9 @@
 
   const rowEl = (r: Row): Element | null | undefined =>
     root?.querySelector(`[data-id="${CSS.escape(r.id)}"]`);
-  /** `⌘.` (#654): stops the row the user selected; a handed-over selection falls through to stopAction's `last`. */
+  /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened; else it falls through to stopAction's `last`. */
   const stopSelected = (): boolean =>
-    !!cur && (selId === null || cur.id === selId) && stopRow(cur, anchorOf(rowEl(cur)));
+    !!cur && (cur.id === selId || !recentStop()) && stopRow(cur, anchorOf(rowEl(cur)));
   const rowItems = (r: Row): MenuItem[] => (r.run ? runStopItems(r.run) : stopItems(r.session));
 
   $effect(() => {
