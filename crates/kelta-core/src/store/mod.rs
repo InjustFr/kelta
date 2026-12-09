@@ -1196,6 +1196,11 @@ impl WorkStore for Store {
         .await
     }
 
+    async fn put_item_quiet(&self, item: &WorkItem) -> Result<(), KeltaError> {
+        let item = item.clone();
+        self.call(move |c| q::work_put(c, &item)).await
+    }
+
     async fn get_item(&self, id: &WorkItemId) -> Result<Option<WorkItem>, KeltaError> {
         let id = id.clone();
         self.call(move |c| q::work_get(c, &id)).await

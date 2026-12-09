@@ -171,7 +171,7 @@ impl WorkService {
         let branch =
             git::worktree_at(&repo.path, cwd).await.ok().flatten().and_then(|w| w.branch).unwrap_or_default();
         let mut item = WorkItem {
-            id: WorkItemId::generate(),
+            id: WorkItemId::new(format!("{TASK_ID_PREFIX}{}", WorkItemId::generate())),
             project_id: project.clone(),
             kind: WorkKind::Branch,
             repo_id: repo.id.clone(),
@@ -192,7 +192,7 @@ impl WorkService {
     pub async fn end_task_item(&self, sid: &SessionId) {
         let Some(w) = self.for_session(sid).await.filter(is_task_scratch) else { return };
         if let Err(e) = self
-            .update(&w.id, |w| {
+            .update_as(&w.id, true, |w| {
                 w.state = WorkState::Finished;
                 w.session_ids.retain(|s| s != sid);
                 true
@@ -499,9 +499,14 @@ impl WorkService {
     }
 }
 
-/// A work item made only from a task or a session: no ticket, run or PR yet, so a ticket claim can take over.
+/// Id prefix of the items [`Work::task_item`] makes: tells them from New-work and `scratch_on` items.
+const TASK_ID_PREFIX: &str = "task-";
+
+/// A work item made by `task_item` from a task: no ticket, run or PR yet, so a ticket claim can take over.
+/// New-work (saga) and `scratch_on` items are not: they track their own branch.
 pub fn is_task_scratch(w: &WorkItem) -> bool {
-    w.kind == WorkKind::Branch
+    w.id.as_str().starts_with(TASK_ID_PREFIX)
+        && w.kind == WorkKind::Branch
         && w.ticket.is_none()
         && w.run.is_none()
         && w.pr_url.is_none()
