@@ -1,9 +1,10 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import { isDecision, type RunState } from '$lib/state';
+import { isDecision, reasonOf, reasonOfRun, type RunState } from '$lib/state';
 import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
+import { questionOf } from '../work/phase';
 import type { HomeRow } from './rows';
 
 /** The names of the list header's five stations (#650). */
@@ -33,6 +34,13 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState } {
     at: merged || r.state === 'finished' ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
     state: merged ? 'merged' : STATE_LINE[r.state],
   };
+}
+
+export function detailOf(r: Pick<HomeRow, 'state' | 'run' | 'session'>): string | null {
+  if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
+  if (r.state !== 'failed' && r.state !== 'finished') return null;
+  if (r.run) return reasonOfRun(r.run);
+  return r.session ? reasonOf(r.session) : null;
 }
 
 /** The headline's phrases, in this order. */

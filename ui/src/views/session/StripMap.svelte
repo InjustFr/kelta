@@ -98,7 +98,7 @@
         <span class="name"
           >{s.title}{#if i === at && ci}, {ci}{/if}</span
         >
-        <span class="tip k-num" role="tooltip">{notes[i]}</span>
+        <span class="tip k-num" role="tooltip"><strong>{s.title}</strong>{notes[i]}</span>
       </li>
     {/each}
   </ol>
@@ -162,7 +162,26 @@
     border: 1px solid var(--rule-2);
     font: var(--type-meta);
     color: var(--ink-1);
-    white-space: nowrap;
+    width: max-content;
+    max-width: 320px;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .tip strong {
+    display: block;
+  }
+
+  li:first-child .tip {
+    left: 0;
+    transform: none;
+  }
+
+  li:last-child .tip {
+    left: auto;
+    right: 0;
+    transform: none;
   }
 
   li:hover .tip,

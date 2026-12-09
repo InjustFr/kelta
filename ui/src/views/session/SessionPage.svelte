@@ -1,9 +1,11 @@
 <script lang="ts">
   // The work session page (#657): where one piece of work stands, over Home; the terminal is its drill-down.
+  import { tick } from 'svelte';
+
   import type { PaneProps } from '$app/registry';
   import { formatDate, t, tn } from '$lib/i18n/index.svelte';
-  import { reasonOf, reasonOfRun, STATE_MARK, STATE_WORD } from '$lib/state';
-  import { projects, sessions, ui, work, workflowRuns } from '$lib/stores';
+  import { STATE_MARK, STATE_WORD } from '$lib/state';
+  import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
   import { Button, EmptyState, LineSwatch } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
@@ -13,10 +15,10 @@
   import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
+  import { detailOf } from '../home/lanes';
   import { homeRows, openRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
-  import { questionOf } from '../work/phase';
   import { onStop } from '../work/ui.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import Log from '../work/story/Log.svelte';
@@ -25,7 +27,7 @@
   import { runOf, stations } from './page';
   import StripMap from './StripMap.svelte';
 
-  let { content, visible, focused }: PaneProps<'work_item'> = $props();
+  let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
 
   const row = $derived(
     homeRows(Date.now(), true).find((r) => r.id === content.id || r.item?.id === content.id) ?? null,
@@ -41,17 +43,7 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row?.state ?? 'working');
-  const detail = $derived(
-    phase === 'needs' && session
-      ? (questionOf(session)?.question ?? null)
-      : phase === 'failed' || phase === 'finished'
-        ? row?.run
-          ? reasonOfRun(row.run)
-          : session
-            ? reasonOf(session)
-            : null
-        : null,
-  );
+  const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
   const pr = $derived(item ? prOf(item) : null);
@@ -93,21 +85,23 @@
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
-  $effect(() => {
-    if (replying) root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
-  });
+  async function reply(): Promise<void> {
+    replying = true;
+    await tick();
+    root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
+  }
   $effect(() => {
     if (!visible || !focused) return;
     return pageKeys({
       'page.leave': () => {
         if (replying) replying = false;
-        else if (ui.page) openView('overview', row?.id);
+        else if (tabId === GLOBAL) openView('overview', row?.id);
       },
       'page.terminal': () => {
         if (row) void openRow(row);
       },
       'lane.reply': () => {
-        if (session) replying = true;
+        if (session) void reply();
       },
     });
   });
@@ -165,7 +159,7 @@
           title={tip(t('Write to Claude'), 'lane.reply')}
           data-testid="session-reply"
           disabled={!session}
-          onclick={() => (replying = true)}>{t('Write to Claude')}</Button
+          onclick={() => void reply()}>{t('Write to Claude')}</Button
         >
         <Button
           size="sm"
@@ -203,6 +197,7 @@
         {#if replying && session}
           <ClaudeAnswer
             {session}
+            numbered={false}
             onleave={() => {
               replying = false;
               root?.focus();
@@ -230,6 +225,11 @@
     min-height: 0;
     background: var(--ground);
     color: var(--ink-1);
+  }
+
+  .session:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
   .session.empty {

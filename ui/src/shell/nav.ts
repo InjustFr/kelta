@@ -156,6 +156,7 @@ export async function activateProject(id: ProjectId): Promise<void> {
   const target = projects.byId(id);
   if (!target) return;
   ui.settings = null;
+  ui.page = null;
   const alreadyActive = projects.activeId === id && ui.view === null;
   if (alreadyActive) return;
   if (typeof performance !== 'undefined') performance.mark('kelta.switch.start');
