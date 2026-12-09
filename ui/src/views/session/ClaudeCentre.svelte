@@ -6,10 +6,11 @@
   interface Props {
     session: SessionInfo;
     turn: boolean;
+    working: boolean;
     focus: boolean;
     onleave: () => void;
   }
-  let { session, turn, focus, onleave }: Props = $props();
+  let { session, turn, working, focus, onleave }: Props = $props();
 
   let box = $state<HTMLElement>();
   $effect(() => {
@@ -18,7 +19,7 @@
 </script>
 
 <div class="claude" data-testid="session-claude" bind:this={box}>
-  {#if !turn && session.claude?.activity}
+  {#if working && session.claude?.activity}
     <p class="activity" data-testid="session-activity">{session.claude.activity}</p>
   {/if}
   {#if session.claude?.preview}

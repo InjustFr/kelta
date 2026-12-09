@@ -47,7 +47,7 @@
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
   const turn = $derived(!!row && kindOf(row) === 'turn');
-  const steer = $derived(!!session?.claude && (turn || phase === 'working' || phase === 'stalled'));
+  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const tasks = $derived(session?.claude?.tasks ?? []);
@@ -209,7 +209,13 @@
       </section>
       <section class="centre" data-testid="session-centre">
         {#if steer && session}
-          <ClaudeCentre {session} {turn} focus={visible && focused && turn} onleave={leaveReply} />
+          <ClaudeCentre
+            {session}
+            {turn}
+            working={phase === 'working'}
+            focus={visible && focused && turn}
+            onleave={leaveReply}
+          />
         {:else if replying && session}
           <ClaudeAnswer {session} numbered={false} onleave={leaveReply} />
         {/if}
