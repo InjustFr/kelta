@@ -9,14 +9,14 @@ const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 /** `--project-color` of a project's rail row, as painted (a slot is var(--k-ansi-N)). */
-const bar = (page: Page, id: string) =>
-  page
-    .locator(`[data-testid="sidebar-project"][data-project-id="${id}"]`)
-    .evaluate((el) =>
-      getComputedStyle(el.closest('[data-testid="sidebar-group"]')!)
-        .getPropertyValue('--project-color')
-        .trim(),
-    );
+async function bar(page: Page, id: string): Promise<string> {
+  // The sidebar only shows outside Settings.
+  await page.evaluate(() => (window.__kelta!.stores.ui.settings = null));
+  return page
+    .locator(`[data-testid="sidebar-tab"][data-project-id="${id}"]`)
+    .first()
+    .evaluate((el) => getComputedStyle(el).getPropertyValue('--project-color').trim());
+}
 
 async function pickTheme(page: Page, id: string): Promise<void> {
   await dispatch(page, 'settings.open', { section: 'terminal' });

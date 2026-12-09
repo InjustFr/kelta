@@ -16,7 +16,7 @@ test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘�
   await page.getByTestId('palette').waitFor();
   await page.keyboard.press('Escape');
 
-  await page.getByTestId('sidebar-overview').click();
+  await page.getByTestId('header-home').click();
   await expect(page.getByTestId('view-header-title')).toHaveText('Overview');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Meta+Control+ArrowLeft');
@@ -24,7 +24,7 @@ test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘�
   await expect(page.getByTestId('workspace')).toBeVisible();
 });
 
-// Project captions are fold buttons and project rows are list rows: neither counts as chrome.
+// Terminal rows are list rows: they do not count as chrome.
 test('boot screen: at most 6 chrome controls, list rows aside', async ({ page }) => {
   await boot(page);
   const n = await page.evaluate(
@@ -33,7 +33,7 @@ test('boot screen: at most 6 chrome controls, list rows aside', async ({ page })
         ...document.querySelectorAll(
           '[data-testid="sidebar"] :is(button,input,select,[role="tab"]), [data-testid="view-header"] :is(button,input,select,[role="tab"])',
         ),
-      ].filter((e) => !e.closest('[data-testid="sidebar-group"]') && (e as HTMLElement).checkVisibility())
+      ].filter((e) => !e.closest('[data-testid="sidebar-list"]') && (e as HTMLElement).checkVisibility())
         .length,
   );
   expect(n).toBeLessThanOrEqual(6);
@@ -52,7 +52,7 @@ test('Linux custom decorations: the window buttons sit at the right end of the v
 });
 
 // Screenshots for the PR: CHROME_SHOTS=1 pnpm exec playwright test chrome.spec.ts -g shots (browser mode draws no
-// macOS traffic lights; the sidebar's 40px top shows where they go).
+// macOS traffic lights; the app header's left 80px shows where they go).
 for (const platform of ['macos', 'linux'] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`shots: boot and Settings, ${platform} chrome, ${colorScheme}`, async ({ page }) => {

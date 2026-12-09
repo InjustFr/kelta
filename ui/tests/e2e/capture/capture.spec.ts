@@ -25,7 +25,7 @@ test.describe('quick capture', () => {
   test.beforeEach(({ page }) => boot(page, 'macos'));
 
   test('⌘N opens it from Overview and Esc gives focus and view back', async ({ page }) => {
-    await page.getByTestId('sidebar-overview').click();
+    await page.getByTestId('header-home').click();
     await page.getByTestId('overview-pane').waitFor();
     const before = await activeTestId(page);
     expect(before).not.toBeNull();

@@ -32,6 +32,8 @@ test('Queue: ⌘. opens the selected row’s actions, ↵ runs its next step', a
 });
 
 async function openTickets(page: Page, mode: 'List' | 'Board'): Promise<void> {
+  // Tall enough for the menu to open under the row, not clamped up over the pointer (a hover would light another entry).
+  await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: mode }).click();
@@ -68,7 +70,7 @@ test('Tickets board: ⌘. on the card opens its menu, Start work first', async (
 
 test('Reviews: ⌘. opens the selected PR’s menu, ↵ opens the review', async ({ page }) => {
   await boot(page);
-  await page.getByTestId('sidebar-reviews').click();
+  await dispatch(page, 'reviews.open');
   const pane = page.getByTestId('reviews-pane');
   await expect(pane.locator('.row.selected')).toBeVisible();
   await pane.focus();

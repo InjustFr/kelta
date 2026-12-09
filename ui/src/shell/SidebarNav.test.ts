@@ -8,10 +8,7 @@ import { layout, projects, sessions, settings, ui, work, workflowRuns } from '$l
 import '../views/tools/actions';
 import './actions';
 import Sidebar from './Sidebar.svelte';
-import { sidebar } from './sidebar-state.svelte';
 import { updates } from './updates.svelte';
-
-const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 
 /** Every open layout loaded (as the shell preloads them). */
 async function setup(tracker = true) {
@@ -19,19 +16,16 @@ async function setup(tracker = true) {
   setTransport(created.transport);
   layout.byProject = {};
   ui.view = null;
-  sidebar.folded = {};
   await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
   await Promise.all(projects.list.filter((p) => p.open).map((p) => layout.ensure(p.id)));
   return render(Sidebar);
 }
 
 type R = { container: HTMLElement };
-const group = (r: R, project: string) =>
-  r.container.querySelector(`[data-testid="sidebar-group"][data-project-id="${project}"]`) as HTMLElement;
-const rows = (r: R, project: string) =>
-  within(group(r, project))
-    .queryAllByTestId('sidebar-tab')
-    .map((e) => e.dataset.tabId);
+const rows = (r: R) =>
+  within(r.container)
+    .getAllByTestId('sidebar-tab')
+    .map((e) => `${e.dataset.projectId}/${e.dataset.tabId}`);
 const row = (r: R, tab: string) =>
   r.container.querySelector(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`) as HTMLElement;
 
@@ -42,74 +36,46 @@ describe('Sidebar', () => {
     workflowRuns.list = [];
   });
 
-  it('one group per open project, Home last, one row per tab in layout order', async () => {
+  it('one row per open tab across projects, layout order, Home last', async () => {
     const r = await setup();
-    expect(r.getAllByTestId('sidebar-group').map((e) => e.dataset.projectId)).toEqual([
-      'shop',
-      'billing',
-      'kelta-tools',
-      'home',
+    expect(rows(r)).toEqual([
+      'shop/shop-t1',
+      'shop/shop-t2',
+      'shop/shop-t3',
+      'billing/billing-t1',
+      'billing/billing-t2',
+      'kelta-tools/kt-t1',
+      'kelta-tools/kt-t2',
+      'home/home-t1',
+      'home/home-t2',
     ]);
-    expect(rows(r, 'shop')).toEqual(['shop-t1', 'shop-t2', 'shop-t3']);
   });
 
-  it('a Claude tab row shows its state icon named by the state word; others their object icon', async () => {
+  it('a row shows its title and status word; a shell row none', async () => {
     const r = await setup();
-    expect(within(row(r, 'shop-t1')).getByRole('img', { name: 'Working' })).toBeTruthy();
-    expect(row(r, 'billing-t1').dataset.state).toBe('needs');
-    expect(row(r, 'kt-t1').dataset.state).toBe('turn');
-    expect(row(r, 'shop-t2').dataset.state).toBeUndefined();
+    const status = (tab: string) => within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent;
+    expect(status('shop-t1')).toBe('Working');
+    expect(status('billing-t1')).toBe('Needs you');
+    expect(status('kt-t1')).toBe('Your turn');
+    expect(status('shop-t2')).toBeUndefined();
   });
 
-  it('Overview counts an outside Claude session that needs input, tracker views off', async () => {
-    const r = await setup(false);
-    sessions.apply({
-      type: 'outside.updated',
-      session: {
-        id: 'u1',
-        cwd: '/src/shop',
-        title: 'Fix checkout',
-        status: 'needs_input',
-        pid: 42,
-        branch: null,
-        ticket: null,
-        preview: null,
-        updated_at: '2020-01-01T00:00:00Z',
-      },
-    });
-    await expect.poll(() => r.getByTestId('overview-needs').textContent).toBe('Waiting for you 3');
-    sessions.apply({ type: 'outside.removed', id: 'u1' });
-  });
-
-  it('Overview counts Needs you and Failed, Workflows counts running runs', async () => {
+  it('arrows move focus between rows', async () => {
     const r = await setup();
-    expect(r.getByTestId('overview-needs').textContent).toBe('Waiting for you 2');
-    expect(r.queryByTestId('overview-failed')).toBeNull();
-    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, status: 'error' });
-    await expect.poll(() => r.getByTestId('overview-failed').textContent).toBe('Failed 1');
-    expect(r.queryByTestId('workflows-running')).toBeNull();
-    await workflowRuns.load();
-    await expect.poll(() => r.getByTestId('workflows-running').textContent).toBe('Running 3');
+    row(r, 'shop-t1').focus();
+    await fireEvent.keyDown(row(r, 'shop-t1'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(row(r, 'shop-t2'));
   });
 
-  it('the Tracker group shows only with app.tracker_views', async () => {
-    const off = await setup(false);
-    expect(off.queryByTestId('sidebar-inbox')).toBeNull();
-    off.unmount();
-    const on = await setup(true);
-    for (const id of ['inbox', 'tickets', 'reviews']) expect(on.getByTestId(`sidebar-${id}`)).toBeTruthy();
-  });
-
-  it('a caption folds its rows; arrows move focus between entries', async () => {
+  it('the row menu closes a project; Home rows have no such item', async () => {
     const r = await setup();
-    const caption = r.container.querySelector('[data-testid="sidebar-project"][data-project-id="shop"]')!;
-    await fireEvent.click(caption);
-    expect(rows(r, 'shop')).toEqual([]);
-    expect(caption.getAttribute('aria-expanded')).toBe('false');
-    const overview = r.getByTestId('sidebar-overview');
-    overview.focus();
-    await fireEvent.keyDown(overview, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(r.getByTestId('sidebar-workflows'));
+    await fireEvent.contextMenu(row(r, 'kt-t1'));
+    expect(r.getByRole('menuitem', { name: 'Close project' })).toBeTruthy();
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(r.queryByRole('menuitem', { name: 'Close project' })).toBeNull());
+    await fireEvent.contextMenu(row(r, 'home-t1'));
+    expect(r.getByRole('menuitem', { name: 'Close' })).toBeTruthy();
+    expect(r.queryByRole('menuitem', { name: 'Close project' })).toBeNull();
   });
 
   it('footer: gauge usage line, Restart needed, Update ready, Settings button named with its chord', async () => {
