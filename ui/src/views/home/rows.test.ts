@@ -245,6 +245,31 @@ describe('a run folds into its session row (#696)', () => {
     expect(rows[0]!.run?.run_id).toBe(RUN);
   });
 
+  it('a finished or stopped session on the ticket does not hide its working run', () => {
+    const id = '0199a6b2-0000-7000-8000-000000000001';
+    sessions.byId = {
+      ...sessions.byId,
+      [id]: {
+        ...sessions.byId[id]!,
+        lifecycle: 'exited',
+        status: 'exited',
+        exit_code: 0,
+        status_at_ms: Date.now(),
+      },
+    };
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === RUN ? { ...r, session_uuid: 'f0000000-0000-4000-8000-0000000000ff' } : r,
+    );
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows.map((r) => [isRunRow(r), r.state])).toEqual(
+      expect.arrayContaining([
+        [true, 'working'],
+        [false, 'finished'],
+      ]),
+    );
+    expect(rows).toHaveLength(2);
+  });
+
   it('a failed or stalled run stays its own row, with its own state', () => {
     workflowRuns.list = workflowRuns.list.map((r) => (r.run_id === RUN ? { ...r, status: 'failed' } : r));
     const rows = homeRows().filter((r) => r.key === 'SHOP-142');

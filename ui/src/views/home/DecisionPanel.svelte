@@ -23,6 +23,7 @@
     decisions,
     dropQuestion,
     dropRow,
+    isRunRow,
     kindOf,
     openRow,
     type DecisionKind,
@@ -231,7 +232,8 @@
 
   const heading = $derived.by((): string | null => {
     if (!cur) return null;
-    if (kind === 'failed') return (cur.run ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
+    if (kind === 'failed')
+      return (cur.run && isRunRow(cur) ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
     if (kind === 'review') return t('Ready to merge');
     if (kind === 'turn') return null;
     return ask?.question ?? s?.claude?.preview ?? t('Asks you');

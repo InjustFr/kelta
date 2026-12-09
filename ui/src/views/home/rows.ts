@@ -95,8 +95,9 @@ const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 const ticketKeyOf = (s: SessionInfo): string | null =>
   (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
 
-/** The live run each listed session's row carries, by session id: the most recent run on its own ticket, else the only run of its Claude session. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
-function foldedRuns(listed: readonly SessionInfo[], now: number): Map<string, WorkflowRecentRun> {
+/** The live run each working or Needs-you listed session's row carries, by session id: the most recent run on its own ticket, else the only run of its Claude session. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
+function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<string, WorkflowRecentRun> {
+  const listed = sessionsListed.filter((s) => ['working', 'needs'].includes(stateOf(s, now)));
   const bySession = new Map<string, WorkflowRecentRun>();
   const taken = new Set<string>();
   const live = workflowRuns.list.filter((r) =>
