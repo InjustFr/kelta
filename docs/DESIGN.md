@@ -99,7 +99,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 ### 2.1 Project colours
 
-- A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex stays as typed and never changes with the theme.
+- A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex is painted as is.
 - The picker (`onboarding/LinePicker.svelte`) offers the six lines and presses the one the stored colour snaps to.
 - Project colour appears in three places only: the 4x14px line chip (sidebar group, Overview row, view header), the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`), and the chip on Workflows cards. The window never takes the project's hue.
 - The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. `ProjectInfo.color` paints projects with them.
