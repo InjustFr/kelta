@@ -3,7 +3,7 @@
   import type { PaneProps } from '$app/registry';
   import { formatDate, t, tn } from '$lib/i18n/index.svelte';
   import { reasonOf, reasonOfRun, STATE_MARK, STATE_WORD } from '$lib/state';
-  import { projects, sessions, work, workflowRuns } from '$lib/stores';
+  import { projects, sessions, ui, work, workflowRuns } from '$lib/stores';
   import { Button, EmptyState, LineSwatch } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
@@ -101,7 +101,7 @@
     return pageKeys({
       'page.leave': () => {
         if (replying) replying = false;
-        else openView('overview', row?.id);
+        else if (ui.page) openView('overview', row?.id);
       },
       'page.terminal': () => {
         if (row) void openRow(row);
