@@ -299,6 +299,7 @@
       rows={held && panelId === null ? rows.filter((r) => asked.has(r.id)) : rows}
       now={clock.now}
       {shown}
+      selected={!!cur && cur.id === panelId}
       onleave={() => {
         home.selId = null;
         listbox?.focus({ preventScroll: true });
@@ -351,6 +352,7 @@
       data-testid="home-listbox"
       bind:this={listbox}
       aria-label={t('Home')}
+      aria-owns={cur && cur.id === panelId ? `home-row-${cur.id}` : undefined}
       aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
     >
       {#each view as lane (lane.key)}

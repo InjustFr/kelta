@@ -86,7 +86,13 @@ test('clicking the panel row makes it the Enter target, and a lane selection tak
     `home-row-${SESSIONS.shopClaude}`,
   );
   await expect(page.getByTestId('home-lane').locator('[aria-selected="true"]')).toHaveCount(0);
+  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
+    'aria-owns',
+    `home-row-${SESSIONS.shopClaude}`,
+  );
   await page.keyboard.press('j');
+  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'false');
   await expect(page.getByTestId('home-listbox')).not.toHaveAttribute(
     'aria-activedescendant',
     `home-row-${SESSIONS.shopClaude}`,
