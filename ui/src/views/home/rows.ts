@@ -13,7 +13,6 @@ import type {
 import { findSession } from '$lib/layout';
 import {
   FINISHED_LIST_MS,
-  isDecision,
   isRunning,
   STATE_WORD,
   stateOf,
@@ -28,6 +27,7 @@ import { flushJump } from '../../shell/jumplist';
 import { sessionTitle } from '../../shell/labels';
 import { closePaneAndStop, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
+import { prOf } from '../work/live';
 
 /** Group order: what needs you first. */
 export const GROUPS = [
@@ -94,6 +94,11 @@ export function projectOfCwd(list: readonly ProjectInfo[], cwd: string | null): 
 
 /** Rows dropped with ⌘⌫ whose undo toast still shows (#661). */
 export const dropped = new SvelteSet<string>();
+
+/** Answers sent from the decision panel whose undo toast still shows (#656), by `answerKey`. */
+export const answered = new SvelteSet<string>();
+export const answerKey = (r: Pick<BaseRow, 'id' | 'state' | 'since' | 'session'>): string =>
+  [r.id, r.state, r.since, r.session?.claude?.question?.question ?? ''].join('\n');
 
 const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 
@@ -188,8 +193,11 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         run,
         item: null,
       })),
-  ].filter((r) => !dropped.has(r.id));
+  ].filter((r) => !dropped.has(r.id) && !answered.has(answerKey(r)));
 }
+
+export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
+  t('Drop {what}?', { what: r.key ?? r.title });
 
 /** A Kelta Claude session row (not a run, not outside Kelta) can be dropped; a row of attempts is not (keep one first: #673). */
 export const canDrop = (r: { session: SessionInfo | null; run: unknown; attempts?: number }): boolean =>
@@ -223,16 +231,31 @@ export async function openRow(r: HomeRow | BaseRow): Promise<void> {
 
 let lastJump: string | null = null;
 
-/** The decisions waiting (#651): Needs you then Your turn rows, each oldest first. The sidebar badge counts them; ⌘J cycles them. */
-export function decisions(rows: readonly BaseRow[] = homeRows()): BaseRow[] {
+export const KINDS = ['question', 'turn', 'review', 'failed'] as const;
+export type DecisionKind = (typeof KINDS)[number];
+
+function reviewReady(item: WorkItem | null): boolean {
+  if (!item || item.kind === 'review' || item.state.kind !== 'pr_open' || item.auto_finish) return false;
+  const pr = prOf(item);
+  return !!pr && !pr.draft && pr.ci === 'success';
+}
+
+/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand. */
+export function kindOf(r: Pick<BaseRow, 'state' | 'item'>): DecisionKind | null {
+  if (r.state === 'needs') return 'question';
+  if (r.state === 'failed') return 'failed';
+  if (r.state !== 'turn' || r.item?.auto_finish) return null;
+  return reviewReady(r.item) ? 'review' : 'turn';
+}
+
+/** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's "of N" and ⌘J all count this. */
+export function decisions<T extends BaseRow = BaseRow>(rows: readonly T[] = homeRows() as T[]): T[] {
+  const rank = (r: T) => KINDS.indexOf(kindOf(r)!);
   return rows
-    .filter((r) => isDecision(r.state))
+    .filter((r) => kindOf(r))
     .sort(
       (a, b) =>
-        GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state) ||
-        a.since - b.since ||
-        a.title.localeCompare(b.title) ||
-        a.id.localeCompare(b.id),
+        rank(a) - rank(b) || a.since - b.since || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
     );
 }
 

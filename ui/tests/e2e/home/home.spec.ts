@@ -6,7 +6,6 @@ import { activeProject, boot, callsOf, cssColor, SESSIONS } from '../shell/helpe
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const FAILED = '0199a6b2-0000-7000-8000-0000000000f1';
-const NEEDS = SESSIONS.billingClaude;
 
 const pane = (p: Page) => p.getByTestId('home-pane');
 const rowsOf = (p: Page) => p.getByTestId('home-row');
@@ -141,7 +140,9 @@ test('a session enters Needs you; its row moves to the top of its project only a
 
 test("J and K move the focus, Enter opens the selected session's tab", async ({ page }) => {
   await open(page);
-  const all = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  const all = await page
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
   await expect(pane(page)).toHaveAttribute('role', 'listbox');
   await expect(lane(page, 'shop')).toHaveAttribute('role', 'group');
   await expect(row(page, all[0]!)).toHaveAttribute('role', 'option');
@@ -153,14 +154,14 @@ test("J and K move the focus, Enter opens the selected session's tab", async ({ 
   await page.keyboard.press('k');
   await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
   await expect(pane(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
-  await row(page, NEEDS).click();
-  await expect(row(page, NEEDS)).toHaveAttribute('aria-selected', 'true');
+  await row(page, SESSIONS.shopClaude).click();
+  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
-  await expect.poll(() => activeProject(page)).toBe('billing');
+  await expect.poll(() => activeProject(page)).toBe('shop');
   await expect(page.getByTestId('global-host')).toHaveCount(0);
   await expect(
     page.locator(
-      '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
+      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
     ),
   ).toHaveCount(1);
 });
@@ -239,7 +240,7 @@ test('a headline phrase filters the list; Esc clears it', async ({ page }) => {
 
 test('Home shows keycaps only in the footer, tooltips and menus', async ({ page }) => {
   await open(page);
-  await row(page, NEEDS).click();
+  await row(page, SESSIONS.shopClaude).click();
   await expect(page.getByTestId('key-footer')).toContainText('Move');
   const stray = await page
     .locator('kbd')
@@ -340,7 +341,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await failed.focus();
   await expect(failed).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(row(page, NEEDS)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-testid="home-list"] [aria-selected="true"]')).toHaveCount(1);
   await expect(pane(page)).toBeFocused();
   await page.getByTestId('header-terminals').click();
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });

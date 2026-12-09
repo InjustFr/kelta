@@ -549,8 +549,6 @@ pub trait CoreApi: Send + Sync {
 pub trait UiBridge: Send + Sync {
     /// Fan-out to all `events_subscribe` channels; dropped if none.
     fn emit(&self, ev: UiEvent);
-    /// macOS dock badge; Linux no-op.
-    fn set_badge(&self, needs_input: u32);
     /// Linux urgency hint / macOS bounce (informational).
     fn request_attention(&self);
     /// tauri-plugin-notification.

@@ -333,18 +333,20 @@ test.describe('new work', () => {
       await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
   });
 
-  test('with a Billing row focused, N opens on Billing; Tab moves to the next project', async ({ page }) => {
+  test('with a Shop row focused, N opens on Shop; Tab moves to the next project', async ({ page }) => {
     await page.getByTestId('header-home').click();
-    const row = page.locator('[data-testid="home-row"][data-project="billing"]').first();
+    const row = page
+      .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]')
+      .first();
     await row.click();
     await expect(row).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('n');
-    await expect(page.locator('#capture-project')).toHaveValue('billing');
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
     await expect(text(page)).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#capture-project')).toHaveValue('kelta-tools');
-    await page.keyboard.press('Shift+Tab');
     await expect(page.locator('#capture-project')).toHaveValue('billing');
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
   });
 
   test('a Home pane beside a focused terminal gives no lane: N opens on the active project', async ({
