@@ -217,7 +217,7 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
     return t('Workflows');
   },
   get overview() {
-    return t('Overview');
+    return t('Home');
   },
 };
 
@@ -343,7 +343,7 @@ export async function openRuns(sessionId: SessionId): Promise<boolean> {
   return true;
 }
 
-/** A clicked desktop notification (#647): a run opens its card on the Workflows board, a session its tab with the pane (and its Needs you strip) focused, else the project. */
+/** A clicked desktop notification (#647): a run opens its row on Home, a session its tab with the pane (and its Needs you strip) focused, else the project. */
 export async function openNotification(
   ev: Pick<Extract<UiEvent, { type: 'notification.clicked' }>, 'project_id' | 'session_id' | 'run_id'>,
 ): Promise<void> {
@@ -352,7 +352,7 @@ export async function openNotification(
   if (ev.run_id) {
     const id = ev.run_id;
     if (!workflowRuns.list.some((r) => r.run_id === id)) await workflowRuns.load();
-    return openView('workflows', id);
+    return openView('overview', id);
   }
   if (ev.session_id && (await revealSession(ev.session_id))) return;
   if (ev.project_id) await activateProject(ev.project_id);

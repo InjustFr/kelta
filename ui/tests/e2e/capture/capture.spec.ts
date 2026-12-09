@@ -24,9 +24,9 @@ const projectName = (page: Page, id: string) =>
 test.describe('quick capture', () => {
   test.beforeEach(({ page }) => boot(page, 'macos'));
 
-  test('⌘N opens it from Overview and Esc gives focus and view back', async ({ page }) => {
+  test('⌘N opens it from Home and Esc gives focus and view back', async ({ page }) => {
     await page.getByTestId('header-home').click();
-    await page.getByTestId('overview-pane').waitFor();
+    await page.getByTestId('home-pane').waitFor();
     const before = await activeTestId(page);
     expect(before).not.toBeNull();
     await page.keyboard.press('Meta+N');

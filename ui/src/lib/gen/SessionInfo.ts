@@ -18,4 +18,8 @@ last_output_ms?: number | null, work_item_id: WorkItemId | null, claude: ClaudeM
 /**
  * RFC 3339.
  */
-created_at: string, };
+created_at: string, 
+/**
+ * Epoch ms when `status` or `attention` last changed (#658): Home's time in state. In memory only, `None` until the first change since launch.
+ */
+status_at_ms?: number | null, };

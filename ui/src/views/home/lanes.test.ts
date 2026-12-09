@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ProjectInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
+import { projectInfo } from '$lib/gen/fixtures';
+import type { RunState } from '$lib/state';
+
+import { bucketOf, counts, holdOrder, lanes, phrases, stateTime, trackOf } from './lanes';
+import type { HomeRow } from './rows';
+
+const NOW = new Date(2026, 11, 9, 15).getTime();
+const MIDNIGHT = new Date(2026, 11, 9).getTime();
+const MIN = 60_000;
+
+const proj = (id: string, builtin = false): ProjectInfo => ({
+  ...projectInfo,
+  id,
+  name: id,
+  open: true,
+  builtin,
+});
+const P = ['shop', 'billing', 'ops', 'docs'].map((id) => proj(id));
+const PROJECTS = [...P, proj('home', true)];
+
+let n = 0;
+function row(
+  over: Omit<Partial<HomeRow>, 'project'> & { state: RunState; project?: string | null },
+): HomeRow {
+  const { project, ...rest } = over;
+  const id = rest.id ?? `r${String(++n).padStart(2, '0')}`;
+  return {
+    id,
+    title: id,
+    key: null,
+    project: project === null ? null : (PROJECTS.find((p) => p.id === (project ?? 'shop')) ?? null),
+    started: NOW - 100 * MIN,
+    since: NOW - 10 * MIN,
+    at: NOW - 10 * MIN,
+    session: null,
+    outside: null,
+    run: null,
+    item: null,
+    ...rest,
+  };
+}
+const run = (phase: string): WorkflowRecentRun => ({ phase }) as WorkflowRecentRun;
+const merged = { state: { kind: 'merged', detail: null }, pr_url: 'x' } as WorkItem;
+
+// 30 items over 4 projects: 6 decisions, 3 failed, 10 working, 2 stalled, 6 finished today, 3 finished yesterday.
+function fixture(): HomeRow[] {
+  n = 0;
+  const out: HomeRow[] = [];
+  const add = (
+    count: number,
+    project: string,
+    over: Omit<Partial<HomeRow>, 'project'> & { state: RunState },
+  ) => {
+    for (let i = 0; i < count; i++)
+      out.push(
+        row({
+          ...over,
+          project,
+          started: NOW - (200 - out.length) * MIN,
+          at: (over.at ?? NOW - 30 * MIN) + i,
+        }),
+      );
+  };
+  add(2, 'shop', { state: 'needs', at: NOW - 50 * MIN });
+  add(1, 'shop', { state: 'turn', at: NOW - 80 * MIN });
+  add(2, 'billing', { state: 'needs', at: NOW - 20 * MIN });
+  add(1, 'ops', { state: 'turn', at: NOW - 5 * MIN });
+  add(2, 'shop', { state: 'failed', at: NOW - 40 * MIN });
+  add(1, 'docs', { state: 'failed', at: NOW - 40 * MIN, run: run('Code') });
+  add(4, 'shop', { state: 'working' });
+  add(3, 'billing', { state: 'working' });
+  add(2, 'ops', { state: 'working', run: run('Review') });
+  add(1, 'docs', { state: 'working', item: merged });
+  add(2, 'ops', { state: 'stalled' });
+  add(3, 'shop', { state: 'finished', at: MIDNIGHT + 60 * MIN });
+  add(3, 'billing', { state: 'finished', at: MIDNIGHT + 90 * MIN });
+  add(3, 'docs', { state: 'finished', at: MIDNIGHT - 60 * MIN });
+  return out;
+}
+const ids = (rs: HomeRow[]) => rs.map((r) => r.id);
+
+describe('lanes', () => {
+  const rows = fixture();
+  const ls = lanes(rows, PROJECTS, NOW);
+  const lane = (k: string) => ls.find((l) => l.key === k)!;
+
+  it('has 30 items', () => expect(rows.length).toBe(30));
+
+  it('groups by project in rail order, pins Needs you and Your turn oldest first, then Failed, the rest by start time', () => {
+    expect(ls.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs']);
+    const open = (k: string) => lane(k).open;
+    const shop = open('shop');
+    // the turn one (80 min) before the two Needs you (50 min), then failed, then working by start
+    expect(shop.slice(0, 3).map((r) => r.state)).toEqual(['turn', 'needs', 'needs']);
+    expect(shop.slice(3, 5).map((r) => r.state)).toEqual(['failed', 'failed']);
+    const working = shop.slice(5);
+    expect(working.every((r) => r.state === 'working')).toBe(true);
+    expect(working.map((r) => r.started)).toEqual([...working.map((r) => r.started)].sort((a, b) => a - b));
+    expect(open('ops')[0]!.state).toBe('turn');
+    expect(open('docs')[0]!.state).toBe('failed');
+  });
+
+  it('order is stable: shuffled input, same lanes', () => {
+    const shuffled = [...rows].reverse();
+    expect(lanes(shuffled, PROJECTS, NOW)).toEqual(ls);
+  });
+
+  it('ties break by title, then id', () => {
+    const tie = [
+      row({ id: 'z', title: 'b', state: 'working', started: 1 }),
+      row({ id: 'y', title: 'b', state: 'working', started: 1 }),
+      row({ id: 'x', title: 'a', state: 'working', started: 1 }),
+    ];
+    expect(ids(lanes(tie, PROJECTS, NOW)[0]!.open)).toEqual(['x', 'y', 'z']);
+  });
+
+  it('done today goes to the fold newest first; finished before midnight leaves Home', () => {
+    expect(lane('shop').done).toHaveLength(3);
+    expect(lane('billing').done.map((r) => r.at)).toEqual(
+      lane('billing')
+        .done.map((r) => r.at)
+        .sort((a, b) => b - a),
+    );
+    expect(lane('shop').open.some((r) => r.state === 'finished')).toBe(false);
+    expect(ls.flatMap((l) => [...l.open, ...l.done]).filter((r) => r.state === 'finished')).toHaveLength(6);
+    expect(lane('docs').done).toEqual([]);
+  });
+
+  it('a project with nothing open keeps an empty lane; builtin only with rows; unknown project last', () => {
+    const one = lanes([row({ state: 'working', project: null })], PROJECTS, NOW);
+    expect(one.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', '']);
+    expect(one[0]!.open).toEqual([]);
+    const home = lanes([row({ state: 'working', project: 'home' })], PROJECTS, NOW);
+    expect(home.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', 'home']);
+  });
+
+  it('held: a row entering Needs you keeps its place, a finished one stays open, a new row goes last; null releases', () => {
+    const a = row({ id: 'a', state: 'working', started: 1 });
+    const b = row({ id: 'b', state: 'working', started: 2 });
+    const c = row({ id: 'c', state: 'working', started: 3 });
+    const held = ids(lanes([a, b, c], PROJECTS, NOW)[0]!.open);
+    expect(held).toEqual(['a', 'b', 'c']);
+    const changed = [
+      a,
+      { ...b, state: 'finished' as const },
+      { ...c, state: 'needs' as const },
+      row({ id: 'd', state: 'working', started: 0 }),
+    ];
+    const kept = lanes(changed, PROJECTS, NOW, held)[0]!;
+    expect(ids(kept.open)).toEqual(['a', 'b', 'c', 'd']);
+    expect(kept.done).toEqual([]);
+    const free = lanes(changed, PROJECTS, NOW)[0]!;
+    expect(ids(free.open)).toEqual(['c', 'd', 'a']);
+    expect(ids(free.done)).toEqual(['b']);
+  });
+
+  it('holdOrder: held first in their order, the others after', () => {
+    const r = (id: string) => ({ id });
+    expect(holdOrder([r('x'), r('b'), r('a'), r('y')], ['a', 'b']).map((v) => v.id)).toEqual([
+      'a',
+      'b',
+      'x',
+      'y',
+    ]);
+  });
+});
+
+describe.each<[string, () => HomeRow[]]>([
+  ['the 30 items', fixture],
+  ['nothing', () => []],
+  ['only finished', () => fixture().filter((r) => r.state === 'finished')],
+  ['only decisions', () => fixture().filter((r) => r.state === 'needs' || r.state === 'turn')],
+])('the headline counts equal the rows: %s', (_name, make) => {
+  it('sums to the shown rows, bucket by bucket', () => {
+    const shown = lanes(make(), PROJECTS, NOW).flatMap((l) => [...l.open, ...l.done]);
+    const c = counts(shown);
+    expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(shown.length);
+    for (const b of Object.keys(c) as (keyof typeof c)[])
+      expect(c[b]).toBe(shown.filter((r) => bucketOf(r) === b).length);
+  });
+});
+
+describe('phrases', () => {
+  it('BUCKETS order, plurals, zeros omitted', () => {
+    const text = (c: Parameters<typeof phrases>[0]) => phrases(c).map((p) => p.text);
+    expect(text({ needs: 1, working: 4, review: 2, failed: 0, done: 2 })).toEqual([
+      '1 needs you',
+      '4 working',
+      '2 in review',
+      '2 done today',
+    ]);
+    expect(text({ needs: 2, working: 0, review: 0, failed: 1, done: 0 })).toEqual(['2 need you', '1 failed']);
+  });
+});
+
+describe('stateTime', () => {
+  it.each([
+    [30_000, '<1 min'],
+    [4 * MIN, '4 min'],
+    [(6 * 60 + 40) * MIN, '6 h 40 min'],
+    [6 * 60 * MIN, '6 h'],
+    [49 * 60 * MIN, '2 d 1 h'],
+    [48 * 60 * MIN, '2 d'],
+  ])('%i ms is %s', (ms, text) => expect(stateTime(ms)).toBe(text));
+});
+
+describe('trackOf', () => {
+  it('places the row on its line', () => {
+    expect(trackOf({ state: 'needs', run: null, item: null })).toEqual({ at: 'build', state: 'needs' });
+    expect(trackOf({ state: 'working', run: run('Review'), item: null })).toEqual({
+      at: 'review',
+      state: 'working',
+    });
+    expect(trackOf({ state: 'failed', run: run('Code'), item: null })).toEqual({
+      at: 'build',
+      state: 'failed',
+    });
+    expect(trackOf({ state: 'working', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
+    expect(trackOf({ state: 'stalled', run: null, item: null })).toEqual({ at: 'build', state: 'paused' });
+  });
+});

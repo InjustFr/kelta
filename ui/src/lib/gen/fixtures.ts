@@ -395,6 +395,7 @@ export const sessionInfo: SessionInfo = {
   "rows": 40,
   "seen": false,
   "status": "needs_input",
+  "status_at_ms": null,
   "status_source": "hook",
   "title": "✳ Rate-limit login",
   "work_item_id": "01928f6e-3c5d-7b20-8d4e-6f7081920314"
@@ -421,6 +422,7 @@ export const sessionInfoShellDormant: SessionInfo = {
   "rows": 40,
   "seen": true,
   "status": "unknown",
+  "status_at_ms": null,
   "status_source": "none",
   "title": null,
   "work_item_id": null
@@ -3526,6 +3528,7 @@ export const uiEventSessionUpdated: UiEvent = {
     "rows": 40,
     "seen": false,
     "status": "needs_input",
+    "status_at_ms": null,
     "status_source": "hook",
     "title": "✳ Rate-limit login",
     "work_item_id": "01928f6e-3c5d-7b20-8d4e-6f7081920314"

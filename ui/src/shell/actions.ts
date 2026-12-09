@@ -152,7 +152,8 @@ for (let n = 1; n <= 9; n += 1) registerAction(`project.goto.${n}`, () => gotoRa
 registerAction('inbox.open', (args) => (args?.chord ? toggleNow() : openView('now')));
 registerAction('overview.open', () => openView('overview'));
 registerAction('scope.clear', () => listScope.set(null));
-registerAction('workflows.open', () => openView('workflows'));
+// shortcut: the board is gone (#658), ⌘E lands on Home; retire the action in kelta-proto actions.rs when the keymap is next touched.
+registerAction('workflows.open', () => openView('overview'));
 registerAction('rail.toggle', () => sidebar.toggle());
 registerAction('page.undo', () => void toasts.undo());
 registerAction('page.new', async () => void (await dispatch('capture.open')));
@@ -190,8 +191,8 @@ registerAction('session.restart', () => {
   if (s) void restartSession(s);
 });
 // Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
-registerAction('attention.next', async () => (await import('../views/overview/rows')).nextAttention(1));
-registerAction('attention.prev', async () => (await import('../views/overview/rows')).nextAttention(-1));
+registerAction('attention.next', async () => (await import('../views/home/rows')).nextAttention(1));
+registerAction('attention.prev', async () => (await import('../views/home/rows')).nextAttention(-1));
 // The Open action of a started workflow run's toast (#233).
 registerAction('session.reveal', async (args) => {
   if (typeof args?.session_id === 'string') await revealSession(args.session_id);

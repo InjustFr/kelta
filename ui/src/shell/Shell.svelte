@@ -85,7 +85,6 @@
   import ViewHeader from './ViewHeader.svelte';
   import WhichKey from './WhichKey.svelte';
   import Workspace from './Workspace.svelte';
-  import FilterChip from '../views/overview/FilterChip.svelte';
   import { GLOBAL_VIEWS, loadGlobalLayout } from '../views/work/nav';
 
   let prefixArmed = $state(false);
@@ -410,12 +409,6 @@
   const header = $derived.by(
     (): { icon: string; title: string; state?: RunState | null; description?: string } => {
       if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
-      if (ui.view === 'workflows' && ui.workflowHeader)
-        return {
-          icon: VIEW_ICONS.workflows,
-          title: ui.workflowHeader.name,
-          description: ui.workflowHeader.description,
-        };
       if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
       if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
       return tab
@@ -463,7 +456,6 @@
               {scoped} · {t('Show all projects')}
             </Button>
           {/if}
-          {#if ui.view === 'overview' && !ui.settings}<FilterChip />{/if}
           {#if usage}
             <span class="usage" data-testid="view-header-usage"
               >{#if usage.context_pct !== null}<span

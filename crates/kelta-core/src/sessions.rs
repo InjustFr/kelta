@@ -375,6 +375,7 @@ impl Core {
                 pid: None,
                 exit_code: None,
                 last_output_ms: None,
+                status_at_ms: None,
                 work_item_id: row.work_item_id.clone(),
                 claude,
                 editor,
@@ -889,6 +890,7 @@ impl Core {
             pid: None,
             exit_code: None,
             last_output_ms: None,
+            status_at_ms: None,
             work_item_id: spec.work_item_id.clone(),
             claude: is_claude.then(|| ClaudeMeta {
                 session_uuid: claude_uuid.clone().unwrap_or_default(),
@@ -1465,6 +1467,9 @@ impl Core {
             let was_parkable = crate::park::parkable(&e.info);
             let mut changed =
                 e.info.status != d.status || e.info.attention != d.attention || e.info.seen != d.seen;
+            if e.info.status != d.status || e.info.attention != d.attention {
+                e.info.status_at_ms = Some(crate::workflow_board::ms(std::time::SystemTime::now()));
+            }
             e.info.status = d.status;
             e.info.attention = d.attention;
             e.info.seen = d.seen;
@@ -2015,6 +2020,7 @@ impl Core {
             e.timers.cancel();
             e.info.lifecycle = Lifecycle::Exited;
             e.info.status = SessionStatus::Exited;
+            e.info.status_at_ms = Some(crate::workflow_board::ms(std::time::SystemTime::now()));
             e.info.exit_code = code.or(signal.map(|_| -1));
             if e.info.attention == Attention::NeedsInput {
                 e.info.attention = Attention::None;

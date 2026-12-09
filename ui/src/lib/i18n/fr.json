@@ -2898,12 +2898,8 @@
   "I work alone: my open, pushed pull request with passing checks reads Ready to merge, not In review.": "Je travaille seul : ma pull request ouverte et poussée dont les vérifications passent est Prête à fusionner, pas En relecture.",
   "Open Workflows": "Ouvrir les workflows",
   "{name} run": "Exécution de {name}",
-  "{name} declares no phases in its meta. Columns come from the phases its runs report.": "{name} ne déclare aucune phase dans son meta. Les colonnes viennent des phases que ses exécutions signalent.",
   "Finished": "Terminé",
-  "Not in meta.phases": "Absent de meta.phases",
   "Stalled": "Bloquée",
-  "Could not read the workflow runs": "Impossible de lire les exécutions du workflow",
-  "Could not refresh: {message}": "Actualisation impossible : {message}",
   "Workspace": "Espace de travail",
   "Tickets and pull requests": "Tickets et pull requests",
   "Tracker views": "Vues du tracker",
@@ -2913,21 +2909,14 @@
   "`start` / `review` / `done` → TransitionTarget; overrides `work.on_*` targets for this board.": "`start` / `review` / `done` → TransitionTarget ; remplace les cibles `work.on_*` pour ce tableau.",
   "Comment posted when a pull request opens.": "Commentaire posté à l’ouverture d’une pull request.",
   "Comment posted when work starts.": "Commentaire posté au démarrage du travail.",
-  "Overview": "Vue d’ensemble",
   "Sidebar": "Barre latérale",
   "Claude session": "Session Claude",
-  "Clear filter": "Effacer le filtre",
-  "outside Kelta": "hors de Kelta",
-  "Filter by title, ticket or project (/)": "Filtrer par titre, ticket ou projet (/)",
-  "Filter by project": "Filtrer par projet",
   "Open session": "Ouvrir la session",
   "Edit settings file": "Modifier le fichier de paramètres",
   "Back to All projects": "Revenir à Tous les projets",
   "Override settings": "Paramètres propres",
   "Colours": "Couleurs",
   "changed": "modifié",
-  "Workflow run": "Exécution de workflow",
-  "Phase {n} of {total}, {phase}": "Phase {n} sur {total}, {phase}",
   "New (quick capture)": "Nouveau (capture rapide)",
   "Where": "Où",
   "New worktree": "Nouveau worktree",
@@ -2951,23 +2940,14 @@
   "Add project...": "Ajouter un projet...",
   "Nothing running.": "Rien en cours.",
   "Press {chord} to start Claude in a project.": "Appuyez sur {chord} pour lancer Claude dans un projet.",
-  "No session matches \"{query}\".": "Aucune session ne correspond à « {query} ».",
-  "No workflows yet.": "Aucun workflow pour l’instant.",
-  "Kelta lists the .js workflows in ~/.claude/workflows and in each project's .claude/workflows.": "Kelta liste les workflows .js de ~/.claude/workflows et du .claude/workflows de chaque projet.",
-  "No run in the last 24 hours.": "Aucune exécution ces dernières 24 heures.",
   "Memory HUD.": "HUD mémoire.",
   "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Couleurs d’interface d’un thème : l’interface garde ses propres jetons, `well` et `fg` servent au terminal\net `accent` n’est qu’une teinte pour la couleur de projet de repli.",
   "Terminals": "Terminaux",
   "Find work": "Trouver une tâche",
   "Main navigation": "Navigation principale",
   "Switch to a project, or create one from a code folder.": "Passez à un projet, ou créez-en un à partir d’un dossier de code.",
-  "Last output {ago}": "Dernière sortie {ago}",
   "Stopped": "Arrêtée",
   "Run failed": "Échec de l’exécution",
-  "{n} finished": {
-    "one": "{n} terminée",
-    "other": "{n} terminées"
-  },
   "Write to Claude": "Écrire à Claude",
   "Diff": "Diff",
   "Approve merge": "Approuver la fusion",
@@ -2976,7 +2956,6 @@
   "Next decision": "Décision suivante",
   "Move down": "Descendre",
   "Move up": "Monter",
-  "Choose": "Choisir",
   "Home and work pages": "Accueil et pages de tâche",
   "Terminal 1–9": "Terminal 1–9",
   "Dropped {what}": "{what} abandonnée",
@@ -2999,5 +2978,33 @@
   "Choose 8": "Choisir 8",
   "Terminal 8": "Terminal 8",
   "Choose 9": "Choisir 9",
-  "Terminal 9": "Terminal 9"
+  "Terminal 9": "Terminal 9",
+  "No project": "Sans projet",
+  "Build": "Construire",
+  "<1 min": "< 1 min",
+  "{n} min": "{n} min",
+  "{h} h {m} min": "{h} h {m} min",
+  "{h} h": "{h} h",
+  "{d} d {h} h": "{d} j {h} h",
+  "{d} d": "{d} j",
+  "{n} done today": {
+    "one": "{n} terminée aujourd’hui",
+    "other": "{n} terminées aujourd’hui"
+  },
+  "{n} need you": {
+    "one": "{n} vous attend",
+    "other": "{n} vous attendent"
+  },
+  "{n} working": {
+    "one": "{n} en cours",
+    "other": "{n} en cours"
+  },
+  "{n} in review": {
+    "one": "{n} en revue",
+    "other": "{n} en revue"
+  },
+  "{n} failed": {
+    "one": "{n} échouée",
+    "other": "{n} échouées"
+  }
 }

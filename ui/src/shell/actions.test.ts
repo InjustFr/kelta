@@ -112,8 +112,8 @@ describe('shell actions', () => {
     expect(ui.view).toBe('now');
     await dispatch('inbox.open'); // the palette and the HUD only open it (#415)
     expect(ui.view).toBe('now');
-    await dispatch('workflows.open');
-    expect(ui.view).toBe('workflows');
+    await dispatch('workflows.open'); // the board is gone (#658)
+    expect(ui.view).toBe('overview');
     await dispatch('overview.open');
     expect(ui.view).toBe('overview');
   });

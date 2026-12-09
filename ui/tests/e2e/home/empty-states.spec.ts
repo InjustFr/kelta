@@ -5,7 +5,7 @@ import { boot, callsOf } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const pane = (p: Page) => p.getByTestId('overview-pane');
+const pane = (p: Page) => p.getByTestId('home-pane');
 const block = (p: Page) => pane(p).locator('.k-empty');
 
 /** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
@@ -23,7 +23,7 @@ async function firstRun(page: Page): Promise<void> {
   await expect(pane(page)).toBeVisible();
 }
 
-/** Projects, every session, outside session and run gone: Overview has nothing to list. */
+/** Projects, every session, outside session and run gone: Home has nothing to list. */
 async function nothingRunning(page: Page): Promise<void> {
   await boot(page, 'macos');
   await page.evaluate(() => {
@@ -38,16 +38,7 @@ async function nothingRunning(page: Page): Promise<void> {
   await expect(pane(page)).toBeFocused();
 }
 
-async function noMatch(page: Page): Promise<void> {
-  await boot(page);
-  await page.getByTestId('header-home').click();
-  await expect(pane(page)).toBeFocused();
-  await page.keyboard.press('/');
-  await page.keyboard.type('zzzz-no-such-row');
-  await expect(pane(page).getByText('No session matches "zzzz-no-such-row".')).toBeVisible();
-}
-
-test('first run: Overview shows Add a project to start, Add project... opens the project sheet', async ({
+test('first run: Home shows Add a project to start, Add project... opens the project sheet', async ({
   page,
 }) => {
   await firstRun(page);
@@ -66,15 +57,17 @@ test('first run: Overview shows Add a project to start, Add project... opens the
   await expect.poll(async () => (await callsOf(page, 'claude_setup')).length).toBe(1);
 });
 
-test('projects, nothing running: the open projects as rows; j then Enter opens capture on that project', async ({
+test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({
   page,
 }) => {
   await nothingRunning(page);
   await expect(block(page)).toContainText('Nothing running.');
   await expect(block(page)).toContainText('Press ⌘N to start Claude in a project.');
   await expect(block(page).locator('use[href="#i-radar"]')).toHaveCount(1);
-  const rows = pane(page).getByTestId('overview-project');
-  const open = await page.evaluate(() => window.__kelta!.stores.projects.list.filter((p) => p.open).length);
+  const rows = pane(page).getByTestId('home-lane-head');
+  const open = await page.evaluate(
+    () => window.__kelta!.stores.projects.list.filter((p) => p.open && !p.builtin).length,
+  );
   await expect(rows).toHaveCount(open);
   const second = await rows.nth(1).getAttribute('data-project');
   await page.keyboard.press('j');
@@ -83,22 +76,13 @@ test('projects, nothing running: the open projects as rows; j then Enter opens c
   await expect(page.locator('#capture-project')).toHaveValue(second!);
 });
 
-test('a filter with no match: No session matches, Clear filter brings the rows back', async ({ page }) => {
-  await noMatch(page);
-  await pane(page)
-    .getByRole('button', { name: /Clear filter/ })
-    .click();
-  await expect(page.getByTestId('overview-row').first()).toBeVisible();
-  await expect(page.getByTestId('overview-filter')).toBeHidden();
-});
-
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme });
     const shot = async (page: Page, name: string) => {
-      const path = test.info().outputPath(`overview-${name}-${colorScheme}.png`);
+      const path = test.info().outputPath(`home-${name}-${colorScheme}.png`);
       await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
-      await test.info().attach(`overview-${name}-${colorScheme}`, { path, contentType: 'image/png' });
+      await test.info().attach(`home-${name}-${colorScheme}`, { path, contentType: 'image/png' });
     };
 
     test(`first run screenshot ${colorScheme}`, async ({ page }) => {
@@ -108,10 +92,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test(`nothing running screenshot ${colorScheme}`, async ({ page }) => {
       await nothingRunning(page);
       await shot(page, 'nothing-running');
-    });
-    test(`no match screenshot ${colorScheme}`, async ({ page }) => {
-      await noMatch(page);
-      await shot(page, 'no-match');
     });
   });
 }

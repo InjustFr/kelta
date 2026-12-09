@@ -233,10 +233,10 @@ describe('sessions', () => {
     expect(focusedSessionId()).toBe(BILLING_CLAUDE);
   });
 
-  it('a clicked notification with a run opens its card on the Workflows board (#647)', async () => {
+  it('a clicked notification with a run selects its row on Home (#647, #658)', async () => {
     await openNotification({ project_id: 'shop', session_id: SHOP_CLAUDE, run_id: 'wf_b2c3d4e5' });
-    expect(ui.view).toBe('workflows');
-    expect(ui.select).toEqual({ view: 'workflows', key: 'wf_b2c3d4e5' });
+    expect(ui.view).toBe('overview');
+    expect(ui.select).toEqual({ view: 'overview', key: 'wf_b2c3d4e5' });
   });
 
   it('a clicked notification with a session reveals it (#647)', async () => {

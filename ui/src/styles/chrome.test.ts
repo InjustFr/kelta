@@ -39,7 +39,11 @@ describe('chrome', () => {
         .map(([f]) => f)
         .sort();
     // projectLine() is the one way from a project's colour to paint; tags and status colours keep resolveProjectColor.
-    expect(where(/projectLine\(/)).toEqual(['lib/ui/LineSwatch.svelte', 'lib/ui/LineTrack.svelte']);
+    expect(where(/projectLine\(/)).toEqual([
+      'lib/ui/LineSwatch.svelte',
+      'lib/ui/LineTrack.svelte',
+      'lib/ui/LineTrunk.svelte',
+    ]);
     expect(where(/resolveProjectColor\(/)).toEqual([
       'views/onboarding/ColorPicker.svelte',
       'views/settings/sections/Tags.svelte',

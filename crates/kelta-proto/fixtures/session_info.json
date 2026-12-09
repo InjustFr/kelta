@@ -54,6 +54,7 @@
   "rows": 40,
   "seen": false,
   "status": "needs_input",
+  "status_at_ms": null,
   "status_source": "hook",
   "title": "✳ Rate-limit login",
   "work_item_id": "01928f6e-3c5d-7b20-8d4e-6f7081920314"

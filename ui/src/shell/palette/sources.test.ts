@@ -35,7 +35,7 @@ import { StateIcon } from '$lib/ui';
 import '../actions';
 import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
-import { overviewRows } from '../../views/overview/rows';
+import { homeRows } from '../../views/home/rows';
 import { tabState } from '../nav';
 import { rank } from './fuzzy';
 import Palette from './Palette.svelte';
@@ -278,7 +278,7 @@ describe('palette sources', () => {
       make('finished', { lifecycle: 'exited', status: 'exited' }),
     ];
     sessions.byId = { ...sessions.byId, ...Object.fromEntries(six.map((s) => [s.id, s])) };
-    const overview = new Map(overviewRows(now, true).map((r) => [r.id, r.state]));
+    const overview = new Map(homeRows(now, true).map((r) => [r.id, r.state]));
     render(Palette, { onclose: () => {}, initialQuery: 'state' });
     for (const s of six) {
       const want = s.id.slice(3) as RunState;

@@ -1,0 +1,151 @@
+<script lang="ts">
+  // One Home row (#658): 28px, one line: title, track, status word, time in the state.
+  import { t } from '$lib/i18n/index.svelte';
+  import { reasonOf, reasonOfRun, STATE_MARK, STATE_WORD } from '$lib/state';
+  import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
+
+  import { chordFor } from '../../shell/labels';
+  import { questionOf } from '../work/phase';
+  import { trackOf } from './lanes';
+  import type { HomeRow } from './rows';
+
+  interface Props {
+    row: HomeRow;
+    selected: boolean;
+    time: string;
+    /** The inline confirm's question (⌘⌫ pressed once): it replaces the status. */
+    confirm: string | null;
+    onselect: () => void;
+    onopen: () => void;
+  }
+
+  let { row, selected, time, confirm, onselect, onopen }: Props = $props();
+
+  const detail = $derived(
+    row.state === 'needs' && row.session
+      ? (questionOf(row.session)?.question ?? null)
+      : row.state === 'failed'
+        ? row.run
+          ? reasonOfRun(row.run)
+          : row.session
+            ? reasonOf(row.session)
+            : null
+        : null,
+  );
+
+  // The full title shows after 500 ms of hover: a one-shot, always cleared.
+  let tip = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function hover(on: boolean): void {
+    clearTimeout(timer);
+    tip = false;
+    if (on) timer = setTimeout(() => (tip = true), 500);
+  }
+  $effect(() => () => clearTimeout(timer));
+</script>
+
+<button
+  type="button"
+  tabindex="-1"
+  class="row"
+  class:selected
+  data-testid="home-row"
+  data-id={row.id}
+  data-lane
+  data-state={row.state}
+  data-project={row.project?.id}
+  aria-current={selected ? 'true' : undefined}
+  onclick={onselect}
+  ondblclick={onopen}
+>
+  <LineTrunk color={row.project?.color} />
+  <span
+    class="title"
+    role="presentation"
+    onpointerenter={() => hover(true)}
+    onpointerleave={() => hover(false)}
+    >{#if row.key}<span class="key">{row.key}</span>{/if}{row.title}</span
+  >
+  <LineTrack color={row.project?.color} {...trackOf(row)} />
+  <span class="status">
+    {#if confirm}<InlineConfirm
+        question={confirm}
+        chord={chordFor('lane.drop') ?? 'mod+backspace'}
+      />{:else}<span class="word" data-mark={STATE_MARK[row.state]}>{t(STATE_WORD[row.state])}</span
+      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
+  </span>
+  <span class="time k-num">{time}</span>
+  {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
+</button>
+
+<style>
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--home-cols);
+    align-items: center;
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule-1);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+  }
+  .row.selected {
+    background: var(--surface-1);
+    box-shadow: inset 3px 0 0 var(--ink-1);
+  }
+  .title {
+    font: var(--type-lane);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 var(--k-s3) 0 var(--k-s1);
+  }
+  .key {
+    margin-right: var(--k-s1);
+    color: var(--ink-3);
+  }
+  .status {
+    font: var(--type-body);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: var(--k-s4);
+  }
+  .word {
+    font-weight: 600;
+  }
+  .word[data-mark='needs'] {
+    color: var(--signal-text);
+  }
+  .word[data-mark='failed'] {
+    color: var(--fail);
+  }
+  .detail {
+    color: var(--ink-3);
+  }
+  .time {
+    font: var(--type-meta);
+    text-align: right;
+    color: var(--ink-3);
+    white-space: nowrap;
+    padding-right: var(--k-s2);
+  }
+  .tip {
+    position: absolute;
+    left: 28px;
+    top: 28px;
+    z-index: 1;
+    max-width: min(600px, 90%);
+    padding: var(--k-s1) var(--k-s2);
+    background: var(--surface-2);
+    border: 1px solid var(--rule-2);
+    font: var(--type-meta);
+    white-space: normal;
+  }
+</style>

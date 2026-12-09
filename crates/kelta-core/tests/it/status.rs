@@ -409,6 +409,22 @@ async fn output_stamps_the_last_output_time() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_status_change_stamps_the_status_time() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    assert_eq!(h.core.session_get(&s.id).unwrap().status_at_ms, None);
+    h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
+    let at = h.core.session_get(&s.id).unwrap().status_at_ms;
+    assert!(at.is_some());
+    h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
+    assert_eq!(h.core.session_get(&s.id).unwrap().status_at_ms, at, "no change, no stamp");
+    h.core.session_ask(&s.id, "Which one?".into(), vec!["A".into()], None).unwrap();
+    let asked = h.core.session_get(&s.id).unwrap().status_at_ms;
+    assert!(asked.is_some() && asked >= at);
+}
+
+#[tokio::test(start_paused = true)]
 async fn hooks_inactive_falls_back_to_heuristics() {
     let tmp = tempfile::tempdir().unwrap();
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);

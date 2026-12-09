@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS } from './shell/helpers';
+import { boot, callsOf, SESSIONS } from './shell/helpers';
 
 test.skip(!process.env.README_SHOTS, 'set README_SHOTS=1 to recapture the README screenshots');
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
@@ -139,7 +139,7 @@ async function tailBilling(page: Page): Promise<void> {
   }, SESSIONS.billingClaude);
 }
 
-/** Gives the Billing Claude an MCP question and a task list, so it lands under Needs you (as overview.spec.ts). */
+/** Gives the Billing Claude an MCP question and a task list, so it lands under Needs you . */
 async function ask(page: Page): Promise<void> {
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
@@ -159,30 +159,21 @@ async function ask(page: Page): Promise<void> {
   }, SESSIONS.billingClaude);
 }
 
-test('overview: sessions and runs by state, the detail of one that needs you', async ({ page }) => {
+test('overview: Home, every work item grouped by project on line tracks', async ({ page }) => {
   await boot(page, 'macos');
   await tailBilling(page);
   await ask(page);
   await page.getByTestId('header-home').click();
-  await page.locator(`[data-testid="overview-row"][data-id="${SESSIONS.billingClaude}"]`).click();
-  await expect(page.getByTestId('overview-detail')).toBeVisible();
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`).click();
+  await expect(page.getByTestId('home-pane')).toBeFocused();
   await shoot(page, 'overview');
 });
 
-test('workflows: the ticket-pass board at rest', async ({ page }) => {
-  await boot(page, 'macos');
-  await dispatch(page, 'workflows.open');
-  const host = page.getByTestId('global-host');
-  await expect(host).toHaveAttribute('data-view', 'workflows');
-  await expect(host.locator('[data-column="Spec"] [data-run]')).toHaveCount(1);
-  await shoot(page, 'workflows');
-});
-
-test('capture: New over the Overview, one task started, the next typed', async ({ page }) => {
+test('capture: New over Home, one task started, the next typed', async ({ page }) => {
   await boot(page, 'macos');
   await tailBilling(page);
   await page.getByTestId('header-home').click();
-  await expect(page.getByTestId('overview-pane')).toBeFocused();
+  await expect(page.getByTestId('home-pane')).toBeFocused();
   await page.keyboard.press('Meta+N');
   await expect(page.locator('#capture-text')).toBeFocused();
   await page.keyboard.type('Add a Retry-After header to the 429 response');

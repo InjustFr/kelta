@@ -45,7 +45,7 @@ test.describe('app header', () => {
     await boot(page);
     await page.getByTestId('header-home').click();
     await expect(page.getByTestId('sidebar')).toHaveCount(0);
-    await expect(page.getByTestId('overview-pane')).toBeVisible();
+    await expect(page.getByTestId('home-pane')).toBeVisible();
 
     await page.getByTestId('header-terminals').click();
     await expect(page.getByTestId('workspace')).toBeVisible();
