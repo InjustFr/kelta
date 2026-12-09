@@ -61,6 +61,7 @@
   });
 
   let filter = $state<Bucket | null>(null);
+  let since = $state<SinceYouLooked>();
   let panelId = $state<string | null>(null);
   const expanded = new SvelteSet<string>();
   const doneShown = (l: Lane) => filter === 'done' || expanded.has(l.key);
@@ -188,7 +189,7 @@
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
         else if (filter) filter = null;
-        else navStep(-1);
+        else if (!since?.fold()) navStep(-1);
       },
     };
     // A key of the map is activity too: it re-arms the 2 s hold (these keys never reach the section's onkeydown).
@@ -264,7 +265,7 @@
       {/each}
     </p>
   {/if}
-  <SinceYouLooked {shown} />
+  <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
       {rows}

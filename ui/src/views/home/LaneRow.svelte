@@ -7,7 +7,7 @@
   import { chordFor } from '../../shell/labels';
   import { questionOf } from '../work/phase';
   import { trackOf } from './lanes';
-  import type { HomeRow } from './rows';
+  import { isRunRow, type HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -27,7 +27,7 @@
       : row.state === 'turn' && (row.attempts ?? 1) > 1
         ? t('{n} attempts, keep one', { n: row.attempts ?? 1 })
         : row.state === 'failed' || row.state === 'finished' // a stopped one says Stopped (#654)
-          ? row.run
+          ? row.run && isRunRow(row)
             ? reasonOfRun(row.run)
             : row.session
               ? reasonOf(row.session)

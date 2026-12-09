@@ -2994,6 +2994,10 @@
     "one": "{n} fehlgeschlagen",
     "other": "{n} fehlgeschlagen"
   },
+  "{n} CI failing": {
+    "one": "{n} CI fehlgeschlagen",
+    "other": "{n} CI fehlgeschlagen"
+  },
   "What should get done?": "Was soll erledigt werden?",
   "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
   "Try 3 ways": "Auf 3 Arten versuchen",
@@ -3013,7 +3017,7 @@
   "Open the review": "Review öffnen",
   "Nothing needs you.": "Nichts wartet auf Sie.",
   "Since you looked at {time}": "Seit Ihrem letzten Besuch um {time}",
-  "Since {time}: {what}": "Seit {time}: {what}",
+  "Since {time}:": "Seit {time}:",
   "{n} released": {
     "one": "{n} veröffentlicht",
     "other": "{n} veröffentlicht"

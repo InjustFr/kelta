@@ -23,6 +23,7 @@
     decisions,
     dropQuestion,
     dropRow,
+    isRunRow,
     kindOf,
     openRow,
     type DecisionKind,
@@ -177,6 +178,7 @@
     return [open];
   });
 
+  const grouped = $derived((cur?.attempts ?? 1) > 1);
   const curId = $derived(cur?.id ?? null);
   const sig = $derived([curId, kind, options.map((o) => o.label).join('\u0001')].join('\n'));
   let changedAt = 0;
@@ -231,13 +233,14 @@
 
   const heading = $derived.by((): string | null => {
     if (!cur) return null;
-    if (kind === 'failed') return (cur.run ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
+    if (kind === 'failed')
+      return (cur.run && isRunRow(cur) ? reasonOfRun(cur.run) : s ? reasonOf(s) : null) ?? t('Failed');
     if (kind === 'review') return t('Ready to merge');
     if (kind === 'turn') return null;
     return ask?.question ?? s?.claude?.preview ?? t('Asks you');
   });
   const context = $derived(
-    kind === 'turn' || (kind === 'question' && ask) ? (s?.claude?.preview ?? null) : null,
+    (kind === 'turn' && !grouped) || (kind === 'question' && ask) ? (s?.claude?.preview ?? null) : null,
   );
 </script>
 
@@ -277,7 +280,7 @@
           >{t('Drop')}</Button
         >
       {/if}
-      {#if s && !busy && kind !== 'failed'}
+      {#if s && !busy && kind !== 'failed' && !(grouped && kind === 'turn')}
         <input
           bind:this={field}
           bind:value={draft}

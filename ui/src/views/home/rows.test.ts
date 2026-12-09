@@ -12,12 +12,13 @@ import { focusedSessionId } from '../../shell/nav';
 import { FINISHED_LIST_MS } from '$lib/state';
 import { workAttemptKeep, workAttemptsStart, workPlan } from '$lib/ipc/commands';
 import { prOf } from '../work/live';
-import { counts } from './lanes';
+import { counts, trackOf } from './lanes';
 import {
   canDrop,
   decisions,
   dropRow,
   homeRows,
+  isRunRow,
   KINDS,
   kindOf,
   listedSessions,
@@ -103,7 +104,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
 
 describe('dropRow (⌘⌫, #661)', () => {
   const kills = () => mock.calls.filter((c) => c.cmd === 'session_kill');
-  const claudeRow = () => homeRows().find((r) => r.session && !r.run)!;
+  const claudeRow = () => homeRows().find(canDrop)!;
 
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => {
@@ -131,7 +132,7 @@ describe('dropRow (⌘⌫, #661)', () => {
   });
 
   it('only a Claude session row can be dropped', () => {
-    const run = homeRows().find((r) => r.run)!;
+    const run = homeRows().find(isRunRow)!;
     expect(canDrop(run)).toBe(false);
     expect(canDrop(claudeRow())).toBe(true);
   });
@@ -160,6 +161,9 @@ describe('attempts (#672)', () => {
     for (const id of ids) sessions.byId[id] = { ...sessions.byId[id]!, status: 'waiting_user' };
     expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'turn']]);
     expect(decisions(homeRows()).some((r) => r.id === mine()[0]!.id)).toBe(true);
+    expect(
+      kindOf({ ...mine()[0]!, item: { ...mine()[0]!.item!, state: { kind: 'pr_open' } as never } }),
+    ).toBe('turn');
 
     await workAttemptKeep({ id: items[1]!.id });
     await work.load();
@@ -214,7 +218,7 @@ describe('Home rows (#658)', () => {
   });
 
   it("a session row's state time is status_at_ms, else its creation", () => {
-    const x = homeRows().find((r) => r.session && !r.run)!.session!;
+    const x = homeRows().find(canDrop)!.session!;
     sessions.byId[x.id] = { ...x, status_at_ms: 123 };
     expect(homeRows().find((r) => r.id === x.id)!.since).toBe(123);
     sessions.byId[x.id] = { ...x, status_at_ms: null };
@@ -229,6 +233,106 @@ describe('Home rows (#658)', () => {
       const sinces = q.filter((r) => kindOf(r) === k).map((r) => r.since);
       expect(sinces).toEqual([...sinces].sort((a, b) => a - b));
     }
+  });
+});
+
+describe('a run folds into its session row (#696)', () => {
+  const RUN = 'wf_a1b2c3d4';
+  const sibling = (run_id: string, ticket_key: string) => ({
+    ...workflowRuns.list.find((r) => r.run_id === RUN)!,
+    run_id,
+    ticket_key,
+    ticket_number: null,
+  });
+  const runIds = () =>
+    homeRows()
+      .map((r) => r.run?.run_id)
+      .filter(Boolean);
+
+  it('the working session and its run are one row, on the run phase', () => {
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows).toHaveLength(1);
+    expect(isRunRow(rows[0]!)).toBe(false);
+    expect(rows[0]!.run?.run_id).toBe(RUN);
+    expect(rows[0]!.state).toBe('working');
+    expect(trackOf(rows[0]!).at).toBe('plan');
+  });
+
+  it('a session that launched several unrelated runs lists each run once, its own ticket folded', () => {
+    workflowRuns.list = [...workflowRuns.list, sibling('wf_x1', 'SHOP-900'), sibling('wf_x2', 'SHOP-901')];
+    const ids = runIds();
+    for (const id of [RUN, 'wf_x1', 'wf_x2']) expect(ids.filter((i) => i === id)).toHaveLength(1);
+    expect(homeRows().find((r) => r.run?.run_id === RUN)!.id).toBe('0199a6b2-0000-7000-8000-000000000001');
+    expect(
+      homeRows()
+        .filter((r) => isRunRow(r))
+        .map((r) => r.id),
+    ).toEqual(expect.arrayContaining(['wf_x1', 'wf_x2']));
+  });
+
+  it("a run on the session's ticket launched from another Claude folds into the session row", () => {
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === RUN ? { ...r, session_uuid: 'f0000000-0000-4000-8000-0000000000ff' } : r,
+    );
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.run?.run_id).toBe(RUN);
+  });
+
+  it('a finished or stopped session on the ticket does not hide its working run', () => {
+    const id = '0199a6b2-0000-7000-8000-000000000001';
+    sessions.byId = {
+      ...sessions.byId,
+      [id]: {
+        ...sessions.byId[id]!,
+        lifecycle: 'exited',
+        status: 'exited',
+        exit_code: 0,
+        status_at_ms: Date.now(),
+      },
+    };
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === RUN ? { ...r, session_uuid: 'f0000000-0000-4000-8000-0000000000ff' } : r,
+    );
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows.map((r) => [isRunRow(r), r.state])).toEqual(
+      expect.arrayContaining([
+        [true, 'working'],
+        [false, 'finished'],
+      ]),
+    );
+    expect(rows).toHaveLength(2);
+  });
+
+  it('a failed or stalled run stays its own row, with its own state', () => {
+    workflowRuns.list = workflowRuns.list.map((r) => (r.run_id === RUN ? { ...r, status: 'failed' } : r));
+    const rows = homeRows().filter((r) => r.key === 'SHOP-142');
+    expect(rows.map((r) => [isRunRow(r), r.state])).toEqual(expect.arrayContaining([[true, 'failed']]));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => !isRunRow(r))!.run).toBeNull();
+  });
+
+  it('a needs session with several runs is one decision', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const before = decisions().length;
+    const extra = {
+      ...workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!,
+      run_id: 'wf_extra',
+      status: 'completed',
+      ticket_key: 'SHOP-777',
+    };
+    workflowRuns.list = [...workflowRuns.list, extra];
+    expect(decisions()).toHaveLength(before);
+    expect(homeRows().some((r) => r.id === 'wf_extra')).toBe(false);
+    expect(homeRows().filter((r) => r.id === NEEDS)).toHaveLength(1);
+  });
+
+  it('the palette still lists every run as its own row', () => {
+    expect(
+      homeRows(Date.now(), true)
+        .filter(isRunRow)
+        .map((r) => r.id),
+    ).toContain(RUN);
   });
 });
 
