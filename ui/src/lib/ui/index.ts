@@ -9,6 +9,7 @@ export { default as HtmlContent } from './HtmlContent.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as IconButton } from './IconButton.svelte';
 export { default as Kbd } from './Kbd.svelte';
+export { default as InlineConfirm } from './InlineConfirm.svelte';
 export { default as LineSwatch } from './LineSwatch.svelte';
 export { default as LineTrack } from './LineTrack.svelte';
 export { default as LoadBar } from './LoadBar.svelte';

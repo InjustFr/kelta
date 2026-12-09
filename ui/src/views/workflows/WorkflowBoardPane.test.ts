@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { dispatch } from '$lib/actions';
 import type { WorkflowBoard } from '$lib/gen';
 import { deliverUiEvent } from '$lib/ipc/events';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
@@ -127,13 +128,16 @@ describe('WorkflowBoardPane', () => {
       ['h', 'wf_b2c3d4e5'],
       ['ArrowLeft', 'wf_a1b2c3d4'],
     ] as const) {
-      await fireEvent.keyDown(pane, { key });
+      // j, k and the up and down arrows are the one key map's lane.next and lane.prev (#661).
+      if (key === 'j' || key === 'ArrowDown') await dispatch('lane.next');
+      else if (key === 'k' || key === 'ArrowUp') await dispatch('lane.prev');
+      else await fireEvent.keyDown(pane, { key });
       expect(current(), key).toBe(want);
     }
-    await fireEvent.keyDown(pane, { key: 'k' });
+    await dispatch('lane.prev');
     await fireEvent.keyDown(pane, { key: 'o' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'open_external')).toBe(true));
-    await fireEvent.keyDown(pane, { key: 'Enter' });
+    await dispatch('lane.open');
     await waitFor(() => expect(info.isOpen('shop-t1')).toBe(true));
   });
 
@@ -144,7 +148,7 @@ describe('WorkflowBoardPane', () => {
     await settings.load();
     render(WorkflowBoardPane, { props: props() });
     const pane = await screen.findByTestId('workflow-board');
-    await fireEvent.keyDown(pane, { key: 'j' });
+    await dispatch('lane.next');
     await fireEvent.keyDown(pane, { key: 'o' });
     await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toContain('"kind":"ticket_detail"'));
   });
@@ -285,7 +289,7 @@ describe('WorkflowBoardPane', () => {
     const uuid = mock.state.sessions[0]!.claude!.session_uuid;
     for (const r of mock.state.workflowBoard.runs) r.session_uuid = uuid;
     render(WorkflowBoardPane, { props: props() });
-    const pane = await screen.findByTestId('workflow-board');
+    await screen.findByTestId('workflow-board');
     // The store's own apply: a unit test has no event wiring, and `loadRuns` loads a session once.
     sessions.apply({
       type: 'workflow.updated',
@@ -312,9 +316,8 @@ describe('WorkflowBoardPane', () => {
     await fireEvent.click(within(d).getByRole('button', { name: 'Ticket' }));
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'open_external')).toBe(true));
 
-    expect(await fireEvent.keyDown(pane, { key: 'Escape' })).toBe(false);
+    await dispatch('page.leave'); // Esc: the detail first, then the page
     expect(screen.queryByTestId('run-detail')).toBeNull();
-    expect(await fireEvent.keyDown(pane, { key: 'Escape' })).toBe(true);
   });
 
   it('Space toggles the detail from the keyboard and moves the keys into it; Enter opens it when no session can', async () => {
@@ -331,9 +334,9 @@ describe('WorkflowBoardPane', () => {
     await fireEvent.keyDown(d, { key: ' ' });
     expect(screen.queryByTestId('run-detail')).toBeNull();
     expect(document.activeElement).toBe(pane);
-    await fireEvent.keyDown(pane, { key: 'Enter' });
+    await dispatch('lane.open');
     expect(await screen.findByTestId('run-detail')).toBeTruthy();
-    await fireEvent.keyDown(pane, { key: 'Escape' });
+    await dispatch('page.leave');
     // `]` with the detail focused closes it and keeps the keys on the pane.
     await fireEvent.keyDown(pane, { key: ' ' });
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('run-detail')));

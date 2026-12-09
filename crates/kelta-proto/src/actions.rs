@@ -22,6 +22,8 @@ pub enum ActionContext {
     Editor,
     /// Terminal pane.
     Terminal,
+    /// Inside a page (Home, Workflows, a work page: `[data-page]`), outside its text fields, menus and dialogs: plain keys (#661).
+    Page,
     /// Not bound in-app (compositor / `kelta-ctl`).
     External,
 }
@@ -90,22 +92,22 @@ impl ActionMeta {
 
 /// Built-in actions. Plugin commands use ids `plugin.command.<command-id>`.
 pub const ACTIONS: &[ActionMeta] = &[
-    a!("palette.open", "Command palette", ["cmd+k"], Some(":"), Global),
+    a!("palette.open", "Find work", ["cmd+k"], Some(":"), Global),
     a!("project.switcher", "Switch project", ["cmd+p"], Some("p"), Global),
     // The switcher filtered to closed projects (#363).
     a!("project.open", "Open project…", [], None, Global),
     a!("project.new", "Add project", [], None, Global),
     // shortcut: `project.goto.N` selects sidebar tab N (any project); the id is misnamed but keeps
     // `[keys.bindings]` overrides valid. Rename it with an alias in `lib/keys/manager.ts` if that matters.
-    a!("project.goto.1", "Go to tab 1", ["cmd+1"], Some("1"), Global),
-    a!("project.goto.2", "Go to tab 2", ["cmd+2"], Some("2"), Global),
-    a!("project.goto.3", "Go to tab 3", ["cmd+3"], Some("3"), Global),
-    a!("project.goto.4", "Go to tab 4", ["cmd+4"], Some("4"), Global),
-    a!("project.goto.5", "Go to tab 5", ["cmd+5"], Some("5"), Global),
-    a!("project.goto.6", "Go to tab 6", ["cmd+6"], Some("6"), Global),
-    a!("project.goto.7", "Go to tab 7", ["cmd+7"], Some("7"), Global),
-    a!("project.goto.8", "Go to tab 8", ["cmd+8"], Some("8"), Global),
-    a!("project.goto.9", "Go to tab 9", ["cmd+9"], Some("9"), Global),
+    a!("project.goto.1", "Terminal 1", ["cmd+1"], Some("1"), Global),
+    a!("project.goto.2", "Terminal 2", ["cmd+2"], Some("2"), Global),
+    a!("project.goto.3", "Terminal 3", ["cmd+3"], Some("3"), Global),
+    a!("project.goto.4", "Terminal 4", ["cmd+4"], Some("4"), Global),
+    a!("project.goto.5", "Terminal 5", ["cmd+5"], Some("5"), Global),
+    a!("project.goto.6", "Terminal 6", ["cmd+6"], Some("6"), Global),
+    a!("project.goto.7", "Terminal 7", ["cmd+7"], Some("7"), Global),
+    a!("project.goto.8", "Terminal 8", ["cmd+8"], Some("8"), Global),
+    a!("project.goto.9", "Terminal 9", ["cmd+9"], Some("9"), Global),
     // Tool N of the rail's Tools section.
     a!("tool.goto.1", "Open tool 1", ["cmd+alt+1"], None, Global),
     a!("tool.goto.2", "Open tool 2", ["cmd+alt+2"], None, Global),
@@ -116,7 +118,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tool.goto.7", "Open tool 7", ["cmd+alt+7"], None, Global),
     a!("tool.goto.8", "Open tool 8", ["cmd+alt+8"], None, Global),
     a!("tool.goto.9", "Open tool 9", ["cmd+alt+9"], None, Global),
-    a!("overview.open", "Open Overview", ["cmd+0"], Some("0"), Global),
+    a!("overview.open", "Home", ["cmd+0"], Some("0"), Global),
     // Only with app.tracker_views on (settings.hides); Linux derives ctrl+alt+shift+0 beside overview.open's cmd+0.
     a!("inbox.open", "Open Queue", ["cmd+shift+0"], None, Global),
     // `cmd+ctrl` has no Linux twin: `ctrl+<arrow>` is word motion in shells and editors.
@@ -150,6 +152,27 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("attention.prev", "Previous waiting", ["cmd+shift+j"], Some("U"), Global),
     a!("nav.back", "Go back", ["cmd+ctrl+left"], linux["ctrl+alt+shift+["], Some("-"), Global),
     a!("nav.forward", "Go forward", ["cmd+ctrl+right"], linux["ctrl+alt+shift+]"], Some("="), Global),
+    // The one key map of Home and work pages (#661, DECISIONS Keys). Plain keys: the same on every platform.
+    a!("lane.reply", "Write to Claude", ["r"], linux["r"], None, Page),
+    a!("lane.diff", "Diff", ["d"], linux["d"], None, Page),
+    a!("lane.approve", "Approve merge", ["a"], linux["a"], None, Page),
+    a!("lane.drop", "Drop", ["cmd+backspace"], None, Page),
+    a!("page.undo", "Undo", ["u"], linux["u"], None, Page),
+    a!("page.new", "New work", ["n"], linux["n"], None, Page),
+    a!("page.leave", "Back", ["escape"], linux["escape"], None, Page),
+    a!("decision.next", "Next decision", ["space"], linux["space"], None, Page),
+    a!("lane.next", "Move down", ["j", "down"], linux["j", "down"], None, Page),
+    a!("lane.prev", "Move up", ["k", "up"], linux["k", "up"], None, Page),
+    a!("lane.open", "Open", ["enter"], linux["enter"], None, Page),
+    a!("decision.choose.1", "Choose 1", ["1"], linux["1"], None, Page),
+    a!("decision.choose.2", "Choose 2", ["2"], linux["2"], None, Page),
+    a!("decision.choose.3", "Choose 3", ["3"], linux["3"], None, Page),
+    a!("decision.choose.4", "Choose 4", ["4"], linux["4"], None, Page),
+    a!("decision.choose.5", "Choose 5", ["5"], linux["5"], None, Page),
+    a!("decision.choose.6", "Choose 6", ["6"], linux["6"], None, Page),
+    a!("decision.choose.7", "Choose 7", ["7"], linux["7"], None, Page),
+    a!("decision.choose.8", "Choose 8", ["8"], linux["8"], None, Page),
+    a!("decision.choose.9", "Choose 9", ["9"], linux["9"], None, Page),
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),
     a!("toast.run_last", "Run last toast action", ["cmd+shift+o"], Some("o"), Global),
     // Quick capture (DIRECTION §5.4, #578); Linux derives ctrl+shift+n.
@@ -166,12 +189,12 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
     // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
-    a!("work.menu", "Work menu", ["cmd+."], Some("."), Global),
+    a!("work.menu", "Work menu", [], Some("."), Global),
     a!("work.next", "Work: Next action", [], Some("Enter"), Global),
     a!("info.toggle", "Info", ["cmd+i"], Some("i"), Global),
     a!("work.review_delta", "Work: Review changes since last look", [], Some("v"), Global),
     a!("work.review_diff", "Work: Review diff", [], None, Global),
-    a!("work.ship", "Work: Ship / Push", [], Some("d"), Global),
+    a!("work.ship", "Work: Ship / Push", [], None, Global),
     a!("work.mark_reviewed", "Work: Mark reviewed", [], None, Global),
     a!("work.edit_note", "Work: Edit next: note", [], None, Global),
     a!("work.fix", "Work: Fix with Claude", [], None, Global),
@@ -253,7 +276,6 @@ mod tests {
             ("tool.goto.1", "ctrl+alt+shift+1"),
             ("pane.focus_left", "ctrl+alt+shift+left"),
             ("settings.open", "ctrl+shift+,"),
-            ("work.menu", "ctrl+shift+."),
             ("palette.open", "ctrl+shift+k"),
             ("project.next", "ctrl+shift+pagedown"),
             ("nav.back", "ctrl+alt+shift+["),
@@ -262,6 +284,7 @@ mod tests {
             ("terminal.paste", "ctrl+shift+v"),
             ("terminal.search", "ctrl+shift+f"),
             ("capture.open", "ctrl+shift+n"),
+            ("lane.drop", "ctrl+shift+backspace"),
         ] {
             assert_eq!(linux(id), [want], "{id}");
         }
@@ -270,6 +293,10 @@ mod tests {
         assert!(find("work.new").is_none());
         // Every Mac chord has a Linux one holding Ctrl+Shift and no chord repeats a modifier.
         for a in ACTIONS {
+            if a.context == ActionContext::Page && a.linux_override.is_some() {
+                assert_eq!(a.linux(), a.mac, "{}", a.id);
+                continue;
+            }
             let chords = a.linux();
             assert_eq!(chords.is_empty(), a.mac.is_empty(), "{}", a.id);
             for c in chords {
@@ -282,6 +309,37 @@ mod tests {
                 assert!(mods.contains(&"ctrl") && mods.contains(&"shift"), "{}: {c}", a.id);
             }
         }
+    }
+
+    #[test]
+    fn page_keys_are_one_map_on_every_platform() {
+        let mut keys: Vec<(String, Vec<&str>)> = vec![
+            ("lane.reply".into(), vec!["r"]),
+            ("lane.diff".into(), vec!["d"]),
+            ("lane.approve".into(), vec!["a"]),
+            ("page.undo".into(), vec!["u"]),
+            ("page.new".into(), vec!["n"]),
+            ("page.leave".into(), vec!["escape"]),
+            ("decision.next".into(), vec!["space"]),
+            ("lane.next".into(), vec!["j", "down"]),
+            ("lane.prev".into(), vec!["k", "up"]),
+            ("lane.open".into(), vec!["enter"]),
+        ];
+        for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+            keys.push((format!("decision.choose.{n}"), vec![n]));
+        }
+        for (id, mac) in keys {
+            let a = find(&id).unwrap();
+            assert_eq!(a.mac, mac.as_slice(), "{id}");
+            assert_eq!(a.linux(), mac, "{id}");
+            assert_eq!(a.context, ActionContext::Page, "{id}");
+        }
+        assert_eq!(find("lane.drop").unwrap().mac, ["cmd+backspace"]);
+        assert!(find("work.menu").unwrap().mac.is_empty());
+        assert_eq!(find("work.ship").unwrap().prefix, None);
+        assert_eq!(find("palette.open").unwrap().label, "Find work");
+        assert_eq!(find("overview.open").unwrap().label, "Home");
+        assert_eq!(find("project.goto.1").unwrap().label, "Terminal 1");
     }
 
     /// One action per chord on macOS, Linux `super` (the Mac set as is) and Linux `ctrl_shift` (#585). Global

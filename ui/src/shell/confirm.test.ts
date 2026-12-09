@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ConfirmStore, PromptStore } from './confirm.svelte';
+import { ConfirmStore, InlineConfirmStore, PromptStore } from './confirm.svelte';
 
 describe('ConfirmStore', () => {
   it('resolves with the chosen action id, or null when dismissed', async () => {
@@ -51,5 +51,20 @@ describe('ConfirmStore checkbox', () => {
     expect(store.checked).toBe(false);
     store.answer(null);
     expect(await b).toEqual({ id: null, checked: false });
+  });
+});
+
+describe('InlineConfirmStore', () => {
+  it('the second press on the same id confirms, another id re-arms, cancel keeps', () => {
+    const store = new InlineConfirmStore();
+    expect(store.press('a')).toBe(false);
+    expect(store.pending).toBe('a');
+    expect(store.press('b')).toBe(false);
+    expect(store.pending).toBe('b');
+    store.cancel();
+    expect(store.pending).toBeNull();
+    expect(store.press('b')).toBe(false);
+    expect(store.press('b')).toBe(true);
+    expect(store.pending).toBeNull();
   });
 });

@@ -90,3 +90,21 @@ export class PromptStore {
 }
 
 export const prompts = new PromptStore();
+
+/** Inline confirm (#661), no modal: a destructive key arms the row or button `id`, which shows its question in place; the same key again confirms, Esc keeps. */
+export class InlineConfirmStore {
+  pending = $state<string | null>(null);
+
+  /** True on the second press for the same id; the first press (or one on another id) arms it. */
+  press(id: string): boolean {
+    const again = this.pending === id;
+    this.pending = again ? null : id;
+    return again;
+  }
+
+  cancel(): void {
+    this.pending = null;
+  }
+}
+
+export const inlineConfirm = new InlineConfirmStore();

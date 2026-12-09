@@ -9,7 +9,7 @@
   import { trackerSources } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { settings, toasts } from '$lib/stores';
-  import { Button, Kbd, Select, Sheet, Spinner, TextInput } from '$lib/ui';
+  import { Button, Select, Sheet, Spinner, TextInput } from '$lib/ui';
 
   import { kindInfo } from '../settings/lib/accounts';
   import {
@@ -223,9 +223,7 @@
               <span class="kind">{t(KINDS[hit.kind] ?? hit.kind)}</span>
               <span class="label">{hit.label}</span>
               {#if hit.detail}<span class="detail">{hit.detail}</span>{/if}
-              {#if added}<span class="done">{t('Added')}</span>{:else if i === selected}<Kbd
-                  chord="enter"
-                />{/if}
+              {#if added}<span class="done">{t('Added')}</span>{/if}
             </div>
           {/each}
         </div>

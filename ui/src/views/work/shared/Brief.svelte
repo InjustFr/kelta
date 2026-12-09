@@ -19,7 +19,7 @@
   import type { Snippet } from 'svelte';
 
   import { t, tn } from '$lib/i18n/index.svelte';
-  import { Button, Kbd, LineTrack, Spinner } from '$lib/ui';
+  import { Button, LineTrack, Spinner } from '$lib/ui';
 
   import { lineOf, type Stage } from '../stage';
 
@@ -111,19 +111,17 @@
         <button type="button" class="btn" class:primary={!quiet} data-key={a.key} onclick={() => void a.run()}
           ><span
             >{#if busy}<Spinner size={10} />{/if}{a.label}</span
-          ><span aria-hidden="true"><Kbd chord={a.key} /></span></button
+          ></button
         >
       {/if}
       {#each more ? actions : actions.slice(0, SHOWN) as a (a.key)}
         <button type="button" class="btn" data-key={a.key} onclick={() => void a.run()}
-          ><span>{a.label}</span><span aria-hidden="true"><Kbd chord={a.key} /></span></button
+          ><span>{a.label}</span></button
         >
       {/each}
       {#if !more && rest > 0}
         <button type="button" class="btn more" aria-expanded="false" onclick={() => (more = true)}
-          ><span>{tn('{n} more action', '{n} more actions', rest)}</span><span aria-hidden="true"
-            ><Kbd chord="." /></span
-          ></button
+          ><span>{tn('{n} more action', '{n} more actions', rest)}</span></button
         >
       {/if}
     </div>

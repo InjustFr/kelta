@@ -414,17 +414,14 @@ describe('components', () => {
 describe('labelled primitives', () => {
   const textSnippet = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
 
-  it('Button chord is decorative and keeps the accessible name', () => {
+  it('Button chord goes in the tooltip, no keycap, and keeps the accessible name', () => {
     for (const variant of ['primary', 'secondary', 'ghost', 'danger'] as const) {
       const { container, unmount } = render(Button, {
         props: { variant, chord: 'mod+k', children: textSnippet('Search') },
       });
       const btn = within(container).getByRole('button', { name: 'Search' });
-      const chord = btn.querySelector('.chord')!;
-      expect(chord.tagName).toBe('KBD');
-      expect(chord.getAttribute('aria-hidden')).toBe('true');
-      expect(chord.classList.contains('k-kbd')).toBe(false); // glyphs, no keycap
-      expect(chord.textContent).toBe(formatChord('mod+k').join(currentPlatform() === 'macos' ? '' : '+'));
+      expect(btn.querySelector('kbd')).toBeNull();
+      expect(btn.title).toBe(formatChord('mod+k').join(currentPlatform() === 'macos' ? '' : '+'));
       unmount();
     }
   });

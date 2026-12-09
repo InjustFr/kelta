@@ -1,17 +1,20 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createMockTransport } from '$lib/ipc/mock';
+import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, settings, work, workflowRuns } from '$lib/stores';
+import { layout, projects, sessions, settings, toasts, work, workflowRuns } from '$lib/stores';
 
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { focusedSessionId } from '../../shell/nav';
 import { isDecision } from '$lib/state';
-import { decisions, nextAttention, overviewRows } from './rows';
+import { canDrop, decisions, dropRow, nextAttention, overviewRows } from './rows';
+
+let mock: MockControls;
 
 beforeEach(async () => {
   const created = createMockTransport({ settings: { 'app.tracker_views': true } });
+  mock = created.controls;
   setTransport(created.transport);
   layout.byProject = {};
   await Promise.all([projects.load(), sessions.load(), work.load(), settings.load(), workflowRuns.load()]);
@@ -78,5 +81,41 @@ describe('the badge equals the decisions waiting (#651)', () => {
     await nextAttention();
     if (queue.length === 0) expect(hud.text).toBe('nothing waiting');
     else expect(hud.text).toMatch(new RegExp(`^\\d+ of ${queue.length} · `)); // the cycle position carries over from earlier tests
+  });
+});
+
+describe('dropRow (⌘⌫, #661)', () => {
+  const kills = () => mock.calls.filter((c) => c.cmd === 'session_kill');
+  const claudeRow = () => overviewRows().find((r) => r.session && !r.run)!;
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => {
+    toasts.clear();
+    vi.useRealTimers();
+  });
+
+  it('hides the row now; U brings it back and the session is never killed', () => {
+    const row = claudeRow();
+    dropRow(row);
+    expect(overviewRows().some((r) => r.id === row.id)).toBe(false);
+    expect(toasts.undo()).toBe(true);
+    expect(overviewRows().some((r) => r.id === row.id)).toBe(true);
+    vi.advanceTimersByTime(10_000);
+    expect(kills()).toEqual([]);
+  });
+
+  it('closes the session only when the 10 s toast ends', async () => {
+    const row = claudeRow();
+    dropRow(row);
+    vi.advanceTimersByTime(9_999);
+    expect(kills()).toEqual([]);
+    vi.advanceTimersByTime(1);
+    await vi.waitFor(() => expect(kills().map((c) => (c.args as { id: string }).id)).toEqual([row.id]));
+  });
+
+  it('only a Claude session row can be dropped', () => {
+    const run = overviewRows().find((r) => r.run)!;
+    expect(canDrop(run)).toBe(false);
+    expect(canDrop(claudeRow())).toBe(true);
   });
 });

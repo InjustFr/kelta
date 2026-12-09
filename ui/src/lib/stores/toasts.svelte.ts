@@ -18,9 +18,13 @@ type PushOpts = { timeoutMs?: number; view?: string | null };
 
 const DEFAULT_TIMEOUT_MS: Record<Toast['level'], number> = { info: 5000, warn: 8000, error: 12000 };
 const MAX_TOASTS = 5;
+const UNDO_MS = 10_000;
 
 export class ToastsStore {
   list = $state<ToastEntry[]>([]);
+  /** The undo toast on screen (#661): one at a time. */
+  undoId = $state<number | null>(null);
+  #undo: { undo: () => void; commit?: () => void } | null = null;
   #nextId = 1;
   /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
@@ -69,6 +73,30 @@ export class ToastsStore {
     });
   }
 
+  /** `text · U Undo` for 10 s: U or its button runs `undo`; when it ends (timeout, dismiss, the next undo toast) `commit` runs. */
+  undoable(text: string, undo: () => void, commit?: () => void): number {
+    if (this.undoId !== null) this.dismiss(this.undoId);
+    const id = this.push(
+      { level: 'info', text, action: { label: t('Undo'), command: 'page.undo', args: null } },
+      { timeoutMs: UNDO_MS, view: null },
+    );
+    this.undoId = id;
+    this.#undo = { undo, commit };
+    return id;
+  }
+
+  /** Runs the undo of the toast on screen; false when there is none (after 10 s). */
+  undo(): boolean {
+    const u = this.#undo;
+    const id = this.undoId;
+    if (!u || id === null) return false;
+    this.#undo = null;
+    this.undoId = null;
+    this.dismiss(id);
+    u.undo();
+    return true;
+  }
+
   /** The most recent toast still shown that has an action (`toast.run_last`, ⇧⌘O). */
   get lastActionable(): ToastEntry | null {
     return this.list.findLast((t) => t.toast.action) ?? null;
@@ -76,6 +104,10 @@ export class ToastsStore {
 
   /** Dismisses a toast and runs its action (or its `secondary` one). */
   async run(id: number, secondary = false): Promise<void> {
+    if (!secondary && id === this.undoId) {
+      this.undo();
+      return;
+    }
     const toast = this.list.find((t) => t.id === id)?.toast;
     const action = secondary ? toast?.secondary : toast?.action;
     this.dismiss(id);
@@ -97,6 +129,12 @@ export class ToastsStore {
     if (timer !== undefined) clearTimeout(timer);
     this.#timers.delete(id);
     this.list = this.list.filter((t) => t.id !== id);
+    if (id === this.undoId) {
+      const u = this.#undo;
+      this.#undo = null;
+      this.undoId = null;
+      u?.commit?.();
+    }
   }
 
   /** `view` is now on screen: closes the info toasts raised elsewhere. Errors, warnings and toasts with an action stay. */
@@ -109,6 +147,8 @@ export class ToastsStore {
   clear(): void {
     for (const timer of this.#timers.values()) clearTimeout(timer);
     this.#timers.clear();
+    this.#undo = null;
+    this.undoId = null;
     this.list = [];
   }
 

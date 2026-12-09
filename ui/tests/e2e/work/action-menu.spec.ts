@@ -10,8 +10,11 @@ const menu = (page: Page, name = 'More actions') => page.getByRole('menu', { nam
 const first = (page: Page, name?: string) => menu(page, name).getByRole('menuitem').first();
 const firstLabel = (page: Page, name?: string) => first(page, name).locator('.label');
 
-/** `⌘.` on Linux. */
-const actionsKey = (page: Page) => page.keyboard.press('Control+Shift+Period');
+/** The prefix, then `.` (⌘. is Stop). */
+const actionsKey = async (page: Page) => {
+  await page.keyboard.press('Control+Shift+Space');
+  await page.keyboard.press('.');
+};
 
 test('Queue: ⌘. opens the selected row’s actions, ↵ runs its next step', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });

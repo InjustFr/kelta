@@ -609,6 +609,32 @@ describe('SettingsStore', () => {
 });
 
 describe('ToastsStore', () => {
+  it('undo toast: U within 10 s runs the undo, after 10 s it commits and U does nothing; one at a time', async () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const undo = vi.fn();
+    const commit = vi.fn();
+    store.undoable('Dropped #203', undo, commit);
+    vi.advanceTimersByTime(9_999);
+    expect(store.undo()).toBe(true);
+    expect([undo.mock.calls.length, commit.mock.calls.length, store.list.length]).toEqual([1, 0, 0]);
+    store.undoable('Dropped #203', undo, commit);
+    vi.advanceTimersByTime(10_000);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(store.undo()).toBe(false);
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(store.undoId).toBeNull();
+    // A second undo toast commits the first and replaces it.
+    store.undoable('one', undo, commit);
+    store.undoable('two', undo);
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(store.list.map((t) => t.toast.text)).toEqual(['two']);
+    // Its button undoes.
+    await store.run(store.undoId!);
+    expect(undo).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('pushes, caps and auto-dismisses with one-shot timers', () => {
     vi.useFakeTimers();
     const store = new ToastsStore();

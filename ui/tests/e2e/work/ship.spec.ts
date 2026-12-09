@@ -52,7 +52,7 @@ test.describe('ship', () => {
     await expect(toast).toBeVisible();
     // The Run last toast action key is printed on the button.
     const open = page.getByTestId('toasts').getByRole('button', { name: /Open/ });
-    await expect(open.locator('kbd').first()).toBeVisible();
+    await expect(open.locator('.key')).toHaveText('Ctrl+Shift+O');
     await page.keyboard.press('Control+Shift+O');
     await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
     expect((await callsOf(page, 'open_external'))[0]?.args).toEqual({

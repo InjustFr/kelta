@@ -8,7 +8,7 @@
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import type { ProjectId } from '$lib/gen';
   import { isDecision, STATE_WORD, type RunState } from '$lib/state';
-  import { projects, toasts, ui, workflowRuns } from '$lib/stores';
+  import { projects, toasts, ui, work, workflowRuns } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import {
     Button,
@@ -20,18 +20,24 @@
     LineSwatch,
     Menu,
   } from '$lib/ui';
+  import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { DURATION, glide } from '$lib/ui/motion';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
+  import { inlineConfirm } from '../../shell/confirm.svelte';
+  import { navStep } from '../../shell/jumplist';
+  import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor, elapsed } from '../../shell/labels';
   import { railProjects } from '../../shell/nav';
+  import { pageKeys } from '../../shell/pageKeys';
   import { answer, detectMenu } from '$lib/claudeAnswer';
+  import { blockedReason } from '../work/actions';
   import { questionOf } from '../work/phase';
   import { clearOverviewFilter, overviewFilter } from './filter.svelte';
   import { filterRows, groupRows, type OverviewRow as Row } from './overview';
   import OverviewDetail from './OverviewDetail.svelte';
   import OverviewRow from './OverviewRow.svelte';
-  import { openRow, overviewRows } from './rows';
+  import { canDrop, dropRow, openRow, overviewRows } from './rows';
 
   let { focused, visible: shown }: PaneProps<'overview'> = $props();
 
@@ -121,14 +127,107 @@
     }
     const at = cur ? visible.indexOf(cur) : -1;
     const next = visible[Math.min(visible.length - 1, Math.max(0, at + delta))];
-    if (!next) return;
+    if (next) select(next);
+  }
+
+  function select(next: Row): void {
+    inlineConfirm.cancel();
     selId = next.id;
     root?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
+  // `1`–`9` answer the selected session's question (#580). Behind Claude's own prompt (needs_input) the
+  // digit goes raw to its menu, as Claude's prompt takes it, and only when the tail shows that option.
+  function choose(key: string): void {
+    const s = cur?.session;
+    // One answer at a time: a held or repeated key must not type the option again.
+    if (!s || inflight.has(s.id)) return;
+    if (s.status === 'needs_input') {
+      if (!questionOf(s))
+        void inflight.track(s.id, async () => {
+          const menu = detectMenu(await sessionTextTail({ id: s.id, max_lines: 20 }).catch(() => ''));
+          if (menu?.some((o) => o.key === key))
+            await sessionWrite(s.id, key).catch((err: unknown) =>
+              toasts.error(err, t('Sending to the session failed')),
+            );
+        });
+    } else {
+      const option = questionOf(s)?.options[Number(key) - 1];
+      if (option) void inflight.track(s.id, () => answer(s.id, option));
+    }
+  }
+
+  const itemOf = (r: Row | null) => (r?.session?.work_item_id ? work.get(r.session.work_item_id) : null);
+  const curItem = $derived(itemOf(cur));
+
+  // The one key map (#661): Home's handlers while it shows.
+  $effect(() => {
+    if (!shown) return;
+    const off = pageKeys({
+      'lane.next': () => step(1),
+      'lane.prev': () => step(-1),
+      'lane.open': () => {
+        if (cur) void openRow(cur);
+        else if (projCur) startIn(projCur.id);
+      },
+      'lane.reply': () => root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus(),
+      'lane.diff': () => {
+        if (curItem) void dispatch('work.review_diff', { id: curItem.id });
+      },
+      'lane.approve': () => {
+        if (curItem) void dispatch('work.merge', { id: curItem.id });
+      },
+      'lane.drop': () => {
+        if (cur && canDrop(cur) && inlineConfirm.press(cur.id)) dropRow(cur);
+      },
+      'decision.next': () => {
+        const ds = visible.filter((r) => isDecision(r.state));
+        const next = ds[(ds.findIndex((r) => r.id === cur?.id) + 1) % ds.length];
+        if (next) select(next);
+      },
+      ...Object.fromEntries(
+        Array.from({ length: 9 }, (_, i) => [`decision.choose.${i + 1}`, () => choose(String(i + 1))]),
+      ),
+      'page.leave': () => {
+        if (inlineConfirm.pending) inlineConfirm.cancel();
+        else if (filtered) clearOverviewFilter();
+        else navStep(-1);
+      },
+    });
+    return () => {
+      off();
+      inlineConfirm.cancel(); // a half-asked drop does not wait for the next visit
+    };
+  });
+
+  const dropQuestion = (r: Row) => t('Drop {what}?', { what: r.key ?? r.title });
+  const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
+  // The row's own question is inside a button, so a screen reader hears this region instead.
+  const announce = $derived.by(() => {
+    const r = visible.find((v) => v.id === inlineConfirm.pending);
+    return r ? confirmSentence(dropQuestion(r), dropChord) : '';
+  });
+
+  const footer = $derived<FooterKey[]>([
+    { ids: ['lane.prev', 'lane.next'], label: t('Move') },
+    ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
+    ...(cur?.session && isDecision(cur.state)
+      ? [
+          { ids: ['decision.choose.1', 'decision.choose.9'], label: t('Choose'), range: true },
+          { ids: ['lane.reply'] },
+        ]
+      : []),
+    ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
+    ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
+    ...(curItem && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
+    ...(cur && canDrop(cur) ? [{ ids: ['lane.drop'] }] : []),
+    ...(toasts.undoId !== null ? [{ ids: ['page.undo'] }] : []),
+    { ids: ['page.new'] },
+    { ids: ['palette.open'] },
+  ]);
+
   function filterKeys(e: KeyboardEvent): void {
-    if (e.key === 'Escape') overviewFilter.text = '';
-    else if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
     filtering = false;
     root?.focus();
     e.preventDefault();
@@ -144,19 +243,6 @@
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
     if ((e.target as HTMLElement).closest('input, [role="menu"], [data-testid="overview-detail"]')) return;
     switch (e.key) {
-      case 'j':
-      case 'ArrowDown':
-        step(1);
-        break;
-      case 'k':
-      case 'ArrowUp':
-        step(-1);
-        break;
-      case 'Enter':
-        if ((e.target as HTMLElement).closest('button.fold, .k-empty')) return; // these act on their own Enter
-        if (cur) void openRow(cur);
-        else if (projCur) startIn(projCur.id);
-        break;
       case 'i':
         idleOpen = !idleOpen;
         break;
@@ -167,37 +253,8 @@
       case 'p':
         openProjectMenu();
         break;
-      case 'r':
-        root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
-        break;
-      case 'Escape':
-        // Nothing to clear: leave Esc to the view's own unfocus.
-        if (!overviewFilter.text && !overviewFilter.project) return;
-        clearOverviewFilter();
-        break;
-      default: {
-        // `1`–`9` answer the selected session's question (#580). Behind Claude's own prompt (needs_input) the
-        // digit goes raw to its menu, as Claude's prompt takes it, and only when the tail shows that option.
-        const s = cur?.session;
-        if (!s || !/^[1-9]$/.test(e.key)) return;
-        const key = e.key;
-        // One answer at a time: a held or repeated key must not type the option again.
-        if (inflight.has(s.id)) break;
-        if (s.status === 'needs_input') {
-          if (!questionOf(s))
-            void inflight.track(s.id, async () => {
-              const menu = detectMenu(await sessionTextTail({ id: s.id, max_lines: 20 }).catch(() => ''));
-              if (menu?.some((o) => o.key === key))
-                await sessionWrite(s.id, key).catch((err: unknown) =>
-                  toasts.error(err, t('Sending to the session failed')),
-                );
-            });
-        } else {
-          const option = questionOf(s)?.options[Number(key) - 1];
-          if (option) void inflight.track(s.id, () => answer(s.id, option));
-          else return;
-        }
-      }
+      default:
+        return;
     }
     e.preventDefault();
   }
@@ -206,6 +263,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <section
   class="k-listpane overview"
+  data-page
   data-testid="overview-pane"
   bind:this={root}
   tabindex="0"
@@ -213,6 +271,7 @@
   aria-label={t('Overview')}
   {onkeydown}
 >
+  <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if filtering || overviewFilter.text}
     <input
       class="k-filter filter"
@@ -252,10 +311,12 @@
             elapsed={elapsed(clock.now - l.row.at)}
             now={clock.now}
             onselect={() => {
+              inlineConfirm.cancel();
               selId = l.row.id;
               root?.focus();
             }}
             onopen={() => void openRow(l.row)}
+            confirm={inlineConfirm.pending === l.row.id ? dropQuestion(l.row) : null}
             ontinted={() => fresh.delete(l.row.id)}
           />
         {/if}
@@ -329,6 +390,7 @@
       onleave={() => root?.focus()}
     />
   {/if}
+  <div class="foot"><KeyFooter keys={footer} /></div>
 </section>
 {#if menu}
   <Menu
@@ -356,7 +418,11 @@
   .overview {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .foot {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
   .list {
     grid-column: 1;

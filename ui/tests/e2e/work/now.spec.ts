@@ -83,12 +83,13 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   await expect(header).toBeVisible();
 });
 
-test('the work menu opens from a terminal with its chord; letters never move', async ({ page }) => {
+test('the work menu opens from a terminal with the prefix; letters never move', async ({ page }) => {
   await boot(page);
   // The shop tab hosts SHOP-142 (Claude + nvim); focus is in a terminal.
   await expect(page.getByTestId('view-header-branch')).toBeVisible();
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
-  await page.keyboard.press('Control+Shift+Period');
+  await page.keyboard.press('Control+Shift+Space'); // the prefix, then `.`
+  await page.keyboard.press('.');
   const menu = page.getByRole('menu', { name: 'Work' });
   await expect(menu).toBeVisible();
   // 9 runnable entries headed by object (incl. Start another PR, #456), and Mark reviewed under "Not available now" (#439).
@@ -119,7 +120,8 @@ test('Start Claude gives a work item whose Claude is gone a new one in its tab',
     mock.emit({ type: 'session.updated', session: structuredClone(claude) });
   });
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
-  await page.keyboard.press('Control+Shift+Period');
+  await page.keyboard.press('Control+Shift+Space'); // the prefix, then `.`
+  await page.keyboard.press('.');
   await page
     .getByRole('menu', { name: 'Work' })
     .getByRole('menuitem', { name: /Start Claude/ })

@@ -1,0 +1,63 @@
+<script module lang="ts">
+  /** One footer entry: the action ids whose chords show (several: a `first–last` range when `range`), and its word. */
+  export interface FooterKey {
+    ids: readonly string[];
+    label?: string;
+    range?: boolean;
+  }
+</script>
+
+<script lang="ts">
+  // The context footer (#661): a 28px line with only the keys valid for what has focus. The one place keycaps live
+  // besides tooltips and menus; Home, Workflows and (#657, #658) the work pages share it.
+  import { actionMeta } from '$lib/actions';
+  import { t } from '$lib/i18n/index.svelte';
+  import { Kbd } from '$lib/ui';
+
+  import { chordFor } from './labels';
+
+  let { keys }: { keys: readonly FooterKey[] } = $props();
+
+  const shown = $derived(
+    keys.flatMap((k) => {
+      const chords = k.ids.map(chordFor);
+      if (chords.some((c) => c === undefined)) return [];
+      return [
+        {
+          chords: chords as string[],
+          range: !!k.range,
+          label: k.label ?? t(actionMeta(k.ids[0]!)?.label ?? ''),
+        },
+      ];
+    }),
+  );
+</script>
+
+<footer class="key-footer" data-testid="key-footer" aria-label={t('Keys')}>
+  {#each shown as k (k.label)}
+    <span class="item"
+      >{#each k.chords as c, i (i)}{#if i && k.range}–{/if}<Kbd chord={c} />{/each}<span>{k.label}</span
+      ></span
+    >
+  {/each}
+</footer>
+
+<style>
+  .key-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s4);
+    height: 28px;
+    padding: 0 var(--k-s3);
+    border-top: 1px solid var(--k-line);
+    color: var(--k-fg-muted);
+    font-size: var(--k-font-size-xs);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s1);
+  }
+</style>

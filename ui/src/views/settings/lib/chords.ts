@@ -134,11 +134,12 @@ export function duplicateChords(bindings: Record<string, readonly string[]>): Bi
     .map(([chord, actions]) => ({ chord, actions, reserved: false }));
 }
 
-export type KeyArea = 'app' | 'projects' | 'panes' | 'tickets' | 'terminal' | 'work';
+export type KeyArea = 'app' | 'home' | 'projects' | 'panes' | 'tickets' | 'terminal' | 'work';
 
 /** Groups of the Keys table, in display order (labels go through `t`). */
 export const KEY_AREAS: readonly { id: KeyArea; label: string }[] = [
   { id: 'app', label: msg('App') },
+  { id: 'home', label: msg('Home and work pages') },
   { id: 'projects', label: msg('Projects') },
   { id: 'panes', label: msg('Tabs & panes') },
   { id: 'tickets', label: msg('Tickets & reviews') },
@@ -157,6 +158,9 @@ const AREA_OF: Record<string, KeyArea> = {
   terminal: 'terminal',
   work: 'work',
   editor: 'work',
+  lane: 'home',
+  decision: 'home',
+  page: 'home',
 };
 
 /** Area of an action by the first segment of its id; unknown ids (new or plugin actions) go under App. */
