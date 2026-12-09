@@ -24,6 +24,7 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
+  import FailedCentre from './FailedCentre.svelte';
   import { stations } from './page';
   import StripMap from './StripMap.svelte';
 
@@ -80,6 +81,7 @@
   );
 
   let replying = $state(false);
+  let quote = $state('');
   let root = $state<HTMLElement>();
 
   $effect(() => {
@@ -91,7 +93,8 @@
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
-  async function reply(): Promise<void> {
+  async function reply(text = ''): Promise<void> {
+    quote = text;
     replying = true;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
@@ -200,9 +203,18 @@
         {/if}
       </section>
       <section class="centre" data-testid="session-centre">
+        {#if phase === 'failed' && row}
+          <FailedCentre
+            {row}
+            keys={visible && focused}
+            onreply={(text) => void reply(text)}
+            onleave={() => tabId === GLOBAL && openView('overview', row.id)}
+          />
+        {/if}
         {#if replying && session}
           <ClaudeAnswer
             {session}
+            draft={quote}
             numbered={false}
             onleave={() => {
               replying = false;

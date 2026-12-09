@@ -3050,5 +3050,11 @@
   "CI failing": "CI en échec",
   "Failed at {phase}": "Échec à {phase}",
   "{label}, shown": "{label}, affichées",
-  "{label}, hidden": "{label}, masquées"
+  "{label}, hidden": "{label}, masquées",
+  "Why it failed": "Pourquoi ça a échoué",
+  "Failing check: {name}": "Vérification en échec : {name}",
+  "This failed: “{reason}”. Try again.": "Ceci a échoué : « {reason} ». Réessayez.",
+  "Kelta did not start this run on a ticket": "Kelta n’a pas lancé ce run sur un ticket",
+  "Kelta did not start this session": "Kelta n’a pas lancé cette session",
+  "The session has ended: open the terminal to start it again": "La session est terminée : ouvrez le terminal pour la relancer"
 }

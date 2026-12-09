@@ -19,10 +19,10 @@
     tail?: string;
     /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
     numbered?: boolean;
+    draft?: string;
   }
-  let { session, onleave, tail = '', numbered = true }: Props = $props();
+  let { session, onleave, tail = '', numbered = true, draft = $bindable('') }: Props = $props();
 
-  let draft = $state('');
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
   const busy = $derived(session.status === 'needs_input');
 

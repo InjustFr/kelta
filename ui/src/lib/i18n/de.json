@@ -3050,5 +3050,11 @@
   "CI failing": "CI fehlgeschlagen",
   "Failed at {phase}": "Fehlgeschlagen bei {phase}",
   "{label}, shown": "{label}, angezeigt",
-  "{label}, hidden": "{label}, ausgeblendet"
+  "{label}, hidden": "{label}, ausgeblendet",
+  "Why it failed": "Warum es fehlgeschlagen ist",
+  "Failing check: {name}": "Fehlgeschlagene Prüfung: {name}",
+  "This failed: “{reason}”. Try again.": "Das ist fehlgeschlagen: „{reason}“. Versuchen Sie es erneut.",
+  "Kelta did not start this run on a ticket": "Kelta hat diesen Lauf nicht auf einem Ticket gestartet",
+  "Kelta did not start this session": "Kelta hat diese Sitzung nicht gestartet",
+  "The session has ended: open the terminal to start it again": "Die Sitzung ist beendet: Öffnen Sie das Terminal, um sie neu zu starten"
 }

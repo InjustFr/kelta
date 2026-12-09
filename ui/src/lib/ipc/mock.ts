@@ -289,6 +289,7 @@ function mockRecentRuns(): WorkflowRecentRun[] {
     {
       ...pass[0]!,
       run_id: 'wf_f6a7b8c9',
+      workflow: 'kelta-ticket-pass',
       phase: 'Code',
       agent: 'code-shop#138',
       started_at_ms: ago(70),
@@ -300,7 +301,7 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       ticket_key: null,
       ticket_number: 138,
       title: 'Validate coupon codes',
-      ticket: null,
+      ticket: clone(FIXTURES.tickets[1]!.ticket.ref),
     },
     // Finished, its session (...0001) unseen.
     {
