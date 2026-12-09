@@ -15,6 +15,7 @@ import { effectiveChords } from '$lib/keys/manager';
 import { defaultTitle } from '$lib/layout';
 import { settings } from '$lib/stores';
 import type { LampLevel } from '$lib/stores/reducers';
+import { currentPlatform, formatChord } from '$lib/ui/format';
 import { isIconName } from '$lib/ui/icons';
 
 const STATUS_LABELS: Record<SessionStatus, string> = {
@@ -202,6 +203,12 @@ export function toolIcon(tool: Pick<ToolInfo, 'id' | 'label' | 'icon'>): string 
 /** The user's first effective chord for an action (bindings override ⊕ platform default). */
 export function chordFor(actionId: string): string | undefined {
   return effectiveChords(actionId, settings.value()?.keys ?? null)[0];
+}
+
+/** `label (Ctrl+Shift+K)`: a tooltip that names the action's chord. */
+export function tip(text: string, id: string): string {
+  const c = chordFor(id);
+  return c ? `${text} (${formatChord(c).join(currentPlatform() === 'macos' ? '' : '+')})` : text;
 }
 
 /** "<1m", "4m", "2h", "3d": how long a row, a card or a run has been going (#573, #645); hours up to 48 h, then days. */

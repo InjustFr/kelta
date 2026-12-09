@@ -62,7 +62,6 @@ import { info } from '../views/work/info.svelte';
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
 import { paneIcon, sessionTitle } from './labels';
-import { sidebar } from './sidebar-state.svelte';
 
 // ---- projects -------------------------------------------------------------------------------
 
@@ -177,10 +176,16 @@ export async function activateProject(id: ProjectId): Promise<void> {
   await pending.catch(() => {});
 }
 
-/** `project.goto.N`: sidebar tab row N (#573). */
+/** `project.goto.N` (⌘N): open terminal N in sidebar order (#573, #655). */
 export function gotoRailRow(n: number): void {
   const r = sidebarRows()[n - 1];
   if (r) selectRow(r.project, r.tab.id);
+}
+
+/** The header's Terminals tab (#655): the active project's tabs again, else the first open terminal. */
+export function openTerminals(): void {
+  if (projects.activeId) void activateProject(projects.activeId);
+  else gotoRailRow(1);
 }
 
 export function cycleProject(delta: 1 | -1): void {
@@ -527,7 +532,7 @@ export async function toggleFocusedPaneWindow(): Promise<void> {
   if (projectId && tab && p) await detachPaneToWindow(projectId, tab.id, p.id);
 }
 
-/** `tab.next/prev`: walks the sidebar rows (`sidebarRows`, folded groups skipped); from a global view, next is the first and prev the last. */
+/** `tab.next/prev`: walks the sidebar rows (`sidebarRows`); from a global view, next is the first and prev the last. */
 export function cycleTab(delta: 1 | -1): void {
   const rows = sidebarRows();
   if (rows.length === 0) return;
@@ -557,11 +562,9 @@ export function tabState(tab: Tab): RunState | null {
   return states.includes('failed') ? 'failed' : null;
 }
 
-/** The sidebar's tab rows (#573): each open project's tabs in layout order, Home last, folded groups skipped. `project.goto.N` opens row N. */
+/** The open terminals (#573, #655): each open project's tabs in layout order, Home last. The Terminals list and `project.goto.N` follow this order. */
 export function sidebarRows(): { project: ProjectId; tab: Tab }[] {
-  return railProjects()
-    .filter((p) => !sidebar.folded[p.id])
-    .flatMap((p) => (layout.get(p.id)?.tabs ?? []).map((tab) => ({ project: p.id, tab })));
+  return railProjects().flatMap((p) => (layout.get(p.id)?.tabs ?? []).map((tab) => ({ project: p.id, tab })));
 }
 
 /** Sessions of a tab that still have a live process. */
