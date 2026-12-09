@@ -49,14 +49,13 @@
 
   /* Motion explains, never decorates (DESIGN §8, #398): what is loading, where a row went, what opened.
      transform/opacity only; nothing loops at idle (a loader runs while its operation is in flight, a
-     pulse a bounded number of times). <html data-motion> and prefers-reduced-motion scale it (base.css);
+     pulse once). <html data-motion> and prefers-reduced-motion scale it (base.css);
      lib/ui/motion.ts mirrors the durations for Svelte transitions. */
   --k-duration-fast: 90ms; /* hover/press, menus, out transitions */
   --k-duration: 150ms; /* rows moving, sheets, toasts, disclosure */
   --k-ease: cubic-bezier(0.215, 0.61, 0.355, 1); /* ease-out cubic (svelte/easing cubicOut) */
   --k-delay-show: 150ms; /* a loader appears only after this: quick loads never flash */
   --k-shift: 1; /* movement factor of entrances; 0 under data-motion=reduced */
-  --k-pulses: 3; /* how many times an attention lamp pulses; 0 under data-motion=reduced */
 
   /* Type (§6.1) */
   --k-text-caption: 11px;
@@ -99,11 +98,7 @@
   --k-h-menu-item: 28px;
 
   /* Motion budget (§6.5) */
-  --k-dur-overlay: 120ms;
-  --k-dur-overlay-out: 90ms;
   --k-dur-panel: 160ms;
-  --k-dur-move: 160ms;
-  --k-dur-tint: 600ms;
   --k-ease-overlay: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Signal palette (#649): light "signage paper" here, dark in the two blocks below. Blue lives only in the line colours. */

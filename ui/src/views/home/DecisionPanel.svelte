@@ -6,7 +6,7 @@
   import { msg, t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
-  import { Button } from '$lib/ui';
+  import { Button, reveal } from '$lib/ui';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
@@ -224,6 +224,7 @@
 
 {#if cur && kind}
   <section
+    in:reveal
     class="decision"
     aria-label={t('Decision')}
     data-testid="decision-panel"
@@ -238,14 +239,16 @@
         time: stateTime(now - cur.at),
       })}
     </p>
-    <LaneRow
-      row={cur}
-      selected={false}
-      time={stateTime(now - cur.at)}
-      confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
-      onselect={onleave}
-      onopen={() => void openRow(cur)}
-    />
+    {#key cur.id}
+      <LaneRow
+        row={cur}
+        selected={false}
+        time={stateTime(now - cur.at)}
+        confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
+        onselect={onleave}
+        onopen={() => void openRow(cur)}
+      />
+    {/key}
     {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
     <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
       {#each options as o, i (`${cur.id}:${i}`)}

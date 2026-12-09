@@ -5,6 +5,7 @@
   import { projectLine } from '$lib/theme/projectColor';
 
   import { LINE_STAGES, type LineStage, type LineState } from './lineStage';
+  import { advance, amber, pulse } from './motion';
 
   interface Props {
     /** The project's stored colour (projectLine); none draws --ink-4. */
@@ -34,6 +35,15 @@
   const n = $derived(Math.min(attempts, 3));
   const split = $derived(n > 1 && i > 0 ? X - step / 2 : X);
   const offsets = $derived(Array.from({ length: n > 1 ? n : 0 }, (_, k) => (k - (n - 1) / 2) * 4));
+
+  let trail: SVGGElement | undefined;
+  let mark: SVGGElement | undefined;
+  let drawn: number | undefined;
+  $effect(() => {
+    const from = drawn;
+    drawn = split;
+    if (from !== undefined && from < split && trail && mark) advance(trail, mark, (from - x0) / (split - x0));
+  });
 </script>
 
 <svg
@@ -69,12 +79,22 @@
       style:stroke="var(--rule-2)"
     />
   {/if}
-  {#if split > x0}
-    <line class="travelled" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="4" style:stroke={line.color} />
-    {#if line.cased}
-      <line class="cased" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="1" style:stroke="var(--ground)" />
+  <g class="trail" bind:this={trail} style:transform-origin="{x0}px {cy}px">
+    {#if split > x0}
+      <line class="travelled" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="4" style:stroke={line.color} />
+      {#if line.cased}
+        <line
+          class="cased"
+          x1={x0}
+          y1={cy}
+          x2={split}
+          y2={cy}
+          stroke-width="1"
+          style:stroke="var(--ground)"
+        />
+      {/if}
     {/if}
-  {/if}
+  </g>
   {#each offsets as dy, k (k)}
     <path
       class="attempt"
@@ -84,56 +104,69 @@
       style:stroke={line.color}
     />
   {/each}
-  {#if state === 'working'}
-    <circle
-      class="train"
-      cx={X}
-      {cy}
-      r="5"
-      stroke-width="2"
-      style:fill="var(--ink-1)"
-      style:stroke="var(--ground)"
-    />
-  {:else if state === 'needs'}
-    <circle
-      class="lamp"
-      cx={X}
-      {cy}
-      r="5"
-      stroke-width="2"
-      style:fill="var(--signal-mark)"
-      style:stroke="var(--ground)"
-    />
-  {:else if state === 'failed'}
-    <rect class="buffer" x={X - 1.5} y={cy - 8} width="3" height="16" style:fill="var(--fail)" />
-  {:else if state === 'merged'}
-    <circle
-      class="ring"
-      cx={X}
-      {cy}
-      r="4"
-      stroke-width="2"
-      style:fill="var(--ground)"
-      style:stroke="var(--ink-1)"
-    />
-  {:else if state === 'released'}
-    <rect
-      class="capsule"
-      x={X - 9}
-      y={cy - 5}
-      width="18"
-      height="10"
-      rx="5"
-      stroke-width="2"
-      style:fill="var(--ground)"
-      style:stroke="var(--ink-1)"
-    />
-  {:else if state === 'ended'}
-    <circle class="end" cx={X} {cy} r="3" style:fill="var(--ink-3)" />
-  {:else}
-    <rect class="pause" x={X - 3} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
-    <rect class="pause" x={X + 1} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
-  {/if}
+  <g class="mark" bind:this={mark}>
+    {#if state === 'working'}
+      <circle
+        class="train"
+        cx={X}
+        {cy}
+        r="5"
+        stroke-width="2"
+        style:fill="var(--ink-1)"
+        style:stroke="var(--ground)"
+      />
+    {:else if state === 'needs'}
+      <circle
+        class="lamp"
+        cx={X}
+        {cy}
+        r="5"
+        stroke-width="2"
+        style:fill="var(--signal-mark)"
+        style:stroke="var(--ground)"
+        in:amber
+      />
+      <circle
+        class="pulse"
+        cx={X}
+        {cy}
+        r="5"
+        fill="none"
+        stroke-width="2"
+        style:stroke="var(--signal-mark)"
+        in:pulse
+      />
+    {:else if state === 'failed'}
+      <rect class="buffer" x={X - 1.5} y={cy - 8} width="3" height="16" style:fill="var(--fail)" />
+    {:else if state === 'merged'}
+      <circle
+        class="ring"
+        cx={X}
+        {cy}
+        r="4"
+        stroke-width="2"
+        style:fill="var(--ground)"
+        style:stroke="var(--ink-1)"
+      />
+    {:else if state === 'released'}
+      <rect
+        class="capsule"
+        x={X - 9}
+        y={cy - 5}
+        width="18"
+        height="10"
+        rx="5"
+        stroke-width="2"
+        style:fill="var(--ground)"
+        style:stroke="var(--ink-1)"
+      />
+    {:else if state === 'ended'}
+      <circle class="end" cx={X} {cy} r="3" style:fill="var(--ink-3)" />
+    {:else}
+      <rect class="pause" x={X - 3} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
+      <rect class="pause" x={X + 1} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
+    {/if}
+  </g>
 </svg>
 
 <style>
@@ -142,5 +175,11 @@
     flex: none;
     max-width: 100%;
     height: auto;
+  }
+
+  .pulse {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
   }
 </style>
