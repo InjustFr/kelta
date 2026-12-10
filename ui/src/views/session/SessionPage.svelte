@@ -168,6 +168,8 @@
     shownId = content.id;
     if (previous === undefined || previous === content.id) return;
     untrack(() => {
+      replying = false;
+      quote = '';
       if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
     });
   });
