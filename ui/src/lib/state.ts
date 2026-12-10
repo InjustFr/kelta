@@ -110,7 +110,7 @@ export function stateOfRun(
 ): RunState {
   const session = sessions.find((s) => s.claude?.session_uuid === run.session_uuid);
   // First: a run waiting on you is quiet, not stalled.
-  if (session && stateOf(session, now) === 'needs') return 'needs';
+  if (run.status == null && session && stateOf(session, now) === 'needs') return 'needs';
   if (run.status == null) return isStalled(run, now) ? 'stalled' : 'working';
   if (run.status !== 'completed') return run.status === 'killed' ? 'finished' : 'failed';
   if (FAILED_RESULT.has(run.result_status ?? '')) return 'failed';

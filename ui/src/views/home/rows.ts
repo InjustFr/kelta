@@ -193,7 +193,7 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
   return bySession;
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). A run of a listed Needs-you session is that session's decision: one row (#612, #651). */
+/** `asked` keeps every run as its own row (the palette finds every run). A live run of a listed Needs-you session is that session's decision: one row (#612, #651). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const groups = byTask(listed, now);
@@ -241,7 +241,9 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
       item: null,
     })),
     ...workflowRuns.list
-      .filter((run) => !foldedIds.has(run.run_id) && (asked || !asking.has(run.session_uuid)))
+      .filter(
+        (run) => !foldedIds.has(run.run_id) && (asked || run.status != null || !asking.has(run.session_uuid)),
+      )
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
         state: stateOfRun(run, sessions.all, now),
