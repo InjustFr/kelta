@@ -183,6 +183,20 @@ test('projects, nothing running: a New work button opens the capture sheet (#798
   await expect(page.getByTestId('capture')).toBeVisible();
 });
 
+test('projects, nothing running: capture opened from New work keeps its field focused once work fills Home', async ({
+  page,
+}) => {
+  await nothingRunning(page);
+  await newWork(page).click();
+  const field = page.locator('#capture-text');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('do a thing');
+  await page.keyboard.press('Meta+Enter');
+  await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+  await expect(listbox(page)).toHaveAttribute('role', 'listbox');
+  await expect(field).toBeFocused();
+});
+
 test('first run: a specimen lane at Plan under the buttons, no New work and no Move (#819)', async ({
   page,
 }) => {

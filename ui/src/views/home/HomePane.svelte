@@ -214,13 +214,14 @@
   }
 
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) focusPane();
+    if (focused && root && !root.contains(document.activeElement)) untrack(focusPane);
   });
 
   $effect(() => {
-    if (listed) return;
+    void listed;
     const active = document.activeElement;
-    if (untrack(() => focused) && (active === document.body || active === listbox)) focusPane();
+    if (untrack(() => focused) && (!active || active === document.body || active === listbox))
+      untrack(focusPane);
   });
 
   function step(delta: number): void {
