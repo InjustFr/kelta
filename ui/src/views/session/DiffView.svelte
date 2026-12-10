@@ -30,6 +30,7 @@
   let focus = $state(1);
   let commenting = $state<number | null>(null);
   let note = $state('');
+  let noteAt = '';
   let menu = $state<{ x: number; y: number } | null>(null);
   const viewed = new SvelteSet<string>();
 
@@ -109,7 +110,15 @@
   }
 
   async function comment(): Promise<void> {
-    if (!rows[focus] || rows[focus].kind === 'hunk' || rows[focus].kind === 'del') return;
+    const r = rows[focus];
+    if (r?.kind === 'del') {
+      toasts.info(t('A deleted line is not in the new file: comment on a line next to it.'));
+      return;
+    }
+    if (!file || r?.line == null) return;
+    const key = `${file.path}:${focus}`;
+    if (key !== noteAt) note = '';
+    noteAt = key;
     commenting = focus;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="diff-comment-input"]')?.focus();
@@ -124,13 +133,6 @@
   }
 
   function commentKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      note = '';
-      commenting = null;
-      root?.closest<HTMLElement>('[data-page]')?.focus();
-      return;
-    }
     if (e.key !== 'Enter' || commenting === null) return;
     e.preventDefault();
     const line = rows[commenting]?.line;
@@ -243,10 +245,10 @@
             <span class="sign">{r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ''}</span>
             <span class="src">{r.text}</span>
           </div>
-          {#each draft.comments.filter((c) => c.path === file.path && c.line === r.line && r.kind !== 'del') as c, k (k)}
+          {#each draft.comments.filter((c) => c.path === file.path && c.line === r.line) as c, k (k)}
             <p class="note"><b>{t('You')}</b> {c.body}</p>
           {/each}
-          {#each threads.filter((th) => th.path === file.path && th.line === r.line && r.kind !== 'del') as th (th.id)}
+          {#each threads.filter((th) => th.path === file.path && th.line === r.line) as th (th.id)}
             <p class="note"><b>{t('{who}, on this line:', { who: th.author })}</b> {th.body_md}</p>
           {/each}
           {#if commenting === i}
@@ -257,9 +259,7 @@
               aria-label={t('Comment on this line')}
               bind:value={note}
               onkeydown={commentKey}
-              onblur={() => {
-                if (!note.trim()) commenting = null;
-              }}
+              onblur={() => (commenting = null)}
             />
           {/if}
         {/each}

@@ -3068,6 +3068,7 @@
   "You": "Du",
   "{who}, on this line:": "{who}, zu dieser Zeile:",
   "Comment on this line": "Diese Zeile kommentieren",
+  "A deleted line is not in the new file: comment on a line next to it.": "Eine gelöschte Zeile steht nicht mehr in der neuen Datei: Kommentieren Sie eine Zeile daneben.",
   "Binary file": "Binärdatei",
   "No change against the base branch.": "Keine Änderung gegenüber dem Basis-Branch.",
   "Approve and merge after CI": "Freigeben und nach der CI mergen",

@@ -84,7 +84,7 @@
   const openIds = (ls: Lane[]) => ls.flatMap((l) => l.open.map((r) => r.id));
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
-  let over = false;
+  let over = $state(false);
   const asked = new SvelteSet<string>();
   const release = (): void => {
     held = null;
@@ -320,7 +320,7 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      rows={held && panelId === null ? rows.filter((r) => asked.has(r.id)) : rows}
+      rows={held && panelId === null && (over || asked.size) ? rows.filter((r) => asked.has(r.id)) : rows}
       now={clock.now}
       {shown}
       selected={!!cur && cur.id === panelId}

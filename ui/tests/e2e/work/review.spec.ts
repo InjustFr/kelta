@@ -15,6 +15,10 @@ async function openReview(page: Page, diffText?: { path: string; text: string }[
     const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
     if (s) Object.assign(s, { status: 'done', attention: 'done' });
   }, REVIEW);
+  await openSession(page);
+}
+
+async function openSession(page: Page): Promise<void> {
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
   await page.keyboard.press('Enter');
@@ -132,4 +136,49 @@ test('the Files menu opens under its button', async ({ page }) => {
   const m = (await menu.boundingBox())!;
   expect(Math.abs(m.x - b.x)).toBeLessThanOrEqual(4);
   expect(Math.abs(m.y - (b.y + b.height))).toBeLessThanOrEqual(8);
+});
+
+test('an unsent review survives leaving for Home', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('c');
+  await page.keyboard.type('first draft note');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('diff-view')).toContainText('first draft note');
+  await page.getByTestId('ship-request').fill('please also add docs');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await openSession(page);
+  await expect(page.getByTestId('diff-view')).toContainText('first draft note');
+  await expect(page.getByTestId('ship-request')).toHaveValue('please also add docs');
+});
+
+test('Esc closes the line comment; C on another line starts empty', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('c');
+  await page.keyboard.type('first draft note');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('diff-comment-input')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('diff-comment-input')).toHaveValue('first draft note');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('j');
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('diff-comment-input')).toHaveValue('');
+});
+
+test('] never carries a line comment to the next file', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('c');
+  await page.keyboard.type('first draft note');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(']');
+  await expect(page.getByTestId('diff-file-at')).toHaveText('File 2 of 3');
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('diff-comment-input')).toHaveValue('');
+  await page.keyboard.type('other');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('diff-view')).not.toContainText('first draft note');
 });
