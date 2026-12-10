@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.36.1](https://github.com/InjustFr/kelta/compare/v1.36.0...v1.36.1) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** list restored sessions on Home, muted, and hide a workflow header with nothing running ([#926](https://github.com/InjustFr/kelta/issues/926)) ([e599d19](https://github.com/InjustFr/kelta/commit/e599d196dc2955a9ce0d0c7e0b6a624255e00dd8))
+
 ## [1.36.0](https://github.com/InjustFr/kelta/compare/v1.35.0...v1.36.0) (2026-12-10)
 
 ### Features
