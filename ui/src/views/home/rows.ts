@@ -428,7 +428,8 @@ export const isPlain = (r: Pick<BaseRow, 'session' | 'run' | 'terminal' | 'attem
 /** A plain session that waits for nothing: open and idle, or closed. It is no decision and counts nowhere. */
 export const isIdle = (
   r: Pick<BaseRow, 'state' | 'item' | 'session' | 'run' | 'terminal' | 'attempts'>,
-): boolean => isPlain(r) && (r.state === 'turn' || r.state === 'finished') && !kindOf(r);
+): boolean =>
+  isPlain(r) && (r.state === 'turn' || r.state === 'finished') && !kindOf(r) && !r.item?.auto_finish;
 
 export const PINNED_LAST = 2;
 
