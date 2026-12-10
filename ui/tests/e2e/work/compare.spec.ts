@@ -56,6 +56,37 @@ test.describe('compare attempts', () => {
     await expect(page.getByTestId('session-title')).toHaveText('Speed up search');
   });
 
+  test('a single start reads its task on Home, the session header and the sidebar (#799)', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-project').selectOption('shop');
+    await page.locator('#capture-text').focus();
+    await page.keyboard.type('Speed up search');
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    const workId = await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      const item = mock.state.work.find((w) => w.title === 'Speed up search' && !w.attempt)!;
+      for (const s of mock.state.sessions.filter((x) => x.work_item_id === item.id)) {
+        Object.assign(s, { name: 'claude', title: 'claude' });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+      return item.id;
+    });
+    await expect(page.locator(`[data-testid="sidebar-tab"][data-work-id="${workId}"]`).first()).toContainText(
+      'Speed up search',
+    );
+    await page.getByTestId('header-home').click();
+    const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+    await expect(row).toHaveCount(1);
+    await expect(row).not.toContainText('claude');
+    await row.click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('session-title')).toHaveText('Speed up search');
+  });
+
   test('the decision panel lists the keep-one decision', async ({ page }) => {
     const group = await threeAttempts(page);
     const panel = page.getByTestId('decision-panel');
