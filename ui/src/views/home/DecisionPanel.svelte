@@ -183,8 +183,12 @@
     draft = '';
   });
 
+  function guarded(run: (() => void) | undefined): void {
+    if (performance.now() - changedAt >= GUARD_MS) run?.();
+  }
+
   function choose(i: number): void {
-    if (performance.now() - changedAt >= GUARD_MS) options[i]?.run();
+    guarded(options[i]?.run);
   }
 
   $effect(() => {
@@ -268,13 +272,16 @@
       {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
       <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
         {#each options as o, i (`${cur.id}:${i}`)}
-          <Button size="sm" data-testid="decision-option" onclick={o.run}
+          <Button size="sm" data-testid="decision-option" onclick={() => choose(i)}
             >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button
           >
         {/each}
         {#if kind === 'failed' && canDrop(cur)}
-          <Button size="sm" variant="ghost" chord={chordFor('lane.drop')} onclick={() => dropRow(cur)}
-            >{t('Drop')}</Button
+          <Button
+            size="sm"
+            variant="ghost"
+            chord={chordFor('lane.drop')}
+            onclick={() => guarded(() => dropRow(cur))}>{t('Drop')}</Button
           >
         {/if}
         {#if s && !busy && kind !== 'failed' && kind !== 'keep'}

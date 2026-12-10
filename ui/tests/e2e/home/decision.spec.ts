@@ -203,6 +203,19 @@ test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
 
+test('a click landing on a panel that just appeared does nothing', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'error', lifecycle: 'live' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  const retry = page.getByTestId('decision-option').first();
+  await retry.dispatchEvent('click');
+  await panel(page).getByRole('button', { name: 'Drop' }).dispatchEvent('click');
+  await expect(page.getByTestId('toasts')).not.toContainText('Dropped');
+  await page.waitForTimeout(GUARD);
+  await panel(page).getByRole('button', { name: 'Drop' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
+});
+
 test('Drop reaches a failed decision once the lane picked in the list has left it', async ({ page }) => {
   await boot(page);
   await only(page, {});
