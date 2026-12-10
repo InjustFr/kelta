@@ -190,8 +190,15 @@
   let root = $state<HTMLElement>();
   let listbox = $state<HTMLElement>();
 
+  const emptyFirstRun = $derived(firstRun && view.length === 0);
+
+  function focusPane(): void {
+    const target = emptyFirstRun ? root?.querySelector<HTMLElement>('.first-run button') : null;
+    (target ?? listbox)?.focus({ preventScroll: true });
+  }
+
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) listbox?.focus({ preventScroll: true });
+    if (focused && root && !root.contains(document.activeElement)) focusPane();
   });
 
   function step(delta: number): void {
@@ -303,7 +310,7 @@
   bind:this={root}
   use:onStop={stopSelected}
   tabindex="-1"
-  onfocus={() => listbox?.focus({ preventScroll: true })}
+  onfocus={focusPane}
   {onkeydown}
   onfocusin={() => !mounting && hold()}
   onfocusout={(e) => {
@@ -382,7 +389,7 @@
     <div
       class="lanes"
       role="listbox"
-      tabindex="0"
+      tabindex={emptyFirstRun ? -1 : 0}
       data-page
       data-testid="home-listbox"
       bind:this={listbox}
@@ -517,6 +524,8 @@
   .first-run {
     display: grid;
     place-items: center;
+  }
+  .list:not(:has(.lane)) .first-run {
     height: 100%;
   }
   .first-run :global(.k-empty) {
