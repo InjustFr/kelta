@@ -213,8 +213,8 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
   await expect(now(page).locator('[data-row="o:u1"]')).toContainText('Claude needs you, outside Kelta');
-  await dispatch(page, 'attention.next');
-  await expect(page.getByTestId('jump-hud')).toContainText(/^Needs you · SHOP-151, 1 of \d+/);
+  await dispatch(page, 'attention.prev');
+  await expect(page.getByTestId('jump-hud')).toContainText(/^Needs you · SHOP-151, (\d+) of \1$/);
   // #346: no window control in the mock, so the jump degrades to a toast saying where it runs.
   await expect(page.getByTestId('toasts')).toContainText('it runs in Terminal');
   expect((await callsOf(page, 'outside_jump')).map((c) => c.args)).toEqual([{ id: 'u1' }]);

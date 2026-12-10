@@ -288,15 +288,15 @@ test.describe('palette', () => {
     await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
   });
 
-  test('⌘J focuses the oldest Needs you session', async ({ page }) => {
+  test("⌘J focuses the first decision in Home's order", async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+J');
-    await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(page.getByTestId('jump-hud')).toContainText(/^Needs you · .+, 1 of \d+/);
+    await expect.poll(() => activeProject(page)).toBe('shop');
+    await expect(page.getByTestId('jump-hud')).toContainText(/^Your turn · .+, 1 of \d+/);
     const focused = page.locator('[data-testid="pane"][data-focused="true"]');
     await expect(focused.locator('[data-testid="terminal-pane"]')).toHaveAttribute(
       'data-session-id',
-      SESSIONS.billingClaude,
+      SESSIONS.shopClaude,
     );
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
@@ -320,11 +320,11 @@ test.describe('palette', () => {
     // The terminal has focus and keeps Ctrl+J: the prefix reaches attention.next.
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('u');
-    await expect.poll(() => activeProject(page)).toBe('billing');
+    await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
     await dispatch(page, 'nav.back');
     await backToNvim();
     await dispatch(page, 'nav.forward');
-    await expect.poll(() => activeProject(page)).toBe('billing');
+    await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
     await dispatch(page, 'nav.back');
     await backToNvim();
 
