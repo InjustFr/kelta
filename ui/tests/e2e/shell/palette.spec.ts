@@ -6,17 +6,18 @@ import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from '.
 test.beforeEach(({ page }) => withTracker(page));
 
 test.describe('palette', () => {
-  test('jumps to a session of another project and focuses its pane', async ({ page }) => {
+  test('jumps to an editor of another project and focuses its pane', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
     // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
-    await page.getByTestId('palette-input').fill('billing claude');
-    const first = page.getByTestId('palette-item').first();
-    await expect(first).toContainText('claude');
-    await expect(first).toContainText('Billing');
-    await expect(first).toContainText('Needs you');
-    await page.keyboard.press('Enter');
+    await page.getByTestId('palette-input').fill('billing nvim');
+    await page
+      .getByTestId('palette-item')
+      .filter({ hasText: 'nvim' })
+      .filter({ hasText: 'Billing' })
+      .first()
+      .click();
 
     await expect(page.getByTestId('palette')).toHaveCount(0);
     await expect.poll(() => activeProject(page)).toBe('billing');
@@ -24,9 +25,37 @@ test.describe('palette', () => {
     await expect(focused).toHaveCount(1);
     await expect(focused.locator('[data-testid="terminal-pane"]')).toHaveAttribute(
       'data-session-id',
-      SESSIONS.billingClaude,
+      SESSIONS.billingNvim,
     );
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
+  });
+
+  test('a Claude work row opens its session page; Esc goes back to Home (#872)', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    await page.getByTestId('palette-input').fill('billing claude');
+    const first = page.getByTestId('palette-item').first();
+    await expect(first).toContainText('Billing');
+    await expect(first).toContainText('Needs you');
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByTestId('palette')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
+    await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.billingClaude);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('home-pane')).toBeVisible();
+    await expect(page.getByTestId('session-page')).toHaveCount(0);
+  });
+
+  test('a query matching one work yields one Work row (#872)', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    await page.getByTestId('palette-input').fill('rate-limit login');
+    await expect(
+      page.locator('[data-testid="palette-item"][data-group="Work"]').filter({ hasText: 'SHOP-142' }),
+    ).toHaveCount(1);
   });
 
   test('⌘K shows the first row selected in the first frame, with no open animation (#660)', async ({
@@ -102,15 +131,14 @@ test.describe('palette', () => {
   test('lists workflow runs with their state icon', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
-    await page.getByTestId('palette-input').fill('Retry failed webhooks');
+    await page.getByTestId('palette-input').fill('Validate coupon codes');
     await expect(page.getByTestId('palette').locator('.group')).toContainText(['Work']);
-    await expect(
-      page
-        .getByTestId('palette-item')
-        .filter({ hasText: 'Retry failed webhooks' })
-        .first()
-        .locator('[data-state="needs"]'),
-    ).toBeVisible();
+    const run = page
+      .locator('[data-testid="palette-item"][data-group="Work"]')
+      .filter({ hasText: 'Validate coupon codes' });
+    await expect(run.locator('[data-state="failed"]')).toBeVisible();
+    await run.click();
+    await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_f6a7b8c9');
   });
 
   test('finds actions, projects, tools and settings sections; no match offers New work', async ({ page }) => {
@@ -288,16 +316,12 @@ test.describe('palette', () => {
     await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
   });
 
-  test("⌘J focuses the first decision in Home's order", async ({ page }) => {
+  test("⌘J opens the first decision's session page in Home's order", async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+J');
-    await expect.poll(() => activeProject(page)).toBe('shop');
     await expect(page.getByTestId('jump-hud')).toContainText(/^Your turn · .+, 1 of \d+/);
-    const focused = page.locator('[data-testid="pane"][data-focused="true"]');
-    await expect(focused.locator('[data-testid="terminal-pane"]')).toHaveAttribute(
-      'data-session-id',
-      SESSIONS.shopClaude,
-    );
+    await expect(page.getByTestId('session-page')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
@@ -320,17 +344,17 @@ test.describe('palette', () => {
     // The terminal has focus and keeps Ctrl+J: the prefix reaches attention.next.
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('u');
-    await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
+    await expect(page.getByTestId('session-page')).toBeVisible();
     await dispatch(page, 'nav.back');
     await backToNvim();
     await dispatch(page, 'nav.forward');
-    await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
+    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
     await dispatch(page, 'nav.back');
     await backToNvim();
 
     await ctl({ cmd: 'next' });
     await expect(page.getByTestId('jump-hud')).toContainText(/, 2 of \d+$/);
-    await expect(focused).not.toHaveAttribute('data-session-id', SESSIONS.shopNvim);
+    await expect(page.getByTestId('session-page')).toBeVisible();
     await ctl({ cmd: 'back' });
     await backToNvim();
 

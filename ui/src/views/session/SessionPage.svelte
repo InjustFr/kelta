@@ -22,7 +22,7 @@
   import { openView, revealSession } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, canStopRow, stopRow } from '../../shell/stop.svelte';
-  import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
+  import { detailOf, shownState, stateTime, statusOf, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
     decisions,
@@ -34,6 +34,7 @@
     type BaseRow,
   } from '../home/rows';
   import { ciGlyph } from '../work/common';
+  import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
   import { onStop } from '../work/ui.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
@@ -85,7 +86,7 @@
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
   const word = $derived(t(row ? wordOf(row) : STATE_WORD[phase]));
-  const status = $derived([word, detail].filter(Boolean).join(', '));
+  const status = $derived(statusOf(word, detail, item));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
@@ -127,6 +128,7 @@
   const review = $derived(!compare && reviewing(item, phase));
   const answering = $derived(row?.state === 'needs' || row?.state === 'working');
   const toShip = $derived(review && row?.state !== 'needs');
+  const shippable = $derived(!!item && !compare && !pr && !item.pr_url);
   type Side = 'centre' | 'plan' | 'pr' | 'log';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
@@ -238,6 +240,9 @@
         else if (session) void reply();
       },
       'lane.drop': drop,
+      'page.ship': () => {
+        if (shippable && item) void runWorkAction('ship', item);
+      },
       'decision.next': () => {
         if (!nextDecision) return;
         if (tabId === GLOBAL) openPage(nextDecision);
@@ -280,6 +285,7 @@
     ...((compare ? live : session) || toShip
       ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
       : []),
+    ...(shippable ? [{ ids: ['page.ship'] }] : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
     ...(nextDecision ? [{ ids: ['decision.next'] }] : []),
     { ids: ['page.leave'], keep: true },
@@ -391,7 +397,12 @@
           </Section>
         {/if}
         {#if item && !compare}
-          {#if !narrow.current || side === 'pr'}<PullRequest {item} open />{/if}
+          {#if !narrow.current || side === 'pr'}<PullRequest
+              {item}
+              open
+              lead={!review && (phase === 'turn' || phase === 'finished')}
+              merge={!review}
+            />{/if}
           {#if !narrow.current || side === 'log'}<Log {item} />{/if}
         {/if}
       </section>

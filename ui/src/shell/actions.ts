@@ -199,7 +199,8 @@ registerAction('decision.open', async (args) => {
     import('../views/session/page'),
   ]);
   flushJump();
-  const r = homeRows().find((x) => x.id === args?.id);
+  const has = (x: { id: string }) => x.id === args?.id;
+  const r = homeRows().find(has) ?? homeRows(Date.now(), true).find(has);
   openView('overview');
   if (r) openPage(r);
 });

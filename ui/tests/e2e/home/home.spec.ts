@@ -220,7 +220,7 @@ async function overlapMergeButton(page: Page) {
   }, REVIEW);
   const title = row(page, REVIEW).locator('.title');
   await title.click();
-  const merge = (await page.getByRole('button', { name: /Merge when ready/ }).boundingBox())!;
+  const merge = (await page.getByTestId('story-pr-open_pr').boundingBox())!;
   await page.getByTestId('header-home').click();
   await expect(page.getByTestId('session-page')).toHaveCount(0);
   const at = (await title.boundingBox())!;
@@ -252,7 +252,7 @@ test('a double click on a row title opens once and never clicks inside the page 
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await expect(page.getByTestId('session-page')).toHaveCount(1);
   expect(await pageClicks(page)).toBe(0);
-  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+  expect(await callsOf(page, 'open_external')).toHaveLength(0);
 });
 
 test('a slow double click, 600 ms between its clicks, never reaches the page (#827)', async ({ page }) => {
@@ -266,7 +266,7 @@ test('a slow double click, 600 ms between its clicks, never reaches the page (#8
       .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
   }, point);
   expect(await pageClicks(page)).toBe(0);
-  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+  expect(await callsOf(page, 'open_external')).toHaveLength(0);
   await expect(page.getByTestId('session-page')).toHaveCount(1);
 });
 
@@ -275,7 +275,7 @@ test('a triple click on a row title never reaches the page (#827)', async ({ pag
   await title.click({ position, clickCount: 3 });
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   expect(await pageClicks(page)).toBe(0);
-  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+  expect(await callsOf(page, 'open_external')).toHaveLength(0);
 });
 
 test('after the open, a single click on the page works (#827)', async ({ page }) => {
@@ -283,7 +283,7 @@ test('after the open, a single click on the page works (#827)', async ({ page })
   await title.click({ position });
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await page.mouse.click(point.x, point.y);
-  await expect(page.getByTestId('merge-dialog')).toBeVisible();
+  await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
   expect(await pageClicks(page)).toBe(1);
 });
 

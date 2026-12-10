@@ -20,7 +20,8 @@ beforeEach(async () => {
 
 const item = (i: number, over: Partial<WorkItem> = {}): WorkItem =>
   ({ ...mock.state.work[i], ...over }) as WorkItem;
-const mount = (w: WorkItem) => render(PullRequest, { props: { item: w, open: true } });
+const mount = (w: WorkItem, more: { lead?: boolean; merge?: boolean } = {}) =>
+  render(PullRequest, { props: { item: w, open: true, ...more } });
 const buttons = () =>
   [...screen.getByTestId('story-pr').querySelectorAll('button')].map((b) => b.textContent!.trim());
 
@@ -55,5 +56,20 @@ describe('Story > Pull request', () => {
     const pr = await screen.findByTestId('story-pr');
     expect(pr.textContent).toContain('Ship pushes the branch and opens a draft PR.');
     expect(buttons()).toEqual(['Ship']);
+  });
+
+  it('beside the ship panel: no merge button and no primary', async () => {
+    mount(item(2), { lead: false, merge: false });
+    await screen.findByTestId('story-pr-checks');
+    expect(buttons()).toEqual(['Open PR']);
+    expect(screen.getByTestId('story-pr').querySelector('button.primary')).toBeNull();
+  });
+
+  it('no PR: Ship leads only when the page lets it', async () => {
+    const { unmount } = mount(item(0));
+    expect((await screen.findByTestId('story-pr-ship')).classList.contains('primary')).toBe(true);
+    unmount();
+    mount(item(0), { lead: false });
+    expect(screen.getByTestId('story-pr-ship').classList.contains('primary')).toBe(false);
   });
 });

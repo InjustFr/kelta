@@ -24,6 +24,7 @@ import {
   phrases,
   shownState,
   stateTime,
+  statusOf,
   trackOf,
   wordOf,
 } from './lanes';
@@ -492,6 +493,14 @@ describe('detailOf', () => {
     const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
     expect(detailOf(row({ state: 'turn', item }))).toBe('Merging when CI passes');
     expect(detailOf(row({ state: 'working', item, session }))).toBe('Merging when CI passes');
+  });
+
+  it('the page status drops the state word for the merging clause only', () => {
+    const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
+    const merging = detailOf(row({ state: 'turn', item }));
+    expect(statusOf('Your turn', merging, item)).toBe('Merging when CI passes');
+    expect(statusOf('Needs you', 'Run rm?', item)).toBe('Needs you, Run rm?');
+    expect(statusOf('Finished', null, item)).toBe('Finished');
   });
 
   it('one attempt, or another state, says nothing', () => {

@@ -4,11 +4,10 @@ import type { ProjectInfo, SessionInfo } from '$lib/gen';
 import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, reviews, sessions, settings, toasts, work, workflowRuns } from '$lib/stores';
+import { layout, projects, reviews, sessions, settings, toasts, ui, work, workflowRuns } from '$lib/stores';
 
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
-import { focusedSessionId } from '../../shell/nav';
 import { FINISHED_LIST_MS } from '$lib/state';
 import { workAttemptKeep, workAttemptsStart, workPlan } from '$lib/ipc/commands';
 import { prOf } from '../work/live';
@@ -38,13 +37,14 @@ beforeEach(async () => {
 });
 
 describe('nextAttention (⌘J)', () => {
-  it('walks the decisions in queue order, focusing the session, cycling', async () => {
+  it('walks the decisions in queue order, opening its page, cycling', async () => {
     const queue = decisions();
     const n = queue.length;
     expect(n).toBeGreaterThan(0);
     await nextAttention();
     expect(hud.text).toMatch(new RegExp(`, 1 of ${n}$`));
-    expect(focusedSessionId()).toBe(queue[0]!.session?.id ?? queue[0]!.run?.session_uuid);
+    expect(ui.view).toBe('overview');
+    expect(ui.page?.id).toBe(queue[0]!.id);
     await nextAttention(-1);
     expect(hud.text.endsWith(`, ${n} of ${n}`)).toBe(true);
   });

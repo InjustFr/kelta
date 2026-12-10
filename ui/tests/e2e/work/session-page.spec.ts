@@ -452,3 +452,14 @@ test('the strip note keeps its since-time visible: first in the note at 1100x700
   await expect(cur.locator('.tip')).toBeVisible();
   await expect(cur.locator('.tip')).toContainText(/Since \d{1,2}:\d{2}/);
 });
+
+test('while Claude works Ship is not the primary, and P opens the ship sheet (#875)', async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const ship = page.getByTestId('story-pr-ship');
+  await expect(ship).toBeVisible();
+  await expect(ship).not.toHaveClass(/\bprimary\b/);
+  await expect(page.getByTestId('key-footer').getByText('Ship', { exact: true })).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(page.getByRole('dialog', { name: /^Ship/ })).toBeVisible();
+});

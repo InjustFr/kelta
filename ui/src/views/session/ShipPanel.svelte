@@ -32,7 +32,7 @@
       : (block ?? (ship === 'checks_running' ? t('Checks running') : t('Review ready'))),
   );
   const approve = $derived(
-    ship === 'checks_running' ? t('Approve and merge after CI') : t('Approve and merge now'),
+    ship === 'checks_running' ? t('Approve and merge after CI') : t('Approve and merge'),
   );
   const says = $derived({
     ready_to_merge: t('Approve now and it merges right away.'),
