@@ -24,23 +24,19 @@ const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 export function rowsOf(text: string): DiffRow[] {
   const rows: DiffRow[] = [];
-  let old = 0;
   let cur = 0;
   for (const l of text.split('\n')) {
     const h = HUNK.exec(l);
     if (h) {
-      old = Number(h[1]);
       cur = Number(h[2]);
       rows.push({ kind: 'hunk', text: l, line: null });
     } else if (l.startsWith('+')) {
       rows.push({ kind: 'add', text: l.slice(1), line: cur });
       cur += 1;
     } else if (l.startsWith('-')) {
-      rows.push({ kind: 'del', text: l.slice(1), line: old });
-      old += 1;
+      rows.push({ kind: 'del', text: l.slice(1), line: null });
     } else if (l.startsWith(' ')) {
       rows.push({ kind: 'ctx', text: l.slice(1), line: cur });
-      old += 1;
       cur += 1;
     }
   }
@@ -98,4 +94,13 @@ export class ReviewDraft {
     }
     return ok;
   }
+}
+
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- written inside a $derived, which a SvelteMap forbids
+const drafts = new Map<WorkItemId, ReviewDraft>();
+
+export function draftFor(id: WorkItemId): ReviewDraft {
+  let d = drafts.get(id);
+  if (!d) drafts.set(id, (d = new ReviewDraft(id)));
+  return d;
 }

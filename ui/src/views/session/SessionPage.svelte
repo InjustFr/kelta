@@ -43,7 +43,7 @@
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
   import { compareKeys, lastMessage, stations } from './page';
-  import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
+  import { draftFor, mergingWord, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
@@ -115,7 +115,7 @@
 
   const review = $derived(!compare && reviewing(item, phase));
   const draftId = $derived(item?.id ?? content.id);
-  const draft = $derived(new ReviewDraft(draftId));
+  const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
 
   let replying = $state(false);
