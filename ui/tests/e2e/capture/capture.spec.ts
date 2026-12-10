@@ -423,6 +423,27 @@ test.describe('new work', () => {
       await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
   });
 
+  test('the log link opens the started work on its session page (#872)', async ({ page }) => {
+    await page.getByTestId('header-home').click();
+    await page.getByTestId('home-pane').waitFor();
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-project').selectOption('shop');
+    await text(page).focus();
+    await page.keyboard.type('Fix the login flake');
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    const id = await page.evaluate(
+      () => window.__kelta!.stores.work.all.find((w) => w.title === 'Fix the login flake')?.session_ids[0],
+    );
+    await page
+      .getByTestId('capture-log-line')
+      .getByRole('button', { name: 'Started Claude in Shop' })
+      .click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id!);
+    expect(await page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
+  });
+
   test('with a Shop row focused, N opens on Shop; ⌥↓ moves to the next project', async ({ page }) => {
     await page.getByTestId('header-home').click();
     const row = page

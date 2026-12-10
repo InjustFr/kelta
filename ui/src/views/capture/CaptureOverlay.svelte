@@ -28,6 +28,7 @@
     railProjects,
     revealSession,
   } from '../../shell/nav';
+  import { homeRows } from '../home/rows';
   import { openContent } from '../work/nav';
   import { captureProject } from './lane.svelte';
 
@@ -278,7 +279,8 @@
 
   function open(id: SessionId): void {
     onclose();
-    void revealSession(id);
+    const row = homeRows().find((r) => r.session?.id === id || !!r.tries?.some((s) => s.id === id));
+    void (row ? dispatch('decision.open', { id: row.id }) : revealSession(id));
   }
 </script>
 

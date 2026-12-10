@@ -143,6 +143,7 @@
           aria-checked={item.checked}
           data-index={i}
           data-testid="{testid}-item"
+          data-group={item.group}
           onpointermove={() => (selected = i)}
           onclick={(e) => onpick(item.id, e.metaKey || e.ctrlKey)}
         >

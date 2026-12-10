@@ -144,9 +144,14 @@ test.describe('layout', () => {
     await closing;
     await expect(panes(page)).toHaveCount(1);
     await page.keyboard.press('Control+Shift+K');
-    await page.getByTestId('palette-input').fill('shop claude');
-    await expect(page.getByTestId('palette-item').first()).toContainText('claude');
-    await page.keyboard.press('Enter');
+    await page.getByTestId('palette-input').fill('SHOP-142');
+    await page
+      .locator('[data-testid="palette-item"][data-group="Work"]')
+      .filter({ hasText: 'SHOP-142' })
+      .first()
+      .click();
+    await expect(page.getByTestId('session-page')).toBeVisible();
+    await page.keyboard.press('t');
     await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(4);
     await waitForAttached(page, 1);
   });

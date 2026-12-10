@@ -14,6 +14,7 @@ import type {
   TemplateCtx,
   TicketItem,
   WorkItem,
+  WorkItemId,
 } from '$lib/gen';
 import { ACTIONS } from '$lib/gen/actions';
 import { effectiveChords } from '$lib/keys/manager';
@@ -24,7 +25,7 @@ import { reasonOf, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, ICON_FOR, isIconName } from '$lib/ui';
 
 import { shownState, trackOf, wordOf } from '../../views/home/lanes';
-import { GROUPS, homeRows, isRunRow, openRow, type BaseRow } from '../../views/home/rows';
+import { GROUPS, homeRows, isRunRow, type BaseRow } from '../../views/home/rows';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -122,8 +123,15 @@ function sessionDetail(s: SessionInfo): string {
 }
 
 export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
-  const rows = new Map(all.flatMap((r) => (r.session && !isRunRow(r) ? [[r.session.id, r] as const] : [])));
+  const open = new Set(unfinishedWork().map((w) => w.id));
+  const onRow = new Set(
+    all
+      .filter((r) => !isRunRow(r))
+      .flatMap((r) => [r.session, ...(r.tries ?? [])])
+      .map((s) => s?.id),
+  );
   return [...sessions.all]
+    .filter((s) => s.kind.type !== 'claude' || !(onRow.has(s.id) || open.has(s.work_item_id ?? '')))
     .sort(
       (a, b) =>
         GROUPS.indexOf(stateOf(a)) - GROUPS.indexOf(stateOf(b)) || a.created_at.localeCompare(b.created_at),
@@ -136,25 +144,8 @@ export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): Palet
       project: projectName(s.project_id),
       icon: sessionIcon(s.kind),
       // Shells and editors show their object icon unless they failed (DIRECTION §7).
-      ...(s.kind.type === 'claude' || s.exit_code ? asRow(rows.get(s.id), stateOf(s)) : {}),
+      ...(s.kind.type === 'claude' || s.exit_code ? { state: stateOf(s) } : {}),
       run: () => void revealSession(s.id),
-    }));
-}
-
-/** The runs of the last 24 h (#598), by state like sessions; a run opens as Home's row does (its Claude session, else the outside Claude). */
-export function runItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
-  return all
-    .filter((r) => r.run)
-    .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
-    .map((r) => ({
-      id: `run:${r.id}`,
-      group: 'Work' as const,
-      label: r.title,
-      project: r.project?.name,
-      detail: [r.run!.ticket_key, r.run!.workflow, trackOf(r).station].filter(Boolean).join(SEP),
-      icon: 'workflow',
-      ...asRow(r),
-      run: () => void openRow(r),
     }));
 }
 
@@ -167,23 +158,64 @@ function workState(w: WorkItem): RunState | undefined {
   return GROUPS.find((g) => states.includes(g));
 }
 
-/** Every unfinished work item: `KEY title`, its branch as detail, its project and state as columns; matches key, title, branch. */
-export function workItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
-  const rows = new Map(all.flatMap((r) => (r.item ? [[r.item.id, r] as const] : [])));
-  return unfinishedWork().map((w) => {
-    const title = workTitle(w);
-    return {
-      id: `work:${w.id}`,
-      group: 'Work' as const,
-      label: keyed(workKey(w), title),
-      detail: title === w.branch ? undefined : w.branch,
-      project: projectName(w.project_id),
-      icon: 'git-branch',
-      ...asRow(rows.get(w.id), workState(w)),
-      // work_resume recreates a closed tab and resumes Claude.
-      run: () => void goToWork(w),
-    };
-  });
+const nonRunFirst = (a: BaseRow, b: BaseRow): number =>
+  Number(isRunRow(a)) - Number(isRunRow(b)) || GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state);
+
+/** One row per work (#872): a run joins the Home row that carries it, else the unfinished work of its ticket; a work with no Home row opens as before. */
+export function workItems(
+  all: BaseRow[] = homeRows(Date.now(), true),
+  home: BaseRow[] = homeRows(Date.now()),
+): PaletteItem[] {
+  const open = unfinishedWork();
+  const hosts = new Map(home.flatMap((r) => (r.run && !isRunRow(r) ? [[r.run.run_id, r] as const] : [])));
+  const own = (r: BaseRow): string => r.item?.id ?? r.session?.work_item_id ?? r.id;
+  const workOf = (r: BaseRow): string => {
+    if (!isRunRow(r)) return own(r);
+    const host = hosts.get(r.id);
+    if (host) return own(host);
+    return open.find((w) => workKey(w) === r.key && w.project_id === r.project?.id)?.id ?? r.id;
+  };
+  const groups = new Map<string, BaseRow[]>();
+  for (const r of all) if (!r.outside) groups.set(workOf(r), [...(groups.get(workOf(r)) ?? []), r]);
+  const tried = new Set(all.flatMap((r) => r.tries ?? []).map((s) => s.work_item_id));
+  return [
+    ...[...groups].map(([id, rows]) => {
+      const r = rows.sort(nonRunFirst)[0]!;
+      const w = work.get(id as WorkItemId);
+      const run = rows.find(isRunRow);
+      const title = w ? workTitle(w) : r.title;
+      return {
+        id: `work:${id}`,
+        group: 'Work' as const,
+        label: w ? keyed(workKey(w), title) : r.key ? keyed(r.key, r.title) : r.title,
+        detail:
+          [w && title !== w.branch ? w.branch : null, run?.run?.workflow, run && trackOf(run).station]
+            .filter(Boolean)
+            .join(SEP) || undefined,
+        project: w ? projectName(w.project_id) : r.project?.name,
+        keywords: rows.map((x) => (x.session && !isRunRow(x) ? sessionLabel(x.session) : x.title)).join(' '),
+        icon: isRunRow(r) ? 'workflow' : 'git-branch',
+        ...asRow(r),
+        run: () => void dispatch('decision.open', { id: r.id }),
+      };
+    }),
+    ...open
+      .filter((w) => !groups.has(w.id) && !tried.has(w.id))
+      .map((w) => {
+        const title = workTitle(w);
+        return {
+          id: `work:${w.id}`,
+          group: 'Work' as const,
+          label: keyed(workKey(w), title),
+          detail: title === w.branch ? undefined : w.branch,
+          project: projectName(w.project_id),
+          icon: 'git-branch',
+          state: workState(w),
+          // work_resume recreates a closed tab and resumes Claude.
+          run: () => void goToWork(w),
+        };
+      }),
+  ];
 }
 
 /** Every project, open or closed (a closed one reopens, #363); onpick (ui.pickProject): no Home, the pick handed over. */
@@ -571,9 +603,10 @@ export function recentItems(all: readonly PaletteItem[]): PaletteItem[] {
 /** Every synchronous item in display order: Work by state (Needs you first, as Home's GROUPS), then projects; Actions; Settings. */
 export function buildItems(): PaletteItem[] {
   const urgency = (i: PaletteItem): number => (i.state ? GROUPS.indexOf(i.state) : GROUPS.length);
-  const rows = homeRows(Date.now(), true);
+  const now = Date.now();
+  const rows = homeRows(now, true);
   return [
-    ...[...workItems(rows), ...sessionItems(rows), ...runItems(rows)].sort((a, b) => urgency(a) - urgency(b)),
+    ...[...workItems(rows, homeRows(now)), ...sessionItems(rows)].sort((a, b) => urgency(a) - urgency(b)),
     ...projectItems(),
     ...actionItems(),
     ...toolItems(),
