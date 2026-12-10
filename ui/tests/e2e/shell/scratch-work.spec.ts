@@ -43,8 +43,8 @@ test.describe('scratch work items', () => {
     const [plan] = await callsOf(page, 'work_plan');
     expect(plan?.args?.source).toMatchObject({ kind: 'branch', name: '', task: TASK });
     const active = page.locator('[data-testid="sidebar-tab"][aria-current="page"]');
-    await expect(active).toContainText('wip Fix the login flake');
-    await expect(page.getByTestId('view-header-title')).toContainText('wip');
+    await expect(active).toContainText('Fix the login flake');
+    await expect(page.getByTestId('view-header-title')).toContainText('Fix the login flake');
     const claude = await page.evaluate(() => {
       const k = window.__kelta!.stores;
       const item = k.work.all.find((w) => w.branch === 'wip/fix-the-login-flake');
