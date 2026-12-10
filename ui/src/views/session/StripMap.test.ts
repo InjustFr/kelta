@@ -55,3 +55,23 @@ describe('StripMap without stations', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 });
+
+describe('StripMap notes', () => {
+  it('passed and current stations print their note, stations ahead do not', () => {
+    const { container } = render(StripMap, {
+      props: {
+        color: 'line:azure',
+        state: 'working',
+        stations,
+        notes: ['Passed, started 09:12', 'Working, since 09:40', 'Ahead'],
+        pr: null,
+        ci: null,
+      },
+    });
+    expect([...container.querySelectorAll('.note')].map((e) => e.textContent)).toEqual([
+      'Passed, started 09:12',
+      'Working, since 09:40',
+    ]);
+    expect(container.querySelector('li[data-state="ahead"] .note')).toBeNull();
+  });
+});

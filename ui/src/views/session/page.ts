@@ -17,6 +17,14 @@ export function openPage(r: Pick<BaseRow, 'id' | 'key' | 'title'>): void {
   ui.page = { id: r.id, title: r.key ? `${r.key} ${r.title}` : r.title };
 }
 
+export const lastMessage = (
+  full: string | null | undefined,
+  preview: string | null | undefined,
+): string | null => {
+  const whole = full?.trim();
+  return whole && (!preview || whole.startsWith(preview.replace(/…$/, ''))) ? whole : preview || null;
+};
+
 export function stations(r: Pick<BaseRow, 'state' | 'run' | 'item'>, claude?: ClaudeRun): Station[] {
   const run = r.run;
   const titles = run

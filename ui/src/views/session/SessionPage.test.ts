@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkItem } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { layout, projects, sessions, settings, work } from '$lib/stores';
 
+import { stateTime } from '../home/lanes';
+import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
 
 let mock: MockControls;
@@ -18,6 +20,8 @@ beforeEach(async () => {
   layout.byProject = {};
   await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
 const mount = (id: string) =>
@@ -68,5 +72,23 @@ describe('Session page (work_item pane)', () => {
     expect(screen.getByTestId('session-status').textContent).toMatch(/^Your turn/);
     expect(reply.getAttribute('placeholder')).toBe('Reply to Claude');
     await waitFor(() => expect(document.activeElement).toBe(reply));
+  });
+
+  it("the header's time in state is the Home row's time text", async () => {
+    const id = '0199a6b2-0000-7000-8000-000000000008';
+    const now = Date.parse('2026-10-09T09:03:00Z');
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    mount(id);
+    const row = homeRows(now).find((r) => r.id === id)!;
+    const time = await screen.findByTestId('session-time');
+    expect(time.textContent).toBe(stateTime(now - row.since));
+    expect(time.textContent).toBe('1 h 3 min');
+  });
+
+  it('a finished item without a row shows its full last message', async () => {
+    mount('0199a6b2-0000-7000-8000-00000000a004');
+    expect((await screen.findByTestId('session-said')).textContent).toContain(
+      'I left the backoff constant at 3 tries',
+    );
   });
 });

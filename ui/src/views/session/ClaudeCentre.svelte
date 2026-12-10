@@ -1,15 +1,26 @@
 <script lang="ts">
   import type { SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
+  import { Button } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
 
   interface Props {
     session: SessionInfo;
+    message: string | null;
     working: boolean;
     focus: boolean;
     onleave: () => void;
   }
-  let { session, working, focus, onleave }: Props = $props();
+  let { session, message, working, focus, onleave }: Props = $props();
+
+  let said = $state<HTMLElement>();
+  let text = $state<HTMLElement>();
+  let expanded = $state(false);
+  let overflows = $state(false);
+  $effect(() => {
+    void message;
+    if (said && text && !expanded) overflows = text.offsetHeight > said.clientHeight + 1;
+  });
 
   let box = $state<HTMLElement>();
   $effect(() => {
@@ -21,9 +32,22 @@
   {#if working && session.claude?.activity}
     <p class="activity" data-testid="session-activity">{session.claude.activity}</p>
   {/if}
-  {#if session.claude?.preview}
+  {#if message}
     <h2 class="label">{t("Claude's last message")}</h2>
-    <p class="said" data-testid="session-said">{session.claude.preview}</p>
+    <div class="said" class:clamped={!expanded} bind:this={said} data-testid="session-said">
+      <p bind:this={text}>{message}</p>
+    </div>
+    {#if overflows || expanded}
+      <div>
+        <Button
+          size="sm"
+          variant="ghost"
+          data-testid="session-said-more"
+          onclick={() => (expanded = !expanded)}
+          >{expanded ? t('Show less') : t('Show the full message')}</Button
+        >
+      </div>
+    {/if}
   {/if}
   <ClaudeAnswer
     {session}
@@ -58,15 +82,25 @@
   }
 
   .said {
-    margin: 0;
     font: var(--type-body);
     color: var(--ink-2);
+  }
+
+  .said p {
+    margin: 0;
     white-space: pre-line;
     overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+  }
+
+  .said.clamped {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    max-height: 8lh;
     overflow: hidden;
+  }
+
+  .said.clamped p {
+    flex: none;
   }
 </style>

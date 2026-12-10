@@ -28,7 +28,7 @@
 
 <div class="strip" data-testid="strip-map">
   {#if n}
-    <svg width="100%" height="64" aria-hidden="true">
+    <svg width="100%" height="80" aria-hidden="true">
       {#if ahead}
         <line
           class="ahead"
@@ -124,6 +124,7 @@
         <span class="name"
           >{s.title}{#if i === at && ci}, {ci}{/if}</span
         >
+        {#if s.state !== 'ahead'}<span class="note k-num">{notes[i]}</span>{/if}
         <span class="tip k-num" role="tooltip"><strong>{s.title}</strong>{notes[i]}</span>
       </li>
     {/each}
@@ -133,7 +134,7 @@
 <style>
   .strip {
     position: relative;
-    height: 64px;
+    height: 80px;
     flex: none;
     background: var(--surface-1);
     border-block: 1px solid var(--rule-1);
@@ -157,7 +158,10 @@
   li {
     position: relative;
     min-width: 0;
-    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 0 4px;
     text-align: center;
     font: var(--type-station);
     color: var(--ink-3);
@@ -168,12 +172,18 @@
     color: var(--ink-1);
   }
 
-  .name {
+  .name,
+  .note {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 4px;
+  }
+
+  .note {
+    font-weight: 500;
+    color: var(--ink-3);
   }
 
   .tip {
