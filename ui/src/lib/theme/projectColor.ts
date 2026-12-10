@@ -26,7 +26,9 @@ export const SLOTS = {
 export type Slot = keyof typeof SLOTS;
 
 /** The Bezel swatches stored as hexes before #253: they were theme picks, so they read as the closest
- *  slot in oklch hue. Slate (grey) has no slot and stays a hex. Read-time only, no config rewrite. */
+ *  slot in oklch hue. Slate (grey) has no slot and stays a hex. Startup rewrites a project's legacy or slate
+ *  hex to its nearest line (kelta-config migrate_project_lines); tags and status colours are never rewritten,
+ *  so this stays their read-time mapping. */
 export const LEGACY_SWATCHES: Readonly<Record<string, Slot>> = {
   '#3e7cb1': 'blue', // harbor
   '#5e8c4a': 'green', // moss

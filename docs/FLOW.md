@@ -19,12 +19,12 @@ And the two questions behind them, asked many times a day with many things in fl
 
 ### 1.1 The map
 
-Kelta has three surfaces, an overlay and a sidebar (DESIGN §1.1). **Overview**, **Session** and **Workflows** come first; the places below exist with `app.tracker_views` on:
+Kelta has Home, the session page with Compare, Terminals and the New overlay (DESIGN §1.1); the places below exist with `app.tracker_views` on:
 
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Your move**, **Claude working**, **Waiting on others**. It answers both questions on one screen.
 - **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions ⇧⌘.`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
-- **Sidebar**: New, Overview, Workflows, the Tracker group (the three places above), then each project's tabs in a stable order (the order they started).
+- **App header**: Home, Terminals, Find work, New; the three places above open from their keys and the palette. Terminals' sidebar lists every open tab in a stable order (the order they started).
 
 The loop runs through them: pick a ticket in the Library, start it (`s`), Claude works in its work tab, the Queue calls you back when it stops (`⌘J`), you review (`↵`), ship (`p`), and the pull request waits on others in the Queue until it merges.
 
@@ -32,8 +32,8 @@ The loop runs through them: pick a ticket in the Library, start it (`s`), Claude
 
 - **The work item is the unit of parallel work.** One branch, one worktree, one Claude conversation, at most one PR, with or without a ticket. Everything Louis does to his own code goes through a work item. A ticket that ships as several PRs (parts, two repos, a follow-up fix) holds several unfinished work items, one per PR (#456).
 - **Every work item has exactly one next action**, derived from its state. The same action is `↵` on its row in the Queue, the primary button in its Info drawer, and `⌘↵` (or `⇧⌘.` `↵`) from inside Claude or nvim. Learn one key, use it everywhere.
-- **Five keys first.** `↵` the next step, `⇧⌘.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` Overview, `⇧⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
-- **One call signal (the attention budget).** In the window only a Claude blocked on you calls: Overview's badge in the sidebar, `⌘J`, the row's state icon. Everything else waits in the Queue without asking: a finished Claude does not notify by default (`notifications.claude_done`), and an info toast closes when you leave the view that raised it.
+- **Five keys first.** `↵` the next step, `⇧⌘.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` Home, `⇧⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
+- **One call signal (the attention budget).** In the window only a Claude blocked on you calls: Home's decision panel and the dock badge, `⌘J`, the row's state word. Everything else waits in the Queue without asking: a finished Claude does not notify by default (`notifications.claude_done`), and an info toast closes when you leave the view that raised it.
 - **"Claude finished" is durable** until Louis acts on it. A glance at a tab never clears it.
 - **Menus show what can run now.** What cannot comes last, with its reason (§2.5).
 - **Automatic when reversible, confirmed when destructive.** Reading state, fetching, moving a ticket after merge: automatic. Force push, removing a worktree: confirmed in one keystroke, never batched.
@@ -148,8 +148,8 @@ Writes are field-level (§8): the hook listener never overwrites `pr_url` or `st
 
 | Place | What it shows |
 |---|---|
-| Sidebar row (DESIGN §6.2) | the state icon, `KEY title` and its elapsed time, in its project's group, in the order the work started. The state folds in `review_due`, `claude_replied` and work-item errors, not just sessions; a session that needs input shows Needs you. |
-| View header (DESIGN §6.3) | the item's title, project and branch; the session's context and cost; a Claude blocked on you counts in Overview's badge. |
+| Terminals sidebar row (DESIGN §6.2) | the line swatch, the tab title and its status word, in the order the work started. The state folds in `review_due`, `claude_replied` and work-item errors, not just sessions; a session that needs input shows Needs you. |
+| View header (DESIGN §6.3) | the item's title, project and branch; the session's context and cost; a Claude blocked on you counts in the dock badge. |
 | Info drawer, top (`⌘I`; DESIGN §6.4) | key, project and title; one sentence of why, the Queue's zone and the phase label and detail (`Your move: To review, +212 −3`); the stage track (`workStage`) with its stage named and the mark of whose move; the primary button; **Actions ⇧⌘.** (§2.5). |
 | Info drawer sections (`⌘I`, right of the work tab; DESIGN §6.4) | the item's story in stage order: Ticket (status and acceptance criteria), Claude (status, task list, last message, cost), Changes (file by file since you looked), Pull request (checks, reviewers, threads), Log (start steps, open by itself on a failed step with Retry / Skip step). The current stage's section is open, the others fold to a one-line summary. |
 | Queue | one row in its section's zone, with its stage track and next step; selected, the brief beside the list (§3.2). |
@@ -208,7 +208,7 @@ Does not work, because Kelta cannot type into that Claude:
 
 ## 3. Queue: where all work waits
 
-The Queue is the first of the three places, in the order of the loop: **Queue** (`⌘⇧0`, action id `inbox.open`, pane kind `inbox`), **Tickets** (`⌘⇧B`, pick a ticket from any source), **Pull requests** (`⌘⇧R`, review PRs). Tickets and Pull requests are the Library. All three sit at the top of the sidebar, render in `GlobalHost` outside any project, live in the built-in `global` layout (one tab per place, its active tab the place shown: polled like a visible pane, restored on relaunch), and follow the "leaves the Queue" rule of §3.3. They share one project scope (DESIGN §6.8): opened for one project they narrow to it, the view header shows "Shop · Show all projects" (`scope.clear`), switching place keeps it, and it is restored on relaunch. A project's tickets or pull requests are that place scoped to it, never a tab.
+The Queue is the first of the three places, in the order of the loop: **Queue** (`⌘⇧0`, action id `inbox.open`, pane kind `inbox`), **Tickets** (`⌘⇧B`, pick a ticket from any source), **Pull requests** (`⌘⇧R`, review PRs). Tickets and Pull requests are the Library. All three open from their keys and the palette, render in `GlobalHost` outside any project, live in the built-in `global` layout (one tab per place, its active tab the place shown: polled like a visible pane, restored on relaunch), and follow the "leaves the Queue" rule of §3.3. They share one project scope (DESIGN §6.8): opened for one project they narrow to it, the view header shows "Shop · Show all projects" (`scope.clear`), switching place keeps it, and it is restored on relaunch. A project's tickets or pull requests are that place scoped to it, never a tab.
 
 ### 3.1 Sections
 
@@ -238,7 +238,7 @@ Sections run in the order of the table above, grouped in three zones by whose mo
 | Claude working | Claude working | Your parallel capacity: back in minutes. |
 | Waiting on others | In flight, Elsewhere, Blocked, Waiting to deploy | Reviewers, checks, deploys and blockers: hours or days. |
 
-Claude working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 your move, 2 Claude working, 2 waiting on others`. The sidebar's Queue row reads `9 your move`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Overview's badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
+Claude working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 your move, 2 Claude working, 2 waiting on others`. The sidebar's Queue row reads `9 your move`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
 
 ### 3.2 Row grammar and the brief
 
@@ -549,14 +549,14 @@ All follow DESIGN §6.13: one sentence saying what happened, one or two actions.
 |---|---|---|---|---|---|
 | next step | `↵` | `Enter` | | (the list's or the header's primary) | the selected row's next step in any list; on a work tab `⌘↵` (or `⇧⌘.` `↵`) from any pane, terminals included (§2.4, §2.5) |
 | actions | `⇧⌘.` | `Ctrl+Alt+Shift+.` | `>` | `work.menu` | the menu of what has the keys: a selected row, a detail, a work tab (§2.5); else the palette |
-| stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `.` | `session.stop` | Ctrl+C to the selected row's or the focused pane's session; a second press within 3 s asks inline, then kills it (#654) |
+| stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `q` | `session.stop` | Ctrl+C to the selected row's or the focused pane's session; a second press within 3 s asks inline, then kills it (#654) |
 | find anything | `⌘K` | `Ctrl+Shift+K` | `:` | `palette.open` | the palette (§3.5) |
 | next that needs you | `⌘J` (`⇧⌘J` back) | `Ctrl+Shift+J` (`Ctrl+Alt+Shift+J`) | `u` (`U`) | `attention.next` | goes to the next waiting row's place (§3.4) |
-| Overview | `⌘0` | `Ctrl+Shift+0` | `0` | `overview.open` | opens Overview, the home screen |
+| Home | `⌘0` | `Ctrl+Shift+0` | `0` | `overview.open` | opens Home, the home screen |
 
 `Esc` on the Queue clears what the list holds first (the filter, then the marks, then the brief's extra actions; an open menu closes itself) and, with nothing left to clear, goes back like `⇧⌘0`.
 
-**The prefix** (`⌃⇧Space` on both, `keys.prefix`, then one key) reaches every action, terminals included. After `keys.prefix_hint_ms` (400ms) without a second key, the which-key panel lists the curated keys that follow, at most 6 per group: Go to (Overview, next that needs you, Tickets, Pull requests, Search, `1–9` as one line), This work (on a work tab: `↵` with the next step's label, `g` `v` `d` `e`), Panes, Tools here (the tools with a key, Settings); every other prefix key stays bound, `?` lists them all; the prefix stays armed until a key or `Esc`, and `?` opens Settings › Keys.
+**The prefix** (`⌃⇧Space` on both, `keys.prefix`, then one key) reaches every action, terminals included. After `keys.prefix_hint_ms` (400ms) without a second key, the which-key panel lists the curated keys that follow, at most 6 per group: Go to (Home, next that needs you, Tickets, Pull requests, Search, `1–9` as one line), This work (on a work tab: `↵` with the next step's label, `g` `v` `d` `e`), Panes, Tools here (the tools with a key, Settings); every other prefix key stays bound, `?` lists them all; the prefix stays armed until a key or `Esc`, and `?` opens Settings › Keys.
 
 The other window-level chords:
 
