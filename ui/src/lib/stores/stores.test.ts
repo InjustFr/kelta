@@ -635,6 +635,31 @@ describe('ToastsStore', () => {
     vi.useRealTimers();
   });
 
+  it('flushUndo commits the undo toast on screen once and awaits it (#797)', async () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const commit = vi.fn(() => Promise.resolve());
+    store.undoable('Answered: Beta', vi.fn(), commit);
+    await store.flushUndo();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect([store.list.length, store.undoId]).toEqual([0, null]);
+    await store.flushUndo();
+    vi.advanceTimersByTime(10_000);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(store.undo()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('an error with a retry offers Retry and runs it once (#797)', async () => {
+    const store = new ToastsStore();
+    const retry = vi.fn();
+    const id = store.error('daemon went away', 'Sending to the session failed', retry);
+    expect(store.list[0]!.toast.action?.label).toBe('Retry');
+    await store.run(id);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(store.list).toHaveLength(0);
+  });
+
   it('an undo toast can name its button', () => {
     const store = new ToastsStore();
     store.undoable('Answered: Beta', vi.fn(), undefined, 'Show the question again');

@@ -3148,5 +3148,6 @@
   "The theme used in dark mode and the one used in light mode.": "Le thème utilisé en mode sombre et celui utilisé en mode clair.",
   "Restart from {phase}": "Relancer depuis {phase}",
   "Restart from the start": "Relancer depuis le début",
-  "Stop the run first, then drop it": "Arrêtez d’abord le run, puis abandonnez-le"
+  "Stop the run first, then drop it": "Arrêtez d’abord le run, puis abandonnez-le",
+  "Sending…": "Envoi en cours…"
 }

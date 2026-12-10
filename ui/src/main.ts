@@ -44,6 +44,7 @@ async function start(): Promise<void> {
       getCurrentWindow().onCloseRequested(async (e) => {
         e.preventDefault();
         if (shown) stores.layout.update(shown.project_id, (l) => setDetached(l, shown.tab_id, false));
+        await Promise.race([stores.toasts.flushUndo(), new Promise<void>((done) => setTimeout(done, 1000))]);
         await stores.layout.flushForClose();
         if (shown) await getCurrentWindow().destroy();
         else await appClose().catch(() => getCurrentWindow().destroy()); // never leave an unclosable window
@@ -63,7 +64,10 @@ async function start(): Promise<void> {
     });
   }
   // shortcut: best effort on reload / Cmd+Q (app.exit does not wait for the page), upgrade by routing quit through the UI.
-  window.addEventListener('beforeunload', () => void stores.layout.flush());
+  window.addEventListener('beforeunload', () => {
+    void stores.toasts.flushUndo();
+    void stores.layout.flush();
+  });
 
   // On macOS the webview still gets Finder files and dragged links (Tauri's handler is off, #480; file paths reach
   // terminals through kelta:file-drop, #549): one that no target takes would navigate the page away. In-app drags

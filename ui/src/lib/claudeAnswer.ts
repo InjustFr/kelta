@@ -38,7 +38,7 @@ export function detectMenu(tail: string): MenuOption[] | null {
 }
 
 /** A typed reply: bracketed paste, then Enter as its own write (like `work_send`). */
-async function sendReply(id: SessionId, text: string): Promise<void> {
+export async function sendReply(id: SessionId, text: string): Promise<void> {
   // No control bytes: an ESC could close the bracket and run keys in Claude's TUI.
   const clean = [...text].filter((c) => c >= ' ' && c !== '\x7f').join('');
   await sessionWrite(id, `\x1b[200~${clean}\x1b[201~`);
