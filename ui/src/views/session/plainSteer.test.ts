@@ -7,6 +7,7 @@ import {
   pause,
   paused,
   redirect,
+  redirecting,
   REDIRECT_GAP_MS,
   resume,
   sendNote,
@@ -27,6 +28,7 @@ beforeEach(() => {
   write.mockReset();
   write.mockResolvedValue(undefined);
   paused.clear();
+  redirecting.clear();
   setDraft('s1', '');
 });
 afterEach(() => vi.useRealTimers());
@@ -83,5 +85,23 @@ describe('steering', () => {
     expect(paused.has('s1')).toBe(true);
     settle('s1', true);
     expect(paused.has('s1')).toBe(false);
+  });
+
+  it('Redirect marks the session redirecting until it works again, and a failure clears it', async () => {
+    const done = redirect('s1', 'do b instead');
+    expect(redirecting.has('s1')).toBe(true);
+    await vi.advanceTimersByTimeAsync(REDIRECT_GAP_MS);
+    expect(await done).toBe(true);
+    expect(redirecting.has('s1')).toBe(true);
+    settle('s1', false);
+    expect(redirecting.has('s1')).toBe(true);
+    settle('s1', true);
+    expect(redirecting.has('s1')).toBe(false);
+
+    write.mockRejectedValueOnce(new Error('gone'));
+    const failed = redirect('s1', 'again');
+    await vi.advanceTimersByTimeAsync(REDIRECT_GAP_MS);
+    expect(await failed).toBe(false);
+    expect(redirecting.has('s1')).toBe(false);
   });
 });

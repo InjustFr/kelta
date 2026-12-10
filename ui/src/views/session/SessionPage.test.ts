@@ -11,7 +11,7 @@ import { applyUiEvent, layout, projects, reviews, sessions, settings, work, work
 import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
-import { paused } from './plainSteer.svelte';
+import { paused, redirecting } from './plainSteer.svelte';
 import { beginSteer, pendingOf } from './steer.svelte';
 
 let mock: MockControls;
@@ -313,6 +313,7 @@ describe('Session page (work_item pane)', () => {
     beforeEach(() => {
       vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
       paused.clear();
+      redirecting.clear();
     });
 
     it('working: the steer field with its buttons, the activity, the aside and the left rail', async () => {

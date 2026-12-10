@@ -17,6 +17,7 @@ export const setDraft = (id: string, text: string): void => {
 };
 
 export const paused = new SvelteSet<string>();
+export const redirecting = new SvelteSet<string>();
 
 async function escape(id: string): Promise<boolean> {
   try {
@@ -47,9 +48,16 @@ export async function redirect(id: string, text: string): Promise<boolean> {
   const note = text.trim();
   if (!note) return false;
   drafts[id] = '';
-  if (!(await escape(id))) return putBack(id, text);
+  redirecting.add(id);
+  if (!(await escape(id))) {
+    redirecting.delete(id);
+    return putBack(id, text);
+  }
   await new Promise((resolve) => setTimeout(resolve, REDIRECT_GAP_MS));
-  if (!(await answer(id, note))) return putBack(id, text);
+  if (!(await answer(id, note))) {
+    redirecting.delete(id);
+    return putBack(id, text);
+  }
   paused.delete(id);
   hud.show(t('Redirected.'));
   return true;
@@ -68,5 +76,7 @@ export async function resume(id: string): Promise<boolean> {
 }
 
 export function settle(id: string, working: boolean): void {
-  if (working) paused.delete(id);
+  if (!working) return;
+  paused.delete(id);
+  redirecting.delete(id);
 }

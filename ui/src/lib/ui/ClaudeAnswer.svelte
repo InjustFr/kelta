@@ -61,7 +61,7 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape') onleave?.();
-    else if (e.key === 'Enter' && !e.isComposing) void send();
+    else if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) void send();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -81,16 +81,16 @@
     </div>
   {/if}
   <div class="reply">
-    <input
+    <textarea
       bind:value={draft}
+      rows={draft.includes('\n') ? 2 : 1}
       class="k-filter"
       placeholder={placeholder ?? t('Reply to Claude')}
       aria-label={placeholder ?? t('Reply to Claude')}
       title={busy ? t('Answer the prompt open in this session first') : undefined}
       disabled={busy}
       data-testid="claude-reply"
-      {onkeydown}
-    />
+      {onkeydown}></textarea>
     <IconButton
       icon={ICON_FOR.send}
       label={t('Send')}
@@ -140,8 +140,11 @@
     align-items: center;
     gap: var(--k-s1);
   }
-  .reply input {
+  .reply textarea {
     flex: 1;
     min-width: 0;
+    resize: none;
+    font: var(--type-body);
+    box-sizing: border-box;
   }
 </style>

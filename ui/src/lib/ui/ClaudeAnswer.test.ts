@@ -41,6 +41,17 @@ describe('ClaudeAnswer', () => {
     expect((screen.getByTestId('claude-reply') as HTMLInputElement).value).toBe('This failed');
   });
 
+  it('a multi-line draft keeps its line breaks and Shift+Enter does not send', async () => {
+    render(ClaudeAnswer, { session: asking(), draft: 'fix A\nthen B' });
+    const input = screen.getByTestId('claude-reply') as HTMLTextAreaElement;
+    expect(input.value).toBe('fix A\nthen B');
+    expect(input.rows).toBe(2);
+    await fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    expect(writes()).toEqual([]);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(writes()).toEqual(['\x1b[200~fix A\nthen B\x1b[201~', '\r']));
+  });
+
   it('an option button sends the option text then Enter', async () => {
     const onleave = vi.fn();
     render(ClaudeAnswer, { session: asking(), onleave });

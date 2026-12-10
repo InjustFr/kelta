@@ -58,7 +58,7 @@
   import RunRail from './RunRail.svelte';
   import { lastOf, openLink, startedAt, stepNotes } from './run';
   import ShipPanel from './ShipPanel.svelte';
-  import { paused, pause, resume, settle } from './plainSteer.svelte';
+  import { paused, pause, redirecting, resume, settle } from './plainSteer.svelte';
   import SteerField from './SteerField.svelte';
   import { endSteer, pendingOf, steerUi } from './steer.svelte';
   import { successorOf } from './steer';
@@ -179,8 +179,9 @@
   const toShip = $derived(review && row?.state !== 'needs');
   const shippable = $derived(!!item && !compare && !pr && !item.pr_url);
   const plain = $derived(steer && !!session && !runOwn && !review && !compare);
-  const steering = $derived(plain && (phase === 'working' || phase === 'stalled'));
-  const waiting = $derived(plain && (phase === 'turn' || phase === 'needs'));
+  const redirected = $derived(!!session && redirecting.has(session.id));
+  const steering = $derived(plain && (phase === 'working' || phase === 'stalled' || redirected));
+  const waiting = $derived(plain && !redirected && (phase === 'turn' || phase === 'needs'));
   const isPaused = $derived(!!session && paused.has(session.id));
   const turnHeading = $derived(isPaused ? t('Paused') : word || t('Claude answered'));
   const announced = $derived(word || (waiting ? t('Claude answered') : ''));
