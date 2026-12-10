@@ -69,7 +69,7 @@ describe('projects', () => {
     const tab = (project: string, id: string) => layout.get(project)!.tabs.find((t) => t.id === id)!;
     expect(tabState(tab('shop', 'shop-t1'))).toBe('working');
     expect(tabState(tab('billing', 'billing-t1'))).toBe('needs');
-    expect(tabState(tab('kelta-tools', 'kt-t1'))).toBe('turn');
+    expect(tabState(tab('kelta-tools', 'kt-t1'))).toBeNull();
     expect(tabState(tab('shop', 'shop-t2'))).toBeNull();
     sessions.upsert({ ...sessions.get(A('0003'))!, exit_code: 1 });
     expect(tabState(tab('shop', 'shop-t2'))).toBe('failed');

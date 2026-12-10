@@ -332,8 +332,9 @@ describe('palette sources', () => {
           root: { type: 'pane', id: 'p', content: { kind: 'terminal', session_id: s.id } },
         } as unknown as Tab,
         now,
-      )!;
-      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, want]);
+      );
+      const plain = want === 'turn' || want === 'finished';
+      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, plain ? null : want]);
       const row = screen
         .getAllByRole('option')
         .find((o) => o.querySelector('.label')?.textContent === s.name)!;
@@ -343,7 +344,7 @@ describe('palette sources', () => {
         continue;
       }
       expect(row.querySelector('.state')!.textContent).toBe(
-        want === 'needs' ? 'Asks you' : STATE_WORD[sidebar],
+        want === 'needs' ? 'Asks you' : STATE_WORD[sidebar!],
       );
       const { container } = render(StateIcon, { state: overview.get(s.id)! }); // the icon Overview's row draws
       expect(row.querySelector('.k-state')!.outerHTML).toBe(container.querySelector('.k-state')!.outerHTML);

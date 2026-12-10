@@ -423,6 +423,9 @@ pub fn apply_tests(runs: &mut Vec<ClaudeTestRun>, p: &HookPayload, now_ms: u64) 
     };
     match event {
         names::PRE_TOOL_USE if is_bash => {
+            if flag(p.tool_input.as_ref(), "run_in_background") {
+                return false;
+            }
             let raw = p.tool_input.as_ref().and_then(|i| i.get("command")).and_then(Value::as_str);
             let Some(command) = raw.filter(|c| is_test_command(c)).and_then(|_| command_line(p)) else {
                 return false;
@@ -644,6 +647,9 @@ mod tests {
     #[test]
     fn test_runs_ignore_other_tools_and_keep_ten() {
         let mut runs = Vec::new();
+        let mut background = bash("PreToolUse", "bg", "make qa", json!({}));
+        background.tool_input = Some(json!({ "command": "make qa", "run_in_background": true }));
+        assert!(!apply_tests(&mut runs, &background, 1));
         assert!(!apply_tests(&mut runs, &bash("PreToolUse", "a", "git status", json!({})), 1));
         assert!(!apply_tests(&mut runs, &tool("Read", json!({ "command": "cargo test" })), 1));
         for i in 0..11 {

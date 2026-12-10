@@ -107,6 +107,8 @@
     resize: none;
     width: 100%;
     height: auto;
+    padding: var(--k-s1) var(--k-space-3);
+    font: var(--type-body);
     box-sizing: border-box;
   }
   .row {

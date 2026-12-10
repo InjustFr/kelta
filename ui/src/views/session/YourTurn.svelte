@@ -47,7 +47,9 @@
     <span data-testid="session-turn-heading">{heading}</span>
     {#if held}<span class="held k-num">{held}</span>{/if}
   </h2>
-  {#if !said}<p class="muted">{t('Claude ended its turn without a message.')}</p>{/if}
+  {#if !said}<p class="muted">
+      {asks || paused ? t('No message from Claude yet.') : t('Claude ended its turn without a message.')}
+    </p>{/if}
   <ClaudeCentre
     {session}
     message={said}

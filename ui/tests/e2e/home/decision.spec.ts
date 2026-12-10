@@ -348,6 +348,16 @@ test('an asking plain session reads Asks you', async ({ page }) => {
   await expect(page.locator('[data-testid="home-headline"] [data-bucket="needs"]')).toBeVisible();
 });
 
+test('an exited plain session is not done today and shows no Finished word', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { lifecycle: 'exited', status: 'exited', exit_code: 0 } });
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="done"]')).toHaveCount(0);
+  await expect(page.getByText('Finished')).toHaveCount(0);
+  await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"] .word`)).toHaveCount(
+    0,
+  );
+});
+
 test('1 on review ready arms the merge and shows the cancel toast', async ({ page }) => {
   await boot(page);
   await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });

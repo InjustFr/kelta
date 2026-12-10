@@ -568,7 +568,8 @@ export function tabState(tab: Tab, now = Date.now()): RunState | null {
     .filter((s): s is SessionInfo => s !== null);
   const claude = all.filter((s) => s.kind.type === 'claude');
   const states = (claude.length > 0 ? claude : all).map((s) => stateOf(s, now));
-  if (claude.length > 0) return URGENCY.find((s) => states.includes(s)) ?? 'finished';
+  if (claude.length > 0)
+    return URGENCY.find((s) => s !== 'turn' && s !== 'finished' && states.includes(s)) ?? null;
   return states.includes('failed') ? 'failed' : null;
 }
 
