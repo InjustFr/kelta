@@ -31,7 +31,7 @@ import {
   wordOf,
   type Lane,
 } from './lanes';
-import { decisions, type HomeRow } from './rows';
+import { decisions, sectionOf, type HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
 const MIDNIGHT = new Date(2026, 11, 9).getTime();
@@ -502,6 +502,27 @@ describe('workflow groups', () => {
     const p = row({ id: 'p', state: 'finished', at: MIDNIGHT + MIN });
     expect(rowsOf(lanes([p], PROJECTS, NOW)[0]!)).toEqual([]);
     expect(ids(lanes([p], PROJECTS, NOW, ['p'])[0]!.plain)).toEqual(['p']);
+  });
+
+  it('held: a launching row whose run is gone stays in its group, and a plain row that gains a run stays plain', () => {
+    const a = ticket('a');
+    const p = row({ id: 'p', state: 'working' });
+    const before = lanes([a, p], PROJECTS, NOW)[0]!;
+    const heldIn = new Map(openOf(before).map((r) => [r.id, sectionOf(r)]));
+    const after = lanes(
+      [
+        { ...a, run: null },
+        { ...p, run: run('Code') },
+      ],
+      PROJECTS,
+      NOW,
+      ['p', 'a'],
+      heldIn,
+    )[0]!;
+    expect(ids(after.plain)).toEqual(['p']);
+    expect(after.groups.map((g) => [g.workflow, g.phases, ids(g.open)])).toEqual([
+      ['ticket-pass', STEPS, ['a']],
+    ]);
   });
 
   it('counts a plain finished row as nothing and a finished run as done', () => {

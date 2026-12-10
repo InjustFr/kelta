@@ -6,7 +6,7 @@ import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { bySection, DECISION_WORD, inLane, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
+import { DECISION_WORD, inLane, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
 
 const STATE_LINE: Record<RunState, LineState> = {
   needs: 'needs',
@@ -154,12 +154,14 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
 /**
  * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep-one), then Failed, each oldest first, then the rest by start time; ties by title, id.
  * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
+ * `heldIn`: the section each held row had when the hold began, so a row whose run came or went keeps its place.
  */
 export function lanes(
   rows: readonly HomeRow[],
   projects: readonly ProjectInfo[],
   now: number,
   held: readonly string[] | null = null,
+  heldIn: ReadonlyMap<string, string> = new Map(),
 ): Lane[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const keep = held ? new Set(held) : null;
@@ -169,22 +171,20 @@ export function lanes(
     const mine = rows.filter((r) => laneOf(r) === key);
     const isOpen = (r: HomeRow) => r.state !== 'finished' || keep?.has(r.id);
     const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
-    const plain = ordered(mine.filter((r) => !r.run && isOpen(r)));
+    const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
+    const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));
     const byKey = new Map<string, Group>();
-    for (const r of mine.filter((x) => x.run).sort(bySection)) {
-      const section = sectionOf(r);
-      const g = byKey.get(section) ?? {
-        key: `${key}\n${section}`,
-        workflow: r.run!.workflow,
-        phases: r.run!.phases,
-        open: [],
-        done: [],
-      };
+    for (const r of mine.filter((x) => sectionIn(x))) {
+      const section = sectionIn(r);
+      const [, workflow = '', ...phases] = section.split('\n');
+      const g = byKey.get(section) ?? { key: `${key}\n${section}`, workflow, phases, open: [], done: [] };
       byKey.set(section, g);
       if (isOpen(r)) g.open.push(r);
       else if (r.state === 'finished' && !isStopped(r) && r.at >= midnight) g.done.push(r);
     }
-    const groups = [...byKey.values()]
+    const groups = [...byKey.entries()]
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+      .map(([, g]) => g)
       .map((g) => ({
         ...g,
         open: ordered(g.open),

@@ -401,9 +401,9 @@ export function inLane<T extends BaseRow>(a: T, b: T): number {
   );
 }
 
-/** A row's section in its lane: the plain rows first (''), then one per workflow and phase list. */
+/** A row's section in its lane: the plain rows first (''), then one per workflow and phase list, led by a newline so a run is never ''. */
 export const sectionOf = (r: Pick<BaseRow, 'run'>): string =>
-  r.run ? [r.run.workflow, ...(r.run.phases ?? [])].join('\n') : '';
+  r.run ? ['', r.run.workflow, ...(r.run.phases ?? [])].join('\n') : '';
 
 /** Code-unit order: `localeCompare` ignores the separator and would interleave two groups. */
 export const bySection = (a: Pick<BaseRow, 'run'>, b: Pick<BaseRow, 'run'>): number => {

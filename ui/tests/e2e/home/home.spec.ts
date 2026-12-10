@@ -192,6 +192,13 @@ test('a lane per open project: trunk, name, branch, counts in words; the headlin
       '[data-testid="home-group"][data-workflow="ticket-pass"] [data-testid="home-group-head"]',
     ),
   ).toContainText('Triage');
+  await expect(
+    lane(page, 'shop').locator(
+      '[data-testid="home-group"][data-workflow="ticket-pass"] [data-testid="home-group-head"] .step',
+    ),
+  ).toHaveText(['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy']);
+  await addPlain(page, ['plain-a']);
+  await expect(row(page, await quietIn(page)).getByTestId('line-track')).toHaveCount(0);
   const shown = await rowsOf(page).count();
   const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
   expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);

@@ -54,6 +54,7 @@
     homeRows,
     kindOf,
     openRow,
+    sectionOf,
     type HomeRow,
   } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
@@ -106,6 +107,7 @@
   const openIds = (ls: Lane[]) => ls.flatMap((l) => openOf(l).map((r) => r.id));
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
+  let heldIn = $state(new Map<string, string>());
   let over = $state(false);
   let slot = $state<number | null>(null);
   const release = (): void => {
@@ -115,6 +117,7 @@
   let mounting = true;
   const hold = (): void => {
     if (held) return;
+    heldIn = new Map(live.flatMap((l) => openOf(l).map((r): [string, string] => [r.id, sectionOf(r)])));
     held = openIds(live);
     slot = decision?.measure() ?? 0;
   };
@@ -137,6 +140,7 @@
       rail,
       clock.now,
       held,
+      heldIn,
     );
   });
 
