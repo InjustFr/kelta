@@ -20,7 +20,7 @@
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte'; // by path: the $lib/ui index would make a cycle
 
   import { phaseNow } from '../work/live';
-  import { workKey } from '../work/phase';
+  import { ownsSession, workKey } from '../work/phase';
   import SearchBar from './SearchBar.svelte';
 
   let { projectId, tabId, paneId, content, visible, focused }: PaneProps<'terminal'> = $props();
@@ -75,10 +75,8 @@
   // The session was killed or removed: nothing to show (and nothing to attach to).
   const missing = $derived(sessions.loaded && !session);
   const searching = $derived(terminalUi.searchSession === sessionId);
-  // Tickets this session's background runs hold (MCP `claim_ticket`, #235).
-  const claims = $derived(
-    work.all.filter((w) => w.run?.session_id === sessionId && w.state.kind !== 'finished'),
-  );
+  // Tickets this session's background runs hold (MCP `claim_ticket`, #235): its own work, not what an orchestrator only claimed.
+  const claims = $derived(work.all.filter((w) => ownsSession(w, session) && w.state.kind !== 'finished'));
 
   // Show the pooled view while the pane is visible; hide (not destroy) it otherwise.
   $effect(() => {

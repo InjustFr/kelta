@@ -1,13 +1,13 @@
 import { waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { WorkItem } from '$lib/gen';
+import type { SessionInfo, WorkItem } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { tickets, work } from '$lib/stores';
+import { sessions, tickets, work } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 
-import { keyed, workTitle } from './live';
+import { askerOf, keyed, phaseNow, workTitle } from './live';
 
 let mock: MockControls;
 
@@ -48,5 +48,37 @@ describe('workTitle', () => {
     workTitle(w);
     await Promise.resolve();
     expect(mock.calls.some((c) => c.cmd === 'tracker_get')).toBe(false);
+  });
+});
+
+describe('askerOf (#913)', () => {
+  const asking = (id: string, patch: Partial<SessionInfo> = {}): SessionInfo => {
+    const base = (mock.state.sessions as SessionInfo[])[0]!;
+    return {
+      ...base,
+      id,
+      lifecycle: 'live',
+      work_item_id: null,
+      claude: { ...base.claude!, question: { question: 'Which one?', options: [], body_html: null } },
+      ...patch,
+    };
+  };
+  const claimedBy = (id: string, patch: Partial<WorkItem> = {}): WorkItem => ({
+    ...(mock.state.work as WorkItem[])[0]!,
+    session_ids: [],
+    run: { name: 'w', run_id: 'r', session_id: id, phase: null, state: 'running', note: null, sha: null },
+    ...patch,
+  });
+
+  it("ignores a claimer's question on every item it holds", () => {
+    sessions.byId = { orch: asking('orch') };
+    const items = [claimedBy('orch'), claimedBy('orch'), claimedBy('orch')];
+    expect(items.map(askerOf)).toEqual([null, null, null]);
+    expect(items.map((i) => phaseNow(i).id)).not.toContain('asking');
+  });
+
+  it("keeps the question of the item's own session", () => {
+    sessions.byId = { run: asking('run') };
+    expect(askerOf(claimedBy('run', { session_ids: ['run'] }))?.id).toBe('run');
   });
 });

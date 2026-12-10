@@ -445,13 +445,13 @@ describe('Go to Claude on a run-claimed item (#491)', () => {
     },
   });
 
-  it("an MCP claim from another session reveals the asking session, not the item's tab", async () => {
+  it("an MCP claim from another session opens the item's tab, not the claimer's (#913)", async () => {
     asking('orch');
     const item = claimed([]);
     work.upsert(item);
     await runWorkAction('go_claude', item);
-    expect(mock.calls.some((c) => c.cmd === 'work_resume')).toBe(false);
-    expect(layout.get('shop')?.tabs.some((t) => JSON.stringify(t).includes('orch'))).toBe(true);
+    expect(mock.calls.some((c) => c.cmd === 'work_resume')).toBe(true);
+    expect(layout.get('shop')?.tabs.some((t) => JSON.stringify(t).includes('orch'))).toBe(false);
   });
 
   it("an adopted run's Claude opens the item's tab (work_resume), not the run's", async () => {
