@@ -164,3 +164,30 @@ test('a parked Claude waits for Resume, and opening the page attaches nothing', 
   await expect(page.getByTestId('terminal-pane')).toBeVisible();
   await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
 });
+
+test('search finds the terminal in place; the Terminals view shows the same view and the page takes it back', async ({
+  page,
+}) => {
+  await boot(page);
+  await plainPage(page, true);
+  const text = page.getByTestId('session-centre').locator('.xterm-rows');
+  await expect(text).toContainText('kelta mock session');
+  await page.keyboard.press('t');
+  await page.keyboard.press('Control+Shift+F');
+  await expect(page.getByTestId('terminal-search')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const live = () => page.evaluate(() => window.__kelta!.stores.sessions.all.length);
+  const before = await live();
+
+  await dispatch(page, 'session.reveal', { session_id: SESSIONS.shopClaude });
+  const pane = page.locator(
+    `[data-testid="workspace"] [data-testid="terminal-pane"][data-session-id="${SESSIONS.shopClaude}"]`,
+  );
+  await expect(pane.locator('.xterm-rows')).toContainText('kelta mock session');
+  expect(await live()).toBe(before);
+
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-centre').locator('.xterm-rows')).toContainText('kelta mock session');
+});
