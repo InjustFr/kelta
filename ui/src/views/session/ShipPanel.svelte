@@ -55,6 +55,7 @@
         <input
           type="checkbox"
           data-testid="ship-deploy"
+          aria-label={t('Then deploy to production')}
           checked={item.auto_finish ? item.deploy_after_merge : deploy}
           onchange={(e) => (deploy = e.currentTarget.checked)}
           disabled={item.auto_finish}

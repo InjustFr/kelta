@@ -116,7 +116,11 @@ test.describe('at 900x600', () => {
           if (s) Object.assign(s, { status: 'done', attention: 'done' });
         }, REVIEW);
         await openSession(page);
-        await expect(page.getByTestId('ship-deploy')).toBeVisible();
+        await expect(
+          page.getByRole('checkbox', {
+            name: /Then deploy to production|Puis déployer en production|Danach in Produktion ausrollen/,
+          }),
+        ).toBeVisible();
         await page.getByTestId('ship-request').fill('Please rename it');
         const request = (await page.getByTestId('ship-request').boundingBox())!;
         expect(request.width).toBeGreaterThanOrEqual(120);
