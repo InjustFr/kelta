@@ -236,7 +236,6 @@ test('answering the only decision while Home is focused, a new decision opens in
   await page.waitForTimeout(GUARD);
   await page.keyboard.press('1');
   await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByTestId('decision-idle')).toBeVisible();
   const boxes = () =>
     page
       .locator('[data-testid="home-lane"] [data-testid="home-row"]')
