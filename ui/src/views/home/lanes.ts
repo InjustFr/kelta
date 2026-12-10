@@ -6,7 +6,7 @@ import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { DECISION_WORD, isRunRow, kindOf, type HomeRow } from './rows';
+import { DECISION_WORD, inLane, isRunRow, kindOf, type HomeRow } from './rows';
 
 /** The names of the list header's five stations (#650). */
 export const STATION_WORD: Record<LineStage, string> = {
@@ -131,13 +131,8 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
     .map((x) => x.r);
 }
 
-const pin = (r: HomeRow): number => {
-  const k = kindOf(r);
-  return !k ? 3 : k === 'failed' ? 2 : k === 'question' ? 0 : 1;
-};
-
 /**
- * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep one), then Failed, each oldest first, then the rest by start time; ties by title, id.
+ * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep-one), then Failed, each oldest first, then the rest by start time; ties by title, id.
  * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
  */
 export function lanes(
@@ -152,15 +147,7 @@ export function lanes(
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
     const mine = rows.filter((r) => laneOf(r) === key);
-    const open = mine
-      .filter((r) => r.state !== 'finished' || keep?.has(r.id))
-      .sort(
-        (a, b) =>
-          pin(a) - pin(b) ||
-          (pin(a) < 3 ? a.at - b.at : a.started - b.started) ||
-          a.title.localeCompare(b.title) ||
-          a.id.localeCompare(b.id),
-      );
+    const open = mine.filter((r) => r.state !== 'finished' || keep?.has(r.id)).sort(inLane);
     const done = mine
       .filter((r) => r.state === 'finished' && !isStopped(r) && !keep?.has(r.id) && r.at >= midnight)
       .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));

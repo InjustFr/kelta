@@ -68,7 +68,7 @@ async function twoQuestions(page: Page): Promise<void> {
   });
 }
 
-async function many(page: Page, n: number, tall = false): Promise<void> {
+async function many(page: Page, n: number, tall = false, mixed = false): Promise<void> {
   await boot(page);
   await page.evaluate((n) => {
     const mock = window.__keltaMock!;
@@ -91,16 +91,20 @@ async function many(page: Page, n: number, tall = false): Promise<void> {
         `d-${i}`,
         {
           status_at_ms: Date.now() - (n - i) * 60_000,
+          ...(mixed && i % 3 === 1 ? { status: 'waiting_user' } : {}),
+          ...(mixed && i % 3 === 2 ? { status: 'error', lifecycle: 'live' } : {}),
           ask:
-            tall && i % 2
-              ? {
-                  question: `Question ${i}? ${'A long question that wraps over several lines. '.repeat(4)}`,
-                  options: Array.from(
-                    { length: 9 },
-                    (_, o) => `Option ${o} ${'with a long label '.repeat(4)}`,
-                  ),
-                }
-              : { question: `Question ${i}?`, options: ['Alpha', 'Beta'] },
+            mixed && i % 3
+              ? undefined
+              : tall && i % 2
+                ? {
+                    question: `Question ${i}? ${'A long question that wraps over several lines. '.repeat(4)}`,
+                    options: Array.from(
+                      { length: 9 },
+                      (_, o) => `Option ${o} ${'with a long label '.repeat(4)}`,
+                    ),
+                  }
+                : { question: `Question ${i}?`, options: ['Alpha', 'Beta'] },
         },
       ]),
     ),
@@ -348,6 +352,25 @@ test('Space follows the decision: every step leaves the target row whole in view
     scrolled = Math.max(scrolled, await page.getByTestId('home-list').evaluate((e) => e.scrollTop));
   }
   expect(scrolled).toBeGreaterThan(0);
+});
+
+test('Space steps through the decisions in the order Home shows their rows (#840)', async ({ page }) => {
+  await many(page, 8, false, true);
+  const first = (await panel(page).getAttribute('data-id'))!;
+  const visited = [first];
+  for (let i = 0; i < 30; i++) {
+    const was = (await panel(page).getAttribute('data-id'))!;
+    await page.keyboard.press('Space');
+    await expect(panel(page)).not.toHaveAttribute('data-id', was);
+    const id = (await panel(page).getAttribute('data-id'))!;
+    if (id === first) break;
+    visited.push(id);
+  }
+  const shown = await page
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  expect(visited).toHaveLength(8);
+  expect(shown.filter((id) => visited.includes(id))).toEqual(visited);
 });
 
 test('a tall panel after short ones never covers the target row (#817)', async ({ page }) => {

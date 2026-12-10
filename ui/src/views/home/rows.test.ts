@@ -21,7 +21,6 @@ import {
   dropRow,
   homeRows,
   isRunRow,
-  KINDS,
   kindOf,
   listedSessions,
   nextAttention,
@@ -39,11 +38,13 @@ beforeEach(async () => {
 });
 
 describe('nextAttention (⌘J)', () => {
-  it('walks Needs you then Your turn, oldest first, focusing the session, cycling', async () => {
-    await nextAttention();
-    const n = Number(/^Needs you · .+, 1 of (\d+)$/.exec(hud.text)?.[1]);
+  it('walks the decisions in queue order, focusing the session, cycling', async () => {
+    const queue = decisions();
+    const n = queue.length;
     expect(n).toBeGreaterThan(0);
-    expect(focusedSessionId()).toBe('0199a6b2-0000-7000-8000-000000000005');
+    await nextAttention();
+    expect(hud.text).toMatch(new RegExp(`, 1 of ${n}$`));
+    expect(focusedSessionId()).toBe(queue[0]!.session?.id ?? queue[0]!.run?.session_uuid);
     await nextAttention(-1);
     expect(hud.text.endsWith(`, ${n} of ${n}`)).toBe(true);
   });
@@ -96,8 +97,6 @@ describe('the badge equals the decisions waiting (#651)', () => {
     expect(queue.length).toBe(waiting.length);
     const c = counts(rows);
     expect(queue.length).toBe(c.needs + c.turn + c.failed);
-    const ranks = queue.map((r) => KINDS.indexOf(kindOf(r)!));
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     await nextAttention();
     if (queue.length === 0) expect(hud.text).toBe('nothing waiting');
     else expect(hud.text).toMatch(new RegExp(`, \\d+ of ${queue.length}$`)); // the cycle position carries over from earlier tests
@@ -294,16 +293,6 @@ describe('Home rows (#658)', () => {
     sessions.byId[x.id] = { ...x, status_at_ms: null };
     expect(homeRows().find((r) => r.id === x.id)!.since).toBe(Date.parse(x.created_at));
   });
-
-  it('decisions: by kind, each oldest first', () => {
-    const q = decisions();
-    const ranks = q.map((r) => KINDS.indexOf(kindOf(r)!));
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
-    for (const k of KINDS) {
-      const sinces = q.filter((r) => kindOf(r) === k).map((r) => r.since);
-      expect(sinces).toEqual([...sinces].sort((a, b) => a - b));
-    }
-  });
 });
 
 describe('a run folds into its session row (#696)', () => {
@@ -440,7 +429,7 @@ describe('the decision queue (#656)', () => {
   const A003 = '0199a6b2-0000-7000-8000-00000000a003';
   const reviewOf = () => prOf(work.get(A003)!)!;
 
-  it('orders one decision of each kind: question, turn, review, failed', async () => {
+  it('has one decision of each kind: question, turn, review, failed', async () => {
     await reviews.load({ kind: 'all' }, 'authored');
     workflowRuns.list = [];
     sessions.byId = Object.fromEntries(
@@ -453,7 +442,7 @@ describe('the decision queue (#656)', () => {
             : x,
       ]),
     );
-    expect(decisions().map(kindOf)).toEqual(['question', 'turn', 'review', 'failed']);
+    expect(decisions().map(kindOf).sort()).toEqual(['failed', 'question', 'review', 'turn']);
   });
 
   it('an armed merge is no decision', async () => {

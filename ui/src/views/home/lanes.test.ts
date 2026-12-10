@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 let greenPr = false;
 vi.mock('../work/live', async (orig) => ({
@@ -27,7 +27,7 @@ import {
   trackOf,
   wordOf,
 } from './lanes';
-import type { HomeRow } from './rows';
+import { decisions, type HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
 const MIDNIGHT = new Date(2026, 11, 9).getTime();
@@ -126,10 +126,48 @@ describe('lanes', () => {
   });
 
   it('an older Your turn row sits below a newer Needs you row', () => {
-    const turn = row({ id: 'turn', state: 'turn', at: 1 });
-    const needs = row({ id: 'needs', state: 'needs', at: 2 });
-    const failed = row({ id: 'failed', state: 'failed', at: 0 });
+    const turn = row({ id: 'turn', state: 'turn', since: 1 });
+    const needs = row({ id: 'needs', state: 'needs', since: 2 });
+    const failed = row({ id: 'failed', state: 'failed', since: 0 });
     expect(ids(lanes([failed, turn, needs], PROJECTS, NOW)[0]!.open)).toEqual(['needs', 'turn', 'failed']);
+  });
+
+  it('orders decisions by the core time, not by when this window saw the change', () => {
+    const early = row({ id: 'early', state: 'turn', since: 1, at: 9 });
+    const late = row({ id: 'late', state: 'turn', since: 2, at: 0 });
+    expect(ids(lanes([late, early], PROJECTS, NOW)[0]!.open)).toEqual(['early', 'late']);
+    expect(ids(decisions([late, early], PROJECTS))).toEqual(['early', 'late']);
+  });
+
+  it('decisions() steps in the order Home shows the decision rows, lane by lane (#840)', () => {
+    greenPr = true;
+    onTestFinished(() => {
+      greenPr = false;
+    });
+    const pr = { kind: 'work', state: { kind: 'pr_open' }, auto_finish: false } as unknown as WorkItem;
+    const mixed = [
+      row({ id: 'ops-failed', state: 'failed', project: 'ops', since: 1, at: 1 }),
+      row({ id: 'shop-failed', state: 'failed', project: 'shop', since: 1, at: 1 }),
+      row({ id: 'shop-keep', state: 'turn', attempts: 3, project: 'shop', since: 2, at: 2 }),
+      row({ id: 'ops-review', state: 'turn', item: pr, project: 'ops', since: 3, at: 3 }),
+      row({ id: 'shop-turn', state: 'turn', project: 'shop', since: 4, at: 4 }),
+      row({ id: 'ops-needs', state: 'needs', project: 'ops', since: 9, at: 9 }),
+      row({ id: 'shop-review', state: 'turn', item: pr, project: 'shop', since: 1, at: 1 }),
+      row({ id: 'shop-needs', state: 'needs', project: 'shop', since: 8, at: 8 }),
+      row({ id: 'ops-working', state: 'working', project: 'ops' }),
+    ];
+    const shown = lanes(mixed, PROJECTS, NOW).flatMap((l) => l.open.filter((r) => r.state !== 'working'));
+    expect(ids(decisions(mixed, PROJECTS))).toEqual(ids(shown));
+    expect(ids(shown)).toEqual([
+      'shop-needs',
+      'shop-review',
+      'shop-keep',
+      'shop-turn',
+      'shop-failed',
+      'ops-needs',
+      'ops-review',
+      'ops-failed',
+    ]);
   });
 
   it('order is stable: shuffled input, same lanes', () => {
