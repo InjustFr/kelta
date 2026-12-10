@@ -1,29 +1,67 @@
 <script lang="ts">
-  // The project trunk in Home's 24px left gutter (#658): the project's line, 4px, as a stroke only.
-  // `head`: the lane header's 12×4 swatch, the trunk running down from it; otherwise a row's 45° branch off the trunk.
+  // The project trunk in Home's 24px left gutter (#658): the project's line, 6px, as a stroke only.
+  // `head`: the lane header's 12×6 swatch, the trunk running down from it. `through`: the trunk only, passing a
+  // group header or a fold. `row`: the trunk, the 45° branch and the horizontal lead across the box (#912).
   import { projectLine } from '$lib/theme/projectColor';
+
+  import { compact } from './density';
+
+  type Variant = 'head' | 'through' | 'row';
 
   let {
     color,
-    head = false,
+    variant = 'row',
     end = false,
-  }: { color: string | null | undefined; head?: boolean; end?: boolean } = $props();
+    dim = false,
+  }: { color: string | null | undefined; variant?: Variant; end?: boolean; dim?: boolean } = $props();
 
   const line = $derived(projectLine(color) ?? { color: 'var(--rule-2)', cased: false });
-  const d = $derived(head ? `M2 14H14${end ? '' : 'M8 14V28'}` : 'M8 0V28M8 0V6L16 14H24');
+  const h = $derived(variant === 'row' ? (compact.current ? 44 : 52) : 28);
+  const cy = $derived(variant === 'row' ? h - (compact.current ? 13 : 15) : 14);
+  const trunk = $derived(
+    variant === 'head' ? `M2 14H14${end ? '' : 'M8 14V28'}` : variant === 'through' ? 'M8 0V28' : `M8 0V${h}`,
+  );
+  const branch = $derived(`M8 ${cy - 8}L16 ${cy}H24`);
 </script>
 
 <svg
   class="k-line-trunk"
-  width="24"
-  height="28"
-  viewBox="0 0 24 28"
+  class:row={variant === 'row'}
+  width={variant === 'row' ? '100%' : 24}
+  height={h}
   aria-hidden="true"
   data-testid="line-trunk"
+  data-variant={variant}
 >
-  <path {d} fill="none" stroke-width="4" stroke-linejoin="round" style:stroke={line.color} />
-  {#if line.cased}
-    <path {d} fill="none" stroke-width="1" stroke-linejoin="round" style:stroke="var(--ground)" />
+  {#each line.cased ? [6, 1] : [6] as w (w)}
+    <path
+      d={trunk}
+      fill="none"
+      stroke-width={w}
+      stroke-linejoin="round"
+      style:stroke={w === 6 ? line.color : 'var(--ground)'}
+    />
+  {/each}
+  {#if variant === 'row'}
+    <g class="lead" class:dim>
+      {#each line.cased ? [6, 1] : [6] as w (w)}
+        <path
+          d={branch}
+          fill="none"
+          stroke-width={w}
+          stroke-linejoin="round"
+          style:stroke={w === 6 ? line.color : 'var(--ground)'}
+        />
+        <line
+          x1="24"
+          y1={cy}
+          x2="100%"
+          y2={cy}
+          stroke-width={w}
+          style:stroke={w === 6 ? line.color : 'var(--ground)'}
+        />
+      {/each}
+    </g>
   {/if}
 </svg>
 
@@ -31,5 +69,13 @@
   .k-line-trunk {
     display: block;
     flex: none;
+  }
+  .row {
+    grid-row: 1 / 3;
+    grid-column: 1 / var(--trunk-end, 3);
+    align-self: start;
+  }
+  .lead.dim {
+    opacity: 0.55;
   }
 </style>

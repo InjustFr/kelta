@@ -1,5 +1,5 @@
 // Home (#658): every work item grouped by project, each on its own line track, with the keys.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, callsOf, clippedText, cssColor, SESSIONS } from '../shell/helpers';
 
@@ -176,6 +176,118 @@ test('each step name in a workflow group header is centred over its node on the 
   const offsets = await stationOffsets(page);
   expect(offsets.length).toBeGreaterThan(1);
   for (const d of offsets) expect(Math.abs(d)).toBeLessThanOrEqual(2);
+});
+
+const box = (l: Locator) => l.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+
+test('rows are two lines of 52px: the name above, the line unbroken into the track (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  expect(
+    await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+  ).toEqual([52]);
+  const wf = lane(page, 'shop').locator('[data-testid="home-row"]:has([data-testid="line-track"])').first();
+  const [title, track, trunk] = await Promise.all([
+    box(wf.locator('.title')),
+    box(wf.getByTestId('line-track')),
+    box(wf.getByTestId('line-trunk')),
+  ]);
+  expect(title.bottom).toBeLessThanOrEqual(track.top + 1);
+  expect(Math.abs(trunk.right - track.left)).toBeLessThanOrEqual(1);
+  await expect(wf.getByTestId('line-trunk')).toHaveAttribute('data-variant', 'row');
+  const lead = await wf
+    .getByTestId('line-trunk')
+    .evaluate((e) => e.getBoundingClientRect().top + Number(e.querySelector('line')!.getAttribute('y1')));
+  expect(Math.abs(lead - (track.top + track.height / 2))).toBeLessThanOrEqual(1);
+});
+
+test('a plain session and a terminal draw the line across the title and track columns (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  await addPlain(page, ['plain-a']);
+  const plain = row(page, 'plain-a');
+  await expect(plain.getByTestId('line-track')).toHaveCount(0);
+  const trackCol = await page
+    .getByTestId('home-group-head')
+    .first()
+    .locator('.steps')
+    .evaluate((e) => e.getBoundingClientRect().right);
+  const trunk = await box(plain.getByTestId('line-trunk'));
+  expect(Math.abs(trunk.right - trackCol)).toBeLessThanOrEqual(1);
+  const term = row(page, SESSIONS.shopNvim);
+  await expect(term).toHaveAttribute('data-terminal', 'true');
+  expect(Math.abs((await box(term.getByTestId('line-trunk'))).right - trackCol)).toBeLessThanOrEqual(1);
+});
+
+test('the trunk reaches the bottom of every row, so no rule breaks it between two rows (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  const pairs = await lane(page, 'shop')
+    .getByTestId('home-row')
+    .evaluateAll((l) =>
+      l.map((e) => ({
+        row: e.getBoundingClientRect().bottom,
+        trunk: e.querySelector('[data-testid="line-trunk"]')!.getBoundingClientRect().bottom,
+      })),
+    );
+  expect(pairs.length).toBeGreaterThan(1);
+  for (const p of pairs) expect(p.trunk).toBeGreaterThanOrEqual(p.row);
+});
+
+test('a run whose workflow declares no steps shows its phase on line 2 and its line ends at the title column (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const r = mock.state.workflowRuns.find((x) => x.run_id === 'wf_b2c3d4e5')!;
+    r.phases = [];
+    mock.emit({ type: 'workflow.updated', run: structuredClone(r) } as never);
+  });
+  const stepless = row(page, 'wf_b2c3d4e5');
+  await expect(stepless.getByTestId('line-track')).toHaveCount(0);
+  const [title, phase, trunk, steps] = await Promise.all([
+    box(stepless.locator('.title')),
+    box(stepless.locator('.phase')),
+    box(stepless.getByTestId('line-trunk')),
+    page
+      .getByTestId('home-group-head')
+      .first()
+      .locator('.steps')
+      .evaluate((e) => e.getBoundingClientRect().left),
+  ]);
+  expect(phase.top).toBeGreaterThanOrEqual(title.bottom - 1);
+  expect(Math.abs(trunk.right - steps)).toBeLessThanOrEqual(1);
+});
+
+test('the group header and the fold are informational: the trunk passes, no branch (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  for (const id of ['home-group-head', 'home-fold']) {
+    const trunk = pane(page).getByTestId(id).first().getByTestId('line-trunk');
+    await expect(trunk).toHaveAttribute('data-variant', 'through');
+    await expect(trunk.locator('path')).toHaveCount(1);
+    await expect(trunk.locator('line')).toHaveCount(0);
+  }
+  await expect(pane(page).getByTestId('home-lane-head').first().getByTestId('line-trunk')).toHaveAttribute(
+    'data-variant',
+    'head',
+  );
+});
+
+test('in a pane under 700px the track keeps its size and the step names stay over the stations (#912)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 680, height: 900 });
+  await open(page);
+  expect(await pane(page).evaluate((e) => e.getBoundingClientRect().width)).toBeLessThanOrEqual(700);
+  const svg = page.locator('[data-testid="home-group"] [data-testid="line-track"]').first();
+  expect((await box(svg)).width).toBe(Number(await svg.getAttribute('width')));
+  for (const d of await stationOffsets(page)) expect(Math.abs(d)).toBeLessThanOrEqual(2);
 });
 
 test('a lane per open project: trunk, name, branch, counts in words; the headline counts equal the rows', async ({
@@ -789,7 +901,7 @@ test('worst case: 80-character plain titles ellipsize across the title and track
   expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
   expect(
     await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
-  ).toEqual([24]);
+  ).toEqual([44]);
   const first = row(page, 'w-0').locator('.title');
   expect(await first.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
   expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(440);
@@ -905,7 +1017,7 @@ test('since you looked: still a 332px column at 1440x680', async ({ page }) => {
   expect((await page.getByTestId('home-side').boundingBox())!.width).toBe(332);
   expect(
     await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
-  ).toEqual([24]);
+  ).toEqual([44]);
 });
 
 test('since you looked: a finished or failed work that left Home never resumes', async ({ page }) => {
@@ -1419,7 +1531,7 @@ test('holding J moves the focus and runs no animation (#662)', async ({ page }) 
 test.describe('compact at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 
-  test('30 items: at least 12 lanes in view, 24px rows, no view header, the headline at the top, nothing cut', async ({
+  test('30 items: at least 6 lanes in view, 44px rows, no view header, the headline at the top, nothing cut', async ({
     page,
   }) => {
     await open(page);
@@ -1449,10 +1561,10 @@ test.describe('compact at 900x600', () => {
         return r.top >= box.top && r.bottom <= box.bottom;
       }).length;
     });
-    expect(inView).toBeGreaterThanOrEqual(12);
+    expect(inView).toBeGreaterThanOrEqual(6);
     expect(
       await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
-    ).toEqual([24]);
+    ).toEqual([44]);
     for (const d of await stationOffsets(page)) expect(Math.abs(d)).toBeLessThanOrEqual(2);
     await expect(page.getByTestId('home-stations')).toHaveCount(0);
     expect(await clippedText(page, 'home-pane')).toEqual([]);

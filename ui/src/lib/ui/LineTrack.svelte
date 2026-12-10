@@ -21,6 +21,8 @@
     compact?: boolean;
     /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
     branch?: boolean;
+    /** Home rows: the 6px line with a lead from x = 0 to the first station, and larger marks (#912). */
+    lane?: boolean;
     /** The current station's name: the svg's tooltip. */
     station?: string;
   }
@@ -33,6 +35,7 @@
     attempts = 1,
     compact = false,
     branch = false,
+    lane = false,
     station,
   }: Props = $props();
 
@@ -41,7 +44,8 @@
   const cy = $derived(H / 2);
   const x0 = $derived(trackBox(compact).x0);
   const step = $derived(stationPitch(count, compact));
-  const disc = $derived(compact ? 6 : 7);
+  const disc = $derived((compact ? 6 : 7) + (lane ? 1 : 0));
+  const lw = $derived(lane ? 6 : 4);
   const i = $derived(typeof at === 'number' ? at : LINE_STAGES.indexOf(at));
   const X = $derived(x0 + i * step);
   const end = $derived(W - x0);
@@ -92,6 +96,12 @@
       style:stroke={line.color}
     />
   {/if}
+  {#if lane}
+    <line class="lead" x1="0" y1={cy} x2={x0} y2={cy} stroke-width={lw} style:stroke={line.color} />
+    {#if line.cased}
+      <line class="lead-cased" x1="0" y1={cy} x2={x0} y2={cy} stroke-width="1" style:stroke="var(--ground)" />
+    {/if}
+  {/if}
   {#if ahead}
     <line
       class="ahead"
@@ -108,7 +118,15 @@
   {/if}
   <g class="trail" bind:this={trail} style:transform-origin="{x0}px {cy}px">
     {#if split > x0}
-      <line class="travelled" x1={x0} y1={cy} x2={split} y2={cy} stroke-width="4" style:stroke={line.color} />
+      <line
+        class="travelled"
+        x1={x0}
+        y1={cy}
+        x2={split}
+        y2={cy}
+        stroke-width={lw}
+        style:stroke={line.color}
+      />
       {#if line.cased}
         <line
           class="cased"
@@ -137,7 +155,7 @@
       class:passed={k < i}
       cx={x0 + k * step}
       {cy}
-      r={k < i ? 3 : 2.5}
+      r={lane ? (k < i ? 4 : 3) : k < i ? 3 : 2.5}
       stroke-width={k < i ? 2 : 1.5}
     />
   {/each}
@@ -180,7 +198,7 @@
         class="ring"
         cx={X}
         {cy}
-        r="4"
+        r={lane ? 5 : 4}
         stroke-width="2"
         style:fill="var(--ground)"
         style:stroke="var(--ink-1)"
@@ -198,7 +216,7 @@
         style:stroke="var(--ink-1)"
       />
     {:else if state === 'ended'}
-      <circle class="end" cx={X} {cy} r="3" style:fill="var(--ink-3)" />
+      <circle class="end" cx={X} {cy} r={lane ? 4 : 3} style:fill="var(--ink-3)" />
     {:else}
       <rect class="pause" x={X - 3} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
       <rect class="pause" x={X + 1} y={cy - 4} width="2" height="8" style:fill="var(--ink-1)" />
