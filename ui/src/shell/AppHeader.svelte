@@ -59,6 +59,9 @@
         openTerminals();
       }}>{t('Terminals')} <span class="count k-num">{count}</span></button
     >
+    {#if ui.settings}
+      <span class="tab here" aria-current="page" data-testid="header-settings">{t('Settings')}</span>
+    {/if}
   </nav>
   <span class="spacer" data-tauri-drag-region></span>
   <button
@@ -124,6 +127,10 @@
   .tab[aria-current='page'] {
     color: var(--ink-1);
     border-bottom-color: var(--ink-1);
+  }
+
+  .here {
+    cursor: default;
   }
 
   .count {

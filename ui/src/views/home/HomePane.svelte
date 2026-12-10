@@ -524,7 +524,7 @@
     {#if !all.length}
       <div class="specimen" data-testid="home-specimen">
         <div aria-hidden="true">
-          <div class="stations" data-testid="home-specimen-stations">
+          <div class="specimen-stations" data-testid="home-specimen-stations">
             <span></span><span></span>
             <span class="names"
               >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
@@ -635,7 +635,8 @@
   .list.toasted {
     padding-right: calc(var(--k-w-toast) + var(--k-space-5) + var(--k-s3));
   }
-  .stations {
+  .stations,
+  .specimen-stations {
     display: grid;
     grid-template-columns: var(--home-cols);
     font: var(--type-station);
@@ -682,8 +683,8 @@
     padding: var(--k-space-4) var(--k-space-6);
   }
   .specimen {
-    margin-top: var(--k-s4);
-    color: var(--ink-4);
+    margin-top: var(--k-s6);
+    color: var(--ink-3);
   }
   .specimen .head,
   .sample {
@@ -749,6 +750,9 @@
   @container (max-width: 700px) {
     .list {
       --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
+    }
+    .specimen {
+      --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track);
     }
     .stations {
       display: none;
