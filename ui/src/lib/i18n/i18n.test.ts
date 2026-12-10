@@ -102,6 +102,12 @@ describe('i18n catalogs', () => {
     expect([...keys.keys()].filter((k) => OLD_LABELS.has(k) || METAPHOR.test(k))).toEqual([]);
   });
 
+  it('de.json addresses the reader as Sie, never du', () => {
+    const du = /\b(du|dich|dir|dein(e[mnrs]?)?|euch)\b/i;
+    const forms = Object.values(de).flatMap((v) => (typeof v === 'string' ? [v] : [v.one, v.other]));
+    expect(forms.filter((f) => du.test(f))).toEqual([]);
+  });
+
   for (const [name, catalog] of Object.entries(CATALOGS)) {
     it(`${name}.json translates every key with the same placeholders`, () => {
       const problems: string[] = [];
