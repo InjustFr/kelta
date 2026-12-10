@@ -104,12 +104,12 @@
   const notes = $derived(
     strip.map((s, i) =>
       [
+        (s.state === 'now' || s.state === 'failed') && row
+          ? t('Since {time}', { time: hhmm(row.since) })
+          : null,
         s.state === 'passed' ? t('Passed') : s.state === 'ahead' ? t('Ahead') : status,
         i === 0 && (run?.started_at_ms ?? row?.started)
           ? t('started {time}', { time: hhmm((run?.started_at_ms ?? row?.started)!) })
-          : null,
-        (s.state === 'now' || s.state === 'failed') && row
-          ? t('since {time}', { time: hhmm(row.since) })
           : null,
       ]
         .filter(Boolean)
@@ -311,7 +311,7 @@
   {#if row || item}
     <header class="head" data-testid="session-header">
       <div class="id">
-        <h1 class="title" data-testid="session-title" {title}>{title}</h1>
+        <h1 class="title k-type-display" data-testid="session-title" {title}>{title}</h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
           {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
@@ -485,9 +485,6 @@
 
   .title {
     margin: 0;
-    font: var(--type-display);
-    font-stretch: 112%;
-    letter-spacing: -0.01em;
     font-size: 30px;
     white-space: nowrap;
     overflow: hidden;

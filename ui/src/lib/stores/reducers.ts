@@ -92,6 +92,34 @@ export function reduceSessions(map: SessionMap, ev: UiEvent): SessionMap {
   }
 }
 
+export interface RecentStep {
+  text: string;
+  at: number;
+  done: boolean;
+}
+
+export const RECENT_MAX = 6;
+
+export function recordRecent(
+  list: RecentStep[],
+  prev: SessionInfo | undefined,
+  next: SessionInfo,
+  at: number,
+): RecentStep[] {
+  const activity = next.claude?.activity;
+  const key = (k: { id: string | null; title: string }) => k.id ?? k.title;
+  const done = new Set(prev?.claude?.tasks.filter((k) => k.state === 'completed').map(key));
+  const added: RecentStep[] = [
+    ...(prev
+      ? (next.claude?.tasks ?? [])
+          .filter((k) => k.state === 'completed' && !done.has(key(k)))
+          .map((k) => ({ text: k.title, at, done: true }))
+      : []),
+    ...(activity && activity !== prev?.claude?.activity ? [{ text: activity, at, done: false }] : []),
+  ];
+  return added.length ? [...added, ...list].slice(0, RECENT_MAX) : list;
+}
+
 export function sessionsToMap(list: readonly SessionInfo[]): SessionMap {
   const out: SessionMap = {};
   for (const s of list) out[s.id] = s;
