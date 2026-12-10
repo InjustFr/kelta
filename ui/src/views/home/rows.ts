@@ -221,7 +221,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         key,
         project: projects.byId(s.project_id),
         started: Date.parse(s.created_at),
-        since: lastActiveMs(s),
+        since: s.status_at_ms ?? Date.parse(s.created_at),
         session: s,
         outside: null,
         run: folded.get(s.id) ?? null,
