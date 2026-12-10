@@ -439,6 +439,22 @@ async fn a_run_claude_adopted_by_its_item_opens_in_its_tab_and_release_leaves_it
 }
 
 #[tokio::test]
+async fn a_released_item_lets_go_of_the_adopted_claude() {
+    if !has_git() {
+        return;
+    }
+    let fx = Fx::new();
+    let s = run_claude(&fx);
+    let w = fx.service();
+    let item = w.claim(&project(), samples::ticket_ref(), None, None, run("run-s")).await.unwrap();
+    w.adopt_run(&item.id, &s).await.unwrap();
+
+    let done = w.release("SHOP-142", None, Some(&s.id)).await.unwrap();
+    assert_eq!((done.state, done.session_ids, done.claude_uuid), (WorkState::Finished, vec![], None));
+    assert!(w.for_session(&s.id).await.is_none());
+}
+
+#[tokio::test]
 async fn an_adopted_claude_resumes_in_the_runs_cwd() {
     if !has_git() {
         return;

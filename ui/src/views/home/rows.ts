@@ -18,6 +18,7 @@ import {
   STATE_WORD,
   stateOf,
   stateOfOutside,
+  ownSessionOf,
   stateOfRun,
   type RunState,
 } from '$lib/state';
@@ -203,7 +204,7 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
   const bySession = new Map<string, WorkflowRecentRun>();
   const taken = new Set<string>();
   const live = workflowRuns.list.filter((r) =>
-    ['needs', 'working'].includes(stateOfRun(r, sessions.all, now)),
+    ['needs', 'working'].includes(stateOfRun(r, sessions.all, now, workflowRuns.list)),
   );
   const free = () => live.filter((r) => !taken.has(r.run_id));
   const claim = (s: SessionInfo, run: WorkflowRecentRun | undefined) => {
@@ -248,7 +249,7 @@ export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRu
   });
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). A live run of a listed Needs-you session is that session's decision: one row (#612, #651). Its ended runs stay their own rows (#814). */
+/** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of a listed Needs-you session is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const groups = byTask(listed, now);
@@ -297,17 +298,22 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
     })),
     ...newestRuns(workflowRuns.list)
       .filter(
-        (run) => !foldedIds.has(run.run_id) && (asked || run.status != null || !asking.has(run.session_uuid)),
+        (run) =>
+          !foldedIds.has(run.run_id) &&
+          (asked ||
+            run.status != null ||
+            !asking.has(run.session_uuid) ||
+            !ownSessionOf(run, workflowRuns.list, sessions.all)),
       )
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
-        state: stateOfRun(run, sessions.all, now),
+        state: stateOfRun(run, sessions.all, now, workflowRuns.list),
         title: run.title ?? run.workflow,
         key: run.ticket_key,
         project: run.project_id ? projects.byId(run.project_id) : null,
         started: run.started_at_ms,
         since: run.ended_at_ms ?? run.started_at_ms,
-        session: sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null,
+        session: ownSessionOf(run, workflowRuns.list, sessions.all),
         outside: null,
         run,
         item: null,

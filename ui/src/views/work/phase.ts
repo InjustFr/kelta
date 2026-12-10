@@ -136,6 +136,10 @@ function p(
 export const questionOf = (s: SessionInfo | null | undefined): ClaudeQuestion | null =>
   (s?.lifecycle === 'live' && s.claude?.question) || null;
 
+/** A session is the item's own when it is one of its sessions or links back to it; a run's claimer that is neither only holds the claim. */
+export const ownsSession = (item: WorkItem, s: SessionInfo | null | undefined): boolean =>
+  !!s && (item.session_ids.includes(s.id) || s.work_item_id === item.id);
+
 export type ShipState = 'checks_failed' | 'conflicts' | 'checks_running' | 'ready_to_merge';
 
 export const ciRed = (ci: CiState): boolean => ci === 'failure' || ci === 'error';

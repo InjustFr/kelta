@@ -6,7 +6,7 @@ import { reviewKey } from '$lib/stores/reducers';
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
 import { sessionTitle } from '../../shell/labels';
-import { phaseOf, questionOf, workKey, type Phase } from './phase';
+import { ownsSession, phaseOf, questionOf, workKey, type Phase } from './phase';
 
 const ALL = { kind: 'all' } as const;
 
@@ -56,10 +56,12 @@ export function prOf(item: WorkItem): Review | null {
   );
 }
 
-/** The session asking a question for the item (#356): its run's session (a workflow), else its own. */
+/** The session asking a question for the item (#356): its own session, a workflow run's included; never a session that only holds its claim (#913). */
 export function askerOf(item: WorkItem): SessionInfo | null {
   const ids = [item.run?.session_id, ...item.session_ids];
-  return ids.map((id) => (id ? sessions.get(id) : null)).find((s) => questionOf(s)) ?? null;
+  return (
+    ids.map((id) => (id ? sessions.get(id) : null)).find((s) => ownsSession(item, s) && questionOf(s)) ?? null
+  );
 }
 
 export function phaseNow(item: WorkItem): Phase {

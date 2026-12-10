@@ -105,6 +105,38 @@ describe('a run a newer run of its ticket replaced (#891)', () => {
   });
 });
 
+describe('runs launched by one session (#913)', () => {
+  it('none is that session: its question and last message are not theirs', () => {
+    const orchestrator = Object.values(sessions.byId).find((x) => x.kind.type === 'claude' && x.claude)!;
+    const uuid = orchestrator.claude!.session_uuid;
+    sessions.byId = {
+      ...sessions.byId,
+      [orchestrator.id]: { ...orchestrator, status: 'needs_input' },
+    };
+    const base = workflowRuns.list.find((r) => r.status === 'failed')!;
+    workflowRuns.list = ['wf_a', 'wf_b', 'wf_c'].map((run_id, i) => ({
+      ...base,
+      run_id,
+      session_uuid: uuid,
+      status: null,
+      ticket_key: `T-${i}`,
+      last_activity_ms: Date.now(),
+    }));
+    const rows = homeRows(Date.now(), true).filter((r) => r.id.startsWith('wf_'));
+    expect(rows.map((r) => r.id)).toEqual(['wf_a', 'wf_b', 'wf_c']);
+    expect(rows.every((r) => r.session === null && r.state === 'working')).toBe(true);
+  });
+
+  it('a lone run is its session', () => {
+    const own = Object.values(sessions.byId).find((x) => x.kind.type === 'claude' && x.claude)!;
+    const base = workflowRuns.list.find((r) => r.status === 'failed')!;
+    workflowRuns.list = [
+      { ...base, run_id: 'wf_solo', session_uuid: own.claude!.session_uuid, status: null },
+    ];
+    expect(homeRows(Date.now(), true).find((r) => r.id === 'wf_solo')!.session?.id).toBe(own.id);
+  });
+});
+
 describe('the badge equals the decisions waiting (#651)', () => {
   it.each<[string, () => void]>([
     ['the mock as loaded', () => {}],
@@ -509,6 +541,25 @@ describe('a run folds into its session row (#696)', () => {
       'failed',
     ]);
     expect(decisions().filter((r) => r.id === NEEDS)).toHaveLength(1);
+  });
+
+  it('an asking orchestrator keeps its several live runs as rows (#919)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    const child = (run_id: string) => ({ ...live, run_id, ticket_key: null });
+    workflowRuns.list = [child('wf_o1'), child('wf_o2'), child('wf_o3')];
+    const rows = homeRows();
+    expect(rows.filter(isRunRow).map((r) => r.id)).toEqual(['wf_o1', 'wf_o2', 'wf_o3']);
+    expect(rows.find((r) => r.id === NEEDS)!.run).toBeNull();
+  });
+
+  it('an asking session folds its single live run (#919)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    workflowRuns.list = [live];
+    const rows = homeRows();
+    expect(rows.some((r) => r.id === live.run_id)).toBe(false);
+    expect(rows.find((r) => r.id === NEEDS)!.run?.run_id).toBe(live.run_id);
   });
 
   it('the palette still lists every run as its own row', () => {

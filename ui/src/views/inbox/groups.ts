@@ -166,8 +166,8 @@ export function nowSections(input: NowInput): Section[] {
   }
 
   // Plain sessions asking (WaitingUser is idle, never "needs you"), or with an `ask` question (#356);
-  // a listed item's run session shows its question on that item's row (a permission prompt stays a row here).
-  const runIds = new Set(input.work.map((w) => w.item.run?.session_id));
+  // a listed item's own session shows its question on that item's row (a permission prompt stays a row here).
+  const runIds = new Set(input.work.flatMap((w) => w.item.session_ids));
   for (const s of input.sessions)
     if (
       !(s.work_item_id && itemIds.has(s.work_item_id)) &&

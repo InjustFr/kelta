@@ -546,21 +546,27 @@ describe('ask questions (#356)', () => {
     claude: { ...samples.sessionInfo.claude!, question },
   });
 
-  it("lists a plain asking session in Claude needs you, not a listed item's run session", () => {
-    const claimed = entry('asking', 'needs_you', {
-      run: {
-        name: 'w',
-        run_id: 'r',
-        session_id: 'orch',
-        phase: null,
-        state: 'running',
-        note: null,
-        sha: null,
-      },
-    });
-    const sections = nowSections({ ...empty, work: [claimed], sessions: [asking('solo'), asking('orch')] });
+  const holder = (id: string) => ({
+    name: 'w',
+    run_id: 'r',
+    session_id: id,
+    phase: null,
+    state: 'running' as const,
+    note: null,
+    sha: null,
+  });
+
+  it("hides a listed item's own asking session behind its row", () => {
+    const own = entry('asking', 'needs_you', { run: holder('own'), session_ids: ['own'] });
+    const sections = nowSections({ ...empty, work: [own], sessions: [asking('solo'), asking('own')] });
     const ids = sections.find((s) => s.id === 'needs_you')!.rows.map((r) => r.id);
-    expect(ids).toEqual([`w:${claimed.item.id}`, 's:solo']);
+    expect(ids).toEqual([`w:${own.item.id}`, 's:solo']);
+  });
+
+  it('lists an orchestrator asking while it only holds claims on three items (#913)', () => {
+    const items = [1, 2, 3].map(() => entry('run', 'in_flight', { run: holder('orch') }));
+    const sections = nowSections({ ...empty, work: items, sessions: [asking('orch')] });
+    expect(sections.find((s) => s.id === 'needs_you')!.rows.map((r) => r.id)).toEqual(['s:orch']);
   });
 
   it("keeps a listed item's run session at a plain permission prompt in Claude needs you", () => {
