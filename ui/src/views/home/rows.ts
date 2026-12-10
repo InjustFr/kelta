@@ -436,7 +436,10 @@ export const isPlain = (r: Pick<BaseRow, 'session' | 'run' | 'terminal' | 'attem
 export const isIdle = (
   r: Pick<BaseRow, 'state' | 'item' | 'session' | 'run' | 'terminal' | 'attempts'>,
 ): boolean =>
-  isPlain(r) && (r.state === 'turn' || r.state === 'finished') && !kindOf(r) && !r.item?.auto_finish;
+  isPlain(r) &&
+  (r.state === 'turn' || r.state === 'finished') &&
+  !kindOf(r) &&
+  !(r.item?.auto_finish && r.session?.lifecycle !== 'dormant');
 
 export const PINNED_LAST = 2;
 

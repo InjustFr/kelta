@@ -31,7 +31,7 @@ import {
   wordOf,
   type Lane,
 } from './lanes';
-import { decisions, kindOf, sectionOf, type HomeRow } from './rows';
+import { decisions, isIdle, kindOf, sectionOf, type HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
 const MIDNIGHT = new Date(2026, 11, 9).getTime();
@@ -565,8 +565,17 @@ describe('workflow groups', () => {
       session: { lifecycle: 'dormant' } as SessionInfo,
     });
     const exited = row({ id: 'e', state: 'finished', session: { lifecycle: 'exited' } as SessionInfo });
-    const l = lanes([restored, exited], PROJECTS, NOW)[0]!;
-    expect(ids(l.plain)).toEqual(['r']);
+    const autoFinish = row({
+      id: 'a',
+      state: 'finished',
+      at: 0,
+      session: { lifecycle: 'dormant' } as SessionInfo,
+      item: { auto_finish: true } as HomeRow['item'],
+    });
+    expect(isIdle(autoFinish)).toBe(true);
+    expect(wordOf(autoFinish)).toBe('');
+    const l = lanes([restored, exited, autoFinish], PROJECTS, NOW)[0]!;
+    expect(ids(l.plain).sort()).toEqual(['a', 'r']);
     expect(Object.values(counts(rowsOf(l))).every((n) => n === 0)).toBe(true);
     expect(wordOf(restored)).toBe('');
   });
