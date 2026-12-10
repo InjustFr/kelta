@@ -60,6 +60,38 @@ describe('LineTrack (#650)', () => {
     }
   });
 
+  it.each([
+    [false, [28, 84, 140, 196, 252]],
+    [true, [20, 60, 100, 140, 180]],
+  ])('five stations on the mockup pitch (compact %s)', (compact, xs) => {
+    const { all } = draw({ at: 'plan', compact });
+    const cx = [...all('.station, .train')].map((c) => Number(c.getAttribute('cx')));
+    expect(cx.sort((a, b) => a - b)).toEqual(xs);
+  });
+
+  it('passed stations are r=3 with a 2px ink stroke, those ahead r=2.5 with 1.5px', () => {
+    const { all } = draw({ at: 'review' });
+    const stations = [...all('.station')];
+    expect(stations.map((c) => c.classList.contains('passed'))).toEqual([true, true, false, false]);
+    expect(stations.map((c) => [c.getAttribute('r'), c.getAttribute('stroke-width')])).toEqual([
+      ['3', '2'],
+      ['3', '2'],
+      ['2.5', '1.5'],
+      ['2.5', '1.5'],
+    ]);
+  });
+
+  it('failed: no station past the bar', () => {
+    const { all } = draw({ at: 'build', state: 'failed' });
+    expect([...all('.station')].map((c) => c.getAttribute('cx'))).toEqual(['28']);
+  });
+
+  it('done: every station passed, the row dimmed', () => {
+    const { all, svg } = draw({ at: 'done', state: 'merged' });
+    expect(all('.station.passed')).toHaveLength(4);
+    expect(svg.classList.contains('settled')).toBe(true);
+  });
+
   it('merged: ring', () => expect(draw({ at: 'done', state: 'merged' }).q('.ring')).not.toBeNull());
 
   it('released: capsule', () =>
@@ -82,7 +114,7 @@ describe('LineTrack (#650)', () => {
     const { svg, q } = draw({ at: 'build', compact: true, branch: true });
     expect(svg.getAttribute('width')).toBe('200');
     expect(svg.getAttribute('height')).toBe('24');
-    expect(q('.branch')!.getAttribute('d')).toBe('M2 4 L10 12 H16');
+    expect(q('.branch')!.getAttribute('d')).toBe('M2 4 L10 12 H20');
   });
 
   it('cased line and no colour', () => {
@@ -105,9 +137,9 @@ describe('LineTrack (#650)', () => {
     expect(animate.mock.instances).toEqual([q('.trail'), q('.ahead'), q('.mark'), q('.mark')]);
     expect(animate.mock.calls[0]![0]).toEqual([{ transform: 'scaleX(0.5)' }, { transform: 'none' }]);
     expect(animate.mock.calls[1]![0]).toEqual([{ transform: 'scaleX(1.5)' }, { transform: 'none' }]);
-    expect(animate.mock.calls[2]![0][0]).toEqual({ transform: 'translateX(-66px)' });
+    expect(animate.mock.calls[2]![0][0]).toEqual({ transform: 'translateX(-56px)' });
     expect(animate.mock.calls[3]![1]).toMatchObject({ delay: 420 });
-    expect(q('.ahead')!.style.transformOrigin).toBe('270px 14px');
+    expect(q('.ahead')!.style.transformOrigin).toBe('252px 14px');
     await rerender({ color: 'line:azure', at: 'build' });
     expect(animate).toHaveBeenCalledTimes(4);
     vi.unstubAllGlobals();

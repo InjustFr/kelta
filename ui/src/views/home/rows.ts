@@ -196,6 +196,24 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
   return bySession;
 }
 
+const slotOf = (r: WorkflowRecentRun): string | null => {
+  const ticket = r.ticket_number ?? r.ticket_key;
+  return ticket == null ? null : `${r.workflow}/${(r.project_id ?? r.project ?? '').toLowerCase()}#${ticket}`;
+};
+
+/** One run per workflow, project and ticket, the newest start, as the board's one card per ticket (#891): a pass a resume replaced is not a row. */
+export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRun[] {
+  const newest = new Map<string, number>();
+  for (const r of runs) {
+    const slot = slotOf(r);
+    if (slot) newest.set(slot, Math.max(newest.get(slot) ?? 0, r.started_at_ms));
+  }
+  return runs.filter((r) => {
+    const slot = slotOf(r);
+    return !slot || newest.get(slot) === r.started_at_ms;
+  });
+}
+
 /** `asked` keeps every run as its own row (the palette finds every run). A live run of a listed Needs-you session is that session's decision: one row (#612, #651). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
@@ -243,7 +261,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
       run: null,
       item: null,
     })),
-    ...workflowRuns.list
+    ...newestRuns(workflowRuns.list)
       .filter(
         (run) => !foldedIds.has(run.run_id) && (asked || run.status != null || !asking.has(run.session_uuid)),
       )
