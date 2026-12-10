@@ -35,13 +35,18 @@
   const W = $derived(compact ? 200 : 280);
   const H = $derived(compact ? 24 : 28);
   const cy = $derived(H / 2);
-  const x0 = $derived(branch ? 16 : 6);
-  const step = $derived((W - x0 - 10) / 4);
+  const x0 = $derived(compact ? 20 : 28);
+  const step = $derived(compact ? 40 : 56);
+  const disc = $derived(compact ? 6 : 7);
   const i = $derived(LINE_STAGES.indexOf(at));
   const X = $derived(x0 + i * step);
   const end = $derived(x0 + 4 * step);
   const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
   const ahead = $derived((state === 'working' || state === 'paused') && i < 4);
+  const settled = $derived(state === 'merged' || state === 'released');
+  const stations = $derived(
+    LINE_STAGES.map((stage, k) => ({ stage, k })).filter(({ k }) => k !== i && (k < i || state !== 'failed')),
+  );
   const n = $derived(Math.min(attempts, 3));
   const split = $derived(n > 1 && i > 0 ? X - step / 2 : X);
   const offsets = $derived(Array.from({ length: n > 1 ? n : 0 }, (_, k) => (k - (n - 1) / 2) * 4));
@@ -70,6 +75,7 @@
   data-state={state}
   data-at={at}
   data-station={station}
+  class:settled
 >
   {#if station}<title>{station}</title>{/if}
   {#if branch}
@@ -121,13 +127,23 @@
       style:stroke={line.color}
     />
   {/each}
+  {#each stations as { stage, k } (stage)}
+    <circle
+      class="station"
+      class:passed={k < i}
+      cx={x0 + k * step}
+      {cy}
+      r={k < i ? 3 : 2.5}
+      stroke-width={k < i ? 2 : 1.5}
+    />
+  {/each}
   <g class="mark" bind:this={mark}>
     {#if state === 'working'}
       <circle
         class="train"
         cx={X}
         {cy}
-        r="5"
+        r={disc}
         stroke-width="2"
         style:fill="var(--ink-1)"
         style:stroke="var(--ground)"
@@ -137,7 +153,7 @@
         class="lamp"
         cx={X}
         {cy}
-        r="5"
+        r={disc}
         stroke-width="2"
         style:fill="var(--signal-mark)"
         style:stroke="var(--ground)"
@@ -147,7 +163,7 @@
         class="pulse"
         cx={X}
         {cy}
-        r="5"
+        r={disc}
         fill="none"
         stroke-width="2"
         style:stroke="var(--signal-mark)"
@@ -192,6 +208,30 @@
     flex: none;
     max-width: 100%;
     height: auto;
+  }
+
+  .k-line-track.settled {
+    opacity: 0.55;
+  }
+
+  .station {
+    fill: var(--ground);
+    stroke: var(--ink-4);
+  }
+
+  .station.passed {
+    stroke: var(--ink-1);
+  }
+
+  .settled .station {
+    fill: var(--ink-1);
+  }
+
+  @media (forced-colors: active) {
+    .station,
+    .station.passed {
+      stroke: CanvasText;
+    }
   }
 
   .pulse {

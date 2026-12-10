@@ -100,6 +100,8 @@
   --k-h-lane: 28px;
   --k-w-lane-title: 300px;
   --k-w-lane-track: 280px;
+  --k-w-station-x0: 28px;
+  --k-w-station-pitch: 56px;
   --k-w-lane-time: 88px;
   --k-w-toast: 360px;
   --k-h-strip: 80px;
@@ -220,6 +222,8 @@
     --k-h-lane: 24px;
     --k-w-lane-title: 240px;
     --k-w-lane-track: 200px;
+    --k-w-station-x0: 20px;
+    --k-w-station-pitch: 40px;
     --k-w-lane-time: 64px;
     --k-h-strip: 40px;
   }
