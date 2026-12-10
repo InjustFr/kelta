@@ -12,6 +12,7 @@ const draw = (props: {
   attempts?: number;
   compact?: boolean;
   branch?: boolean;
+  lane?: boolean;
   color?: string | null;
 }) => {
   const { container, rerender } = render(LineTrack, { props: { color: 'line:azure', ...props } });
@@ -142,6 +143,24 @@ describe('LineTrack (#650)', () => {
     expect(svg.getAttribute('width')).toBe('200');
     expect(svg.getAttribute('height')).toBe('24');
     expect(q('.branch')!.getAttribute('d')).toBe('M2 4 L10 12 H20');
+  });
+
+  it('Home lane: 6px line, a lead from x=0, larger marks (#912)', () => {
+    const first = draw({ at: 0, count: 4, lane: true });
+    expect(first.q('.travelled')).toBeNull();
+    expect(first.q('.lead')!.getAttribute('x1')).toBe('0');
+    expect(first.q('.lead')!.getAttribute('x2')).toBe('28');
+    expect(first.q('.lead')!.getAttribute('stroke-width')).toBe('6');
+    expect(first.q('.train')!.getAttribute('r')).toBe('8');
+    expect(first.all('.station')[0]!.getAttribute('r')).toBe('3');
+    const third = draw({ at: 2, count: 4, lane: true, color: 'line:teal-cased' });
+    expect(third.q('.travelled')!.getAttribute('stroke-width')).toBe('6');
+    expect(third.q('.lead-cased')!.style.stroke).toBe('var(--ground)');
+    expect(third.all('.station')[0]!.getAttribute('r')).toBe('4');
+    expect(draw({ at: 1, compact: true, lane: true }).q('.train')!.getAttribute('r')).toBe('7');
+    expect(draw({ at: 1, state: 'merged', lane: true }).q('.ring')!.getAttribute('r')).toBe('5');
+    expect(draw({ at: 1, state: 'ended', lane: true }).q('.end')!.getAttribute('r')).toBe('4');
+    expect(draw({ at: 1 }).q('.lead')).toBeNull();
   });
 
   it('cased line and no colour', () => {

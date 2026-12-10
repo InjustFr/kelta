@@ -536,7 +536,7 @@
           aria-label={lane.project?.name ?? t('No project')}
         >
           <div class="head" data-testid="home-lane-head" data-project={lane.key}>
-            <LineTrunk color={lane.project?.color} head end={!rowsOf(lane).length} />
+            <LineTrunk color={lane.project?.color} variant="head" end={!rowsOf(lane).length} />
             <span class="name">{lane.project?.name ?? t('No project')}</span>
             {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
             <span class="words">{lane.words}</span>
@@ -549,7 +549,7 @@
             {@const width = pitch || 2 * trackBox(compact.current).x0}
             <div data-testid="home-group" data-workflow={g.workflow}>
               <div class="group-head" data-testid="home-group-head" aria-hidden="true">
-                <LineTrunk color={lane.project?.color} />
+                <LineTrunk color={lane.project?.color} variant="through" />
                 <span class="workflow"
                   >{g.workflow}{#if g.running}<span class="running">
                       · {tn('{n} running', '{n} running', g.running)}</span
@@ -583,7 +583,7 @@
                     if (!expanded.delete(g.key)) expanded.add(g.key);
                   }}
                 >
-                  <LineTrunk color={lane.project?.color} />
+                  <LineTrunk color={lane.project?.color} variant="through" />
                   {foldLabel(g)}
                   <Icon name={doneShown(g) ? 'chevron-down' : 'chevron-right'} size={14} />
                 </button>
@@ -602,10 +602,10 @@
       <div class="specimen" data-testid="home-specimen">
         <div aria-hidden="true">
           <div class="head">
-            <LineTrunk color={null} head />
+            <LineTrunk color={null} variant="head" />
             <span class="name">{t('Project')}</span>
           </div>
-          <div class="sample">
+          <div class="sample" style:--trunk-end="4">
             <LineTrunk color={null} />
             <span class="title">{t('Your first piece of work')}</span>
           </div>
@@ -879,11 +879,13 @@
   .sample {
     display: grid;
     grid-template-columns: var(--home-cols);
-    align-items: center;
-    height: var(--k-h-lane);
+    grid-template-rows: 1fr var(--k-h-lane);
+    height: var(--k-h-lane-row);
   }
   .sample .title {
-    grid-column: 2 / -1;
+    grid-row: 1;
+    grid-column: 2 / 4;
+    align-self: end;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -951,16 +953,13 @@
       display: none;
     }
   }
-  /* A narrow pane keeps the status word: the track shrinks, the group's step names go. */
+  /* A narrow pane keeps the status word and the full-size track: the title column shrinks first. */
   @container (max-width: 700px) {
     .list {
-      --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
+      --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track) minmax(96px, 1fr) 64px;
     }
     .specimen {
       --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track);
-    }
-    .steps {
-      display: none;
     }
   }
   .foot {

@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  // One Home row (#658): 28px, one line: title, track, status word, time in the state.
+  // One Home row (#658, #912): two lines. The name above; below it the project line, unbroken to the stations, then status word and time.
   import { t } from '$lib/i18n/index.svelte';
   import { STATE_MARK } from '$lib/state';
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
@@ -43,6 +43,7 @@
   const shown = $derived(shownState(row));
   const detail = $derived(detailOf(row));
   const track = $derived(trackOf(row));
+  const settled = $derived(track?.state === 'merged' || track?.state === 'released');
 
   // The full title shows after 500 ms of hover: a one-shot, always cleared.
   let tip = $state(false);
@@ -70,6 +71,7 @@
   data-state={row.state}
   data-target={target || undefined}
   data-project={row.project?.id}
+  style:--trunk-end={track || row.run ? undefined : 4}
   aria-selected={selected}
   onclick={(e) => {
     onselect();
@@ -78,10 +80,9 @@
     dropRepeatClicks();
   }}
 >
-  <LineTrunk color={row.project?.color} />
+  <LineTrunk color={row.project?.color} dim={settled} />
   <span
     class="title"
-    class:wide={!row.run}
     role="presentation"
     onpointerenter={() => hover(true)}
     onpointerleave={() => hover(false)}
@@ -90,7 +91,7 @@
       >{/if}</span
   >
   {#if track}
-    <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} {...track} />
+    <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} lane {...track} />
   {:else if row.run}
     <span class="phase">{row.run.phase}</span>
   {/if}
@@ -114,7 +115,8 @@
     grid-template-columns: var(--home-cols);
     align-items: center;
     width: 100%;
-    height: var(--k-h-lane);
+    grid-template-rows: 1fr var(--k-h-lane);
+    height: var(--k-h-lane-row);
     padding: 0;
     border: 0;
     border-bottom: 1px solid var(--rule-1);
@@ -148,11 +150,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 var(--k-s3) 0 var(--k-s1);
-  }
-  .title.wide {
+    grid-row: 1;
     grid-column: 2 / 4;
+    align-self: end;
+  }
+  .row > :global(.k-line-track) {
+    grid-row: 2;
+    grid-column: 3;
   }
   .phase {
+    grid-row: 2;
+    grid-column: 3;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -164,6 +172,7 @@
     color: var(--ink-3);
   }
   .status {
+    grid-row: 2;
     font: var(--type-body);
     min-width: 0;
     overflow: hidden;
@@ -185,6 +194,7 @@
     color: var(--ink-3);
   }
   .time {
+    grid-row: 2;
     font: var(--type-meta);
     text-align: right;
     color: var(--ink-3);
@@ -194,7 +204,7 @@
   .tip {
     position: absolute;
     left: 28px;
-    top: var(--k-h-lane);
+    top: var(--k-h-lane-row);
     z-index: 1;
     max-width: min(600px, 90%);
     padding: var(--k-s1) var(--k-s2);

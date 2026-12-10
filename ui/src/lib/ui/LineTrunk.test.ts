@@ -1,0 +1,37 @@
+import { render } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+
+import LineTrunk from './LineTrunk.svelte';
+
+const draw = (props: { variant?: 'head' | 'through' | 'row'; dim?: boolean; color?: string | null }) => {
+  const { container } = render(LineTrunk, { props: { color: 'line:azure', ...props } });
+  return container.querySelector('svg')!;
+};
+
+describe('LineTrunk (#912)', () => {
+  it('through: the vertical trunk only', () => {
+    const svg = draw({ variant: 'through' });
+    expect(svg.dataset.variant).toBe('through');
+    expect(svg.querySelectorAll('path')).toHaveLength(1);
+    expect(svg.querySelector('path')!.getAttribute('d')).toBe('M8 0V28');
+    expect(svg.querySelector('line')).toBeNull();
+  });
+
+  it('head: the 12×6 swatch and the trunk down', () => {
+    const svg = draw({ variant: 'head' });
+    expect(svg.dataset.variant).toBe('head');
+    expect(svg.querySelector('path')!.getAttribute('d')).toBe('M2 14H14M8 14V28');
+    expect(svg.querySelector('path')!.getAttribute('stroke-width')).toBe('6');
+  });
+
+  it('row: trunk, 45° branch and a lead to the right edge, the lead dims alone', () => {
+    const svg = draw({ dim: true });
+    expect(svg.dataset.variant).toBe('row');
+    const [trunk, branch] = svg.querySelectorAll('path');
+    expect(trunk!.getAttribute('d')).toBe('M8 0V51');
+    expect(branch!.getAttribute('d')).toBe('M8 29L16 37H24');
+    expect(svg.querySelector('line')!.getAttribute('x2')).toBe('100%');
+    expect(svg.querySelector('.lead')!.classList.contains('dim')).toBe(true);
+    expect(trunk!.closest('.lead')).toBeNull();
+  });
+});

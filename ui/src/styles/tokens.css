@@ -98,6 +98,7 @@
   --k-h-menu-item: 28px;
   --k-h-app-header: 44px;
   --k-h-lane: 28px;
+  --k-h-lane-row: 52px;
   --k-w-lane-title: 300px;
   --k-w-lane-track: 280px;
   --k-w-station-x0: 28px;
@@ -220,6 +221,7 @@
   :root {
     --k-h-app-header: 40px;
     --k-h-lane: 24px;
+    --k-h-lane-row: 44px;
     --k-w-lane-title: 240px;
     --k-w-lane-track: 200px;
     --k-w-station-x0: 20px;
