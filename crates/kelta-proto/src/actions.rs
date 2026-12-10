@@ -184,6 +184,9 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("decision.choose.7", "Choose 7", ["7"], linux["7"], None, Page),
     a!("decision.choose.8", "Choose 8", ["8"], linux["8"], None, Page),
     a!("decision.choose.9", "Choose 9", ["9"], linux["9"], None, Page),
+    a!("compare.prev", "Previous attempt", ["left"], linux["left"], None, Page),
+    a!("compare.next", "Next attempt", ["right"], linux["right"], None, Page),
+    a!("compare.keep", "Keep the selected attempt", [], None, Page),
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),
     a!("toast.run_last", "Run last toast action", ["cmd+shift+o"], Some("o"), Global),
     // Quick capture (DIRECTION §5.4, #578); Linux derives ctrl+shift+n.
@@ -343,6 +346,8 @@ mod tests {
             ("diff.prev_hunk".into(), vec![","]),
             ("diff.comment".into(), vec!["c"]),
             ("diff.viewed".into(), vec!["v"]),
+            ("compare.prev".into(), vec!["left"]),
+            ("compare.next".into(), vec!["right"]),
         ];
         for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] {
             keys.push((format!("decision.choose.{n}"), vec![n]));
@@ -355,6 +360,7 @@ mod tests {
         }
         assert_eq!(find("lane.drop").unwrap().mac, ["cmd+backspace"]);
         assert!(find("work.menu").unwrap().mac.is_empty());
+        assert!(find("compare.keep").unwrap().mac.is_empty());
         assert_eq!(find("work.ship").unwrap().prefix, None);
         assert_eq!(find("palette.open").unwrap().label, "Find work");
         assert_eq!(find("overview.open").unwrap().label, "Home");

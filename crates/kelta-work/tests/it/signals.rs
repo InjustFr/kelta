@@ -319,6 +319,25 @@ fn spawn_args(fx: &Fx) -> serde_json::Value {
 }
 
 #[tokio::test]
+async fn diff_against_another_item_compares_both_working_trees() {
+    need_git!();
+    let fx = Fx::new();
+    let (w, a, _) = started(&fx).await;
+    let mut t = samples::ticket_ref();
+    t.key = "SHOP-142".into();
+    let b = w.start(w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap()).await.unwrap();
+    std::fs::write(a.worktree.join("one.rs"), "1\n").unwrap();
+    std::fs::write(b.worktree.join("two.rs"), "2\n").unwrap();
+
+    let s = w.diff(&a.id, false, None, None, Some(&b.id)).await.unwrap();
+    let theirs = git(&b.worktree, &["rev-parse", &format!("refs/kelta/wi/{}/compare", b.id)]);
+    let ours = git(&a.worktree, &["rev-parse", &format!("refs/kelta/wi/{}/compare", a.id)]);
+    assert_eq!(fx.core.written_text(&s.id), format!("git diff {theirs} {ours}\r"));
+    let files = git(&a.worktree, &["diff", "--name-only", &theirs, &ours]);
+    assert_eq!(files.lines().collect::<Vec<_>>(), ["one.rs", "two.rs"]);
+}
+
+#[tokio::test]
 async fn ready_for_review_is_the_delta_since_the_last_look() {
     need_git!();
     let fx = Fx::new();
@@ -338,32 +357,32 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     assert_eq!(git(&wt, &["show", &format!("{last}:login.rs")]), "fn a() {}\nfn b() {}");
 
     // `v`: the delta range (shell without review_args), then in nvim.
-    let s = w.diff(&item.id, true, None, None).await.unwrap();
+    let s = w.diff(&item.id, true, None, None, None).await.unwrap();
     let base = git(&wt, &["merge-base", "origin/main", "HEAD"]);
     let tip = git(&wt, &["rev-parse", &last]);
     assert_eq!(fx.core.written_text(&s.id), format!("git diff {base} {tip}\r"));
     // The Story panel's Changes list, and a click on a file: the delta at that file.
     let files = w.delta_files(&item.id).await.unwrap();
     assert_eq!(files.iter().map(|f| (f.path.as_str(), f.insertions)).collect::<Vec<_>>(), [("login.rs", 2)]);
-    let s = w.diff(&item.id, true, None, Some("login.rs")).await.unwrap();
+    let s = w.diff(&item.id, true, None, Some("login.rs"), None).await.unwrap();
     assert_eq!(fx.core.written_text(&s.id), format!("git diff {base} {tip} -- 'login.rs'\r"));
     fx.settings(|s| s.editor.review_args = vec!["-c".into(), "DiffviewOpen {range}".into()]);
-    w.diff(&item.id, true, None, None).await.unwrap();
+    w.diff(&item.id, true, None, None, None).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip}")]));
-    w.diff(&item.id, true, None, Some("login.rs")).await.unwrap();
+    w.diff(&item.id, true, None, Some("login.rs"), None).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip} -- login.rs")]));
     // A name that would break out of the editor command line opens the whole delta.
-    w.diff(&item.id, true, None, Some("a|!rm x")).await.unwrap();
+    w.diff(&item.id, true, None, Some("a|!rm x"), None).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip}")]));
     // `V`: the full diff keeps `<remote>/<base>`.
-    w.diff(&item.id, false, None, None).await.unwrap();
+    w.diff(&item.id, false, None, None, None).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", "DiffviewOpen origin/main"]));
 
     // `R`: reviewed = last, the row goes.
     let out = w.mark_reviewed(&item.id).await.unwrap();
     assert!(!out.review_due && out.delta.is_none());
     assert_eq!(git(&wt, &["rev-parse", &reviewed]), tip);
-    let e = w.diff(&item.id, true, None, None).await.unwrap_err();
+    let e = w.diff(&item.id, true, None, None, None).await.unwrap_err();
     assert!(e.message.contains("Nothing new"), "{}", e.message);
     assert!(w.delta_files(&item.id).await.unwrap().is_empty());
 

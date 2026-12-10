@@ -60,6 +60,8 @@ export interface HomeRow {
   item: WorkItem | null;
   /** Attempts of one task shown as this row (#672); absent or 1: a plain row. */
   attempts?: number;
+  /** The attempts' sessions, one per attempt, in attempt order (#673 Compare). */
+  tries?: SessionInfo[];
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
@@ -109,8 +111,8 @@ const attemptOf = (s: SessionInfo) => (s.work_item_id ? work.get(s.work_item_id)
 function byTask(
   listed: readonly SessionInfo[],
   now: number,
-): { id: string; s: SessionInfo; state: RunState; attempts?: number }[] {
-  const out: { id: string; s: SessionInfo; state: RunState; attempts?: number }[] = [];
+): { id: string; s: SessionInfo; state: RunState; attempts?: number; tries?: SessionInfo[] }[] {
+  const out: { id: string; s: SessionInfo; state: RunState; attempts?: number; tries?: SessionInfo[] }[] = [];
   const tries = new Map<string, SessionInfo[]>();
   for (const s of listed) {
     const a = attemptOf(s);
@@ -134,7 +136,13 @@ function byTask(
     const s = busy ?? ss[0]!;
     // The group id keeps the row's selection when another attempt becomes the busy one.
     const id = attemptOf(s)!.group;
-    out.push({ id, s, state: busy || ss.length === 1 ? stateOf(s, now) : 'turn', attempts: ss.length });
+    out.push({
+      id,
+      s,
+      state: busy || ss.length === 1 ? stateOf(s, now) : 'turn',
+      attempts: ss.length,
+      tries: ss,
+    });
   }
   return out;
 }
@@ -189,7 +197,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
     listed.filter((s) => stateOf(s, now) === 'needs').map((s) => s.claude?.session_uuid),
   );
   return [
-    ...groups.map(({ id, s, state, attempts }) => {
+    ...groups.map(({ id, s, state, attempts, tries }) => {
       const key = ticketKeyOf(s);
       const name = sessionTitle(s);
       return {
@@ -205,6 +213,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         run: folded.get(s.id) ?? null,
         item: (s.work_item_id && work.get(s.work_item_id)) || null,
         attempts,
+        tries,
       };
     }),
     ...sessions.elsewhere.map((o) => ({
@@ -280,7 +289,7 @@ export async function openRow(r: HomeRow | BaseRow): Promise<void> {
 
 let lastJump: string | null = null;
 
-export const KINDS = ['question', 'turn', 'review', 'failed'] as const;
+export const KINDS = ['question', 'turn', 'review', 'failed', 'keep'] as const;
 export type DecisionKind = (typeof KINDS)[number];
 
 function reviewReady(item: WorkItem | null): boolean {
@@ -289,12 +298,13 @@ function reviewReady(item: WorkItem | null): boolean {
   return !!pr && !pr.draft && pr.ci === 'success';
 }
 
-/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand; a row of attempts is always Your turn (keep one: #673). */
+/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand; a row of attempts at its turn is the keep-one decision (#673). */
 export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): DecisionKind | null {
   if (r.state === 'needs') return 'question';
   if (r.state === 'failed') return 'failed';
+  if (r.state === 'turn' && (r.attempts ?? 1) > 1) return 'keep';
   if (r.state !== 'turn' || r.item?.auto_finish) return null;
-  return reviewReady(r.item) && (r.attempts ?? 1) <= 1 ? 'review' : 'turn';
+  return reviewReady(r.item) ? 'review' : 'turn';
 }
 
 /** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's "of N" and ⌘J all count this. */

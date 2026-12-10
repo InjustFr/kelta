@@ -43,6 +43,7 @@ describe('chrome', () => {
       'lib/ui/LineSwatch.svelte',
       'lib/ui/LineTrack.svelte',
       'lib/ui/LineTrunk.svelte',
+      'views/session/Compare.svelte',
       'views/session/StripMap.svelte',
     ]);
     expect(where(/resolveProjectColor\(/)).toEqual([

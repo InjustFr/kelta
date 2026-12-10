@@ -20,7 +20,16 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, stateTime, trackOf } from '../home/lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, openRow, type BaseRow } from '../home/rows';
+  import {
+    canDrop,
+    dropQuestion,
+    dropRow,
+    homeRows,
+    isRunRow,
+    kindOf,
+    openRow,
+    type BaseRow,
+  } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
@@ -29,10 +38,11 @@
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
-  import DiffView from './DiffView.svelte';
   import ClaudeCentre from './ClaudeCentre.svelte';
+  import Compare from './Compare.svelte';
+  import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
-  import { lastMessage, stations } from './page';
+  import { compareKeys, lastMessage, stations } from './page';
   import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
@@ -59,8 +69,9 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
+  const compare = $derived(!!row && kindOf(row) === 'keep');
   const turn = $derived(phase === 'turn');
-  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
+  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
@@ -102,7 +113,7 @@
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
-  const review = $derived(reviewing(item, phase));
+  const review = $derived(!compare && reviewing(item, phase));
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(new ReviewDraft(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
@@ -192,6 +203,7 @@
     ...(session || review ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
+    ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
     { ids: ['palette.open'] },
   ]);
@@ -292,7 +304,9 @@
         {/if}
       </section>
       <section class="centre" data-testid="session-centre">
-        {#if phase === 'failed' && row}
+        {#if compare && row}
+          <Compare {row} active={visible && focused} onleave={() => tabId === GLOBAL && back()} />
+        {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
             keys={visible && focused}

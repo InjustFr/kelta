@@ -535,6 +535,8 @@ describe('one key map (#661)', () => {
     ['lane.open', { code: 'Enter', key: 'Enter' }],
     ['page.leave', { code: 'Escape', key: 'Escape' }],
     ['page.terminal', { code: 'KeyT', key: 't' }],
+    ['compare.prev', { code: 'ArrowLeft', key: 'ArrowLeft' }],
+    ['compare.next', { code: 'ArrowRight', key: 'ArrowRight' }],
     ...Array.from({ length: 9 }, (_, i): [string, KeyboardEventInit & { code: string; key: string }] => [
       `decision.choose.${i + 1}`,
       D(i + 1),
