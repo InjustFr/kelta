@@ -35,6 +35,19 @@ async function quietIn(page: Page): Promise<string> {
     .at(-1)!.id;
 }
 
+async function stationOffsets(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const svg = document.querySelector('[data-testid="home-row"] [data-testid="line-track"]')!;
+    const box = svg.getBoundingClientRect();
+    const w = Number(svg.getAttribute('width'));
+    const [x0, pitch] = w === 280 ? [28, 56] : [20, 40];
+    return [...document.querySelectorAll('[data-testid="home-stations"] .names > span')].map((n, k) => {
+      const r = n.getBoundingClientRect();
+      return r.left + r.width / 2 - (box.left + ((x0 + k * pitch) * box.width) / w);
+    });
+  });
+}
+
 async function needs(page: Page, id: string): Promise<void> {
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
@@ -121,6 +134,13 @@ async function pushEvents(page: Page, n: number): Promise<void> {
     }
   }, n);
 }
+
+test('each station name is centred over its node on the track', async ({ page }) => {
+  await open(page);
+  const offsets = await stationOffsets(page);
+  expect(offsets).toHaveLength(5);
+  for (const d of offsets) expect(Math.abs(d)).toBeLessThanOrEqual(2);
+});
 
 test('a lane per open project: trunk, name, branch, counts in words; the headline counts equal the rows', async ({
   page,
@@ -1351,6 +1371,7 @@ test.describe('compact at 900x600', () => {
     expect(
       await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
     ).toEqual([24]);
+    for (const d of await stationOffsets(page)) expect(Math.abs(d)).toBeLessThanOrEqual(2);
     await expect(page.getByTestId('home-stations')).toContainText('Status');
     await expect(page.getByTestId('home-stations')).toContainText('In state');
     expect(await clippedText(page, 'home-pane')).toEqual([]);

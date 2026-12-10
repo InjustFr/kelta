@@ -646,8 +646,14 @@
     color: var(--ink-3);
   }
   .names {
+    display: grid;
+    grid-template-columns: repeat(5, var(--k-w-station-pitch));
+    padding-left: calc(var(--k-w-station-x0) - var(--k-w-station-pitch) / 2);
+  }
+  .names > span {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
+    white-space: nowrap;
   }
   .stations .state {
     padding-left: var(--k-s4);
