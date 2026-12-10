@@ -106,7 +106,9 @@
     ),
   );
   const stoppable = $derived(
-    !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
+    !compare &&
+      !!row &&
+      (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
   );
 
   const droppable = $derived(!!row && canDrop(row));
@@ -120,8 +122,8 @@
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
     { id: 'centre', label: review ? t('Diff') : compare ? t('Attempts') : t('Session') },
-    ...(tasks.length ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
-    ...(item
+    ...(tasks.length && !compare ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
+    ...(item && !compare
       ? [
           { id: 'pr' as const, label: t('Pull request') },
           { id: 'log' as const, label: t('Log') },
@@ -133,6 +135,7 @@
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
+  let attempts = $state<ReturnType<typeof Compare>>();
 
   let replying = $state(false);
   let quote = $state('');
@@ -195,14 +198,14 @@
     const off = pageKeys({
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
-        else if (tabId === GLOBAL) back();
+        else if (!attempts?.closeDiff() && tabId === GLOBAL) back();
       },
       'page.terminal': () => {
-        if (row) void openRow(row);
+        if (row && !compare) void openRow(row);
       },
       'lane.reply': () => {
         if (toShip) ship?.request();
-        else if (session) void reply();
+        else if (session && !compare) void reply();
       },
       'lane.drop': drop,
     });
@@ -219,10 +222,12 @@
           { ids: ['decision.choose.1'], label: t('Retry') },
           { ids: ['decision.choose.2'], label: t('Open terminal') },
         ]
-      : row
+      : row && !compare
         ? [{ ids: ['page.terminal'] }]
         : []),
-    ...(session || toShip ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }] : []),
+    ...((session && !compare) || toShip
+      ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }]
+      : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
     ...(compare ? compareKeys(row?.attempts ?? 2) : []),
@@ -239,7 +244,8 @@
   data-testid="session-page"
   data-id={row?.id ?? content.id}
   bind:this={root}
-  use:onStop={() => !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
+  use:onStop={() =>
+    !compare && !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
   tabindex="0"
   role="group"
   aria-label={title}
@@ -270,7 +276,7 @@
           icon={ICON_FOR.shell}
           title={tip(t('Open terminal'), 'page.terminal')}
           data-testid="session-terminal"
-          disabled={!row}
+          disabled={!row || compare}
           onclick={() => row && void openRow(row)}>{t('Open terminal')}</Button
         >
         <Button
@@ -279,7 +285,7 @@
           icon={ICON_FOR.send}
           title={tip(toShip ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
           data-testid="session-reply"
-          disabled={!session && !toShip}
+          disabled={(!session || compare) && !toShip}
           onclick={() => (toShip ? ship?.request() : void reply())}
           >{toShip ? t('Request changes') : t('Write to Claude')}</Button
         >
@@ -299,8 +305,12 @@
       {#if compact.current && sides.length > 1}
         <Tabs items={sides} bind:value={pick} label={t('Session')} />
       {/if}
-      <section class="left" data-testid="session-left" hidden={compact.current && side === 'centre'}>
-        {#if tasks.length && (!compact.current || side === 'plan')}
+      <section
+        class="left"
+        data-testid="session-left"
+        hidden={compare || (compact.current && side === 'centre')}
+      >
+        {#if tasks.length && !compare && (!compact.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
@@ -314,14 +324,14 @@
             <ClaudeTasks {tasks} testid="session-task-list" />
           </Section>
         {/if}
-        {#if item}
+        {#if item && !compare}
           {#if !compact.current || side === 'pr'}<PullRequest {item} open />{/if}
           {#if !compact.current || side === 'log'}<Log {item} />{/if}
         {/if}
       </section>
       <section class="centre" data-testid="session-centre" hidden={compact.current && side !== 'centre'}>
         {#if compare && row}
-          <Compare {row} active={here} onleave={() => tabId === GLOBAL && back()} />
+          <Compare bind:this={attempts} {row} active={here} onleave={() => tabId === GLOBAL && back()} />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
@@ -487,6 +497,10 @@
 
   .cols:has(> .right) {
     grid-template-columns: 316px minmax(0, 1fr) 340px;
+  }
+
+  .cols:has(> .left[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .left {

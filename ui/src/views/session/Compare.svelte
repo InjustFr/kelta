@@ -39,6 +39,7 @@
   let at = $state(0);
   let picked = $state<number | null>(null);
   let diffing = $state<number | null>(null);
+  let el = $state<HTMLElement>();
   const cur = $derived(tries[Math.min(at, tries.length - 1)]);
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);
@@ -87,13 +88,30 @@
     );
   }
 
+  export function closeDiff(): boolean {
+    if (diffing === null) return false;
+    diffing = null;
+    el?.closest<HTMLElement>('[data-page]')?.focus({ preventScroll: true });
+    return true;
+  }
+
   $effect(() => {
     if (!active) return;
     return pageKeys({
       'compare.prev': () => void (at = Math.max(0, at - 1)),
       'compare.next': () => void (at = Math.min(tries.length - 1, at + 1)),
-      ...Object.fromEntries(tries.map((a) => [`decision.choose.${a.n}`, () => void (picked = a.n)])),
-      'lane.open': () => void (diffing = diffing === null && cur ? cur.n : null),
+      ...Object.fromEntries(
+        tries.map((a, i) => [
+          `decision.choose.${a.n}`,
+          () => {
+            at = i;
+            picked = a.n;
+          },
+        ]),
+      ),
+      'lane.open': () => {
+        if (!closeDiff() && cur) diffing = cur.n;
+      },
       'lane.diff': () => {
         if (!cur || !sel || sel === cur) return void toasts.info(t('Select another attempt first'));
         void diffAgainst(cur.item, sel.item.id);
@@ -103,7 +121,7 @@
   });
 </script>
 
-<section in:reveal class="compare" data-testid="compare" aria-label={t('Attempts')}>
+<section in:reveal class="compare" data-testid="compare" bind:this={el} aria-label={t('Attempts')}>
   <svg width="480" height={H} aria-hidden="true" data-testid="compare-map">
     <line x1="8" x2="120" y1={H / 2} y2={H / 2} stroke-width="4" style:stroke={line.color} />
     {#each tries as a, k (a.n)}
@@ -129,7 +147,7 @@
         size="sm"
         variant="ghost"
         title={tip(t('Back to the attempts'), 'lane.open')}
-        onclick={() => (diffing = null)}>{t('Back to the attempts')}</Button
+        onclick={() => closeDiff()}>{t('Back to the attempts')}</Button
       >
     </div>
     {#key open.item.id}
