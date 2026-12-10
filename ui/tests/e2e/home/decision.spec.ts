@@ -424,21 +424,43 @@ test('a question on a session with ended runs keeps those runs on Home and the c
   await sameN(page);
 });
 
-test('a failed run row never restarts the session that is asking (#814)', async ({ page }) => {
+async function failedRunPanel(page: Page, id: string): Promise<void> {
   await boot(page);
   await page.getByTestId('header-home').click();
-  await page.evaluate((id) => {
+  await page.evaluate((sid) => {
     const mock = window.__keltaMock!;
-    const s = mock.state.sessions.find((x) => x.id === id)!;
+    const s = mock.state.sessions.find((x) => x.id === sid)!;
     Object.assign(s, { status: 'needs_input', attention: 'none', status_at_ms: Date.now() });
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, SESSIONS.shopClaude);
-  for (let i = 0; i < 12 && (await panel(page).getAttribute('data-id')) !== 'wf_r0a7b8c9d'; i++)
+  for (let i = 0; i < 12 && (await panel(page).getAttribute('data-id')) !== id; i++)
     await panel(page).getByTestId('decision-next').click();
-  await expect(panel(page)).toHaveAttribute('data-id', 'wf_r0a7b8c9d');
+  await expect(panel(page)).toHaveAttribute('data-id', id);
   await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+}
+
+test('a failed run row that Kelta did not start on a ticket offers only Open and never restarts the session (#814)', async ({
+  page,
+}) => {
+  await failedRunPanel(page, 'wf_r0a7b8c9d');
   await expect(page.getByTestId('decision-option')).toHaveText(['1Open']);
   await page.keyboard.press('1');
+  expect(await callsOf(page, 'session_restart')).toHaveLength(0);
+  expect(await callsOf(page, 'workflow_run')).toHaveLength(0);
+});
+
+test('a failed run row offers the same restart as its page and never restarts the session (#831)', async ({
+  page,
+}) => {
+  await failedRunPanel(page, 'wf_f6a7b8c9');
+  await expect(page.getByTestId('decision-option')).toHaveText(['1Restart from Triage', '2Open']);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  expect((await callsOf(page, 'workflow_run'))[0]?.args).toMatchObject({
+    ticket: { key: 'SHOP-151' },
+    workflow: 'kelta-ticket-pass',
+  });
   expect(await callsOf(page, 'session_restart')).toHaveLength(0);
 });
 
