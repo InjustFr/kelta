@@ -816,6 +816,27 @@ test('a decision arriving runs exactly one pulse: one iteration of 900 ms, then 
   await expect.poll(() => pulses(page)).toEqual([]);
 });
 
+test('a decision arriving with the pointer over Home runs one pulse, not two (#734)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await quietHome(page);
+  const first = (await laneRowIds(page))[0]!;
+  await row(page, first).hover();
+  const arriving = (await rowYs(page))[1]![0];
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status_at_ms: Date.now() });
+    if (s.claude) {
+      s.claude.question = { question: 'Arrived?', options: ['Alpha', 'Beta'], body_html: null };
+      s.claude.preview = null;
+    }
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, arriving);
+  await expect(page.getByTestId('decision-panel')).toHaveCount(1);
+  await expect.poll(() => pulses(page)).toEqual([[900, 1]]);
+  await expect.poll(() => pulses(page)).toEqual([]);
+});
+
 test('⌘K and the New sheet open with no animation, motion on (#662)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await boot(page, 'macos');
