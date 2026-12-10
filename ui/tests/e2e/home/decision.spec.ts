@@ -275,6 +275,20 @@ test.describe('at 900x600', () => {
   });
 });
 
+test('the reply field keeps focus when the decision changes under it (#854)', async ({ page }) => {
+  await twoQuestions(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    if (s.claude) s.claude.question = null;
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+});
+
 test('U within 10 s shows the question again', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);
@@ -868,4 +882,46 @@ test('a failed answer comes back with Retry, which writes it (#797)', async ({ p
   await toast.getByRole('button', { name: /Retry/ }).click();
   await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual([PASTE('Alpha'), PASTE('Alpha'), '\r']);
   await expect(panel(page)).toHaveCount(0);
+});
+
+test('option buttons are named by their answer and carry their digit as a shortcut (#854)', async ({
+  page,
+}) => {
+  await twoQuestions(page);
+  await expect(page.getByTestId('decision-panel').getByRole('group')).toMatchAriaSnapshot(`
+    - group "First?":
+      - button "Alpha"
+      - button "Beta"
+  `);
+  const options = page.getByTestId('decision-option');
+  await expect(options.nth(0)).toHaveAttribute('aria-keyshortcuts', '1');
+  await expect(options.nth(1)).toHaveAttribute('aria-keyshortcuts', '2');
+  await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeVisible();
+});
+
+test('activating an option with the keyboard hands focus to the next decision first option (#854)', async ({
+  page,
+}) => {
+  await twoQuestions(page);
+  await page.waitForTimeout(GUARD);
+  await page.getByTestId('decision-option').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('decision-option').first()).toBeFocused();
+  await expect(page.getByTestId('decision-option').first()).toHaveText(/Gamma/);
+  await dismissToast(page);
+});
+
+test('answering the last decision with the keyboard lands on the home listbox (#854)', async ({ page }) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: { ask: { question: 'Only?', options: ['Alpha', 'Beta'] } },
+  });
+  await expect(question(page)).toHaveText('Only?');
+  await page.waitForTimeout(GUARD);
+  await page.getByTestId('decision-option').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await dismissToast(page);
 });
