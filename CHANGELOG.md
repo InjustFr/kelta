@@ -2,6 +2,21 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.26.0](https://github.com/InjustFr/kelta/compare/v1.25.0...v1.26.0) (2026-12-10)
+
+### Features
+
+* **ui:** compare attempts side by side, keep one safely ([#728](https://github.com/InjustFr/kelta/issues/728)) ([b03d1a4](https://github.com/InjustFr/kelta/commit/b03d1a409ea5605260588e5512c22f7a5066652f)), closes [#673](https://github.com/InjustFr/kelta/issues/673) [#673](https://github.com/InjustFr/kelta/issues/673)
+* **ui:** motion: the track draws, one amber pulse, the panel opens, a lane opens into its page ([#718](https://github.com/InjustFr/kelta/issues/718)) ([b938503](https://github.com/InjustFr/kelta/commit/b938503afa61b26bd21292c140f2d11ca9caf4bf))
+
+### Bug Fixes
+
+* **ui:** Home decision panel row is the Enter target; the pointer hold waits for runs to load ([#724](https://github.com/InjustFr/kelta/issues/724)) ([862a260](https://github.com/InjustFr/kelta/commit/862a260d591168d9b79b27cab398854586cb8bf9))
+* **ui:** session page fits 1100 and 900 wide: no empty right column, toasts clear the header ([#727](https://github.com/InjustFr/kelta/issues/727)) ([c29325e](https://github.com/InjustFr/kelta/commit/c29325e58e97830483f00ec058bee3953c91759a))
+* **ui:** session page keeps its Home row after Stop and follows a Retry ([#726](https://github.com/InjustFr/kelta/issues/726)) ([e538bff](https://github.com/InjustFr/kelta/commit/e538bff77424e443ff225017594b92f8d77a0f01)), closes [#722](https://github.com/InjustFr/kelta/issues/722)
+* **ui:** session page keys: Esc in two presses, Drop everywhere, footer lists keys, reply box speaks the state ([#725](https://github.com/InjustFr/kelta/issues/725)) ([8c784d8](https://github.com/InjustFr/kelta/commit/8c784d813b44ef000aa032e75ecac9b1cb56e101))
+* **ui:** session page shows the whole question, Claude's last message, time in state and station notes ([#729](https://github.com/InjustFr/kelta/issues/729)) ([583f810](https://github.com/InjustFr/kelta/commit/583f8107323c092e3a0dc3e9ef0a0fa2b21eb2f8)), closes [#720](https://github.com/InjustFr/kelta/issues/720)
+
 ## [1.25.0](https://github.com/InjustFr/kelta/compare/v1.24.0...v1.25.0) (2026-12-09)
 
 ### Features
