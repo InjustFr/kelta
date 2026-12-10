@@ -23,9 +23,9 @@
     row: BaseRow;
     active: boolean;
     onleave: () => void;
-    current?: SessionInfo;
+    onfocus?: (s: SessionInfo | undefined) => void;
   }
-  let { row, active, onleave, current = $bindable() }: Props = $props();
+  let { row, active, onleave, onfocus }: Props = $props();
 
   const tries = $derived(
     (row.tries ?? []).flatMap((s) => {
@@ -45,7 +45,7 @@
   let el = $state<HTMLElement>();
   const cur = $derived(tries[Math.min(at, tries.length - 1)]);
   $effect(() => {
-    current = cur?.session;
+    onfocus?.(cur?.session);
   });
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);

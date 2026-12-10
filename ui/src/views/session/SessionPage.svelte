@@ -73,10 +73,11 @@
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
   const group = $derived(!!row && (row.attempts ?? 1) > 1);
-  let comparing = $state(false);
-  const compare = $derived(group && (comparing || (row?.state !== 'needs' && row?.state !== 'stalled')));
+  const entered = $derived(group && row?.state !== 'needs' && row?.state !== 'stalled');
+  let latched = $state<string | null>(null);
+  const compare = $derived(group && (entered || latched === row?.id));
   $effect.pre(() => {
-    comparing = compare;
+    if (entered && row) latched = row.id;
   });
   let current = $state<SessionInfo>();
   const live = $derived(compare && current && isRunning(stateOf(current)) ? current : null);
@@ -178,7 +179,7 @@
     untrack(() => {
       replying = false;
       quote = '';
-      comparing = false;
+      latched = null;
       if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
     });
   });
@@ -396,7 +397,7 @@
         {#if compare && row}
           <Compare
             bind:this={attempts}
-            bind:current
+            onfocus={(s) => (current = s)}
             {row}
             active={here}
             onleave={() => tabId === GLOBAL && back()}
