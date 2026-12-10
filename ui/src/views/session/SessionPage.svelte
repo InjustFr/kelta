@@ -30,7 +30,6 @@
     dropRow,
     homeRows,
     isRunRow,
-    kindOf,
     openRow,
     type BaseRow,
   } from '../home/rows';
@@ -72,7 +71,7 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
-  const compare = $derived(!!row && kindOf(row) === 'keep');
+  const compare = $derived(!!row && (row.attempts ?? 1) > 1 && row.state !== 'needs');
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
@@ -301,7 +300,12 @@
           {#if project}
             <span class="project"><LineSwatch color={project.color} />{project.name}</span>
           {/if}
-          {#if branch}
+          {#if item?.attempt && !compare}
+            <span class="held" data-testid="session-attempt"
+              >{t('Attempt {n} of {total}', { n: item.attempt.n, total: item.attempt.of })}</span
+            >
+          {/if}
+          {#if branch && !compare}
             <span class="branch" data-testid="session-branch" title={branch}>{branch}</span>
           {/if}
         </p>

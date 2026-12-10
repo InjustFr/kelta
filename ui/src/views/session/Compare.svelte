@@ -4,7 +4,7 @@
   import type { FileDiff } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { workAttemptKeep, workAttemptsCommit, workAttemptsUndo, workDiffText } from '$lib/ipc/commands';
-  import { STATE_WORD, stateOf } from '$lib/state';
+  import { isRunning, STATE_WORD, stateOf } from '$lib/state';
   import { toasts, work } from '$lib/stores';
   import { projectLine } from '$lib/theme/projectColor';
   import { Button, reveal } from '$lib/ui';
@@ -31,10 +31,8 @@
       const item = s.work_item_id ? work.get(s.work_item_id) : null;
       if (!item?.attempt) return [];
       const state = stateOf(s);
-      const reason =
-        state === 'failed'
-          ? (detailOf({ id: s.id, state, run: null, session: s, item }) ?? t('Failed'))
-          : null;
+      const said = detailOf({ id: s.id, state, run: null, session: s, item });
+      const reason = state === 'failed' ? (said ?? t('Failed')) : isRunning(state) ? said : null;
       return [{ n: item.attempt.n, item, session: s, state, pr: prOf(item), reason }];
     }),
   );
@@ -211,7 +209,7 @@
           <p class="status" data-state={a.state}>
             {a.state === 'failed'
               ? failedNote(a.n, a.reason ?? t('Failed'), a.pr?.failed_check_names[0])
-              : t(STATE_WORD[a.state])}
+              : [t(STATE_WORD[a.state]), a.reason].filter(Boolean).join(', ')}
           </p>
           {#if approach}<p class="approach">{approach}</p>{/if}
           {#if usage || took != null}
@@ -250,9 +248,9 @@
       data-testid="compare-keep"
       disabled={!sel || !settled}
       title={tip(label ?? t('Keep the selected attempt'), 'work.start')}
-      onclick={() => void keep()}>{label ?? t('Select an attempt to keep')}</Button
+      onclick={() => void keep()}
+      >{!settled ? t('Wait for every attempt to finish') : (label ?? t('Select an attempt to keep'))}</Button
     >
-    {#if !settled}<p class="wait">{t('Wait for every attempt to finish')}</p>{/if}
   </div>
 </section>
 
@@ -336,11 +334,6 @@
 
   .map-label[data-state='failed'] {
     fill: var(--fail);
-  }
-
-  .wait {
-    margin: 0;
-    color: var(--ink-3);
   }
 
   .status[data-state='failed'],

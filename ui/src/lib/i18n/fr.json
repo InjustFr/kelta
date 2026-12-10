@@ -3160,5 +3160,10 @@
   "Needs a project with a git repository": "Nécessite un projet avec un dépôt git",
   "Sending…": "Envoi en cours…",
   "Your first piece of work": "Votre première tâche",
-  "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet."
+  "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet.",
+  "{total} attempts, {n} finished": {
+    "one": "{total} essais, {n} terminé",
+    "other": "{total} essais, {n} terminés"
+  },
+  "Attempt {n} of {total}": "Essai {n} sur {total}"
 }

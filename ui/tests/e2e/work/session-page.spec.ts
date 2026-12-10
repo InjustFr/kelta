@@ -1,7 +1,15 @@
 // The work session page (#657): ↩ on a Home lane opens it, Esc returns, T opens the terminal.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+import {
+  activeProject,
+  attemptStatus,
+  boot,
+  callsOf,
+  dispatch,
+  SESSIONS,
+  threeAttempts,
+} from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -202,4 +210,19 @@ test.describe('at 900x600', () => {
     await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
     await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+test('an attempt that needs you opens its own page, and its meta says which attempt (#852)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await threeAttempts(page);
+  await attemptStatus(page, { 2: 'needs_input', 3: 'working' });
+  const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+  await expect(row).toContainText('Needs you');
+  await row.locator('.title').click();
+  await expect(page.getByTestId('session-page')).toBeVisible();
+  await expect(page.getByTestId('compare')).toHaveCount(0);
+  await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
+  await expect(page.getByTestId('session-branch')).toBeVisible();
 });
