@@ -78,24 +78,20 @@ const still: TransitionConfig = { duration: 0 };
 const EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
 const DRAW = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
-export function advance(line: Element, mark: Element, from: number): void {
+export function advance(
+  { trail, mark, ahead }: { trail: Element; mark: Element; ahead?: Element | null },
+  { start, from, to, end }: { start: number; from: number; to: number; end: number },
+): void {
   if (motion() !== 'on') return;
-  line.animate([{ transform: `scaleX(${from})` }, { transform: 'none' }], {
-    duration: DURATION.draw,
-    easing: DRAW,
+  const draw = { duration: DURATION.draw, easing: DRAW };
+  trail.animate([{ transform: `scaleX(${(from - start) / (to - start)})` }, { transform: 'none' }], draw);
+  ahead?.animate([{ transform: `scaleX(${(end - from) / (end - to)})` }, { transform: 'none' }], draw);
+  mark.animate([{ transform: `translateX(${from - to}px)` }, { transform: 'none' }], draw);
+  mark.animate([{ translate: '0 0' }, { translate: '0 -4px' }, { translate: '0 0' }], {
+    duration: DURATION.tick,
+    delay: DURATION.draw,
+    easing: EASE,
   });
-  mark.animate(
-    [
-      { opacity: 0, translate: '0 -4px' },
-      { opacity: 1, translate: '0 0' },
-    ],
-    {
-      duration: DURATION.tick,
-      delay: DURATION.draw,
-      easing: EASE,
-      fill: 'backwards',
-    },
-  );
 }
 
 export const amber = (_node?: Element): TransitionConfig =>
@@ -110,6 +106,21 @@ export const pulse = (_node?: Element): TransitionConfig =>
         css: (t) => `opacity: ${0.7 * (1 - t)}; scale: ${1 + 1.4 * t}`,
       }
     : still;
+
+export function ping(node: Element | null | undefined): void {
+  if (node && motion() === 'on')
+    node.animate(
+      [
+        { opacity: 0.7, scale: '1' },
+        { opacity: 0, scale: '2.4' },
+      ],
+      {
+        delay: DURATION.amber,
+        duration: DURATION.pulse,
+        easing: EASE,
+      },
+    );
+}
 
 export const reveal = (_node?: Element): TransitionConfig =>
   motion() === 'on'

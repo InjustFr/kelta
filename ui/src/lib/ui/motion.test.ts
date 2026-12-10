@@ -9,6 +9,7 @@ import {
   morph,
   motion,
   movePair,
+  ping,
   pulse,
   resolveMotion,
   reveal,
@@ -45,7 +46,8 @@ describe('motion (#398)', () => {
     expect(motion()).toBe('off');
     expect(fadeMove(document.body).duration).toBe(0);
     expect([amber(), pulse(), reveal()].map((c) => c.duration)).toEqual([0, 0, 0]);
-    advance(document.body, document.body, 0.5);
+    advance({ trail: document.body, mark: document.body }, { start: 0, from: 1, to: 2, end: 4 });
+    ping(document.body);
     expect(animate).not.toHaveBeenCalled();
     const update = vi.fn(() => Promise.resolve());
     morph(document.body, update, 'x', 260);
@@ -58,7 +60,7 @@ describe('motion (#398)', () => {
     else proto.animate = orig;
   });
 
-  it('motion on: the line draws 420ms then the tick drops 120ms, one 900ms pulse after 160ms, a 220ms reveal, a lane opens through one view transition (#662)', async () => {
+  it('motion on: the line, the dashes and the disc draw together 420ms, then a 120ms tick; one 900ms pulse after 160ms; a 220ms reveal; a lane opens through one view transition (#662, #734)', async () => {
     const proto = Element.prototype as { animate?: unknown };
     const had = 'animate' in proto;
     const orig = proto.animate;
@@ -68,18 +70,29 @@ describe('motion (#398)', () => {
     setMotion('on');
     const a = document.createElement('div');
     const b = document.createElement('div');
-    advance(a, b, 0.5);
+    const c = document.createElement('div');
+    advance({ trail: a, mark: b, ahead: c }, { start: 0, from: 10, to: 20, end: 40 });
+    const draw = { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+    expect(animate.mock.instances).toEqual([a, c, b, b]);
+    expect(animate.mock.calls).toEqual([
+      [[{ transform: 'scaleX(0.5)' }, { transform: 'none' }], draw],
+      [[{ transform: 'scaleX(1.5)' }, { transform: 'none' }], draw],
+      [[{ transform: 'translateX(-10px)' }, { transform: 'none' }], draw],
+      [
+        [{ translate: '0 0' }, { translate: '0 -4px' }, { translate: '0 0' }],
+        { duration: 120, delay: 420, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' },
+      ],
+    ]);
+    animate.mockClear();
+    ping(a);
+    ping(null);
     expect(animate.mock.calls).toEqual([
       [
-        [{ transform: 'scaleX(0.5)' }, { transform: 'none' }],
-        { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-      ],
-      [
         [
-          { opacity: 0, translate: '0 -4px' },
-          { opacity: 1, translate: '0 0' },
+          { opacity: 0.7, scale: '1' },
+          { opacity: 0, scale: '2.4' },
         ],
-        { duration: 120, delay: 420, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)', fill: 'backwards' },
+        { delay: 160, duration: 900, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' },
       ],
     ]);
     expect(pulse()).toMatchObject({ delay: 160, duration: 900 });

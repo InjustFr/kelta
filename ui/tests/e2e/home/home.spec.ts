@@ -44,6 +44,18 @@ async function needs(page: Page, id: string): Promise<void> {
   }, id);
 }
 
+async function phase(page: Page, id: string, to: string): Promise<void> {
+  await page.evaluate(
+    ([id, to]) => {
+      const mock = window.__keltaMock!;
+      const r = mock.state.workflowRuns.find((x) => x.run_id === id)!;
+      r.phase = to!;
+      mock.emit({ type: 'workflow.updated', run: structuredClone(r) } as never);
+    },
+    [id, to],
+  );
+}
+
 /** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Home. */
 async function open(page: Page): Promise<void> {
   await boot(page);
@@ -715,7 +727,7 @@ const running = (p: Page) => p.evaluate(() => document.getAnimations().length);
 
 async function countMotion(p: Page): Promise<void> {
   await p.addInitScript(() => {
-    const w = window as unknown as { __motion: MotionCount };
+    const w = window as unknown as { __motion: MotionCount; __hold?: number };
     w.__motion = { vt: 0, animate: 0 };
     const vt = Document.prototype.startViewTransition;
     Document.prototype.startViewTransition = function (
@@ -723,15 +735,53 @@ async function countMotion(p: Page): Promise<void> {
       ...a: Parameters<Document['startViewTransition']>
     ) {
       w.__motion.vt++;
-      return vt.apply(this, a);
+      const t = vt.apply(this, a);
+      if (w.__hold !== undefined)
+        void t.ready.then(() =>
+          document.getAnimations().forEach((x) => {
+            x.pause();
+            x.currentTime = w.__hold!;
+          }),
+        );
+      return t;
     };
     const an = Element.prototype.animate;
     Element.prototype.animate = function (this: Element, ...a: Parameters<Element['animate']>) {
       w.__motion.animate++;
-      return an.apply(this, a);
+      const x = an.apply(this, a);
+      if (w.__hold !== undefined) {
+        x.pause();
+        x.currentTime = w.__hold;
+      }
+      return x;
     };
   });
 }
+
+const hold = (p: Page, ms: number) =>
+  p.evaluate((ms) => {
+    (window as unknown as { __hold?: number }).__hold = ms;
+  }, ms);
+
+const release = (p: Page) =>
+  p.evaluate(() => {
+    delete (window as unknown as { __hold?: number }).__hold;
+    document.getAnimations().forEach((a) => a.finish());
+  });
+
+const pulses = (p: Page, within = 'body') =>
+  p.evaluate(
+    (within) =>
+      document.getAnimations().flatMap((a) => {
+        const e = a.effect as KeyframeEffect | null;
+        return e?.target instanceof Element &&
+          e.target.classList.contains('pulse') &&
+          e.target.closest(within)
+          ? [[e.getTiming().duration, e.getTiming().iterations]]
+          : [];
+      }),
+    within,
+  );
 
 const motionCount = (p: Page) => p.evaluate(() => (window as unknown as { __motion: MotionCount }).__motion);
 
@@ -741,19 +791,10 @@ test('a decision arriving runs exactly one pulse: one iteration of 900 ms, then 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
   const quiet = await quietIn(page);
-  const pulses = () =>
-    page.evaluate(() =>
-      document.getAnimations().flatMap((a) => {
-        const e = a.effect as KeyframeEffect | null;
-        return e?.target instanceof Element && e.target.classList.contains('pulse')
-          ? [[e.getTiming().duration, e.getTiming().iterations]]
-          : [];
-      }),
-    );
   await needs(page, quiet);
   await expect(row(page, quiet).getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
-  await expect.poll(pulses).toEqual([[900, 1]]);
-  await expect.poll(pulses).toEqual([]);
+  await expect.poll(() => pulses(page)).toEqual([[900, 1]]);
+  await expect.poll(() => pulses(page)).toEqual([]);
 });
 
 test('⌘K and the New sheet open with no animation, motion on (#662)', async ({ page }) => {
@@ -789,6 +830,139 @@ test('Enter grows the row into its page and Esc lands on the same row, through o
   expect((await motionCount(page)).vt).toBe(2);
 });
 
+const SNAPSHOTS = /^::view-transition-(old|new)\((root|k-page)\)$/;
+
+async function expectFrame(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement)),
+    )
+    .toContain('::view-transition-old(k-page)');
+  const frame = await page.evaluate((src) => {
+    const re = new RegExp(src);
+    const html = document.documentElement;
+    const css = (pseudo: string) => getComputedStyle(html, pseudo);
+    return {
+      animated: document.getAnimations().flatMap((a) => {
+        const pseudo = (a.effect as KeyframeEffect).pseudoElement ?? '';
+        return re.test(pseudo) ? [[pseudo, (a as CSSAnimation).animationName]] : [];
+      }),
+      page: [css('::view-transition-new(k-page)').opacity, css('::view-transition-new(k-page)').mixBlendMode],
+      group: css('::view-transition-group(k-morph)').height,
+      morph: ['old', 'new'].map((w) => {
+        const c = css(`::view-transition-${w}(k-morph)`);
+        return [c.objectFit, c.height];
+      }),
+    };
+  }, SNAPSHOTS.source);
+  expect(frame.animated).toEqual([['::view-transition-old(k-page)', 'k-dim']]);
+  expect(frame.page).toEqual(['1', 'normal']);
+  expect(frame.morph).toEqual([
+    ['none', frame.group],
+    ['none', frame.group],
+  ]);
+}
+
+test('opening a lane: at 40 ms only the old page dims, the new page is drawn whole, the track is cropped not scaled (#734)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await hold(page, 40);
+  await page.keyboard.press('Enter');
+  await expectFrame(page);
+  await release(page);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await hold(page, 40);
+  await page.keyboard.press('Escape');
+  await expectFrame(page);
+  await release(page);
+  await expect(listbox(page)).toBeFocused();
+});
+
+async function expectNoGap(page: Page, svg: string, mark: string): Promise<void> {
+  const g = await page.evaluate(
+    ([svg, mark]) => {
+      const root = document.querySelector(svg!)!;
+      const rect = (s: string) => root.querySelector(s)!.getBoundingClientRect();
+      const t = rect('.trail');
+      const d = rect('.ahead');
+      const m = rect(mark!);
+      return {
+        gap: d.left - t.right,
+        ride: (m.left + m.right) / 2 - t.right,
+        opacity: getComputedStyle(root.querySelector('.mark')!).opacity,
+      };
+    },
+    [svg, mark],
+  );
+  expect(Math.abs(g.gap)).toBeLessThan(1);
+  expect(Math.abs(g.ride)).toBeLessThan(1);
+  expect(g.opacity).toBe('1');
+}
+
+test('a phase completes on Home: no gap between the solid and the dashed line, the disc rides the head (#734)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await countMotion(page);
+  await open(page);
+  const track = row(page, SESSIONS.shopClaude).getByTestId('line-track');
+  await expect(track).toHaveAttribute('data-at', 'plan');
+  await hold(page, 210);
+  await phase(page, 'wf_a1b2c3d4', 'Code');
+  await expect(track).toHaveAttribute('data-at', 'build');
+  await expectNoGap(
+    page,
+    `[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"] [data-testid="line-track"]`,
+    '.train',
+  );
+  await release(page);
+});
+
+test('a phase completes on the page: the strip draws the same way (#734)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await expect.poll(() => running(page)).toBe(0);
+  await hold(page, 210);
+  await phase(page, 'wf_a1b2c3d4', 'Code');
+  await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Code/);
+  await expectNoGap(page, '[data-testid="strip-map"] svg', '.disc');
+  await release(page);
+});
+
+test('a decision arriving on the page pulses the strip lamp once (#734)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  const quiet = await quietIn(page);
+  await row(page, quiet).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeVisible();
+  await expect.poll(() => running(page)).toBe(0);
+  await needs(page, quiet);
+  await expect.poll(() => pulses(page, '[data-testid="strip-map"]')).toEqual([[900, 1]]);
+  await expect.poll(() => pulses(page, '[data-testid="strip-map"]')).toEqual([]);
+});
+
+test('the next decision landing in the panel pulses its lamp once (#734)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  await expect(listbox(page)).toBeFocused();
+  const panel = page.getByTestId('decision-panel');
+  const first = await panel.getAttribute('data-id');
+  await expect.poll(() => running(page)).toBe(0);
+  await page.keyboard.press('Space');
+  await expect(panel).not.toHaveAttribute('data-id', first!);
+  await expect(panel.getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
+  await expect.poll(() => pulses(page, '[data-testid="decision-panel"]')).toEqual([[900, 1]]);
+});
+
 test('with reduced motion, opening a lane and Esc run no animation (#662)', async ({ page }) => {
   await countMotion(page);
   await open(page);
@@ -799,6 +973,10 @@ test('with reduced motion, opening a lane and Esc run no animation (#662)', asyn
   await page.keyboard.press('Escape');
   await expect(listbox(page)).toBeFocused();
   await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${SESSIONS.shopClaude}`);
+  expect(await running(page)).toBe(0);
+  await phase(page, 'wf_a1b2c3d4', 'Code');
+  await needs(page, await quietIn(page));
+  await expect(row(page, SESSIONS.shopClaude).getByTestId('line-track')).toHaveAttribute('data-at', 'build');
   expect(await running(page)).toBe(0);
   expect(await motionCount(page)).toEqual({ vt: 0, animate: 0 });
 });

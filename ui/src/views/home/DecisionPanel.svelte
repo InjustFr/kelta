@@ -6,7 +6,7 @@
   import { msg, t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
-  import { Button, reveal } from '$lib/ui';
+  import { Button, ping, reveal } from '$lib/ui';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
@@ -170,6 +170,14 @@
     pinned = curId;
     oncurrent(curId);
     changedAt = performance.now();
+  });
+
+  let lit: string | null | undefined;
+  $effect(() => {
+    const was = lit;
+    lit = curId;
+    if (was !== undefined && curId && curId !== was)
+      ping(document.getElementById(`home-row-${curId}`)?.querySelector('.pulse'));
   });
 
   let draft = $state('');
