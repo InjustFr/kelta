@@ -44,7 +44,7 @@ describe('chrome', () => {
     ).toEqual([]);
   });
 
-  it('paints amber only on Needs you and Your turn, the decision panel and the ship decision (#782)', () => {
+  it('paints amber only on Needs you and Your turn, the decision panel, the ship decision and the lit mark (#782, #820)', () => {
     expect(
       files
         .filter(([, s]) => /var\(--(signal|k-state-needs|k-sign-needs)/.test(s))
@@ -52,6 +52,7 @@ describe('chrome', () => {
         .sort(),
     ).toEqual([
       'lib/ui/LineTrack.svelte',
+      'lib/ui/Mark.svelte',
       'lib/ui/StateIcon.svelte',
       'shell/AppHeader.svelte',
       'shell/PaneHost.svelte',
