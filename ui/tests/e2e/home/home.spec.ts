@@ -182,6 +182,19 @@ test("J and K move the focus, Enter opens the selected row's page", async ({ pag
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
+test('the headline keeps the wide face at both densities; the row title stays at 100% (#865)', async ({
+  page,
+}) => {
+  await open(page);
+  const headline = page.getByTestId('home-headline');
+  await expect(headline).toHaveCSS('font-stretch', '112%');
+  await expect(headline).toHaveCSS('font-size', '20px');
+  await expect(row(page, SESSIONS.shopClaude).locator('.title')).toHaveCSS('font-stretch', '100%');
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await expect(headline).toHaveCSS('font-stretch', '112%');
+  await expect(headline).toHaveCSS('font-size', '17px');
+});
+
 test('one click on a row title opens its page; the rest of the row only selects (#798)', async ({ page }) => {
   await open(page);
   const r = row(page, SESSIONS.shopClaude);

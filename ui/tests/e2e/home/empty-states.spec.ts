@@ -59,6 +59,7 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   );
   await expect(block(page).locator('use[href="#i-folder-git-2"]')).toHaveCount(1);
   await expect(block(page).locator('svg.k-icon').first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(block(page).locator('.title')).toHaveCSS('font-stretch', '112%');
   await expect(page.getByRole('dialog')).toHaveCount(0); // no onboarding sheet any more
   await expect(pane(page).getByTestId('home-headline')).toHaveCount(0);
   await block(page).getByRole('button', { name: 'Add project...' }).click();

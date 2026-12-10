@@ -375,7 +375,7 @@
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length || emptyProjects.length}
-    <p class="headline" data-testid="home-headline">
+    <p class="headline k-type-status" data-testid="home-headline">
       {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
       {#if !all.length}<span>{idlePhrase(emptyProjects.length)}</span>{/if}
       {#each headline as p, i (p.bucket)}
@@ -549,8 +549,6 @@
   }
   .headline {
     grid-row: 1;
-    font: var(--type-status);
-    font-stretch: 112%;
     margin: var(--k-s3) var(--k-s4);
   }
   .headline button {
@@ -638,8 +636,7 @@
   }
   @media (max-height: 699px), (max-width: 1099px) {
     .headline {
-      font: var(--type-title);
-      font-stretch: 112%;
+      --k-type-status: var(--type-title);
       margin: var(--k-s1) var(--k-s4);
     }
     .calm {
