@@ -83,7 +83,7 @@ test.describe('new work', () => {
     const rows = page.getByTestId('home-row');
     const before = await rows.count();
     await page.keyboard.press('Meta+N');
-    await dialog(page).getByText('Try 3 ways').click();
+    await dialog(page).getByText('Try 3 ways', { exact: true }).click();
     await submitTask(page, 'shop', 'Speed up search');
     await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
     expect(await callsOf(page, 'work_attempts_start')).toHaveLength(1);
@@ -182,14 +182,8 @@ test.describe('new work', () => {
     expect(await callsOf(page, 'work_start')).toHaveLength(2);
   });
 
-  test('keys: Tab and ⇧Tab cycle projects, Enter and ⇧Enter add lines, ⌘↩ starts', async ({ page }) => {
+  test('keys: Enter and ⇧Enter add lines, ⌘↩ starts', async ({ page }) => {
     await page.keyboard.press('Meta+N');
-    await expect(page.locator('#capture-project')).toHaveValue('shop');
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#capture-project')).toHaveValue('billing');
-    await expect(text(page)).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(page.locator('#capture-project')).toHaveValue('shop');
     await page.keyboard.type('a');
     await page.keyboard.press('Enter');
     await page.keyboard.type('b');
@@ -203,11 +197,58 @@ test.describe('new work', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('an empty task starts Claude', async ({ page }) => {
+  test('an empty task starts nothing and says to describe the work', async ({ page }) => {
     await page.keyboard.press('Meta+N');
     await page.keyboard.press('Meta+Enter');
-    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
-    expect(await callsOf(page, 'work_start')).toHaveLength(1);
+    await expect(page.getByTestId('capture-error')).toHaveText('Describe the work first.');
+    await page.keyboard.press('Meta+Shift+Enter');
+    await page.getByTestId('capture-start').click();
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(0);
+    expect(await callsOf(page, 'work_plan')).toHaveLength(0);
+    expect(await callsOf(page, 'work_start')).toHaveLength(0);
+    expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
+  });
+
+  test('the sheet teaches its keys', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const keys = page.getByTestId('capture-keys');
+    await expect(keys).toContainText('⌘↩ Start');
+    await expect(keys).toContainText('⌘⇧↩ File ticket');
+    await expect(keys).toContainText('⌥T Try 3 ways');
+    await expect(keys).toContainText('⌥↑/⌥↓ Project');
+  });
+
+  test('Tab walks the field, the project, Try 3 ways and Start without changing the project', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#capture-project')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog(page).getByRole('switch', { name: 'Try 3 ways' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('capture-start')).toBeFocused();
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(text(page)).toBeFocused();
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
+  });
+
+  test('⌥↓ and ⌥↑ switch the project and a live region names it', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const live = page.getByTestId('capture-project-live');
+    await expect(live).toHaveAttribute('role', 'status');
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(page.locator('#capture-project')).toHaveValue('billing');
+    await expect(live).toHaveText(`Project: ${await projectName(page, 'billing')}`);
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('#capture-project')).toHaveValue('shop');
+    await expect(live).toHaveText('Project: Shop');
   });
 
   test('a failed start gives the text back and shows the error, and still toasts after Esc', async ({
@@ -333,7 +374,7 @@ test.describe('new work', () => {
       await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
   });
 
-  test('with a Shop row focused, N opens on Shop; Tab moves to the next project', async ({ page }) => {
+  test('with a Shop row focused, N opens on Shop; ⌥↓ moves to the next project', async ({ page }) => {
     await page.getByTestId('header-home').click();
     const row = page
       .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]')
@@ -343,9 +384,9 @@ test.describe('new work', () => {
     await page.keyboard.press('n');
     await expect(page.locator('#capture-project')).toHaveValue('shop');
     await expect(text(page)).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Alt+ArrowDown');
     await expect(page.locator('#capture-project')).toHaveValue('billing');
-    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Alt+ArrowUp');
     await expect(page.locator('#capture-project')).toHaveValue('shop');
   });
 
@@ -372,12 +413,14 @@ test.describe('new work', () => {
     page,
   }) => {
     await page.keyboard.press('Meta+N');
+    await page.keyboard.type('first');
     await page.getByTestId('capture-start').click();
     await expect(text(page)).toBeFocused();
     await page.locator('#capture-project').selectOption('billing');
     await expect(text(page)).toBeFocused();
     await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
     const before = (await callsOf(page, 'work_start')).length;
+    await page.keyboard.type('second');
     await page.keyboard.down('Meta');
     await page.keyboard.down('Enter');
     await page.keyboard.down('Enter');

@@ -37,7 +37,12 @@
   let text = $state('');
   let tries = $state(false); // Try 3 ways (#672): one start, then off again
   const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
-  const triesChord = chord('alt+t');
+  const keyHint = t('{start} Start · {ticket} File ticket · {tries} Try 3 ways · {project} Project', {
+    start: chord('mod+enter'),
+    ticket: chord('mod+shift+enter'),
+    tries: chord('alt+t'),
+    project: `${chord('alt+up')}/${chord('alt+down')}`,
+  });
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
@@ -72,7 +77,10 @@
       failure = noTracker; // the text stays
       return;
     }
-    if (kind === 'ticket' && task === '') return; // a ticket needs a title; Claude may start with none
+    if (task === '') {
+      failure = t('Describe the work first.');
+      return;
+    }
     text = '';
     failure = null;
     pending += 1;
@@ -168,13 +176,7 @@
       if ((projects.byId(projectId)?.repos.length ?? 0) > 0) {
         const plan = await workPlan({
           project_id: projectId,
-          // An empty task has no title to name the branch from, so it gets a name of its own.
-          source: {
-            kind: 'branch',
-            name: task ? '' : `wip/new-${Date.now().toString(36)}`,
-            task,
-            repo: null,
-          },
+          source: { kind: 'branch', name: '', task, repo: null },
         });
         // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
@@ -244,11 +246,10 @@
       submit(e.shiftKey ? 'ticket' : 'claude');
     } else if (e.altKey && e.code === 'KeyT' && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      if (hasRepo) tries = !tries; // the switch sits after the field, which keeps Tab for projects
-    } else if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (hasRepo) tries = !tries;
+    } else if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      e.stopPropagation(); // not the Sheet's focus trap (modal.ts:44)
-      cycle(e.shiftKey ? -1 : 1);
+      cycle(e.code === 'ArrowUp' ? -1 : 1);
     }
   }
 
@@ -260,6 +261,15 @@
 
 <Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
   <div class="capture" data-testid="capture" aria-busy={pending > 0}>
+    <TextInput
+      multiline
+      rows={3}
+      id="capture-text"
+      autofocus
+      placeholder={t('What should get done?')}
+      bind:value={text}
+      {onkeydown}
+    />
     <div class="row">
       <div class="pick">
         <Icon name={ICON_FOR.project} />
@@ -271,6 +281,7 @@
           onchange={refocus}
         />
       </div>
+      <Toggle label={t('Try 3 ways')} bind:checked={tries} disabled={!hasRepo} onchange={refocus} />
       <Button
         variant="primary"
         chord="mod+enter"
@@ -283,18 +294,10 @@
         {t('Start')}
       </Button>
     </div>
-    <TextInput
-      multiline
-      rows={3}
-      id="capture-text"
-      autofocus
-      placeholder={t('What should get done?')}
-      bind:value={text}
-      {onkeydown}
-    />
-    <span title={triesChord}>
-      <Toggle label={t('Try 3 ways')} bind:checked={tries} disabled={!hasRepo} onchange={refocus} />
-    </span>
+    <p class="starting" data-testid="capture-keys">{keyHint}</p>
+    <span class="k-visually-hidden" role="status" data-testid="capture-project-live"
+      >{t('Project: {project}', { project: projectName })}</span
+    >
     {#if tries}<p class="starting" data-testid="capture-tries-hint">
         {t('Start tries 3 ways once. {ticket} still files one ticket.', { ticket: chord('mod+shift+enter') })}
       </p>{/if}
@@ -338,19 +341,15 @@
   }
 
   .pick {
-    display: flex;
+    position: relative;
     flex: 1;
-    align-items: flex-end;
-    gap: var(--k-space-2);
-  }
-
-  .pick {
     min-width: 0;
   }
 
   .pick :global(select) {
     width: 100%;
     min-width: 0;
+    padding-left: calc(var(--k-space-3) + 16px + var(--k-space-2));
     text-overflow: ellipsis;
   }
 
@@ -364,12 +363,10 @@
   }
 
   .pick > :global(svg) {
-    margin-bottom: var(--k-space-2);
+    position: absolute;
+    bottom: calc((var(--k-control-height) - 16px) / 2);
+    left: var(--k-space-3);
     color: var(--k-fg-subtle);
-  }
-
-  .pick :global(.k-select) {
-    flex: 1;
   }
 
   .capture :global(textarea) {
