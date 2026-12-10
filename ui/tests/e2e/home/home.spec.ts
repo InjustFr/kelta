@@ -1043,35 +1043,44 @@ test('Enter grows the row into its page and Esc lands on the same row, through o
 
 const SNAPSHOTS = /^::view-transition-(old|new)\((root|k-page)\)$/;
 
-async function expectFrame(page: Page): Promise<void> {
+async function expectFrame(page: Page, held: number): Promise<void> {
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement)),
+      page.evaluate(
+        ([src, held]) => {
+          const re = new RegExp(src as string);
+          const html = document.documentElement;
+          const css = (pseudo: string) => getComputedStyle(html, pseudo);
+          const group = css('::view-transition-group(k-morph)').height;
+          const pseudo = document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement);
+          return {
+            held: pseudo.every((a) => a.playState === 'paused' && a.currentTime === held),
+            animated: pseudo.flatMap((a) => {
+              const name = (a.effect as KeyframeEffect).pseudoElement ?? '';
+              return re.test(name) ? [[name, (a as CSSAnimation).animationName]] : [];
+            }),
+            page: [
+              css('::view-transition-new(k-page)').opacity,
+              css('::view-transition-new(k-page)').mixBlendMode,
+            ],
+            morph: ['old', 'new'].map((w) => {
+              const c = css(`::view-transition-${w}(k-morph)`);
+              return [c.objectFit, c.height === group];
+            }),
+          };
+        },
+        [SNAPSHOTS.source, held] as const,
+      ),
     )
-    .toContain('::view-transition-old(k-page)');
-  const frame = await page.evaluate((src) => {
-    const re = new RegExp(src);
-    const html = document.documentElement;
-    const css = (pseudo: string) => getComputedStyle(html, pseudo);
-    return {
-      animated: document.getAnimations().flatMap((a) => {
-        const pseudo = (a.effect as KeyframeEffect).pseudoElement ?? '';
-        return re.test(pseudo) ? [[pseudo, (a as CSSAnimation).animationName]] : [];
-      }),
-      page: [css('::view-transition-new(k-page)').opacity, css('::view-transition-new(k-page)').mixBlendMode],
-      group: css('::view-transition-group(k-morph)').height,
-      morph: ['old', 'new'].map((w) => {
-        const c = css(`::view-transition-${w}(k-morph)`);
-        return [c.objectFit, c.height];
-      }),
-    };
-  }, SNAPSHOTS.source);
-  expect(frame.animated).toEqual([['::view-transition-old(k-page)', 'k-dim']]);
-  expect(frame.page).toEqual(['1', 'normal']);
-  expect(frame.morph).toEqual([
-    ['none', frame.group],
-    ['none', frame.group],
-  ]);
+    .toEqual({
+      held: true,
+      animated: [['::view-transition-old(k-page)', 'k-dim']],
+      page: ['1', 'normal'],
+      morph: [
+        ['none', true],
+        ['none', true],
+      ],
+    });
 }
 
 test('opening a lane: at 40 ms only the old page dims, the new page is drawn whole, the track is cropped not scaled (#734)', async ({
@@ -1081,14 +1090,19 @@ test('opening a lane: at 40 ms only the old page dims, the new page is drawn who
   await countMotion(page);
   await open(page);
   await row(page, SESSIONS.shopClaude).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('strip-map')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(listbox(page)).toBeFocused();
+  await expect.poll(() => running(page)).toBe(0);
   await hold(page, 40);
   await page.keyboard.press('Enter');
-  await expectFrame(page);
+  await expectFrame(page, 40);
   await release(page);
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
   await hold(page, 40);
   await page.keyboard.press('Escape');
-  await expectFrame(page);
+  await expectFrame(page, 40);
   await release(page);
   await expect(listbox(page)).toBeFocused();
 });
