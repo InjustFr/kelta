@@ -15,7 +15,8 @@
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
-  import { openPage } from '../session/page';
+  import { openPage, retryLabel } from '../session/page';
+  import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
@@ -125,9 +126,16 @@
     );
   }
 
+  const runOf = (r: HomeRow) => (r.run && isRunRow(r) ? r.run : null);
+
   async function retry(r: HomeRow): Promise<void> {
+    const run = runOf(r);
+    if (run) {
+      if (run.ticket) await runWorkflow(run.ticket, run.workflow);
+      return;
+    }
     if (r.item?.state.kind === 'failed') return runWorkAction('retry', r.item);
-    if (r.session && !isRunRow(r))
+    if (r.session)
       await sessions.restart(r.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
   }
 
@@ -143,10 +151,15 @@
       ];
     }
     if (kind === 'failed') {
+      const run = runOf(r);
       return [
-        ...(item?.state.kind === 'failed' || (r.session && !isRunRow(r))
-          ? [{ label: t('Retry'), run: () => void retry(r) }]
-          : []),
+        ...(run
+          ? run.ticket
+            ? [{ label: retryLabel(r), run: () => void retry(r) }]
+            : []
+          : item?.state.kind === 'failed' || r.session
+            ? [{ label: t('Retry'), run: () => void retry(r) }]
+            : []),
         open,
       ];
     }
