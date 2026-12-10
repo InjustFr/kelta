@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkflowRecentRun } from '$lib/gen';
 import { ui } from '$lib/stores';
 
-import { failedNote, keepText, lastMessage, openPage, stations } from './page';
+import type { WorkItem } from '$lib/gen';
+
+import { failedNote, keepText, lastMessage, openPage, retryLabel, stations } from './page';
 
 const run = (over: Partial<WorkflowRecentRun>) =>
   ({ phases: [], status: null, ...over }) as WorkflowRecentRun;
@@ -94,5 +96,32 @@ describe('keep one', () => {
   it('a failed attempt says where it failed when a check is known', () => {
     expect(failedNote(3, '3 refund tests', 'gate')).toBe('Attempt 3 failed at gate: 3 refund tests');
     expect(failedNote(3, 'x')).toBe('Attempt 3 failed: x');
+  });
+});
+
+describe('retryLabel', () => {
+  const runRow = (phases: string[]) => ({ id: 'wf_1', run: run({ run_id: 'wf_1', phases }), item: null });
+  const itemRow = (state: WorkItem['state']) => ({ id: 's1', run: null, item: { state } as WorkItem });
+
+  it('a failed run restarts from its first phase', () => {
+    expect(retryLabel(runRow(['Code', 'Gate']))).toBe('Restart from Code');
+  });
+
+  it('a failed run with no phases restarts from the start', () => {
+    expect(retryLabel(runRow([]))).toBe('Restart from the start');
+  });
+
+  it('a failed work item names its step in words, not its id', () => {
+    expect(retryLabel(itemRow({ kind: 'failed', step: 'worktree', message: 'x' }))).toBe(
+      'Retry creating the branch folder',
+    );
+    expect(retryLabel(itemRow({ kind: 'failed', step: 'some_new_step', message: 'x' }))).toBe(
+      'Retry some new step',
+    );
+  });
+
+  it('anything else is a plain Retry', () => {
+    expect(retryLabel(itemRow({ kind: 'active' }))).toBe('Retry');
+    expect(retryLabel({ id: 's1', run: null, item: null })).toBe('Retry');
   });
 });

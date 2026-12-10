@@ -26,6 +26,7 @@
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { navStep } from '../../shell/jumplist';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
+  import { hud } from '../../shell/hud.svelte';
   import { chordFor } from '../../shell/labels';
   import { lazyComponents } from '../../shell/lazy.svelte';
   import { railProjects } from '../../shell/nav';
@@ -40,7 +41,17 @@
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
   import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
-  import { canDrop, decisions, dropQuestion, dropRow, homeRows, kindOf, openRow, type HomeRow } from './rows';
+  import {
+    canDrop,
+    decisions,
+    dropBlocked,
+    dropQuestion,
+    dropRow,
+    homeRows,
+    kindOf,
+    openRow,
+    type HomeRow,
+  } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
   import { expanded, home } from './state.svelte';
 
@@ -260,7 +271,10 @@
         else void dispatch('work.merge', { id: curItem.id });
       },
       'lane.drop': () => {
-        if (dropTarget && canDrop(dropTarget) && inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
+        if (!dropTarget) return;
+        const why = dropBlocked(dropTarget);
+        if (why) hud.show(why);
+        else if (inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
       },
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
