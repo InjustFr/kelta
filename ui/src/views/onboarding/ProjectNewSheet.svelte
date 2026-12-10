@@ -98,6 +98,7 @@
 
 <Sheet title={t('New project')} {onclose} width={620}>
   <form
+    id="project-new-form"
     class="sheet"
     onsubmit={(e) => {
       e.preventDefault();
@@ -222,7 +223,9 @@
         variant="primary"
         loading={creating}
         disabled={!issues || hasIssues(issues)}
-        onclick={create}
+        type="submit"
+        form="project-new-form"
+        chord="mod+enter"
         data-testid="project-create">{t('Create project')}</Button
       >
     {:else}
@@ -231,7 +234,8 @@
         icon="search"
         loading={detecting}
         disabled={!path.trim()}
-        onclick={detect}
+        type="submit"
+        form="project-new-form"
         data-testid="project-create">{t('Scan folder')}</Button
       >
     {/if}

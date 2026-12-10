@@ -3148,5 +3148,7 @@
   "The theme used in dark mode and the one used in light mode.": "Das Theme für den dunklen Modus und das für den hellen Modus.",
   "Restart from {phase}": "Neu starten ab {phase}",
   "Restart from the start": "Von vorn neu starten",
-  "Stop the run first, then drop it": "Zuerst den Lauf beenden, dann verwerfen"
+  "Stop the run first, then drop it": "Zuerst den Lauf beenden, dann verwerfen",
+  "Previous decision": "Vorherige Entscheidung",
+  "Needs a project with a git repository": "Braucht ein Projekt mit einem Git-Repository"
 }
