@@ -35,7 +35,9 @@ import { StateIcon } from '$lib/ui';
 import '../actions';
 import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
+import { trackOf } from '../../views/home/lanes';
 import { homeRows } from '../../views/home/rows';
+import { stations } from '../../views/session/page';
 import { tabState } from '../nav';
 import { rank } from './fuzzy';
 import Palette from './Palette.svelte';
@@ -47,6 +49,7 @@ import {
   itemText,
   parseQuery,
   projectItems,
+  runItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -475,6 +478,19 @@ describe('palette sources', () => {
     const labels = ticketItems([hit]).map((i) => i.label);
     expect(labels).toContain(`Move ${hit.ticket.ref.key} to…`);
     expect(labels).not.toContain(`Assign ${hit.ticket.ref.key} to me`);
+  });
+
+  it('a run with 7 phases names the same current station on Home, its page and the palette (#754)', async () => {
+    await workflowRuns.load();
+    const base = workflowRuns.list.find((r) => r.phases.length === 7)!;
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === base.run_id ? { ...r, phase: 'Code' } : r,
+    );
+    const row = homeRows(Date.now(), true).find((r) => r.run?.run_id === base.run_id)!;
+    const now = stations(row).find((s) => s.state === 'now' || s.state === 'failed')!.title;
+    expect(now).toBe('Code');
+    expect(trackOf(row).station).toBe(now);
+    expect(runItems().find((i) => i.id === `run:${row.id}`)!.detail).toContain(now);
   });
 
   it('every row shows an object or state icon, actions none (#585)', async () => {

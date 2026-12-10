@@ -208,6 +208,24 @@ test('a review-ready row reads Review ready on its row, in the panel and in the 
   await expect(page.getByTestId('session-status')).toHaveText(/^Review ready/);
 });
 
+test('a review-ready item counts as review ready in the headline and reads the same in the palette', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="review"]')).toHaveText(
+    /^1 review ready/,
+  );
+  const row = page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
+  await expect(row.locator('.word')).toHaveText('Review ready');
+  const title = (await row.locator('.title').textContent())!.trim();
+  await page.keyboard.press('Meta+K');
+  await page.getByTestId('palette-input').fill(title.replace(/^#/, ''));
+  const items = page.getByTestId('palette-item').filter({ hasText: title });
+  await expect(items.first().locator('.state')).toHaveText('Review ready');
+  await expect(items.locator('.state').filter({ hasText: 'Your turn' })).toHaveCount(0);
+});
+
 test('the headline need-you, your-turn and failed counts equal the panel of N', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();
@@ -215,7 +233,7 @@ test('the headline need-you, your-turn and failed counts equal the panel of N', 
   expect(n).toBeGreaterThan(0);
   const counts = await page
     .locator(
-      '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="failed"])',
+      '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="review"], [data-bucket="failed"])',
     )
     .allTextContents();
   expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);

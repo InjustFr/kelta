@@ -2929,8 +2929,6 @@
   "Main navigation": "Navigation principale",
   "Switch to a project, or create one from a code folder.": "Passez à un projet, ou créez-en un à partir d’un dossier de code.",
   "Stopped": "Arrêtée",
-  "Run failed": "Échec de l’exécution",
-  "Merge failed": "Fusion échouée",
   "Write to Claude": "Écrire à Claude",
   "Diff": "Diff",
   "Approve merge": "Approuver la fusion",
@@ -2998,6 +2996,10 @@
     "one": "{n} à vous",
     "other": "{n} à vous"
   },
+  "{n} review ready": {
+    "one": "{n} revue prête",
+    "other": "{n} revues prêtes"
+  },
   "What should get done?": "Que faut-il faire ?",
   "No ticket-pass workflow in {project}.": "Aucun workflow ticket-pass dans {project}.",
   "Open terminal": "Ouvrir le terminal",
@@ -3012,6 +3014,11 @@
   "Decision": "Décision",
   "{what} · {i} of {n}, waiting {time}": "{what} · {i} sur {n}, attend depuis {time}",
   "Review ready": "Revue prête",
+  "at merge": "à la fusion",
+  "at merge: {error}": "à la fusion : {error}",
+  "blocked": "empêchée",
+  "blocked by {error}": "empêchée par {error}",
+  "at {phase}": "à l’étape {phase}",
   "Allow once": "Autoriser une fois",
   "Always allow in {project}": "Toujours autoriser dans {project}",
   "Deny": "Refuser",

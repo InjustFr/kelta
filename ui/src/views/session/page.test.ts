@@ -52,9 +52,10 @@ describe('stations', () => {
     expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
   });
 
-  it('a run that declares no phases falls back to detailPhases', () => {
-    const s = stations({ state: 'working', run: run({ phase: 'Code', agent: null }), item: null });
-    expect(s).toEqual([{ title: 'Code', state: 'now' }]);
+  it("a run that declares no phases reads the five line stations, at its phase's", () => {
+    const s = stations({ state: 'working', run: run({ phase: 'Code' }), item: null });
+    expect(s.map((x) => x.title)).toEqual(['Plan', 'Build', 'Review', 'Ship', 'Done']);
+    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
   });
 });
 

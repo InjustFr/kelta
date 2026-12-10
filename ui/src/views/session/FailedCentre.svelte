@@ -140,6 +140,9 @@
     margin: 0;
     font: var(--type-title);
   }
+  .reason::first-letter {
+    text-transform: uppercase;
+  }
   .reason {
     margin: 0;
     font: var(--type-body);

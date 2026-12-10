@@ -100,11 +100,7 @@ export function isStalled(
 }
 
 /** The `result_status` of a completed ticket-pass run that ended Failed (#707), with its reason; merged, no-ticket, no-project, deploy-only and planned stay Finished. */
-const FAILED_RESULT = new Map([
-  ['blocked', msg('Blocked')],
-  ['merge-failed', msg('Merge failed')],
-  ['failed', msg('Run failed')],
-]);
+const FAILED_RESULT = new Set(['blocked', 'merge-failed', 'failed']);
 const TURN_RESULT = new Set(['not-doable', 'needs-decision']);
 
 export function stateOfRun(
@@ -129,15 +125,15 @@ export function reasonOf(s: Pick<SessionInfo, 'exit_code' | 'status' | 'claude' 
   return null;
 }
 
-/** Why a run is Failed ("Phase: error line") or Stopped; `null` while running or completed without a Failed result. */
+/** Why a run is Failed ("Code: error line", "at merge", "blocked by …") or Stopped, never its state word; `null` while running or completed without a Failed result. */
 export function reasonOfRun(
   run: Pick<WorkflowBoardRun, 'status' | 'result_status' | 'phase' | 'error'>,
 ): string | null {
   if (run.status === 'killed') return t('Stopped');
-  if (run.status === 'completed') {
-    const word = FAILED_RESULT.get(run.result_status ?? '');
-    return word ? t(word) : null;
-  }
   if (run.status == null) return null;
-  return [run.phase, run.error ?? t('Run failed')].filter(Boolean).join(': ');
+  if (run.status === 'completed' && !FAILED_RESULT.has(run.result_status ?? '')) return null;
+  const error = run.error ?? null;
+  if (run.result_status === 'merge-failed') return error ? t('at merge: {error}', { error }) : t('at merge');
+  if (run.result_status === 'blocked') return error ? t('blocked by {error}', { error }) : t('blocked');
+  return error ? `${run.phase}: ${error}` : t('at {phase}', { phase: run.phase });
 }

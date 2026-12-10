@@ -248,7 +248,7 @@ test('a completed run that ended blocked shows Failed and is not in "N done toda
   await open(page);
   const blocked = row(page, 'wf_r0a7b8c9d');
   await expect(blocked).toHaveAttribute('data-state', 'failed');
-  await expect(blocked).toContainText('Blocked');
+  await expect(blocked).toContainText('blocked');
   await expect(row(page, 'wf_r4a7b8c9d')).toHaveCount(0);
   const done = lane(page, 'shop').locator('[data-state="finished"]');
   await lane(page, 'shop').getByTestId('home-fold').click();
@@ -956,9 +956,11 @@ test('a phase completes on Home: no gap between the solid and the dashed line, t
   await open(page);
   const track = row(page, SESSIONS.shopClaude).getByTestId('line-track');
   await expect(track).toHaveAttribute('data-at', 'plan');
+  await expect(track).toHaveAttribute('data-station', 'Spec');
   await hold(page, 210);
   await phase(page, 'wf_a1b2c3d4', 'Code');
   await expect(track).toHaveAttribute('data-at', 'build');
+  await expect(track).toHaveAttribute('data-station', 'Code');
   await expectNoGap(
     page,
     `[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"] [data-testid="line-track"]`,

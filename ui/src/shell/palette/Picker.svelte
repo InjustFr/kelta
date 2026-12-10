@@ -11,6 +11,8 @@
     /** Project name, its own column. */
     project?: string;
     state?: RunState;
+    /** The row's word when it is not the state's (Review ready). */
+    word?: string;
     value?: string;
     /** An on/off setting: a switch, ↵ flips it, ⌘↵ opens it in Settings. */
     checked?: boolean;
@@ -156,7 +158,7 @@
           >
           {#if columns.includes('auto')}<span class="project">{item.project ?? ''}</span>{/if}
           {#if columns.includes('96px')}<span class="state"
-              >{#if item.state}<span aria-hidden="true">{t(STATE_WORD[item.state])}</span
+              >{#if item.state}<span aria-hidden="true">{t(item.word ?? STATE_WORD[item.state])}</span
                 >{:else if item.value}{item.value}{:else if item.checked !== undefined}<span
                   class="switch"
                   class:on={item.checked}

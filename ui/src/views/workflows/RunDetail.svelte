@@ -130,6 +130,9 @@
     flex: 1;
   }
 
+  .result::first-letter {
+    text-transform: uppercase;
+  }
   .result {
     margin: 0;
     font-family: var(--k-font-mono);
