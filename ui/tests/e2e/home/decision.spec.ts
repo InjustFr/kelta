@@ -9,6 +9,8 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const GUARD = 300;
 const DROP = 'Control+Shift+Backspace';
 const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+const LONG =
+  'Run the guest_orders migration against the shared staging database, or create a throwaway database for it now?';
 const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
 
 const panel = (p: Page) => p.getByTestId('decision-panel');
@@ -75,48 +77,53 @@ test('two questions: 2 answers the first, then the second shows as 1 of 1', asyn
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Beta');
 });
 
-test('clicking the panel row makes it the Enter target, and a lane selection takes it back', async ({
+test('the open decision stays in its lane: each lane counts its needs-you rows, J/K reach the row and a digit answers the panel', async ({
   page,
 }) => {
-  await twoQuestions(page);
-  await panel(page).getByTestId('home-row').click();
-  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { ask: { question: 'First?', options: ['Alpha', 'Beta'] } } });
+  await expect(panel(page)).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  for (const l of await page.getByTestId('home-lane').all()) {
+    const words = (await l.getByTestId('home-lane-head').locator('.words').textContent()) ?? '';
+    await expect(l.locator('[data-testid="home-row"][data-state="needs"]')).toHaveCount(
+      Number(/(\d+) needs? you/.exec(words)?.[1] ?? 0),
+    );
+  }
+  const rows = page.getByTestId('home-lane').getByTestId('home-row');
+  const ids = await rows.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  const at = ids.indexOf(SESSIONS.shopClaude);
+  expect(at).toBeGreaterThanOrEqual(0);
+  const target = rows.nth(at);
+  await expect(target).toHaveAttribute('data-target', 'true');
+  await rows.last().click();
+  for (let i = at; i < ids.length - 1; i++) await page.keyboard.press('k');
+  await expect(target).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('home-listbox')).toHaveAttribute(
     'aria-activedescendant',
     `home-row-${SESSIONS.shopClaude}`,
   );
-  await expect(page.getByTestId('home-lane').locator('[aria-selected="true"]')).toHaveCount(0);
-  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
-    'aria-owns',
-    `home-row-${SESSIONS.shopClaude}`,
-  );
-  await page.keyboard.press('j');
-  await expect(panel(page).getByTestId('home-row')).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByTestId('home-listbox')).not.toHaveAttribute(
-    'aria-activedescendant',
-    `home-row-${SESSIONS.shopClaude}`,
-  );
-  await panel(page).getByTestId('home-row').click();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('2');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Beta');
 });
 
-test('from the panel row, K lands on the last lane row and J on the first', async ({ page }) => {
-  await twoQuestions(page);
-  const rows = page.getByTestId('home-lane').getByTestId('home-row');
-  await panel(page).getByTestId('home-row').click();
-  await page.keyboard.press('k');
-  await expect(rows.last()).toHaveAttribute('aria-selected', 'true');
-  await panel(page).getByTestId('home-row').click();
-  await page.keyboard.press('j');
-  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+test('with a 3-option question the footer shows 1–3 Answer and R Write a reply', async ({ page }) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: { ask: { question: 'Which?', options: ['Alpha', 'Beta', 'Gamma'] } },
+  });
+  await expect(panel(page)).toBeVisible();
+  const footer = page.getByTestId('key-footer');
+  await expect(footer).toContainText('1–3Answer');
+  await expect(footer).toContainText('RWrite a reply');
 });
 
 test.describe('at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 
-  test('the panel is at most 112px and 12 lanes still fit under it', async ({ page }) => {
+  test('the panel is at most 132px, shows a 110-character question whole and once, and 12 lanes still fit under it', async ({
+    page,
+  }) => {
     await boot(page);
     await page.evaluate(() => {
       const mock = window.__keltaMock!;
@@ -133,7 +140,7 @@ test.describe('at 900x600', () => {
       }
     });
     await only(page, {
-      [SESSIONS.shopClaude]: { ask: { question: 'First?', options: ['Alpha', 'Beta'] } },
+      [SESSIONS.shopClaude]: { ask: { question: LONG, options: ['Alpha', 'Beta'] } },
     });
     await page.evaluate(() => {
       const mock = window.__keltaMock!;
@@ -141,7 +148,9 @@ test.describe('at 900x600', () => {
         mock.emit({ type: 'session.updated', session: structuredClone(s) });
     });
     await expect(panel(page)).toBeVisible();
-    expect((await panel(page).boundingBox())!.height).toBeLessThanOrEqual(112);
+    expect((await panel(page).boundingBox())!.height).toBeLessThanOrEqual(132);
+    expect(await question(page).evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+    expect((await panel(page).textContent())!.split(LONG)).toHaveLength(2);
     const fit = await page.getByTestId('home-list').evaluate((list) => {
       const top = Math.max(
         list.getBoundingClientRect().top,
@@ -266,6 +275,7 @@ test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }
   await expect(page.getByTestId('decision-option')).toHaveText(['1Retry', '2Open']);
   await expect(panel(page).getByRole('button', { name: 'Drop' })).toBeVisible();
   await page.keyboard.press(DROP);
+  await expect(page.getByTestId('home-lane').getByTestId('inline-confirm')).toBeVisible();
   await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
@@ -284,7 +294,7 @@ test('a click landing on a panel that just appeared does nothing', async ({ page
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
 
-test('Drop reaches a failed decision once the lane picked in the list has left it', async ({ page }) => {
+test('Drop reaches a failed decision picked in the list', async ({ page }) => {
   await boot(page);
   await only(page, {});
   await page.keyboard.press('ArrowDown');
@@ -298,10 +308,15 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
   await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
   await page.getByTestId('home-pane').focus();
   await page.keyboard.press(DROP);
-  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
+  await expect(page.getByTestId('home-lane').getByTestId('inline-confirm')).toBeVisible();
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
+
+const boxes = (page: Page) =>
+  page
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const));
 
 test('answering the only decision while Home is focused, a new decision opens in place and 1 answers it', async ({
   page,
@@ -314,16 +329,12 @@ test('answering the only decision while Home is focused, a new decision opens in
     },
   });
   await expect(meta(page)).toContainText('1 of 1');
+  const asked = await boxes(page);
   await page.waitForTimeout(GUARD);
   await page.keyboard.press('1');
   await expect(panel(page)).toHaveCount(0);
-  const boxes = () =>
-    page
-      .locator('[data-testid="home-lane"] [data-testid="home-row"]')
-      .evaluateAll((l) =>
-        l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const),
-      );
-  const before = await boxes();
+  const before = await boxes(page);
+  expect(before).toEqual(asked);
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;
@@ -332,7 +343,7 @@ test('answering the only decision while Home is focused, a new decision opens in
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, SESSIONS.shopClaude);
   await expect(question(page)).toHaveText('Second?', { timeout: 500 });
-  const after = await boxes();
+  const after = await boxes(page);
   expect(after).toEqual(before);
   await dismissToast(page);
   await page.waitForTimeout(GUARD);

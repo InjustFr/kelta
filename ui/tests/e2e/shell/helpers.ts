@@ -99,3 +99,30 @@ export function clippedText(page: Page, testid: string): Promise<string[]> {
     return bad;
   }, testid);
 }
+
+export async function threeAttempts(page: Page): Promise<string> {
+  await page.keyboard.press('Meta+N');
+  await page.getByTestId('capture').getByText('Try 3 ways').click();
+  await page.locator('#capture-project').selectOption('shop');
+  await page.locator('#capture-text').focus();
+  await page.keyboard.type('Speed up search');
+  await page.keyboard.press('Meta+Enter');
+  await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  const group = await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const tried = new Set(mock.state.work.filter((w) => w.attempt).map((w) => w.id));
+    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+      const mine = !!s.work_item_id && tried.has(s.work_item_id);
+      Object.assign(s, { status: mine ? 'waiting_user' : 'working', attention: 'none', exit_code: null });
+      if (s.claude) s.claude.question = null;
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+    return mock.state.work.find((w) => w.attempt?.n === 1)!.id;
+  });
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  return group;
+}
