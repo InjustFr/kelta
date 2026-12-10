@@ -651,8 +651,9 @@
     padding-left: calc(var(--k-w-station-x0) - var(--k-w-station-pitch) / 2);
   }
   .names > span {
-    display: flex;
-    justify-content: center;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .stations .state {

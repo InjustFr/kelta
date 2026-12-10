@@ -228,7 +228,8 @@
   }
 
   @media (forced-colors: active) {
-    .station {
+    .station,
+    .station.passed {
       stroke: CanvasText;
     }
   }
