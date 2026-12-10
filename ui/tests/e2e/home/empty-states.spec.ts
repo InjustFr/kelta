@@ -132,6 +132,7 @@ test('projects, nothing running: the open projects as headers; j then Enter open
   await expect(block(page)).toHaveCount(0);
   await expect(pane(page).getByTestId('home-headline')).toHaveCount(1);
   await expect(newWork(page)).toHaveCount(1);
+  await expect(pane(page).getByTestId('home-headline')).toHaveCSS('font-stretch', '112%');
   const rows = pane(page).getByTestId('home-lane-head');
   const open = await page.evaluate(
     () => window.__kelta!.stores.projects.list.filter((p) => p.open && !p.builtin).length,

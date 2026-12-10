@@ -100,6 +100,17 @@ test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
   expect(await page.getByTestId('session-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
 
+test('the session title carries the wide display face; the meta line stays at 100% (#855)', async ({
+  page,
+}) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const title = page.getByTestId('session-title');
+  await expect(title).toHaveCSS('font-stretch', '112%');
+  await expect(title).toHaveCSS('letter-spacing', '-0.3px');
+  await expect(page.locator('[data-testid="session-page"] .meta').first()).toHaveCSS('font-stretch', '100%');
+});
+
 test('R steers a working Claude: Esc keeps the draft, ↩ pastes it into its terminal', async ({ page }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
