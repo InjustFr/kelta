@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, dispatch, hostClaude, SESSIONS } from '../shell/helpers';
 
 const rowOf = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"]`);
 
 async function openPage(page: Page, id: string): Promise<void> {
+  if (id === SESSIONS.shopClaude) await hostClaude(page);
   await dispatch(page, 'overview.open');
   await rowOf(page, id).click();
   await page.keyboard.press('Enter');
@@ -58,6 +59,7 @@ const said = (page: Page, phrase: string, inside: 'box' | 'centre') =>
   );
 
 async function ask(page: Page, message = LONG): Promise<void> {
+  await hostClaude(page);
   await page.evaluate(
     ([id, long]) => {
       const mock = window.__keltaMock!;

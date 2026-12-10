@@ -7,6 +7,7 @@ import {
   boot,
   callsOf,
   dispatch,
+  hostClaude,
   SESSIONS,
   threeAttempts,
 } from '../shell/helpers';
@@ -25,6 +26,7 @@ const writes = (page: Page, id: string) =>
   );
 
 async function openPage(page: Page, id: string): Promise<void> {
+  if (id === SESSIONS.shopClaude) await hostClaude(page);
   await dispatch(page, 'overview.open');
   await rowOf(page, id).click();
   await page.keyboard.press('Enter');
@@ -276,6 +278,7 @@ test('⌘⌫ on a working page asks inline, a second ⌘⌫ drops it, goes Home 
 
 test('a Your turn session opens with the reply box focused under its last message', async ({ page }) => {
   await boot(page);
+  await hostClaude(page);
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;

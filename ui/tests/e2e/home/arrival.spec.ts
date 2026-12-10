@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, dispatch, hostClaude, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -34,6 +34,7 @@ async function ask(page: Page, id: string, question: string, options: string[]):
 }
 
 async function openPage(page: Page, id: string): Promise<void> {
+  if (id === SESSIONS.shopClaude) await hostClaude(page);
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${id}"]`).click();
   await page.keyboard.press('Enter');

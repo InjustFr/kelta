@@ -36,8 +36,13 @@ import { sidebar } from './sidebar-state.svelte';
 import { stopAction } from './stop.svelte';
 import { restartApp } from './updates.svelte';
 
+function terminalSessionId(): SessionId | null {
+  const host = document.activeElement?.closest<HTMLElement>('[data-terminal]');
+  return host?.dataset.session ?? focusedSessionId();
+}
+
 function focusedView(): TerminalView | null {
-  const id = focusedSessionId();
+  const id = terminalSessionId();
   return id ? terminalPool.get<TerminalView>(id) : null;
 }
 
@@ -208,10 +213,12 @@ registerAction('decision.open', async (args) => {
 registerAction('session.reveal', async (args) => {
   if (typeof args?.session_id === 'string') await revealSession(args.session_id);
 });
-registerAction('nav.back', () => navStep(-1));
+registerAction('nav.back', () =>
+  ui.view === 'overview' && ui.page ? openView('overview', ui.page.id) : navStep(-1),
+);
 registerAction('nav.forward', () => navStep(1));
 registerAction('terminal.search', () => {
-  const id = focusedSessionId();
+  const id = terminalSessionId();
   if (id) terminalUi.searchSession = id;
 });
 registerAction('terminal.copy', async () => {

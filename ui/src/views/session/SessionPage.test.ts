@@ -6,7 +6,17 @@ import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { applyUiEvent, layout, projects, reviews, sessions, settings, work, workflowRuns } from '$lib/stores';
+import {
+  applyUiEvent,
+  GLOBAL,
+  layout,
+  projects,
+  reviews,
+  sessions,
+  settings,
+  work,
+  workflowRuns,
+} from '$lib/stores';
 
 import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
@@ -29,6 +39,11 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 const item = (i: number): WorkItem => mock.state.work[i] as WorkItem;
+const hostClaude = async (id: string): Promise<void> => {
+  const s = mock.state.sessions.find((x) => x.id === id)!;
+  s.claude = { ...s.claude!, host: 'terminal' };
+  await sessions.load();
+};
 const mount = (id: string) =>
   render(SessionPage, {
     props: {
@@ -58,6 +73,7 @@ describe('Session page (work_item pane)', () => {
 
   it('a working Claude: its plan 3 of 5 done on the left, its activity and a steer box in the centre', async () => {
     await workflowRuns.load();
+    await hostClaude('0199a6b2-0000-7000-8000-000000000001');
     mount('0199a6b2-0000-7000-8000-000000000001');
     const list = await screen.findByTestId('session-task-list');
     expect(list.querySelectorAll('li')).toHaveLength(5);
@@ -310,10 +326,11 @@ describe('Session page (work_item pane)', () => {
         .filter((c) => c.cmd === 'session_write')
         .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data));
     const first = () => mock.state.sessions.find((x) => x.id === WORKING)!;
-    beforeEach(() => {
+    beforeEach(async () => {
       vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
       paused.clear();
       redirecting.clear();
+      await hostClaude(WORKING);
     });
 
     it('working: the steer field with its buttons, the activity, the aside and the left rail', async () => {
@@ -407,6 +424,104 @@ describe('Session page (work_item pane)', () => {
       expect(screen.queryByText('What changed')).toBeNull();
       expect(screen.queryByText('Looks done, open review')).toBeNull();
       expect(screen.queryByText('Full diff')).toBeNull();
+    });
+  });
+  describe('the terminal in place (#915)', () => {
+    const LIVE = '0199a6b2-0000-7000-8000-000000000001';
+    const live = () => mock.state.sessions.find((x) => x.id === LIVE)!;
+    beforeEach(() => {
+      vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
+      paused.clear();
+    });
+
+    it('a live Claude in Kelta shows its terminal in the centre, not the summary', async () => {
+      mount(LIVE);
+      const pane = await screen.findByTestId('terminal-pane');
+      expect(pane.dataset.sessionId).toBe(LIVE);
+      expect(within(screen.getByTestId('session-centre')).getByTestId('terminal-pane')).toBe(pane);
+      expect(screen.queryByTestId('session-turn')).toBeNull();
+      expect(screen.queryByTestId('session-said')).toBeNull();
+      expect(screen.queryByTestId('session-terminal')).toBeNull();
+    });
+
+    it('a host Claude, a finished session and a failed one keep their centre', async () => {
+      await hostClaude(LIVE);
+      live().status = 'waiting_user';
+      await sessions.load();
+      mount(LIVE);
+      await screen.findByTestId('session-turn');
+      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+      cleanup();
+      mount('0199a6b2-0000-7000-8000-00000000a004');
+      await screen.findByTestId('session-said');
+      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+    });
+
+    it('a dormant Claude is parked until Resume, and opening the page attaches nothing', async () => {
+      Object.assign(live(), { lifecycle: 'dormant', status_at_ms: Date.now() });
+      await sessions.load();
+      mount(LIVE);
+      const resume = await screen.findByTestId('session-resume');
+      expect(screen.getByText('Resume it to keep working here.')).toBeTruthy();
+      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+      expect(mock.calls.some((c) => c.cmd === 'session_attach')).toBe(false);
+      await fireEvent.click(resume);
+      expect(await screen.findByTestId('terminal-pane')).toBeTruthy();
+    });
+
+    it('paused: the header says Paused and Continue sends continue; Looks done opens the review', async () => {
+      live().status = 'waiting_user';
+      await sessions.load();
+      mount(LIVE);
+      await screen.findByTestId('terminal-pane');
+      expect(screen.getByTestId('session-ship-open')).toBeTruthy();
+      expect(screen.getByTestId('session-changed')).toBeTruthy();
+      paused.add(LIVE);
+      expect((await screen.findByTestId('session-status')).textContent).toMatch(/^Paused/);
+      await fireEvent.click(screen.getByTestId('session-continue'));
+      await waitFor(() =>
+        expect(
+          mock.calls
+            .filter((c) => c.cmd === 'session_write')
+            .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data)),
+        ).toContain('\x1b[200~continue\x1b[201~'),
+      );
+    });
+
+    it('the Back button is at the left of the header and leaves the page', async () => {
+      const { ui } = await import('$lib/stores');
+      ui.view = 'overview';
+      ui.page = { id: LIVE, title: 'x' };
+      render(SessionPage, {
+        props: {
+          projectId: 'shop',
+          tabId: GLOBAL,
+          paneId: 'p',
+          content: { kind: 'work_item', id: LIVE },
+          visible: true,
+          focused: true,
+        },
+      });
+      const back = await screen.findByTestId('session-back');
+      expect(back.textContent).toContain('Home');
+      expect(back.getAttribute('aria-label')).toBe('Back to Home');
+      expect(back.title).toMatch(/\(Esc\)$/);
+      expect(screen.getByTestId('session-header').firstElementChild).toBe(back);
+    });
+
+    it('the not-found state has the Back button too', async () => {
+      render(SessionPage, {
+        props: {
+          projectId: 'shop',
+          tabId: GLOBAL,
+          paneId: 'p',
+          content: { kind: 'work_item', id: 'nope' },
+          visible: true,
+          focused: true,
+        },
+      });
+      expect(await screen.findByText('Work item not found')).toBeTruthy();
+      expect(screen.getByTestId('session-back')).toBeTruthy();
     });
   });
 });

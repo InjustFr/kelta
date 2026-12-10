@@ -3286,5 +3286,9 @@
     "other": "Transmet l’échec et {n} constats ouverts à une nouvelle tentative depuis {step}."
   },
   "Pause": "Pause",
-  "Continue": "Continuer"
+  "Continue": "Continuer",
+  "Back to Home": "Retour à Home",
+  "Leave the terminal": "Quitter le terminal",
+  "Focus terminal": "Aller au terminal",
+  "Resume it to keep working here.": "Reprenez-le pour continuer ici."
 }

@@ -10,7 +10,7 @@
   interface Props {
     session: SessionInfo;
     stoppable: boolean;
-    onterminal: () => void;
+    onterminal?: () => void;
     onstop: (anchor: HTMLElement) => void;
     onleave: () => void;
   }
@@ -79,14 +79,16 @@
       onclick={(e) => onstop(e.currentTarget)}>{t('Stop')}</Button
     >
     <span class="hint">{t('Claude reads a note at its next step.')}</span>
-    <Button
-      size="sm"
-      variant="ghost"
-      icon={ICON_FOR.shell}
-      title={tip(t('Open terminal'), 'page.terminal')}
-      data-testid="session-terminal"
-      onclick={onterminal}>{t('Open terminal')}</Button
-    >
+    {#if onterminal}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={ICON_FOR.shell}
+        title={tip(t('Open terminal'), 'page.terminal')}
+        data-testid="session-terminal"
+        onclick={onterminal}>{t('Open terminal')}</Button
+      >
+    {/if}
   </div>
 </div>
 
