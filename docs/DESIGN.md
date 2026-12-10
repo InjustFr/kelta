@@ -159,6 +159,8 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-h-lane` | `28px` | Home row and project header; 24px in compact density |
 | `--k-w-lane-title` | `300px` | Home title column; 240px in compact density |
 | `--k-w-lane-track` | `280px` | Home track column; 200px in compact density |
+| `--k-w-station-x0` | `28px` | centre of the first station on the lane track and the stations header; 20px in compact density |
+| `--k-w-station-pitch` | `56px` | distance between station centres; 40px in compact density |
 | `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
 | `--k-w-toast` | `360px` | Toast stack width, fixed bottom-right above the key footer |
 | `--k-h-strip` | `80px` | session strip map; 40px in compact density |
