@@ -3153,5 +3153,6 @@
   "Retry in {time}": "Réessayer dans {time}",
   "Open sources": "Ouvrir les sources",
   "Previous decision": "Décision précédente",
-  "Needs a project with a git repository": "Nécessite un projet avec un dépôt git"
+  "Needs a project with a git repository": "Nécessite un projet avec un dépôt git",
+  "Sending…": "Envoi en cours…"
 }

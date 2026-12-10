@@ -59,8 +59,9 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState; station: s
 }
 
 export function detailOf(
-  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'item'>,
+  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'item' | 'sending'>,
 ): string | null {
+  if (r.sending) return t('Sending…');
   if (r.item?.auto_finish && (r.state === 'turn' || r.state === 'working')) return mergingWord(r.item);
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;

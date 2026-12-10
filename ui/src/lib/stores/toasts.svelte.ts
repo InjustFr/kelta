@@ -24,7 +24,7 @@ export class ToastsStore {
   list = $state<ToastEntry[]>([]);
   /** The undo toast on screen (#661): one at a time. */
   undoId = $state<number | null>(null);
-  #undo: { undo: () => void; commit?: () => void } | null = null;
+  #undo: { undo: () => void; commit?: () => unknown } | null = null;
   #nextId = 1;
   /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
@@ -76,7 +76,7 @@ export class ToastsStore {
         : code === 'rate_limited' && e?.retryAfterMs
           ? t('Retry in {time}', { time: `${Math.ceil(e.retryAfterMs / 1000)} s` })
           : null;
-    const retryable = code === 'network' || code === 'timeout' || code === 'rate_limited';
+    const retryable = !e || code === 'network' || code === 'timeout' || code === 'rate_limited';
     const action: ToastAction | null =
       typeof key === 'string'
         ? { label: t('Open setting'), command: 'settings.open', args: { key } }
@@ -98,7 +98,7 @@ export class ToastsStore {
   }
 
   /** `text · U <label>` (Undo by default) for 10 s: U or its button runs `undo`; when it ends (timeout, dismiss, the next undo toast) `commit` runs. */
-  undoable(text: string, undo: () => void, commit?: () => void, label = t('Undo')): number {
+  undoable(text: string, undo: () => void, commit?: () => unknown, label = t('Undo')): number {
     if (this.undoId !== null) this.dismiss(this.undoId);
     const id = this.push(
       { level: 'info', text, action: { label, command: 'page.undo', args: null } },
@@ -119,6 +119,17 @@ export class ToastsStore {
     this.dismiss(id);
     u.undo();
     return true;
+  }
+
+  /** Ends the undo toast on screen now and returns the pending commit's promise (quit, reload): runs once. */
+  async flushUndo(): Promise<void> {
+    const u = this.#undo;
+    const id = this.undoId;
+    if (!u || id === null) return;
+    this.#undo = null;
+    this.undoId = null;
+    this.dismiss(id);
+    await u.commit?.();
   }
 
   /** The most recent toast still shown that has an action (`toast.run_last`, ⇧⌘O). */

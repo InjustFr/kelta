@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
+import { toasts } from '$lib/stores';
 
 import { confirms } from './confirm.svelte';
 import { askQuit } from './quit';
@@ -47,5 +48,17 @@ describe('askQuit', () => {
     expect(confirms.current).toBeNull();
     expect(callsOf('settings_set')).toEqual([{ layer: 'global', path: 'app.quit_sessions', value: 'stop' }]);
     expect(callsOf('app_quit')).toEqual([{ stop: true }]);
+  });
+
+  it('commits the pending answer before it quits (#797)', async () => {
+    const commit = vi.fn();
+    toasts.undoable('Answered: Alpha', () => {}, commit);
+    const asked = askQuit({ live: 1, busy: [] });
+    await vi.waitFor(() => expect(confirms.current).not.toBeNull());
+    expect(commit).not.toHaveBeenCalled();
+    confirms.answer('keep');
+    await asked;
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(callsOf('app_quit')).toEqual([{ stop: false }]);
   });
 });

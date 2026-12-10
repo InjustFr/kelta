@@ -3153,5 +3153,6 @@
   "Retry in {time}": "Erneut versuchen in {time}",
   "Open sources": "Quellen öffnen",
   "Previous decision": "Vorherige Entscheidung",
-  "Needs a project with a git repository": "Braucht ein Projekt mit einem Git-Repository"
+  "Needs a project with a git repository": "Braucht ein Projekt mit einem Git-Repository",
+  "Sending…": "Wird gesendet…"
 }

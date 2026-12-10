@@ -37,18 +37,24 @@ export function detectMenu(tail: string): MenuOption[] | null {
   return run.map((o) => ({ key: String(o.n), label: o.label }));
 }
 
-/** A typed reply: bracketed paste, then Enter as its own write (like `work_send`). */
-async function sendReply(id: SessionId, text: string): Promise<void> {
+/** A typed reply: bracketed paste, then Enter as its own write (like `work_send`). A retry of the returned send resumes at the write that failed. */
+export function replySender(id: SessionId, text: string): () => Promise<void> {
   // No control bytes: an ESC could close the bracket and run keys in Claude's TUI.
   const clean = [...text].filter((c) => c >= ' ' && c !== '\x7f').join('');
-  await sessionWrite(id, `\x1b[200~${clean}\x1b[201~`);
-  await sessionWrite(id, '\r');
+  let pasted = false;
+  return async () => {
+    if (!pasted) {
+      await sessionWrite(id, `\x1b[200~${clean}\x1b[201~`);
+      pasted = true;
+    }
+    await sessionWrite(id, '\r');
+  };
 }
 
 /** An `ask` option or a typed answer (AskBar, the Queue's brief); a failure becomes a toast. */
 export async function answer(id: SessionId, text: string): Promise<boolean> {
   try {
-    await sendReply(id, text);
+    await replySender(id, text)();
     return true;
   } catch (err) {
     toasts.error(err, t('Sending to the session failed'));
