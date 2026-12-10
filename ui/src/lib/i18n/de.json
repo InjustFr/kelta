@@ -2914,7 +2914,6 @@
   "Add a project to start.": "Fügen Sie ein Projekt hinzu, um zu beginnen.",
   "Pick a folder with a git repository. Kelta finds its repos and remotes.": "Wählen Sie einen Ordner mit einem Git-Repository. Kelta findet seine Repos und Remotes.",
   "Add project...": "Projekt hinzufügen...",
-  "Nothing running.": "Nichts läuft.",
   "Memory HUD.": "Speicher-HUD.",
   "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Oberflächenfarben eines Themes: die Oberfläche behält ihre eigenen Tokens, `well` und `fg` dienen dem Terminal\nund `accent` ist nur ein Farbton für die Ersatz-Projektfarbe.",
   "Terminals": "Terminals",
