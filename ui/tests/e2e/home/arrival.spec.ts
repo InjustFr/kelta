@@ -66,11 +66,24 @@ test('a question raised on a session page: amber Home count, one toast whose Ope
   await toast.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await expect(count).toHaveText('1');
+  await expect(page.getByTestId('session-page')).toBeFocused();
 
   const reply = page.getByTestId('claude-reply');
   await reply.fill('Redis');
   await reply.press('Enter');
   await expect(count).toHaveCount(0);
+});
+
+test('X on a toast leaves focus on the element that had it', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
+  await expect(toast).toHaveCount(1);
+  await toast.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(toast).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toBeFocused();
 });
 
 test('Space on a session page opens the next decision and the footer shows it', async ({ page }) => {
