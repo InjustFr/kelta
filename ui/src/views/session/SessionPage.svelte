@@ -3,6 +3,7 @@
   import { tick, untrack } from 'svelte';
 
   import type { PaneProps } from '$app/registry';
+  import { dispatch } from '$lib/actions';
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
@@ -132,6 +133,15 @@
   ]);
   const side = $derived(sides.some((s) => s.id === pick) ? pick : 'centre');
   const here = $derived(visible && focused && (!compact.current || side === 'centre'));
+  const centreKeys = $derived(
+    phase === 'failed' && row
+      ? ['decision.choose.1', 'decision.choose.2']
+      : review && item
+        ? reviewKeys(false)
+            .slice(1)
+            .flatMap((k) => k.ids)
+        : [],
+  );
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
@@ -160,6 +170,7 @@
     });
   });
   async function reply(text = ''): Promise<void> {
+    pick = 'centre';
     quote = text;
     if (!steer) replying = true;
     await tick();
@@ -215,23 +226,40 @@
     };
   });
 
+  $effect(() => {
+    if (here || !visible || !focused) return;
+    const off = pageKeys(
+      Object.fromEntries(
+        centreKeys.map((id) => [
+          id,
+          async () => {
+            off();
+            pick = 'centre';
+            await tick();
+            await dispatch(id);
+          },
+        ]),
+      ),
+    );
+    return off;
+  });
+
   const footer = $derived<FooterKey[]>([
-    { ids: ['page.leave'] },
     ...(phase === 'failed' && row
       ? [
           { ids: ['decision.choose.1'], label: t('Retry') },
           { ids: ['decision.choose.2'], label: t('Open terminal') },
         ]
-      : row && !compare
-        ? [{ ids: ['page.terminal'] }]
-        : []),
+      : []),
+    ...(review ? reviewKeys(!!item?.auto_finish) : []),
+    ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     ...((session && !compare) || toShip
       ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }]
       : []),
-    ...(stoppable ? [{ ids: ['session.stop'] }] : []),
-    ...(review ? reviewKeys(!!item?.auto_finish) : []),
-    ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
+    { ids: ['page.leave'] },
+    ...(phase !== 'failed' && row && !compare ? [{ ids: ['page.terminal'] }] : []),
+    ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     { ids: ['palette.open'] },
   ]);
 </script>

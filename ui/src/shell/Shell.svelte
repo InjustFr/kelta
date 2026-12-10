@@ -28,6 +28,7 @@
   import { terminalPalette } from '$lib/terminal/theme';
   import type { RunState } from '$lib/state';
   import { resolveTheme } from '$lib/theme';
+  import { compact } from '$lib/ui/density';
   import { ICON_FOR } from '$lib/ui/icons';
   import {
     Badge,
@@ -450,7 +451,7 @@
           title={header.title}
           runState={header.state}
           description={header.description}
-          bare={ui.view === 'overview' && !ui.page}
+          bare={ui.view === 'overview' && (!ui.page || compact.current)}
         >
           {#snippet meta()}
             {#if tab && active}
