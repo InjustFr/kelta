@@ -283,7 +283,12 @@
     (cur.id === home.selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)), cur.title);
 
-  const stoppable = $derived(!!cur && (cur.attempts ?? 1) <= 1 && canStopRow(cur));
+  const stoppable = $derived(
+    !!cur &&
+      (cur.attempts ?? 1) <= 1 &&
+      (cur.state === 'working' || cur.state === 'stalled') &&
+      canStopRow(cur),
+  );
 
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
