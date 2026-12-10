@@ -1,3 +1,5 @@
+import { SvelteSet } from 'svelte/reactivity';
+
 import type { WorkItem, WorkItemId } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import type { RunState } from '$lib/state';
@@ -80,8 +82,28 @@ export const reviewKeys = (armed: boolean): FooterKey[] => [
 export class ReviewDraft {
   comments = $state<LineComment[]>([]);
   text = $state('');
+  at = $state(0);
+  focus = $state(1);
+  note = $state('');
+  noteAt = '';
+  scroll = 0;
+  readonly viewed = new SvelteSet<string>();
+  private head: string | null = null;
 
   constructor(readonly id: WorkItemId) {}
+
+  syncHead(sha: string | undefined): void {
+    if (!sha) return;
+    if (this.head && sha !== this.head) {
+      this.at = 0;
+      this.focus = 1;
+      this.note = '';
+      this.noteAt = '';
+      this.scroll = 0;
+      this.viewed.clear();
+    }
+    this.head = sha;
+  }
 
   async send(): Promise<boolean> {
     const w = work.get(this.id);
