@@ -239,7 +239,7 @@ test.describe('palette', () => {
     await boot(page);
     await page.keyboard.press('Control+Shift+J');
     await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(page.getByTestId('jump-hud')).toContainText(/^1 of \d+ · Needs you · /);
+    await expect(page.getByTestId('jump-hud')).toContainText(/^Needs you · .+, 1 of \d+/);
     const focused = page.locator('[data-testid="pane"][data-focused="true"]');
     await expect(focused.locator('[data-testid="terminal-pane"]')).toHaveAttribute(
       'data-session-id',
@@ -276,7 +276,7 @@ test.describe('palette', () => {
     await backToNvim();
 
     await ctl({ cmd: 'next' });
-    await expect(page.getByTestId('jump-hud')).toContainText(/^2 of /);
+    await expect(page.getByTestId('jump-hud')).toContainText(/, 2 of \d+$/);
     await expect(focused).not.toHaveAttribute('data-session-id', SESSIONS.shopNvim);
     await ctl({ cmd: 'back' });
     await backToNvim();

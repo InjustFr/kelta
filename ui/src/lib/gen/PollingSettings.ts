@@ -7,6 +7,6 @@ export type PollingSettings = { focused_secs: number,
  */
 background_secs: number, when_closed: WhenClosed, 
 /**
- * Redmine floor 60 enforced in code.
+ * Kelta polls Redmine at most once a minute.
  */
 min_secs: number, };

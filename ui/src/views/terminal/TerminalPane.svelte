@@ -248,8 +248,9 @@
       <ul class="claims" data-testid="run-claims" aria-label={t("Tickets held by this session's runs")}>
         {#each claims as w (w.id)}
           <li title={w.run?.note ?? undefined}>
-            <StateIcon state={LAMP_STATE[phaseNow(w).lamp]} size={14} />{workKey(w)} · {w.run?.phase ??
-              t('claimed')} · {runStatusLabel(w.run?.state ?? '')}
+            <StateIcon state={LAMP_STATE[phaseNow(w).lamp]} size={14} />{runStatusLabel(w.run?.state ?? '')} · {workKey(
+              w,
+            )}, {w.run?.phase ?? t('claimed')}
           </li>
         {/each}
       </ul>

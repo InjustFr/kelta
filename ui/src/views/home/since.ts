@@ -44,6 +44,9 @@ export function summaryOf(events: WorkEvent[]): SummaryPart[] {
   return parts.length ? parts : [{ text: tn('{n} event', '{n} events', events.length), fail: false }];
 }
 
+export const onePerItem = (events: WorkEvent[]): WorkEvent[] =>
+  events.filter((e, i) => events.findIndex((o) => o.work_item_id === e.work_item_id) === i);
+
 const RESUMABLE: ReadonlySet<WorkItem['state']['kind']> = new Set([
   'active',
   'pr_open',

@@ -5,7 +5,7 @@
   import { dispatch } from '$lib/actions';
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import type { SessionId, SessionInfo } from '$lib/gen';
-  import { msg, t } from '$lib/i18n/index.svelte';
+  import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
   import { Button, ping, reveal } from '$lib/ui';
@@ -23,12 +23,12 @@
     answered,
     answerKey,
     canDrop,
+    DECISION_WORD,
     decisions,
     dropQuestion,
     dropRow,
     kindOf,
     openRow,
-    type DecisionKind,
     type HomeRow,
   } from './rows';
 
@@ -45,13 +45,6 @@
 
   let { rows, now, shown, slot = null, selected, onleave, onpick, oncurrent }: Props = $props();
 
-  const WORD: Record<DecisionKind, string> = {
-    question: msg('Needs you'),
-    turn: msg('Your turn'),
-    review: msg('Review ready'),
-    failed: msg('Failed'),
-    keep: msg('Your turn'),
-  };
   const GUARD_MS = 250;
 
   interface Option {
@@ -268,8 +261,8 @@
       data-id={cur.id}
     >
       <p class="meta" data-testid="decision-meta">
-        {t('{what} · {i} of {n} · waiting {time}', {
-          what: t(WORD[kind]),
+        {t('{what} · {i} of {n}, waiting {time}', {
+          what: t(DECISION_WORD[kind]),
           i: queue.indexOf(cur) + 1,
           n: queue.length,
           time: stateTime(now - cur.at),
@@ -286,7 +279,7 @@
         />
       {/key}
       {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
-      <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
+      <div class="opts" role="group" aria-label={heading ?? t(DECISION_WORD[kind])}>
         {#each options as o, i (`${cur.id}:${i}`)}
           <Button size="sm" data-testid="decision-option" onclick={() => choose(i)}
             >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button

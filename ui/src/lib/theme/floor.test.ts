@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { settingsDefault } from '$lib/gen/fixtures';
 
 import { BUILTIN } from './builtin';
-import { BEZEL_UI, contrast, floor, type FloorUi } from './floor';
+import { BELOW_FLOOR, BEZEL_UI, contrast, floor, type FloorUi } from './floor';
 import { resolveTheme } from './index';
 
 // An imported Arctis Moon (#387): rail, toolbars, menus and wells one plane, faint subtle text.
@@ -71,7 +71,7 @@ describe('contrast floor', () => {
 
   it('flags a theme whose fg itself is below the floor', () => {
     const { notes } = floor({ ...moon, fg: '#55587a' });
-    expect(notes).toContain('Some text or borders stay below the contrast floor');
+    expect(notes).toContain(BELOW_FLOOR);
   });
 
   it('resolveTheme keeps the floor notes, sets only terminal vars and keeps Bezel clean', () => {

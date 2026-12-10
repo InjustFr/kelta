@@ -388,7 +388,7 @@ describe('background run claims (#235)', () => {
       section: 'needs_you',
     });
     expect(phaseOf(run('orphaned'), null, null, null)).toMatchObject({
-      label: 'kelta-ticket-pass · Review (orphaned)',
+      label: 'kelta-ticket-pass · Review (stopped)',
       lamp: 'none',
     });
     expect(phaseOf(run('done'), null, null, null).id).not.toBe('run');

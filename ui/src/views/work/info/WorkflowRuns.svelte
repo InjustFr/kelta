@@ -2,7 +2,7 @@
   // A session's Claude `Workflow` runs (#272, #392), live from its hooks, in the Info drawer (#582). Phases
   // with their agents, the selected agent's transcript tail, totals and result once the run ends, and the
   // work items the session claimed (ticket, branch, PR).
-  import { locale, msg, t, tn } from '$lib/i18n/index.svelte';
+  import { locale, t, tn } from '$lib/i18n/index.svelte';
   import type { ClaudeRun, SessionId, TranscriptLine } from '$lib/gen';
   import { claudeRunTail } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
@@ -76,15 +76,11 @@
           <span class="title">{phase.title}</span>
           <span class="agents">
             {#each phase.agents as a (a.id)}
-              {@const state = a.done
-                ? msg('done')
-                : run.status === 'running'
-                  ? msg('running')
-                  : msg('stopped')}
+              {@const state = a.done ? 'done' : run.status === 'running' ? 'running' : 'stopped'}
               <button
                 class="agent {state}"
                 class:selected={selected?.run === run.run_id && selected.agent === a.id}
-                title={t(state)}
+                title={a.done ? t('Finished') : run.status === 'running' ? t('Working') : t('Stopped')}
                 data-testid="workflow-agent"
                 data-state={state}
                 onclick={() => pick(run.run_id, a.id)}
