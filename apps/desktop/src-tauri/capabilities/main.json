@@ -91,6 +91,7 @@
     "allow-claude-run-tail",
     "allow-workflow-board",
     "allow-workflow-runs-recent",
+    "allow-workflow-run-detail",
     "allow-terminal-set-palette",
     "allow-tracker-list",
     "allow-tracker-get",
