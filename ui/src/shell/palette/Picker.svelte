@@ -224,6 +224,13 @@
     box-shadow: inset 0 -2px 0 var(--k-focus);
   }
 
+  @media (forced-colors: active) {
+    .input:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   .list {
     max-height: 52vh;
     overflow-y: auto;

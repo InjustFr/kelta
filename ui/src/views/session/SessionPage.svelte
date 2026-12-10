@@ -460,6 +460,8 @@
   .title {
     margin: 0;
     font: var(--type-display);
+    font-stretch: 112%;
+    letter-spacing: -0.01em;
     font-size: 30px;
     white-space: nowrap;
     overflow: hidden;

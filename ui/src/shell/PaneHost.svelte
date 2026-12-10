@@ -361,6 +361,13 @@
       inset 0 -1px 0 var(--k-border);
   }
 
+  @media (forced-colors: active) {
+    .pane.focused header,
+    .pane.focused header.asks {
+      border-top: 2px solid Highlight;
+    }
+  }
+
   .title {
     overflow: hidden;
     text-overflow: ellipsis;

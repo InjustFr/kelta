@@ -129,6 +129,8 @@ test('projects, nothing running: the open projects as headers; j then Enter open
   await nothingRunning(page);
   await expect(block(page)).toContainText('Nothing running.');
   await expect(block(page)).not.toContainText('Press');
+  await expect(block(page).locator('.title')).toHaveCSS('font-stretch', '112%');
+  await expect(pane(page).getByTestId('home-headline')).toHaveCSS('font-stretch', '112%');
   await expect(block(page).locator('use[href="#i-radar"]')).toHaveCount(1);
   const rows = pane(page).getByTestId('home-lane-head');
   const open = await page.evaluate(

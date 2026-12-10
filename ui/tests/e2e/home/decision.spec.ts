@@ -123,6 +123,18 @@ const placed = (page: Page) =>
     return r.top >= p.getBoundingClientRect().bottom - 1 && r.bottom <= Math.min(l.bottom, innerHeight) + 1;
   });
 
+const covered = (page: Page) =>
+  page.evaluate(() => {
+    const bottom = document.querySelector('[data-testid="decision-panel"]')!.getBoundingClientRect().bottom;
+    return [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="home-lane-head"], [data-testid="home-lane"] [data-testid="home-row"]',
+      ),
+    ]
+      .filter((e) => e.getBoundingClientRect().top < bottom - 1)
+      .map((e) => e.dataset.id ?? e.dataset.project!);
+  });
+
 const BUCKET: Record<string, string> = {
   question: 'needs',
   turn: 'turn',
@@ -261,6 +273,20 @@ test.describe('at 900x600', () => {
     });
     expect(fit).toBeGreaterThanOrEqual(12);
   });
+});
+
+test('the reply field keeps focus when the decision changes under it (#854)', async ({ page }) => {
+  await twoQuestions(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    if (s.claude) s.claude.question = null;
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
 });
 
 test('U within 10 s shows the question again', async ({ page }) => {
@@ -655,6 +681,44 @@ test('a decision arriving while Home is focused and nothing was asked opens the 
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Alpha');
 });
 
+for (const [width, height] of [
+  [1440, 900],
+  [1000, 700],
+] as const)
+  test(`the first decision to arrive while Home is held covers no lane or row and keeps the order and selection, ${width}x${height} (#851)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await only(page, {});
+    await expect(panel(page)).toHaveCount(0);
+    await page.keyboard.press('j');
+    const rows = page.getByTestId('home-lane').getByTestId('home-row');
+    const selected = rows.and(page.locator('[aria-selected="true"]'));
+    const ids = () => rows.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+    const picked = (await selected.getAttribute('data-id'))!;
+    const order = await ids();
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      Object.assign(s, { status_at_ms: Date.now() });
+      if (s.claude) s.claude.question = { question: 'Arrived?', options: ['Alpha', 'Beta'], body_html: null };
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }, SESSIONS.shopClaude);
+    await expect(question(page)).toHaveText('Arrived?');
+    await expect(page.getByTestId('home-listbox')).toBeFocused();
+    await expect.poll(() => covered(page)).toEqual([]);
+    await expect(selected).toHaveAttribute('data-id', picked);
+    expect(await ids()).toEqual(order);
+    for (const bucket of ['needs', 'working']) {
+      const n = await rows.and(page.locator(`[data-state="${bucket}"]`)).count();
+      expect(n).toBeGreaterThan(0);
+      await expect(page.locator(`[data-testid="home-headline"] [data-bucket="${bucket}"]`)).toHaveText(
+        new RegExp(`^${n} `),
+      );
+    }
+  });
+
 test('CI failed: Checks failed names the check, no Review ready on Home or the page, the primary sends failures (#792)', async ({
   page,
 }) => {
@@ -818,4 +882,46 @@ test('a failed answer comes back with Retry, which writes it (#797)', async ({ p
   await toast.getByRole('button', { name: /Retry/ }).click();
   await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual([PASTE('Alpha'), PASTE('Alpha'), '\r']);
   await expect(panel(page)).toHaveCount(0);
+});
+
+test('option buttons are named by their answer and carry their digit as a shortcut (#854)', async ({
+  page,
+}) => {
+  await twoQuestions(page);
+  await expect(page.getByTestId('decision-panel').getByRole('group')).toMatchAriaSnapshot(`
+    - group "First?":
+      - button "Alpha"
+      - button "Beta"
+  `);
+  const options = page.getByTestId('decision-option');
+  await expect(options.nth(0)).toHaveAttribute('aria-keyshortcuts', '1');
+  await expect(options.nth(1)).toHaveAttribute('aria-keyshortcuts', '2');
+  await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeVisible();
+});
+
+test('activating an option with the keyboard hands focus to the next decision first option (#854)', async ({
+  page,
+}) => {
+  await twoQuestions(page);
+  await page.waitForTimeout(GUARD);
+  await page.getByTestId('decision-option').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('decision-option').first()).toBeFocused();
+  await expect(page.getByTestId('decision-option').first()).toHaveText(/Gamma/);
+  await dismissToast(page);
+});
+
+test('answering the last decision with the keyboard lands on the home listbox (#854)', async ({ page }) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: { ask: { question: 'Only?', options: ['Alpha', 'Beta'] } },
+  });
+  await expect(question(page)).toHaveText('Only?');
+  await page.waitForTimeout(GUARD);
+  await page.getByTestId('decision-option').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await dismissToast(page);
 });
