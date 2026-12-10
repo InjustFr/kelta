@@ -10,6 +10,7 @@
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
+  import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { hud } from '../../shell/hud.svelte';
@@ -18,7 +19,7 @@
   import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
-  import { detailOf, shownState, trackOf } from '../home/lanes';
+  import { detailOf, shownState, stateTime, trackOf } from '../home/lanes';
   import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, openRow, type BaseRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
@@ -31,7 +32,7 @@
   import DiffView from './DiffView.svelte';
   import ClaudeCentre from './ClaudeCentre.svelte';
   import FailedCentre from './FailedCentre.svelte';
-  import { stations } from './page';
+  import { lastMessage, stations } from './page';
   import { mergingWord, ReviewDraft, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
@@ -62,6 +63,9 @@
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
+  const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
+  const inState = $derived(row ? stateTime(clock.now - row.since) : null);
+  const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
   const tasks = $derived(session?.claude?.tasks ?? []);
   const pr = $derived(item ? prOf(item) : null);
   const prNum = $derived(
@@ -212,6 +216,7 @@
         <h1 class="title" data-testid="session-title" {title}>{title}</h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
+          {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
           {#if review && item?.auto_finish}
             <span class="merging" data-testid="session-merging">{mergingWord(item)}</span>
             <Button
@@ -296,10 +301,14 @@
           />
         {:else if review && item}
           <DiffView {item} {draft} active={visible && focused} />
+        {:else if !steer && said}
+          <h2 class="label">{t("Claude's last message")}</h2>
+          <p class="said" data-testid="session-said">{said}</p>
         {/if}
         {#if steer && session}
           <ClaudeCentre
             {session}
+            message={said}
             working={phase === 'working'}
             focus={visible && focused && turn}
             onleave={leaveReply}
@@ -327,7 +336,7 @@
 <style>
   .session {
     display: grid;
-    grid-template-rows: 72px 64px minmax(0, 1fr) auto;
+    grid-template-rows: 72px 80px minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
     background: var(--ground);
@@ -389,6 +398,26 @@
 
   .status[data-mark='failed'] {
     color: var(--fail);
+  }
+
+  .held {
+    flex: none;
+    color: var(--ink-3);
+  }
+
+  .label {
+    margin: 0 0 var(--k-s3);
+    font: var(--type-meta);
+    color: var(--ink-3);
+  }
+
+  .said {
+    margin: 0 0 var(--k-s3);
+    max-width: 720px;
+    font: var(--type-body);
+    color: var(--ink-2);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   .merging {

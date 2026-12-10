@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkflowRecentRun } from '$lib/gen';
 import { ui } from '$lib/stores';
 
-import { openPage, stations } from './page';
+import { lastMessage, openPage, stations } from './page';
 
 const run = (over: Partial<WorkflowRecentRun>) =>
   ({ phases: [], status: null, ...over }) as WorkflowRecentRun;
@@ -55,6 +55,25 @@ describe('stations', () => {
   it('a run that declares no phases falls back to detailPhases', () => {
     const s = stations({ state: 'working', run: run({ phase: 'Code', agent: null }), item: null });
     expect(s).toEqual([{ title: 'Code', state: 'now' }]);
+  });
+});
+
+describe('lastMessage', () => {
+  it('the full message when it extends the cut preview', () => {
+    const full = 'a'.repeat(250) + ' Ship it?';
+    expect(lastMessage(full, full.slice(0, 200) + '…')).toBe(full);
+  });
+
+  it('the preview when Claude asked something newer', () => {
+    expect(lastMessage('Old stop message.', 'Which branch should I use?')).toBe('Which branch should I use?');
+  });
+
+  it('the full message alone, trimmed, when there is no preview', () => {
+    expect(lastMessage('  Done.\n', undefined)).toBe('Done.');
+  });
+
+  it('null when neither exists', () => {
+    expect(lastMessage(null, '')).toBeNull();
   });
 });
 
