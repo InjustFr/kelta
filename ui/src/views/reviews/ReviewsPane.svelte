@@ -26,7 +26,6 @@
     relativeTime,
     type MenuItem,
   } from '$lib/ui';
-  import { STATE_MARK } from '$lib/state';
 
   import { runWorkAction, viewPrChanges } from '../work/actions';
   import { isAuthError, reviewPhase } from '../work/common';
@@ -659,9 +658,7 @@
                       {#if l.s.depth > 0}<span class="elbow" aria-hidden="true">└</span>{/if}
                       <span class="txt">
                         <span class="ttl"
-                          >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}
-                              ><StateIcon state={mark} size={12} /></span
-                            >{/if}{rv.title}</span
+                          >{#if mark}<StateIcon state={mark} size={12} />{/if}{rv.title}</span
                         >
                         <span class="sub">
                           {#if failing}<span class="bad">{t('Checks failed')}</span
@@ -986,12 +983,6 @@
     padding: 0 var(--k-space-4) var(--k-space-1) calc(var(--k-space-4) + 60px + var(--k-space-4));
     font-size: var(--k-font-size-sm);
     color: var(--ink-3);
-  }
-
-  .mark {
-    display: inline-flex;
-    vertical-align: -2px;
-    margin-right: var(--k-s1);
   }
 
   .row {

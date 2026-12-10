@@ -113,7 +113,7 @@ describe('ReviewsPane next step column (#447)', () => {
     await waitFor(() => expect(document.querySelectorAll('.row').length).toBeGreaterThan(0));
     for (const row of document.querySelectorAll('button.row'))
       expect(row.classList.contains('k-signal-row')).toBe(true);
-    const marks = [...document.querySelectorAll('button.row [data-mark]')];
+    const marks = [...document.querySelectorAll('button.row .k-state')];
     expect(marks.length).toBeGreaterThan(0);
     for (const m of marks)
       expect([t(STATE_WORD.needs), t(STATE_WORD.failed)]).toContain(

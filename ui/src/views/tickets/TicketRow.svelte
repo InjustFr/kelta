@@ -4,7 +4,6 @@
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import { Icon, LineTrack, relativeTime, Spinner, StateIcon } from '$lib/ui';
-  import { STATE_MARK } from '$lib/state';
 
   import { waitChip } from '../people/waiting';
   import { batch } from '../work/batch.svelte';
@@ -109,8 +108,9 @@
   >
   <span class="c-what">
     <span class="text"
-      >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}><StateIcon state={mark} size={12} /></span
-        >{/if}{#if tk.blocked}<span class="blocked" data-blocked>{t('Blocked')}</span>{/if}{tk.title}</span
+      >{#if mark}<StateIcon state={mark} size={12} />{/if}{#if tk.blocked}<span class="blocked" data-blocked
+          >{t('Blocked')}</span
+        >{/if}{tk.title}</span
     >
     <span class="sub">
       {#if batch.has(tk.ref)}<span
@@ -249,12 +249,6 @@
     overflow-wrap: anywhere;
     font-weight: var(--k-weight-medium);
     color: var(--ink-1);
-  }
-
-  .mark {
-    display: inline-flex;
-    vertical-align: -2px;
-    margin-right: var(--k-s1);
   }
 
   .tk.selected .text {
@@ -403,7 +397,7 @@
   }
 
   .tk.picked {
-    background: var(--surface-3);
+    background: var(--surface-2);
   }
 
   .box {

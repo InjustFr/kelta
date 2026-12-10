@@ -142,7 +142,7 @@ describe('Now', () => {
     for (const r of container.querySelectorAll('.row[data-row]'))
       expect(r.classList.contains('k-signal-row')).toBe(true);
     const row = container.querySelector<HTMLElement>(`.row[data-row="w:${FLAKY}"]`)!;
-    expect(row.querySelector('[data-mark]')?.getAttribute('data-mark')).toBe('needs');
+    expect(row.querySelector('.k-state')?.getAttribute('data-state')).toBe('needs');
     expect(within(row).getByRole('img', { name: t(STATE_WORD.needs) })).toBeTruthy();
   });
 

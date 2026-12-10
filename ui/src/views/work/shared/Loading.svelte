@@ -18,7 +18,7 @@
     align-items: center;
     gap: var(--k-space-3);
     padding: var(--k-space-5);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     animation: k-show var(--k-duration) var(--k-ease) var(--k-delay-show) backwards;
   }
 </style>

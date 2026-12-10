@@ -27,7 +27,7 @@ describe('chrome', () => {
       /--k-(accent|fg|bg|border|warn|danger|ok|info|ground|raised|sunken|float|line|ink|select|primary)\b/;
     expect(
       files
-        .filter(([f, s]) => /^views\/(inbox|tickets|reviews|filters)\//.test(f) && old.test(s))
+        .filter(([f, s]) => /^views\/(inbox|tickets|reviews|filters|work\/shared)\//.test(f) && old.test(s))
         .map(([f]) => f),
     ).toEqual([]);
   });

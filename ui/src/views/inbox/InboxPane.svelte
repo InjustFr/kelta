@@ -39,7 +39,6 @@
     VirtualList,
     relativeTime,
   } from '$lib/ui';
-  import { STATE_MARK } from '$lib/state';
 
   import { chordFor } from '../../shell/labels';
   import { openView } from '../../shell/nav';
@@ -1031,9 +1030,7 @@
                     <span class="id">{v.id}</span>
                     <span class="what">
                       <span class="ttl"
-                        >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}
-                            ><StateIcon state={mark} size={12} /></span
-                          >{/if}{v.title}</span
+                        >{#if mark}<StateIcon state={mark} size={12} />{/if}{v.title}</span
                       >
                       <span class="why">
                         {#if v.hint}<span class="hint" class:warn={v.hint === v.warn} title={v.hint}
@@ -1363,12 +1360,6 @@
 
   .fold[aria-expanded='true'] .chevron :global(svg) {
     rotate: 90deg;
-  }
-
-  .mark {
-    display: inline-flex;
-    vertical-align: -2px;
-    margin-right: var(--k-s1);
   }
 
   .row {

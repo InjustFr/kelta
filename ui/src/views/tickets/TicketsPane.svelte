@@ -1418,7 +1418,7 @@
     grid-template-columns: minmax(0, 1fr) var(--tk-stage) var(--tk-age);
     padding: var(--k-space-2) var(--k-space-4) var(--k-space-1);
     border-bottom: 1px solid var(--rule-1);
-    font-size: var(--k-font-size-xs);
+    font: var(--type-station);
     color: var(--ink-3);
   }
 
@@ -1551,7 +1551,7 @@
   }
 
   .card.selected {
-    background: var(--surface-3);
+    background: var(--surface-2);
   }
 
   .card-row {

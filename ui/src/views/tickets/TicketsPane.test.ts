@@ -244,7 +244,7 @@ describe('TicketsPane states', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) expect(r.classList.contains('k-signal-row')).toBe(true);
     const words = Object.values(STATE_WORD).map((w) => t(w));
-    for (const m of container.querySelectorAll('.tk [data-mark]'))
+    for (const m of container.querySelectorAll('.tk .k-state'))
       expect(words).toContain(m.querySelector('[role="img"]')!.getAttribute('aria-label'));
   });
 

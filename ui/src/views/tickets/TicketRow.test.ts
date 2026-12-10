@@ -30,12 +30,12 @@ describe('TicketRow (#665)', () => {
   it('is a Signal row whose title starts with its state mark', () => {
     const { container } = mount(stage(PR, 'broken'));
     expect(container.querySelector('button')!.classList.contains('k-signal-row')).toBe(true);
-    expect(container.querySelector('[data-mark]')!.getAttribute('data-mark')).toBe('failed');
+    expect(container.querySelector('.k-state')!.getAttribute('data-state')).toBe('failed');
     expect(within(container).getByRole('img', { name: t(STATE_WORD.failed) })).toBeTruthy();
   });
 
   it('shows no mark while the ticket waits on others', () => {
     const { container } = mount(stage(REVIEW, 'wait'));
-    expect(container.querySelector('[data-mark]')).toBeNull();
+    expect(container.querySelector('.k-state')).toBeNull();
   });
 });

@@ -213,24 +213,24 @@ kbd {
   min-height: 0;
   display: flex;
   gap: 1px;
-  background: var(--k-border);
+  background: var(--rule-1);
 }
 .k-split > .list {
   min-width: 0;
   container-type: inline-size;
-  background: var(--k-ground);
+  background: var(--ground);
 }
 /* The detail sits a step down on the list, so list and detail read as two surfaces (#381); the
    raised fill of its badges and buttons still steps up from it. */
 .k-split-side {
   flex: 0 0 clamp(320px, 44%, 640px);
   min-width: 0;
-  background: var(--k-sunken);
+  background: var(--surface-1);
 }
 .k-split-empty {
   margin: 0;
   padding: var(--k-space-5) var(--k-space-4);
-  color: var(--k-fg-subtle);
+  color: var(--ink-3);
 }
 
 .k-toolbar {
@@ -269,31 +269,6 @@ kbd {
   color: var(--k-fg);
 }
 
-.k-row {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-3);
-  width: 100%;
-  height: var(--k-row-height);
-  padding: 0 var(--k-space-3);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  white-space: nowrap;
-  cursor: default;
-}
-
-.k-row:hover {
-  background: var(--k-bg-hover);
-}
-
-.k-row.selected {
-  background: var(--k-bg-selected-row);
-  --k-fg-subtle: var(--k-fg-subtle-sel);
-  --k-fg-muted: var(--k-fg-muted-sel);
-}
-
 .k-signal-row {
   width: 100%;
   min-height: var(--k-h-lane);
@@ -315,6 +290,11 @@ kbd {
   box-shadow: inset 3px 0 0 var(--ink-1);
 }
 
+.k-signal-row .k-state {
+  vertical-align: -2px;
+  margin-right: var(--k-s1);
+}
+
 .k-row-lamp {
   flex: none;
   display: inline-flex;
@@ -329,64 +309,6 @@ kbd {
   text-overflow: ellipsis;
   font-size: var(--k-font-size-sm);
   color: var(--ink-2); /* keys are neutral (#552): colour in a list means state, selection or project */
-}
-
-.k-row-title {
-  flex: 1 1 18ch;
-  min-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: var(--k-weight-medium);
-  color: var(--k-fg-strong);
-}
-
-.k-row.selected .k-row-title {
-  font-weight: var(--k-weight-strong);
-}
-
-/* Chips and meta after the title. Overflow is clipped on the left, so the age and diffstat at the
-   end stay readable. */
-.k-row-tail {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--k-space-3);
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.k-row-tail > * {
-  flex: none;
-}
-
-/* Chips give way with an end ellipsis, never cut on the left; the meta after them keeps its width. */
-.k-row-tail > :not(.k-row-meta) {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* The most identifying chip (a linked ticket key) keeps its full width; the others shrink first. */
-.k-row-tail > .k-row-keep {
-  flex: none;
-}
-
-.k-row .k-row-tail .k-badge {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 20px;
-}
-
-.k-narrow-hide {
-  display: inline-flex;
-}
-
-@container (max-width: 720px) {
-  .k-row-tail .k-narrow-hide {
-    display: none;
-  }
 }
 
 .k-row-meta {
@@ -410,30 +332,6 @@ kbd {
   box-shadow: inset 0 -1px 0 var(--rule-1);
 }
 
-/* A row action (#384, #397): outlined, with an icon and a word; the next step wears the accent. */
-.k-row-act {
-  display: block;
-  line-height: 18px;
-  overflow: hidden;
-  padding: 0 var(--k-space-2);
-  border: 1px solid var(--k-border-strong);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-fg);
-  font-size: var(--k-font-size-sm);
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.k-row-act svg {
-  margin-right: var(--k-space-1);
-  vertical-align: -2px;
-}
-
-.k-row-act.primary {
-  border-color: var(--k-accent);
-}
-
 /* What a group or section holds, in plain words after its count (#397); it gives way first. */
 .k-group-hint {
   min-width: 0;
@@ -452,9 +350,9 @@ kbd {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--k-sunken);
+  background: var(--surface-1);
   font-size: var(--k-font-size-xs);
-  color: var(--k-fg-muted);
+  color: var(--ink-2);
 }
 
 /* Detail panes (ticket, review): label/value meta grid that stacks in narrow panes. */
@@ -472,7 +370,7 @@ kbd {
 
 .k-meta dt {
   font-size: var(--k-font-size-sm);
-  color: var(--k-fg-muted);
+  color: var(--ink-2);
 }
 
 .k-meta dd {
@@ -495,7 +393,7 @@ kbd {
 .k-section-title {
   margin: var(--k-space-6) 0 var(--k-space-3);
   padding-top: var(--k-space-4);
-  border-top: 1px solid var(--k-border);
+  border-top: 1px solid var(--rule-1);
   font-size: var(--k-font-size);
   font-weight: var(--k-weight-strong);
 }

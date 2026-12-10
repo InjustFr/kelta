@@ -90,21 +90,21 @@
   }
 
   .all:hover {
-    background: var(--k-bg-active);
-    color: var(--k-fg);
+    background: var(--surface-3);
+    color: var(--ink-1);
   }
 
   .then {
     padding: 0 2px;
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   h3 {
     margin: var(--k-space-5) 0 var(--k-space-3);
     font-size: var(--k-font-size-sm);
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .keys {
@@ -123,6 +123,6 @@
 
   .keys dd {
     margin: 0;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 </style>
