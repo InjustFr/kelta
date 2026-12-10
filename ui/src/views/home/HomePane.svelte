@@ -58,11 +58,14 @@
 
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
+  const preloadPage = () => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!);
+
   const open = (r: HomeRow): void =>
     tabId === GLOBAL
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
+            await preloadPage();
             openPage(r);
             await tick();
           },
@@ -90,7 +93,7 @@
     return off;
   });
 
-  $effect(() => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!));
+  $effect(() => void preloadPage());
 
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));

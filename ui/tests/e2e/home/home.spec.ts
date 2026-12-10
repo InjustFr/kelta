@@ -1107,6 +1107,22 @@ test('opening a lane: at 40 ms only the old page dims, the new page is drawn who
   await expect(listbox(page)).toBeFocused();
 });
 
+test('the first lane open morphs even while the session page is still loading (#841)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/views/session/SessionPage.svelte*', async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await hold(page, 40);
+  await page.keyboard.press('Enter');
+  await expectFrame(page, 40);
+  await release(page);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
 async function expectNoGap(page: Page, svg: string, mark: string): Promise<void> {
   const g = await page.evaluate(
     ([svg, mark]) => {
