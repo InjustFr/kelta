@@ -384,7 +384,7 @@
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length || emptyProjects.length}
-    <h1 class="headline" data-testid="home-headline">
+    <h1 class="headline k-type-status" data-testid="home-headline">
       {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
       {#if !all.length}<span>{idlePhrase(emptyProjects.length)}</span>{/if}
       {#each headline as p, i (p.bucket)}
@@ -430,16 +430,14 @@
         </EmptyState>
       </div>
     {:else if all.length === 0}
-      <EmptyState icon={ICON_FOR.overview} title={t('Nothing running.')}>
-        {#snippet actions()}
-          <Button
-            variant="primary"
-            chord={captureChord ?? undefined}
-            data-testid="home-new-work"
-            onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
-          >
-        {/snippet}
-      </EmptyState>
+      <div class="new-work">
+        <Button
+          variant="primary"
+          chord={captureChord ?? undefined}
+          data-testid="home-new-work"
+          onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
+        >
+      </div>
     {:else}
       <div class="stations" aria-hidden="true" data-testid="home-stations">
         <span></span><span></span>
@@ -447,22 +445,6 @@
           >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
         >
         <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
-      </div>
-    {/if}
-    {#if !all.length}
-      <div class="specimen" data-testid="home-specimen">
-        <div aria-hidden="true">
-          <div class="head">
-            <LineTrunk color={null} head />
-            <span class="name">{t('Project')}</span>
-          </div>
-          <div class="sample">
-            <LineTrunk color={null} />
-            <span class="title">{t('Your first piece of work')}</span>
-            <LineTrack color={null} at="plan" compact={compact.current} />
-          </div>
-        </div>
-        <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
       </div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -529,6 +511,28 @@
         </section>
       {/each}
     </div>
+    {#if !all.length}
+      <div class="specimen" data-testid="home-specimen">
+        <div aria-hidden="true">
+          <div class="stations" data-testid="home-specimen-stations">
+            <span></span><span></span>
+            <span class="names"
+              >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
+            >
+          </div>
+          <div class="head">
+            <LineTrunk color={null} head />
+            <span class="name">{t('Project')}</span>
+          </div>
+          <div class="sample">
+            <LineTrunk color={null} />
+            <span class="title">{t('Your first piece of work')}</span>
+            <LineTrack color={null} at="plan" compact={compact.current} />
+          </div>
+        </div>
+        <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
+      </div>
+    {/if}
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
 </div>
@@ -559,8 +563,6 @@
   }
   .headline {
     grid-row: 1;
-    font: var(--type-status);
-    font-stretch: 112%;
     margin: var(--k-s3) var(--k-s4);
   }
   .headline button {
@@ -645,8 +647,7 @@
   }
   @media (max-height: 699px), (max-width: 1099px) {
     .headline {
-      font: var(--type-title);
-      font-stretch: 112%;
+      --k-type-status: var(--type-title);
       margin: var(--k-s1) var(--k-s4);
     }
     .calm {
@@ -667,7 +668,11 @@
   .head[aria-current='true'] {
     background: var(--surface-1);
   }
+  .new-work {
+    padding: var(--k-space-4) var(--k-space-6);
+  }
   .specimen {
+    margin-top: var(--k-s4);
     color: var(--ink-4);
   }
   .specimen .head,

@@ -16,7 +16,7 @@
 </script>
 
 <div class="k-empty" role={actions ? undefined : 'status'}>
-  <p class="title"><Icon name={icon} size={20} />{title}</p>
+  <p class="title k-type-status"><Icon name={icon} size={20} />{title}</p>
   {#if body}<p class="body">{body}</p>{/if}
   {#if actions}<div class="actions">{@render actions()}</div>{/if}
 </div>
@@ -39,8 +39,6 @@
     gap: var(--k-space-3);
     margin: 0;
     color: var(--k-fg);
-    font: var(--type-status);
-    font-stretch: 112%;
   }
 
   .title :global(.k-icon) {

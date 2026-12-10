@@ -171,6 +171,11 @@ test('two questions: 2 answers the first, then the second shows as 1 of 1', asyn
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Beta');
 });
 
+test('the question stays at the regular width (#865)', async ({ page }) => {
+  await twoQuestions(page);
+  await expect(question(page)).toHaveCSS('font-stretch', '100%');
+});
+
 test('the next and previous buttons move between decisions (#798)', async ({ page }) => {
   await twoQuestions(page);
   await expect(meta(page)).toContainText('1 of 2');

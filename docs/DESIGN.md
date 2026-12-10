@@ -228,14 +228,14 @@ Archivo (variable, width axis 62-125%) for all UI text, and JetBrains Mono bundl
 | `--k-weight-medium` | `500` | titles in rows |
 | `--k-weight-strong` | `600` | headings, captions |
 
-The type scale. Each token is a font shorthand; apply the width as `font-stretch` and the tracking as `letter-spacing`.
+The type scale. Each token is a font shorthand; the `font:` shorthand resets `font-stretch`, so the wide tokens are applied with their utility (`.k-type-display`, `.k-type-status`, `.k-caption` in `base.css`), which carries the width and the tracking; never write `font-stretch` by hand.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em |
-| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences), wdth 112% |
+| `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em, utility `.k-type-display` |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, wdth 112%, utility `.k-type-status` |
 | `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
-| `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100% |
+| `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100%; the compact Home headline (short or narrow window) uses it at wdth 112% through `.k-type-status` (the component swaps the font the utility reads) |
 | `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
 | `--type-body` | `500 14px/20px var(--k-font-ui)` | body text, wdth 100% |
 | `--type-meta` | `500 13px/18px var(--k-font-ui)` | second lines, wdth 100% |
