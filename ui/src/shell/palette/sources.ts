@@ -109,8 +109,10 @@ export function itemText(item: PaletteItem): string {
 /** Detail segments are separated by space, not middle dots (DESIGN §3). */
 const SEP = '\u2002\u2002';
 
-const asRow = (r: BaseRow | undefined, fallback?: RunState): Pick<PaletteItem, 'state' | 'word'> =>
-  r ? { state: shownState(r), word: wordOf(r) } : { state: fallback };
+const asRow = (r: BaseRow): Pick<PaletteItem, 'state' | 'word'> => ({
+  state: shownState(r),
+  word: wordOf(r),
+});
 
 function projectName(id: ProjectId): string {
   return projects.byId(id)?.name ?? id;
