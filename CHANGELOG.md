@@ -2,6 +2,17 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.29.1](https://github.com/InjustFr/kelta/compare/v1.29.0...v1.29.1) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** a double click on a row title opens once and never clicks inside the page ([#824](https://github.com/InjustFr/kelta/issues/824)) ([1f90e13](https://github.com/InjustFr/kelta/commit/1f90e132c1c802202bef998a409be6cab752063a))
+* **ui:** ended runs stay on Home when their parent session asks a question ([#825](https://github.com/InjustFr/kelta/issues/825)) ([62e21bb](https://github.com/InjustFr/kelta/commit/62e21bb55c6eeae6fd0b59f62305a60b67972841)), closes [#814](https://github.com/InjustFr/kelta/issues/814) [#814](https://github.com/InjustFr/kelta/issues/814)
+* **ui:** every undo keeps its own 10 s, and an armed merge never loses its Cancel ([#834](https://github.com/InjustFr/kelta/issues/834)) ([e32e422](https://github.com/InjustFr/kelta/commit/e32e4223ad083e5609c35e2ca5ceee5598d394da))
+* **ui:** focus stays where it was after a toast button is clicked ([#822](https://github.com/InjustFr/kelta/issues/822)) ([3fa611e](https://github.com/InjustFr/kelta/commit/3fa611e0899d565912c5a41eb9ac8b35902b2212))
+* **ui:** opening another session from a session page resets the reply draft and focus ([#833](https://github.com/InjustFr/kelta/issues/833)) ([7a8ed9e](https://github.com/InjustFr/kelta/commit/7a8ed9e5a1e5fc7e6eb14013ad37132d30319a27))
+* **ui:** the double-click guard on row titles has no timer and covers slow and triple clicks ([#832](https://github.com/InjustFr/kelta/issues/832)) ([41e5a88](https://github.com/InjustFr/kelta/commit/41e5a8852151f0e979a04bd4162cc5d08d102eb5))
+
 ## [1.29.0](https://github.com/InjustFr/kelta/compare/v1.28.3...v1.29.0) (2026-12-10)
 
 ### Features
