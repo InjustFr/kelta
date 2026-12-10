@@ -241,7 +241,13 @@ test('projects, nothing running: the specimen keeps its station names at 680px (
   await nothingRunning(page);
   const stations = specimen(page).getByTestId('home-specimen-stations');
   await expect(stations).toBeVisible();
-  await expect(stations.locator('.names > span')).toHaveText(stationNames);
+  const names = stations.locator('.names > span');
+  await expect(names).toHaveText(stationNames);
+  const boxes = await names.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThan(boxes[i - 1].right);
+  const track = (await specimen(page).locator('.sample').getByTestId('line-track').boundingBox())!;
+  expect(boxes[0].left).toBeGreaterThanOrEqual(track.x - 1);
+  expect(boxes[boxes.length - 1].right).toBeLessThanOrEqual(track.x + track.width + 1);
 });
 
 for (const width of [1440, 1000]) {

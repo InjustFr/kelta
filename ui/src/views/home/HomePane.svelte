@@ -741,6 +741,9 @@
     .list {
       --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
     }
+    .specimen {
+      --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track);
+    }
     .stations {
       display: none;
     }
