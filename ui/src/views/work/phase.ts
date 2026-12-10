@@ -143,7 +143,6 @@ export const ciRed = (ci: CiState): boolean => ci === 'failure' || ci === 'error
 export const checkList = (names: readonly string[]): string =>
   names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
 
-/** What the ship decision on an own open PR can be (#792), in the phase model's order: checks failed beat conflicts. */
 export const shipState = (pr: Pick<PhasePr, 'ci' | 'mergeable'>): ShipState =>
   ciRed(pr.ci)
     ? 'checks_failed'
