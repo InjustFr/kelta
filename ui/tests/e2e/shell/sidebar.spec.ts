@@ -193,6 +193,32 @@ test.describe('sidebar', () => {
     await expect(row('billing-t1')).toHaveAttribute('aria-label', /, Billing, Needs you$/);
   });
 
+  test('a twin row that also has a state keeps its title readable at the minimum width (#766)', async ({
+    page,
+  }) => {
+    await boot(page);
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const tab = window.__kelta!.stores.layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
+      tab.work_item_id = null;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      Object.assign(s, { title: 'Shell', status: 'needs_input', attention: 'needs_input', seen: false });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }, SESSIONS.shopClaude);
+    const edge = page.getByTestId('sidebar-edge');
+    await edge.focus();
+    for (let i = 0; i < 10; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(() => width(page)).toBe(200);
+    const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]');
+    await expect(row.getByTestId('sidebar-tab-project')).toHaveText('Shop');
+    await expect(row.getByTestId('sidebar-tab-status')).toHaveText('Needs you');
+    const name = await row
+      .locator('.name')
+      .evaluate((e) => ({ w: e.clientWidth, cut: e.scrollWidth > e.clientWidth }));
+    expect(name.w).toBeGreaterThanOrEqual(40);
+    expect(name.cut).toBe(false);
+  });
+
   test('no row is titled Overview; the tickets and pull requests tab is named after its view', async ({
     page,
   }) => {

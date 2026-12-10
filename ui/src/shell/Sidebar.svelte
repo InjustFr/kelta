@@ -427,7 +427,7 @@
 
   .name {
     flex: 1;
-    min-width: 0;
+    min-width: 6ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -446,8 +446,9 @@
   }
 
   .project {
-    flex: none;
-    max-width: 40%;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 35%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
