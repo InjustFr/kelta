@@ -2409,6 +2409,7 @@
   "Pending": "Offen",
   "Show more": "Mehr anzeigen",
   "Show less": "Weniger anzeigen",
+  "Show the full message": "Ganze Nachricht anzeigen",
   "Context {pct}%": "Kontext {pct} %",
   "{done} of {n} tasks": {
     "one": "{done} von {n} Aufgabe",

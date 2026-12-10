@@ -2409,6 +2409,7 @@
   "Pending": "À faire",
   "Show more": "Voir plus",
   "Show less": "Voir moins",
+  "Show the full message": "Afficher le message complet",
   "Context {pct}%": "Contexte {pct} %",
   "{done} of {n} tasks": {
     "one": "{done} tâche sur {n}",
