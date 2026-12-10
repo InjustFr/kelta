@@ -5,7 +5,7 @@
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import { dispatch, hasAction, registerAction } from '$lib/actions';
-import type { ReviewRef, TicketRef, WorkItem, WorkItemId } from '$lib/gen';
+import type { ReviewRef, TicketRef, WorkItem } from '$lib/gen';
 import type { MenuItem } from '$lib/ui';
 import {
   openExternal,
@@ -96,7 +96,7 @@ async function goClaude({ item }: Ctx): Promise<void> {
 
 async function reviewDiff(
   { item }: Ctx,
-  args: { delta?: boolean; from?: string | null; path?: string; against?: WorkItemId } = {},
+  args: { delta?: boolean; from?: string | null; path?: string } = {},
 ): Promise<void> {
   await goToWork(item);
   const s = sessions.upsert(await workDiff({ id: item.id, ...args }));
@@ -106,9 +106,6 @@ async function reviewDiff(
 /** A Story › Changes row: the delta since the last look, at `path`. */
 export const reviewDeltaFile = (item: WorkItem, path: string): Promise<void> =>
   reviewDiff({ item, phase: phaseNow(item) }, { delta: true, path });
-
-export const diffAgainst = (item: WorkItem, against: WorkItemId): Promise<void> =>
-  reviewDiff({ item, phase: phaseNow(item) }, { against });
 
 /** `v`: own items since the last review; a review item since the PR head I reviewed. */
 const reviewDelta = (c: Ctx): Promise<void> =>
