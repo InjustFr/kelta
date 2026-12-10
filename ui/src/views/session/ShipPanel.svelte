@@ -44,9 +44,12 @@
     data-testid="ship-decision"
     aria-label={item.auto_finish ? mergingWord(item) : t('Review ready')}
   >
-    {#if !item.auto_finish}<div class="meta">{t('Review ready')}</div>{/if}
-    <p>
-      {item.auto_finish ? mergingWord(item) : t('Approve now and it merges as soon as CI passes.')}
+    <div class="meta">{item.auto_finish ? mergingWord(item) : t('Review ready')}</div>
+    <p class="say">
+      <span class:off={item.auto_finish}>{t('Approve now and it merges as soon as CI passes.')}</span>
+      <span class:off={!item.auto_finish} data-testid="ship-cancels"
+        >{t('Sending changes back cancels the merge.')}</span
+      >
     </p>
     {#if item.auto_finish}
       <Button
@@ -94,9 +97,6 @@
         }
       }}></textarea>
   </label>
-  {#if item.auto_finish}
-    <p class="count" data-testid="ship-cancels">{t('Sending changes back cancels the merge.')}</p>
-  {/if}
   {#if draft.comments.length}
     <p class="count">
       {tn('{n} line comment goes with it', '{n} line comments go with it', draft.comments.length)}
@@ -123,12 +123,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--k-s3);
+    padding: var(--k-s3) var(--k-s4);
+    border-left: 2px solid transparent;
   }
 
   .decision.open {
-    padding: var(--k-s3) var(--k-s4);
     background: var(--signal-wash);
-    border-left: 2px solid var(--signal);
+    border-left-color: var(--signal);
   }
 
   .decision :global(.k-button) {
@@ -136,9 +137,27 @@
   }
 
   .meta {
+    overflow: hidden;
     font: var(--type-meta);
     font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .open .meta {
     color: var(--signal-text);
+  }
+
+  .say {
+    display: grid;
+  }
+
+  .say > span {
+    grid-area: 1 / 1;
+  }
+
+  .off {
+    visibility: hidden;
   }
 
   p {
@@ -199,12 +218,8 @@
       flex: 0 1 auto;
       flex-direction: row;
       align-items: center;
-      align-self: auto;
-      min-width: 0;
-    }
-
-    .decision.open {
       align-self: stretch;
+      min-width: 0;
       padding: 0 var(--k-s3);
     }
 

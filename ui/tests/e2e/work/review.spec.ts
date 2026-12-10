@@ -122,6 +122,36 @@ test('the undo toast leaves the strip map stations uncovered', async ({ page }) 
   expect(box.y).toBeGreaterThanOrEqual(last.y + last.height);
 });
 
+for (const [width, height] of [
+  [1440, 900],
+  [1440, 680],
+  [900, 600],
+] as const) {
+  test(`at ${width}x${height} approving keeps Request changes in place and its toast off the ship panel's buttons`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openReview(page);
+    const request = page.getByTestId('ship-request');
+    const before = (await request.boundingBox())!.y;
+    await page.keyboard.press('a');
+    await expect(page.getByTestId('ship-merge-cancel')).toBeVisible();
+    const toast = page.getByTestId('toasts').locator('.k-toast');
+    await expect(toast).toHaveCount(1);
+    await toast.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+    expect(Math.round((await request.boundingBox())!.y)).toBe(Math.round(before));
+    const covered = await page.evaluate(() => {
+      const t = document.querySelector('[data-testid="toasts"] .k-toast')!.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>('[data-testid="session-ship"] button')]
+        .map((b) => b.getBoundingClientRect())
+        .filter(
+          (b) => b.width > 0 && b.left < t.right && t.left < b.right && b.top < t.bottom && t.top < b.bottom,
+        ).length;
+    });
+    expect(covered).toBe(0);
+  });
+}
+
 test.describe('at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 

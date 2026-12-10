@@ -41,13 +41,13 @@ describe('ShipPanel', () => {
 
   it('says sending cancels the merge only while armed', () => {
     const { unmount } = mount(null);
-    expect(screen.queryByTestId('ship-cancels')).toBeNull();
+    expect(screen.getByTestId('ship-cancels').classList.contains('off')).toBe(true);
     unmount();
     item = { ...item, auto_finish: true };
     mount(null);
-    expect(screen.getByTestId('ship-cancels').textContent).toContain(
-      'Sending changes back cancels the merge.',
-    );
+    const said = screen.getByTestId('ship-cancels');
+    expect(said.classList.contains('off')).toBe(false);
+    expect(said.textContent).toContain('Sending changes back cancels the merge.');
   });
 
   it('armed, it offers Cancel the merge in place of Approve, and that disarms', async () => {

@@ -61,6 +61,12 @@
     top: calc(var(--k-h-app-header) + var(--k-h-header) + 72px + var(--k-h-strip) + var(--k-space-3));
   }
 
+  @media (min-width: 1280px) and (min-height: 700px) {
+    :global(.shell:has([data-testid='session-ship'])) .toasts {
+      right: calc(340px + var(--k-space-5));
+    }
+  }
+
   .toasts > :global(*) {
     pointer-events: auto;
   }
