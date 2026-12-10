@@ -8,8 +8,9 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const A003 = '0199a6b2-0000-7000-8000-00000000a003';
 const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
 
-async function openReview(page: Page): Promise<void> {
+async function openReview(page: Page, diffText?: { path: string; text: string }[]): Promise<void> {
   await boot(page);
+  if (diffText) await page.evaluate((d) => (window.__keltaMock!.state.diffText = d), diffText);
   await page.evaluate((id) => {
     const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
     if (s) Object.assign(s, { status: 'done', attention: 'done' });
@@ -73,4 +74,19 @@ test('A shows the cancel pill; U disarms the merge', async ({ page }) => {
   await page.keyboard.press('u');
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
   await expect(page.getByTestId('session-merging')).toBeHidden();
+});
+
+test('the Files menu opens under its button', async ({ page }) => {
+  await openReview(
+    page,
+    Array.from({ length: 7 }, (_, i) => ({ path: `src/f${i}.rs`, text: '@@ -0,0 +1,1 @@\n+x\n' })),
+  );
+  const button = page.getByTestId('diff-files');
+  await button.click();
+  const menu = page.getByRole('menu', { name: 'Files' });
+  await expect(menu).toBeVisible();
+  const b = (await button.boundingBox())!;
+  const m = (await menu.boundingBox())!;
+  expect(Math.abs(m.x - b.x)).toBeLessThanOrEqual(4);
+  expect(Math.abs(m.y - (b.y + b.height))).toBeLessThanOrEqual(8);
 });
