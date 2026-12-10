@@ -3119,6 +3119,10 @@
   "Focus an attempt": "Versuch ansteuern",
   "Open the diff": "Diff öffnen",
   "Diff against the selected one": "Diff gegen den gewählten",
+  "Attempt {n} against attempt {m}": "Versuch {n} gegen Versuch {m}",
+  "+{add} −{del}": "+{add} −{del}",
+  "Took {time}": "Dauer: {time}",
+  "No difference between the two attempts.": "Kein Unterschied zwischen den beiden Versuchen.",
   "Wait for every attempt to finish": "Warte, bis alle Versuche fertig sind",
   "Only a Claude session Kelta started can be dropped": "Nur eine von Kelta gestartete Claude-Sitzung kann verworfen werden"
 }

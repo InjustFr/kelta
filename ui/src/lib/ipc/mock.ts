@@ -2131,9 +2131,11 @@ export function createMockTransport(options: MockOptions = {}): {
       return updateSession(session(s.id), { work_item_id: w.id });
     },
     work_delta_files: ({ id }) => (work(id).delta ? clone(DELTA_FILES) : []),
-    work_diff_text: ({ id }) => {
+    work_diff_text: ({ id, against }) => {
       work(id);
-      return clone(state.diffText ?? DIFF_TEXT);
+      if (against) work(against);
+      const all = state.diffText ?? DIFF_TEXT;
+      return clone(against ? all.slice(1) : all);
     },
     work_send: ({ id, prompt, files, threads, feedback_at }) => {
       const w = work(id);

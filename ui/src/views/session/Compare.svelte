@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+
+  import type { FileDiff } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
-  import { workAttemptKeep, workAttemptsCommit, workAttemptsUndo } from '$lib/ipc/commands';
+  import { workAttemptKeep, workAttemptsCommit, workAttemptsUndo, workDiffText } from '$lib/ipc/commands';
   import { STATE_WORD, stateOf } from '$lib/state';
   import { toasts, work } from '$lib/stores';
   import { projectLine } from '$lib/theme/projectColor';
@@ -8,9 +11,8 @@
 
   import { tip } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
-  import { detailOf } from '../home/lanes';
+  import { detailOf, stateTime } from '../home/lanes';
   import type { BaseRow } from '../home/rows';
-  import { diffAgainst } from '../work/actions';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import DiffView from './DiffView.svelte';
@@ -39,10 +41,13 @@
   let at = $state(0);
   let picked = $state<number | null>(null);
   let diffing = $state<number | null>(null);
+  let versus = $state<number | null>(null);
+  let diffs = $state<Record<string, FileDiff[]>>({});
   let el = $state<HTMLElement>();
   const cur = $derived(tries[Math.min(at, tries.length - 1)]);
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);
+  const vs = $derived(tries.find((a) => a.n === versus) ?? null);
   const draft = $derived(open ? new ReviewDraft(open.item.id) : null);
   const line = $derived(projectLine(row.project?.color) ?? { color: 'var(--ink-4)', cased: false });
   const label = $derived(
@@ -54,9 +59,22 @@
       : null,
   );
   const H = $derived(16 * tries.length + 16);
-  const settled = $derived(
-    tries.every((a) => a.state === 'turn' || a.state === 'failed' || a.state === 'finished'),
-  );
+  const done = (s: string): boolean => s === 'turn' || s === 'failed' || s === 'finished';
+  const settled = $derived(tries.every((a) => done(a.state)));
+  const diffKey = $derived(tries.map((a) => `${a.item.id} ${a.item.claude_at ?? ''}`).join('\n'));
+
+  $effect(() => {
+    void diffKey;
+    let alive = true;
+    for (const a of untrack(() => tries))
+      workDiffText({ id: a.item.id }).then(
+        (f) => {
+          if (alive) diffs[a.item.id] = f;
+        },
+        () => {},
+      );
+    return () => (alive = false);
+  });
   let keeping = false;
 
   async function keep(): Promise<void> {
@@ -91,6 +109,7 @@
   export function closeDiff(): boolean {
     if (diffing === null) return false;
     diffing = null;
+    versus = null;
     el?.closest<HTMLElement>('[data-page]')?.focus({ preventScroll: true });
     return true;
   }
@@ -114,7 +133,8 @@
       },
       'lane.diff': () => {
         if (!cur || !sel || sel === cur) return void toasts.info(t('Select another attempt first'));
-        void diffAgainst(cur.item, sel.item.id);
+        diffing = cur.n;
+        versus = sel.n;
       },
       'compare.keep': () => void keep(),
     });
@@ -122,7 +142,7 @@
 </script>
 
 <section in:reveal class="compare" data-testid="compare" bind:this={el} aria-label={t('Attempts')}>
-  <svg width="480" height={H} aria-hidden="true" data-testid="compare-map">
+  <svg width="600" height={H} aria-hidden="true" data-testid="compare-map">
     <line x1="8" x2="120" y1={H / 2} y2={H / 2} stroke-width="4" style:stroke={line.color} />
     {#each tries as a, k (a.n)}
       {@const dy = (k - (tries.length - 1) / 2) * 16}
@@ -137,12 +157,17 @@
       {#if a.state === 'failed'}
         <rect class="buffer" x="462" y={H / 2 + dy - 8} width="4" height="16" style:fill="var(--fail)" />
       {/if}
+      <text class="map-label" data-state={a.state} x="472" y={H / 2 + dy + 4}
+        >{a.n} {t(STATE_WORD[a.state])}</text
+      >
     {/each}
   </svg>
 
   {#if open && draft}
     <div class="back">
-      <h2>{t('Attempt {n}', { n: open.n })}</h2>
+      <h2>
+        {vs ? t('Attempt {n} against attempt {m}', { n: open.n, m: vs.n }) : t('Attempt {n}', { n: open.n })}
+      </h2>
       <Button
         size="sm"
         variant="ghost"
@@ -150,13 +175,18 @@
         onclick={() => closeDiff()}>{t('Back to the attempts')}</Button
       >
     </div>
-    {#key open.item.id}
-      <DiffView item={open.item} {draft} {active} />
+    {#key `${open.item.id} ${vs?.item.id ?? ''}`}
+      <DiffView item={open.item} {draft} {active} against={vs?.item.id ?? null} />
     {/key}
   {:else}
     <div class="cols">
       {#each tries as a, i (a.n)}
-        {@const files = a.session.claude?.files_touched ?? []}
+        {@const files = (diffs[a.item.id] ?? []).map((f) => f.path)}
+        {@const usage = a.session.claude?.usage}
+        {@const took =
+          done(a.state) && a.session.status_at_ms != null
+            ? a.session.status_at_ms - Date.parse(a.session.created_at)
+            : null}
         {@const approach = a.item.claude_message ?? a.session.claude?.preview}
         <article
           class="col"
@@ -178,11 +208,23 @@
             }}>{t('Attempt {n}', { n: a.n })}</button
           >
           <p class="status" data-state={a.state}>
-            {[t(STATE_WORD[a.state]), a.reason].filter(Boolean).join(', ')}
+            {a.state === 'failed'
+              ? failedNote(a.n, a.reason ?? t('Failed'), a.pr?.failed_check_names[0])
+              : t(STATE_WORD[a.state])}
           </p>
           {#if approach}<p class="approach">{approach}</p>{/if}
-          <p class="label">{tn('{n} file', '{n} files', files.length)}</p>
+          {#if usage || took != null}
+            <p class="size" data-testid="compare-size">
+              {[
+                usage && t('+{add} −{del}', { add: usage.lines_added, del: usage.lines_removed }),
+                took != null && t('Took {time}', { time: stateTime(took) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          {/if}
           {#if files.length}
+            <p class="label">{tn('{n} file', '{n} files', files.length)}</p>
             <ul class="files">
               {#each files as f (f)}<li>{f}</li>{/each}
             </ul>
@@ -266,6 +308,7 @@
 
   .status,
   .approach,
+  .size,
   .tests,
   .files li {
     margin: 0;
@@ -278,6 +321,20 @@
     line-clamp: 6;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  .size {
+    font: var(--type-meta);
+    color: var(--ink-2);
+  }
+
+  .map-label {
+    font: var(--type-meta);
+    fill: var(--ink-3);
+  }
+
+  .map-label[data-state='failed'] {
+    fill: var(--fail);
   }
 
   .wait {

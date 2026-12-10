@@ -2,7 +2,7 @@
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
-  import type { FeedbackThread, FileDiff, WorkItem } from '$lib/gen';
+  import type { FeedbackThread, FileDiff, WorkItem, WorkItemId } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { workDiffText, workFeedback } from '$lib/ipc/commands';
   import { reviews, toasts } from '$lib/stores';
@@ -17,9 +17,10 @@
     item: WorkItem;
     draft: ReviewDraft;
     active: boolean;
+    against?: WorkItemId | null;
   }
 
-  let { item, draft, active }: Props = $props();
+  let { item, draft, active, against = null }: Props = $props();
 
   const TABS_MAX = 5;
 
@@ -63,10 +64,11 @@
 
   $effect(() => {
     const id = item.id;
+    const vs = against;
     void item.claude_at;
     let alive = true;
     untrack(() => {
-      workDiffText({ id })
+      workDiffText({ id, against: vs })
         .then((f) => {
           if (alive) files = f;
         })
@@ -158,7 +160,7 @@
       'lane.prev': () => line(-1),
       'diff.next_hunk': () => hunk(1),
       'diff.prev_hunk': () => hunk(-1),
-      'diff.comment': () => void comment(),
+      ...(against ? {} : { 'diff.comment': () => void comment() }),
       'diff.viewed': mark,
     });
   });
@@ -183,7 +185,7 @@
     >
   </div>
 
-  {#if body || item.claude_message}
+  {#if !against && (body || item.claude_message)}
     <div class="summary" data-testid="diff-summary">
       <span class="label">{t("Claude's summary")}</span>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -198,7 +200,9 @@
   {/if}
 
   {#if files && !parsed.length}
-    <p class="empty">{t('No change against the base branch.')}</p>
+    <p class="empty">
+      {against ? t('No difference between the two attempts.') : t('No change against the base branch.')}
+    </p>
   {:else if file}
     <div class="box">
       <div class="files">
@@ -245,12 +249,14 @@
             <span class="sign">{r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ''}</span>
             <span class="src">{r.text}</span>
           </div>
-          {#each draft.comments.filter((c) => c.path === file.path && c.line === r.line) as c, k (k)}
-            <p class="note"><b>{t('You')}</b> {c.body}</p>
-          {/each}
-          {#each threads.filter((th) => th.path === file.path && th.line === r.line) as th (th.id)}
-            <p class="note"><b>{t('{who}, on this line:', { who: th.author })}</b> {th.body_md}</p>
-          {/each}
+          {#if !against}
+            {#each draft.comments.filter((c) => c.path === file.path && c.line === r.line) as c, k (k)}
+              <p class="note"><b>{t('You')}</b> {c.body}</p>
+            {/each}
+            {#each threads.filter((th) => th.path === file.path && th.line === r.line) as th (th.id)}
+              <p class="note"><b>{t('{who}, on this line:', { who: th.author })}</b> {th.body_md}</p>
+            {/each}
+          {/if}
           {#if commenting === i}
             <input
               class="comment"

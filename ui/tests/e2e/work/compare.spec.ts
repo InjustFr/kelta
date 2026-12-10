@@ -66,7 +66,7 @@ test.describe('compare attempts', () => {
       for (const a of await attempts(page).all()) {
         await expect(a).toBeInViewport();
         await expect(a.getByText(/^\d+ files?$/)).toBeVisible();
-        await expect(a.getByText('Tests')).toBeVisible();
+        await expect(a.getByText('Tests', { exact: true })).toBeVisible();
       }
       expect(await clippedText(page, 'compare')).toEqual([]);
       expect(await clippedText(page, 'session-page')).toEqual([]);
@@ -143,15 +143,72 @@ test.describe('compare attempts', () => {
     await expect(page.getByRole('heading', { name: 'Attempt 3' })).toBeVisible();
   });
 
-  test('select 2, ←, D diffs attempt 1 against attempt 2', async ({ page }) => {
+  test('select 2, ←, D shows attempt 1 against attempt 2 in the centre; Esc goes back', async ({ page }) => {
     await openCompare(page);
     const first = await attempts(page).nth(0).getAttribute('data-id');
     const second = await attempts(page).nth(1).getAttribute('data-id');
     await page.keyboard.press('2');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('d');
-    await expect.poll(() => callsOf(page, 'work_diff')).toHaveLength(1);
-    expect((await callsOf(page, 'work_diff'))[0]!.args).toEqual({ id: first, against: second });
+    await expect(page.getByRole('heading', { name: 'Attempt 1 against attempt 2' })).toBeVisible();
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toContainText('in 2 files');
+    await expect
+      .poll(async () => (await callsOf(page, 'work_diff_text')).map((c) => c.args))
+      .toContainEqual({ id: first, against: second });
+    expect(await callsOf(page, 'work_diff')).toHaveLength(0);
+    await page.keyboard.press('Escape');
+    await expect(attempts(page)).toHaveCount(3);
+    await expect(page.getByTestId('session-page')).toBeFocused();
+  });
+
+  test('each attempt shows its lines, how long it took and the file count of its diff; the map names each outcome', async ({
+    page,
+  }) => {
+    await openCompare(page);
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      const now = Date.now();
+      for (const s of mock.state.sessions) {
+        const n = mock.state.work.find((w) => w.id === s.work_item_id)?.attempt?.n;
+        if (!n || !s.claude) continue;
+        Object.assign(s, { created_at: new Date(now - n * 5 * 60_000).toISOString(), status_at_ms: now });
+        s.claude.usage = {
+          context_pct: null,
+          cost_usd: 0,
+          lines_added: 10 * n,
+          lines_removed: n,
+          five_hour: null,
+          seven_day: null,
+          unsaved_usd: 0,
+        };
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    });
+    for (const i of [0, 1, 2]) {
+      const n = i + 1;
+      await expect(attempts(page).nth(i).getByTestId('compare-size')).toHaveText(
+        `+${10 * n} −${n} · Took ${5 * n} min`,
+      );
+      await expect(attempts(page).nth(i).getByText('3 files', { exact: true })).toBeVisible();
+    }
+    await expect(page.getByTestId('compare-map').locator('text')).toHaveText([
+      /^1 Your turn$/,
+      /^2 Your turn$/,
+      /^3 Your turn$/,
+    ]);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('diff-view')).toContainText('in 3 files');
+  });
+
+  test('an attempt with an empty diff shows no file count', async ({ page }) => {
+    await page.evaluate(() => void (window.__keltaMock!.state.diffText = []));
+    await openCompare(page);
+    await expect.poll(() => callsOf(page, 'work_diff_text').then((c) => c.length)).toBeGreaterThanOrEqual(3);
+    await expect(
+      attempts(page)
+        .first()
+        .getByText(/^\d+ files?$/),
+    ).toHaveCount(0);
   });
 
   test('a digit alone drops nothing', async ({ page }) => {
