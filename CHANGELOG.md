@@ -2,6 +2,20 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.28.0](https://github.com/InjustFr/kelta/compare/v1.27.0...v1.28.0) (2026-12-10)
+
+### Features
+
+* **ui:** each attempt shows its size and time, and D diffs two attempts inside Compare ([#750](https://github.com/InjustFr/kelta/issues/750)) ([21ee954](https://github.com/InjustFr/kelta/commit/21ee9543d5ac698b88e2e95eab831c07c47a33e4))
+* **ui:** tracker views (Queue, Tickets, Pull requests) in the Signal design ([#748](https://github.com/InjustFr/kelta/issues/748)) ([dfeb722](https://github.com/InjustFr/kelta/commit/dfeb72258cd1b3c93aafda9886236603f6fd524e))
+
+### Bug Fixes
+
+* **ui:** a short but wide window keeps its columns; only width turns the session page into tabs ([#760](https://github.com/InjustFr/kelta/issues/760)) ([9c12b43](https://github.com/InjustFr/kelta/commit/9c12b43d1ff814d7588eaf9155253c66187c6dd1))
+* **ui:** compact session page: keys work from every tab, the footer shows the page keys first, no breadcrumb line ([#755](https://github.com/InjustFr/kelta/issues/755)) ([7bf869e](https://github.com/InjustFr/kelta/commit/7bf869ea1262bfabbcd670d8378a5b825900bd74))
+* **ui:** one item names the same stations on Home, its page and the palette; reasons don't repeat the state word ([#758](https://github.com/InjustFr/kelta/issues/758)) ([ea3e498](https://github.com/InjustFr/kelta/commit/ea3e4980c957e2952aa4947263b7454b12ea5925))
+* **ui:** the open decision stays in its lane; the panel shows the whole question once and the footer names the answer keys ([#757](https://github.com/InjustFr/kelta/issues/757)) ([725f945](https://github.com/InjustFr/kelta/commit/725f945c9bf0b7a0236ba7d89d3361ea5361158a))
+
 ## [1.27.0](https://github.com/InjustFr/kelta/compare/v1.26.0...v1.27.0) (2026-12-10)
 
 ### Features
