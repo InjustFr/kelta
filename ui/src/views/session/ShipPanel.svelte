@@ -176,7 +176,7 @@
     font: var(--type-body);
     color: var(--ink-1);
     background: var(--surface-1);
-    border: 1px solid var(--rule-2);
+    border: 1px solid var(--rule-control);
     border-radius: 6px;
     resize: vertical;
   }

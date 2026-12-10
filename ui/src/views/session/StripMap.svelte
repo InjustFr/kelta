@@ -66,7 +66,7 @@
           stroke-width="3"
           stroke-dasharray="2 9"
           stroke-linecap="round"
-          style:stroke="var(--rule-2)"
+          style:stroke="var(--ink-4)"
         />
       {/if}
       <g class="trail" style:transform-origin="{x(0)} {g.cy}px">

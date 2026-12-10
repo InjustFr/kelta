@@ -28,6 +28,7 @@ describe('LineTrack (#650)', () => {
     expect(q('.travelled')!.style.stroke).toBe('var(--line-azure)');
     expect(q('.travelled')!.getAttribute('stroke-width')).toBe('4');
     expect(q('.ahead')!.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(q('.ahead')!.style.stroke).toBe('var(--ink-4)');
     expect(q('.train')).not.toBeNull();
     expect(q('.lamp')).toBeNull();
     expect(q('.buffer')).toBeNull();

@@ -603,7 +603,7 @@
     margin: var(--k-space-3) var(--k-space-3) 0;
     padding: 0 var(--k-space-3);
     height: var(--k-control-height-sm);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-ground);
     color: var(--k-fg-subtle);

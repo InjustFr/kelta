@@ -437,7 +437,7 @@
     flex: 1 1 240px;
     height: var(--k-control-height);
     padding: 0 var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);
@@ -480,7 +480,7 @@
     width: 32px;
     height: var(--k-control-height);
     text-align: center;
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);
@@ -515,7 +515,7 @@
 
   .tabs button {
     padding: var(--k-space-2) var(--k-space-4);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: transparent;
     color: var(--k-fg-muted);

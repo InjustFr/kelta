@@ -37,25 +37,31 @@ describe('contrast floor', () => {
   it.each([
     ['light', light],
     ['dark', dark],
-  ] as const)('%s: text 4.5:1 on ground, surface-2 and surface-3, graphics 3:1 on ground', (_, v) => {
-    for (const text of [
-      '--ink-1',
-      '--ink-2',
-      '--ink-3',
-      '--signal-text',
-      '--fail',
-      '--diff-add-mark',
-      '--diff-del-mark',
-    ])
-      for (const g of ['--ground', '--surface-2'])
-        expect(contrast(v[text]!, v[g]!), `${text} on ${g}`).toBeGreaterThanOrEqual(4.5);
-    for (const text of ['--ink-1', '--ink-2', '--ink-3', '--signal-text', '--fail'])
-      expect(contrast(v[text]!, v['--surface-3']!), `${text} on --surface-3`).toBeGreaterThanOrEqual(4.5);
-    for (const mark of ['--ink-4', '--signal-mark', ...LINES])
-      expect(contrast(v[mark]!, v['--ground']!), mark).toBeGreaterThanOrEqual(3);
-    expect(contrast(v['--signal-ink']!, v['--signal']!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(v['--k-sign-ink-2']!, v['--k-sign']!)).toBeGreaterThanOrEqual(4.5);
-  });
+  ] as const)(
+    '%s: text 4.5:1 on ground, surface-2 and surface-3, graphics 3:1 on ground, control rules and the dash 3:1 on ground, surface-1 and surface-2',
+    (_, v) => {
+      for (const text of [
+        '--ink-1',
+        '--ink-2',
+        '--ink-3',
+        '--signal-text',
+        '--fail',
+        '--diff-add-mark',
+        '--diff-del-mark',
+      ])
+        for (const g of ['--ground', '--surface-2'])
+          expect(contrast(v[text]!, v[g]!), `${text} on ${g}`).toBeGreaterThanOrEqual(4.5);
+      for (const text of ['--ink-1', '--ink-2', '--ink-3', '--signal-text', '--fail'])
+        expect(contrast(v[text]!, v['--surface-3']!), `${text} on --surface-3`).toBeGreaterThanOrEqual(4.5);
+      for (const mark of ['--ink-4', '--signal-mark', ...LINES])
+        expect(contrast(v[mark]!, v['--ground']!), mark).toBeGreaterThanOrEqual(3);
+      for (const mark of ['--rule-control', '--ink-4'])
+        for (const g of ['--ground', '--surface-1', '--surface-2'])
+          expect(contrast(v[mark]!, v[g]!), `${mark} on ${g}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(v['--signal-ink']!, v['--signal']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(v['--k-sign-ink-2']!, v['--k-sign']!)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   it.each(Object.entries(BUILTIN))('%s needs no fix', (_id, def) => {
     const ui = Object.fromEntries(Object.entries(def.ui).filter(([, v]) => v));

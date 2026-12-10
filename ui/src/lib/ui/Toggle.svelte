@@ -43,7 +43,7 @@
     height: 20px;
     border-radius: 10px;
     background: var(--k-sunken);
-    box-shadow: inset 0 0 0 1px var(--k-border-strong);
+    box-shadow: inset 0 0 0 1px var(--rule-control);
     transition: background var(--k-duration-fast) var(--k-ease);
     flex: none;
   }
