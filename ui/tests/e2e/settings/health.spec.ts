@@ -47,6 +47,8 @@ test('Health lists what is broken and each button fixes it or opens its setting'
   for (const id of ids) await expect(row(id)).toBeVisible();
   await expect(nav.getByTestId('health-count')).toHaveText(String(ids.length));
 
+  await expect(row('claude-hooks')).toContainText('on Home');
+  await expect(row('claude-hooks')).not.toContainText('Queue');
   await row('claude-hooks').getByRole('button', { name: 'Install hooks' }).click();
   await expect(row('claude-hooks')).toHaveCount(0);
   await row('claude-mcp').getByRole('button', { name: 'Install MCP' }).click();

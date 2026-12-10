@@ -46,7 +46,7 @@ export function healthProblems(h: HealthInput): Problem[] {
     out.push({
       id: 'claude-hooks',
       what: t(
-        "Kelta's hooks are not installed in Claude Code: sessions started in another terminal do not show in the Queue",
+        "Kelta's hooks are not installed in Claude Code: sessions started in another terminal do not show on Home",
       ),
       where: t('Claude'),
       since: null,
