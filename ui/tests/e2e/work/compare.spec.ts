@@ -83,6 +83,28 @@ test.describe('compare attempts', () => {
     await expect(keep).toHaveText('Keep 1, drop 2 and 3');
   });
 
+  test('Compare stays open when an attempt asks a question, and Stop and the terminal reach the focused running attempt (#852)', async ({
+    page,
+  }) => {
+    await threeAttempts(page);
+    await attemptStatus(page, { 2: 'working', 3: 'working' });
+    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('compare')).toBeVisible();
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toBeVisible();
+    await attemptStatus(page, { 3: 'needs_input' });
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toBeVisible();
+    await expect(page.getByTestId('session-stop')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(attempts(page).nth(2).locator('.status')).toHaveAttribute('data-state', 'needs');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('session-stop')).toBeEnabled();
+    await expect(page.getByTestId('session-terminal')).toBeEnabled();
+  });
+
   test('Home and the Compare header name the work by its task (#799)', async ({ page }) => {
     await threeAttempts(page);
     await page.evaluate(() => {

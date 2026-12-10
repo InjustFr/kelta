@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import type { FileDiff } from '$lib/gen';
+  import type { FileDiff, SessionInfo } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { workAttemptKeep, workAttemptsCommit, workAttemptsUndo, workDiffText } from '$lib/ipc/commands';
   import { isRunning, STATE_WORD, stateOf } from '$lib/state';
@@ -23,8 +23,9 @@
     row: BaseRow;
     active: boolean;
     onleave: () => void;
+    current?: SessionInfo;
   }
-  let { row, active, onleave }: Props = $props();
+  let { row, active, onleave, current = $bindable() }: Props = $props();
 
   const tries = $derived(
     (row.tries ?? []).flatMap((s) => {
@@ -43,6 +44,9 @@
   let diffs = $state<Record<string, FileDiff[]>>({});
   let el = $state<HTMLElement>();
   const cur = $derived(tries[Math.min(at, tries.length - 1)]);
+  $effect(() => {
+    current = cur?.session;
+  });
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);
   const vs = $derived(tries.find((a) => a.n === versus) ?? null);
