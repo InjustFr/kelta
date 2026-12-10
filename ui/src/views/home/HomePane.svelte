@@ -236,6 +236,11 @@
     await tick();
     const el = root?.querySelector(`#home-row-${CSS.escape(id)}`);
     if (!el) return;
+    const need = decision?.need() ?? 0;
+    if (slot !== null && need > slot) {
+      slot = need;
+      await tick();
+    }
     const under =
       (root?.querySelector('[data-testid="decision-panel"]')?.getBoundingClientRect().bottom ?? -Infinity) -
       el.getBoundingClientRect().top;

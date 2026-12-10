@@ -68,7 +68,7 @@ async function twoQuestions(page: Page): Promise<void> {
   });
 }
 
-async function many(page: Page, n: number): Promise<void> {
+async function many(page: Page, n: number, tall = false): Promise<void> {
   await boot(page);
   await page.evaluate((n) => {
     const mock = window.__keltaMock!;
@@ -91,7 +91,16 @@ async function many(page: Page, n: number): Promise<void> {
         `d-${i}`,
         {
           status_at_ms: Date.now() - (n - i) * 60_000,
-          ask: { question: `Question ${i}?`, options: ['Alpha', 'Beta'] },
+          ask:
+            tall && i % 2
+              ? {
+                  question: `Question ${i}? ${'A long question that wraps over several lines. '.repeat(4)}`,
+                  options: Array.from(
+                    { length: 9 },
+                    (_, o) => `Option ${o} ${'with a long label '.repeat(4)}`,
+                  ),
+                }
+              : { question: `Question ${i}?`, options: ['Alpha', 'Beta'] },
         },
       ]),
     ),
@@ -339,6 +348,16 @@ test('Space follows the decision: every step leaves the target row whole in view
     scrolled = Math.max(scrolled, await page.getByTestId('home-list').evaluate((e) => e.scrollTop));
   }
   expect(scrolled).toBeGreaterThan(0);
+});
+
+test('a tall panel after short ones never covers the target row (#817)', async ({ page }) => {
+  await many(page, 12, true);
+  for (let i = 0; i < 12; i++) {
+    const was = (await panel(page).getAttribute('data-id'))!;
+    await page.keyboard.press('Space');
+    await expect(panel(page)).not.toHaveAttribute('data-id', was);
+    await expect.poll(() => placed(page)).toBe(true);
+  }
 });
 
 test('the preview lists the next three decisions and a click on one opens it, scrolled into view (#817)', async ({

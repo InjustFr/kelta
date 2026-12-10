@@ -54,7 +54,9 @@
   }
 
   let dock = $state<HTMLElement>();
+  let section = $state<HTMLElement>();
   export const measure = (): number => dock?.offsetHeight ?? 0;
+  export const need = (): number => section?.offsetHeight ?? 0;
 
   const queue = $derived(decisions(rows));
   let pinned = $state<string | null>(null);
@@ -281,6 +283,7 @@
     style:min-height={slot ? `${slot}px` : null}
   >
     <section
+      bind:this={section}
       in:reveal
       class="decision"
       aria-label={t('Decision')}
@@ -366,8 +369,8 @@
               data-id={r.id}
               onclick={() => guarded(() => go(r))}
               ><span class="title">{r.key ? `${r.key} ` : ''}{r.title}</span>{#if r.project}<span
-                  >{r.project.name}</span
-                >{/if}<span>{stateTime(now - r.at)}</span></Button
+                  class="project">{r.project.name}</span
+                >{/if}<span class="wait">{stateTime(now - r.at)}</span></Button
             >
           {/each}
         </p>
@@ -504,12 +507,25 @@
     flex: 0 1 auto;
     min-width: 0;
     max-width: 34%;
+    overflow: hidden;
   }
   .next :global(.k-button .label) {
     display: flex;
     gap: var(--k-s1);
     min-width: 0;
     color: var(--ink-2);
+  }
+  .next .title {
+    flex: 1 1 auto;
+  }
+  .next .project {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .next .wait {
+    flex: none;
   }
   @media (max-height: 699px), (max-width: 1099px) {
     .next {
