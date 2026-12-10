@@ -2,6 +2,17 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.31.0](https://github.com/InjustFr/kelta/compare/v1.30.1...v1.31.0) (2026-12-10)
+
+### Features
+
+* **ui:** a working session page shows what Claude did recently and what changed since you left ([#868](https://github.com/InjustFr/kelta/issues/868)) ([fd8f4f8](https://github.com/InjustFr/kelta/commit/fd8f4f84e66192e8d698f7659bd5efac01c46610))
+* **ui:** Try 3 ways shows progress and opens any attempt while they run ([#870](https://github.com/InjustFr/kelta/issues/870)) ([195ae99](https://github.com/InjustFr/kelta/commit/195ae9962bebd9c2ce4d7acacd54db0040c51770)), closes [#852](https://github.com/InjustFr/kelta/issues/852)
+
+### Bug Fixes
+
+* **ui:** Home headings, empty listbox and a screen reader mode for terminals ([#871](https://github.com/InjustFr/kelta/issues/871)) ([6f4a63f](https://github.com/InjustFr/kelta/commit/6f4a63f7544d1bdb7f0d6d0d729acd94bb5b4381))
+
 ## [1.30.1](https://github.com/InjustFr/kelta/compare/v1.30.0...v1.30.1) (2026-12-10)
 
 ### Bug Fixes
