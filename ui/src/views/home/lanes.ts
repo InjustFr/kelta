@@ -110,6 +110,9 @@ export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: stri
   return BUCKETS.filter((b) => c[b] > 0).map((bucket) => ({ bucket, text: text[bucket](c[bucket]) }));
 }
 
+export const idlePhrase = (projects: number): string =>
+  tn('{n} project, no work yet.', '{n} projects, no work yet.', projects);
+
 export interface Lane {
   /** Project id; '' is the lane of rows with no known project. */
   key: string;

@@ -34,7 +34,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 `ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). A view's toolbar and filter row sit on `--ground` with a 1px `--rule-1` rule under the one view header; no band. Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
-The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you and Your turn (their marks, the decision panel, the ship decision; `styles/chrome.test.ts` names the files); red only for Failed; warnings, lateness and staleness in ink; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
+The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you and Your turn (their marks, the decision panel, the ship decision, and the mark's upper branch while decisions wait; `styles/chrome.test.ts` names the files); red only for Failed; warnings, lateness and staleness in ink; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -232,7 +232,7 @@ The type scale. Each token is a font shorthand; apply the width as `font-stretch
 | Token | Value | Use |
 | --- | --- | --- |
 | `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em |
-| `--type-status` | `600 20px/28px var(--k-font-ui)` | status line, wdth 100% |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences), wdth 112% |
 | `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
 | `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100% |
 | `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
@@ -350,7 +350,7 @@ Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never 
 
 ### 6.3 App header and view header
 
-- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
+- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`; the junction is the lamp: while decisions wait (`decisions().length > 0`) the upper branch is `--signal-mark` instead of `--line-teal`, with no transition, and the dock badge carries the same count where the platform has one), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
 - The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
 With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
@@ -380,7 +380,7 @@ Panes and the Info drawer belong to Terminals.
 
 Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
-- The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 1 review ready, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
+- The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 1 review ready, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open; with nothing listed it reads "Nothing needs you. 3 projects, no work yet." One function (`counts()`) feeds the headline and the lane headers.
 - The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and as tall as its content. Its meta line reads "{what} · {i} of {n}, waiting {time}" on the left ("Needs you · 1 of 3, waiting 4 min", {what} from `DECISION_WORD`), and on the right the item's key and title, its line swatch and its project. Under it come the question once in `--type-question` (`--type-title` and 2 lines in compact density), the numbered options (chips with a `--signal` tint over `--signal-wash` and a 1px `--signal-mark` edge) and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence (one line in compact density) and, for a permission prompt, the note that Always allow adds the command. The decision's own row stays in its lane, where a 2px `--signal` inset on its left edge marks it as the panel's target. Options by kind (`KINDS`):
   - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
   - Review ready: Approve and merge, Open the review.

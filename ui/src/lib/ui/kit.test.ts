@@ -146,6 +146,15 @@ describe('components', () => {
     }
   });
 
+  it('Mark is lit only when decisions wait', async () => {
+    const { rerender } = render(Mark);
+    expect(screen.getByTestId('mark').classList.contains('lit')).toBe(false);
+    await rerender({ lit: true });
+    expect(screen.getByTestId('mark').classList.contains('lit')).toBe(true);
+    await rerender({ lit: false });
+    expect(screen.getByTestId('mark').classList.contains('lit')).toBe(false);
+  });
+
   it('Tabs selects with click and arrows', async () => {
     const onchange = vi.fn();
     render(Tabs, {

@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 let greenPr = false;
 vi.mock('../work/live', async (orig) => ({
@@ -10,6 +10,7 @@ import type { ProjectInfo, SessionInfo, WorkItem, WorkflowRecentRun } from '$lib
 import { projectInfo } from '$lib/gen/fixtures';
 import type { RunState } from '$lib/state';
 
+import { setLocale } from '$lib/i18n/index.svelte';
 import { STATE_WORD } from '$lib/state';
 
 import {
@@ -18,6 +19,7 @@ import {
   counts,
   detailOf,
   holdOrder,
+  idlePhrase,
   lanes,
   phrases,
   shownState,
@@ -281,6 +283,19 @@ describe('phrases', () => {
       done: 'Finished',
     }[bucket];
     expect([...words]).toEqual(rows.length ? [word] : []);
+  });
+});
+
+describe('idlePhrase', () => {
+  afterEach(() => setLocale('en'));
+
+  it('counts the open projects in the headline form, en/de/fr (#820)', async () => {
+    expect(idlePhrase(1)).toBe('1 project, no work yet.');
+    expect(idlePhrase(3)).toBe('3 projects, no work yet.');
+    await setLocale('de');
+    expect(idlePhrase(3)).toBe('3 Projekte, noch keine Arbeit.');
+    await setLocale('fr');
+    expect(idlePhrase(1)).toBe('1 projet, pas encore de travail.');
   });
 });
 

@@ -1107,6 +1107,64 @@ test('opening a lane: at 40 ms only the old page dims, the new page is drawn who
   await expect(listbox(page)).toBeFocused();
 });
 
+async function gateSessionPage(page: Page): Promise<() => void> {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route('**/views/session/SessionPage.svelte*', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return open;
+}
+
+const loading = (p: Page) => p.getByTestId('global-host').getByRole('status', { name: 'Loading' });
+
+test('the first lane open morphs even while the session page is still loading (#841)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const arrive = await gateSessionPage(page);
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await hold(page, 40);
+  await page.keyboard.press('Enter');
+  arrive();
+  await expectFrame(page, 40);
+  await release(page);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
+test('the first lane open with reduced motion shows the page or its spinner at once, not after the chunk (#847)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const arrive = await gateSessionPage(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(loading(page)).toBeVisible({ timeout: 100 });
+  arrive();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
+test('the first lane open with motion on starts its transition at once and falls back to the fade when the chunk is late (#847)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const arrive = await gateSessionPage(page);
+  await countMotion(page);
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await motionCount(page)).vt, { timeout: 300 }).toBe(1);
+  await expect(loading(page)).toBeVisible();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  arrive();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
 async function expectNoGap(page: Page, svg: string, mark: string): Promise<void> {
   const g = await page.evaluate(
     ([svg, mark]) => {

@@ -136,6 +136,7 @@ export function morph(
   update: () => Promise<unknown>,
   to: string,
   duration: number,
+  before?: () => Promise<unknown>,
 ): void {
   const page = from?.closest<HTMLElement>('[data-testid="global-host"]');
   if (!from || !page || motion() !== 'on' || !('startViewTransition' in document)) {
@@ -149,6 +150,7 @@ export function morph(
   root.style.setProperty('--k-morph', `${duration}ms`);
   const vt = document.startViewTransition(async () => {
     from.style.removeProperty('view-transition-name');
+    await before?.();
     await update();
     landed = page.querySelector<Styled>(to);
     landed?.style.setProperty('view-transition-name', 'k-morph');
