@@ -19,7 +19,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, kindOf, openRow } from '../home/rows';
+  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, kindOf, openRow, type BaseRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
@@ -39,10 +39,14 @@
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
 
+  const held = $state<Record<string, string>>({});
+  const runId = $derived(held[content.id] ?? content.id);
   const row = $derived.by(() => {
-    const is = (r: { id: string; item: { id: string } | null }) =>
-      r.id === content.id || r.item?.id === content.id;
-    return homeRows(Date.now()).find(is) ?? homeRows(Date.now(), true).find(is) ?? null;
+    const mine = (rows: BaseRow[]) =>
+      rows.find((r) => r.id === content.id && !!r.run) ??
+      rows.find((r) => r.run?.run_id === runId) ??
+      rows.find((r) => r.id === content.id || r.item?.id === content.id);
+    return mine(homeRows(Date.now())) ?? mine(homeRows(Date.now(), true)) ?? null;
   });
   const item = $derived(row?.item ?? work.get(content.id) ?? null);
   const session = $derived(row?.session ?? null);
@@ -107,6 +111,9 @@
 
   $effect(() => {
     if (session && run) void sessions.loadRuns(session.id);
+  });
+  $effect(() => {
+    if (row?.run) held[content.id] = row.run.run_id;
   });
   $effect(() => {
     if (visible) return workflowRuns.watch();
@@ -306,11 +313,11 @@
           <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
         {/if}
       </section>
-      <aside class="right" data-testid="session-ship">
-        {#if review && item}
+      {#if review && item}
+        <aside class="right" data-testid="session-ship">
           <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
-        {/if}
-      </aside>
+        </aside>
+      {/if}
     </div>
     <KeyFooter keys={footer} />
   {:else}
@@ -426,8 +433,12 @@
 
   .cols {
     display: grid;
-    grid-template-columns: 316px minmax(0, 1fr) 340px;
+    grid-template-columns: 316px minmax(0, 1fr);
     min-height: 0;
+  }
+
+  .cols:has(> .right) {
+    grid-template-columns: 316px minmax(0, 1fr) 340px;
   }
 
   .left {
@@ -446,5 +457,23 @@
     overflow: auto;
     background: var(--surface-1);
     border-left: 1px solid var(--rule-1);
+  }
+
+  @media (max-width: 1279px) {
+    .cols,
+    .cols:has(> .right) {
+      grid-template-columns: 260px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) fit-content(50%);
+    }
+
+    .left {
+      grid-row: 1 / -1;
+    }
+
+    .right {
+      grid-area: 2 / 2;
+      border-left: 0;
+      border-top: 1px solid var(--rule-1);
+    }
   }
 </style>
