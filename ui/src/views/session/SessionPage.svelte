@@ -64,7 +64,7 @@
   const detail = $derived(row ? detailOf(row) : null);
   const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
-  const held = $derived(row ? stateTime(clock.now - row.since) : null);
+  const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
   const tasks = $derived(session?.claude?.tasks ?? []);
   const pr = $derived(item ? prOf(item) : null);
@@ -216,7 +216,7 @@
         <h1 class="title" data-testid="session-title" {title}>{title}</h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
-          {#if held}<span class="held k-num" data-testid="session-time">{held}</span>{/if}
+          {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
           {#if review && item?.auto_finish}
             <span class="merging" data-testid="session-merging">{mergingWord(item)}</span>
             <Button
