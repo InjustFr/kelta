@@ -235,17 +235,19 @@
   let opts = $state<HTMLElement>();
 
   function choose(i: number): void {
-    const held = !!opts?.contains(document.activeElement);
-    const was = changedAt;
     guarded(options[i]?.run);
-    if (!held) return;
+  }
+
+  $effect.pre(() => {
+    void sig;
+    if (!opts?.contains(document.activeElement)) return;
     void tick().then(() => {
-      if (!shown || changedAt === was) return;
+      if (!shown) return;
       const first = cur ? opts?.querySelector<HTMLElement>('button') : null;
       if (first) first.focus({ preventScroll: true });
       else onleave();
     });
-  }
+  });
 
   function go(r: HomeRow): void {
     pinned = r.id;
