@@ -3124,5 +3124,7 @@
   "Took {time}": "Durée : {time}",
   "No difference between the two attempts.": "Aucune différence entre les deux essais.",
   "Wait for every attempt to finish": "Attendez la fin de tous les essais",
-  "Only a Claude session Kelta started can be dropped": "Seule une session Claude lancée par Kelta peut être abandonnée"
+  "Only a Claude session Kelta started can be dropped": "Seule une session Claude lancée par Kelta peut être abandonnée",
+  "Answer": "Répondre",
+  "Write a reply": "Écrire une réponse"
 }

@@ -85,18 +85,15 @@
   let held = $state<string[] | null>(null);
   let over = $state(false);
   let slot = $state<number | null>(null);
-  let frozenPanel = $state<string | null>(null);
   const release = (): void => {
     held = null;
     slot = null;
-    frozenPanel = null;
   };
   let mounting = true;
   const hold = (): void => {
     if (held) return;
     held = openIds(live);
     slot = decision?.measure() ?? 0;
-    frozenPanel = panelId;
   };
   const touch = (): void => {
     if (!mounting) hold();
@@ -118,9 +115,7 @@
         words: phrases(counts([...l.open, ...l.done]))
           .map((p) => p.text)
           .join(', '),
-        open: (home.filter ? l.open.filter((r) => bucketOf(r) === home.filter) : l.open).filter(
-          (r) => r.id !== (held ? frozenPanel : panelId),
-        ),
+        open: home.filter ? l.open.filter((r) => bucketOf(r) === home.filter) : l.open,
         done: !home.filter || home.filter === 'done' ? l.done : [],
       }))
       .filter((l) => !home.filter || l.open.length || l.done.length),
@@ -145,9 +140,7 @@
   // A selected row that leaves the list hands the selection to the row now at its index.
   const panelRow = $derived(rows.find((r) => r.id === panelId) ?? null);
   const cur = $derived(
-    [...visible, ...(panelRow ? [panelRow] : [])].find((r) => r.id === home.selId) ??
-      visible[Math.min(home.lastIdx, visible.length - 1)] ??
-      null,
+    visible.find((r) => r.id === home.selId) ?? visible[Math.min(home.lastIdx, visible.length - 1)] ?? null,
   );
   $effect(() => {
     const i = visible.findIndex((r) => r.id === home.selId);
@@ -265,6 +258,7 @@
   const footer = $derived<FooterKey[]>([
     { ids: ['lane.prev', 'lane.next'], label: t('Move') },
     ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
+    ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
@@ -332,13 +326,8 @@
       {slot}
       now={clock.now}
       {shown}
-      selected={!!cur && cur.id === panelId}
       onleave={() => {
         home.selId = null;
-        listbox?.focus({ preventScroll: true });
-      }}
-      onpick={(r) => {
-        select(r);
         listbox?.focus({ preventScroll: true });
       }}
       oncurrent={(id) => (panelId = id)}
@@ -383,7 +372,6 @@
       data-testid="home-listbox"
       bind:this={listbox}
       aria-label={t('Home')}
-      aria-owns={cur && cur.id === panelId ? `home-row-${cur.id}` : undefined}
       aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
     >
       {#each view as lane (lane.key)}
@@ -447,6 +435,7 @@
   <LaneRow
     {row}
     selected={cur?.id === row.id}
+    target={row.id === panelId}
     time={stateTime(clock.now - row.at)}
     confirm={inlineConfirm.pending === row.id ? dropQuestion(row) : null}
     onselect={() => {

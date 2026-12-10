@@ -133,8 +133,6 @@ describe('Compare', () => {
       now: Date.now(),
       shown: true,
       onleave: vi.fn(),
-      selected: false,
-      onpick: vi.fn(),
       oncurrent: vi.fn(),
     });
     const el = within(panel.container);
