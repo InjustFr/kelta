@@ -149,10 +149,11 @@ describe('stateOfRun', () => {
     expect(isStalled(run({ status: 'completed', last_activity_ms: 0 }), NOW)).toBe(false);
   });
 
-  it('its Kelta session needing you wins over stalled and completed', () => {
+  it('its Kelta session needing you wins over stalled, but not over an ended run', () => {
     const stalled = run({ session_uuid: uuid, last_activity_ms: NOW - STALL_MS });
     expect(stateOfRun(stalled, [needing], NOW)).toBe('needs');
-    expect(stateOfRun(ended(), [needing], NOW)).toBe('needs');
+    expect(stateOfRun(ended(), [needing], NOW)).toBe('finished');
+    expect(stateOfRun(ended({ status: 'failed' }), [needing], NOW)).toBe('failed');
   });
 
   it('completed is finished with no reason', () => {
