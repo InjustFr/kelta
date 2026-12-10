@@ -102,7 +102,9 @@ for (const width of [1100, 1440]) {
       await setup(page);
       await open(page, id);
       await expect(page.getByTestId('session-ship')).toHaveCount(0);
-      const c = (await page.getByTestId('session-centre').boundingBox())!;
+      const aside = page.getByTestId('run-aside');
+      const last = (await aside.count()) ? aside : page.getByTestId('session-centre');
+      const c = (await last.boundingBox())!;
       const p = (await page.getByTestId('session-page').boundingBox())!;
       expect(Math.abs(c.x + c.width - (p.x + p.width))).toBeLessThanOrEqual(1);
     });

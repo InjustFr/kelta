@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkItem } from '$lib/gen';
@@ -145,5 +145,85 @@ describe('Session page (work_item pane)', () => {
     expect((await screen.findByTestId('session-said')).textContent).toContain(
       'I left the backoff constant at 3 tries',
     );
+  });
+
+  describe('a workflow run page', () => {
+    const FACTS = 'wf_r3a7b8c9d';
+    const detailCalls = () => mock.calls.filter((c) => c.cmd === 'workflow_run_detail');
+
+    it('reads its detail once: subject link, workflow, branch, rail, aside, strip times', async () => {
+      await workflowRuns.load();
+      mount(FACTS);
+      const rail = await screen.findByTestId('run-rail');
+      expect(within(rail).getByTestId('run-subject').textContent).toContain('SHOP-153');
+      expect(within(rail).getByTestId('run-pr').textContent).toContain('#311 open');
+      expect(within(rail).getByTestId('run-checks').textContent).toMatch(/1 passed, 1 failed/);
+      expect(within(rail).getByTestId('run-changed').textContent).toContain('+214 −37 in 6 files');
+      expect(screen.getByTestId('run-aside').textContent).toContain('Retry up to three times');
+      expect(screen.getByTestId('run-question').textContent).toContain('Ship');
+      expect(screen.getByTestId('session-workflow').textContent).toMatch(/^ticket-pass, started /);
+      expect(screen.getByTestId('session-branch').textContent).toBe('feat/SHOP-153');
+      expect(screen.getByTestId('session-status').textContent).toBe('Your turn, Code');
+      const notes = [...screen.getByTestId('strip-map').querySelectorAll('li')].map((li) => li.textContent);
+      expect(notes.some((n) => /\d:\d\d.*, 2m 0s/.test(n ?? ''))).toBe(true);
+      expect(notes.some((n) => n?.includes('Ahead'))).toBe(true);
+      expect(detailCalls()).toHaveLength(1);
+
+      await fireEvent.click(
+        within(screen.getByTestId('session-title')).getByRole('link', { name: 'SHOP-153' }),
+      );
+      expect(mock.calls.find((c) => c.cmd === 'open_external')?.args).toEqual({
+        url: 'https://acme.atlassian.net/browse/SHOP-153',
+      });
+    });
+
+    it('refetches when the row changes, keeps the old content meanwhile, and not otherwise', async () => {
+      await workflowRuns.load();
+      mount(FACTS);
+      await screen.findByTestId('run-rail');
+      const reviewCalls = () => mock.calls.filter((c) => c.cmd === 'review_get').length;
+      await waitFor(() => expect(reviewCalls()).toBe(1));
+      await workflowRuns.load();
+      await workflowRuns.load();
+      expect(reviewCalls()).toBe(1);
+      expect(detailCalls()).toHaveLength(1);
+      mock.state.workflowRuns.find((r) => r.run_id === FACTS)!.last_activity_ms += 1000;
+      await workflowRuns.load();
+      expect(screen.getByTestId('run-rail')).toBeTruthy();
+      await waitFor(() => expect(detailCalls()).toHaveLength(2));
+    });
+
+    it('a run whose files are gone says so and keeps the header and strip', async () => {
+      await workflowRuns.load();
+      mock.state.workflowRuns.find((r) => r.run_id === FACTS)!.session_uuid = 'gone';
+      mount(FACTS);
+      expect((await screen.findByTestId('run-error')).textContent).toBe("Kelta can't read this run's files.");
+      expect(screen.getByTestId('session-header')).toBeTruthy();
+      expect(screen.getByTestId('strip-map')).toBeTruthy();
+      expect(screen.queryByTestId('run-rail')).toBeNull();
+    });
+
+    it('a run that reports nothing has no PR or checks, and says so on the right', async () => {
+      await workflowRuns.load();
+      mount('wf_d4e5f6a7');
+      const rail = await screen.findByTestId('run-rail');
+      expect(within(rail).getByTestId('run-subject').textContent).toContain('No subject reported');
+      expect(within(rail).getByText('Run arguments')).toBeTruthy();
+      expect(within(rail).queryByTestId('run-pr')).toBeNull();
+      expect(within(rail).queryByTestId('run-checks')).toBeNull();
+      expect(within(rail).queryByTestId('run-changed')).toBeNull();
+      expect(screen.getByTestId('run-aside').textContent).toContain('No decisions reported.');
+      expect(screen.getByTestId('run-aside').textContent).toContain('No findings reported.');
+      expect(screen.getByTestId('run-log').textContent).toContain('Log (3 lines)');
+    });
+
+    it("a session that only carries a run keeps today's page", async () => {
+      await workflowRuns.load();
+      mount('0199a6b2-0000-7000-8000-000000000001');
+      await screen.findByTestId('session-task-list');
+      expect(screen.queryByTestId('run-aside')).toBeNull();
+      expect(screen.queryByTestId('run-rail')).toBeNull();
+      expect(detailCalls()).toHaveLength(0);
+    });
   });
 });

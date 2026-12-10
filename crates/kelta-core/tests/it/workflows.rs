@@ -96,6 +96,50 @@ async fn workflow_run_detail_refuses_unsafe_ids_and_unknown_runs() {
     assert_eq!((e.code, e.message.as_str()), (ErrorCode::NotFound, "workflow run wf_none"));
 }
 
+fn run_with_worktree(root: &Path, repo: &Path, id: &str, worktree: serde_json::Value) {
+    let slug: String =
+        repo.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let sess = root.join("home/.claude/projects").join(slug).join("sess-1");
+    std::fs::create_dir_all(sess.join("subagents/workflows").join(id)).unwrap();
+    std::fs::write(sess.join("subagents/workflows").join(id).join("journal.jsonl"), "").unwrap();
+    std::fs::create_dir_all(sess.join("workflows")).unwrap();
+    let fin = serde_json::json!({
+        "workflowName": "w",
+        "status": "finished",
+        "args": {"kelta": {"v": 1, "facts": [worktree]}},
+    });
+    std::fs::write(sess.join("workflows").join(format!("{id}.json")), fin.to_string()).unwrap();
+}
+
+#[tokio::test]
+async fn workflow_run_detail_stats_the_worktree_fact_against_the_project_base() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, repo) = env(tmp.path());
+    let wt = tmp.path().join("wt");
+    git(&repo, &["worktree", "add", "-q", "-b", "feat/x", wt.to_str().unwrap()]);
+    std::fs::write(wt.join("a.txt"), "one\ntwo\n").unwrap();
+    std::fs::write(wt.join("b.txt"), "three\n").unwrap();
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "two files"]);
+    let facts = |name: &str, worktree: serde_json::Value| {
+        run_with_worktree(tmp.path(), &repo, name, worktree);
+    };
+    facts("wf_with", serde_json::json!({"kind": "worktree", "path": wt, "branch": "feat/x"}));
+    facts("wf_branch", serde_json::json!({"kind": "worktree", "branch": "feat/x"}));
+    facts("wf_gone", serde_json::json!({"kind": "worktree", "path": tmp.path().join("nope")}));
+    facts("wf_plain", serde_json::json!({"kind": "worktree", "path": tmp.path()}));
+    let changed = |id: &str| {
+        let core = h.core.clone();
+        let id = id.to_owned();
+        async move { core.workflow_run_detail("sess-1".into(), id).await.unwrap().changed }
+    };
+    let got = changed("wf_with").await.unwrap();
+    assert_eq!((got.files, got.insertions, got.deletions), (2, 3, 0));
+    for id in ["wf_branch", "wf_gone", "wf_plain"] {
+        assert_eq!(changed(id).await, None, "{id}");
+    }
+}
+
 #[tokio::test]
 async fn lists_repo_and_home_workflows_and_the_repo_shadows_home() {
     let tmp = tempfile::tempdir().unwrap();

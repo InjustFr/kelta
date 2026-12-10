@@ -1275,6 +1275,15 @@ pub struct WorkflowRunDetail {
     pub total_tokens: Option<u64>,
     pub total_tool_calls: Option<u64>,
     pub duration_ms: Option<u64>,
+    /// The diff stat of the last worktree fact's checkout against the project's base; `None` when it cannot be read.
+    pub changed: Option<RunChanges>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RunChanges {
+    pub files: u32,
+    pub insertions: u32,
+    pub deletions: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

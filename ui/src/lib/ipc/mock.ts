@@ -303,7 +303,8 @@ function mockRecentRuns(): WorkflowRecentRun[] {
   ended[3] = {
     ...ended[3]!,
     ticket_key: 'SHOP-153',
-    pr: { url: 'https://github.com/acme/shop-api/pull/312', state: 'open' },
+    pr: { url: 'https://github.com/acme/shop-api/pull/311', state: 'open' },
+    review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
   };
   return [
     ...pass,
@@ -359,12 +360,14 @@ function mockRecentRuns(): WorkflowRecentRun[] {
   ];
 }
 const MOCK_RUN_ID_WITH_FACTS = 'wf_r3a7b8c9d';
+const MOCK_RUN_ID_FAILED = 'wf_f6a7b8c9';
 
-/** `workflow_run_detail` of a mock row: the run holding facts (`wf_r3a7b8c9d`, needs you) or a generic run that reports none. */
+/** `workflow_run_detail` of a mock row: the run holding facts (`wf_r3a7b8c9d`, needs you), the failed one (`wf_f6a7b8c9`) or a generic run that reports none. */
 function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
   const t0 = row.started_at_ms;
   const min = (n: number) => t0 + n * 60_000;
   const withFacts = row.run_id === MOCK_RUN_ID_WITH_FACTS;
+  const failedRun = row.run_id === MOCK_RUN_ID_FAILED;
   const agent = (a: Pick<RunAgent, 'id' | 'label' | 'step'> & Partial<RunAgent>): RunAgent => ({
     model: 'claude-opus-5-5',
     state: 'done',
@@ -377,81 +380,96 @@ function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
     result: null,
     ...a,
   });
-  const agents: RunAgent[] = withFacts
+  const agents: RunAgent[] = failedRun
     ? [
         agent({
-          id: 'a1',
-          label: 'triage-shop#153',
-          step: 'Triage',
-          started_at_ms: min(0),
-          ended_at_ms: min(2),
-          tokens: 21_400,
-          tool_calls: 6,
-        }),
-        agent({
-          id: 'a2',
-          label: 'code-shop#153',
+          id: 'f1',
+          label: 'code-shop#138',
           step: 'Code',
-          started_at_ms: min(3),
-          ended_at_ms: min(31),
-          tokens: 182_000,
-          tool_calls: 74,
-          doing: 'Pushed the branch and opened the pull request.',
-          commands: [
-            { command: 'cargo nextest run -p kelta-core', ok: true, at_ms: min(24) },
-            { command: 'pnpm exec vitest run', ok: false, at_ms: min(27) },
-            { command: 'git push -u origin feat/ticket-153', ok: true, at_ms: min(30) },
-          ],
-          result: '{\n  "changed": true\n}',
-        }),
-        agent({
-          id: 'a3',
-          label: 'review-shop#153',
-          step: 'Review',
-          started_at_ms: min(32),
-          ended_at_ms: min(40),
-          tokens: 64_000,
-          tool_calls: 22,
+          state: 'stopped',
+          started_at_ms: min(1),
+          ended_at_ms: min(38),
+          tokens: 96_000,
+          tool_calls: 52,
+          doing: 'Two coupon tests still fail.',
+          commands: [{ command: 'cargo nextest run -p shop-api', ok: false, at_ms: min(36) }],
         }),
       ]
-    : [
-        agent({
-          id: 'b1',
-          label: 'backend-shop#141',
-          step: 'Backend',
-          started_at_ms: min(0),
-          ended_at_ms: min(20),
-          tokens: 90_000,
-          tool_calls: 41,
-          commands: [{ command: 'cargo test -p shop-api', ok: true, at_ms: min(18) }],
-        }),
-        agent({
-          id: 'b2',
-          label: 'pages-shop#141',
-          step: 'Pages',
-          started_at_ms: min(21),
-          ended_at_ms: min(33),
-          tokens: 48_000,
-          tool_calls: 19,
-          commands: [{ command: 'pnpm build', ok: true, at_ms: min(30) }],
-        }),
-        agent({
-          id: 'b3',
-          label: 'review-shop#141',
-          step: 'Review',
-          started_at_ms: min(34),
-          ended_at_ms: min(35),
-          tokens: 12_000,
-          tool_calls: 4,
-        }),
-      ];
+    : withFacts
+      ? [
+          agent({
+            id: 'a1',
+            label: 'triage-shop#153',
+            step: 'Triage',
+            started_at_ms: min(0),
+            ended_at_ms: min(2),
+            tokens: 21_400,
+            tool_calls: 6,
+          }),
+          agent({
+            id: 'a2',
+            label: 'code-shop#153',
+            step: 'Code',
+            started_at_ms: min(3),
+            ended_at_ms: min(31),
+            tokens: 182_000,
+            tool_calls: 74,
+            doing: 'Pushed the branch and opened the pull request.',
+            commands: [
+              { command: 'cargo nextest run -p kelta-core', ok: true, at_ms: min(24) },
+              { command: 'pnpm exec vitest run', ok: false, at_ms: min(27) },
+              { command: 'git push -u origin feat/ticket-153', ok: true, at_ms: min(30) },
+            ],
+            result: '{\n  "changed": true\n}',
+          }),
+          agent({
+            id: 'a3',
+            label: 'review-shop#153',
+            step: 'Review',
+            started_at_ms: min(32),
+            ended_at_ms: min(40),
+            tokens: 64_000,
+            tool_calls: 22,
+          }),
+        ]
+      : [
+          agent({
+            id: 'b1',
+            label: 'backend-shop#141',
+            step: 'Backend',
+            started_at_ms: min(0),
+            ended_at_ms: min(20),
+            tokens: 90_000,
+            tool_calls: 41,
+            commands: [{ command: 'cargo test -p shop-api', ok: true, at_ms: min(18) }],
+          }),
+          agent({
+            id: 'b2',
+            label: 'pages-shop#141',
+            step: 'Pages',
+            started_at_ms: min(21),
+            ended_at_ms: min(33),
+            tokens: 48_000,
+            tool_calls: 19,
+            commands: [{ command: 'pnpm build', ok: true, at_ms: min(30) }],
+          }),
+          agent({
+            id: 'b3',
+            label: 'review-shop#141',
+            step: 'Review',
+            started_at_ms: min(34),
+            ended_at_ms: min(35),
+            tokens: 12_000,
+            tool_calls: 4,
+          }),
+        ];
   const steps: RunStep[] = row.phases.map((title) => {
     const own = agents.filter((a) => a.step === title);
     return {
       title,
       detail: '',
       declared: true,
-      state: own.length ? 'done' : 'pending',
+      state: own.length ? (failedRun ? 'failed' : 'done') : 'pending',
       started_at_ms: own.length ? Math.min(...own.map((a) => a.started_at_ms!)) : null,
       ended_at_ms: own.length ? Math.max(...own.map((a) => a.ended_at_ms!)) : null,
       agents: own,
@@ -461,90 +479,114 @@ function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
     const a = agents.find((x) => x.id === id)!;
     return { kind: 'agent' as const, id, label: a.label, step: a.step };
   };
-  const facts: RunFact[] = withFacts
+  const facts: RunFact[] = failedRun
     ? [
         {
-          source: { kind: 'args' },
-          at_ms: t0,
-          fact: {
-            kind: 'subject',
-            key: 'SHOP-153',
-            url: 'https://acme.atlassian.net/browse/SHOP-153',
-            title: 'Retry failed webhooks',
-            project: 'shop',
-          },
-        },
-        {
-          source: agentSource('a2'),
-          at_ms: min(31),
-          fact: {
-            kind: 'worktree',
-            path: '/Users/ada/code/shop-api.worktrees/SHOP-153',
-            branch: 'feat/SHOP-153',
-          },
-        },
-        {
-          source: agentSource('a2'),
-          at_ms: min(31),
-          fact: {
-            kind: 'pr',
-            url: 'https://github.com/acme/shop-api/pull/312',
-            title: 'Retry failed webhooks',
-            state: 'open',
-          },
-        },
-        {
-          source: agentSource('a2'),
-          at_ms: min(31),
+          source: agentSource('f1'),
+          at_ms: min(36),
           fact: {
             kind: 'check',
             name: 'Rust tests',
-            status: 'passed',
-            command: 'cargo nextest run -p kelta-core',
-            output: '212 tests run: 212 passed',
-          },
-        },
-        {
-          source: agentSource('a2'),
-          at_ms: min(31),
-          fact: {
-            kind: 'check',
-            name: 'UI tests',
             status: 'failed',
-            command: 'pnpm exec vitest run',
-            output: 'FAIL src/webhooks.test.ts > retries with a backoff\nExpected 3 attempts, got 1',
-          },
-        },
-        {
-          source: agentSource('a2'),
-          at_ms: min(31),
-          fact: {
-            kind: 'decision',
-            what: 'Retry up to three times with an exponential backoff',
-            why: 'The webhook consumers dedupe by delivery id, so a retry is safe.',
-          },
-        },
-        {
-          source: agentSource('a3'),
-          at_ms: min(40),
-          fact: {
-            kind: 'finding',
-            text: 'The retry loop never stops when the consumer answers 410.',
-            severity: 'high',
-            resolved: false,
+            command: 'cargo nextest run -p shop-api',
+            output: 'running 24 tests\ntest coupon::expired ... FAILED\ntest coupon::unknown ... FAILED',
           },
         },
         {
           source: { kind: 'result' },
           at_ms: row.ended_at_ms,
           fact: {
-            kind: 'question',
-            text: 'Ship with the 410 case still open, or fix it first?',
-            options: ['Ship', 'Fix first'],
+            kind: 'failure',
+            reason: 'Two coupon tests fail',
+            step: 'Code',
+            details: 'The expiry date is compared in UTC, the fixtures use local time.',
           },
         },
       ]
-    : [];
+    : withFacts
+      ? [
+          {
+            source: { kind: 'args' },
+            at_ms: t0,
+            fact: {
+              kind: 'subject',
+              key: 'SHOP-153',
+              url: 'https://acme.atlassian.net/browse/SHOP-153',
+              title: 'Retry failed webhooks',
+              project: 'shop',
+            },
+          },
+          {
+            source: agentSource('a2'),
+            at_ms: min(31),
+            fact: {
+              kind: 'worktree',
+              path: '/Users/ada/code/shop-api.worktrees/SHOP-153',
+              branch: 'feat/SHOP-153',
+            },
+          },
+          {
+            source: agentSource('a2'),
+            at_ms: min(31),
+            fact: {
+              kind: 'pr',
+              url: 'https://github.com/acme/shop-api/pull/311',
+              title: 'Retry failed webhooks',
+              state: 'open',
+            },
+          },
+          {
+            source: agentSource('a2'),
+            at_ms: min(31),
+            fact: {
+              kind: 'check',
+              name: 'Rust tests',
+              status: 'passed',
+              command: 'cargo nextest run -p kelta-core',
+              output: '212 tests run: 212 passed',
+            },
+          },
+          {
+            source: agentSource('a2'),
+            at_ms: min(31),
+            fact: {
+              kind: 'check',
+              name: 'UI tests',
+              status: 'failed',
+              command: 'pnpm exec vitest run',
+              output: 'FAIL src/webhooks.test.ts > retries with a backoff\nExpected 3 attempts, got 1',
+            },
+          },
+          {
+            source: agentSource('a2'),
+            at_ms: min(31),
+            fact: {
+              kind: 'decision',
+              what: 'Retry up to three times with an exponential backoff',
+              why: 'The webhook consumers dedupe by delivery id, so a retry is safe.',
+            },
+          },
+          {
+            source: agentSource('a3'),
+            at_ms: min(40),
+            fact: {
+              kind: 'finding',
+              text: 'The retry loop never stops when the consumer answers 410.',
+              severity: 'high',
+              resolved: false,
+            },
+          },
+          {
+            source: { kind: 'result' },
+            at_ms: row.ended_at_ms,
+            fact: {
+              kind: 'question',
+              text: 'Ship with the 410 case still open, or fix it first?',
+              options: ['Ship', 'Fix first'],
+            },
+          },
+        ]
+      : [];
   return {
     run: row,
     args: withFacts
@@ -554,11 +596,16 @@ function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
     facts,
     ignored_facts: 0,
     result: withFacts ? '{\n  "status": "needs-decision"\n}' : null,
-    logs: withFacts ? [] : ['Backend done', 'Pages done', 'Reviewed: no findings'],
+    logs: failedRun
+      ? ['Triage done', 'Code started', 'cargo nextest: 2 tests failed']
+      : withFacts
+        ? []
+        : ['Backend done', 'Pages done', 'Reviewed: no findings'],
     error: row.error ?? null,
     total_tokens: agents.reduce((n, a) => n + (a.tokens ?? 0), 0),
     total_tool_calls: agents.reduce((n, a) => n + (a.tool_calls ?? 0), 0),
     duration_ms: row.duration_ms,
+    changed: withFacts ? { files: 6, insertions: 214, deletions: 37 } : null,
   };
 }
 const MOCK_WORKFLOWS: WorkflowInfo[] = [

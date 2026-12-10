@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { WorkflowRunDetail } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail } from '$lib/ipc/commands';
   import { sentence } from '$lib/state';
@@ -15,18 +16,22 @@
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
   import { openPage, retryLabel } from './page';
+  import { checksOf, failureOf, lastLines } from './run';
 
   interface Props {
     row: BaseRow;
+    detail?: WorkflowRunDetail | null;
     keys: boolean;
     onreply: (text: string) => void;
     onleave: () => void;
   }
-  let { row, keys, onreply, onleave }: Props = $props();
+  let { row, detail = null, keys, onreply, onleave }: Props = $props();
 
   const ERROR = /error|failed|panicked|timed out/i;
   const reason = $derived(sentence(detailOf(row) ?? t('Failed')));
   const check = $derived(row.item ? prOf(row.item)?.failed_check_names[0] : undefined);
+  const failure = $derived(detail ? failureOf(detail) : null);
+  const failing = $derived(detail ? checksOf(detail.facts).filter((c) => c.status === 'failed') : []);
   const runRow = $derived(row.run && isRunRow(row) ? row.run : null);
   const blocked = $derived(
     runRow
@@ -42,7 +47,7 @@
   const confirming = $derived(inlineConfirm.pending === row.id);
 
   const sid = $derived(row.session?.id ?? null);
-  let tail = $state('');
+  let tail = $state<string | null>(null);
   $effect(() => {
     if (!sid) return;
     let alive = true;
@@ -53,10 +58,12 @@
       .catch(() => {});
     return () => {
       alive = false;
-      tail = '';
+      tail = null;
     };
   });
-  const lines = $derived(tail ? tail.trimEnd().split('\n') : []);
+  const lines = $derived(
+    tail?.trim() ? tail.trimEnd().split('\n') : sid && tail === null ? [] : (detail?.logs.slice(-12) ?? []),
+  );
 
   function retry(): void {
     if (blocked) return;
@@ -99,6 +106,12 @@
   {#if check}
     <p class="check k-selectable" data-testid="failed-check">{t('Failing check: {name}', { name: check })}</p>
   {/if}
+  {#if failure?.step}
+    <p class="meta" data-testid="failed-step">{t('At step {step}', { step: failure.step })}</p>
+  {/if}
+  {#if failure?.details}
+    <p class="details k-selectable" data-testid="failed-details">{failure.details}</p>
+  {/if}
   <div class="opts" role="group" aria-label={t('Failed')}>
     <Button
       size="sm"
@@ -117,6 +130,19 @@
   </div>
   {#if blocked}
     <p class="meta" data-testid="failed-retry-blocked">{blocked}</p>
+  {/if}
+  {#if failing.length}
+    <h3 class="label">{t('Failing checks')}</h3>
+    {#each failing as c (c.name)}
+      <p class="meta k-selectable" data-testid="failed-check-name">{c.name}</p>
+      {#if c.output}
+        <ol class="log k-selectable" aria-label={c.name} data-testid="failed-check-output">
+          {#each lastLines(c.output) as l, i (i)}
+            <li class:err={ERROR.test(l)}>{l}</li>
+          {/each}
+        </ol>
+      {/if}
+    {/each}
   {/if}
   {#if lines.length}
     <h3 class="label">{t('Log')}</h3>
@@ -146,6 +172,14 @@
     font: var(--type-body);
     color: var(--ink-1);
     max-width: 720px;
+    overflow-wrap: anywhere;
+  }
+  .details {
+    margin: 0;
+    font: var(--type-body);
+    color: var(--ink-2);
+    max-width: 720px;
+    white-space: pre-line;
     overflow-wrap: anywhere;
   }
   .check,

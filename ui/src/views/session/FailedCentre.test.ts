@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorkItem, WorkflowRecentRun } from '$lib/gen';
+import type { WorkItem, WorkflowRecentRun, WorkflowRunDetail } from '$lib/gen';
 import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { sessions } from '$lib/stores';
@@ -80,6 +80,43 @@ describe('FailedCentre', () => {
 
     const page = render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
     expect(within(page.container).getByTestId('failed-reason').textContent).toBe(REASON);
+  });
+
+  it('fed the run detail: the failure step and details, the failing checks, and the run log without a session', async () => {
+    const detail = {
+      run,
+      args: null,
+      steps: [],
+      facts: [
+        {
+          source: { kind: 'agent', id: 'a', label: 'gate', step: 'Gate' },
+          at_ms: 1,
+          fact: { kind: 'check', name: 'e2e', status: 'failed', command: null, output: 'one\ntwo FAILED' },
+        },
+        {
+          source: { kind: 'result' },
+          at_ms: 2,
+          fact: { kind: 'failure', reason: 'timed out', step: 'Gate', details: 'The 30 s budget is spent.' },
+        },
+      ],
+      ignored_facts: 0,
+      result: null,
+      logs: ['a', 'b'],
+      error: null,
+      total_tokens: null,
+      total_tool_calls: null,
+      duration_ms: null,
+      changed: null,
+    } satisfies WorkflowRunDetail;
+    render(FailedCentre, { row, detail, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    expect(screen.getByTestId('failed-step').textContent).toBe('At step Gate');
+    expect(screen.getByTestId('failed-details').textContent).toBe('The 30 s budget is spent.');
+    expect(screen.getByTestId('failed-check-name').textContent).toBe('e2e');
+    expect(screen.getByTestId('failed-check-output').querySelectorAll('li.err')).toHaveLength(1);
+    expect([...screen.getByTestId('failed-log').querySelectorAll('li')].map((l) => l.textContent)).toEqual([
+      'a',
+      'b',
+    ]);
   });
 
   it('a run Kelta did not start on a ticket: Retry is off and says why', () => {

@@ -16,6 +16,8 @@ Kelta reads what Claude Code already writes under `~/.claude/projects/<slug>/<se
 
 From these Kelta builds, per run: the steps (the declared phases, then undeclared ones), the agents of each step with their times, what each agent is doing, its last 20 Bash commands, its result, the `log()` lines (final only) and the return value. `log()` lines are shown, never parsed.
 
+`workflow_run_detail` also carries `changed`: the diff stat (files, insertions, deletions) of the last `worktree` fact's `path`, a git checkout on this Mac, against `<remote>/<base>` of the run's project, else `<base>`, else `origin/HEAD`. It is `null` for a missing path, a non-git dir, a branch-only fact or no base ref.
+
 ## The report channel
 
 A workflow opts in by putting one well-known key, `kelta`, in any of three places:
