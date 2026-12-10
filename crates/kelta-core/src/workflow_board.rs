@@ -360,15 +360,7 @@ pub(crate) fn build(
     // One card per project and ticket: the newest start (a killed run a resume replaced goes).
     let mut runs: Vec<(String, WorkflowBoardRun)> = Vec::new();
     for r in mine {
-        let key = r
-            .ticket_number
-            .map(|n| n.to_string())
-            .or_else(|| r.ticket_key.clone())
-            .map(|t| {
-                let project = r.project_id.as_ref().map(|p| p.to_string()).or_else(|| r.project.clone());
-                format!("{}#{t}", project.unwrap_or_default().to_lowercase())
-            })
-            .unwrap_or_default();
+        let key = ticket_slot(&r);
         match runs.iter_mut().find(|(k, _)| !key.is_empty() && *k == key) {
             Some(slot) => slot.1 = r,
             None => runs.push((key, r)),
@@ -390,13 +382,37 @@ pub(crate) fn build(
     WorkflowBoard { workflows, workflow: Some(name), description, declared: declared.is_some(), phases, runs }
 }
 
-/// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles.
+/// A run's project and ticket, empty when it names none.
+fn ticket_slot(r: &WorkflowBoardRun) -> String {
+    r.ticket_number
+        .map(|n| n.to_string())
+        .or_else(|| r.ticket_key.clone())
+        .map(|t| {
+            let project = r.project_id.as_ref().map(|p| p.to_string()).or_else(|| r.project.clone());
+            format!("{}#{t}", project.unwrap_or_default().to_lowercase())
+        })
+        .unwrap_or_default()
+}
+
+/// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles. As `build`, a run a newer run of its workflow, project and ticket replaced is not listed.
 pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> Vec<WorkflowRecentRun> {
     let mut titles: HashMap<String, Vec<String>> = HashMap::new();
+    let mut newest: HashMap<(String, String), _> = HashMap::new();
+    for (workflow, run) in &scanned {
+        let (Some(w), slot) = (workflow, ticket_slot(run)) else { continue };
+        if !slot.is_empty() {
+            let at = newest.entry((w.clone(), slot)).or_insert(run.started_at_ms);
+            *at = (*at).max(run.started_at_ms);
+        }
+    }
     scanned
         .into_iter()
         .filter_map(|(workflow, mut run)| {
             let workflow = workflow?;
+            let slot = ticket_slot(&run);
+            if newest.get(&(workflow.clone(), slot)).is_some_and(|at| *at > run.started_at_ms) {
+                return None;
+            }
             let phases =
                 titles.entry(workflow.clone()).or_insert_with(|| phase_titles(workflows, &workflow)).clone();
             // As `build`: no agent started yet reads as the first declared phase.
@@ -611,6 +627,40 @@ mod tests {
         let board = build(js_workflows(home, &[]), None, scanned);
         assert_eq!(board.workflow.as_deref(), Some("other"));
         assert!(!board.declared);
+    }
+
+    #[test]
+    fn recent_drops_a_run_a_newer_run_of_its_ticket_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        script(home);
+        let sess = home.join(".claude/projects/-u-kelta/s1");
+        let fin = |ticket: u32, start: u32, result: &str| {
+            format!(
+                r#"{{"workflowName":"ticket-pass","status":"completed","args":{{"project":"kelta","ticket":{{"number":{ticket}}}}},"result":{{"status":"{result}"}},"startTime":{start}}}"#
+            )
+        };
+        let code = |n: u32| started("x", &format!("code-kelta#{n}"), "Code");
+        run(&sess, "wf_old", &code(7), Some(&fin(7, 1000, "merge-failed")));
+        run(&sess, "wf_new", &code(7), Some(&fin(7, 2000, "merged")));
+        run(&sess, "wf_other", &code(8), Some(&fin(8, 500, "merge-failed")));
+        run(
+            &sess,
+            "wf_none",
+            &started("y", "x", "Code"),
+            Some(r#"{"workflowName":"ticket-pass","status":"completed","startTime":1}"#),
+        );
+        run(
+            &sess,
+            "wf_none2",
+            &started("z", "x", "Code"),
+            Some(r#"{"workflowName":"ticket-pass","status":"completed","startTime":2}"#),
+        );
+
+        let got = recent_runs(&js_workflows(home, &[]), scan_all(home, &mut Cache::default()));
+        let mut ids: Vec<_> = got.iter().map(|r| r.run.run_id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, ["wf_new", "wf_none", "wf_none2", "wf_other"]);
     }
 
     #[test]
