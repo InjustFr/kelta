@@ -165,7 +165,7 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-radius-screen` | `0` | panes sit flush |
 | `--k-gap` | `0px` | pane gap, kept for plugins |
 
-Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`. The two limits do different jobs (`COMPACT_HEIGHT`, `COMPACT_WIDTH`). Either one gives the dense sizes above, the compact decision panel and the compact Home headline, so a short but wide window keeps its columns. Only width (`COMPACT_WIDTH`, `narrow`) changes the layout: the session page turns into tabs and its strip names 3 stations (§6.9).
+Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`. The two limits do different jobs (`COMPACT_HEIGHT`, `COMPACT_WIDTH`). Either one gives the dense sizes above, the compact decision panel and the compact Home headline, so a short but wide window keeps its columns. Only width (`COMPACT_WIDTH`, `narrow`) turns the session page into tabs and its strip into 3 names (§6.9); height alone only folds the ship panel into a bar under the centre.
 
 Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` between regions only. Lists have no card borders: rows are separated by space. No shadows: floating layers carry a 1px `--rule-2` ring (`--k-shadow`). Radii are 4, 6 and 8px, nothing above.
 
@@ -399,7 +399,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 - The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline.
 - The strip map (`StripMap.svelte`) shows the run's phases or the five stations with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI. In compact density the notes move into each station's tooltip.
-- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre. Below 700px of height the column stays 316px and the ship panel becomes a 56px bar under the centre, so a short but wide review keeps its columns.
+- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre. Below 700px of height the ship panel becomes a 56px bar under the centre and the left column keeps its width (316px, or 260px below 1280px), so a short but wide review keeps its columns.
 - The centre depends on the state:
   - Working, Needs you, Your turn: `ClaudeCentre.svelte`, with the reply field "Write to Claude while it works". On Your turn the reply field takes focus.
   - Failed: `FailedCentre.svelte` with "Why it failed", "Failing check: {name}", Retry (`1`), Open terminal (`2`) and Drop.
@@ -407,7 +407,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
   - Keep one attempt: Compare (§6.15).
   - Finished or anything else: "Claude's last message".
 - Below 1100px of width, and only then, the page uses tabs (Session, Diff or Attempts, Claude's plan, Pull request, Log) and the ship panel is a 56px bar under the content; the strip names the current station and its neighbours (3 names). `Tabs` (`$lib/ui/Tabs.svelte`) move focus and selection with `←` and `→`.
-- The centre's keys work from every tab: pressing one switches to the centre and acts there (Retry and Open terminal on a failed item, approve, comment and the other review keys). The page's own keys (`T`, `R`, `Esc`, `⌘.`, `⌘⌫`) work on every tab too.
+- The centre's keys work from every tab: pressing one switches to the centre and acts there (Retry and Open terminal on a failed item; the file, line, hunk, comment and viewed keys in review). `A` and `U` act in the ship bar, which stays visible on every tab. The page's own keys (`T`, `R`, `Esc`, `⌘.`, `⌘⌫`) work on every tab too.
 - The key footer follows the state (§7). It lists the page's own keys first (answers, review or Compare keys, reply, Drop) and `Esc`, `T`, `⌘.` and `⌘K` last, and `KeyFooter` hides whole items that would wrap.
 
 ### 6.10 Line track
