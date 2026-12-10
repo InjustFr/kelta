@@ -65,7 +65,7 @@
     bottom: calc(28px + var(--k-space-3));
   }
 
-  @media (max-height: 699px), (max-width: 1099px) {
+  @media not all and (min-width: 1280px) and (min-height: 700px) {
     :global(.shell:has([data-testid='session-ship'])) .toasts {
       bottom: calc(28px + 56px + var(--k-space-3));
     }

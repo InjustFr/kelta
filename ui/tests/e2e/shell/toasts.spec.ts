@@ -40,6 +40,7 @@ function covered(page: Page, selector: string): Promise<string[]> {
 
 for (const [width, height] of [
   [1440, 900],
+  [1200, 800],
   [1000, 700],
 ] as const) {
   test(`at ${width}x${height} three toasts on Home cover no decision, headline, lane header, station header or time`, async ({
