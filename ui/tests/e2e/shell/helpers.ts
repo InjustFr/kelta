@@ -80,3 +80,22 @@ export async function customChrome(page: Page): Promise<void> {
     window.__keltaMockAppInfo = { decorations: 'custom' };
   });
 }
+
+export function clippedText(page: Page, testid: string): Promise<string[]> {
+  return page.getByTestId(testid).evaluate((root, id) => {
+    const doc = document.documentElement;
+    const bad = doc.scrollWidth > doc.clientWidth ? ['document scrolls sideways'] : [];
+    if (root.scrollWidth > root.clientWidth + 1) bad.push(`${id} scrolls sideways`);
+    const edge = root.getBoundingClientRect().right + 1;
+    for (const e of root.querySelectorAll<HTMLElement>('*')) {
+      if (!e.checkVisibility() || e.closest('svg, .k-visually-hidden, [data-testid="diff-row"]')) continue;
+      if (![...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) continue;
+      const cut =
+        e.clientWidth > 0 &&
+        e.scrollWidth > e.clientWidth + 1 &&
+        getComputedStyle(e).textOverflow !== 'ellipsis';
+      if (cut || e.getBoundingClientRect().right > edge) bad.push(e.outerHTML.slice(0, 120));
+    }
+    return bad;
+  }, testid);
+}

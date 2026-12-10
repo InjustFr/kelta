@@ -75,6 +75,19 @@ describe('ViewHeader', () => {
     expect(screen.queryByRole('button', { name: 'Close window' })).toBeNull();
   });
 
+  it('bare: hidden, still sets the window title', async () => {
+    render(ViewHeader, { icon: 'radar', title: 'Home', bare: true });
+    await waitFor(() => expect(win.setTitle).toHaveBeenLastCalledWith('Home'));
+    expect(header().classList.contains('bare')).toBe(true);
+  });
+
+  it('bare under Linux custom decorations keeps the bar for the window buttons', async () => {
+    customChrome('Linux x86_64');
+    render(ViewHeader, { icon: 'radar', title: 'Home', bare: true });
+    await screen.findByRole('button', { name: 'Close window' });
+    expect(header().classList.contains('bare')).toBe(false);
+  });
+
   it('Linux custom decorations: Minimize, Maximize and Close window at the right end, after the slot', async () => {
     customChrome('Linux x86_64');
     render(ViewHeader, { icon: 'radar', title: 'Overview', children });

@@ -308,4 +308,20 @@
   .why {
     margin: 0;
   }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    .compare {
+      gap: var(--k-s3);
+      padding: var(--k-s3);
+    }
+
+    .files {
+      display: none;
+    }
+
+    .approach {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
 </style>

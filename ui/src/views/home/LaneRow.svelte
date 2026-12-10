@@ -3,6 +3,7 @@
   import { t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
+  import { compact } from '$lib/ui/density';
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf } from './lanes';
@@ -58,7 +59,7 @@
     onpointerleave={() => hover(false)}
     >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}</span
   >
-  <LineTrack color={row.project?.color} attempts={row.attempts} {...trackOf(row)} />
+  <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} {...trackOf(row)} />
   <span class="status">
     {#if confirm}<InlineConfirm
         question={confirm}
@@ -78,7 +79,7 @@
     grid-template-columns: var(--home-cols);
     align-items: center;
     width: 100%;
-    height: 28px;
+    height: var(--k-h-lane);
     padding: 0;
     border: 0;
     border-bottom: 1px solid var(--rule-1);
@@ -134,7 +135,7 @@
   .tip {
     position: absolute;
     left: 28px;
-    top: 28px;
+    top: var(--k-h-lane);
     z-index: 1;
     max-width: min(600px, 90%);
     padding: var(--k-s1) var(--k-s2);

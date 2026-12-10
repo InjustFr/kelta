@@ -96,6 +96,13 @@
   --k-h-control: 32px;
   --k-h-control-sm: 28px;
   --k-h-menu-item: 28px;
+  --k-h-app-header: 44px;
+  --k-h-lane: 28px;
+  --k-w-lane-title: 300px;
+  --k-w-lane-track: 280px;
+  --k-w-lane-time: 88px;
+  --k-h-decision: 132px;
+  --k-h-strip: 80px;
 
   /* Motion budget (§6.5) */
   --k-dur-panel: 160ms;
@@ -204,6 +211,18 @@
   --k-term-selection: #caddf6;
 
   color-scheme: light;
+}
+
+@media (max-height: 699px), (max-width: 1099px) {
+  :root {
+    --k-h-app-header: 40px;
+    --k-h-lane: 24px;
+    --k-w-lane-title: 240px;
+    --k-w-lane-track: 200px;
+    --k-w-lane-time: 64px;
+    --k-h-decision: 112px;
+    --k-h-strip: 40px;
+  }
 }
 
 /* dark: same block twice (media + explicit). The sign panel and every old name follow through the aliases in :root. */

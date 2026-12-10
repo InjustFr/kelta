@@ -2,6 +2,7 @@
   // The run's phases as named stations on the project's line (#657): LineTrack's geometry at page scale.
   import { t } from '$lib/i18n/index.svelte';
   import { projectLine } from '$lib/theme/projectColor';
+  import { compact } from '$lib/ui/density';
 
   import type { LineState } from '$lib/ui/lineStage';
   import { advance, amber, pulse } from '$lib/ui/motion';
@@ -24,6 +25,11 @@
   const failed = $derived(state === 'failed');
   const ahead = $derived((state === 'working' || state === 'paused') && at < n - 1);
   const x = (i: number) => `${((i + 0.5) / n) * 100}%`;
+  const g = $derived(
+    compact.current
+      ? { h: 40, cy: 28, w: 4, r: 3, disc: 7, ring: 5, bar: 9 }
+      : { h: 80, cy: 40, w: 8, r: 5, disc: 12, ring: 8, bar: 14 },
+  );
   const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
 
   let strip: HTMLDivElement | undefined;
@@ -47,29 +53,30 @@
 
 <div class="strip" data-testid="strip-map" bind:this={strip}>
   {#if n}
-    <svg width="100%" height="80" aria-hidden="true">
+    <svg width="100%" height={g.h} aria-hidden="true">
       {#if ahead}
         <line
           class="ahead"
-          style:transform-origin="{x(n - 1)} 40px"
+          style:transform-origin="{x(n - 1)}
+          {g.cy}px"
           x1={x(at)}
           x2={x(n - 1)}
-          y1="40"
-          y2="40"
+          y1={g.cy}
+          y2={g.cy}
           stroke-width="3"
           stroke-dasharray="2 9"
           stroke-linecap="round"
           style:stroke="var(--rule-2)"
         />
       {/if}
-      <g class="trail" style:transform-origin="{x(0)} 40px">
+      <g class="trail" style:transform-origin="{x(0)} {g.cy}px">
         <line
           class="travelled"
           x1={x(0)}
           x2={x(at)}
-          y1="40"
-          y2="40"
-          stroke-width="8"
+          y1={g.cy}
+          y2={g.cy}
+          stroke-width={g.w}
           style:stroke={line.color}
         />
         {#if line.cased}
@@ -77,9 +84,9 @@
             class="cased"
             x1={x(0)}
             x2={x(at)}
-            y1="40"
-            y2="40"
-            stroke-width="2"
+            y1={g.cy}
+            y2={g.cy}
+            stroke-width={g.w / 4}
             style:stroke="var(--ground)"
           />
         {/if}
@@ -88,8 +95,8 @@
         {#if i !== at}
           <circle
             cx={x(i)}
-            cy="40"
-            r="5"
+            cy={g.cy}
+            r={g.r}
             stroke-width="2"
             style:fill="var(--ground)"
             style:stroke={s.state === 'passed' ? 'var(--ink-1)' : 'var(--ink-4)'}
@@ -102,8 +109,8 @@
             class="buffer"
             x1={x(at)}
             x2={x(at)}
-            y1="26"
-            y2="54"
+            y1={g.cy - g.bar}
+            y2={g.cy + g.bar}
             stroke-width="4"
             style:stroke="var(--fail)"
           />
@@ -111,22 +118,22 @@
           <circle
             class="ring"
             cx={x(at)}
-            cy="40"
-            r="8"
+            cy={g.cy}
+            r={g.ring}
             stroke-width="3"
             style:fill="var(--ground)"
             style:stroke="var(--ink-1)"
           />
         {:else if at >= 0 && state === 'ended'}
-          <circle class="end" cx={x(at)} cy="40" r="5" style:fill="var(--ink-3)" />
+          <circle class="end" cx={x(at)} cy={g.cy} r={g.r} style:fill="var(--ink-3)" />
         {:else if at >= 0}
           {#if state === 'needs'}
             <circle
               class="lamp"
               cx={x(at)}
-              cy="40"
-              r="12"
-              stroke-width="4"
+              cy={g.cy}
+              r={g.disc}
+              stroke-width={g.w / 2}
               style:fill="var(--signal-mark)"
               style:stroke="var(--ground)"
               in:amber
@@ -134,10 +141,10 @@
             <circle
               class="pulse"
               cx={x(at)}
-              cy="40"
-              r="12"
+              cy={g.cy}
+              r={g.disc}
               fill="none"
-              stroke-width="4"
+              stroke-width={g.w / 2}
               style:stroke="var(--signal-mark)"
               in:pulse
             />
@@ -145,15 +152,15 @@
             <circle
               class="disc"
               cx={x(at)}
-              cy="40"
-              r="12"
-              stroke-width="4"
+              cy={g.cy}
+              r={g.disc}
+              stroke-width={g.w / 2}
               style:fill={line.color}
               style:stroke="var(--ground)"
             />
           {/if}
-          {#if pr}
-            <text class="pr" x={x(at)} y="43.5" text-anchor="middle">{pr}</text>
+          {#if pr && !compact.current}
+            <text class="pr" x={x(at)} y={g.cy + 3.5} text-anchor="middle">{pr}</text>
           {/if}
         {/if}
       </g>
@@ -166,6 +173,7 @@
         tabindex="0"
         data-state={s.state}
         aria-current={i === at ? 'step' : undefined}
+        class:far={compact.current && Math.abs(i - at) > 1}
         aria-label="{s.title}, {notes[i]}"
       >
         <span class="name"
@@ -181,7 +189,7 @@
 <style>
   .strip {
     position: relative;
-    height: 80px;
+    height: var(--k-h-strip);
     flex: none;
     background: var(--surface-1);
     border-block: 1px solid var(--rule-1);
@@ -231,6 +239,21 @@
   .note {
     font-weight: 500;
     color: var(--ink-3);
+  }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    li {
+      justify-content: flex-start;
+      padding-top: 3px;
+    }
+
+    .note {
+      display: none;
+    }
+
+    .far .name {
+      visibility: hidden;
+    }
   }
 
   .tip {

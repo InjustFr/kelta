@@ -54,8 +54,11 @@
     font-size: var(--k-font-size-xs);
     white-space: nowrap;
     overflow: hidden;
+    flex-wrap: wrap;
+    align-content: flex-start;
   }
   .item {
+    height: 100%;
     display: inline-flex;
     align-items: center;
     gap: var(--k-s1);

@@ -55,11 +55,13 @@
         <input
           type="checkbox"
           data-testid="ship-deploy"
+          aria-label={t('Then deploy to production')}
           checked={item.auto_finish ? item.deploy_after_merge : deploy}
           onchange={(e) => (deploy = e.currentTarget.checked)}
           disabled={item.auto_finish}
         />
-        {t('Then deploy to production')}
+        <span class="full">{t('Then deploy to production')}</span>
+        <span class="short" aria-hidden="true">{t('Then deploy')}</span>
       </label>
     {/if}
   </section>
@@ -68,6 +70,7 @@
     <span class="label">{t('Request changes')}</span>
     <textarea
       data-testid="ship-request"
+      aria-label={t('Request changes')}
       rows="3"
       bind:this={field}
       bind:value={draft.text}
@@ -134,6 +137,10 @@
     color: var(--ink-1);
   }
 
+  .short {
+    display: none;
+  }
+
   .request {
     align-self: stretch;
     display: flex;
@@ -158,5 +165,79 @@
 
   .count {
     font: var(--type-meta);
+  }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    .ship {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--k-s3);
+      box-sizing: border-box;
+      height: 100%;
+      padding: 0 var(--k-s5);
+    }
+
+    .decision {
+      flex: 0 1 auto;
+      flex-direction: row;
+      align-items: center;
+      align-self: auto;
+      min-width: 0;
+    }
+
+    .meta,
+    .decision p,
+    .count {
+      display: none;
+    }
+
+    .decision :global(.k-button) {
+      height: var(--k-h-control);
+    }
+
+    .decision :global(.k-button) {
+      min-width: 0;
+    }
+
+    .decision :global(.k-button .label) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .deploy {
+      white-space: nowrap;
+    }
+
+    .deploy .full {
+      display: none;
+    }
+
+    .deploy .short {
+      display: inline;
+    }
+
+    .request {
+      flex: 1;
+      flex-direction: row;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .label {
+      display: none;
+    }
+
+    textarea {
+      flex: 1 1 120px;
+      min-width: 16ch;
+      height: var(--k-h-control);
+      resize: none;
+      white-space: pre;
+      text-overflow: ellipsis;
+    }
+
+    .ship > :global([data-testid='ship-send']:disabled) {
+      display: none;
+    }
   }
 </style>
