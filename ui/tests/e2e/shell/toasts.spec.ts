@@ -47,9 +47,26 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      window.__keltaMockInit = (state) => {
+        const tpl = state.sessions.find((x) => x.id.endsWith('0001'))!;
+        const statuses = ['needs_input', 'waiting_user', 'error', 'working'] as const;
+        for (let i = 0; i < 36; i++) {
+          const clone = structuredClone(tpl);
+          clone.id = `0199a6b2-0000-7000-8000-0000000b${String(i).padStart(4, '0')}`;
+          clone.project_id = state.projects[i % state.projects.length]!.id;
+          clone.status = statuses[i % statuses.length]!;
+          clone.attention = clone.status === 'needs_input' ? 'needs_input' : 'none';
+          clone.work_item_id = null;
+          clone.claude!.session_uuid = `8d0f1c1e-5c43-4a43-9e57-0b7f3c1b${String(i).padStart(4, '0')}`;
+          state.sessions.push(clone);
+        }
+      };
+    });
     await boot(page);
     await dispatch(page, 'overview.open');
     await expect(page.getByTestId('decision-panel')).toBeVisible();
+    await expect(page.getByTestId('home-row').nth(30)).toBeAttached();
     await threeToasts(page);
     expect(
       await covered(

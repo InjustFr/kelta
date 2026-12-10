@@ -369,7 +369,7 @@
     </p>
   {/if}
   <SinceYouLooked bind:this={since} {shown} />
-  <div class="list" data-testid="home-list">
+  <div class="list" class:toasted={toasts.list.length > 0} data-testid="home-list">
     <DecisionPanel
       bind:this={decision}
       {rows}
@@ -557,6 +557,9 @@
     overflow-x: hidden;
     scrollbar-gutter: stable; /* no width shift when 200 rows overflow */
     padding: 0 var(--k-s3);
+  }
+  .list.toasted {
+    padding-right: calc(var(--k-w-toast) + var(--k-space-5) + var(--k-s3));
   }
   .first-run {
     display: grid;
