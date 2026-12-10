@@ -138,7 +138,7 @@
   "Reply to Claude": "Claude antworten",
   "Send": "Senden",
   "Next waiting": "Nächstes Wartendes",
-  "Go to": "Gehe zu",
+  "Go to": "Wechseln zu",
   "Refresh": "Aktualisieren",
   "Kelta (core + web view)": "Kelta (Kern + Web-Ansicht)",
   "Child processes": "Kindprozesse",
@@ -218,7 +218,7 @@
   "Stopped by a signal.": "Durch ein Signal gestoppt.",
   "Failed with exit code {code}.": "Fehlgeschlagen mit Exit-Code {code}.",
   "Exit code {code}.": "Exit-Code {code}.",
-  "Your turn": "Sie sind dran",
+  "Your turn": "Bei Ihnen",
   "Done": "Fertig",
   "Error": "Fehler",
   "Parked": "Geparkt",
@@ -2220,7 +2220,7 @@
   "Add a field": "Feld hinzufügen",
   "Choose a field…": "Feld auswählen…",
   "Add a field by id": "Feld per ID hinzufügen",
-  "This tracker does not list its fields: type the field id or name.": "Dieser Tracker listet seine Felder nicht auf: Gib die ID oder den Namen des Felds ein.",
+  "This tracker does not list its fields: type the field id or name.": "Dieser Tracker listet seine Felder nicht auf: Geben Sie die ID oder den Namen des Felds ein.",
   "Field": "Feld",
   "Fields": "Felder",
   "Tracker fields shown on this source's tickets, rows and detail, when they have a value. An entry\nwithout an id is dropped with a warning.": "Trackerfelder, die bei den Tickets dieser Quelle in Zeilen und Details angezeigt werden, wenn sie einen Wert haben. Ein Eintrag ohne ID wird mit einer Warnung verworfen.",
@@ -2449,7 +2449,7 @@
   "Tools here": "Werkzeuge hier",
   "Your open PR names {subject}: the work item resumes its branch {branch}.": "Ihr offener PR nennt {subject}: das Arbeitselement setzt seinen Branch {branch} fort.",
   "Start another PR": "Weiteren PR starten",
-  "No work on this ticket yet. Start work first.": "Noch keine Arbeit an diesem Ticket. Starte zuerst die Arbeit.",
+  "No work on this ticket yet. Start work first.": "Noch keine Arbeit an diesem Ticket. Starten Sie zuerst die Arbeit.",
   "Resume work on {key}": "Arbeit an {key} fortsetzen",
   "Start another PR on {key}": "Weiteren PR für {key} starten",
   "Branch folder": "Branch-Ordner",
@@ -2987,8 +2987,8 @@
     "other": "{n} hängen"
   },
   "{n} your turn": {
-    "one": "{n} wartet auf Sie",
-    "other": "{n} warten auf Sie"
+    "one": "{n} bei Ihnen",
+    "other": "{n} bei Ihnen"
   },
   "{n} review ready": {
     "one": "{n} Review bereit",
