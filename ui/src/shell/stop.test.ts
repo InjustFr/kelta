@@ -56,6 +56,23 @@ describe('stop (#654)', () => {
     expect(stopUi.confirm).toBeNull();
   });
 
+  it('a named first stop toasts the work; the second press asks and toasts nothing more (#877)', async () => {
+    const t0 = 1_000_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(t0);
+    await stopSession(SHOP_CLAUDE, AT, 'Rate-limit login');
+    expect(toasts.list.map((e) => e.toast.text)).toEqual(['Stopped “Rate-limit login”']);
+    now.mockReturnValue(t0 + 1000);
+    await stopSession(SHOP_CLAUDE, AT, 'Rate-limit login');
+    expect(stopUi.confirm?.id).toBe(SHOP_CLAUDE);
+    expect(toasts.list).toHaveLength(1);
+  });
+
+  it('a failed stop shows the error, never Stopped (#877)', async () => {
+    mock.failNext('session_stop', { code: 'conflict', message: 'not live' });
+    await stopSession(SHOP_CLAUDE, AT, 'Rate-limit login');
+    expect(toasts.list.map((e) => e.toast.text)).toEqual(['Stopping the session failed: not live']);
+  });
+
   it('after 3 s it interrupts again', async () => {
     const t0 = 1_000_000;
     const now = vi.spyOn(Date, 'now').mockReturnValue(t0);

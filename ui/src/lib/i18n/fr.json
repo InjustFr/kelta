@@ -1434,7 +1434,6 @@
   "Recreate": "Recréer",
   "Ask Claude to resolve": "Demander à Claude de résoudre",
   "No PR": "Aucune PR",
-  "Select a ticket to start work": "Sélectionnez un ticket pour commencer le travail",
   "Branch name is required": "Le nom de branche est obligatoire",
   "Branch name must not start or end with a space": "Le nom de branche ne doit pas commencer ni finir par un espace",
   "Branch name must not start with \"-\"": "Le nom de branche ne doit pas commencer par « - »",
@@ -3170,5 +3169,6 @@
   "Screen reader mode": "Mode lecteur d’écran",
   "Screen reader mode for terminals": "Mode lecteur d’écran pour les terminaux",
   "Lets screen readers such as VoiceOver or Orca read terminal output.": "Les lecteurs d’écran comme VoiceOver ou Orca peuvent lire la sortie du terminal.",
-  "accessibility": "accessibilité"
+  "accessibility": "accessibilité",
+  "Stopped “{name}”": "« {name} » arrêté"
 }

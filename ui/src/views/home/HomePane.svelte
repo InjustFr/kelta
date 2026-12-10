@@ -22,7 +22,7 @@
   import { lazyComponents } from '../../shell/lazy.svelte';
   import { railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
-  import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
+  import { anchorOf, canStopRow, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
@@ -281,7 +281,14 @@
     !!cur &&
     (cur.attempts ?? 1) <= 1 &&
     (cur.id === home.selId || !recentStop()) &&
-    stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)));
+    stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)), cur.title);
+
+  const stoppable = $derived(
+    !!cur &&
+      (cur.attempts ?? 1) <= 1 &&
+      (cur.state === 'working' || cur.state === 'stalled') &&
+      canStopRow(cur),
+  );
 
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
@@ -292,6 +299,9 @@
       'lane.open': () => {
         if (cur) open(cur);
         else if (projCur) startIn(projCur.id);
+      },
+      'page.terminal': () => {
+        if (cur) void openRow(cur);
       },
       'lane.diff': () => {
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
@@ -333,18 +343,21 @@
       ? [{ ids: ['lane.prev', 'lane.next'], label: t('Move') }]
       : []),
     ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
+    ...(cur ? [{ ids: ['page.terminal'] }] : []),
+    ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null
-      ? [{ ids: ['page.undo'] }]
+      ? [{ ids: ['page.undo'], keep: true }]
       : armed
         ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
         : []),
-    ...(all.length ? [{ ids: ['page.new'] }] : []),
-    { ids: ['palette.open'] },
+    { ids: ['page.leave'] },
+    ...(all.length ? [{ ids: ['page.new'], keep: true }] : []),
+    { ids: ['palette.open'], keep: true },
   ]);
 
   function onkeydown(e: KeyboardEvent): void {

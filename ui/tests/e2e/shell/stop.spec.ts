@@ -46,15 +46,19 @@ test('Home row: ⌘. stops the selected session and Stopped shows; a second ⌘.
   await dispatch(page, 'overview.open');
   const row = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
   await row.click();
+  await expect(page.getByTestId('key-footer')).toContainText('Stop session');
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
   await expect(confirm(page)).toHaveCount(0);
   await expect(row).toHaveAttribute('data-state', 'finished');
   await expect(row).toContainText('Stopped');
+  await expect(page.getByTestId('toasts')).toContainText(/Stopped “Rate-limit login/);
+  await expect(page.getByTestId('key-footer')).not.toContainText('Stop session');
 
   await page.keyboard.press('Control+Shift+Period');
   await expect(confirm(page)).toBeVisible();
   expect(await stops(page)).toHaveLength(1);
+  await expect(page.getByTestId('toasts').getByText(/^Stopped “/)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(confirm(page)).toHaveCount(0);
   expect(await callsOf(page, 'session_kill')).toHaveLength(0);

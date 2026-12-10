@@ -21,7 +21,7 @@
   import { chordFor, tip } from '../../shell/labels';
   import { openView, revealSession } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
-  import { anchorOf, stopRow } from '../../shell/stop.svelte';
+  import { anchorOf, canStopRow, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, stateTime, statusOf, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
@@ -30,7 +30,6 @@
     dropQuestion,
     dropRow,
     homeRows,
-    isRunRow,
     openRow,
     type BaseRow,
   } from '../home/rows';
@@ -117,11 +116,7 @@
         .join(', '),
     ),
   );
-  const stoppable = $derived(
-    compare
-      ? live?.lifecycle === 'live'
-      : !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
-  );
+  const stoppable = $derived(compare ? live?.lifecycle === 'live' : !!row && canStopRow(row));
 
   const droppable = $derived(!!row && canDrop(row));
   const queue = $derived(decisions());

@@ -1434,7 +1434,6 @@
   "Recreate": "Neu erstellen",
   "Ask Claude to resolve": "Claude um Auflösung bitten",
   "No PR": "Kein PR",
-  "Select a ticket to start work": "Wählen Sie ein Ticket, um die Arbeit zu beginnen",
   "Branch name is required": "Branch-Name ist erforderlich",
   "Branch name must not start or end with a space": "Branch-Name darf nicht mit einem Leerzeichen beginnen oder enden",
   "Branch name must not start with \"-\"": "Branch-Name darf nicht mit „-“ beginnen",
@@ -3170,5 +3169,6 @@
   "Screen reader mode": "Screenreader-Modus",
   "Screen reader mode for terminals": "Screenreader-Modus für Terminals",
   "Lets screen readers such as VoiceOver or Orca read terminal output.": "Screenreader wie VoiceOver oder Orca können die Terminalausgabe vorlesen.",
-  "accessibility": "Barrierefreiheit"
+  "accessibility": "Barrierefreiheit",
+  "Stopped “{name}”": "„{name}“ gestoppt"
 }
