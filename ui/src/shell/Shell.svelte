@@ -175,7 +175,8 @@
       .then(({ getCurrentWindow }) => getCurrentWindow().setBadgeCount(n || undefined))
       .catch(() => {});
   });
-  const announce = arrivals();
+  let heard = $state('');
+  const announce = arrivals(undefined, (text) => (heard = text));
   $effect(() => {
     if (detached) return;
     const q = queue;
@@ -573,6 +574,7 @@
   {/if}
   <SheetHost />
   <DialogHost />
+  <p class="k-visually-hidden" aria-live="polite" data-testid="home-announce">{heard}</p>
   <ToastHost />
   <JumpHud />
   <StopConfirm />

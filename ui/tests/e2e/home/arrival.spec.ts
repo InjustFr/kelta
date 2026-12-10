@@ -132,6 +132,29 @@ test('a question raised on the Home list shows no count and no toast', async ({ 
   await expect(page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' })).toHaveCount(0);
 });
 
+test('a question raised on the Home list is heard in the live region', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await dispatch(page, 'overview.open');
+  const heard = page.getByTestId('home-announce');
+  await expect(heard).toHaveAttribute('aria-live', 'polite');
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  await expect(heard).toContainText('Needs you: Use Redis or in-memory?');
+});
+
+test('a row turning to Your turn on the Home list is heard with its title', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await dispatch(page, 'overview.open');
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'done', attention: 'done', status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await expect(page.getByTestId('home-announce')).toContainText('Rate-limit login attempts: Your turn');
+});
+
 test('a reply typed on one session page never follows an arrival toast Open to another session', async ({
   page,
 }) => {
