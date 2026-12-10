@@ -94,6 +94,7 @@
       run_id: run.run_id,
       session_uuid: run.session_uuid,
       workflow: run.workflow,
+      ticket_key: run.ticket_key,
       control,
       at,
       since: Date.now(),

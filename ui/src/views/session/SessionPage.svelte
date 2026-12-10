@@ -65,6 +65,7 @@
   const runId = $derived(held[content.id] ?? content.id);
   const row = $derived.by(() => {
     const mine = (rows: BaseRow[]) =>
+      rows.find((r) => r.run?.run_id === held[content.id] && isRunRow(r)) ??
       rows.find((r) => r.id === content.id && !!r.run) ??
       rows.find((r) => r.run?.run_id === runId) ??
       rows.find((r) => r.id === content.id || r.item?.id === content.id);

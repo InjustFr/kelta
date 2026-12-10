@@ -14,6 +14,7 @@ export interface PendingSteer {
   run_id: string;
   session_uuid: string;
   workflow: string;
+  ticket_key: string | null;
   control: Control;
   at: number;
   since: number;
@@ -121,13 +122,14 @@ export function instruction(
 
 export const successorOf = (
   runs: readonly WorkflowRecentRun[],
-  p: Pick<PendingSteer, 'run_id' | 'session_uuid' | 'workflow' | 'at'>,
+  p: Pick<PendingSteer, 'run_id' | 'session_uuid' | 'workflow' | 'ticket_key' | 'at'>,
 ): WorkflowRecentRun | null =>
   runs
     .filter(
       (r) =>
         r.session_uuid === p.session_uuid &&
         r.workflow === p.workflow &&
+        (p.ticket_key === null || r.ticket_key === p.ticket_key) &&
         r.run_id !== p.run_id &&
         r.started_at_ms >= p.at - SLACK_MS,
     )

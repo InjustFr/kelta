@@ -247,7 +247,13 @@ describe('defaultFrom', () => {
 });
 
 describe('successorOf', () => {
-  const pending = { run_id: 'wf_1', session_uuid: 'uuid-1', workflow: 'ticket-pass', at: 10_000 };
+  const pending = {
+    run_id: 'wf_1',
+    session_uuid: 'uuid-1',
+    workflow: 'ticket-pass',
+    ticket_key: null,
+    at: 10_000,
+  };
   const other = (over: Partial<WorkflowRecentRun>) => ({ ...run('running'), run_id: 'wf_2', ...over });
   it('matches the same session and workflow started after the press, not other runs', () => {
     const runs = [
@@ -267,6 +273,15 @@ describe('successorOf', () => {
       ),
     ).toBeNull();
     expect(successorOf([run('failed')], pending)).toBeNull();
+  });
+  it('does not take a run of another ticket as the successor', () => {
+    const ticketed = { ...pending, ticket_key: 'InjustFr/kelta#1' };
+    const runs = [
+      other({ run_id: 'wf_other', ticket_key: 'InjustFr/kelta#2', started_at_ms: 12_000 }),
+      other({ run_id: 'wf_same', ticket_key: 'InjustFr/kelta#1', started_at_ms: 11_000 }),
+    ];
+    expect(successorOf(runs, ticketed)?.run_id).toBe('wf_same');
+    expect(successorOf(runs.slice(0, 1), ticketed)).toBeNull();
   });
 });
 
