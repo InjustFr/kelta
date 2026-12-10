@@ -329,7 +329,7 @@ impl WorkService {
         feedback_at: Option<String>,
     ) -> Result<WorkItem, KeltaError> {
         self.ensure_listener();
-        self.send_impl(id, prompt, files, threads, feedback_at).await
+        self.send_impl(id, prompt, files, threads, feedback_at, true).await
     }
 
     /// `work_feedback`: unresolved threads, review summaries and failed checks of the item's PR.
