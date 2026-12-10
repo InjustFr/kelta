@@ -92,14 +92,19 @@ test('review opens on the diff with one box for Claude; the header button and R 
   await expect(page.getByTestId('ship-request')).toBeFocused();
 });
 
-test('armed, the page and the Home row read Working with the merging clause; Cancel the merge disarms', async ({
+test('armed, the page reads Merging alone with one Cancel the merge, the same words in toast and footer; it disarms (#875)', async ({
   page,
 }) => {
   await openReview(page);
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  await expect(page.getByTestId('toasts').getByRole('button', { name: /^Cancel the merge/ })).toBeVisible();
+  await expect(page.getByTestId('key-footer')).toContainText('Cancel the merge');
   await dismissToast(page);
-  await expect(page.getByTestId('session-status')).toHaveText(/^Working, Merging (now|when)/);
+  await expect(page.getByTestId('session-status')).toHaveText(/^Merging (now|when)/);
+  await expect(page.getByTestId('session-page').getByRole('button', { name: /cancel|disarm/i })).toHaveCount(
+    1,
+  );
   await expect(page.getByTestId('ship-approve')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator(`[data-testid="home-row"][data-id="${REVIEW}"] .status`)).toHaveText(
@@ -217,7 +222,7 @@ test.describe('at 900x600', () => {
     await openReview(page);
     const footer = page.getByTestId('key-footer');
     await expect(footer.getByText('Comment on line')).toBeInViewport({ ratio: 1 });
-    await expect(footer.getByText('Approve merge')).toBeInViewport({ ratio: 1 });
+    await expect(footer.getByText('Approve and merge')).toBeInViewport({ ratio: 1 });
     const outside = await footer.evaluate((f) =>
       [...f.querySelectorAll<HTMLElement>('.item')]
         .filter((i) => i.checkVisibility())
@@ -254,7 +259,7 @@ test('sending changes back cancels an armed merge', async ({ page }) => {
     window.__keltaMock!.emit({ type: 'session.updated', session: s });
   }, REVIEW);
   const footer = page.getByTestId('key-footer');
-  await expect(footer).toContainText('Approve merge');
+  await expect(footer).toContainText('Approve and merge');
   await expect(footer).not.toContainText('Cancel the merge');
 });
 
@@ -276,7 +281,7 @@ test('a refused send names its button and Open accounts lands on Settings › Ac
 
 test('a refused approve names the button it came from (#796)', async ({ page }) => {
   await openReview(page);
-  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge now');
+  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge');
   await page.evaluate(() =>
     window.__keltaMock!.failNext('work_arm_merge', {
       code: 'upstream',
@@ -285,9 +290,7 @@ test('a refused approve names the button it came from (#796)', async ({ page }) 
   );
   await page.keyboard.press('a');
   await expect(
-    page
-      .getByTestId('toasts')
-      .getByText('Approve and merge now: GitHub: Pull request is in clean status (422)'),
+    page.getByTestId('toasts').getByText('Approve and merge: GitHub: Pull request is in clean status (422)'),
   ).toBeVisible();
 });
 
@@ -460,8 +463,8 @@ test.describe('at 1440x600', () => {
 });
 
 for (const [locale, back, approve] of [
-  ['de-DE', 'Zurück', 'Merge freigeben'],
-  ['fr-FR', 'Retour', 'Approuver la fusion'],
+  ['de-DE', 'Zurück', 'Freigeben und mergen'],
+  ['fr-FR', 'Retour', 'Approuver et fusionner'],
 ] as const) {
   test.describe(`${locale} at 1000x700`, () => {
     test.use({ locale, viewport: { width: 1000, height: 700 } });

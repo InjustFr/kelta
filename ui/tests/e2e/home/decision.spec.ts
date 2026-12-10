@@ -783,9 +783,25 @@ test('no CI and clean: Review ready on Home, A arms on Home and on the page, the
   await rowOf(page).click();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ship-title')).toHaveText('Review ready');
-  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge now');
+  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge');
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(2);
+});
+
+test('one approve label on the Home panel, both footers and the page; the review page has one primary (#875)', async ({
+  page,
+}) => {
+  await boot(page);
+  await setPr(page, { ci: 'none' });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await rowOf(page).click();
+  await expect(panel(page).getByTestId('decision-option').first()).toContainText('Approve and merge');
+  await expect(page.getByTestId('key-footer')).toContainText('Approve and merge');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge');
+  await expect(page.getByTestId('key-footer')).toContainText('Approve and merge');
+  await expect(page.getByTestId('story-pr-open_pr')).toBeVisible();
+  await expect(page.getByTestId('session-page').locator('button.primary')).toHaveCount(1);
 });
 
 test('an armed merge keeps its Cancel through a drop and U; then U on the armed row disarms it (#813)', async ({

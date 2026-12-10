@@ -21,7 +21,12 @@
   import type { WorkActionId } from '../phase';
   import Section from './Section.svelte';
 
-  let { item, open }: { item: WorkItem; open: boolean } = $props();
+  let {
+    item,
+    open,
+    lead = true,
+    merge = true,
+  }: { item: WorkItem; open: boolean; lead?: boolean; merge?: boolean } = $props();
 
   const pr = $derived(prOf(item));
   const num = $derived(pr?.ref.number ?? item.pr_url?.match(/\/(\d+)\/?$/)?.[1] ?? null);
@@ -72,12 +77,9 @@
       out.push({ id: 'fix_checks', label: t('Send failures to Claude') });
     if (threads > 0 || pr?.decision === 'changes_requested')
       out.push({ id: 'fix', label: t('Fix with Claude') });
-    if (live)
-      out.push(
-        pr?.draft
-          ? { id: 'set_draft', label: t('Mark ready') }
-          : { id: 'merge', label: item.auto_finish ? t('Disarm merge when ready') : t('Merge when ready') },
-      );
+    if (live && pr?.draft) out.push({ id: 'set_draft', label: t('Mark ready') });
+    else if (live && merge)
+      out.push({ id: 'merge', label: item.auto_finish ? t('Cancel the merge') : t('Merge when ready') });
     out.push({ id: 'open_pr', label: t('Open PR') });
     return out;
   });
@@ -129,7 +131,7 @@
         {@const why = blockedReason(b.id, item, phase)}
         <Button
           size="sm"
-          variant={phase.primary === b.id ? 'primary' : 'secondary'}
+          variant={lead && phase.primary === b.id ? 'primary' : 'secondary'}
           disabled={why !== null}
           title={why ?? undefined}
           data-testid="story-pr-{b.id}"
@@ -142,7 +144,7 @@
     <div class="buttons">
       <Button
         size="sm"
-        variant="primary"
+        variant={lead ? 'primary' : 'secondary'}
         disabled={blockedReason('ship', item, phase) !== null}
         data-testid="story-pr-ship"
         onclick={() => void runWorkAction('ship', item)}>{t('Ship')}</Button

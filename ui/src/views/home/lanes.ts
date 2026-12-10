@@ -1,5 +1,5 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
-import type { ProjectInfo } from '$lib/gen';
+import type { ProjectInfo, WorkItem } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { isRunning, reasonOf, reasonOfRun, STATE_WORD, stateOf, type RunState } from '$lib/state';
 import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
@@ -56,6 +56,12 @@ export function stationsOf(r: Shape): { titles: string[]; at: number; slot: Line
 export function trackOf(r: Shape): { at: LineStage; state: LineState; station: string } {
   const { titles, at, slot } = stationsOf(r);
   return { at: slot, state: isMerged(r) ? 'merged' : STATE_LINE[shownState(r)], station: titles[at]! };
+}
+
+export function statusOf(word: string, detail: string | null, item?: WorkItem | null): string {
+  return item?.auto_finish && detail === mergingWord(item)
+    ? detail
+    : [word, detail].filter(Boolean).join(', ');
 }
 
 export function detailOf(
