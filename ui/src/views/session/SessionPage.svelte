@@ -407,7 +407,6 @@
 
   .session:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--k-focus);
   }
 
   .session.empty {

@@ -35,6 +35,28 @@ export async function cssColor(page: Page, value: string): Promise<string> {
   }, value);
 }
 
+/** WCAG contrast ratio of two CSS colours (any syntax the page computes, color-mix included). */
+export function contrast(page: Page, a: string, b: string): Promise<number> {
+  return page.evaluate(
+    ([a, b]) => {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const lum = (css: string): number => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi! + 0.05) / (lo! + 0.05);
+    },
+    [a, b] as const,
+  );
+}
+
 /** Waits until `n` terminal panes in the DOM are attached to their sessions. */
 export async function waitForAttached(page: Page, n: number): Promise<void> {
   const attached = page.locator('[data-testid="terminal-pane"][data-attached="true"]');

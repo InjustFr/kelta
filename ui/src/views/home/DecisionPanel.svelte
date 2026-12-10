@@ -353,7 +353,6 @@
     flex-direction: column;
     gap: var(--k-s1);
     box-sizing: border-box;
-    min-height: var(--k-h-decision);
     padding: var(--k-s2) var(--k-s4);
     background: var(--signal-wash);
     border-left: 2px solid var(--signal);
@@ -411,9 +410,16 @@
     overflow-wrap: anywhere;
     text-align: left;
   }
+  .opts :global(.k-button.secondary) {
+    background: color-mix(in srgb, var(--signal) 16%, var(--signal-wash));
+    border-color: var(--signal-mark);
+  }
+  .opts :global(.k-button.secondary:hover:not(:disabled)) {
+    background: color-mix(in srgb, var(--signal) 28%, var(--signal-wash));
+  }
   .num {
     margin-right: var(--k-s1);
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
   .opts input {
@@ -437,7 +443,7 @@
   @media (max-height: 699px), (max-width: 1099px) {
     .decision {
       gap: 0;
-      padding: 0 var(--k-s4);
+      padding: var(--k-s1) var(--k-s4);
       margin-bottom: var(--k-s2);
     }
     .q {

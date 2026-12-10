@@ -11,6 +11,22 @@ async function openPage(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('session-page')).toBeFocused();
 }
 
+test('the page root takes focus by keyboard without a ring; Tab to a control shows the 2px ring (#783)', async ({
+  page,
+}) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const root = page.getByTestId('session-page');
+  expect(await root.evaluate((e) => e.matches(':focus-visible'))).toBe(true);
+  await expect(root).toHaveCSS('outline-style', 'none');
+  await expect(root).toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Tab');
+  await expect(root).not.toBeFocused();
+  const focused = page.locator(':focus');
+  await expect(focused).toHaveCSS('outline-style', 'solid');
+  await expect(focused).toHaveCSS('outline-width', '2px');
+});
+
 const FIRST = 'Rate limiting is in';
 const LAST = 'Should I rewrite the rate limit section of the API docs too?';
 const LONG = [

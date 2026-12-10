@@ -1,7 +1,7 @@
 // Compare attempts (#673) on the IPC mock: a digit selects, only ⌘↩ keeps, U brings the others back.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, threeAttempts } from '../shell/helpers';
+import { boot, callsOf, clippedText, contrast, threeAttempts } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -20,6 +20,23 @@ async function openCompare(page: Page): Promise<string> {
 
 test.describe('compare attempts', () => {
   test.beforeEach(({ page }) => boot(page, 'macos'));
+
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`the disabled Keep button reads its hint at 4.5:1 with no opacity, ${colorScheme} (#783)`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await openCompare(page);
+      const keep = page.getByTestId('compare-keep');
+      await expect(keep).toBeDisabled();
+      await expect(keep).toHaveText('Select an attempt to keep');
+      await expect(keep).toHaveCSS('opacity', '1');
+      const [fg, bg] = await keep.evaluate((e) => [
+        getComputedStyle(e).color,
+        getComputedStyle(e).backgroundColor,
+      ]);
+      expect(await contrast(page, fg!, bg!)).toBeGreaterThanOrEqual(4.5);
+    });
 
   test('the decision panel lists the keep-one decision', async ({ page }) => {
     const group = await threeAttempts(page);

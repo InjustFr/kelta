@@ -158,7 +158,6 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-w-lane-title` | `300px` | Home title column; 240px in compact density |
 | `--k-w-lane-track` | `280px` | Home track column; 200px in compact density |
 | `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
-| `--k-h-decision` | `132px` | decision panel minimum; 112px in compact density |
 | `--k-h-strip` | `80px` | session strip map; 40px in compact density |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
 | `--k-gutter-hit` | `12px` | pane gutter hit area |
@@ -379,7 +378,7 @@ Panes and the Info drawer belong to Terminals.
 Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
 - The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 1 review ready, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
-- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "{what} · {i} of {n}, waiting {time}" on the left ("Needs you · 1 of 3, waiting 4 min", {what} from `DECISION_WORD`), and on the right the item's key and title, its line swatch and its project. Under it come the question once in `--type-question` (`--type-title` and 2 lines in compact density), the numbered options and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence (one line in compact density) and, for a permission prompt, the note that Always allow adds the command. The decision's own row stays in its lane, where a 2px `--signal` inset on its left edge marks it as the panel's target. Options by kind (`KINDS`):
+- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and as tall as its content. Its meta line reads "{what} · {i} of {n}, waiting {time}" on the left ("Needs you · 1 of 3, waiting 4 min", {what} from `DECISION_WORD`), and on the right the item's key and title, its line swatch and its project. Under it come the question once in `--type-question` (`--type-title` and 2 lines in compact density), the numbered options (chips with a `--signal` tint over `--signal-wash` and a 1px `--signal-mark` edge) and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence (one line in compact density) and, for a permission prompt, the note that Always allow adds the command. The decision's own row stays in its lane, where a 2px `--signal` inset on its left edge marks it as the panel's target. Options by kind (`KINDS`):
   - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
   - Review ready: Approve and merge, Open the review.
   - Failed: Retry, Open, and Drop.
@@ -430,7 +429,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 ### 6.12 Forms
 
-- Button: 32px high (28px for `sm`), radius `--k-r-control`. Default: `--k-raised` with a 1px `--k-line`. Primary: `--k-primary` fill and `--k-primary-ink`. Danger: `--k-danger` fill. Ghost: transparent with a 1px `--k-line-strong` outline. Labels name the action ("Start", "Open").
+- Button: 32px high (28px for `sm`), radius `--k-r-control`. Default: `--k-raised` with a 1px `--k-line`. Primary: `--k-primary` fill and `--k-primary-ink`. Disabled primary: `--k-select` fill and a `--k-fg-subtle` label, no opacity. Danger: `--k-danger` fill. Ghost: transparent with a 1px `--k-line-strong` outline. Labels name the action ("Start", "Open").
 - TextInput and Select: 1px `--k-line-strong`, radius `--k-r-control`. Focus is the focus ring.
 - Toggle: the thumb carries a notch on the on side, so state is not colour-only.
 - Tabs: text only; the active tab is 600 with a 2px underline. `←` and `→` move focus and selection to the next enabled tab, wrapping.
@@ -506,7 +505,7 @@ In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `com
 
 `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
 
-Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows on focus-visible.
+Focus ring: 2px `--k-focus`, 1px offset. A page root that takes focus to receive keys (the session page) draws none; the controls inside keep it. Anything shown only on hover also shows on focus-visible.
 
 ## 8. Motion
 
