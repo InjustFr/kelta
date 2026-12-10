@@ -2,6 +2,17 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.30.1](https://github.com/InjustFr/kelta/compare/v1.30.0...v1.30.1) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** an empty Home says it once and its specimen lane teaches the stations ([#866](https://github.com/InjustFr/kelta/issues/866)) ([008752b](https://github.com/InjustFr/kelta/commit/008752b45d0139c28263df15142b2b1a0dc258a7)), closes [#856](https://github.com/InjustFr/kelta/issues/856)
+* **ui:** decision options are named by their answer and focus moves on after answering ([#860](https://github.com/InjustFr/kelta/issues/860)) ([a748cf7](https://github.com/InjustFr/kelta/commit/a748cf7cefc0954dac0d8805a3f803081d6991ff))
+* **ui:** screen readers hear new decisions, state changes and Claude's activity ([#861](https://github.com/InjustFr/kelta/issues/861)) ([e3f8e0f](https://github.com/InjustFr/kelta/commit/e3f8e0f48747bfce1c4deffaf036f62949792774))
+* **ui:** selection, focus and target markers survive forced-colors ([#862](https://github.com/InjustFr/kelta/issues/862)) ([020006f](https://github.com/InjustFr/kelta/commit/020006fe80417975bcb03852612329b402a3e57a))
+* **ui:** the first decision to arrive while Home is held reserves its own height ([#859](https://github.com/InjustFr/kelta/issues/859)) ([1b6272a](https://github.com/InjustFr/kelta/commit/1b6272a0f3b4452da2206ef15aae4614f1fffe2e)), closes [#851](https://github.com/InjustFr/kelta/issues/851) [#851](https://github.com/InjustFr/kelta/issues/851)
+* **ui:** the wide display type reaches the session title and the empty-state headlines ([#863](https://github.com/InjustFr/kelta/issues/863)) ([2ae85ae](https://github.com/InjustFr/kelta/commit/2ae85ae7a954dbf230fc5d856852ecdf6d9a6335)), closes [#855](https://github.com/InjustFr/kelta/issues/855)
+
 ## [1.30.0](https://github.com/InjustFr/kelta/compare/v1.29.1...v1.30.0) (2026-12-10)
 
 ### Features
