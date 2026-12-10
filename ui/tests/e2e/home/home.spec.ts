@@ -410,7 +410,7 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(done).toHaveCount(n);
 });
 
-test('a restored dormant session is not "done today" unless it finished today', async ({ page }) => {
+test('a plain session that ended or was restored dormant is never "done today" (#892)', async ({ page }) => {
   await boot(page);
   const shopClaude = SESSIONS.shopClaude;
   const restored = '0199a6b2-0000-7000-8000-000000000012';
@@ -432,12 +432,9 @@ test('a restored dormant session is not "done today" unless it finished today', 
   );
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  await lane(page, 'shop').getByTestId('home-fold').click();
-  await expect(row(page, shopClaude)).toHaveAttribute('data-state', 'finished');
-  await expect(row(page, yesterday)).toHaveCount(0);
-  const billingFold = lane(page, 'billing').getByTestId('home-fold');
-  if (await billingFold.count()) await billingFold.click();
-  await expect(row(page, restored)).toHaveCount(0);
+  for (const f of await pane(page).getByTestId('home-fold').all()) await f.click();
+  for (const id of [restored, yesterday]) await expect(row(page, id)).toHaveCount(0);
+  await expect(page.locator(`[data-id="${shopClaude}"][data-state="finished"]`)).toHaveCount(0);
 });
 
 test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
