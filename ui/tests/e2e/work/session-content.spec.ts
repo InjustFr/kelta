@@ -140,7 +140,7 @@ test('at 1440 the station notes show without hovering', async ({ page }) => {
   await page.mouse.move(1, 1);
   const now = page.locator('[data-testid="strip-map"] li[aria-current="step"]');
   await expect(now.locator('.note')).toBeVisible();
-  await expect(now.locator('.note')).toContainText('since');
+  await expect(now.locator('.note')).toContainText('Since');
   await expect(now.locator('.tip')).toBeHidden();
   await expect(page.locator('[data-testid="strip-map"] li[data-state="ahead"] .note')).toHaveCount(0);
 });

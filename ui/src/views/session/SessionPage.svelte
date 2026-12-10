@@ -95,12 +95,12 @@
   const notes = $derived(
     strip.map((s, i) =>
       [
+        (s.state === 'now' || s.state === 'failed') && row
+          ? t('Since {time}', { time: hhmm(row.since) })
+          : null,
         s.state === 'passed' ? t('Passed') : s.state === 'ahead' ? t('Ahead') : status,
         i === 0 && (run?.started_at_ms ?? row?.started)
           ? t('started {time}', { time: hhmm((run?.started_at_ms ?? row?.started)!) })
-          : null,
-        (s.state === 'now' || s.state === 'failed') && row
-          ? t('since {time}', { time: hhmm(row.since) })
           : null,
       ]
         .filter(Boolean)
