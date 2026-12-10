@@ -318,7 +318,8 @@ impl WorkService {
 
     /// `work_send`: brief files into the private run dir, then `prompt` into the item's previous
     /// Claude conversation; `threads` (review thread ids handed over) are remembered on success, and
-    /// `feedback_at` (newest comment time the sheet showed) moves the watermark forward.
+    /// `feedback_at` (newest comment time the sheet showed) moves the watermark forward; an armed merge is
+    /// cancelled first.
     pub async fn send(
         &self,
         id: &WorkItemId,
@@ -328,7 +329,7 @@ impl WorkService {
         feedback_at: Option<String>,
     ) -> Result<WorkItem, KeltaError> {
         self.ensure_listener();
-        self.send_impl(id, prompt, files, threads, feedback_at).await
+        self.send_impl(id, prompt, files, threads, feedback_at, true).await
     }
 
     /// `work_feedback`: unresolved threads, review summaries and failed checks of the item's PR.

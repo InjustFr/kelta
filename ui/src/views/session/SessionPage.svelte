@@ -1,6 +1,6 @@
 <script lang="ts">
   // The work session page (#657): where one piece of work stands, over Home; the terminal is its drill-down.
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import type { PaneProps } from '$app/registry';
   import { formatDate, t } from '$lib/i18n/index.svelte';
@@ -148,6 +148,12 @@
   });
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  });
+  $effect(() => {
+    void review;
+    untrack(() => {
+      if (focused && document.activeElement === document.body) root?.focus({ preventScroll: true });
+    });
   });
   async function reply(text = ''): Promise<void> {
     quote = text;

@@ -142,6 +142,49 @@ test.describe('at 900x600', () => {
   });
 });
 
+test('sending changes back cancels an armed merge', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('a');
+  await expect(page.getByTestId('session-merging')).toBeVisible();
+  await expect(page.getByTestId('ship-cancels')).toBeVisible();
+  await dismissToast(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('ship-request')).toBeFocused();
+  await page.keyboard.type('use the shared limiter');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect.poll(() => callsOf(page, 'work_send')).toHaveLength(1);
+  await expect
+    .poll(() =>
+      page.evaluate((id) => window.__keltaMock!.state.work.find((w) => w.id === id)!.auto_finish, A003),
+    )
+    .toBe(false);
+  await expect(page.getByTestId('session-merging')).toBeHidden();
+  await page.evaluate((id) => {
+    const s = window.__keltaMock!.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'done', attention: 'done' });
+    window.__keltaMock!.emit({ type: 'session.updated', session: s });
+  }, REVIEW);
+  const footer = page.getByTestId('key-footer');
+  await expect(footer).toContainText('Approve merge');
+  await expect(footer).not.toContainText('Cancel the merge');
+});
+
+test('after ⌘↩ the page keeps focus and Esc goes Home on the row', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('r');
+  await page.keyboard.type('rename the limiter');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect.poll(() => callsOf(page, 'work_send')).toHaveLength(1);
+  await expect(page.getByTestId('session-ship')).toBeHidden();
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
+    'aria-activedescendant',
+    `home-row-${REVIEW}`,
+  );
+});
+
 test('the Files menu opens under its button', async ({ page }) => {
   await openReview(
     page,
