@@ -24,6 +24,7 @@
   import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
+    decisions,
     dropBlocked,
     dropQuestion,
     dropRow,
@@ -44,7 +45,7 @@
   import Compare from './Compare.svelte';
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
-  import { compareKeys, lastMessage, retryLabel, stations } from './page';
+  import { compareKeys, lastMessage, openPage, retryLabel, stations } from './page';
   import { draftFor, reviewing, reviewKeys, shipBlock } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
@@ -111,6 +112,9 @@
   );
 
   const droppable = $derived(!!row && canDrop(row));
+  const queue = $derived(decisions());
+  const after = $derived(queue[(queue.findIndex((r) => r.id === row?.id) + 1) % queue.length]);
+  const nextDecision = $derived(after && after.id !== row?.id ? after : null);
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
@@ -211,6 +215,11 @@
         else if (session && !compare) void reply();
       },
       'lane.drop': drop,
+      'decision.next': () => {
+        if (!nextDecision) return;
+        if (tabId === GLOBAL) openPage(nextDecision);
+        else void openRow(nextDecision);
+      },
     });
     return () => {
       off();
@@ -249,6 +258,7 @@
       ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
       : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
+    ...(nextDecision ? [{ ids: ['decision.next'] }] : []),
     { ids: ['page.leave'], keep: true },
     ...(phase !== 'failed' && row && !compare ? [{ ids: ['page.terminal'] }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),

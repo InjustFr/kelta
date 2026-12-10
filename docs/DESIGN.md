@@ -338,6 +338,7 @@ The cursor is neutral, never project-coloured.
 - Time in state comes from `SessionInfo.status_at_ms` (core stamps each status or attention change, in memory only); Home shows it as "4 min" or "6 h 40 min".
 - Shells and editors have no Claude state: they show their object icon, or Failed when they exited with an error.
 - Desktop notifications use the same words: "Needs you: SHOP-142 Rate-limit login".
+- Away from the Home list (a session page, Terminals, the tracker views, Settings), a decision that arrives raises one toast in the same words, "Needs you: SHOP-142 Rate-limit login", with Open (its session page). Arrivals while that toast shows merge into "3 need you", whose Open goes Home (`shell/arrivals.ts`).
 
 ### 6.2 Terminals and the sidebar
 
@@ -349,7 +350,7 @@ Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never 
 
 ### 6.3 App header and view header
 
-- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab, the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
+- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
 - The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
 With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
@@ -502,7 +503,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `compare.*` in `actions.rs`):
 
 - Home: `J` `K` or the arrows move, `↩` opens, `→` unfolds the done row, `Space` goes to the next decision, `1`-`9` answer the panel, `R` replies in the panel, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work. `Esc` follows §6.8.
-- Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `A`/`U` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
+- Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, `Space` opens the next decision's page, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `A`/`U` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
 - Compare: `←` `→` focus an attempt, `1`-`9` select it, `↩` opens its diff (`Esc` goes back), `D` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
 
 `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. When the footer runs out of room it hides whole keys from the end; Esc and the page's main key (`keep` on `FooterKey`) stay. Buttons carry theirs in the tooltip.

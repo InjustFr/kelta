@@ -13,12 +13,13 @@ test.describe('app header', () => {
     const h = page.getByTestId('app-header');
     await expect(h.getByTestId('mark')).toHaveText('Kelta');
     await expect(page.getByTestId('header-terminals')).toHaveText(/^Terminals\s*9$/);
+    await expect(page.getByTestId('header-home-count')).toHaveText('7');
     expect(
       await h
         .locator('button, a[href], input, select, [role="tab"]')
         .evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset.testid)),
     ).toEqual(['header-home', 'header-terminals', 'header-find', 'header-new']);
-    await expect(h).toHaveText(/^\s*Kelta\s*Home\s*Terminals\s*9\s*Find work\s*New work\s*$/);
+    await expect(h).toHaveText(/^\s*Kelta\s*Home\s*7\s*Terminals\s*9\s*Find work\s*New work\s*$/);
     expect((await h.boundingBox())!.height).toBe(44);
     await expect(h.locator('kbd, .k-kbd')).toHaveCount(0); // keys show in tooltips only
     await expect(page.getByTestId('header-find')).toHaveAttribute('title', /^Find work \(.+\)$/);
