@@ -66,6 +66,7 @@
     // Tickets come from the cached tracker search; typing arms one debounce timer.
     const q = parsed.text;
     hits = [];
+    settledFor = '';
     if (q.length < 2 || !wantsTickets) {
       searching = false;
       return;
