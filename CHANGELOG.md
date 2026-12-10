@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.36.2](https://github.com/InjustFr/kelta/compare/v1.36.1...v1.36.2) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** a session that launches a workflow stays itself, its page does not switch to the new run ([#929](https://github.com/InjustFr/kelta/issues/929)) ([b862719](https://github.com/InjustFr/kelta/commit/b8627199fad295c2e60d497107c01a22fd90fd27)), closes [#925](https://github.com/InjustFr/kelta/issues/925)
+
 ## [1.36.1](https://github.com/InjustFr/kelta/compare/v1.36.0...v1.36.1) (2026-12-10)
 
 ### Bug Fixes
