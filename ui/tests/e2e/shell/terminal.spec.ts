@@ -421,6 +421,26 @@ test.describe('terminal pane', () => {
     await expect.poll(viewBg).toBe('#18191c');
   });
 
+  test('terminal.screen_reader_mode turns xterm screen reader mode on in open and new terminals (#857)', async ({
+    page,
+  }) => {
+    await boot(page);
+    const set = (value: boolean) =>
+      page.evaluate(async (v) => {
+        const { settingsSet } = await import(/* @vite-ignore */ '/src/lib/ipc/commands.ts' as string);
+        await settingsSet({ layer: 'global', path: 'terminal.screen_reader_mode', value: v });
+      }, value);
+    const trees = page.locator('[data-testid="pane"] .xterm-accessibility-tree');
+    await expect(trees).toHaveCount(0);
+    await set(true);
+    await expect(trees).toHaveCount(2);
+    await dispatch(page, 'pane.split_right');
+    await waitForAttached(page, 3);
+    await expect(trees).toHaveCount(3);
+    await set(false);
+    await expect(trees).toHaveCount(0);
+  });
+
   test('a crashing pane shows an inline error and leaves the others running', async ({ page }) => {
     await boot(page);
     await page.evaluate(() => {

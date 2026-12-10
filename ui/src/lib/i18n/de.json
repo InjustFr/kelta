@@ -3169,5 +3169,9 @@
   },
   "Attempt {n} of {total}": "Versuch {n} von {total}",
   "Home, {count}": "Home, {count}",
-  "Decisions wait": "Entscheidungen warten"
+  "Decisions wait": "Entscheidungen warten",
+  "Screen reader mode": "Screenreader-Modus",
+  "Screen reader mode for terminals": "Screenreader-Modus für Terminals",
+  "Lets screen readers such as VoiceOver or Orca read terminal output.": "Screenreader wie VoiceOver oder Orca können die Terminalausgabe vorlesen.",
+  "accessibility": "Barrierefreiheit"
 }

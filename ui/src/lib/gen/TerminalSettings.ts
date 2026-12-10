@@ -60,6 +60,10 @@ shell: string,
  */
 shell_integration: ShellIntegration, env: { [key in string]: string }, minimum_contrast_ratio: number, 
 /**
+ * Lets screen readers such as VoiceOver or Orca read terminal output.
+ */
+screen_reader_mode: boolean, 
+/**
  * `daemon` = sessions survive quit (keltad).
  */
 session_host: SessionHost, };

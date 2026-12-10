@@ -2444,6 +2444,7 @@ export const settingsDefault: Settings = {
     "osc52": "write",
     "primary_selection": true,
     "renderer": "auto",
+    "screen_reader_mode": false,
     "scrollback": {
       "claude": 3000,
       "custom": 3000,

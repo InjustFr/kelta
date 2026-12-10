@@ -15,7 +15,7 @@
   let { title, icon = 'inbox', body, actions }: Props = $props();
 </script>
 
-<div class="k-empty" role="status">
+<div class="k-empty" role={actions ? undefined : 'status'}>
   <p class="title k-type-status"><Icon name={icon} size={20} />{title}</p>
   {#if body}<p class="body">{body}</p>{/if}
   {#if actions}<div class="actions">{@render actions()}</div>{/if}

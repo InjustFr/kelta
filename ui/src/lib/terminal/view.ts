@@ -391,6 +391,7 @@ export class TerminalView implements PoolView {
       cursorStyle: cfg.cursorStyle,
       scrollback: cfg.scrollback,
       minimumContrastRatio: cfg.minimumContrastRatio,
+      screenReaderMode: cfg.screenReaderMode,
       macOptionIsMeta: this.#deps.platform === 'macos' && macOptionIsMeta(cfg.optionAsMeta),
       theme: xtermTheme(cfg.theme) as ITheme,
     };
@@ -414,6 +415,7 @@ export class TerminalView implements PoolView {
     t.cursorStyle = o.cursorStyle;
     t.scrollback = o.scrollback;
     t.minimumContrastRatio = o.minimumContrastRatio;
+    t.screenReaderMode = o.screenReaderMode;
     t.macOptionIsMeta = o.macOptionIsMeta;
     t.theme = o.theme;
     t.cursorBlink = this.#focused && cfg.cursorBlink;
