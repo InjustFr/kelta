@@ -2,6 +2,15 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.28.2](https://github.com/InjustFr/kelta/compare/v1.28.1...v1.28.2) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** amber only for Needs you and Your turn, red only for Failed ([#790](https://github.com/InjustFr/kelta/issues/790)) ([706d720](https://github.com/InjustFr/kelta/commit/706d720c572779fd8d9e9422a4fcfa63e0b0d1c4)), closes [#782](https://github.com/InjustFr/kelta/issues/782) [#782](https://github.com/InjustFr/kelta/issues/782)
+* **ui:** approving keeps the ship panel steady and the toast off its buttons ([#787](https://github.com/InjustFr/kelta/issues/787)) ([1276636](https://github.com/InjustFr/kelta/commit/1276636c210461a50477da7c1c02afa0a2a55071))
+* **ui:** control boundaries and the way-ahead line reach 3:1 in both themes ([#788](https://github.com/InjustFr/kelta/issues/788)) ([0830424](https://github.com/InjustFr/kelta/commit/0830424ccf9995fa7bc31c6e7ddc1a067a028637)), closes [#781](https://github.com/InjustFr/kelta/issues/781) [#781](https://github.com/InjustFr/kelta/issues/781) [#781](https://github.com/InjustFr/kelta/issues/781)
+* **ui:** no focus frame on the session page, legible disabled primaries, a decision chip that belongs to its panel ([#789](https://github.com/InjustFr/kelta/issues/789)) ([89dc52c](https://github.com/InjustFr/kelta/commit/89dc52c1feeee31d318ef694c1ae026c8b2cbbf1))
+
 ## [1.28.1](https://github.com/InjustFr/kelta/compare/v1.28.0...v1.28.1) (2026-12-10)
 
 ### Bug Fixes
