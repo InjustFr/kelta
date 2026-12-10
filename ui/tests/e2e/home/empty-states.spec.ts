@@ -32,9 +32,7 @@ async function firstRun(page: Page, setupSession = false): Promise<void> {
   await expect(pane(page)).toBeVisible();
 }
 
-/** Projects, every session, outside session and run gone: Home has nothing to list. */
-async function nothingRunning(page: Page, key = false): Promise<void> {
-  await boot(page, 'macos');
+async function emptyHome(page: Page): Promise<void> {
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
@@ -43,6 +41,12 @@ async function nothingRunning(page: Page, key = false): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
+}
+
+/** Projects, every session, outside session and run gone: Home has nothing to list. */
+async function nothingRunning(page: Page, key = false): Promise<void> {
+  await boot(page, 'macos');
+  await emptyHome(page);
   if (key) await page.keyboard.press('Meta+0');
   else await page.getByTestId('header-home').click();
   await expect(newWork(page)).toBeFocused();
@@ -122,6 +126,28 @@ test('first run: the setup session row stays on screen under the block (#768)', 
   const list = (await page.getByTestId('home-list').boundingBox())!;
   const r = (await row.boundingBox())!;
   expect(r.y).toBeLessThan(list.y + list.height);
+});
+
+test('the last row dropped under a focused listbox: focus moves to the first control, not body', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
+    mock.state.sessions.length = 0;
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.run_id === 'wf_f6a7b8c9');
+    mock.emit({ type: 'workflow.updated', run: {} as never });
+  });
+  await page.getByTestId('header-home').click();
+  const failed = pane(page).locator('[id="home-row-wf_f6a7b8c9"]');
+  await failed.click();
+  await expect(listbox(page)).toBeFocused();
+  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press('Meta+Backspace');
+  await expect(listbox(page)).not.toHaveAttribute('role');
+  await expect(newWork(page)).toBeFocused();
 });
 
 test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({

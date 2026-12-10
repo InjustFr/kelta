@@ -217,6 +217,12 @@
     if (focused && root && !root.contains(document.activeElement)) focusPane();
   });
 
+  $effect(() => {
+    if (listed) return;
+    const active = document.activeElement;
+    if (untrack(() => focused) && (active === document.body || active === listbox)) focusPane();
+  });
+
   function step(delta: number): void {
     if (visible.length === 0) {
       if (emptyProjects.length)
