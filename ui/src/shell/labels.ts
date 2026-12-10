@@ -85,6 +85,7 @@ const RUN_STATUS: Record<string, string> = {
   completed: msg('Finished'),
   failed: msg('Failed'),
   killed: msg('Stopped'),
+  orphaned: msg('Stopped'),
   blocked: msg('Needs you'),
   done: msg('Finished'),
 };

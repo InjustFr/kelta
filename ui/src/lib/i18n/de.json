@@ -1530,7 +1530,7 @@
   "updating the ticket": "Ticket aktualisieren",
   "saving the work item": "Arbeitselement speichern",
   "Background run": "Hintergrundlauf",
-  "{name} (orphaned)": "{name} (verwaist)",
+  "{name} (stopped)": "{name} (gestoppt)",
   "Failed {step}": "Fehlgeschlagen: {step}",
   "Retry {step}": "Erneut versuchen: {step}",
   "Queued": "In der Warteschlange",

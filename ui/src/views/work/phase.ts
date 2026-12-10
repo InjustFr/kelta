@@ -201,7 +201,7 @@ function phaseRow(
     const stuck = run.state === 'blocked' || run.state === 'failed';
     return p(
       'run',
-      run.state === 'orphaned' ? t('{name} (orphaned)', { name }) : name,
+      run.state === 'orphaned' ? t('{name} (stopped)', { name }) : name,
       run.note ?? t(RUN_STATE[run.state]),
       RUN_LAMP[run.state],
       null,

@@ -35,7 +35,7 @@ const OLD_LABELS = new Set([
   'completed',
   'orphaned',
 ]);
-const METAPHOR = /\b(floor|fold back|unfold|lit lane|lands in|belt|needs input)\b/i;
+const METAPHOR = /\b(orphaned|floor|fold back|unfold|lit lane|lands in|belt|needs input)\b/i;
 const CALL = String.raw`(?<![\w$.])`;
 const T_RE = new RegExp(`${CALL}(?:t|msg)\\(\\s*${LIT}`, 'g');
 const TN_RE = new RegExp(`${CALL}tn\\(\\s*${LIT}\\s*,\\s*${LIT}`, 'g');

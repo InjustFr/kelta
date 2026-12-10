@@ -1530,7 +1530,7 @@
   "updating the ticket": "mise à jour du ticket",
   "saving the work item": "enregistrement de l’élément de travail",
   "Background run": "Exécution en arrière-plan",
-  "{name} (orphaned)": "{name} (orphelin)",
+  "{name} (stopped)": "{name} (arrêtée)",
   "Failed {step}": "Échec : {step}",
   "Retry {step}": "Réessayer : {step}",
   "Queued": "En file",
