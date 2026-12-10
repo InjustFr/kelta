@@ -155,6 +155,40 @@ test('a row turning to Your turn on the Home list is heard with its title', asyn
   await expect(page.getByTestId('home-announce')).toContainText('Rate-limit login attempts: Your turn');
 });
 
+test('the same row turning to Your turn twice is heard both times', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await dispatch(page, 'overview.open');
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="home-announce"]')!;
+    const log: string[] = [];
+    (window as unknown as { __said: string[] }).__said = log;
+    new MutationObserver(() => el.textContent && log.push(el.textContent)).observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  const flip = (status: string, attention: string) =>
+    page.evaluate(
+      ([id, st, at]) => {
+        const mock = window.__keltaMock!;
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        Object.assign(s, { status: st, attention: at, status_at_ms: Date.now() });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      },
+      [SESSIONS.shopClaude, status, attention] as const,
+    );
+  const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+  await flip('done', 'done');
+  await expect.poll(async () => (await said()).length).toBe(1);
+  await flip('working', 'none');
+  await page.waitForTimeout(2200);
+  await flip('done', 'done');
+  await expect.poll(async () => (await said()).length).toBe(2);
+  expect(await said()).toEqual(Array(2).fill('SHOP-142 Rate-limit login attempts: Your turn'));
+});
+
 test('a reply typed on one session page never follows an arrival toast Open to another session', async ({
   page,
 }) => {

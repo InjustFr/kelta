@@ -313,10 +313,12 @@
         <span class="k-visually-hidden" aria-live="polite"
           >{confirming && row ? confirmSentence(dropQuestion(row), dropChord) : ''}</span
         >
-        <span class="k-visually-hidden" aria-live="polite" data-testid="session-announce">{word}</span>
-        <span class="k-visually-hidden" aria-live="polite" data-testid="session-task-announce"
-          >{doneTask && t('{label}: {why}', { label: doneTask, why: t('Completed') })}</span
-        >
+        {#key content.id}
+          <span class="k-visually-hidden" aria-live="polite" data-testid="session-announce">{word}</span>
+          <span class="k-visually-hidden" aria-live="polite" data-testid="session-task-announce"
+            >{doneTask && t('{label}: {why}', { label: doneTask, why: t('Completed') })}</span
+          >
+        {/key}
         <Button
           size="sm"
           variant="ghost"
