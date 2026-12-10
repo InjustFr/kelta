@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ProjectInfo, SessionInfo } from '$lib/gen';
+import type { ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -341,7 +341,6 @@ describe('a run folds into its session row (#696)', () => {
     ...workflowRuns.list.find((r) => r.run_id === RUN)!,
     run_id,
     ticket_key,
-    ticket_number: null,
   });
   const runIds = () =>
     homeRows()
@@ -429,19 +428,19 @@ describe('a run folds into its session row (#696)', () => {
   it('an asking session keeps its ended and failed runs as rows, and folds only its live run (#814)', () => {
     const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
     const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
-    const ended = (run_id: string, status: string, result_status: string | null) => ({
+    const ended = (run_id: string, status: string, outcome: WorkflowRecentRun['outcome']) => ({
       ...live,
       run_id,
       status,
-      result_status,
+      outcome,
       ticket_key: null,
       ended_at_ms: Date.now(),
     });
     workflowRuns.list = [
       live,
-      ended('wf_e1', 'completed', 'merged'),
-      ended('wf_e2', 'completed', 'blocked'),
-      ended('wf_e3', 'failed', null),
+      ended('wf_e1', 'completed', 'done'),
+      ended('wf_e2', 'completed', 'failed'),
+      ended('wf_e3', 'failed', 'failed'),
     ];
     const rows = homeRows();
     expect(rows.filter((r) => isRunRow(r) && r.run?.session_uuid === live.session_uuid)).toHaveLength(3);

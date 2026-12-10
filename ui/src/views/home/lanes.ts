@@ -25,7 +25,7 @@ export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
 export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string =>
   kindOf(r) === 'review' ? DECISION_WORD.review : STATE_WORD[shownState(r)];
 
-const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
+const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.pr?.state === 'merged';
 
 /** A run's declared phases are its stations; a row with none has no track. */
 export function stationsOf(r: Shape): { titles: string[]; at: number } {

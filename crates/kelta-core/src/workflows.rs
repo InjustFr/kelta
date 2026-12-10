@@ -327,6 +327,9 @@ impl Core {
         let json = serde_json::json!({
             "ticket": { "key": ticket.key, "title": t.title, "url": t.url, "file": file },
             "run": run_id,
+            "kelta": { "v": 1, "facts": [{
+                "kind": "subject", "key": ticket.key, "url": t.url, "title": t.title, "project": project,
+            }] },
         });
         write_private(&args, &serde_json::to_string_pretty(&json)?)?;
         let s = self.cfg.effective(Some(project));

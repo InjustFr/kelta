@@ -154,6 +154,7 @@ describe('mock transport', () => {
     const review = s.reviews[0]!.review;
     const session = s.sessions[0]!;
     const work = s.work[0]!;
+    const run = s.workflowRuns[0]!;
     const withPr = s.work[2]!; // PR open, Claude idle with hook status
     const queued = { ...structuredClone(work), id: 'queued-1', state: { kind: 'queued' as const, pos: 0 } };
     s.work.push(queued);
@@ -235,6 +236,7 @@ describe('mock transport', () => {
       session_history_search: { project_id: session.project_id, query: 'error', limit: 10 },
       claude_runs_list: { id: session.id },
       claude_run_tail: { id: session.id, run_id: 'wf_1', agent_id: 'a1' },
+      workflow_run_detail: { session_uuid: run.session_uuid, run_id: run.run_id },
       terminal_set_palette: { palette: { foreground: '#fff', background: '#000', cursor: '#fff', ansi: [] } },
       tracker_list: { scope: { kind: 'all' }, refresh: false },
       tracker_get: { ticket },
@@ -597,6 +599,43 @@ describe('mock transport', () => {
     expect(runs.every((r) => r.phases.length > 0)).toBe(true);
     const states = new Set(runs.map((r) => stateOfRun(r, controls.state.sessions)));
     expect(states).toEqual(new Set(['working', 'stalled', 'finished', 'needs', 'failed', 'turn']));
+  });
+
+  it('workflow_run_detail returns facts for a reporting run, none for a generic one, NotFound for an unknown id', async () => {
+    const { transport } = createMockTransport();
+    setTransport(transport);
+    const runs = await call('workflow_runs_recent', {});
+    const detailOf = (run_id: string) =>
+      call('workflow_run_detail', {
+        session_uuid: runs.find((r) => r.run_id === run_id)!.session_uuid,
+        run_id,
+      });
+
+    const withFacts = await detailOf('wf_r3a7b8c9d');
+    expect(withFacts.run.outcome).toBe('needs_you');
+    const kinds = withFacts.facts.map((f) => f.fact.kind);
+    expect(new Set(kinds)).toEqual(
+      new Set(['subject', 'worktree', 'pr', 'check', 'decision', 'finding', 'question']),
+    );
+    expect(withFacts.facts.flatMap((f) => (f.fact.kind === 'check' ? [f.fact.status] : []))).toEqual([
+      'passed',
+      'failed',
+    ]);
+    expect(withFacts.facts.at(-1)!.source).toEqual({ kind: 'result' });
+    expect(withFacts.run).toMatchObject({ ticket_key: 'SHOP-153', pr: { state: 'open' } });
+    expect(withFacts.steps.map((s) => s.state)).toContain('pending');
+
+    const generic = await detailOf('wf_d4e5f6a7');
+    expect(generic.facts).toEqual([]);
+    expect(generic.steps.flatMap((s) => s.agents).some((a) => a.commands.length > 0)).toBe(true);
+    expect(generic.logs.length).toBeGreaterThan(0);
+    expect(generic.result).toBeNull();
+
+    await expect(call('workflow_run_detail', { session_uuid: 'x', run_id: 'wf_none' })).rejects.toMatchObject(
+      {
+        code: 'not_found',
+      },
+    );
   });
 
   it('delay parks every call of one command until reset', async () => {

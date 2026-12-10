@@ -24,7 +24,7 @@ use crate::status::NotifyKind;
 pub(crate) const RUNNING: &str = "running";
 const RESULT_CHARS: usize = 4000;
 /// Bytes read from the end of an agent transcript, and lines kept.
-const TAIL_BYTES: u64 = 256 * 1024;
+pub(crate) const TAIL_BYTES: u64 = 256 * 1024;
 const TAIL_LINES: usize = 40;
 
 /// The runs Kelta saw in one session (`SessionEntry::claude_runs`).
@@ -207,6 +207,8 @@ pub(crate) struct Agent {
     pub done: bool,
     /// The journal has its `started` entry (a result-only or meta-only agent has none).
     pub started: bool,
+    /// The journal's `result` entry: (its line, its value).
+    pub result: Option<(usize, Value)>,
 }
 
 /// The agents of a run dir (`subagents/workflows/<run>`) in spawn order: the journal's entries,
@@ -214,7 +216,7 @@ pub(crate) struct Agent {
 pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
     let mut agents: Vec<Agent> = Vec::new();
     let journal = std::fs::read_to_string(run_dir.join("journal.jsonl")).unwrap_or_default();
-    for line in journal.lines() {
+    for (n, line) in journal.lines().enumerate() {
         let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
         let id = s("agentId");
@@ -224,15 +226,26 @@ pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
         let at = agents.iter().position(|a| a.id == id);
         match (v.get("type").and_then(Value::as_str), at) {
             (Some("started"), None) => {
-                agents.push(Agent { id, label: s("label"), phase: s("phase"), done: false, started: true });
+                agents.push(Agent {
+                    id,
+                    label: s("label"),
+                    phase: s("phase"),
+                    done: false,
+                    started: true,
+                    result: None,
+                });
             }
-            (Some("result"), Some(i)) => agents[i].done = true,
+            (Some("result"), Some(i)) => {
+                agents[i].done = true;
+                agents[i].result = Some((n, v.get("result").cloned().unwrap_or(Value::Null)));
+            }
             (Some("result"), None) => agents.push(Agent {
                 id,
                 label: String::new(),
                 phase: String::new(),
                 done: true,
                 started: false,
+                result: Some((n, v.get("result").cloned().unwrap_or(Value::Null))),
             }),
             _ => {}
         }
@@ -264,19 +277,25 @@ pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
                 phase: m("workflowPhase"),
                 done: false,
                 started: false,
+                result: None,
             }),
         }
     }
     agents
 }
 
-/// The workflow name of a run without a final record: its script copy `workflows/scripts/<name>-<run>.js`.
-pub(crate) fn script_name(dir: &Path, run_id: &str) -> Option<String> {
+/// The script copy of a run, `workflows/scripts/<name>-<run>.js`: (name, path).
+pub(crate) fn script_copy(dir: &Path, run_id: &str) -> Option<(String, PathBuf)> {
     let suffix = format!("-{run_id}.js");
-    std::fs::read_dir(dir.join("workflows/scripts"))
-        .ok()?
-        .flatten()
-        .find_map(|d| d.file_name().to_str()?.strip_suffix(&suffix).map(str::to_owned))
+    std::fs::read_dir(dir.join("workflows/scripts")).ok()?.flatten().find_map(|d| {
+        let name = d.file_name().to_str()?.strip_suffix(&suffix)?.to_owned();
+        Some((name, d.path()))
+    })
+}
+
+/// The workflow name of a run without a final record.
+pub(crate) fn script_name(dir: &Path, run_id: &str) -> Option<String> {
+    script_copy(dir, run_id).map(|(name, _)| name)
 }
 
 /// Build the run from its final record (`workflows/<id>.json`, written when it ends), its journal
@@ -342,7 +361,7 @@ fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String
     }
 }
 
-fn truncate(s: &str, max: usize) -> String {
+pub(crate) fn truncate(s: &str, max: usize) -> String {
     let t = s.trim();
     match t.char_indices().nth(max) {
         Some((i, _)) => format!("{}…", &t[..i]),
@@ -351,7 +370,7 @@ fn truncate(s: &str, max: usize) -> String {
 }
 
 /// The last [`TAIL_BYTES`] of a file, from its first whole line.
-fn read_tail(path: &Path) -> Result<String, KeltaError> {
+pub(crate) fn read_tail(path: &Path) -> Result<String, KeltaError> {
     let mut f = std::fs::File::open(path)?;
     let from = f.metadata()?.len().saturating_sub(TAIL_BYTES);
     f.seek(SeekFrom::Start(from))?;
