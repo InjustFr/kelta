@@ -7,6 +7,7 @@ import {
   outsidePhase,
   phaseOf,
   phaseWord,
+  shipState,
   testsMissing,
   type PhaseGit,
   type PhaseItem,
@@ -504,4 +505,15 @@ describe('solo (#551)', () => {
     expect(phaseOf(item(withPr), null, pr({ decision: null, ci: 'success' }), git()).id).toBe('in_review');
     expect(phaseOf(item(withPr), null, pr({ decision: null, ci: 'pending' }), git()).id).toBe('in_review');
   });
+});
+
+describe('shipState (#792)', () => {
+  it.each([
+    [{ ci: 'failure', mergeable: false }, 'checks_failed'],
+    [{ ci: 'error' }, 'checks_failed'],
+    [{ ci: 'success', mergeable: false }, 'conflicts'],
+    [{ ci: 'pending' }, 'checks_running'],
+    [{ ci: 'success' }, 'ready_to_merge'],
+    [{ ci: 'none', mergeable: null }, 'ready_to_merge'],
+  ] as const)('%o reads %s', (patch, want) => expect(shipState(pr(patch))).toBe(want));
 });
