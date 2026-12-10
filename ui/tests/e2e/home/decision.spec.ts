@@ -311,6 +311,24 @@ test('a question on a session with ended runs keeps those runs on Home and the c
   expect(await headlineN()).toBe(waitingAfter);
 });
 
+test('a failed run row never restarts the session that is asking (#814)', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'none', status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  for (let i = 0; i < 12 && (await panel(page).getAttribute('data-id')) !== 'wf_r0a7b8c9d'; i++)
+    await panel(page).getByTestId('decision-next').click();
+  await expect(panel(page)).toHaveAttribute('data-id', 'wf_r0a7b8c9d');
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await expect(page.getByTestId('decision-option')).toHaveText(['1Open']);
+  await page.keyboard.press('1');
+  expect(await callsOf(page, 'session_restart')).toHaveLength(0);
+});
+
 test('a digit right after the panel changes is ignored', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);
