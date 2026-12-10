@@ -296,7 +296,7 @@
   {#if row || item}
     <header class="head" data-testid="session-header">
       <div class="id">
-        <h1 class="title" data-testid="session-title" {title}>{title}</h1>
+        <h1 class="title k-type-display" data-testid="session-title" {title}>{title}</h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
           {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
@@ -459,9 +459,6 @@
 
   .title {
     margin: 0;
-    font: var(--type-display);
-    font-stretch: 112%;
-    letter-spacing: -0.01em;
     font-size: 30px;
     white-space: nowrap;
     overflow: hidden;

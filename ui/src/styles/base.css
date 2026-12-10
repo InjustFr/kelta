@@ -126,6 +126,18 @@ kbd {
   letter-spacing: 0.01em;
 }
 
+/* The wide tokens (#865): `font:` resets font-stretch, so width and tracking ride with the token. */
+.k-type-display {
+  font: var(--type-display);
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+
+.k-type-status {
+  font: var(--k-type-status, var(--type-status));
+  font-stretch: 112%;
+}
+
 /* A button that reads as an inline link. */
 .k-link {
   padding: 0;
