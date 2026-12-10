@@ -1,9 +1,10 @@
 <script module lang="ts">
-  /** One footer entry: the action ids whose chords show (several: a `first–last` range when `range`), and its word. */
+  /** One footer entry: the action ids whose chords show (several: a `first–last` range when `range`), and its word. `keep`: never the one hidden when the line runs out. */
   export interface FooterKey {
     ids: readonly string[];
     label?: string;
     range?: boolean;
+    keep?: boolean;
   }
 </script>
 
@@ -26,6 +27,7 @@
         {
           chords: chords as string[],
           range: !!k.range,
+          keep: !!k.keep,
           label: k.label ?? t(actionMeta(k.ids[0]!)?.label ?? ''),
         },
       ];
@@ -40,8 +42,11 @@
     const ro = new ResizeObserver(() => {
       const items = [...el.children] as HTMLElement[];
       for (const i of items) i.hidden = false;
-      const tops = items.map((i) => i.offsetTop);
-      items.forEach((i, n) => (i.hidden = tops[n]! > tops[0]!));
+      const top = items[0]?.offsetTop ?? 0;
+      const wraps = (i: HTMLElement) => !i.hidden && i.offsetTop > top;
+      const spare = items.filter((i) => !i.dataset.keep).reverse();
+      while (items.some(wraps) && spare.length) spare.shift()!.hidden = true;
+      for (const i of items) if (wraps(i)) i.hidden = true;
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -50,7 +55,7 @@
 
 <footer class="key-footer" bind:this={bar} data-testid="key-footer" aria-label={t('Keys')}>
   {#each shown as k (k.label)}
-    <span class="item"
+    <span class="item" data-keep={k.keep || undefined}
       >{#each k.chords as c, i (i)}{#if i && k.range}–{/if}<Kbd chord={c} />{/each}<span>{k.label}</span
       ></span
     >

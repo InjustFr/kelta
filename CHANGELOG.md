@@ -2,6 +2,14 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.28.3](https://github.com/InjustFr/kelta/compare/v1.28.2...v1.28.3) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** a failed run can be dropped, ⌘⌫ says why when it cannot, and Retry names its scope ([#802](https://github.com/InjustFr/kelta/issues/802)) ([48d08d3](https://github.com/InjustFr/kelta/commit/48d08d357b904a62633c97a76798fe7bbe11ee56))
+* **ui:** the review keeps your file, line and scroll when you leave and come back ([#801](https://github.com/InjustFr/kelta/issues/801)) ([df7ca3e](https://github.com/InjustFr/kelta/commit/df7ca3e7fe38a35860dc3cec9d8d71ebf89eb070)), closes [#794](https://github.com/InjustFr/kelta/issues/794)
+* **ui:** the ship panel and Home's Review ready read the PR state ([#803](https://github.com/InjustFr/kelta/issues/803)) ([9af20a6](https://github.com/InjustFr/kelta/commit/9af20a6b7a51887a024a35f8f610000766bf7607)), closes [#792](https://github.com/InjustFr/kelta/issues/792)
+
 ## [1.28.2](https://github.com/InjustFr/kelta/compare/v1.28.1...v1.28.2) (2026-12-10)
 
 ### Bug Fixes

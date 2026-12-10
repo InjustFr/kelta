@@ -56,5 +56,5 @@ export const compareKeys = (n: number): FooterKey[] => [
   { ids: ['decision.choose.1', `decision.choose.${n}`], range: true, label: t('Select') },
   { ids: ['lane.open'], label: t('Open the diff') },
   { ids: ['lane.diff'], label: t('Diff against the selected one') },
-  { ids: ['work.start'], label: t('Keep the selected attempt') },
+  { ids: ['work.start'], label: t('Keep the selected attempt'), keep: true },
 ];

@@ -506,7 +506,7 @@ In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `com
 - Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, `Space` opens the next decision's page, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `A`/`U` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
 - Compare: `←` `→` focus an attempt, `1`-`9` select it, `↩` opens its diff (`Esc` goes back), `D` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
 
-`Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
+`Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. When the footer runs out of room it hides whole keys from the end; Esc and the page's main key (`keep` on `FooterKey`) stay. Buttons carry theirs in the tooltip.
 
 Focus ring: 2px `--k-focus`, 1px offset. A page root that takes focus to receive keys (the session page) draws none; the controls inside keep it. Anything shown only on hover also shows on focus-visible.
 
@@ -541,6 +541,7 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 - Say what happens: "Start", "File ticket", "Open", "Mark seen". Not "Submit", not "Proceed".
 - Name things the same everywhere: "Claude session", "workflow run", "project", "ticket", "pull request", and the five state words. "Work item" stays an internal term; the UI says "worktree" for the branch folder.
 - Errors say what failed and what to do.
+- German addresses the reader as Sie (Sie, Ihnen, Ihr), never du; French as vous. A test scans de.json for du, dich, dir, dein and euch.
 - Home is a screen: "on Home" ("show on Home", "Nothing open on Home"), never "in Home". The built-in Home project keeps "in the Home project".
 - No metaphor words in the UI: floor, fold back, unfold, lit lane, lands in.
 - One status vocabulary (§6.1). The time column is always time in the current state. Attempts are numbered 1, 2, 3.
