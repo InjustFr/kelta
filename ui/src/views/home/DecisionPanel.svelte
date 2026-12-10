@@ -28,6 +28,7 @@
     decisions,
     dropQuestion,
     dropRow,
+    isRunRow,
     kindOf,
     openRow,
     type HomeRow,
@@ -119,7 +120,7 @@
 
   async function retry(r: HomeRow): Promise<void> {
     if (r.item?.state.kind === 'failed') return runWorkAction('retry', r.item);
-    if (r.session)
+    if (r.session && !isRunRow(r))
       await sessions.restart(r.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
   }
 
@@ -136,7 +137,7 @@
     }
     if (kind === 'failed') {
       return [
-        ...(item?.state.kind === 'failed' || r.session
+        ...(item?.state.kind === 'failed' || (r.session && !isRunRow(r))
           ? [{ label: t('Retry'), run: () => void retry(r) }]
           : []),
         open,

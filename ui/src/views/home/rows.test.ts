@@ -382,7 +382,7 @@ describe('a run folds into its session row (#696)', () => {
     expect(rows.find((r) => !isRunRow(r))!.run).toBeNull();
   });
 
-  it('a needs session with several runs is one decision', () => {
+  it('a needs session with several runs is one decision, its ended run its own row', () => {
     const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
     const before = decisions().length;
     const extra = {
@@ -393,8 +393,38 @@ describe('a run folds into its session row (#696)', () => {
     };
     workflowRuns.list = [...workflowRuns.list, extra];
     expect(decisions()).toHaveLength(before);
-    expect(homeRows().some((r) => r.id === 'wf_extra')).toBe(false);
+    expect(homeRows().find((r) => r.id === 'wf_extra')?.state).toBe('finished');
     expect(homeRows().filter((r) => r.id === NEEDS)).toHaveLength(1);
+  });
+
+  it('an asking session keeps its ended and failed runs as rows, and folds only its live run (#814)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    const ended = (run_id: string, status: string, result_status: string | null) => ({
+      ...live,
+      run_id,
+      status,
+      result_status,
+      ticket_key: null,
+      ended_at_ms: Date.now(),
+    });
+    workflowRuns.list = [
+      live,
+      ended('wf_e1', 'completed', 'merged'),
+      ended('wf_e2', 'completed', 'blocked'),
+      ended('wf_e3', 'failed', null),
+    ];
+    const rows = homeRows();
+    expect(rows.filter((r) => isRunRow(r) && r.run?.session_uuid === live.session_uuid)).toHaveLength(3);
+    expect(rows.filter((r) => r.id === live.run_id)).toHaveLength(0);
+    expect(rows.filter((r) => r.id === NEEDS)).toHaveLength(1);
+    expect(rows.find((r) => r.id === NEEDS)!.run?.run_id).toBe(live.run_id);
+    expect(rows.filter((r) => ['wf_e1', 'wf_e2', 'wf_e3'].includes(r.id)).map((r) => r.state)).toEqual([
+      'finished',
+      'failed',
+      'failed',
+    ]);
+    expect(decisions().filter((r) => r.id === NEEDS)).toHaveLength(1);
   });
 
   it('the palette still lists every run as its own row', () => {
