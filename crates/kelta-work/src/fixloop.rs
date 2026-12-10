@@ -117,7 +117,8 @@ pub(crate) fn clear_held_copies(run: &std::path::Path) {
 impl WorkService {
     /// `work_send`: brief files into the private run dir, then the prompt into the previous
     /// conversation through [`WorkService::deliver_prompt`] (pasted, held until `Stop`, or resumed),
-    /// or onto the clipboard when Kelta cannot tell when Claude is idle.
+    /// or onto the clipboard when Kelta cannot tell when Claude is idle. With `cancel_merge`, an armed
+    /// merge is cancelled first (a host refusal sends nothing); the failed-checks automation keeps it.
     pub(crate) async fn send_impl(
         &self,
         id: &WorkItemId,
@@ -125,6 +126,7 @@ impl WorkService {
         sent: Vec<SendFile>,
         threads: Option<Vec<String>>,
         feedback_at: Option<String>,
+        cancel_merge: bool,
     ) -> Result<WorkItem, KeltaError> {
         if prompt.trim().is_empty() {
             return Err(KeltaError::invalid("the prompt is empty"));
@@ -138,6 +140,9 @@ impl WorkService {
         let item = self.load(id).await?;
         if item.claude_uuid.is_none() {
             return Err(KeltaError::invalid("this work item has no Claude conversation"));
+        }
+        if cancel_merge && item.auto_finish && item.state == WorkState::PrOpen {
+            self.arm_merge_impl(id, None, false).await?;
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
         let mut j = self.load_journal(id);
@@ -273,7 +278,7 @@ impl WorkService {
         let brief = Feedback { failed_checks: failed, ..Feedback::default() }.to_markdown();
         let prompt = env.settings.claude.prompt_templates.get("checks").cloned().unwrap_or_default();
         let file = SendFile { name: "feedback.md".into(), content: brief };
-        self.send_impl(&item.id, &prompt, vec![file], None, None).await?;
+        self.send_impl(&item.id, &prompt, vec![file], None, None, false).await?;
         // send_impl saved the journal: reload, so its run dir / held prompt are kept.
         let mut j = self.load_journal(&item.id);
         j.checks_sent = Some(sent);

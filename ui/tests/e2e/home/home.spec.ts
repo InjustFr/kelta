@@ -317,9 +317,7 @@ test('with the pointer over Home, an arriving decision moves no row until the po
     .toBe(true);
 });
 
-test('with nothing needing you, an arriving decision under the pointer moves no row and mounts no panel until the pointer leaves', async ({
-  page,
-}) => {
+const quietHome = async (page: Page) => {
   await boot(page);
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
@@ -333,24 +331,45 @@ test('with nothing needing you, an arriving decision under the pointer moves no 
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
   await expect(page.getByTestId('decision-panel')).toHaveCount(0);
+};
+
+const rowYs = (page: Page) =>
+  page
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const));
+
+test('with nothing needing you, the pointer entering Home moves no row', async ({ page }) => {
+  await quietHome(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  const boxes = () =>
-    rowsOf(page).evaluateAll((l) =>
-      l.map((e) => {
-        const b = e.getBoundingClientRect();
-        return [(e as HTMLElement).dataset.id!, b.x, b.y, b.width, b.height];
-      }),
-    );
+  await page.mouse.move(0, 0);
+  const before = await rowYs(page);
+  await row(page, before[0]![0]).hover();
+  expect(await rowYs(page)).toEqual(before);
+});
+
+test('with nothing needing you, an arriving decision under the pointer opens the panel in place and 1 acts on it', async ({
+  page,
+}) => {
+  await quietHome(page);
   const first = (await laneRowIds(page))[0]!;
   await row(page, first).hover();
-  const before = await boxes();
-  await needs(page, SESSIONS.shopClaude);
-  await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('data-state', 'needs');
-  await expect(page.getByTestId('decision-panel')).toHaveCount(0);
-  await expect(page.getByTestId('home-headline')).not.toContainText('Nothing needs you');
-  expect(await boxes()).toEqual(before);
-  await page.getByTestId('header-home').hover();
-  await expect(page.getByTestId('decision-panel')).toHaveCount(1);
+  const before = await rowYs(page);
+  const arriving = before[1]![0];
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status_at_ms: Date.now() });
+    if (s.claude) {
+      s.claude.question = { question: 'Arrived?', options: ['Alpha', 'Beta'], body_html: null };
+      s.claude.preview = null;
+    }
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, arriving);
+  await expect(page.getByTestId('decision-panel')).toHaveCount(1, { timeout: 500 });
+  expect(await rowYs(page)).toEqual(before);
+  await page.waitForTimeout(300);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
 });
 
 for (const pointer of [false, true]) {

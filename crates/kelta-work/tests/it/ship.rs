@@ -407,6 +407,29 @@ async fn armed_merge_finishes_once_and_keeps_a_dirty_worktree_flagged() {
 }
 
 #[tokio::test]
+async fn sending_changes_back_cancels_an_armed_merge() {
+    need_git!();
+    let fx = Fx::new();
+    let w = fx.service();
+    let item = started(&fx, &w, "SHOP-141").await;
+    with_pr(&fx, &item, 97).await;
+    set_claude_status(&fx, &item, SessionStatus::Done);
+    w.arm_merge(&item.id, MergeMethod::Squash, true).await.unwrap();
+    let out = w.send(&item.id, "use the shared limiter", vec![], None, None).await.unwrap();
+    assert!(!out.auto_finish && !out.deploy_after_merge);
+    let disarms = || fx.host.calls().iter().filter(|c| *c == "disarm_auto_merge:97").count();
+    assert_eq!(disarms(), 1);
+    w.send(&item.id, "again", vec![], None, None).await.unwrap();
+    assert_eq!(disarms(), 1, "nothing armed, nothing disarmed");
+
+    w.arm_merge(&item.id, MergeMethod::Squash, false).await.unwrap();
+    fx.host.fail_next(KeltaError::upstream("auto-merge cannot be disabled"));
+    let e = w.send(&item.id, "third", vec![], None, None).await.unwrap_err();
+    assert!(e.message.contains("cannot be disabled"), "{e:?}");
+    assert!(fx.store.get_item(&item.id).await.unwrap().unwrap().auto_finish, "still armed, nothing sent");
+}
+
+#[tokio::test]
 async fn startup_finishes_an_armed_item_merged_before_a_crash() {
     need_git!();
     let fx = Fx::new();

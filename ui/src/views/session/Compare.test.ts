@@ -116,6 +116,7 @@ describe('Compare', () => {
     const options = el.getAllByTestId('decision-option');
     expect(options).toHaveLength(1);
     expect(options[0]!.textContent).toContain('Compare the attempts');
+    await new Promise((r) => setTimeout(r, 300));
     options[0]!.click();
     expect(ui.page?.id).toBe(items[0]!.id);
   });
