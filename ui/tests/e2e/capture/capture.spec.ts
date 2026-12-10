@@ -77,7 +77,7 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line').locator('use[href="#i-bot"]')).toHaveCount(1);
   });
 
-  test('Try 3 ways: one start, one Home lane whose line splits into 3 (#672)', async ({ page }) => {
+  test('Try 3 ways: one start, one Home row that counts 3 attempts (#672)', async ({ page }) => {
     await page.getByTestId('header-home').click();
     await page.getByTestId('home-pane').waitFor();
     const rows = page.getByTestId('home-row');
@@ -90,9 +90,9 @@ test.describe('new work', () => {
     expect(await callsOf(page, 'work_start')).toHaveLength(0);
     await page.keyboard.press('Escape');
     await expect(rows).toHaveCount(before + 1);
-    const tried = rows.filter({ has: page.locator('[data-testid="line-track"] .attempt') });
+    const tried = rows.filter({ hasText: '3 attempts' });
     await expect(tried).toHaveCount(1);
-    await expect(tried.locator('.attempt')).toHaveCount(3);
+    await expect(tried.getByTestId('line-track')).toHaveCount(0);
   });
 
   test('Try 3 ways: ⌥T toggles it from the field, and it is off again after one start (#672)', async ({

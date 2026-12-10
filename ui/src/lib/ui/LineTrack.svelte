@@ -4,13 +4,16 @@
   // aria-hidden: the row carries the status word.
   import { projectLine } from '$lib/theme/projectColor';
 
-  import { LINE_STAGES, type LineStage, type LineState } from './lineStage';
+  import { LINE_STAGES, stationPitch, trackBox, type LineStage, type LineState } from './lineStage';
   import { advance, amber, pulse } from './motion';
 
   interface Props {
     /** The project's stored colour (projectLine); none draws --ink-4. */
     color: string | null | undefined;
-    at: LineStage;
+    /** A tracker stage, or a station index of `count`. */
+    at: LineStage | number;
+    /** The number of stations: a workflow's steps on Home, five for the tracker's stages. */
+    count?: number;
     state?: LineState;
     /** More than one: the line splits into thin parallels (up to 3) before the current station. */
     attempts?: number;
@@ -18,13 +21,14 @@
     compact?: boolean;
     /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
     branch?: boolean;
-    /** The current station's name (a run's own phase, else Plan…Done): the svg's tooltip. */
+    /** The current station's name: the svg's tooltip. */
     station?: string;
   }
 
   let {
     color,
     at,
+    count = 5,
     state = 'working',
     attempts = 1,
     compact = false,
@@ -32,20 +36,20 @@
     station,
   }: Props = $props();
 
-  const W = $derived(compact ? 200 : 280);
+  const W = $derived(trackBox(compact).W);
   const H = $derived(compact ? 24 : 28);
   const cy = $derived(H / 2);
-  const x0 = $derived(compact ? 20 : 28);
-  const step = $derived(compact ? 40 : 56);
+  const x0 = $derived(trackBox(compact).x0);
+  const step = $derived(stationPitch(count, compact));
   const disc = $derived(compact ? 6 : 7);
-  const i = $derived(LINE_STAGES.indexOf(at));
+  const i = $derived(typeof at === 'number' ? at : LINE_STAGES.indexOf(at));
   const X = $derived(x0 + i * step);
-  const end = $derived(x0 + 4 * step);
+  const end = $derived(W - x0);
   const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
-  const ahead = $derived((state === 'working' || state === 'paused') && i < 4);
+  const ahead = $derived((state === 'working' || state === 'paused') && i < count - 1);
   const settled = $derived(state === 'merged' || state === 'released');
   const stations = $derived(
-    LINE_STAGES.map((stage, k) => ({ stage, k })).filter(({ k }) => k !== i && (k < i || state !== 'failed')),
+    Array.from({ length: count }, (_, k) => k).filter((k) => k !== i && (k < i || state !== 'failed')),
   );
   const n = $derived(Math.min(attempts, 3));
   const split = $derived(n > 1 && i > 0 ? X - step / 2 : X);
@@ -127,7 +131,7 @@
       style:stroke={line.color}
     />
   {/each}
-  {#each stations as { stage, k } (stage)}
+  {#each stations as k (k)}
     <circle
       class="station"
       class:passed={k < i}

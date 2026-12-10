@@ -10,7 +10,6 @@ const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
 const specimen = (p: Page) => pane(p).getByTestId('home-specimen');
 const footer = (p: Page) => p.getByTestId('key-footer');
-const stationNames = ['Plan', 'Build', 'Review', 'Ship', 'Done'];
 const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work' });
 const HINT = "Work you start shows up here, on its project's line.";
 
@@ -199,18 +198,16 @@ test('projects, nothing running: capture opened from New work keeps its field fo
   await expect(field).toBeFocused();
 });
 
-test('first run: a specimen lane at Plan under the buttons, no New work and no Move (#819)', async ({
+test('first run: a specimen lane without stations under the buttons, no New work and no Move (#819)', async ({
   page,
 }) => {
   await firstRun(page);
   await expect(specimen(page)).toBeVisible();
   await expect(specimen(page)).toContainText('Your first piece of work');
   await expect(specimen(page)).toContainText(HINT);
-  await expect(specimen(page).getByTestId('line-track')).toHaveAttribute('data-at', 'plan');
+  await expect(specimen(page).getByTestId('line-track')).toHaveCount(0);
+  await expect(specimen(page).getByTestId('home-specimen-stations')).toHaveCount(0);
   await expect(specimen(page).getByTestId('line-trunk')).toHaveCount(2);
-  await expect(specimen(page).getByTestId('home-specimen-stations').locator('.names > span')).toHaveText(
-    stationNames,
-  );
   const b = (await block(page).boundingBox())!;
   const sp = (await specimen(page).boundingBox())!;
   expect(sp.y).toBeGreaterThanOrEqual(b.y + b.height);
@@ -219,7 +216,7 @@ test('first run: a specimen lane at Plan under the buttons, no New work and no M
   await expect(footer(page)).not.toContainText('New work');
 });
 
-test('projects, nothing running: the specimen below the project headers with the five station names, one New work, no N in the footer (#819)', async ({
+test('projects, nothing running: the specimen below the project headers with no station names, one New work, no N in the footer (#819)', async ({
   page,
 }) => {
   await nothingRunning(page);
@@ -228,32 +225,21 @@ test('projects, nothing running: the specimen below the project headers with the
   const sp = (await specimen(page).boundingBox())!;
   const last = (await pane(page).getByTestId('home-lane-head').last().boundingBox())!;
   expect(sp.y).toBeGreaterThanOrEqual(last.y + last.height);
-  await expect(specimen(page).getByTestId('home-specimen-stations').locator('.names > span')).toHaveText(
-    stationNames,
-  );
+  await expect(specimen(page).getByTestId('home-specimen-stations')).toHaveCount(0);
   await expect(newWork(page)).toHaveCount(1);
   await expect(footer(page)).toContainText('Move');
   await expect(footer(page)).not.toContainText('New work');
 });
 
-test('projects, nothing running: the specimen keeps its station names at 680px (#879)', async ({ page }) => {
+test('projects, nothing running: the specimen title spans the track column at 680px (#879)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 680, height: 900 });
   await nothingRunning(page);
-  const stations = specimen(page).getByTestId('home-specimen-stations');
-  await expect(stations).toBeVisible();
-  const names = stations.locator('.names > span');
-  await expect(names).toHaveText(stationNames);
-  const boxes = await names.evaluateAll((els) =>
-    els.map((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return range.getBoundingClientRect();
-    }),
-  );
-  for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThan(boxes[i - 1].right);
-  const track = (await specimen(page).locator('.sample').getByTestId('line-track').boundingBox())!;
-  expect(boxes[0].left).toBeGreaterThanOrEqual(track.x - 1);
-  expect(boxes[boxes.length - 1].right).toBeLessThanOrEqual(track.x + track.width + 1);
+  const title = (await specimen(page).locator('.sample .title').boundingBox())!;
+  const sample = (await specimen(page).locator('.sample').boundingBox())!;
+  expect(title.x + title.width).toBeGreaterThan(sample.x + sample.width / 2);
+  await expect(specimen(page).getByTestId('line-track')).toHaveCount(0);
 });
 
 for (const width of [1440, 1000]) {
@@ -301,8 +287,10 @@ test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stay
       mock.emit({ type: 'session.updated', session: structuredClone(s) });
     }
     mock.emit({ type: 'outside.removed', id: 'out-1' });
-    mock.state.workflowRuns.length = 0;
-    mock.emit({ type: 'workflow.updated', run: {} as never });
+    for (const run of mock.state.workflowRuns) {
+      Object.assign(run, { status: 'completed', result_status: 'merged', ended_at_ms: Date.now() });
+      mock.emit({ type: 'workflow.updated', run: structuredClone(run) } as never);
+    }
   });
   await page.keyboard.press('Meta+0');
   await expect(listbox(page)).toBeFocused();

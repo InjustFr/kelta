@@ -377,7 +377,6 @@
   "Changes requested": "Modifications demandées",
   "Checks failed": "Vérifications en échec",
   "In review": "En revue",
-  "In state": "Depuis",
   "error": "erreur",
   "Loading Next up": "Chargement de À suivre",
   "Removing {key} from Next up": "Retrait de {key} de À suivre",
@@ -2952,7 +2951,6 @@
   "Choose 9": "Choisir 9",
   "Terminal 9": "Terminal 9",
   "No project": "Sans projet",
-  "Build": "Construire",
   "<1 min": "< 1 min",
   "{n} min": "{n} min",
   "{h} h {m} min": "{h} h {m} min",
@@ -2966,6 +2964,10 @@
   "{n} need you": {
     "one": "{n} vous attend",
     "other": "{n} vous attendent"
+  },
+  "{n} running": {
+    "one": "{n} en cours",
+    "other": "{n} en cours"
   },
   "{n} working": {
     "one": "{n} en cours",

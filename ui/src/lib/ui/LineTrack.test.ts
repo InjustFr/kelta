@@ -6,7 +6,8 @@ import type { LineStage, LineState } from './lineStage';
 import { setMotion } from './motion';
 
 const draw = (props: {
-  at: LineStage;
+  at: LineStage | number;
+  count?: number;
   state?: LineState;
   attempts?: number;
   compact?: boolean;
@@ -79,6 +80,32 @@ describe('LineTrack (#650)', () => {
       ['2.5', '1.5'],
       ['2.5', '1.5'],
     ]);
+  });
+
+  it('six steps: five circles and the mark spread over the track, the dashed line ends at W - x0', () => {
+    const { all, q, svg } = draw({ at: 2, count: 6 });
+    const cx = [...all('.station, .train')].map((c) => Number(c.getAttribute('cx')));
+    expect(cx.sort((a, b) => a - b)).toEqual([
+      28,
+      28 + 44.8,
+      28 + 2 * 44.8,
+      28 + 3 * 44.8,
+      28 + 4 * 44.8,
+      252,
+    ]);
+    expect(all('.station')).toHaveLength(5);
+    expect(Number(q('.train')!.getAttribute('cx'))).toBeCloseTo(28 + 2 * 44.8);
+    expect(q('.ahead')!.getAttribute('x2')).toBe('252');
+    expect(svg.getAttribute('data-at')).toBe('2');
+  });
+
+  it('one step: the mark alone at x0, no line, no NaN', () => {
+    const { all, q, svg } = draw({ at: 0, count: 1 });
+    expect(all('.station')).toHaveLength(0);
+    expect(q('.train')!.getAttribute('cx')).toBe('28');
+    expect(q('.ahead')).toBeNull();
+    expect(q('.travelled')).toBeNull();
+    expect(svg.outerHTML).not.toContain('NaN');
   });
 
   it('failed: no station past the bar', () => {

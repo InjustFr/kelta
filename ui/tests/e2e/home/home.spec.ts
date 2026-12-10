@@ -22,30 +22,64 @@ const laneRowIds = (p: Page) =>
     .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
 const numbers = (text: string) => [...text.matchAll(/\d+/g)].reduce((a, m) => a + Number(m[0]), 0);
 
-async function quietIn(page: Page): Promise<string> {
+async function quietIn(page: Page, inGroup = false): Promise<string> {
   const rows = await lane(page, 'shop')
     .getByTestId('home-row')
     .evaluateAll((l) =>
-      l.map((e) => ({ id: (e as HTMLElement).dataset.id!, state: (e as HTMLElement).dataset.state! })),
+      l.map((e) => ({
+        id: (e as HTMLElement).dataset.id!,
+        state: (e as HTMLElement).dataset.state!,
+        grouped: !!e.closest('[data-testid="home-group"]'),
+      })),
     );
   return rows
     .filter(
-      (r) => !r.id.startsWith('wf_') && !r.id.startsWith('out-') && !['needs', 'turn'].includes(r.state),
+      (r) =>
+        r.grouped === inGroup &&
+        !r.id.startsWith('wf_') &&
+        !r.id.startsWith('out-') &&
+        !['needs', 'turn'].includes(r.state),
     )
     .at(-1)!.id;
 }
 
 async function stationOffsets(page: Page): Promise<number[]> {
   return page.evaluate(() => {
-    const svg = document.querySelector('[data-testid="home-row"] [data-testid="line-track"]')!;
+    const svg = document.querySelector('[data-testid="home-group"] [data-testid="line-track"]')!;
     const box = svg.getBoundingClientRect();
     const w = Number(svg.getAttribute('width'));
-    const [x0, pitch] = w === 280 ? [28, 56] : [20, 40];
-    return [...document.querySelectorAll('[data-testid="home-stations"] .names > span')].map((n, k) => {
+    const x0 = w === 280 ? 28 : 20;
+    const names = [
+      ...svg.closest('[data-testid="home-group"]')!.querySelectorAll('[data-testid="home-group-head"] .step'),
+    ];
+    const pitch = (w - 2 * x0) / (names.length - 1);
+    return names.map((n, k) => {
       const r = n.getBoundingClientRect();
       return r.left + r.width / 2 - (box.left + ((x0 + k * pitch) * box.width) / w);
     });
   });
+}
+
+async function addPlain(page: Page, ids: string[]): Promise<void> {
+  await page.evaluate((ids) => {
+    const mock = window.__keltaMock!;
+    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    for (const id of ids) {
+      const s = {
+        ...structuredClone(src),
+        id,
+        title: id,
+        name: id,
+        work_item_id: null,
+        status: 'working' as const,
+      };
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: s });
+    }
+  }, ids);
+  await expect(row(page, ids.at(-1)!)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await listbox(page).focus();
 }
 
 async function needs(page: Page, id: string): Promise<void> {
@@ -135,10 +169,10 @@ async function pushEvents(page: Page, n: number): Promise<void> {
   }, n);
 }
 
-test('each station name is centred over its node on the track', async ({ page }) => {
+test('each step name in a workflow group header is centred over its node on the track', async ({ page }) => {
   await open(page);
   const offsets = await stationOffsets(page);
-  expect(offsets).toHaveLength(5);
+  expect(offsets.length).toBeGreaterThan(1);
   for (const d of offsets) expect(Math.abs(d)).toBeLessThanOrEqual(2);
 });
 
@@ -152,7 +186,19 @@ test('a lane per open project: trunk, name, branch, counts in words; the headlin
     await expect(h.getByTestId('line-trunk')).toHaveCount(1);
     await expect(h.locator('.name')).not.toBeEmpty();
   }
-  await expect(page.getByTestId('home-stations')).toHaveText(/^\s*PlanBuildReviewShipDone\s*StatusIn state$/);
+  await expect(page.getByTestId('home-stations')).toHaveCount(0);
+  await expect(
+    lane(page, 'shop').locator(
+      '[data-testid="home-group"][data-workflow="ticket-pass"] [data-testid="home-group-head"]',
+    ),
+  ).toContainText('Triage');
+  await expect(
+    lane(page, 'shop').locator(
+      '[data-testid="home-group"][data-workflow="ticket-pass"] [data-testid="home-group-head"] .step',
+    ),
+  ).toHaveText(['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy']);
+  await addPlain(page, ['plain-a']);
+  await expect(row(page, await quietIn(page)).getByTestId('line-track')).toHaveCount(0);
   const shown = await rowsOf(page).count();
   const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
   expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
@@ -162,6 +208,7 @@ test('a session enters Needs you; its row moves to the top of its project only a
   page,
 }) => {
   await open(page);
+  await addPlain(page, ['plain-a', 'plain-b']);
   const quiet = await quietIn(page);
   const before = await laneIds(page, 'shop');
   expect(before.indexOf(quiet)).toBeGreaterThan(0);
@@ -326,7 +373,16 @@ test('the listbox owns only options and groups, and an option reads its key, a s
     .filter({ has: page.locator('.key') })
     .first();
   const key = (await keyed.locator('.key').textContent())!.trim();
-  const title = (await keyed.locator('.title').textContent())!.replace(key, '').trim();
+  const title = (
+    await keyed.locator('.title').evaluate((e) =>
+      [...e.childNodes]
+        .filter((n) => !(n as Element).classList?.contains('k-visually-hidden'))
+        .map((n) => n.textContent)
+        .join(''),
+    )
+  )
+    .replace(key, '')
+    .trim();
   const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   await expect(keyed).toHaveAccessibleName(new RegExp(`^${escape(key)} ${escape(title)}`));
 });
@@ -342,16 +398,11 @@ test('Enter on a run opens its page, its phases on the strip', async ({ page }) 
 
 test('done today folds into "N done today"; a click or the right arrow expands it', async ({ page }) => {
   await boot(page);
-  await page.evaluate(() => {
-    const mock = window.__keltaMock!;
-    const s = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
-    Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
-    mock.emit({ type: 'session.updated', session: structuredClone(s) });
-  });
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  const fold = lane(page, 'shop').getByTestId('home-fold');
-  const done = lane(page, 'shop').locator('[data-state="finished"]');
+  const group = lane(page, 'shop').locator('[data-testid="home-group"][data-workflow="ticket-pass"]');
+  const fold = group.getByTestId('home-fold');
+  const done = group.locator('[data-state="finished"]');
   await expect(fold).toHaveText(/^\s*\d+ done today/);
   await expect(fold).toHaveAccessibleName(/^\d+ done today, hidden$/);
   await expect(done).toHaveCount(0);
@@ -361,12 +412,12 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(fold).toHaveAccessibleName(/^\d+ done today, shown$/);
   await fold.click();
   await expect(done).toHaveCount(0);
-  await lane(page, 'shop').getByTestId('home-row').first().click();
+  await group.getByTestId('home-row').first().click();
   await page.keyboard.press('ArrowRight');
   await expect(done).toHaveCount(n);
 });
 
-test('a restored dormant session is not "done today" unless it finished today', async ({ page }) => {
+test('a plain session that ended or was restored dormant is never "done today" (#892)', async ({ page }) => {
   await boot(page);
   const shopClaude = SESSIONS.shopClaude;
   const restored = '0199a6b2-0000-7000-8000-000000000012';
@@ -388,12 +439,9 @@ test('a restored dormant session is not "done today" unless it finished today', 
   );
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  await lane(page, 'shop').getByTestId('home-fold').click();
-  await expect(row(page, shopClaude)).toHaveAttribute('data-state', 'finished');
-  await expect(row(page, yesterday)).toHaveCount(0);
-  const billingFold = lane(page, 'billing').getByTestId('home-fold');
-  if (await billingFold.count()) await billingFold.click();
-  await expect(row(page, restored)).toHaveCount(0);
+  for (const f of await pane(page).getByTestId('home-fold').all()) await f.click();
+  for (const id of [restored, yesterday]) await expect(row(page, id)).toHaveCount(0);
+  await expect(page.locator(`[data-id="${shopClaude}"][data-state="finished"]`)).toHaveCount(0);
 });
 
 test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
@@ -406,7 +454,7 @@ test('a completed run that ended blocked shows Failed and is not in "N done toda
   await expect(blocked).toContainText('blocked');
   await expect(row(page, 'wf_r4a7b8c9d')).toHaveCount(0);
   const done = lane(page, 'shop').locator('[data-state="finished"]');
-  await lane(page, 'shop').getByTestId('home-fold').click();
+  for (const f of await lane(page, 'shop').getByTestId('home-fold').all()) await f.click();
   await expect(done.filter({ hasText: 'Completed blocked' })).toHaveCount(0);
   await expect(done.filter({ hasText: 'Completed no-ticket' })).toHaveCount(1);
 });
@@ -440,16 +488,11 @@ test('Enter on a row then ⌘0 lands back on that row', async ({ page }) => {
 
 test('an opened "N done today" fold stays open across Terminals and ⌘0', async ({ page }) => {
   await boot(page);
-  await page.evaluate(() => {
-    const mock = window.__keltaMock!;
-    const s = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
-    Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
-    mock.emit({ type: 'session.updated', session: structuredClone(s) });
-  });
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  const fold = lane(page, 'shop').getByTestId('home-fold');
-  const done = lane(page, 'shop').locator('[data-state="finished"]');
+  const group = lane(page, 'shop').locator('[data-testid="home-group"][data-workflow="ticket-pass"]');
+  const fold = group.getByTestId('home-fold');
+  const done = group.locator('[data-state="finished"]');
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
   await expect(fold).toHaveAttribute('aria-label', /shown$/);
@@ -463,6 +506,7 @@ test('with the pointer over Home, an arriving decision moves no row until the po
   page,
 }) => {
   await open(page);
+  await addPlain(page, ['plain-a', 'plain-b']);
   const quiet = await quietIn(page);
   const before = await laneIds(page, 'shop');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -484,17 +528,17 @@ test('with the pointer over Home, an arriving decision moves no row until the po
     .toBe(true);
 });
 
-const quietHome = async (page: Page) => {
+const quietHome = async (page: Page, keep?: string) => {
   await boot(page);
-  await page.evaluate(() => {
+  await page.evaluate((keep) => {
     const mock = window.__keltaMock!;
     for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
       Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
       mock.emit({ type: 'session.updated', session: structuredClone(s) });
     }
-    mock.state.workflowRuns = [];
+    mock.state.workflowRuns = mock.state.workflowRuns.filter((x) => x.run_id === keep);
     window.__kelta!.stores.workflowRuns.list = [];
-  });
+  }, keep);
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
   await expect(page.getByTestId('decision-panel')).toHaveCount(0);
@@ -712,7 +756,7 @@ test('Home shows keycaps only in the footer, tooltips and menus', async ({ page 
   expect(stray).toBe(0);
 });
 
-test('worst case: 80-character titles ellipsize at 240px in compact, 200 sessions scroll without layout shift', async ({
+test('worst case: 80-character plain titles ellipsize across the title and track columns (440px) in compact, 200 sessions scroll without layout shift', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 900, height: 800 });
@@ -746,7 +790,7 @@ test('worst case: 80-character titles ellipsize at 240px in compact, 200 session
   ).toEqual([24]);
   const first = row(page, 'w-0').locator('.title');
   expect(await first.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
-  expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(240);
+  expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(440);
   expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
   expect(await list.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
   const header = page.getByTestId('home-headline');
@@ -768,7 +812,9 @@ test('audit: at most 15 visible controls with one row selected', async ({ page }
       .flatMap((r) => [
         ...(r?.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]') ?? []),
       ])
-      .filter((e) => e.offsetParent !== null && !e.hasAttribute('data-lane')).length;
+      .filter(
+        (e) => e.offsetParent !== null && !e.hasAttribute('data-lane') && e.dataset.testid !== 'home-fold',
+      ).length;
   });
   expect(n).toBeLessThanOrEqual(15);
 });
@@ -1064,7 +1110,7 @@ test('a decision arriving runs exactly one pulse: one iteration of 900 ms, then 
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
-  const quiet = await quietIn(page);
+  const quiet = await quietIn(page, true);
   await needs(page, quiet);
   await expect(row(page, quiet).getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
   await expect.poll(() => pulses(page)).toEqual([[900, 1]]);
@@ -1073,10 +1119,10 @@ test('a decision arriving runs exactly one pulse: one iteration of 900 ms, then 
 
 test('a decision arriving with the pointer over Home runs one pulse, not two (#734)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await quietHome(page);
+  await quietHome(page, 'wf_a1b2c3d4');
   const first = (await laneRowIds(page))[0]!;
   await row(page, first).hover();
-  const arriving = (await rowYs(page))[1]![0];
+  const arriving = SESSIONS.shopClaude;
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;
@@ -1277,11 +1323,11 @@ test('a phase completes on Home: no gap between the solid and the dashed line, t
   await countMotion(page);
   await open(page);
   const track = row(page, SESSIONS.shopClaude).getByTestId('line-track');
-  await expect(track).toHaveAttribute('data-at', 'plan');
+  await expect(track).toHaveAttribute('data-at', '1');
   await expect(track).toHaveAttribute('data-station', 'Spec');
   await hold(page, 210);
   await phase(page, 'wf_a1b2c3d4', 'Code');
-  await expect(track).toHaveAttribute('data-at', 'build');
+  await expect(track).toHaveAttribute('data-at', '2');
   await expect(track).toHaveAttribute('data-station', 'Code');
   await expectNoGap(
     page,
@@ -1309,7 +1355,7 @@ test('a phase completes on the page: the strip draws the same way (#734)', async
 test('a decision arriving on the page pulses the strip lamp once (#734)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
-  const quiet = await quietIn(page);
+  const quiet = await quietIn(page, true);
   await row(page, quiet).click();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-page')).toBeVisible();
@@ -1345,8 +1391,8 @@ test('with reduced motion, opening a lane and Esc run no animation (#662)', asyn
   await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${SESSIONS.shopClaude}`);
   expect(await running(page)).toBe(0);
   await phase(page, 'wf_a1b2c3d4', 'Code');
-  await needs(page, await quietIn(page));
-  await expect(row(page, SESSIONS.shopClaude).getByTestId('line-track')).toHaveAttribute('data-at', 'build');
+  await needs(page, await quietIn(page, true));
+  await expect(row(page, SESSIONS.shopClaude).getByTestId('line-track')).toHaveAttribute('data-at', '2');
   expect(await running(page)).toBe(0);
   expect(await motionCount(page)).toEqual({ vt: 0, animate: 0 });
 });
@@ -1402,8 +1448,7 @@ test.describe('compact at 900x600', () => {
       await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
     ).toEqual([24]);
     for (const d of await stationOffsets(page)) expect(Math.abs(d)).toBeLessThanOrEqual(2);
-    await expect(page.getByTestId('home-stations')).toContainText('Status');
-    await expect(page.getByTestId('home-stations')).toContainText('In state');
+    await expect(page.getByTestId('home-stations')).toHaveCount(0);
     expect(await clippedText(page, 'home-pane')).toEqual([]);
   });
 });
