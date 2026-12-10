@@ -4,6 +4,7 @@
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { STATE_WORD } from '$lib/state';
 import type {
+  CiState,
   ClaudeQuestion,
   GitStatus,
   OutsideSession,
@@ -134,6 +135,22 @@ function p(
 /** The open MCP `ask` question of a live session (#356). */
 export const questionOf = (s: SessionInfo | null | undefined): ClaudeQuestion | null =>
   (s?.lifecycle === 'live' && s.claude?.question) || null;
+
+export type ShipState = 'checks_failed' | 'conflicts' | 'checks_running' | 'ready_to_merge';
+
+export const ciRed = (ci: CiState): boolean => ci === 'failure' || ci === 'error';
+
+export const checkList = (names: readonly string[]): string =>
+  names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
+
+export const shipState = (pr: Pick<PhasePr, 'ci' | 'mergeable'>): ShipState =>
+  ciRed(pr.ci)
+    ? 'checks_failed'
+    : pr.mergeable === false
+      ? 'conflicts'
+      : pr.ci === 'pending'
+        ? 'checks_running'
+        : 'ready_to_merge';
 
 /** `1.8k` for big counts. */
 const short = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${n}`);
@@ -341,9 +358,8 @@ function phaseRow(
     );
   if (pr && atPrHead) {
     const onHead = !pr.decision_head || pr.decision_head === pr.head_sha;
-    const red = pr.ci === 'failure' || pr.ci === 'error';
-    const names = pr.failed_check_names;
-    const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
+    const red = ciRed(pr.ci);
+    const shown = checkList(pr.failed_check_names);
     const detail = red && shown ? `${prLabel} · ${shown}` : prLabel;
     // CI and review are separate axes (#369): the label names the other one too.
     if (pr.decision === 'changes_requested' && onHead)
@@ -414,7 +430,7 @@ function phaseRow(
     );
   // Pushed (the rows above catch unpushed work) and CI not red: ready to leave draft.
   if (pr?.draft) {
-    const red = pr.ci === 'failure' || pr.ci === 'error';
+    const red = ciRed(pr.ci);
     return red
       ? p(
           'draft',
