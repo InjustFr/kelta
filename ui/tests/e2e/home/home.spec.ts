@@ -182,6 +182,17 @@ test("J and K move the focus, Enter opens the selected row's page", async ({ pag
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
+test('one click on a row title opens its page; the rest of the row only selects (#798)', async ({ page }) => {
+  await open(page);
+  const r = row(page, SESSIONS.shopClaude);
+  await expect(r).toHaveCSS('cursor', 'pointer');
+  await r.click();
+  await expect(r).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await r.locator('.title').click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
 test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
   page,
 }) => {

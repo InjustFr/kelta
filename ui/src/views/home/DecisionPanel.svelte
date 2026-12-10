@@ -9,7 +9,7 @@
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sentence } from '$lib/state';
   import { sessions, toasts } from '$lib/stores';
-  import { Button, InlineConfirm, LineSwatch, ping, reveal } from '$lib/ui';
+  import { Button, IconButton, InlineConfirm, LineSwatch, ping, reveal } from '$lib/ui';
 
   import type { FooterKey } from '../../shell/KeyFooter.svelte';
   import { inlineConfirm } from '../../shell/confirm.svelte';
@@ -215,16 +215,18 @@
     guarded(options[i]?.run);
   }
 
+  function cycle(delta: number): void {
+    const next = queue[(queue.indexOf(cur!) + delta + queue.length) % queue.length];
+    if (next) pinned = next.id;
+  }
+
   $effect(() => {
     if (!shown) return;
     return pageKeys({
       ...Object.fromEntries(
         Array.from({ length: 9 }, (_, i) => [`decision.choose.${i + 1}`, () => choose(i)]),
       ),
-      'decision.next': () => {
-        const next = queue[(queue.indexOf(cur!) + 1) % queue.length];
-        if (next) pinned = next.id;
-      },
+      'decision.next': () => cycle(1),
       'lane.reply': () => field?.focus(),
     });
   });
@@ -276,6 +278,23 @@
       data-id={cur.id}
     >
       <p class="meta">
+        {#if queue.length > 1}
+          <IconButton
+            size="sm"
+            icon="chevron-left"
+            label={t('Previous decision')}
+            data-testid="decision-prev"
+            onclick={() => cycle(-1)}
+          />
+          <IconButton
+            size="sm"
+            icon="chevron-right"
+            label={t('Next decision')}
+            chord={chordFor('decision.next')}
+            data-testid="decision-next"
+            onclick={() => cycle(1)}
+          />
+        {/if}
         <span class="ask" data-testid="decision-meta"
           >{t('{what} · {i} of {n}, waiting {time}', {
             what: t(DECISION_WORD[kind]),
@@ -364,6 +383,9 @@
     margin: 0;
     font: var(--type-meta);
     white-space: nowrap;
+  }
+  .meta :global(.k-icon-button) {
+    margin-block: calc((18px - var(--k-control-height-sm)) / 2);
   }
   .ask {
     flex: none;

@@ -62,6 +62,29 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   await expect.poll(async () => (await callsOf(page, 'claude_setup')).length).toBe(1);
 });
 
+test('first run: Enter after the scan creates the project; Create project shows ⌘↩ (#798)', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }),
+  );
+  await firstRun(page);
+  await block(page).getByRole('button', { name: 'Add project...' }).click();
+  await page.getByTestId('project-path').fill('/x/new-proj');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('project-create')).toHaveText('Create project');
+  await expect(page.getByTestId('project-create')).toHaveAttribute('title', '⌘↩');
+  expect(await callsOf(page, 'project_detect')).toHaveLength(1);
+  await page.getByTestId('project-path').fill('/x/other-proj');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await callsOf(page, 'project_detect')).length).toBe(2);
+  expect(await callsOf(page, 'project_create')).toHaveLength(0);
+  await page.getByTestId('project-path').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await callsOf(page, 'project_create')).length).toBe(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('first run: a centred block, Add project... and Set up with Claude as equal buttons, no ring on the pane (#768)', async ({
   page,
 }) => {
@@ -109,6 +132,14 @@ test('projects, nothing running: the open projects as headers; j then Enter open
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('capture')).toBeVisible();
   await expect(page.locator('#capture-project')).toHaveValue(second!);
+});
+
+test('projects, nothing running: a New work button opens the capture sheet (#798)', async ({ page }) => {
+  await nothingRunning(page);
+  const button = block(page).getByRole('button', { name: 'New work' });
+  await expect(button).toHaveClass(/primary/);
+  await button.click();
+  await expect(page.getByTestId('capture')).toBeVisible();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

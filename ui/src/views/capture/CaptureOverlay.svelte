@@ -285,7 +285,13 @@
           onchange={refocus}
         />
       </div>
-      <Toggle label={t('Try 3 ways')} bind:checked={tries} disabled={!hasRepo} onchange={refocus} />
+      <Toggle
+        label={t('Try 3 ways')}
+        bind:checked={tries}
+        disabled={!hasRepo}
+        title={hasRepo ? undefined : t('Needs a project with a git repository')}
+        onchange={refocus}
+      />
       <Button
         variant="primary"
         chord="mod+enter"
