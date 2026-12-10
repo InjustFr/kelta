@@ -40,6 +40,7 @@
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
   import { onStop } from '../work/ui.svelte';
+  import TerminalPane from '../terminal/TerminalPane.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
@@ -134,7 +135,7 @@
   );
   const wordKey = $derived(row ? wordOf(row) : STATE_WORD[phase]);
   const word = $derived(wordKey ? t(wordKey) : '');
-  const status = $derived(statusOf(word, detail, item));
+  const plainStatus = $derived(statusOf(word, detail, item));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
@@ -183,6 +184,15 @@
   const steering = $derived(plain && (phase === 'working' || phase === 'stalled' || redirected));
   const waiting = $derived(plain && !redirected && (phase === 'turn' || phase === 'needs'));
   const isPaused = $derived(!!session && paused.has(session.id));
+  const kelta = $derived(!!session?.claude && !session.claude.host && !runOwn && !compare && !review);
+  const pageKey = $derived(session ? `${content.id}|${session.id}` : null);
+  let kept = $state<string | null>(null);
+  const inPlace = $derived(
+    kelta && pageKey !== null && ((session?.lifecycle === 'live' && phase !== 'failed') || kept === pageKey),
+  );
+  const parked = $derived(kelta && !inPlace && session?.lifecycle === 'dormant');
+  let inTerm = $state(false);
+  const status = $derived(inPlace && isPaused ? t('Paused') : plainStatus);
   const turnHeading = $derived(isPaused ? t('Paused') : word || t('Claude answered'));
   const announced = $derived(word || (waiting ? t('Claude answered') : ''));
   const turnNext = $derived(
@@ -231,6 +241,9 @@
   let root = $state<HTMLElement>();
   let typing = $state(false);
 
+  $effect(() => {
+    if (inPlace) kept = pageKey;
+  });
   $effect(() => {
     if (row?.run) held[content.id] = row.run.run_id;
   });
@@ -289,8 +302,18 @@
     void waiting;
     if (untrack(() => plain && item)) void work.refreshStatus();
   });
+  function resumeHere(): void {
+    pick = 'centre';
+    kept = pageKey;
+    inTerm = true;
+  }
   async function reply(text = ''): Promise<void> {
     pick = 'centre';
+    if (parked) return resumeHere();
+    if (inPlace && !steering) {
+      inTerm = true;
+      return;
+    }
     quote = text;
     if (!steer) replying = true;
     await tick();
@@ -301,7 +324,11 @@
     field?.setSelectionRange(field.value.length, field.value.length);
   }
   function openTerminal(): void {
-    if (compare) {
+    if (parked) resumeHere();
+    else if (inPlace) {
+      pick = 'centre';
+      inTerm = true;
+    } else if (compare) {
       if (live) void revealSession(live.id);
     } else if (row) void openRow(row);
   }
@@ -347,6 +374,7 @@
         else if (session) void reply();
       },
       'lane.drop': drop,
+      ...(inPlace ? { 'page.focus': () => root?.focus() } : {}),
       'page.ship': () => {
         if (shippable && item) void runWorkAction('ship', item);
       },
@@ -400,36 +428,59 @@
         ],
   );
   const footer = $derived<FooterKey[]>(
-    typing && plain
-      ? fieldKeys
-      : [
-          ...(phase === 'failed' && row
-            ? [
-                { ids: ['decision.choose.1'], label: retryLabel(row), keep: true },
-                { ids: ['decision.choose.2'], label: t('Open terminal') },
-              ]
-            : []),
-          ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
-          ...(compare ? compareKeys(row?.attempts ?? 2) : []),
-          ...((compare ? live : session) || toShip
-            ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
-            : []),
-          ...(shippable
-            ? [{ ids: ['page.ship'], label: waiting ? t('Looks done, open review') : undefined }]
-            : []),
-          ...(steering || isPaused
-            ? [{ ids: ['page.pause'], label: isPaused ? t('Continue') : t('Pause') }]
-            : []),
-          ...(waiting && item ? [{ ids: ['lane.diff'], label: t('Full diff') }] : []),
-          ...(droppable ? [{ ids: ['lane.drop'] }] : []),
-          ...(nextDecision ? [{ ids: ['decision.next'] }] : []),
-          { ids: ['page.leave'], keep: true },
-          ...(phase !== 'failed' && row && (!compare || live) ? [{ ids: ['page.terminal'] }] : []),
-          ...(stoppable ? [{ ids: ['session.stop'] }] : []),
+    inTerm && inPlace
+      ? [
+          { ids: ['page.focus'], keep: true },
+          { ids: ['nav.back'], label: t('Back to Home') },
+          { ids: ['terminal.search'] },
           { ids: ['palette.open'] },
-        ],
+        ]
+      : typing && plain
+        ? fieldKeys
+        : [
+            ...(phase === 'failed' && row
+              ? [
+                  { ids: ['decision.choose.1'], label: retryLabel(row), keep: true },
+                  { ids: ['decision.choose.2'], label: t('Open terminal') },
+                ]
+              : []),
+            ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
+            ...(compare ? compareKeys(row?.attempts ?? 2) : []),
+            ...((compare ? live : session) || toShip
+              ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
+              : []),
+            ...(shippable
+              ? [{ ids: ['page.ship'], label: waiting ? t('Looks done, open review') : undefined }]
+              : []),
+            ...(steering || isPaused
+              ? [{ ids: ['page.pause'], label: isPaused ? t('Continue') : t('Pause') }]
+              : []),
+            ...(waiting && item ? [{ ids: ['lane.diff'], label: t('Full diff') }] : []),
+            ...(droppable ? [{ ids: ['lane.drop'] }] : []),
+            ...(nextDecision ? [{ ids: ['decision.next'] }] : []),
+            { ids: ['page.leave'], keep: true },
+            ...(inPlace || parked
+              ? [{ ids: ['page.terminal'], label: parked ? t('Resume') : t('Focus terminal') }]
+              : phase !== 'failed' && row && (!compare || live)
+                ? [{ ids: ['page.terminal'] }]
+                : []),
+            ...(stoppable ? [{ ids: ['session.stop'] }] : []),
+            { ids: ['palette.open'] },
+          ],
   );
 </script>
+
+{#snippet backButton()}
+  <Button
+    size="sm"
+    variant="ghost"
+    icon="arrow-left"
+    aria-label={t('Back to Home')}
+    title={tip(t('Back to Home'), 'page.leave')}
+    data-testid="session-back"
+    onclick={back}>{t('Home')}</Button
+  >
+{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <section
@@ -446,12 +497,19 @@
   tabindex="0"
   role="group"
   aria-label={title}
-  onfocusin={(e) =>
-    (typing = (e.target as Element).matches('[data-testid="steer-field"], [data-testid="claude-reply"]'))}
-  onfocusout={() => (typing = false)}
+  onfocusin={(e) => {
+    const target = e.target as Element;
+    typing = target.matches('[data-testid="steer-field"], [data-testid="claude-reply"]');
+    inTerm = !!target.closest('[data-terminal]');
+  }}
+  onfocusout={() => {
+    typing = false;
+    inTerm = false;
+  }}
 >
   {#if row || item}
     <header class="head" data-testid="session-header">
+      {#if tabId === GLOBAL}{@render backButton()}{/if}
       <div class="id">
         <h1 class="title k-type-display" data-testid="session-title" {title}>
           {#if subjectUrl && row?.key}<a
@@ -489,7 +547,7 @@
         <SteerField
           {session}
           {stoppable}
-          onterminal={openTerminal}
+          onterminal={inPlace ? undefined : openTerminal}
           onstop={(anchor) => stopTarget && stopRow(stopTarget, anchorOf(anchor))}
           onleave={leaveReply}
         />
@@ -505,7 +563,20 @@
             >{doneTask && t('{label}: {why}', { label: doneTask, why: t('Completed') })}</span
           >
         {/key}
-        {#if !steering}
+        {#if inPlace && session && isPaused}
+          <Button
+            size="sm"
+            title={tip(t('Continue'), 'page.pause')}
+            data-testid="session-continue"
+            onclick={() => void resume(session.id)}>{t('Continue')}</Button
+          >
+        {/if}
+        {#if inPlace && waiting && shippable && item}
+          <Button size="sm" data-testid="session-ship-open" onclick={() => void runWorkAction('ship', item)}
+            >{t('Looks done, open review')}</Button
+          >
+        {/if}
+        {#if !steering && !inPlace}
           <Button
             size="sm"
             variant="ghost"
@@ -582,7 +653,11 @@
           </Section>
         {/if}
         {#if plain && session && (!narrow.current || side === 'changes')}
-          <PlainRail tests={session.claude?.tests ?? []} {item} changes={steering || narrow.current} />
+          <PlainRail
+            tests={session.claude?.tests ?? []}
+            {item}
+            changes={steering || narrow.current || inPlace}
+          />
         {/if}
         {#if item && !compare}
           {#if !narrow.current || side === 'pr'}<PullRequest
@@ -594,8 +669,28 @@
           {#if !narrow.current || side === 'log'}<Log {item} />{/if}
         {/if}
       </section>
-      <section class="centre" data-testid="session-centre" hidden={narrow.current && side !== 'centre'}>
-        {#if compare && row}
+      <section
+        class="centre"
+        class:terminal={inPlace}
+        data-testid="session-centre"
+        hidden={narrow.current && side !== 'centre'}
+      >
+        {#if inPlace && session}
+          <TerminalPane
+            projectId={session.project_id}
+            {tabId}
+            paneId="session-page"
+            content={{ kind: 'terminal', session_id: session.id }}
+            visible={visible && (!narrow.current || side === 'centre')}
+            focused={focused && inTerm}
+            onclose={back}
+          />
+        {:else if parked}
+          <h2 class="label">{t('Parked.')}</h2>
+          <p class="said">{t('Resume it to keep working here.')}</p>
+          <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
+          {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
+        {:else if compare && row}
           <Compare
             bind:this={attempts}
             onfocus={(s) => (current = s)}
@@ -620,46 +715,48 @@
         {#if runOwn && !compare}
           <RunCentre detail={runDetail} error={runError} run={runOwn} />
         {/if}
-        {#key session?.id}
-          {#if steering && session}
-            <ClaudeCentre
-              {session}
-              message={said}
-              working={phase === 'working'}
-              focus={false}
-              reply={false}
-              onleave={leaveReply}
-            />
-          {:else if waiting && session}
-            <YourTurn
-              {session}
-              heading={turnHeading}
-              held={inState}
-              {said}
-              focus={here && phase === 'turn'}
-              paused={isPaused}
-              asks={phase === 'needs'}
-              changes={item ? changeText(item) : null}
-              next={turnNext}
-              onleave={leaveReply}
-              onsent={() => paused.delete(session.id)}
-              onresume={() => void resume(session.id)}
-              onship={shippable && item ? () => void runWorkAction('ship', item) : undefined}
-              onnext={() => dispatch('decision.next')}
-              onfull={item ? () => void runWorkAction('review_diff', item) : undefined}
-            />
-          {:else if steer && session && (!review || answering)}
-            <ClaudeCentre
-              {session}
-              message={said}
-              working={phase === 'working'}
-              focus={here && turn}
-              onleave={leaveReply}
-            />
-          {:else if replying && session}
-            <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
-          {/if}
-        {/key}
+        {#if !inPlace && !parked}
+          {#key session?.id}
+            {#if steering && session}
+              <ClaudeCentre
+                {session}
+                message={said}
+                working={phase === 'working'}
+                focus={false}
+                reply={false}
+                onleave={leaveReply}
+              />
+            {:else if waiting && session}
+              <YourTurn
+                {session}
+                heading={turnHeading}
+                held={inState}
+                {said}
+                focus={here && phase === 'turn'}
+                paused={isPaused}
+                asks={phase === 'needs'}
+                changes={item ? changeText(item) : null}
+                next={turnNext}
+                onleave={leaveReply}
+                onsent={() => paused.delete(session.id)}
+                onresume={() => void resume(session.id)}
+                onship={shippable && item ? () => void runWorkAction('ship', item) : undefined}
+                onnext={() => dispatch('decision.next')}
+                onfull={item ? () => void runWorkAction('review_diff', item) : undefined}
+              />
+            {:else if steer && session && (!review || answering)}
+              <ClaudeCentre
+                {session}
+                message={said}
+                working={phase === 'working'}
+                focus={here && turn}
+                onleave={leaveReply}
+              />
+            {:else if replying && session}
+              <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
+            {/if}
+          {/key}
+        {/if}
       </section>
       {#if review && item}
         <aside class="right" data-testid="session-ship">
@@ -687,6 +784,7 @@
       icon="git-branch"
       title={t('Work item not found')}
       body={t('It was finished and removed, or it belongs to another project.')}
+      actions={tabId === GLOBAL ? backButton : undefined}
     />
   {/if}
 </section>
@@ -719,6 +817,10 @@
 
   .session.empty {
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .head > :global([data-testid='session-back']) {
+    flex: none;
   }
 
   .head {
@@ -849,6 +951,11 @@
     padding: var(--k-s3) var(--k-s5);
   }
 
+  .centre.terminal {
+    overflow: hidden;
+    padding: 0;
+  }
+
   .right {
     overflow: auto;
     background: var(--surface-1);
@@ -932,6 +1039,10 @@
       align-items: stretch;
       gap: var(--k-s2);
       padding: var(--k-s2) var(--k-s5);
+    }
+
+    .session.steering .head > :global([data-testid='session-back']) {
+      align-self: flex-start;
     }
 
     .cols,

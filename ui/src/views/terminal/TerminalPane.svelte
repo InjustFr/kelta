@@ -23,7 +23,15 @@
   import { workKey } from '../work/phase';
   import SearchBar from './SearchBar.svelte';
 
-  let { projectId, tabId, paneId, content, visible, focused }: PaneProps<'terminal'> = $props();
+  let {
+    projectId,
+    tabId,
+    paneId,
+    content,
+    visible,
+    focused,
+    onclose,
+  }: PaneProps<'terminal'> & { onclose?: () => void } = $props();
 
   const sessionId = $derived(content.session_id);
   const session = $derived(sessions.get(sessionId));
@@ -174,7 +182,8 @@
   }
 
   function close(): void {
-    closePaneById(projectId, tabId, paneId);
+    if (onclose) onclose();
+    else closePaneById(projectId, tabId, paneId);
   }
 
   async function restart(): Promise<void> {

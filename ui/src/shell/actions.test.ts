@@ -143,6 +143,28 @@ describe('shell actions', () => {
     expect(terminalUi.searchSession).toBe('0199a6b2-0000-7000-8000-000000000001');
   });
 
+  it('terminal.search finds the terminal that has focus, wherever it is shown', async () => {
+    const host = document.createElement('div');
+    host.dataset.terminal = '';
+    host.dataset.session = NVIM;
+    const input = document.createElement('textarea');
+    host.append(input);
+    document.body.append(host);
+    input.focus();
+    await dispatch('terminal.search');
+    host.remove();
+    expect(terminalUi.searchSession).toBe(NVIM);
+  });
+
+  it('nav.back leaves a session page for Home, with its row selected', async () => {
+    ui.view = 'overview';
+    ui.page = { id: CLAUDE, title: 'x' };
+    await dispatch('nav.back');
+    expect(ui.view).toBe('overview');
+    expect(ui.page).toBeNull();
+    expect(ui.select).toEqual({ view: 'overview', key: CLAUDE });
+  });
+
   it('terminal.copy and terminal.paste without a live view do nothing', async () => {
     await expect(dispatch('terminal.copy')).resolves.toBe(true);
     await expect(dispatch('terminal.paste')).resolves.toBe(true);

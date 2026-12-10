@@ -3286,5 +3286,9 @@
     "other": "Übergibt den Fehlschlag und {n} offene Befunde an einen neuen Versuch ab {step}."
   },
   "Pause": "Pause",
-  "Continue": "Fortsetzen"
+  "Continue": "Fortsetzen",
+  "Back to Home": "Zurück zu Home",
+  "Leave the terminal": "Terminal verlassen",
+  "Focus terminal": "Ins Terminal",
+  "Resume it to keep working here.": "Fortsetzen, um hier weiterzuarbeiten."
 }

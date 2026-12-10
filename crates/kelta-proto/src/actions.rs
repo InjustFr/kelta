@@ -200,6 +200,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     // Linux: ctrl+shift+f, the GNOME Terminal / Konsole / Ghostty search chord (#525).
     a!("terminal.search", "Search terminal", ["cmd+f"], Some("/"), Terminal),
     // ctrl+c / ctrl+v stay SIGINT / literal-next on Linux.
+    a!("page.focus", "Leave the terminal", ["cmd+escape"], None, Terminal),
     a!("terminal.copy", "Copy", ["cmd+c"], Some("["), Terminal),
     a!("terminal.paste", "Paste", ["cmd+v"], Some("]"), Terminal),
     a!("settings.open", "Open settings", ["cmd+,"], Some(","), Global),
@@ -304,6 +305,7 @@ mod tests {
             ("terminal.copy", "ctrl+shift+c"),
             ("terminal.paste", "ctrl+shift+v"),
             ("terminal.search", "ctrl+shift+f"),
+            ("page.focus", "ctrl+shift+escape"),
             ("capture.open", "ctrl+shift+n"),
             ("lane.drop", "ctrl+shift+backspace"),
         ] {
