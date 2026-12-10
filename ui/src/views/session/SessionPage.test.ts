@@ -6,7 +6,7 @@ import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { applyUiEvent, layout, projects, sessions, settings, work, workflowRuns } from '$lib/stores';
+import { applyUiEvent, layout, projects, reviews, sessions, settings, work, workflowRuns } from '$lib/stores';
 
 import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
@@ -88,10 +88,25 @@ describe('Session page (work_item pane)', () => {
   });
 
   it('a review page opens on the diff: no reply box, the page keeps focus', async () => {
+    await reviews.load({ kind: 'all' }, 'authored');
     mount('0199a6b2-0000-7000-8000-000000000008');
     await screen.findByTestId('diff-view');
     expect(screen.queryByTestId('claude-reply')).toBeNull();
+    expect(screen.getByTestId('session-status').textContent).toBe('Review ready');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('session-page')));
+  });
+
+  it('an armed item whose Claude asks keeps its reply box, and the header button writes to Claude', async () => {
+    const A003 = '0199a6b2-0000-7000-8000-00000000a003';
+    const sid = '0199a6b2-0000-7000-8000-000000000008';
+    await reviews.load({ kind: 'all' }, 'authored');
+    work.upsert({ ...work.get(A003)!, auto_finish: true });
+    sessions.byId[sid] = { ...sessions.byId[sid]!, status: 'needs_input' };
+    mount(sid);
+    await screen.findByTestId('diff-view');
+    expect(screen.getByTestId('session-status').textContent).toMatch(/^Needs you/);
+    expect(await screen.findByTestId('claude-reply')).toBeTruthy();
+    expect(screen.getByTestId('session-reply').textContent?.trim()).toBe('Write to Claude');
   });
 
   it("the header's time in state is the Home row's time text", async () => {

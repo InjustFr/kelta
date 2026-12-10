@@ -114,6 +114,8 @@
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
   const review = $derived(!compare && reviewing(item, phase));
+  const answering = $derived(row?.state === 'needs' || row?.state === 'working');
+  const toShip = $derived(review && row?.state !== 'needs');
   type Side = 'centre' | 'plan' | 'pr' | 'log';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
@@ -199,7 +201,7 @@
         if (row) void openRow(row);
       },
       'lane.reply': () => {
-        if (review) ship?.request();
+        if (toShip) ship?.request();
         else if (session) void reply();
       },
       'lane.drop': drop,
@@ -220,7 +222,7 @@
       : row
         ? [{ ids: ['page.terminal'] }]
         : []),
-    ...(session || review ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }] : []),
+    ...(session || toShip ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
     ...(compare ? compareKeys(row?.attempts ?? 2) : []),
@@ -275,11 +277,11 @@
           size="sm"
           variant="ghost"
           icon={ICON_FOR.send}
-          title={tip(review ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
+          title={tip(toShip ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
           data-testid="session-reply"
-          disabled={!session && !review}
-          onclick={() => (review ? ship?.request() : void reply())}
-          >{review ? t('Request changes') : t('Write to Claude')}</Button
+          disabled={!session && !toShip}
+          onclick={() => (toShip ? ship?.request() : void reply())}
+          >{toShip ? t('Request changes') : t('Write to Claude')}</Button
         >
         <Button
           size="sm"
@@ -333,7 +335,7 @@
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
         {/if}
-        {#if steer && session && !review}
+        {#if steer && session && (!review || answering)}
           <ClaudeCentre
             {session}
             message={said}
