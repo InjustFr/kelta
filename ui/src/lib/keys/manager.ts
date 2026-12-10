@@ -417,7 +417,10 @@ export class KeyManager {
       return false;
     const ctx = this.#context(event);
     const page =
-      ctx.textInput && !ctx.overlay && event.target instanceof Element
+      ctx.textInput &&
+      !ctx.overlay &&
+      event.target instanceof Element &&
+      !event.target.closest('[role="search"]')
         ? event.target.closest<HTMLElement>('[data-page]')
         : null;
     page?.focus({ preventScroll: true });

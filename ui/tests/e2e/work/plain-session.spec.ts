@@ -176,6 +176,8 @@ test('search finds the terminal in place; the Terminals view shows the same view
   await page.keyboard.press('Control+Shift+F');
   await expect(page.getByTestId('terminal-search')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('terminal-search')).toHaveCount(0);
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
   const live = () => page.evaluate(() => window.__kelta!.stores.sessions.all.length);
   const before = await live();
 

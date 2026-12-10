@@ -223,7 +223,7 @@
   const side = $derived(sides.some((s) => s.id === pick) ? pick : 'centre');
   const here = $derived(visible && focused && (!narrow.current || side === 'centre'));
   const centreKeys = $derived(
-    phase === 'failed' && row
+    phase === 'failed' && row && !inPlace
       ? ['decision.choose.1', 'decision.choose.2']
       : review && item
         ? reviewKeys(false)
@@ -284,6 +284,7 @@
     untrack(() => {
       replying = false;
       quote = '';
+      kept = null;
       if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
     });
   });
@@ -438,7 +439,7 @@
       : typing && plain
         ? fieldKeys
         : [
-            ...(phase === 'failed' && row
+            ...(phase === 'failed' && row && !inPlace
               ? [
                   { ids: ['decision.choose.1'], label: retryLabel(row), keep: true },
                   { ids: ['decision.choose.2'], label: t('Open terminal') },
