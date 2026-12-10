@@ -3173,5 +3173,5 @@
   "Screen reader mode for terminals": "Mode lecteur d’écran pour les terminaux",
   "Lets screen readers such as VoiceOver or Orca read terminal output.": "Les lecteurs d’écran comme VoiceOver ou Orca peuvent lire la sortie du terminal.",
   "accessibility": "accessibilité",
-  "Stopped “{name}”": "Arrêt de « {name} »"
+  "Stopped “{name}”": "« {name} » arrêté"
 }

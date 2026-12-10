@@ -348,7 +348,7 @@
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null
-      ? [{ ids: ['page.undo'] }]
+      ? [{ ids: ['page.undo'], keep: true }]
       : armed
         ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
         : []),
