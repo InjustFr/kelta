@@ -1,7 +1,7 @@
 // Empty and first-run states (DIRECTION #570 §11, #587) on the IPC mock.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf } from '../shell/helpers';
+import { boot, callsOf, cssColor } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -194,6 +194,30 @@ test('projects, nothing running: the specimen below the project headers with the
   await expect(footer(page)).toContainText('Move');
   await expect(footer(page)).not.toContainText('New work');
 });
+
+test('projects, nothing running: the specimen keeps its station names at 680px (#879)', async ({ page }) => {
+  await page.setViewportSize({ width: 680, height: 900 });
+  await nothingRunning(page);
+  const stations = specimen(page).getByTestId('home-specimen-stations');
+  await expect(stations).toBeVisible();
+  await expect(stations.locator('.names > span')).toHaveText(stationNames);
+});
+
+for (const width of [1440, 1000]) {
+  test(`projects, nothing running: the specimen stands 32px or more under the last project head at ${width}px, in ink-3 (#879)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await nothingRunning(page);
+    const sp = (await specimen(page).boundingBox())!;
+    const last = (await pane(page).getByTestId('home-lane-head').last().boundingBox())!;
+    expect(sp.y - (last.y + last.height)).toBeGreaterThanOrEqual(32);
+    await expect(specimen(page).locator('.sample .title')).toHaveCSS(
+      'color',
+      await cssColor(page, 'var(--ink-3)'),
+    );
+  });
+}
 
 test('projects, nothing running: ⌘0, Shift+Tab, Tab draw no frame on the pane, the ring on the focused control (#819)', async ({
   page,
