@@ -24,7 +24,7 @@ import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/sto
 
 import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
-import { closePaneAndStop, revealSession } from '../../shell/nav';
+import { closePaneAndStop, railProjects, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
 import { prOf, sessionWorkTitle } from '../work/live';
 import { shipState } from '../work/phase';
@@ -363,18 +363,36 @@ export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): Decisio
   return reviewReady(r.item) ? 'review' : 'turn';
 }
 
-/** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
-export function decisions<T extends BaseRow = BaseRow>(rows: readonly T[] = homeRows() as T[]): T[] {
-  const rank = (r: T) => KINDS.indexOf(kindOf(r)!);
-  return rows
-    .filter((r) => kindOf(r))
-    .sort(
-      (a, b) =>
-        rank(a) - rank(b) || a.since - b.since || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
-    );
+export const PINNED_LAST = 2;
+
+export const pin = (r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): number => {
+  const k = kindOf(r);
+  return !k ? PINNED_LAST + 1 : k === 'failed' ? PINNED_LAST : k === 'question' ? 0 : 1;
+};
+
+/** The order of open rows inside a lane: Needs you, the other decisions, Failed (each oldest first), then the rest by start time; ties by title, id. */
+export function inLane<T extends BaseRow & { at?: number }>(a: T, b: T): number {
+  return (
+    pin(a) - pin(b) ||
+    (pin(a) <= PINNED_LAST ? (a.at ?? a.since) - (b.at ?? b.since) : a.started - b.started) ||
+    a.title.localeCompare(b.title) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
-/** `attention.next` / `attention.prev`: Needs you rows, then Your turn, each oldest first as Home orders them, cycling; HUD `Needs you · SHOP-142, 2 of 5`. */
+/** The decisions waiting (#651, #656), in the order Home shows them: lane by lane in `rail` order, inside a lane Needs you, then Your turn, Review ready and keep-one, then Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
+export function decisions<T extends BaseRow & { at?: number } = BaseRow>(
+  rows: readonly T[] = homeRows() as T[],
+  rail: readonly ProjectInfo[] = railProjects(),
+): T[] {
+  const lane = (r: T) => {
+    const i = rail.findIndex((p) => p.id === r.project?.id);
+    return i < 0 ? rail.length : i;
+  };
+  return rows.filter((r) => kindOf(r)).sort((a, b) => lane(a) - lane(b) || inLane(a, b));
+}
+
+/** `attention.next` / `attention.prev`: the decisions in `decisions()` order, cycling; HUD `Needs you · SHOP-142, 2 of 5`. */
 export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   flushJump();
   const queue = decisions();

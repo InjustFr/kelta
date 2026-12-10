@@ -416,7 +416,7 @@ test('with the pointer over Home, an arriving decision moves no row until the po
       const now = await laneIds(page, 'shop');
       const above = now.slice(0, now.indexOf(quiet));
       const states = await Promise.all(above.map((id) => row(page, id).getAttribute('data-state')));
-      return states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet) < before.indexOf(quiet);
+      return states.every((s) => s === 'needs') && now.indexOf(quiet) < before.indexOf(quiet);
     })
     .toBe(true);
 });
@@ -609,7 +609,7 @@ test('a headline phrase filters the list; Esc clears it', async ({ page }) => {
   await expect(needs).toHaveAttribute('aria-pressed', 'true');
   const states = await rowsOf(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.state));
   expect(states.length).toBeGreaterThan(0);
-  expect(states.every((s) => s === 'needs' || s === 'turn')).toBe(true);
+  expect(states.every((s) => s === 'needs')).toBe(true);
   await page.keyboard.press('Escape');
   await expect(needs).toHaveAttribute('aria-pressed', 'false');
   await expect(rowsOf(page)).toHaveCount(all);
