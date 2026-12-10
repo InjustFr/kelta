@@ -5,8 +5,10 @@
 
   import { pageKeys } from '../../shell/pageKeys';
   import { tip } from '../../shell/labels';
-  import { armMerge, disarmMerge } from '../work/fixloop.svelte';
-  import { mergingWord, type ReviewDraft } from './review.svelte';
+  import { armMerge, disarmMerge, fixChecks, rebase } from '../work/fixloop.svelte';
+  import { prOf } from '../work/live';
+  import { checkList } from '../work/phase';
+  import { mergingWord, shipBlock, shipOf, type ReviewDraft } from './review.svelte';
 
   interface Props {
     item: WorkItem;
@@ -21,6 +23,23 @@
   const hasDeploy = $derived(project?.deploy_after_merge != null);
   const deployDefault = $derived(project?.deploy_after_merge ?? false);
   let deploy = $derived(deployDefault);
+  const ship = $derived(shipOf(item));
+  const block = $derived(shipBlock(item, ship));
+  const failing = $derived(checkList(prOf(item)?.failed_check_names ?? []));
+  const title = $derived(
+    item.auto_finish
+      ? mergingWord(item)
+      : (block ?? (ship === 'checks_running' ? t('Checks running') : t('Review ready'))),
+  );
+  const approve = $derived(
+    ship === 'checks_running' ? t('Approve and merge after CI') : t('Approve and merge now'),
+  );
+  const says = $derived({
+    ready_to_merge: t('Approve now and it merges right away.'),
+    checks_running: t('Approve now and it merges as soon as CI passes.'),
+    checks_failed: failing ? t('Failing: {checks}.', { checks: failing }) : t('A check failed.'),
+    conflicts: t('Rebase onto {base}, then approve.', { base: item.base }),
+  });
 
   export function request(): void {
     field?.focus();
@@ -30,7 +49,7 @@
     if (!active) return;
     return pageKeys({
       'lane.approve': () => {
-        if (!item.auto_finish) void armMerge(item, hasDeploy && deploy);
+        if (!item.auto_finish && !block) void armMerge(item, hasDeploy && deploy);
       },
       ...(item.auto_finish ? { 'page.cancel': () => void disarmMerge(item) } : {}),
     });
@@ -40,13 +59,15 @@
 <div class="ship">
   <section
     class="decision"
-    class:open={!item.auto_finish}
+    class:open={!item.auto_finish && !block}
     data-testid="ship-decision"
-    aria-label={item.auto_finish ? mergingWord(item) : t('Review ready')}
+    aria-label={title}
   >
-    <div class="meta">{item.auto_finish ? mergingWord(item) : t('Review ready')}</div>
+    <div class="meta" data-testid="ship-title">{title}</div>
     <p class="say">
-      <span class:off={item.auto_finish}>{t('Approve now and it merges as soon as CI passes.')}</span>
+      {#each Object.entries(says) as [k, text] (k)}
+        <span class:off={item.auto_finish || k !== ship}>{text}</span>
+      {/each}
       <span class:off={!item.auto_finish} data-testid="ship-cancels"
         >{t('Sending changes back cancels the merge.')}</span
       >
@@ -57,12 +78,20 @@
         title={tip(t('Cancel the merge'), 'page.undo')}
         onclick={() => void disarmMerge(item)}>{t('Cancel the merge')}</Button
       >
+    {:else if ship === 'checks_failed'}
+      <Button variant="primary" data-testid="ship-fix" onclick={() => void fixChecks(item)}
+        >{t('Send failures to Claude')}</Button
+      >
+    {:else if ship === 'conflicts'}
+      <Button variant="primary" data-testid="ship-rebase" onclick={() => void rebase(item, 'base')}
+        >{t('Rebase')}</Button
+      >
     {:else}
       <Button
         variant="primary"
         data-testid="ship-approve"
-        title={tip(t('Approve and merge after CI'), 'lane.approve')}
-        onclick={() => void armMerge(item, hasDeploy && deploy)}>{t('Approve and merge after CI')}</Button
+        title={tip(approve, 'lane.approve')}
+        onclick={() => void armMerge(item, hasDeploy && deploy)}>{approve}</Button
       >
     {/if}
     {#if hasDeploy}

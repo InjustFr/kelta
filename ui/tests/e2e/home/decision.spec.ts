@@ -44,6 +44,16 @@ async function only(page: Page, patch: Record<string, Patch>): Promise<void> {
   await expect(page.getByTestId('home-listbox')).toBeFocused();
 }
 
+async function setPr(page: Page, patch: Record<string, unknown>): Promise<void> {
+  await page.evaluate((patch) => {
+    const mock = window.__keltaMock!;
+    Object.assign(mock.state.reviews.find((r) => r.review.ref.number === 13)!.review, patch);
+    mock.emit({ type: 'reviews.changed', scope: { kind: 'all' }, new_keys: [] });
+  }, patch);
+}
+
+const rowOf = (page: Page) => page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
+
 async function twoQuestions(page: Page): Promise<void> {
   await boot(page);
   await only(page, {
@@ -437,4 +447,68 @@ test('a decision arriving while Home is focused and nothing was asked opens the 
   await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
   await dismissToast(page);
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Alpha');
+});
+
+test('CI failed: Checks failed names the check, no Review ready on Home or the page, the primary sends failures (#792)', async ({
+  page,
+}) => {
+  await boot(page);
+  await setPr(page, { ci: 'failure', failed_check_names: ['test (ubuntu)'] });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(rowOf(page).locator('.status')).toContainText('Checks failed');
+  await expect(page.getByText('Review ready')).toHaveCount(0);
+  await rowOf(page).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-status')).toHaveText(/^Your turn, Checks failed/);
+  await expect(page.getByTestId('ship-title')).toHaveText('Checks failed');
+  await expect(page.locator('[data-testid="ship-decision"] .say > span:not(.off)')).toHaveText(
+    'Failing: test (ubuntu).',
+  );
+  await expect(page.getByText('Review ready')).toHaveCount(0);
+  await expect(page.getByTestId('ship-approve')).toHaveCount(0);
+  await page.keyboard.press('a');
+  await page.getByTestId('ship-fix').click();
+  await expect.poll(() => callsOf(page, 'work_feedback')).toHaveLength(1);
+  expect((await callsOf(page, 'work_feedback'))[0]!.args?.id).toBe(A003);
+  expect(await callsOf(page, 'work_arm_merge')).toEqual([]);
+});
+
+test('conflict: Conflicts with main on Home and the page, the primary rebases (#792)', async ({ page }) => {
+  await boot(page);
+  await setPr(page, { mergeable: false });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(rowOf(page).locator('.status')).toContainText('Conflicts with main');
+  await rowOf(page).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-status')).toHaveText(/^Your turn, Conflicts with main/);
+  await expect(page.getByTestId('ship-title')).toHaveText('Conflicts with main');
+  await page.keyboard.press('a');
+  await page.getByTestId('ship-rebase').click();
+  await expect.poll(() => callsOf(page, 'work_rebase')).toHaveLength(1);
+  expect((await callsOf(page, 'work_rebase'))[0]!.args?.op).toMatchObject({ kind: 'start', onto: 'base' });
+  expect(await callsOf(page, 'work_arm_merge')).toEqual([]);
+});
+
+test('no CI and clean: Review ready on Home, A arms on Home and on the page, the panel merges now (#792)', async ({
+  page,
+}) => {
+  await boot(page);
+  await setPr(page, { ci: 'none' });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="review"]')).toHaveText(
+    /^1 review ready/,
+  );
+  await expect(rowOf(page).locator('.word')).toHaveText('Review ready');
+  await rowOf(page).click();
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
+  await page.keyboard.press('u');
+  await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
+  await rowOf(page).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ship-title')).toHaveText('Review ready');
+  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge now');
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(2);
 });

@@ -44,7 +44,7 @@
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
   import { compareKeys, lastMessage, stations } from './page';
-  import { draftFor, reviewing, reviewKeys } from './review.svelte';
+  import { draftFor, reviewing, reviewKeys, shipBlock } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
@@ -245,7 +245,7 @@
           { ids: ['decision.choose.2'], label: t('Open terminal') },
         ]
       : []),
-    ...(review ? reviewKeys(!!item?.auto_finish) : []),
+    ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
     ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     ...((session && !compare) || toShip
       ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }]

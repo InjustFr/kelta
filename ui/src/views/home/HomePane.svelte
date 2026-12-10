@@ -33,7 +33,9 @@
   import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
   import { openPage } from '../session/page';
+  import { shipBlock } from '../session/review.svelte';
   import { blockedReason } from '../work/actions';
+  import { armMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
@@ -225,6 +227,7 @@
   }
 
   const curItem = $derived(cur?.item ?? null);
+  const approveBlocked = $derived(!!curItem && !curItem.auto_finish && !!shipBlock(curItem));
   const panelDrop = $derived(
     panelRow && kindOf(panelRow) === 'failed' && canDrop(panelRow) ? panelRow : null,
   );
@@ -252,7 +255,9 @@
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
       },
       'lane.approve': () => {
-        if (curItem) void dispatch('work.merge', { id: curItem.id });
+        if (!curItem || approveBlocked) return;
+        if (cur && kindOf(cur) === 'review') void armMerge(curItem);
+        else void dispatch('work.merge', { id: curItem.id });
       },
       'lane.drop': () => {
         if (dropTarget && canDrop(dropTarget) && inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
@@ -283,7 +288,7 @@
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
-    ...(curItem && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
+    ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null ? [{ ids: ['page.undo'] }] : []),
     { ids: ['page.new'] },
