@@ -674,6 +674,57 @@ test('no CI and clean: Review ready on Home, A arms on Home and on the page, the
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(2);
 });
 
+test('an armed merge keeps its Cancel through a drop and U; then U on the armed row disarms it (#813)', async ({
+  page,
+}) => {
+  await boot(page);
+  await setPr(page, { ci: 'none' });
+  await only(page, {
+    [REVIEW]: { status: 'done', attention: 'done' },
+    [SESSIONS.billingClaude]: { exit_code: 1 },
+  });
+  await rowOf(page).click();
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  const failed = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`);
+  await failed.click();
+  await page.keyboard.press(DROP);
+  await page.keyboard.press(DROP);
+  await expect(failed).toHaveCount(0);
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText('merges when ready');
+  await expect(toasts).toContainText('Dropped ');
+  await page.keyboard.press('u');
+  await expect(failed).toBeVisible();
+  await expect(toasts).not.toContainText('Dropped ');
+  await expect(toasts).toContainText('merges when ready');
+  await dismissToast(page);
+  await expect(toasts).not.toContainText('merges when ready');
+  await rowOf(page).click();
+  await expect(page.getByTestId('key-footer')).toContainText('Cancel the merge');
+  expect(await callsOf(page, 'work_disarm_merge')).toEqual([]);
+  await page.keyboard.press('u');
+  await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
+  expect((await callsOf(page, 'work_disarm_merge'))[0]!.args?.id).toBe(A003);
+});
+
+test('an armed row whose merge already happened offers no Cancel the merge', async ({ page }) => {
+  await boot(page);
+  await setPr(page, { ci: 'none' });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await rowOf(page).click();
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  await dismissToast(page);
+  await expect(page.getByTestId('key-footer')).toContainText('Cancel the merge');
+  await page.evaluate((id) => {
+    const w = window.__keltaMock!.state.work.find((x) => x.id === id)!;
+    w.state = { kind: 'merged', detail: null };
+    window.__keltaMock!.emit({ type: 'work.updated', work: structuredClone(w) });
+  }, A003);
+  await expect(page.getByTestId('key-footer')).not.toContainText('Cancel the merge');
+});
+
 const status = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"] .status`);
 const PASTE = (s: string) => `\x1b[200~${s}\x1b[201~`;
 

@@ -193,7 +193,7 @@ test('one click on a row title opens its page; the rest of the row only selects 
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
-test('a double click on a row title opens once and never clicks inside the page (#818)', async ({ page }) => {
+async function overlapMergeButton(page: Page) {
   const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
   await open(page);
   await page.evaluate((id) => {
@@ -222,11 +222,56 @@ test('a double click on a row title opens once and never clicks inside the page 
   expect(aligned.y).toBeLessThan(merge.y + merge.height);
   expect(aligned.y + aligned.height).toBeGreaterThan(merge.y);
   await page.evaluate(() => ((window as unknown as { pageClicks: number }).pageClicks = 0));
-  await title.dblclick({ position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 } });
+  return {
+    REVIEW,
+    title,
+    position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 },
+    point: { x: merge.x + 8, y: merge.y + merge.height / 2 },
+  };
+}
+
+const pageClicks = (page: Page) =>
+  page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks);
+
+test('a double click on a row title opens once and never clicks inside the page (#818)', async ({ page }) => {
+  const { REVIEW, title, position } = await overlapMergeButton(page);
+  await title.dblclick({ position });
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await expect(page.getByTestId('session-page')).toHaveCount(1);
-  expect(await page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks)).toBe(0);
-  expect(await callsOf(page, 'work_arm_merge')).toEqual([]);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+});
+
+test('a slow double click, 600 ms between its clicks, never reaches the page (#827)', async ({ page }) => {
+  const { REVIEW, title, position, point } = await overlapMergeButton(page);
+  await title.click({ position });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await page.waitForTimeout(600);
+  await page.evaluate(({ x, y }) => {
+    document
+      .elementFromPoint(x, y)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+  }, point);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toHaveCount(1);
+});
+
+test('a triple click on a row title never reaches the page (#827)', async ({ page }) => {
+  const { REVIEW, title, position } = await overlapMergeButton(page);
+  await title.click({ position, clickCount: 3 });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+});
+
+test('after the open, a single click on the page works (#827)', async ({ page }) => {
+  const { REVIEW, title, position, point } = await overlapMergeButton(page);
+  await title.click({ position });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId('merge-dialog')).toBeVisible();
+  expect(await pageClicks(page)).toBe(1);
 });
 
 test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
@@ -526,6 +571,26 @@ test('⌘⌫ drops a failed run row after the confirm; U brings it back', async 
   await expect(page.getByTestId('toasts')).toContainText(/Dropped /);
   await page.keyboard.press('u');
   await expect(failed).toBeVisible();
+});
+
+test('two drops within 10 s share one toast "Dropped 2"; U brings both back and no session is stopped (#813)', async ({
+  page,
+}) => {
+  await open(page);
+  for (const id of [FAILED, 'wf_f6a7b8c9']) {
+    await row(page, id).click();
+    await page.keyboard.press(DROP);
+    await page.keyboard.press(DROP);
+    await expect(row(page, id)).toHaveCount(0);
+  }
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText('Dropped 2');
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
+  await page.keyboard.press('u');
+  await expect(row(page, FAILED)).toBeVisible();
+  await expect(row(page, 'wf_f6a7b8c9')).toBeVisible();
+  await expect(toasts).not.toContainText('Dropped');
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
 test('⌘⌫ on a row that cannot be dropped says why', async ({ page }) => {

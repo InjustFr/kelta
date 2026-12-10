@@ -1,3 +1,21 @@
+<script module lang="ts">
+  let releaseRepeatGuard: (() => void) | undefined;
+
+  function dropRepeatClicks(): void {
+    releaseRepeatGuard?.();
+    const guard = (e: MouseEvent) => {
+      if (e.detail < 2) return releaseRepeatGuard?.();
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener('click', guard, true);
+    releaseRepeatGuard = () => {
+      window.removeEventListener('click', guard, true);
+      releaseRepeatGuard = undefined;
+    };
+  }
+</script>
+
 <script lang="ts">
   // One Home row (#658): 28px, one line: title, track, status word, time in the state.
   import { t } from '$lib/i18n/index.svelte';
@@ -34,16 +52,6 @@
     if (on) timer = setTimeout(() => (tip = true), 500);
   }
   $effect(() => () => clearTimeout(timer));
-
-  function dropRepeatClicks(): void {
-    const stop = (e: MouseEvent) => {
-      if (e.detail < 2) return;
-      e.stopPropagation();
-      e.preventDefault();
-    };
-    window.addEventListener('click', stop, true);
-    setTimeout(() => window.removeEventListener('click', stop, true), 400);
-  }
 </script>
 
 <button

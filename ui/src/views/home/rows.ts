@@ -286,16 +286,32 @@ export function dropBlocked(r: {
 
 export const canDrop = (r: Parameters<typeof dropBlocked>[0]): boolean => !dropBlocked(r);
 
-/** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends (a run stays hidden, its session untouched); U brings it back. */
+let dropBatch: { toast: number; rows: (BaseRow | HomeRow)[] } | null = null;
+
+/** ⌘⌫ confirmed: the row hides now. Drops in a row share one undo toast ("Dropped 2"), each restarting its 10 s; U brings the whole batch back; their sessions close only when it ends (a run stays hidden, its session untouched). */
 export function dropRow(r: BaseRow | HomeRow): void {
   if (!canDrop(r)) return;
-  const s = isRunRow(r) ? null : r.session;
   dropped.add(r.id);
-  toasts.undoable(
-    t('Dropped {what}', { what: r.key ?? r.title }),
-    () => dropped.delete(r.id),
-    () => (s ? void closeSession(s).finally(() => dropped.delete(r.id)) : keepDropped(r.id)),
-  );
+  const prev = dropBatch?.toast === toasts.undoId ? dropBatch : null;
+  const rows = [...(prev?.rows ?? []), r];
+  dropBatch = {
+    rows,
+    toast: toasts.undoable(
+      rows.length > 1
+        ? t('Dropped {n}', { n: rows.length })
+        : t('Dropped {what}', { what: r.key ?? r.title }),
+      () => rows.forEach((x) => dropped.delete(x.id)),
+      () => rows.forEach(commitDrop),
+      undefined,
+      prev?.toast,
+    ),
+  };
+}
+
+function commitDrop(r: BaseRow | HomeRow): void {
+  const s = isRunRow(r) ? null : r.session;
+  if (s) void closeSession(s).finally(() => dropped.delete(r.id));
+  else keepDropped(r.id);
 }
 
 function keepDropped(id: string): void {
