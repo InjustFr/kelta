@@ -133,6 +133,27 @@ describe('dropRow (⌘⌫, #661)', () => {
     await vi.waitFor(() => expect(kills().map((c) => (c.args as { id: string }).id)).toEqual([row.id]));
   });
 
+  it('drops in a row share one toast "Dropped 2": U brings both back; the session closes only when it ends (#813)', async () => {
+    const row = claudeRow();
+    const run = homeRows().find((r) => isRunRow(r) && r.state === 'failed')!;
+    const drops = () => toasts.list.map((e) => e.toast.text).filter((x) => x.startsWith('Dropped'));
+    dropRow(row);
+    vi.advanceTimersByTime(5_000);
+    dropRow(run);
+    expect(drops()).toEqual(['Dropped 2']);
+    expect(toasts.undo()).toBe(true);
+    expect([row.id, run.id].every((id) => homeRows().some((r) => r.id === id))).toBe(true);
+    dropRow(row);
+    dropRow(run);
+    vi.advanceTimersByTime(9_999);
+    expect(kills()).toEqual([]);
+    vi.advanceTimersByTime(1);
+    await vi.waitFor(() => expect(kills().map((c) => (c.args as { id: string }).id)).toEqual([row.id]));
+    expect(JSON.parse(localStorage.getItem('kelta.droppedRuns.v1')!)).toContain(run.id);
+    dropped.delete(run.id);
+    localStorage.clear();
+  });
+
   it('an ended run can be dropped; a running one says why not', () => {
     const runs = homeRows().filter(isRunRow);
     expect(dropBlocked(runs.find((r) => r.run!.status == null)!)).toBe('Stop the run first, then drop it');

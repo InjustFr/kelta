@@ -573,6 +573,26 @@ test('⌘⌫ drops a failed run row after the confirm; U brings it back', async 
   await expect(failed).toBeVisible();
 });
 
+test('two drops within 10 s share one toast "Dropped 2"; U brings both back and no session is stopped (#813)', async ({
+  page,
+}) => {
+  await open(page);
+  for (const id of [FAILED, 'wf_f6a7b8c9']) {
+    await row(page, id).click();
+    await page.keyboard.press(DROP);
+    await page.keyboard.press(DROP);
+    await expect(row(page, id)).toHaveCount(0);
+  }
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts).toContainText('Dropped 2');
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
+  await page.keyboard.press('u');
+  await expect(row(page, FAILED)).toBeVisible();
+  await expect(row(page, 'wf_f6a7b8c9')).toBeVisible();
+  await expect(toasts).not.toContainText('Dropped');
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
+});
+
 test('⌘⌫ on a row that cannot be dropped says why', async ({ page }) => {
   await open(page);
   await row(page, 'wf_b2c3d4e5').click();
