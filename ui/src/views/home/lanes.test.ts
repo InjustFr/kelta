@@ -109,18 +109,25 @@ describe('lanes', () => {
 
   it('has 30 items', () => expect(rows.length).toBe(30));
 
-  it('groups by project in rail order, pins Needs you and Your turn oldest first, then Failed, the rest by start time', () => {
+  it('groups by project in rail order, pins Needs you, then Your turn, then Failed, each oldest first, the rest by start time', () => {
     expect(ls.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs']);
     const open = (k: string) => lane(k).open;
     const shop = open('shop');
-    // the turn one (80 min) before the two Needs you (50 min), then failed, then working by start
-    expect(shop.slice(0, 3).map((r) => r.state)).toEqual(['turn', 'needs', 'needs']);
+    // the two Needs you (50 min) before the older turn one (80 min), then failed, then working by start
+    expect(shop.slice(0, 3).map((r) => r.state)).toEqual(['needs', 'needs', 'turn']);
     expect(shop.slice(3, 5).map((r) => r.state)).toEqual(['failed', 'failed']);
     const working = shop.slice(5);
     expect(working.every((r) => r.state === 'working')).toBe(true);
     expect(working.map((r) => r.started)).toEqual([...working.map((r) => r.started)].sort((a, b) => a - b));
     expect(open('ops')[0]!.state).toBe('turn');
     expect(open('docs')[0]!.state).toBe('failed');
+  });
+
+  it('an older Your turn row sits below a newer Needs you row', () => {
+    const turn = row({ id: 'turn', state: 'turn', at: 1 });
+    const needs = row({ id: 'needs', state: 'needs', at: 2 });
+    const failed = row({ id: 'failed', state: 'failed', at: 0 });
+    expect(ids(lanes([failed, turn, needs], PROJECTS, NOW)[0]!.open)).toEqual(['needs', 'turn', 'failed']);
   });
 
   it('order is stable: shuffled input, same lanes', () => {
