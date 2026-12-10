@@ -496,6 +496,25 @@ test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ dr
   expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
+test('clicking Undo on the drop toast keeps focus on the list: ArrowDown still moves the selection', async ({
+  page,
+}) => {
+  await open(page);
+  const shop = row(page, SESSIONS.shopClaude);
+  await shop.click();
+  await page.keyboard.press(DROP);
+  await page.keyboard.press(DROP);
+  await expect(shop).toHaveCount(0);
+  await expect(listbox(page)).toBeFocused();
+  await page.getByTestId('toasts').getByRole('button', { name: /Undo/ }).click();
+  await expect(shop).toBeVisible();
+  await expect(listbox(page)).toBeFocused();
+  const selected = page.locator('[data-testid="home-row"][aria-selected="true"]');
+  const before = await selected.getAttribute('data-id');
+  await page.keyboard.press('ArrowDown');
+  await expect(selected).not.toHaveAttribute('data-id', before!);
+});
+
 test('⌘⌫ drops a failed run row after the confirm; U brings it back', async ({ page }) => {
   await open(page);
   const failed = row(page, 'wf_f6a7b8c9');
