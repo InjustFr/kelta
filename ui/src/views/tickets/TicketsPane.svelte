@@ -68,7 +68,7 @@
   import { MoveController } from './move.svelte';
   import { ensureReviews, openPr, openPrs, prMenuItems } from './prs';
   import RowButton from './RowButton.svelte';
-  import { assignedToMe, standingNow } from './standing';
+  import { standingNow } from './standing';
   import TicketRow from './TicketRow.svelte';
   import TicketsToolbar from './TicketsToolbar.svelte';
   import { pickWorkflow } from './workflow.svelte';
@@ -1189,7 +1189,7 @@
                   selected={cur === r.item}
                   picked={picked.includes(r.key)}
                   picking={picked.length > 0}
-                  standing={standingNow(r.item, assignedToMe(r.item, whoTab === 'mine' ? items : []))}
+                  standing={standingNow(r.item)}
                   {groupBy}
                   dim={groupBy === 'to_start' && liveWork(r.item) !== null}
                   source={showSource ? sourceOf(r.item) : null}

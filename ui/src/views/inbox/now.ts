@@ -1,7 +1,7 @@
 // The Queue, fed from the stores: sections, header, freshness, row actions (FLOW §3).
 // Used by the Queue pane and the rail tile (badge + tooltip).
 
-import { formatDate, t } from '$lib/i18n/index.svelte';
+import { formatDate, t, tn } from '$lib/i18n/index.svelte';
 import type { KeltaError, TicketRef } from '$lib/gen';
 import { outsideJump } from '$lib/ipc/commands';
 import { projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
@@ -44,7 +44,7 @@ export function currentSections(): Section[] {
 
 export interface NowSummary {
   sections: Section[];
-  /** Rows in Your move, Claude working and Waiting on others (#399, #413). */
+  /** Rows in Yours, Working and Waiting on others (#399, #413). */
   yours: number;
   claude: number;
   others: number;
@@ -65,9 +65,9 @@ export function nowSummary(): NowSummary {
     claude,
     others,
     top: yours
-      ? t('{n} your move', { n: yours })
+      ? t('{n} yours', { n: yours })
       : claude
-        ? t('{n} Claude working', { n: claude })
+        ? tn('{n} working', '{n} working', claude)
         : others
           ? t('{n} waiting on others', { n: others })
           : t('Nothing waiting'),

@@ -84,7 +84,7 @@
   const branch = $derived(workItem?.branch || mainPr(item.prs)?.branch || null);
   const proposal = $derived(refines[key] ?? null);
   const mine = $derived(assignedToMe(item));
-  const standing = $derived(standingNow(item, mine));
+  const standing = $derived(standingNow(item));
   const where = $derived(standing.where);
   const liveItem = $derived(workItem && workItem.state.kind !== 'finished' ? workItem : null);
   /** Start work's plan, for the sentence under the actions (#418). */

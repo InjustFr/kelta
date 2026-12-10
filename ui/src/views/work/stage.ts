@@ -25,8 +25,8 @@ export const REVIEW = 3;
 export const MERGE = 4;
 export const DEPLOY = 5;
 
-/** Whose move: filled for mine, a ring while it waits on others, a diamond when something broke, a dot once done. */
-export type Mark = 'you' | 'wait' | 'broken' | 'done';
+/** Whose move: `you` a question for you (Needs you), `turn` Claude's turn ended (Your turn), both amber; a ring while it waits on others, a diamond when something broke, a dot once done. */
+export type Mark = 'you' | 'turn' | 'wait' | 'broken' | 'done';
 
 export interface Stage {
   /** Where the item is now (an index of STAGES). */
@@ -72,16 +72,26 @@ export const stageName = (s: Stage): string => t(STAGES[s.at]!);
 /** The line track's place for a six-stage Stage (#650): Ticket → Plan, Claude → Build, PR and Review → Review, Merge and Deploy → Ship; a done mark → Done. */
 export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
   at: s.mark === 'done' ? 'done' : (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
-  state: ({ you: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[s.mark],
+  state: ({ you: 'needs', turn: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[
+    s.mark
+  ],
 });
 
 export const stateOfStage = (s: Stage): RunState | null =>
-  (({ you: 'needs', wait: null, broken: 'failed', done: 'finished' }) as const)[s.mark];
+  (({ you: 'needs', turn: 'turn', wait: null, broken: 'failed', done: 'finished' }) as const)[s.mark];
 
-/** A work item's stage. `mine`: its row is in Your move. `deploying`: its ticket waits for a deploy. */
+/** The decision a row waits on (#762): Claude asking is Needs you, Claude's reply or a diff to review is Your turn; anything else waits, in ink. */
+export const decisionMark = (phase: Pick<Phase, 'id' | 'section'>): Mark =>
+  phase.id === 'replied' || phase.section === 'to_review'
+    ? 'turn'
+    : phase.section === 'needs_you'
+      ? 'you'
+      : 'wait';
+
+/** A work item's stage. `mine`: its row is in the Queue's Yours zone. `deploying`: its ticket waits for a deploy. */
 export function workStage(
   item: Pick<WorkItem, 'pr_url' | 'review' | 'feedback_at'>,
-  phase: Pick<Phase, 'id' | 'lamp'>,
+  phase: Pick<Phase, 'id' | 'lamp' | 'section'>,
   pr: Pick<Review, 'decision'> | null,
   mine: boolean,
   deploying = false,
@@ -92,7 +102,13 @@ export function workStage(
     ? stage(DEPLOY, 'wait')
     : stage(
         AT[phase.id] ?? CLAUDE,
-        phase.lamp === 'error' ? 'broken' : phase.id === 'merged' ? 'done' : mine ? 'you' : 'wait',
+        phase.lamp === 'error'
+          ? 'broken'
+          : phase.id === 'merged'
+            ? 'done'
+            : mine
+              ? decisionMark(phase)
+              : 'wait',
         reviewed ? REVIEW : opened ? PR : CLAUDE,
       );
   return s;

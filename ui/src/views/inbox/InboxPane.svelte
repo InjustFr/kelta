@@ -215,7 +215,8 @@
 
   function view(row: NowRow, section: NowSection): View {
     const yours = zoneOf(section) === 'yours';
-    const mark = (broken = false) => (broken ? 'broken' : yours ? 'you' : 'wait');
+    const mark = (broken = false) =>
+      broken ? 'broken' : section === 'needs_you' || section === 'requests' ? 'you' : 'wait';
     switch (row.type) {
       case 'work': {
         const { item, phase } = row;
@@ -502,7 +503,7 @@
     unfolded = isOpen(s) ? unfolded.filter((id) => id !== s.id) : [...unfolded, s.id];
   };
 
-  // Sections in zone order (#399, #413): Your move, Claude working, Waiting on others, each keeping its section order.
+  // Sections in zone order (#399, #413): Yours, Working, Waiting on others, each keeping its section order.
   const visible = $derived(
     ZONES.flatMap((z) => sections.filter((s) => zoneOf(s.id) === z.id))
       .map((s) => ({ ...s, rows: s.rows.filter((r) => matches(r, s.id, filter.trim())) }))
@@ -878,8 +879,8 @@
     <span class="title">{t('Queue')}</span>
     <!-- One summary line (#399): the zones below carry the rest. -->
     <span class="split" data-testid="now-header">
-      <span>{@render count(t('{n} your move', { n: yours }), yours)}</span>
-      <span>{@render count(t('{n} Claude working', { n: claude }), claude)}</span>
+      <span>{@render count(t('{n} yours', { n: yours }), yours)}</span>
+      <span>{@render count(tn('{n} working', '{n} working', claude), claude)}</span>
       <span>{@render count(t('{n} waiting on others', { n: others }), others)}</span>
     </span>
     {#if stale}<span class="asof" data-testid="now-asof"
@@ -1367,11 +1368,6 @@
     padding-block: var(--k-space-2);
   }
 
-  /* Outside Kelta (#345): the words quieter. */
-  .row.dim > :not(.stage) {
-    opacity: 0.6;
-  }
-
   .id {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1398,7 +1394,8 @@
     color: var(--ink-1);
   }
 
-  .waiting .ttl {
+  .waiting .ttl,
+  .row.dim .ttl {
     color: var(--ink-2);
   }
 
@@ -1421,7 +1418,7 @@
 
   .hint.warn,
   .meta.warn {
-    color: var(--signal-text);
+    color: var(--ink-2);
   }
 
   .meta {

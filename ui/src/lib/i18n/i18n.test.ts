@@ -34,6 +34,10 @@ const OLD_LABELS = new Set([
   'killed',
   'completed',
   'orphaned',
+  'Your move',
+  '{n} your move',
+  'In the queue',
+  'Claude replied',
 ]);
 const METAPHOR = /\b(orphaned|floor|fold back|unfold|lit lane|lands in|belt|needs input)\b/i;
 const CALL = String.raw`(?<![\w$.])`;
