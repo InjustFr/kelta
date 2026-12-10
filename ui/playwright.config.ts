@@ -30,7 +30,7 @@ export default defineConfig({
     command: `pnpm exec vite --port ${PORT} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${PORT}`,
     env: { VITE_IPC: 'mock' },
-    reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });
