@@ -19,7 +19,16 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, kindOf, openRow, type BaseRow } from '../home/rows';
+  import {
+    canDrop,
+    dropQuestion,
+    dropRow,
+    homeRows,
+    isRunRow,
+    kindOf,
+    openRow,
+    type BaseRow,
+  } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
