@@ -1422,3 +1422,26 @@ test('T on a row opens its terminal; the footer lists T and Esc (#877)', async (
     ),
   ).toHaveCount(1);
 });
+
+test('a failed run a newer run of its ticket replaced is not on Home nor in the failed count (#891)', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  const failed = page.locator('[data-testid="home-headline"] [data-bucket="failed"]');
+  const was = Number(/^(\d+) /.exec((await failed.textContent()) ?? '')?.[1]);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const f = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
+    const old = {
+      ...structuredClone(f),
+      run_id: 'wf_superseded',
+      started_at_ms: f.started_at_ms - 3_600_000,
+    };
+    mock.state.workflowRuns = [...mock.state.workflowRuns, old];
+    window.__kelta!.stores.workflowRuns.list = structuredClone(mock.state.workflowRuns);
+  });
+  await expect(row(page, 'wf_f6a7b8c9')).toHaveCount(1);
+  await expect(row(page, 'wf_superseded')).toHaveCount(0);
+  await expect(failed).toHaveText(new RegExp(`^${was} `));
+});

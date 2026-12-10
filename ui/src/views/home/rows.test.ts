@@ -66,6 +66,33 @@ describe('nextAttention (⌘J)', () => {
   });
 });
 
+describe('a run a newer run of its ticket replaced (#891)', () => {
+  const failed = () => workflowRuns.list.find((r) => r.status === 'failed')!;
+
+  it('is not a row and not in the headline count, the newest of the ticket stays', () => {
+    const was = counts(homeRows()).failed;
+    const old = { ...failed(), run_id: 'wf_old', started_at_ms: failed().started_at_ms - 3_600_000 };
+    workflowRuns.list = [...workflowRuns.list, old];
+    const rows = homeRows();
+    expect(rows.map((r) => r.id)).not.toContain('wf_old');
+    expect(rows.map((r) => r.id)).toContain(failed().run_id);
+    expect(counts(rows).failed).toBe(was);
+    expect(homeRows(Date.now(), true).map((r) => r.id)).not.toContain('wf_old');
+  });
+
+  it('keeps a run of another workflow or project on the same number', () => {
+    const f = failed();
+    workflowRuns.list = [
+      ...workflowRuns.list,
+      { ...f, run_id: 'wf_w', workflow: 'other', started_at_ms: f.started_at_ms - 1 },
+      { ...f, run_id: 'wf_p', project_id: 'api' as typeof f.project_id, started_at_ms: f.started_at_ms - 2 },
+    ];
+    const ids = homeRows().map((r) => r.id);
+    expect(ids).toContain('wf_w');
+    expect(ids).toContain('wf_p');
+  });
+});
+
 describe('the badge equals the decisions waiting (#651)', () => {
   it.each<[string, () => void]>([
     ['the mock as loaded', () => {}],
