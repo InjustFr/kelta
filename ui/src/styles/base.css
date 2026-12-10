@@ -290,6 +290,16 @@ kbd {
   box-shadow: inset 3px 0 0 var(--ink-1);
 }
 
+@media (forced-colors: active) {
+  .k-listpane:focus-visible,
+  .k-signal-row.selected,
+  [role='option'][aria-selected='true'],
+  [role='tab'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .k-signal-row .k-state {
   vertical-align: -2px;
   margin-right: var(--k-s1);

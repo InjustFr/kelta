@@ -123,6 +123,14 @@
     background: var(--surface-1);
     box-shadow: inset 3px 0 0 var(--ink-1);
   }
+  @media (forced-colors: active) {
+    .row.target::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-left: 3px solid CanvasText;
+    }
+  }
   .title {
     font: var(--type-lane);
     min-width: 0;

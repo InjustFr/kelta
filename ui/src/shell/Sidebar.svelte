@@ -477,6 +477,13 @@
     border-radius: var(--k-r-control);
     box-shadow: inset 0 0 0 2px var(--k-accent);
   }
+  @media (forced-colors: active) {
+    li.pane-over,
+    .scroll.pane-target {
+      outline: 2px dashed Highlight;
+      outline-offset: -2px;
+    }
+  }
 
   .footer {
     display: flex;

@@ -588,6 +588,16 @@
       inset 3px 0 0 var(--ink-1),
       inset 0 0 0 2px var(--k-focus);
   }
+  @media (forced-colors: active) {
+    .lanes:focus-visible,
+    .lanes:focus-visible .head[aria-current='true'] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .home:focus-visible {
+      outline: none;
+    }
+  }
   .list {
     grid-row: 3;
     min-height: 0;

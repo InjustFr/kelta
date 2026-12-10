@@ -181,6 +181,12 @@
     box-shadow: inset 2px 0 0 var(--fail);
     background: color-mix(in srgb, var(--fail) 14%, transparent);
   }
+  @media (forced-colors: active) {
+    .log li.err {
+      border-left: 2px solid;
+      padding-left: calc(var(--k-s3) - 2px);
+    }
+  }
   .opts {
     display: flex;
     flex-wrap: wrap;
