@@ -261,7 +261,7 @@ async fn v20_drops_ticket_steps_holding_rows() {
         // back to a v19 database holding a ticket step
         s.call(|c| {
             c.execute_batch(&format!(
-                "DELETE FROM schema_version WHERE v >= 20; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
+                "DELETE FROM schema_version WHERE v >= 20; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE work_items DROP COLUMN deploy_after_merge; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
                 migrations::MIGRATIONS[18]
             ))
             .map_err(kelta_core::store::db_err)
@@ -275,6 +275,40 @@ async fn v20_drops_ticket_steps_holding_rows() {
     let t = s.call(|c| q::tables(c)).await.unwrap();
     assert!(!t.contains(&"ticket_steps".to_owned()), "{t:?}");
     assert!(t.contains(&"work_steps".to_owned()), "the saga journal stays: {t:?}");
+}
+
+#[tokio::test]
+async fn v25_drops_attempt_json_and_old_attempt_rows_load() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("kelta.db");
+    let w = kelta_proto::samples::work_item();
+    {
+        let s = Store::open(&db).unwrap();
+        s.put_item(&w).await.unwrap();
+        s.call(|c| {
+            c.execute_batch(
+                "DELETE FROM schema_version WHERE v >= 25; ALTER TABLE work_items ADD COLUMN attempt_json TEXT;
+                 UPDATE work_items SET attempt_json = '{\"group\":\"a\",\"n\":2,\"of\":3,\"dropped\":true}'",
+            )
+            .map_err(kelta_core::store::db_err)
+        })
+        .await
+        .unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    let got = s.get_item(&w.id).await.unwrap().unwrap();
+    assert_eq!(got.id, w.id);
+    let cols = s
+        .call(|c| {
+            c.prepare("SELECT name FROM pragma_table_info('work_items')")
+                .and_then(|mut q| {
+                    q.query_map([], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()
+                })
+                .map_err(kelta_core::store::db_err)
+        })
+        .await
+        .unwrap();
+    assert!(!cols.contains(&"attempt_json".to_owned()), "{cols:?}");
 }
 
 #[tokio::test]
@@ -302,7 +336,7 @@ async fn v17_backfills_the_ticket_source_once_from_the_only_source_on_the_accoun
         // back to a v16 database holding items started before sources were stored
         s.call(|c| {
             c.execute_batch(
-                "DELETE FROM schema_version WHERE v >= 17; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE sessions DROP COLUMN tasks_json; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json",
+                "DELETE FROM schema_version WHERE v >= 17; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE sessions DROP COLUMN tasks_json; ALTER TABLE work_items DROP COLUMN deploy_after_merge",
             )
             .map_err(kelta_core::store::db_err)
         })
@@ -350,7 +384,6 @@ async fn work_store_round_trip() {
     assert!(!got.review_due && !got.claude_replied);
     assert_eq!(got.ticket_source, None, "an item without a source loads with none");
     assert_eq!(got.feedback_at, None, "an item never sent feedback loads with none");
-    assert_eq!(got.attempt, None);
 
     let mut w2 = w.clone();
     w2.state = WorkState::Failed { step: "x".into(), message: "y".into() };
@@ -363,10 +396,8 @@ async fn work_store_round_trip() {
     w2.left_at = Some("2026-10-10T09:30:00Z".into());
     w2.ticket_source = Some("product".into());
     w2.feedback_at = Some("2026-10-10T08:00:00Z".into());
-    w2.attempt = Some(kelta_proto::model::Attempt { group: w.id.clone(), n: 2, of: 3, dropped: true });
     s.put_item(&w2).await.unwrap();
     let got = s.get_item(&w.id).await.unwrap().unwrap();
-    assert_eq!(got.attempt, w2.attempt);
     assert_eq!(got.ticket_source.as_deref(), Some("product"));
     assert_eq!(got.feedback_at.as_deref(), Some("2026-10-10T08:00:00Z"));
     assert_eq!((got.state.clone(), got.review_due, got.claude_replied), (w2.state.clone(), true, false));

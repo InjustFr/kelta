@@ -371,21 +371,20 @@ export interface Commands {
   work_status_all: { args: NoArgs; result: Record<WorkItemId, GitStatus> };
   /** Spawns the review diff session; the UI places it zoomed in the work tab. */
   /** `delta`: since the last review (`reviewed..last`); `from`: a review item's reviewed PR head;
-   *  `path`: the same diff at that file; `against`: from that item's working tree to this one's. */
+   *  `path`: the same diff at that file. */
   work_diff: {
     args: {
       id: WorkItemId;
       delta?: boolean;
       from?: string | null;
       path?: string | null;
-      against?: WorkItemId | null;
     };
     result: SessionInfo;
   };
   /** The files of `reviewed..last` with their `+a −b` (empty before Claude's first `Stop`). */
   work_delta_files: { args: { id: WorkItemId }; result: DeltaFile[] };
-  /** `<base>...HEAD` per file: the session page's review; `against`: from that item's working tree to this one's (Compare's D). */
-  work_diff_text: { args: { id: WorkItemId; against?: WorkItemId | null }; result: FileDiff[] };
+  /** `<base>...HEAD` per file: the session page's review. */
+  work_diff_text: { args: { id: WorkItemId }; result: FileDiff[] };
   work_mark_reviewed: { args: { id: WorkItemId }; result: WorkItem };
   work_set_note: { args: { id: WorkItemId; note: string | null }; result: WorkItem };
   work_left: { args: { id: WorkItemId }; result: WorkItem };
@@ -400,11 +399,6 @@ export interface Commands {
   work_queue_front: { args: { id: WorkItemId }; result: WorkItem };
   /** A Claude for an item that has none alive, split into its work tab (resumes its conversation). */
   work_start_claude: { args: { id: WorkItemId }; result: WorkItem };
-  work_attempts_start: { args: { plan: StartWorkPlan; n: number }; result: WorkItem[] };
-  work_attempts: { args: { group: WorkItemId }; result: WorkItem[] };
-  work_attempt_keep: { args: { id: WorkItemId }; result: WorkItem[] };
-  work_attempts_undo: { args: { group: WorkItemId }; result: WorkItem[] };
-  work_attempts_commit: { args: { group: WorkItemId }; result: WorkItem };
   /** Park (#142): stop the item's Claude (and nvim without unsaved buffers); showing it resumes. */
   work_park: { args: { id: WorkItemId }; result: WorkItem };
   /** Review notes (#133) with `+N/−M since feedback`. */
@@ -603,11 +597,6 @@ export const COMMAND_NAMES = [
   'work_start_now',
   'work_queue_front',
   'work_start_claude',
-  'work_attempts_start',
-  'work_attempts',
-  'work_attempt_keep',
-  'work_attempts_undo',
-  'work_attempts_commit',
   'work_park',
   'work_notes',
   'work_note_resolve',
@@ -870,11 +859,6 @@ export const workSeen = wrap('work_seen');
 export const workStartNow = wrap('work_start_now');
 export const workQueueFront = wrap('work_queue_front');
 export const workStartClaude = wrap('work_start_claude');
-export const workAttemptsStart = wrap('work_attempts_start');
-export const workAttempts = wrap('work_attempts');
-export const workAttemptKeep = wrap('work_attempt_keep');
-export const workAttemptsUndo = wrap('work_attempts_undo');
-export const workAttemptsCommit = wrap('work_attempts_commit');
 export const workPark = wrap('work_park');
 export const workNotes = wrap('work_notes');
 export const workNoteResolve = wrap('work_note_resolve');

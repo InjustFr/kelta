@@ -9,7 +9,6 @@
 //! (`kelta_plugins::PluginHost::run_blocking`). Without a host (tests), MCP config is omitted and
 //! blocking pre-events are only published.
 
-mod attempts;
 mod claim;
 pub mod claude;
 pub mod editor;
@@ -393,27 +392,20 @@ impl WorkService {
 
     /// `work_diff`: spawns the review diff session (editor with `editor.review_args`, else a shell).
     /// `delta`: only what changed since Louis's last review (`reviewed..last`); `from`: a review
-    /// item's reviewed PR head (`git range-diff` in a shell after a force push); `path`: at that file;
-    /// `against`: from that item's working tree to this one's.
+    /// item's reviewed PR head (`git range-diff` in a shell after a force push); `path`: at that file.
     pub async fn diff(
         &self,
         id: &WorkItemId,
         delta: bool,
         from: Option<&str>,
         path: Option<&str>,
-        against: Option<&WorkItemId>,
     ) -> Result<SessionInfo, KeltaError> {
-        self.diff_impl(id, delta, from, path, against).await
+        self.diff_impl(id, delta, from, path).await
     }
 
-    /// `work_diff_text`: `<base>...HEAD` per file (the session page's review); `against`: from that item's
-    /// working tree to this one's (Compare's D).
-    pub async fn diff_text(
-        &self,
-        id: &WorkItemId,
-        against: Option<&WorkItemId>,
-    ) -> Result<Vec<FileDiff>, KeltaError> {
-        self.diff_text_impl(id, against).await
+    /// `work_diff_text`: `<base>...HEAD` per file (the session page's review).
+    pub async fn diff_text(&self, id: &WorkItemId) -> Result<Vec<FileDiff>, KeltaError> {
+        self.diff_text_impl(id).await
     }
 
     /// `work_delta_files`: the files of `reviewed..last` with their `+a −b` (empty before the first `Stop`).

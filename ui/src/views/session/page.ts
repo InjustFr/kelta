@@ -1,7 +1,6 @@
 import { t } from '$lib/i18n/index.svelte';
 import { ui } from '$lib/stores';
 
-import type { FooterKey } from '../../shell/KeyFooter.svelte';
 import { stationsOf } from '../home/lanes';
 import { isRunRow, type BaseRow } from '../home/rows';
 import { doing } from '../work/phase';
@@ -40,21 +39,3 @@ export function stations(r: Pick<BaseRow, 'state' | 'run' | 'item'>): Station[] 
     state: i < at ? 'passed' : i > at ? 'ahead' : r.state === 'failed' ? 'failed' : 'now',
   }));
 }
-
-export const keepText = (n: number, others: readonly number[]): string =>
-  others.length > 1
-    ? t('Keep {n}, drop {a} and {b}', { n, a: others[0]!, b: others[1]! })
-    : t('Keep {n}, drop {a}', { n, a: others[0] ?? '' });
-
-export const failedNote = (n: number, reason: string, check?: string): string =>
-  check
-    ? t('Attempt {n} failed at {check}: {reason}', { n, check, reason })
-    : t('Attempt {n} failed: {reason}', { n, reason });
-
-export const compareKeys = (n: number): FooterKey[] => [
-  { ids: ['compare.prev', 'compare.next'], label: t('Focus an attempt') },
-  { ids: ['decision.choose.1', `decision.choose.${n}`], range: true, label: t('Select') },
-  { ids: ['lane.open'], label: t('Open the diff') },
-  { ids: ['lane.diff'], label: t('Diff against the selected one') },
-  { ids: ['work.start'], label: t('Keep the selected attempt'), keep: true },
-];

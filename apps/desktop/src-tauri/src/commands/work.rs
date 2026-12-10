@@ -144,8 +144,7 @@ pub async fn work_status_all(core: State<'_, Arc<Core>>) -> Res<BTreeMap<WorkIte
 }
 
 /// The review diff session (the UI places it zoomed in the work tab). `delta`: only what changed
-/// since the last review; `from`: a review item's reviewed PR head; `path`: at that file; `against`:
-/// another item's working tree to this one's.
+/// since the last review; `from`: a review item's reviewed PR head; `path`: at that file.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_diff(
     core: State<'_, Arc<Core>>,
@@ -153,20 +152,14 @@ pub async fn work_diff(
     delta: Option<bool>,
     from: Option<String>,
     path: Option<String>,
-    against: Option<WorkItemId>,
 ) -> Res<SessionInfo> {
-    core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref(), against.as_ref()).await
+    core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref()).await
 }
 
-/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669);
-/// `against`: from that item's working tree to this one's (Compare's D).
+/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669).
 #[tauri::command(rename_all = "snake_case")]
-pub async fn work_diff_text(
-    core: State<'_, Arc<Core>>,
-    id: WorkItemId,
-    against: Option<WorkItemId>,
-) -> Res<Vec<FileDiff>> {
-    core.work().diff_text(&id, against.as_ref()).await
+pub async fn work_diff_text(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<FileDiff>> {
+    core.work().diff_text(&id).await
 }
 
 /// The files of the delta since the last review (`reviewed..last`), for the Story panel's Changes.
@@ -258,40 +251,6 @@ pub async fn work_start_now(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<W
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_start_claude(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().start_claude(&id).await
-}
-
-/// Start 2 or 3 attempts of a New work task (#672): one item, worktree, branch and Claude each.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn work_attempts_start(
-    core: State<'_, Arc<Core>>,
-    plan: StartWorkPlan,
-    n: u8,
-) -> Res<Vec<WorkItem>> {
-    core.work().start_attempts(plan, n).await
-}
-
-/// The attempts of one task, by number.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn work_attempts(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<Vec<WorkItem>> {
-    core.work().attempts(&group).await
-}
-
-/// The other attempts are hidden; their worktrees stay until `work_attempts_commit` (the undo toast's end).
-#[tauri::command(rename_all = "snake_case")]
-pub async fn work_attempt_keep(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<WorkItem>> {
-    core.work().keep_attempt(&id).await
-}
-
-/// Undo a keep inside the window: the hidden attempts are live again.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn work_attempts_undo(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<Vec<WorkItem>> {
-    core.work().undo_keep(&group).await
-}
-
-/// The window ended: archive and remove the hidden attempts; the kept item becomes a plain one.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn work_attempts_commit(core: State<'_, Arc<Core>>, group: WorkItemId) -> Res<WorkItem> {
-    core.work().commit_keep(&group).await
 }
 
 /// The queued item starts next.

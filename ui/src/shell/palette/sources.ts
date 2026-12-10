@@ -131,7 +131,7 @@ export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): Palet
   const onRow = new Set(
     all
       .filter((r) => !isRunRow(r))
-      .flatMap((r) => [r.session, ...(r.tries ?? [])])
+      .flatMap((r) => [r.session])
       .map((s) => s?.id),
   );
   return [...sessions.all]
@@ -181,7 +181,6 @@ export function workItems(
   };
   const groups = new Map<string, BaseRow[]>();
   for (const r of all) if (!r.outside) groups.set(workOf(r), [...(groups.get(workOf(r)) ?? []), r]);
-  const tried = new Set(all.flatMap((r) => r.tries ?? []).map((s) => s.work_item_id));
   return [
     ...[...groups].map(([id, rows]) => {
       const r = rows.sort(nonRunFirst)[0]!;
@@ -208,7 +207,7 @@ export function workItems(
       };
     }),
     ...open
-      .filter((w) => !groups.has(w.id) && !tried.has(w.id))
+      .filter((w) => !groups.has(w.id))
       .map((w) => {
         const title = workTitle(w);
         return {

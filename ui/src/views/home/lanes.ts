@@ -1,7 +1,7 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo, WorkItem } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import { isRunning, reasonOf, reasonOfRun, STATE_WORD, stateOf, type RunState } from '$lib/state';
+import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
 import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
@@ -22,10 +22,8 @@ type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
   r.state === 'turn' && r.item?.auto_finish ? 'working' : r.state;
 
-/** A plain session says "Asks you" or nothing; a run and a row of attempts keep the six words. An idle or closed one has none, so ''. */
-export const wordOf = (
-  r: Pick<HomeRow, 'state' | 'item' | 'attempts' | 'session' | 'run' | 'terminal'>,
-): string => {
+/** A plain session says "Asks you" or nothing; a run keeps the six words. An idle or closed one has none, so ''. */
+export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'session' | 'run' | 'terminal'>): string => {
   if (kindOf(r) === 'review') return DECISION_WORD.review;
   if (isIdle(r)) return '';
   return isPlain(r) && r.state === 'needs' ? msg('Asks you') : STATE_WORD[shownState(r)];
@@ -60,19 +58,12 @@ export function statusOf(word: string, detail: string | null, item?: WorkItem | 
 }
 
 export function detailOf(
-  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'tries' | 'item' | 'sending'>,
+  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'item' | 'sending'>,
 ): string | null {
   if (r.sending) return t('Sending…');
   if (r.item?.auto_finish && (r.state === 'turn' || r.state === 'working')) return mergingWord(r.item);
-  if ((r.state === 'working' || r.state === 'stalled') && (r.attempts ?? 1) > 1) {
-    const n = (r.tries ?? []).filter((s) => !isRunning(stateOf(s))).length;
-    return tn('{total} attempts, {n} finished', '{total} attempts, {n} finished', n, {
-      total: r.attempts ?? 1,
-    });
-  }
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
-  if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });
   if (r.state === 'turn' && r.item && reviewing(r.item, 'turn')) return shipBlock(r.item);
   if (r.state !== 'failed' && r.state !== 'finished') return null;
   if (r.run && isRunRow(r)) return reasonOfRun(r.run);
@@ -83,7 +74,7 @@ export function detailOf(
 export const BUCKETS = ['needs', 'failed', 'turn', 'review', 'stalled', 'working', 'done'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-export const bucketOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): Bucket => {
+export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
   if (kindOf(r) === 'review') return 'review';
   const s = shownState(r);
   return s === 'finished' ? 'done' : s;
@@ -94,7 +85,7 @@ export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
 export function counts(
-  rows: readonly Pick<HomeRow, 'state' | 'item' | 'attempts' | 'run' | 'session' | 'terminal'>[],
+  rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session' | 'terminal'>[],
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
@@ -161,7 +152,7 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
 }
 
 /**
- * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep-one), then Failed, each oldest first, then the rest by start time; ties by title, id.
+ * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready), then Failed, each oldest first, then the rest by start time; ties by title, id.
  * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
  * `heldIn`: the section each held row had when the hold began, so a row whose run came or went keeps its place.
  */

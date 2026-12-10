@@ -259,10 +259,13 @@ const V23: &str = "ALTER TABLE work_items ADD COLUMN deploy_after_merge INTEGER 
 /// v24: when a session's status last changed (`SessionInfo.status_at_ms`), kept across restarts.
 const V24: &str = "ALTER TABLE sessions ADD COLUMN status_at_ms INTEGER;";
 
+/// v25: attempts removed (`WorkItem.attempt`): their items are ordinary work items.
+const V25: &str = "ALTER TABLE work_items DROP COLUMN attempt_json;";
+
 /// Ordered migrations; `MIGRATIONS.len()` == `kelta_proto::store::SCHEMA_VERSION`.
 pub const MIGRATIONS: &[&str] = &[
     V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23,
-    V24,
+    V24, V25,
 ];
 
 fn backfill_ticket_sources(c: &Connection, sources: &[Source]) -> rusqlite::Result<()> {

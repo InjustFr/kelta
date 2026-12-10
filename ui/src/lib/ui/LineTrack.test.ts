@@ -9,7 +9,6 @@ const draw = (props: {
   at: LineStage | number;
   count?: number;
   state?: LineState;
-  attempts?: number;
   compact?: boolean;
   branch?: boolean;
   lane?: boolean;
@@ -50,16 +49,6 @@ describe('LineTrack (#650)', () => {
     expect(q('.buffer')!.style.fill).toBe('var(--fail)');
     expect(q('.ahead')).toBeNull();
     expect(q('.train')).toBeNull();
-  });
-
-  it('attempts split into thin parallels', () => {
-    const { all } = draw({ at: 'review', attempts: 3 });
-    const paths = [...all('.attempt')];
-    expect(paths).toHaveLength(3);
-    for (const p of paths) {
-      expect(p.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+ l(\d+(\.\d+)?) -?\1 H/); // 45°
-      expect(p.getAttribute('stroke-width')).toBe('1.5');
-    }
   });
 
   it.each([

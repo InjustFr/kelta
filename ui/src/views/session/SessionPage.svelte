@@ -4,11 +4,11 @@
 
   import type { PaneProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
-  import type { SessionInfo, WorkflowRunDetail } from '$lib/gen';
+  import type { WorkflowRunDetail } from '$lib/gen';
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { workflowRunDetail } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { isRunning, STATE_MARK, STATE_WORD, stateOf } from '$lib/state';
+  import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
@@ -21,7 +21,7 @@
   import { hud } from '../../shell/hud.svelte';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor, tip } from '../../shell/labels';
-  import { openView, revealSession } from '../../shell/nav';
+  import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, canStopRow, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, stateTime, statusOf, trackOf, wordOf } from '../home/lanes';
@@ -46,13 +46,12 @@
   import PullRequest from '../work/story/PullRequest.svelte';
   import Section from '../work/story/Section.svelte';
   import ClaudeCentre from './ClaudeCentre.svelte';
-  import Compare from './Compare.svelte';
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
   import PlainAside from './PlainAside.svelte';
   import PlainRail from './PlainRail.svelte';
   import { changeText } from './plain';
-  import { compareKeys, lastMessage, openPage, retryLabel, stations } from './page';
+  import { lastMessage, openPage, retryLabel, stations } from './page';
   import { draftFor, reviewing, reviewKeys, shipBlock } from './review.svelte';
   import RunAside from './RunAside.svelte';
   import RunCentre from './RunCentre.svelte';
@@ -116,18 +115,8 @@
       null,
   );
   const phase = $derived(row ? shownState(row) : 'working');
-  const group = $derived(!!row && (row.attempts ?? 1) > 1);
-  const entered = $derived(group && row?.state !== 'needs' && row?.state !== 'stalled');
-  let mode = $state<{ id: string; compare: boolean } | null>(null);
-  const compare = $derived(group && mode?.id === content.id && mode.compare);
-  $effect.pre(() => {
-    if (group && mode?.id !== content.id) mode = { id: content.id, compare: entered };
-  });
-  let current = $state<SessionInfo>();
-  const live = $derived(compare && current && isRunning(stateOf(current)) ? current : null);
-  const stopTarget = $derived(compare ? { session: live } : row);
   const turn = $derived(phase === 'turn');
-  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
+  const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished');
   const detail = $derived(
     row && phase !== 'failed'
       ? (detailOf(row) ?? (runOwn && runOwn.phase !== 'Other' ? runOwn.phase : null) ?? null)
@@ -166,7 +155,7 @@
         .join(', '),
     ),
   );
-  const stoppable = $derived(compare ? live?.lifecycle === 'live' : !!row && canStopRow(row));
+  const stoppable = $derived(!!row && canStopRow(row));
 
   const droppable = $derived(!!row && canDrop(row));
   const queue = $derived(decisions());
@@ -175,16 +164,16 @@
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
-  const review = $derived(!compare && reviewing(item, phase));
+  const review = $derived(reviewing(item, phase));
   const answering = $derived(row?.state === 'needs' || row?.state === 'working');
   const toShip = $derived(review && row?.state !== 'needs');
-  const shippable = $derived(!!item && !compare && !pr && !item.pr_url);
-  const plain = $derived(steer && !!session && !runOwn && !review && !compare);
+  const shippable = $derived(!!item && !pr && !item.pr_url);
+  const plain = $derived(steer && !!session && !runOwn && !review);
   const redirected = $derived(!!session && redirecting.has(session.id));
   const steering = $derived(plain && (phase === 'working' || phase === 'stalled' || redirected));
   const waiting = $derived(plain && !redirected && (phase === 'turn' || phase === 'needs'));
   const isPaused = $derived(!!session && paused.has(session.id));
-  const kelta = $derived(!!session?.claude && !session.claude.host && !runOwn && !compare && !review);
+  const kelta = $derived(!!session?.claude && !session.claude.host && !runOwn && !review);
   const pageKey = $derived(session ? `${content.id}|${session.id}` : null);
   let kept = $state<string | null>(null);
   const inPlace = $derived(
@@ -209,11 +198,11 @@
   type Side = 'centre' | 'plan' | 'pr' | 'log' | 'run' | 'changes';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
-    { id: 'centre', label: review ? t('Diff') : compare ? t('Attempts') : t('Session') },
+    { id: 'centre', label: review ? t('Diff') : t('Session') },
     ...(runOwn ? [{ id: 'run' as const, label: t('Run') }] : []),
-    ...(tasks.length && !compare ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
+    ...(tasks.length ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
     ...(plain ? [{ id: 'changes' as const, label: t('Tests and changes') }] : []),
-    ...(item && !compare
+    ...(item
       ? [
           { id: 'pr' as const, label: t('Pull request') },
           { id: 'log' as const, label: t('Log') },
@@ -234,7 +223,6 @@
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
-  let attempts = $state<ReturnType<typeof Compare>>();
 
   let replying = $state(false);
   let quote = $state('');
@@ -329,8 +317,6 @@
     else if (inPlace) {
       pick = 'centre';
       inTerm = true;
-    } else if (compare) {
-      if (live) void revealSession(live.id);
     } else if (row) void openRow(row);
   }
   function back(): void {
@@ -364,14 +350,13 @@
       'page.leave': () => {
         if (steerUi.close) steerUi.close();
         else if (inlineConfirm.pending) inlineConfirm.cancel();
-        else if (!attempts?.closeDiff() && tabId === GLOBAL) back();
+        else if (tabId === GLOBAL) back();
       },
       'page.terminal': () => {
         openTerminal();
       },
       'lane.reply': () => {
         if (toShip) ship?.request();
-        else if (compare) openTerminal();
         else if (session) void reply();
       },
       'lane.drop': drop,
@@ -446,8 +431,7 @@
                 ]
               : []),
             ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
-            ...(compare ? compareKeys(row?.attempts ?? 2) : []),
-            ...((compare ? live : session) || toShip
+            ...(session || toShip
               ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
               : []),
             ...(shippable
@@ -462,7 +446,7 @@
             { ids: ['page.leave'], keep: true },
             ...(inPlace || parked
               ? [{ ids: ['page.terminal'], label: parked ? t('Resume') : t('Focus terminal') }]
-              : phase !== 'failed' && row && (!compare || live)
+              : phase !== 'failed' && row
                 ? [{ ids: ['page.terminal'] }]
                 : []),
             ...(stoppable ? [{ ids: ['session.stop'] }] : []),
@@ -493,8 +477,7 @@
   data-testid="session-page"
   data-id={row?.id ?? content.id}
   bind:this={root}
-  use:onStop={() =>
-    !!stopTarget && stopRow(stopTarget, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
+  use:onStop={() => !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
   tabindex="0"
   role="group"
   aria-label={title}
@@ -534,12 +517,7 @@
               })}</span
             >
           {/if}
-          {#if item?.attempt && !compare}
-            <span class="held" data-testid="session-attempt"
-              >{t('Attempt {n} of {total}', { n: item.attempt.n, total: item.attempt.of })}</span
-            >
-          {/if}
-          {#if branch && !compare}
+          {#if branch}
             <span class="branch" data-testid="session-branch" title={worktree?.path ?? branch}>{branch}</span>
           {/if}
         </p>
@@ -549,7 +527,7 @@
           {session}
           {stoppable}
           onterminal={inPlace ? undefined : openTerminal}
-          onstop={(anchor) => stopTarget && stopRow(stopTarget, anchorOf(anchor))}
+          onstop={(anchor) => row && stopRow(row, anchorOf(anchor))}
           onleave={leaveReply}
         />
       {/if}
@@ -584,7 +562,7 @@
             icon={ICON_FOR.shell}
             title={tip(t('Open terminal'), 'page.terminal')}
             data-testid="session-terminal"
-            disabled={!row || (compare && !live)}
+            disabled={!row}
             onclick={openTerminal}>{t('Open terminal')}</Button
           >
         {/if}
@@ -595,8 +573,8 @@
             icon={ICON_FOR.send}
             title={tip(toShip ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
             data-testid="session-reply"
-            disabled={!(compare ? live : session) && !toShip}
-            onclick={() => (toShip ? ship?.request() : compare ? openTerminal() : void reply())}
+            disabled={!session && !toShip}
+            onclick={() => (toShip ? ship?.request() : void reply())}
             >{toShip ? t('Request changes') : t('Write to Claude')}</Button
           >
         {/if}
@@ -609,8 +587,7 @@
               title={tip(t('Stop'), 'session.stop')}
               data-testid="session-stop"
               disabled={!stoppable}
-              onclick={(e) => stopTarget && stopRow(stopTarget, anchorOf(e.currentTarget))}
-              >{t('Stop')}</Button
+              onclick={(e) => row && stopRow(row, anchorOf(e.currentTarget))}>{t('Stop')}</Button
             >
           {/if}
         {/if}
@@ -623,11 +600,7 @@
       {#if narrow.current && sides.length > 1}
         <Tabs items={sides} bind:value={pick} label={t('Session')} />
       {/if}
-      <section
-        class="left"
-        data-testid="session-left"
-        hidden={compare || (narrow.current && side === 'centre')}
-      >
+      <section class="left" data-testid="session-left" hidden={narrow.current && side === 'centre'}>
         {#if runOwn && runDetail && (!narrow.current || side === 'run')}
           <RunRail detail={runDetail} run={runOwn} />
         {/if}
@@ -639,7 +612,7 @@
             {runError ? t("Kelta can't read this run's files.") : t('Reading the run…')}
           </p>
         {/if}
-        {#if tasks.length && !compare && (!narrow.current || side === 'plan')}
+        {#if tasks.length && (!narrow.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
@@ -660,7 +633,7 @@
             changes={steering || narrow.current || inPlace}
           />
         {/if}
-        {#if item && !compare}
+        {#if item}
           {#if !narrow.current || side === 'pr'}<PullRequest
               {item}
               open
@@ -691,14 +664,6 @@
           <p class="said">{t('Resume it to keep working here.')}</p>
           <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
           {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
-        {:else if compare && row}
-          <Compare
-            bind:this={attempts}
-            onfocus={(s) => (current = s)}
-            {row}
-            active={here}
-            onleave={() => tabId === GLOBAL && back()}
-          />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
@@ -713,7 +678,7 @@
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
         {/if}
-        {#if runOwn && !compare}
+        {#if runOwn}
           <RunCentre detail={runDetail} error={runError} run={runOwn} />
         {/if}
         {#if !inPlace && !parked}

@@ -15,7 +15,7 @@
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
-  import { openPage, retryLabel } from '../session/page';
+  import { retryLabel } from '../session/page';
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { armMerge } from '../work/fixloop.svelte';
@@ -71,7 +71,7 @@
   const busy = $derived(s?.status === 'needs_input');
   const ask = $derived(questionOf(s));
   const project = $derived(cur?.project?.name ?? '');
-  const canReply = $derived(!!s && !busy && kind !== 'failed' && kind !== 'keep');
+  const canReply = $derived(!!s && !busy && kind !== 'failed');
 
   const tailOf = $derived(s && busy && !ask ? s.id : null);
   let tail = $state('');
@@ -163,7 +163,6 @@
         open,
       ];
     }
-    if (kind === 'keep') return [{ label: t('Compare the attempts'), run: () => openPage(r) }];
     if (!r.session) return [open];
     if (kind === 'turn') return [];
     const id = r.session.id;
@@ -292,7 +291,6 @@
     if (!cur) return null;
     if (kind === 'failed') return sentence(detailOf(cur) ?? t('Failed'));
     if (kind === 'review') return t('Ready to merge');
-    if (kind === 'keep') return t('Keep one of {n} attempts', { n: cur.attempts ?? 1 });
     if (kind === 'turn') return null;
     return ask?.question ?? s?.claude?.preview ?? t('Asks you');
   });

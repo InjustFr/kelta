@@ -56,11 +56,10 @@ describe('one word per state (#652)', () => {
   });
 
   it('the decision panel names its kinds with the state words', () => {
-    expect([DECISION_WORD.question, DECISION_WORD.turn, DECISION_WORD.failed, DECISION_WORD.keep]).toEqual([
+    expect([DECISION_WORD.question, DECISION_WORD.turn, DECISION_WORD.failed]).toEqual([
       STATE_WORD.needs,
       STATE_WORD.turn,
       STATE_WORD.failed,
-      STATE_WORD.turn,
     ]);
   });
 });

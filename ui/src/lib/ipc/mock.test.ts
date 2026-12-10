@@ -335,11 +335,6 @@ describe('mock transport', () => {
       'session_attach',
       'session_write',
       'work_start',
-      'work_attempts_start',
-      'work_attempts',
-      'work_attempt_keep',
-      'work_attempts_undo',
-      'work_attempts_commit',
       'session_claim',
       'work_link',
       'work_create_ticket',
@@ -559,35 +554,6 @@ describe('mock transport', () => {
     controls.state.work.find((w) => w.id === item.id)!.branch = 'feat/custom';
     const again = await call('work_plan', { project_id: 'shop', source: { kind: 'ticket', ticket } });
     expect([again.existing, again.branch]).toEqual([item.id, 'feat/custom']);
-  });
-
-  it('attempts: start 3, keep one, undo, commit (#672)', async () => {
-    const { transport } = createMockTransport();
-    setTransport(transport);
-    const source = { kind: 'branch' as const, name: '', task: 'Try caching', repo: null };
-    const plan = await call('work_plan', { project_id: 'shop', source });
-    const items = await call('work_attempts_start', { plan, n: 3 });
-    const b = plan.branch;
-    expect(items.map((i) => i.branch)).toEqual([b, `${b}-2`, `${b}-3`]);
-    expect(items.map((i) => i.attempt?.n)).toEqual([1, 2, 3]);
-    expect(new Set(items.map((i) => i.session_ids[0])).size).toBe(3);
-    const group = items[0]!.id;
-    const dropped = (all: { attempt?: { dropped: boolean } | null }[]) => all.map((i) => i.attempt?.dropped);
-    expect(dropped(await call('work_attempt_keep', { id: items[1]!.id }))).toEqual([true, false, true]);
-    expect(dropped(await call('work_attempts_undo', { group }))).toEqual([false, false, false]);
-    await call('work_attempt_keep', { id: items[1]!.id });
-    const kept = await call('work_attempts_commit', { group });
-    expect(kept.id).toBe(items[1]!.id);
-    expect(kept.attempt).toBeNull();
-    const rest = await call('work_attempts', { group });
-    expect(rest.map((i) => [i.id, i.state.kind])).toEqual([
-      [items[0]!.id, 'finished'],
-      [items[2]!.id, 'finished'],
-    ]);
-    await expect(call('work_attempts_commit', { group })).rejects.toMatchObject({ code: 'conflict' });
-    await expect(
-      call('work_attempts_start', { plan: { ...plan, source: { ...source, task: null } }, n: 3 }),
-    ).rejects.toMatchObject({ code: 'invalid_argument' });
   });
 
   it('workflow_runs_recent spans the workflows and every run state', async () => {

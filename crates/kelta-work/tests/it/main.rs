@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)] // test helpers outside #[test] fns
 
-mod attempts;
 mod claim;
 mod claude_files;
 mod common;

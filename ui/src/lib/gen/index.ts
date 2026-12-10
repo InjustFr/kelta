@@ -13,7 +13,6 @@ export type * from './AppInfo';
 export type * from './AppSettings';
 export type * from './Assignee';
 export type * from './AttachInfo';
-export type * from './Attempt';
 export type * from './Attention';
 export type * from './AttentionSummary';
 export type * from './AuthKind';
