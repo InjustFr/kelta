@@ -492,10 +492,10 @@ describe('solo (#551)', () => {
     expect(solo({ draft: true, ci: 'success' }).id).toBe('draft');
   });
 
-  it('with merge when ready armed the primary is Disarm', () => {
+  it('with merge when ready armed the primary is Cancel the merge', () => {
     const armed = item({ ...withPr, auto_finish: true });
     const ph = solo({ ci: 'success' }, git(), armed);
-    expect([ph.primary, ph.primaryLabel]).toEqual(['merge', 'Disarm merge when ready']);
+    expect([ph.primary, ph.primaryLabel]).toEqual(['merge', 'Cancel the merge']);
   });
 
   it('a team project keeps Approved and In review', () => {

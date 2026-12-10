@@ -348,7 +348,7 @@ export async function armMerge(item: WorkItem, label: string, deploy?: boolean):
     t('{name}: merges when ready, then finishes', { name: item.ticket?.key ?? item.branch }),
     () => void disarmMerge(item),
     undefined,
-    t('Cancel'),
+    t('Cancel the merge'),
   );
 }
 

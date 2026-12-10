@@ -301,7 +301,7 @@ export const WORK_ACTIONS: readonly WorkAction[] = [
     id: 'merge',
     group: 'pr',
     key: 'M',
-    label: (c) => (c.item.auto_finish ? t('Disarm merge when ready') : t('Merge when ready…')),
+    label: (c) => (c.item.auto_finish ? t('Cancel the merge') : t('Merge when ready…')),
     blocked: (c) => (c.item.state.kind === 'pr_open' ? null : t('Needs an open PR')),
     run: async ({ item }) => {
       if (item.auto_finish) work.upsert(await workDisarmMerge({ id: item.id }));

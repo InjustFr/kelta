@@ -456,7 +456,7 @@ function phaseRow(
         prLabel,
         'none',
         'merge',
-        item.auto_finish ? t('Disarm merge when ready') : t('Merge when ready…'),
+        item.auto_finish ? t('Cancel the merge') : t('Merge when ready…'),
         'ship',
       );
   }

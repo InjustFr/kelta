@@ -79,7 +79,9 @@ describe('ShipPanel', () => {
 
   it('a green PR merges now, not after CI', () => {
     mount(null);
-    expect(screen.getByTestId('ship-approve').textContent).toContain('Approve and merge now');
+    const label = screen.getByTestId('ship-approve').textContent!;
+    expect(label).toContain('Approve and merge');
+    expect(label).not.toContain('after CI');
   });
 
   it('says sending cancels the merge only while armed', () => {
