@@ -297,6 +297,13 @@
     outline-offset: -2px;
   }
 
+  @media (forced-colors: active) {
+    .col.focus {
+      border-left-width: 3px;
+      padding-left: 10px;
+    }
+  }
+
   .pick {
     align-self: flex-start;
     padding: 0;
