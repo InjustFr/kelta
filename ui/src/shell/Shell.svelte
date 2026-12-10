@@ -469,6 +469,7 @@
           runState={header.state}
           description={header.description}
           bare={ui.view === 'overview' && (!ui.page || compact.current)}
+          wide={!ui.view && !ui.settings}
         >
           {#snippet meta()}
             {#if tab && active}
