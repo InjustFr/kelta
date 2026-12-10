@@ -8,7 +8,7 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
-  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrack, LineTrunk, morph } from '$lib/ui';
+  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrack, LineTrunk, morph, motion } from '$lib/ui';
   import { compact } from '$lib/ui/density';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { LINE_STAGES } from '$lib/ui/lineStage';
@@ -50,13 +50,18 @@
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
   const preloadPage = () => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!);
+  const PRELOAD_CAP = 300;
+  const preloadForMorph = () =>
+    motion() === 'on'
+      ? Promise.race([preloadPage(), new Promise((done) => setTimeout(done, PRELOAD_CAP))])
+      : undefined;
 
   const open = (r: HomeRow): void =>
     tabId === GLOBAL
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
-            await preloadPage();
+            await preloadForMorph();
             openPage(r);
             await tick();
           },
