@@ -58,7 +58,7 @@
   }
 
   :global(.shell:has([data-testid='session-header'])) .toasts {
-    top: calc(var(--k-h-app-header) + var(--k-h-header) + 72px + var(--k-space-3));
+    top: calc(var(--k-h-app-header) + var(--k-h-header) + 72px + var(--k-h-strip) + var(--k-space-3));
   }
 
   .toasts > :global(*) {

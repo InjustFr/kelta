@@ -22,14 +22,9 @@ async function openSession(page: Page): Promise<void> {
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('claude-reply')).toBeFocused();
-  await expect(page.getByTestId('claude-reply')).toHaveAttribute(
-    'placeholder',
-    /Reply to Claude|Répondre à Claude|Claude antworten/,
-  );
-  await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
   await expect(page.getByTestId('diff-row').first()).toBeVisible();
+  expect(await page.getByTestId('session-centre').evaluate((e) => e.scrollTop)).toBe(0);
 }
 
 const dismissToast = (page: Page) =>
@@ -71,16 +66,60 @@ test('C on a line, then ⌘↩, sends the comment to the session', async ({ page
   expect(args.prompt).toContain('use the shared limiter');
 });
 
-test('A shows the cancel pill; U disarms the merge', async ({ page }) => {
+test('A right after opening arms; U disarms the merge', async ({ page }) => {
   await openReview(page);
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
   expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
-  await expect(page.getByTestId('session-merging')).toBeVisible();
+  await expect(page.getByTestId('ship-merge-cancel')).toBeVisible();
   await dismissToast(page);
   await page.keyboard.press('u');
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
-  await expect(page.getByTestId('session-merging')).toBeHidden();
+  await expect(page.getByTestId('ship-merge-cancel')).toBeHidden();
+});
+
+test('review opens on the diff with one box for Claude; the header button and R open Request changes', async ({
+  page,
+}) => {
+  await openReview(page);
+  await expect(page.getByTestId('claude-reply')).toHaveCount(0);
+  await expect(page.getByTestId('session-reply')).toHaveAttribute('title', /^Request changes/);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('ship-request')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await page.getByTestId('session-reply').click();
+  await expect(page.getByTestId('ship-request')).toBeFocused();
+});
+
+test('armed, the page and the Home row read Working with the merging clause; Cancel the merge disarms', async ({
+  page,
+}) => {
+  await openReview(page);
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  await dismissToast(page);
+  await expect(page.getByTestId('session-status')).toHaveText(/^Working, Merging (now|when)/);
+  await expect(page.getByTestId('ship-approve')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(`[data-testid="home-row"][data-id="${REVIEW}"] .status`)).toHaveText(
+    /^Working, Merging (now|when)/,
+  );
+  await openSession(page);
+  await page.getByTestId('ship-merge-cancel').click();
+  await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
+  expect((await callsOf(page, 'work_disarm_merge'))[0]!.args?.id).toBe(A003);
+  await expect(page.getByTestId('ship-approve')).toBeEnabled();
+});
+
+test('the undo toast leaves the strip map stations uncovered', async ({ page }) => {
+  await openReview(page);
+  await page.keyboard.press('a');
+  const toast = page.locator('[data-testid="toasts"] > div').first();
+  await expect(toast).toBeVisible();
+  const last = (await page.getByTestId('strip-map').locator('li').last().boundingBox())!;
+  const box = (await toast.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(last.y + last.height);
 });
 
 test.describe('at 900x600', () => {
@@ -145,7 +184,7 @@ test.describe('at 900x600', () => {
 test('sending changes back cancels an armed merge', async ({ page }) => {
   await openReview(page);
   await page.keyboard.press('a');
-  await expect(page.getByTestId('session-merging')).toBeVisible();
+  await expect(page.getByTestId('ship-merge-cancel')).toBeVisible();
   await expect(page.getByTestId('ship-cancels')).toBeVisible();
   await dismissToast(page);
   await page.keyboard.press('r');
@@ -158,7 +197,7 @@ test('sending changes back cancels an armed merge', async ({ page }) => {
       page.evaluate((id) => window.__keltaMock!.state.work.find((w) => w.id === id)!.auto_finish, A003),
     )
     .toBe(false);
-  await expect(page.getByTestId('session-merging')).toBeHidden();
+  await expect(page.getByTestId('ship-merge-cancel')).toBeHidden();
   await page.evaluate((id) => {
     const s = window.__keltaMock!.state.sessions.find((x) => x.id === id)!;
     Object.assign(s, { status: 'done', attention: 'done' });

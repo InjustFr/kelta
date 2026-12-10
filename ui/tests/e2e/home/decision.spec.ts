@@ -195,6 +195,19 @@ test('1 on review ready arms the merge and shows the cancel toast', async ({ pag
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
 });
 
+test('a review-ready row reads Review ready on its row, in the panel and in the session header', async ({
+  page,
+}) => {
+  await boot(page);
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await expect(meta(page)).toContainText('Review ready · 1 of 1');
+  const row = page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
+  await expect(row.locator('.word')).toHaveText('Review ready');
+  await row.click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-status')).toHaveText(/^Review ready/);
+});
+
 test('the headline need-you, your-turn and failed counts equal the panel of N', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();

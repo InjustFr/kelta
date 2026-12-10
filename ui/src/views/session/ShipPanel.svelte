@@ -38,18 +38,30 @@
 </script>
 
 <div class="ship">
-  <section class="decision" data-testid="ship-decision" aria-label={t('Review ready')}>
-    <div class="meta">{t('Review ready')}</div>
+  <section
+    class="decision"
+    class:open={!item.auto_finish}
+    data-testid="ship-decision"
+    aria-label={item.auto_finish ? mergingWord(item) : t('Review ready')}
+  >
+    {#if !item.auto_finish}<div class="meta">{t('Review ready')}</div>{/if}
     <p>
       {item.auto_finish ? mergingWord(item) : t('Approve now and it merges as soon as CI passes.')}
     </p>
-    <Button
-      variant="primary"
-      data-testid="ship-approve"
-      title={tip(t('Approve and merge after CI'), 'lane.approve')}
-      disabled={item.auto_finish}
-      onclick={() => void armMerge(item, hasDeploy && deploy)}>{t('Approve and merge after CI')}</Button
-    >
+    {#if item.auto_finish}
+      <Button
+        data-testid="ship-merge-cancel"
+        title={tip(t('Cancel the merge'), 'page.undo')}
+        onclick={() => void disarmMerge(item)}>{t('Cancel the merge')}</Button
+      >
+    {:else}
+      <Button
+        variant="primary"
+        data-testid="ship-approve"
+        title={tip(t('Approve and merge after CI'), 'lane.approve')}
+        onclick={() => void armMerge(item, hasDeploy && deploy)}>{t('Approve and merge after CI')}</Button
+      >
+    {/if}
     {#if hasDeploy}
       <label class="deploy">
         <input
@@ -111,6 +123,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--k-s3);
+  }
+
+  .decision.open {
+    padding: var(--k-s3) var(--k-s4);
+    background: var(--signal-wash);
+    border-left: 2px solid var(--signal);
   }
 
   .decision :global(.k-button) {
@@ -183,6 +201,11 @@
       align-items: center;
       align-self: auto;
       min-width: 0;
+    }
+
+    .decision.open {
+      align-self: stretch;
+      padding: 0 var(--k-s3);
     }
 
     .meta,

@@ -20,7 +20,7 @@
   import { openView } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
-  import { detailOf, shownState, stateTime, trackOf } from '../home/lanes';
+  import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
     dropQuestion,
@@ -33,7 +33,6 @@
   } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
-  import { disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import Log from '../work/story/Log.svelte';
@@ -44,7 +43,7 @@
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
   import { compareKeys, lastMessage, stations } from './page';
-  import { draftFor, mergingWord, reviewing, reviewKeys } from './review.svelte';
+  import { draftFor, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
@@ -74,7 +73,7 @@
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row ? detailOf(row) : null);
-  const status = $derived([t(STATE_WORD[phase]), detail].filter(Boolean).join(', '));
+  const status = $derived([t(row ? wordOf(row) : STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
@@ -117,6 +116,8 @@
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
   const review = $derived(!compare && reviewing(item, phase));
+  const answering = $derived(row?.state === 'needs' || row?.state === 'working');
+  const toShip = $derived(review && row?.state !== 'needs');
   type Side = 'centre' | 'plan' | 'pr' | 'log';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
@@ -203,7 +204,7 @@
         if (row && !compare) void openRow(row);
       },
       'lane.reply': () => {
-        if (review) ship?.request();
+        if (toShip) ship?.request();
         else if (session && !compare) void reply();
       },
       'lane.drop': drop,
@@ -224,8 +225,8 @@
       : row && !compare
         ? [{ ids: ['page.terminal'] }]
         : []),
-    ...((session && !compare) || review
-      ? [{ ids: ['lane.reply'], label: review ? t('Request changes') : undefined }]
+    ...((session && !compare) || toShip
+      ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }]
       : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(review ? reviewKeys(!!item?.auto_finish) : []),
@@ -256,16 +257,6 @@
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
           {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
-          {#if review && item?.auto_finish}
-            <span class="merging" data-testid="session-merging">{mergingWord(item)}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="session-merge-cancel"
-              title={tip(t('Cancel the merge'), 'page.undo')}
-              onclick={() => item && void disarmMerge(item)}>{t('Cancel')}</Button
-            >
-          {/if}
           {#if project}
             <span class="project"><LineSwatch color={project.color} />{project.name}</span>
           {/if}
@@ -292,10 +283,11 @@
           size="sm"
           variant="ghost"
           icon={ICON_FOR.send}
-          title={tip(t('Write to Claude'), 'lane.reply')}
+          title={tip(toShip ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
           data-testid="session-reply"
-          disabled={!session || compare}
-          onclick={() => void reply()}>{t('Write to Claude')}</Button
+          disabled={(!session || compare) && !toShip}
+          onclick={() => (toShip ? ship?.request() : void reply())}
+          >{toShip ? t('Request changes') : t('Write to Claude')}</Button
         >
         <Button
           size="sm"
@@ -353,7 +345,7 @@
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
         {/if}
-        {#if steer && session}
+        {#if steer && session && (!review || answering)}
           <ClaudeCentre
             {session}
             message={said}
@@ -466,12 +458,6 @@
     color: var(--ink-2);
     white-space: pre-line;
     overflow-wrap: anywhere;
-  }
-
-  .merging {
-    flex: none;
-    font-weight: 600;
-    color: var(--ink-1);
   }
 
   .project {

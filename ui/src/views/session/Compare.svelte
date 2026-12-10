@@ -30,7 +30,9 @@
       if (!item?.attempt) return [];
       const state = stateOf(s);
       const reason =
-        state === 'failed' ? (detailOf({ id: s.id, state, run: null, session: s }) ?? t('Failed')) : null;
+        state === 'failed'
+          ? (detailOf({ id: s.id, state, run: null, session: s, item }) ?? t('Failed'))
+          : null;
       return [{ n: item.attempt.n, item, session: s, state, pr: prOf(item), reason }];
     }),
   );

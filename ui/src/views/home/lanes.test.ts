@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+let greenPr = false;
+vi.mock('../work/live', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  prOf: () => (greenPr ? { draft: false, ci: 'success' } : null),
+}));
 
 import type { ProjectInfo, SessionInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo } from '$lib/gen/fixtures';
@@ -17,6 +23,7 @@ import {
   shownState,
   stateTime,
   trackOf,
+  wordOf,
 } from './lanes';
 import type { HomeRow } from './rows';
 
@@ -359,8 +366,35 @@ describe('detailOf', () => {
     expect(detailOf(row({ state: 'turn', session }))).toBeNull();
   });
 
+  it('an armed item says how it merges, even while Claude works', () => {
+    const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
+    const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
+    expect(detailOf(row({ state: 'turn', item }))).toBe('Merging when CI passes');
+    expect(detailOf(row({ state: 'working', item, session }))).toBe('Merging when CI passes');
+  });
+
   it('one attempt, or another state, says nothing', () => {
     expect(detailOf(row({ state: 'turn' }))).toBeNull();
     expect(detailOf(row({ state: 'working', attempts: 3 }))).toBeNull();
+  });
+});
+
+describe('wordOf', () => {
+  const item = (over: Partial<WorkItem>) =>
+    ({ kind: 'work', state: { kind: 'pr_open' }, auto_finish: false, ...over }) as WorkItem;
+
+  it('a turn whose PR is green reads Review ready', () => {
+    greenPr = true;
+    expect(wordOf(row({ state: 'turn', item: item({}) }))).toBe('Review ready');
+  });
+
+  it('a turn without a green PR keeps Your turn', () => {
+    greenPr = false;
+    expect(wordOf(row({ state: 'turn', item: item({}) }))).toBe('Your turn');
+  });
+
+  it('an armed row reads Working', () => {
+    greenPr = true;
+    expect(wordOf(row({ state: 'turn', item: item({ auto_finish: true }) }))).toBe('Working');
   });
 });
