@@ -117,7 +117,8 @@ pub(crate) fn clear_held_copies(run: &std::path::Path) {
 impl WorkService {
     /// `work_send`: brief files into the private run dir, then the prompt into the previous
     /// conversation through [`WorkService::deliver_prompt`] (pasted, held until `Stop`, or resumed),
-    /// or onto the clipboard when Kelta cannot tell when Claude is idle.
+    /// or onto the clipboard when Kelta cannot tell when Claude is idle. An armed merge is cancelled
+    /// first; a host refusal sends nothing.
     pub(crate) async fn send_impl(
         &self,
         id: &WorkItemId,
@@ -138,6 +139,9 @@ impl WorkService {
         let item = self.load(id).await?;
         if item.claude_uuid.is_none() {
             return Err(KeltaError::invalid("this work item has no Claude conversation"));
+        }
+        if item.auto_finish && item.state == WorkState::PrOpen {
+            self.arm_merge_impl(id, None, false).await?;
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
         let mut j = self.load_journal(id);

@@ -79,6 +79,9 @@
         }
       }}></textarea>
   </label>
+  {#if item.auto_finish}
+    <p class="count" data-testid="ship-cancels">{t('Sending changes back cancels the merge.')}</p>
+  {/if}
   {#if draft.comments.length}
     <p class="count">
       {tn('{n} line comment goes with it', '{n} line comments go with it', draft.comments.length)}

@@ -318,7 +318,8 @@ impl WorkService {
 
     /// `work_send`: brief files into the private run dir, then `prompt` into the item's previous
     /// Claude conversation; `threads` (review thread ids handed over) are remembered on success, and
-    /// `feedback_at` (newest comment time the sheet showed) moves the watermark forward.
+    /// `feedback_at` (newest comment time the sheet showed) moves the watermark forward; an armed merge is
+    /// cancelled first.
     pub async fn send(
         &self,
         id: &WorkItemId,

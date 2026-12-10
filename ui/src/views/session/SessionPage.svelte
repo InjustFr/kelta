@@ -132,6 +132,7 @@
     if (visible) return workflowRuns.watch();
   });
   $effect(() => {
+    void review;
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
   async function reply(text = ''): Promise<void> {
