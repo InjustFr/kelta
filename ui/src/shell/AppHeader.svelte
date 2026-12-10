@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
 
   import { dispatch } from '$lib/actions';
-  import { t } from '$lib/i18n/index.svelte';
+  import { t, tn } from '$lib/i18n/index.svelte';
   import { appInfo } from '$lib/ipc';
   import { ui } from '$lib/stores';
   import { Button, currentPlatform, Icon, Mark } from '$lib/ui';
@@ -37,6 +37,9 @@
       class="tab"
       aria-current={home ? 'page' : undefined}
       title={tip(t('Home'), 'overview.open')}
+      aria-label={waiting
+        ? t('Home, {count}', { count: tn('{n} needs you', '{n} need you', waiting) })
+        : undefined}
       data-testid="header-home"
       onclick={() => {
         flushJump(); // the place this click leaves is a stop on the way back, settled or not

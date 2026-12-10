@@ -39,8 +39,8 @@
     gap: var(--k-space-3);
     margin: 0;
     color: var(--k-fg);
-    font-size: var(--k-font-size-xl);
-    font-weight: var(--k-weight-strong);
+    font: var(--type-status);
+    font-stretch: 112%;
   }
 
   .title :global(.k-icon) {
