@@ -15,11 +15,12 @@
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
-  import { openPage } from '../session/page';
+  import { openPage, retryLabel } from '../session/page';
+  import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
-  import { detailOf, stateTime } from './lanes';
+  import { bucketOf, detailOf, stateTime } from './lanes';
   import {
     answered,
     answerKey,
@@ -41,9 +42,10 @@
     slot?: number | null;
     onleave: () => void;
     oncurrent: (id: string | null) => void;
+    onstep: (id: string) => void;
   }
 
-  let { rows, now, shown, slot = null, onleave, oncurrent }: Props = $props();
+  let { rows, now, shown, slot = null, onleave, oncurrent, onstep }: Props = $props();
 
   const GUARD_MS = 250;
 
@@ -53,12 +55,18 @@
   }
 
   let dock = $state<HTMLElement>();
+  let section = $state<HTMLElement>();
   export const measure = (): number => dock?.offsetHeight ?? 0;
+  export const need = (): number => section?.offsetHeight ?? 0;
 
   const queue = $derived(decisions(rows));
   let pinned = $state<string | null>(null);
   const cur = $derived(queue.find((r) => r.id === pinned) ?? queue[0] ?? null);
   const kind = $derived(cur && kindOf(cur));
+  const peers = $derived(cur ? queue.filter((r) => bucketOf(r) === bucketOf(cur)) : []);
+  const ahead = $derived(
+    cur && queue.length > 3 ? [1, 2, 3].map((d) => queue[(queue.indexOf(cur) + d) % queue.length]!) : [],
+  );
   const s = $derived(cur?.session ?? null);
   const busy = $derived(s?.status === 'needs_input');
   const ask = $derived(questionOf(s));
@@ -118,9 +126,16 @@
     );
   }
 
+  const runOf = (r: HomeRow) => (r.run && isRunRow(r) ? r.run : null);
+
   async function retry(r: HomeRow): Promise<void> {
+    const run = runOf(r);
+    if (run) {
+      if (run.ticket) await runWorkflow(run.ticket, run.workflow);
+      return;
+    }
     if (r.item?.state.kind === 'failed') return runWorkAction('retry', r.item);
-    if (r.session && !isRunRow(r))
+    if (r.session)
       await sessions.restart(r.session.id).catch((err: unknown) => toasts.error(err, t('Retry')));
   }
 
@@ -136,10 +151,15 @@
       ];
     }
     if (kind === 'failed') {
+      const run = runOf(r);
       return [
-        ...(item?.state.kind === 'failed' || (r.session && !isRunRow(r))
-          ? [{ label: t('Retry'), run: () => void retry(r) }]
-          : []),
+        ...(run
+          ? run.ticket
+            ? [{ label: retryLabel(r), run: () => void retry(r) }]
+            : []
+          : item?.state.kind === 'failed' || r.session
+            ? [{ label: t('Retry'), run: () => void retry(r) }]
+            : []),
         open,
       ];
     }
@@ -216,9 +236,14 @@
     guarded(options[i]?.run);
   }
 
+  function go(r: HomeRow): void {
+    pinned = r.id;
+    onstep(r.id);
+  }
+
   function cycle(delta: number): void {
     const next = queue[(queue.indexOf(cur!) + delta + queue.length) % queue.length];
-    if (next) pinned = next.id;
+    if (next) go(next);
   }
 
   $effect(() => {
@@ -271,6 +296,7 @@
     style:min-height={slot ? `${slot}px` : null}
   >
     <section
+      bind:this={section}
       in:reveal
       class="decision"
       aria-label={t('Decision')}
@@ -299,8 +325,8 @@
         <span class="ask" data-testid="decision-meta"
           >{t('{what} · {i} of {n}, waiting {time}', {
             what: t(DECISION_WORD[kind]),
-            i: queue.indexOf(cur) + 1,
-            n: queue.length,
+            i: peers.indexOf(cur) + 1,
+            n: peers.length,
             time: stateTime(now - cur.at),
           })}</span
         >
@@ -343,6 +369,23 @@
       {#if permission}
         <p class="context">
           {t("Always allow adds it to {project}'s allowed commands", { project })}
+        </p>
+      {/if}
+      {#if ahead.length}
+        <p class="next" data-testid="decision-preview">
+          <span>{t('Up next')}</span>
+          {#each ahead as r (r.id)}
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="decision-preview-item"
+              data-id={r.id}
+              onclick={() => guarded(() => go(r))}
+              ><span class="title">{r.key ? `${r.key} ` : ''}{r.title}</span>{#if r.project}<span
+                  class="project">{r.project.name}</span
+                >{/if}<span class="wait">{stateTime(now - r.at)}</span></Button
+            >
+          {/each}
         </p>
       {/if}
     </section>
@@ -463,7 +506,44 @@
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
+  .next {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s1);
+    margin: 0;
+    min-width: 0;
+    font: var(--type-meta);
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .next :global(.k-button) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 34%;
+    overflow: hidden;
+  }
+  .next :global(.k-button .label) {
+    display: flex;
+    gap: var(--k-s1);
+    min-width: 0;
+    color: var(--ink-2);
+  }
+  .next .title {
+    flex: 1 1 auto;
+  }
+  .next .project {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .next .wait {
+    flex: none;
+  }
   @media (max-height: 699px), (max-width: 1099px) {
+    .next {
+      display: none;
+    }
     .decision {
       gap: 0;
       padding: var(--k-s1) var(--k-s4);

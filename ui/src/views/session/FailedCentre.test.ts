@@ -74,6 +74,7 @@ describe('FailedCentre', () => {
       shown: false,
       onleave: () => {},
       oncurrent: () => {},
+      onstep: () => {},
     });
     expect(within(panel.container).getByTestId('decision-question').textContent).toBe(REASON);
 

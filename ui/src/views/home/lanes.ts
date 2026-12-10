@@ -130,11 +130,11 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
 
 const pin = (r: HomeRow): number => {
   const k = kindOf(r);
-  return !k ? 2 : k === 'failed' ? 1 : 0;
+  return !k ? 3 : k === 'failed' ? 2 : k === 'question' ? 0 : 1;
 };
 
 /**
- * Lanes in `projects` order. Open rows: Needs you (oldest first), Failed, then by start time; ties by title, id.
+ * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep one), then Failed, each oldest first, then the rest by start time; ties by title, id.
  * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
  */
 export function lanes(
@@ -154,7 +154,7 @@ export function lanes(
       .sort(
         (a, b) =>
           pin(a) - pin(b) ||
-          (pin(a) < 2 ? a.at - b.at : a.started - b.started) ||
+          (pin(a) < 3 ? a.at - b.at : a.started - b.started) ||
           a.title.localeCompare(b.title) ||
           a.id.localeCompare(b.id),
       );
