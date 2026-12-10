@@ -91,23 +91,22 @@ export async function stopRun(
   await stopSession(s.id, at, name);
 }
 
+type StopRow = {
+  id?: string;
+  session?: SessionInfo | null;
+  run?: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'> | null;
+};
+
+const isRunOf = (r: StopRow): boolean => !!r.run && (r.id === undefined || r.id === r.run.run_id);
+
+export const canStopRow = (r: StopRow): boolean =>
+  isRunOf(r) ? r.run!.status == null : r.session?.lifecycle === 'live';
+
 /** Stops a list row's session or running run; false when there is nothing to stop. */
-export function stopRow(
-  r: {
-    id?: string;
-    session?: SessionInfo | null;
-    run?: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'> | null;
-  },
-  at: Anchor,
-  name?: string,
-): boolean {
-  if (r.run && (r.id === undefined || r.id === r.run.run_id)) {
-    if (r.run.status != null) return false;
-    void stopRun(r.run, at, name);
-    return true;
-  }
-  if (r.session?.lifecycle !== 'live') return false;
-  void stopSession(r.session.id, at, name);
+export function stopRow(r: StopRow, at: Anchor, name?: string): boolean {
+  if (!canStopRow(r)) return false;
+  if (isRunOf(r)) void stopRun(r.run!, at, name);
+  else void stopSession(r.session!.id, at, name);
   return true;
 }
 

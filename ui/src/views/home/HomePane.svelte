@@ -22,7 +22,7 @@
   import { lazyComponents } from '../../shell/lazy.svelte';
   import { railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
-  import { anchorOf, recentStop, stopRow } from '../../shell/stop.svelte';
+  import { anchorOf, canStopRow, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
@@ -283,9 +283,7 @@
     (cur.id === home.selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)), cur.title);
 
-  const stoppable = $derived(
-    !!cur && (cur.attempts ?? 1) <= 1 && !cur.outside && (cur.state === 'working' || cur.state === 'stalled'),
-  );
+  const stoppable = $derived(!!cur && (cur.attempts ?? 1) <= 1 && canStopRow(cur));
 
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
