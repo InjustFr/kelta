@@ -147,25 +147,75 @@ test('a toast never covers the header actions', async ({ page }) => {
   expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
-test('at 900x600 the strip is one 40px row naming the last passed, current and next stations; the left column is tabs above the centre', async ({
+for (const [width, height] of [
+  [900, 600],
+  [1000, 700],
+] as const) {
+  test(`at ${width}x${height} the strip is one 40px row naming the last passed, current and next stations; the left column is tabs above the centre`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await open(page, SESSIONS.shopClaude);
+    const strip = page.getByTestId('strip-map');
+    expect((await strip.boundingBox())!.height).toBe(40);
+    await expect(strip.locator('li[aria-current="step"] .name')).toBeVisible();
+    const named = await strip
+      .locator('li .name')
+      .evaluateAll((l) => l.filter((e) => getComputedStyle(e).visibility === 'visible').length);
+    expect(named).toBeLessThanOrEqual(3);
+    expect(await strip.locator('li').count()).toBeGreaterThan(named);
+    await expect(page.getByTestId('session-left')).toBeHidden();
+    await page.getByRole('tab', { name: 'Log' }).click();
+    await expect(page.getByTestId('session-left')).toBeVisible();
+    await expect(page.getByTestId('session-centre')).toBeHidden();
+    await page.getByRole('tab', { name: 'Session' }).click();
+    await expect(page.getByTestId('claude-reply')).toBeVisible();
+    expect(await clippedText(page, 'session-page')).toEqual([]);
+  });
+}
+
+test('at 1440x680 the session page keeps its left column beside the centre, no tabs, and a 40px strip naming every station', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 900, height: 600 });
+  await page.setViewportSize({ width: 1440, height: 680 });
   await boot(page);
   await open(page, SESSIONS.shopClaude);
   const strip = page.getByTestId('strip-map');
   expect((await strip.boundingBox())!.height).toBe(40);
-  await expect(strip.locator('li[aria-current="step"] .name')).toBeVisible();
+  await expect(page.getByTestId('session-page').getByRole('tablist')).toHaveCount(0);
+  const left = page.getByTestId('session-left');
+  const centre = page.getByTestId('session-centre');
+  await expect(left).toBeVisible();
+  await expect(centre).toBeVisible();
+  const l = (await left.boundingBox())!;
+  const c = (await centre.boundingBox())!;
+  expect(l.x + l.width).toBeLessThanOrEqual(c.x + 1);
+  expect(Math.abs(l.y - c.y)).toBeLessThanOrEqual(1);
+  expect(Math.round(l.width)).toBe(316);
   const named = await strip
     .locator('li .name')
-    .evaluateAll((l) => l.filter((e) => getComputedStyle(e).visibility === 'visible').length);
-  expect(named).toBeLessThanOrEqual(3);
-  expect(await strip.locator('li').count()).toBeGreaterThan(named);
-  await expect(page.getByTestId('session-left')).toBeHidden();
-  await page.getByRole('tab', { name: 'Log' }).click();
-  await expect(page.getByTestId('session-left')).toBeVisible();
-  await expect(page.getByTestId('session-centre')).toBeHidden();
-  await page.getByRole('tab', { name: 'Session' }).click();
-  await expect(page.getByTestId('claude-reply')).toBeVisible();
+    .evaluateAll((n) => n.filter((e) => getComputedStyle(e).visibility === 'visible').length);
+  expect(named).toBe(await strip.locator('li').count());
   expect(await clippedText(page, 'session-page')).toEqual([]);
+});
+
+test('at 1440x680 Review keeps the left column; the ship panel is a 56px bar under the centre', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 680 });
+  await boot(page);
+  await inReview(page);
+  await open(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-left')).toBeVisible();
+  const ship = page.getByTestId('session-ship');
+  const centre = page.getByTestId('session-centre');
+  await expect
+    .poll(async () => {
+      const s = (await ship.boundingBox())!;
+      const m = (await centre.boundingBox())!;
+      return Math.round(s.height) === 56 && Math.abs(s.x - m.x) <= 1 && s.y >= m.y + m.height - 1;
+    })
+    .toBe(true);
+  await expect(ship.getByTestId('ship-decision')).toBeVisible();
 });

@@ -11,7 +11,7 @@
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
-  import { compact } from '$lib/ui/density';
+  import { narrow } from '$lib/ui/density';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
@@ -129,7 +129,7 @@
       : []),
   ]);
   const side = $derived(sides.some((s) => s.id === pick) ? pick : 'centre');
-  const here = $derived(visible && focused && (!compact.current || side === 'centre'));
+  const here = $derived(visible && focused && (!narrow.current || side === 'centre'));
   const centreKeys = $derived(
     phase === 'failed' && row
       ? ['decision.choose.1', 'decision.choose.2']
@@ -324,15 +324,15 @@
     </header>
     <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
     <div class="cols">
-      {#if compact.current && sides.length > 1}
+      {#if narrow.current && sides.length > 1}
         <Tabs items={sides} bind:value={pick} label={t('Session')} />
       {/if}
       <section
         class="left"
         data-testid="session-left"
-        hidden={compare || (compact.current && side === 'centre')}
+        hidden={compare || (narrow.current && side === 'centre')}
       >
-        {#if tasks.length && !compare && (!compact.current || side === 'plan')}
+        {#if tasks.length && !compare && (!narrow.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
@@ -347,11 +347,11 @@
           </Section>
         {/if}
         {#if item && !compare}
-          {#if !compact.current || side === 'pr'}<PullRequest {item} open />{/if}
-          {#if !compact.current || side === 'log'}<Log {item} />{/if}
+          {#if !narrow.current || side === 'pr'}<PullRequest {item} open />{/if}
+          {#if !narrow.current || side === 'log'}<Log {item} />{/if}
         {/if}
       </section>
-      <section class="centre" data-testid="session-centre" hidden={compact.current && side !== 'centre'}>
+      <section class="centre" data-testid="session-centre" hidden={narrow.current && side !== 'centre'}>
         {#if compare && row}
           <Compare bind:this={attempts} {row} active={here} onleave={() => tabId === GLOBAL && back()} />
         {:else if phase === 'failed' && row}
@@ -543,6 +543,25 @@
     border-left: 1px solid var(--rule-1);
   }
 
+  @media (max-height: 699px) {
+    .cols:has(> .right) {
+      grid-template-columns: 316px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .left {
+      grid-row: 1 / -1;
+    }
+
+    .right {
+      grid-area: 2 / 2;
+      height: 56px;
+      overflow: hidden;
+      border-left: 0;
+      border-top: 1px solid var(--rule-1);
+    }
+  }
+
   @media (max-width: 1279px) {
     .cols,
     .cols:has(> .right) {
@@ -561,7 +580,7 @@
     }
   }
 
-  @media (max-height: 699px), (max-width: 1099px) {
+  @media (max-width: 1099px) {
     .cols,
     .cols:has(> .right) {
       grid-template-columns: minmax(0, 1fr);
