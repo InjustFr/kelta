@@ -2,7 +2,6 @@
   // Home (#658): every work item, grouped by project, each on its own line track.
   import { paneComponent, type PaneProps } from '$app/registry';
   import { tick, untrack } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId } from '$lib/gen';
@@ -85,15 +84,19 @@
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
   let over = $state(false);
-  const asked = new SvelteSet<string>();
+  let slot = $state<number | null>(null);
+  let frozenPanel = $state<string | null>(null);
   const release = (): void => {
     held = null;
-    asked.clear();
+    slot = null;
+    frozenPanel = null;
   };
   let mounting = true;
   const hold = (): void => {
     if (held) return;
     held = openIds(live);
+    slot = decision?.measure() ?? 0;
+    frozenPanel = panelId;
   };
   const touch = (): void => {
     if (!mounting) hold();
@@ -101,6 +104,7 @@
   const settled = $derived(held ? lanes(rows, rail, clock.now, held) : live);
 
   let since = $state<SinceYouLooked>();
+  let decision = $state<DecisionPanel>();
   let panelId = $state<string | null>(null);
   const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
   const doneShown = (l: Lane) => home.filter === 'done' || expanded.has(l.key);
@@ -115,7 +119,7 @@
           .map((p) => p.text)
           .join(', '),
         open: (home.filter ? l.open.filter((r) => bucketOf(r) === home.filter) : l.open).filter(
-          (r) => r.id !== panelId,
+          (r) => r.id !== (held ? frozenPanel : panelId),
         ),
         done: !home.filter || home.filter === 'done' ? l.done : [],
       }))
@@ -320,7 +324,9 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      rows={held && panelId === null && (over || asked.size) ? rows.filter((r) => asked.has(r.id)) : rows}
+      bind:this={decision}
+      {rows}
+      {slot}
       now={clock.now}
       {shown}
       selected={!!cur && cur.id === panelId}
@@ -332,10 +338,7 @@
         select(r);
         listbox?.focus({ preventScroll: true });
       }}
-      oncurrent={(id) => {
-        panelId = id;
-        if (id) asked.add(id);
-      }}
+      oncurrent={(id) => (panelId = id)}
     />
     {#if firstRun}
       <EmptyState
