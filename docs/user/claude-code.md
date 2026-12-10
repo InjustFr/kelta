@@ -19,7 +19,7 @@ You can do all of it by hand: see [getting started](getting-started.md#first-lau
 ## Status on every pane
 
 Kelta starts Claude with hooks that report its state: working, needs you, done. The state shows on the pane, its tab,
-its row in the sidebar and in the Queue. If Kelta cannot tell (the hooks are not installed in that session), the
+its row in the sidebar and on Home. If Kelta cannot tell (the hooks are not installed in that session), the
 pane shows **Live status off** with a **Fix** button that opens Diagnostics.
 
 ## Tickets from any Claude session
@@ -43,7 +43,7 @@ that waits on a permission prompt.
 A `claude` you start in another terminal can show in Kelta too, with its state. Install Kelta's hook relay once:
 
 - At launch, when Claude Code is found and the relay is not installed, a toast asks "Show the Claude sessions
-  you start outside Kelta in the Queue?". **Install** adds Kelta's hooks to Claude Code's user settings
+  you start outside Kelta on Home?". **Install** adds Kelta's hooks to Claude Code's user settings
   (`~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json`); **Never** stops asking
   (`claude.hooks_offer = false`).
 - Settings > Claude > **Claude sessions started outside Kelta** installs or removes it any time. Remove drops only
@@ -52,7 +52,7 @@ A `claude` you start in another terminal can show in Kelta too, with its state. 
 The relay is `kelta-ctl hook --outside`. It reports a session only when Kelta runs, never fails Claude, and does
 nothing inside a Kelta pane (those report as usual).
 
-Such sessions are listed under **Other Claude sessions** in the sidebar and **Elsewhere** in the Queue, dimmed, with their state. One that needs you
+Such sessions show on Home, dimmed, with their state (and under **Elsewhere** in the Queue with tickets on). One that needs you
 moves up to **Claude needs you**. If the session has a ticket, its row shows the state too.
 
 `Enter` or `g` on one (or a click in the sidebar) jumps to it:
