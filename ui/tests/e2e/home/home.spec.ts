@@ -313,7 +313,7 @@ test('a lane per open project: trunk, name, branch, counts in words; the headlin
   ).toHaveText(['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy']);
   await addPlain(page, ['plain-a']);
   await expect(row(page, await quietIn(page)).getByTestId('line-track')).toHaveCount(0);
-  const shown = await rowsOf(page).and(page.locator(':not([data-terminal])')).count();
+  const shown = await rowsOf(page).and(page.locator(':not([data-terminal]):not([data-dormant])')).count();
   const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
   expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
 });
@@ -514,9 +514,9 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await boot(page);
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  const group = lane(page, 'shop').locator('[data-testid="home-group"][data-workflow="ticket-pass"]');
-  const fold = group.getByTestId('home-fold');
-  const done = group.locator('[data-state="finished"]');
+  const shop = lane(page, 'shop');
+  const fold = shop.getByTestId('home-fold');
+  const done = shop.locator('[data-state="finished"]:not([data-terminal]):not([data-dormant])');
   await expect(fold).toHaveText(/^\s*\d+ done today/);
   await expect(fold).toHaveAccessibleName(/^\d+ done today, hidden$/);
   await expect(done).toHaveCount(0);
@@ -526,7 +526,7 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(fold).toHaveAccessibleName(/^\d+ done today, shown$/);
   await fold.click();
   await expect(done).toHaveCount(0);
-  await group.getByTestId('home-row').first().click();
+  await shop.getByTestId('home-row').first().click();
   await page.keyboard.press('ArrowRight');
   await expect(done).toHaveCount(n);
 });
@@ -547,15 +547,78 @@ test('a plain session that ended or was restored dormant is never "done today" (
       const midnight = new Date().setHours(0, 0, 0, 0);
       patch(a!, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
       patch(r!, { created_at: new Date().toISOString(), status_at_ms: null });
-      patch(y!, { status_at_ms: midnight - 60_000 });
+      patch(y!, { lifecycle: 'dormant', status_at_ms: midnight - 60_000 });
     },
     [shopClaude, restored, yesterday] as const,
   );
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
   for (const f of await pane(page).getByTestId('home-fold').all()) await f.click();
-  for (const id of [restored, yesterday]) await expect(row(page, id)).toHaveCount(0);
+  for (const id of [restored, yesterday]) await expect(row(page, id)).toHaveAttribute('data-dormant', 'true');
   await expect(page.locator(`[data-id="${shopClaude}"][data-state="finished"]`)).toHaveCount(0);
+  await expect(pane(page).locator('[data-dormant] .word')).toHaveCount(0);
+});
+
+test('after a restart every open session tab is listed muted, in no count, and opens on its Resume page (#923)', async ({
+  page,
+}) => {
+  await open(page);
+  const tabs = await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const open = new Set(mock.state.projects.filter((p) => p.open).map((p) => p.id));
+    return mock.state.sessions
+      .filter((s) => open.has(s.project_id) && s.lifecycle === 'live')
+      .map((s) => {
+        Object.assign(s, { lifecycle: 'dormant', status: 'unknown', status_at_ms: null, pid: null });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+        return { id: s.id, claude: s.kind.type === 'claude' };
+      });
+  });
+  expect(tabs.some((x) => x.claude)).toBe(true);
+  for (const tab of tabs) {
+    await expect(row(page, tab.id)).toHaveAttribute('data-dormant', 'true');
+  }
+  await expect(pane(page).locator('[data-dormant] .word')).toHaveCount(0);
+  const shown = await rowsOf(page).and(page.locator(':not([data-terminal]):not([data-dormant])')).count();
+  const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
+  expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
+  const claude = tabs.find((x) => x.claude)!;
+  await row(page, claude.id).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', claude.id);
+  await expect(page.getByTestId('session-resume')).toBeVisible();
+  await expect(page.getByTestId('terminal-pane')).toHaveCount(0);
+});
+
+test('a workflow with nothing running has no header, its finished runs are in the project fold (#923)', async ({
+  page,
+}) => {
+  await open(page);
+  const header = lane(page, 'shop').locator(
+    '[data-testid="home-group"][data-workflow="ticket-pass"] [data-testid="home-group-head"]',
+  );
+  await expect(header).toHaveCount(1);
+  const all = await page.evaluate(() => structuredClone(window.__keltaMock!.state.workflowRuns));
+  const swap = (keep: string[]) =>
+    page.evaluate(
+      ([runs, keep]) => {
+        const mock = window.__keltaMock!;
+        mock.state.workflowRuns = runs!.filter((r) => keep!.includes(r.run_id));
+        mock.emit({ type: 'workflow.updated', run: structuredClone(mock.state.workflowRuns[0]!) } as never);
+      },
+      [all, keep] as const,
+    );
+  const release = async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.getByTestId('header-home').hover();
+  };
+  await release();
+  await swap(['wf_r4a7b8c9d']);
+  await expect(header).toHaveCount(0);
+  await expect(lane(page, 'shop').locator('.step')).toHaveCount(0);
+  await expect(lane(page, 'shop').getByTestId('home-fold')).toHaveText(/1 done today/);
+  await swap(['wf_r4a7b8c9d', 'wf_a1b2c3d4']);
+  await expect(header).toHaveCount(1);
 });
 
 test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
@@ -604,9 +667,9 @@ test('an opened "N done today" fold stays open across Terminals and ⌘0', async
   await boot(page);
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
-  const group = lane(page, 'shop').locator('[data-testid="home-group"][data-workflow="ticket-pass"]');
-  const fold = group.getByTestId('home-fold');
-  const done = group.locator('[data-state="finished"]');
+  const shop = lane(page, 'shop');
+  const fold = shop.getByTestId('home-fold');
+  const done = shop.locator('[data-state="finished"]:not([data-terminal]):not([data-dormant])');
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
   await expect(fold).toHaveAttribute('aria-label', /shown$/);

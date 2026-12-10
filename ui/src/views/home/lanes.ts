@@ -127,8 +127,6 @@ export interface Group {
   workflow: string;
   phases: string[];
   open: HomeRow[];
-  /** Finished today: the fold. */
-  done: HomeRow[];
 }
 
 export interface Lane {
@@ -137,16 +135,20 @@ export interface Lane {
   project: ProjectInfo | null;
   /** Rows with no run: they have no state of their own and never count as done. */
   plain: HomeRow[];
+  /** Only groups with an open run: a workflow with nothing running has no header. */
   groups: Group[];
+  /** Runs finished today, of every workflow: the project's one fold. */
+  done: HomeRow[];
 }
 
 export const openOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
   ...l.plain,
   ...l.groups.flatMap((g) => g.open),
 ];
-export const rowsOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
+export const rowsOf = (l: Pick<Lane, 'plain' | 'groups' | 'done'>): HomeRow[] => [
   ...l.plain,
-  ...l.groups.flatMap((g) => [...g.open, ...g.done]),
+  ...l.groups.flatMap((g) => g.open),
+  ...l.done,
 ];
 
 /** Rows already in `held` keep that order; the others follow in their incoming order. */
@@ -179,26 +181,25 @@ export function lanes(
     const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
     const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
     const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
-    const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));
+    const restored = (r: HomeRow) => r.session?.lifecycle === 'dormant';
+    const plain = ordered(mine.filter((r) => !sectionIn(r) && (isOpen(r) || restored(r))));
     const byKey = new Map<string, Group>();
+    const finished: HomeRow[] = [];
     for (const r of mine.filter((x) => sectionIn(x))) {
       const section = sectionIn(r);
       const [, workflow = '', ...phases] = section.split('\n');
-      const g = byKey.get(section) ?? { key: `${key}\n${section}`, workflow, phases, open: [], done: [] };
+      const g = byKey.get(section) ?? { key: `${key}\n${section}`, workflow, phases, open: [] };
       byKey.set(section, g);
       if (isOpen(r)) g.open.push(r);
-      else if (r.state === 'finished' && !isStopped(r) && r.at >= midnight) g.done.push(r);
+      else if (r.state === 'finished' && !isStopped(r) && r.at >= midnight) finished.push(r);
     }
     const groups = [...byKey.entries()]
       .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
       .map(([, g]) => g)
-      .map((g) => ({
-        ...g,
-        open: ordered(g.open),
-        done: g.done.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)),
-      }))
-      .filter((g) => g.open.length || g.done.length);
-    return { key, project, plain, groups };
+      .map((g) => ({ ...g, open: ordered(g.open) }))
+      .filter((g) => g.open.length);
+    const done = finished.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+    return { key, project, plain, groups, done };
   };
   const all = [...projects.map((p) => make(p.id, p)), make('', null)];
   return all.filter((l) => rowsOf(l).length);

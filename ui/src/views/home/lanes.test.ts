@@ -71,7 +71,7 @@ function row(
 const STEPS = ['Triage', 'Code', 'Review', 'Deploy'];
 const run = (phase: string, workflow = 'ticket-pass', phases = STEPS): WorkflowRecentRun =>
   ({ workflow, phase, phases }) as unknown as WorkflowRecentRun;
-const done = (l: Lane): HomeRow[] => l.groups.flatMap((g) => g.done);
+const done = (l: Lane): HomeRow[] => l.done;
 const merged = { state: { kind: 'merged', detail: null }, pr_url: 'x' } as WorkItem;
 
 // 30 items over 4 projects: 6 decisions, 3 failed, 10 working, 2 stalled, 6 finished today, 3 finished yesterday.
@@ -500,7 +500,7 @@ describe('workflow groups', () => {
     expect(new Set(l.groups.map((g) => g.key)).size).toBe(3);
   });
 
-  it('keeps the in-lane order inside a group and folds the runs finished today per group', () => {
+  it('keeps the in-lane order inside a group and folds the runs finished today in one fold per project', () => {
     const at = MIDNIGHT + MIN;
     const l = lanes(
       [
@@ -516,8 +516,18 @@ describe('workflow groups', () => {
     )[0]!;
     const g = l.groups.find((x) => x.workflow === 'ticket-pass')!;
     expect(ids(g.open)).toEqual(['n', 'w']);
-    expect(ids(g.done)).toEqual(['f2', 'f1']);
-    expect(ids(l.groups.find((x) => x.workflow === 'deploy-train')!.done)).toEqual(['x']);
+    expect(ids(l.done)).toEqual(['f2', 'f1', 'x']);
+    expect(l.groups.map((x) => x.workflow)).toEqual(['ticket-pass']);
+  });
+
+  it('a workflow with only finished runs has no group, so no header; a started run brings it back', () => {
+    const f = ticket('f', { state: 'finished', at: MIDNIGHT + MIN });
+    const only = lanes([f], PROJECTS, NOW)[0]!;
+    expect(only.groups).toEqual([]);
+    expect(ids(only.done)).toEqual(['f']);
+    const again = lanes([f, ticket('w')], PROJECTS, NOW)[0]!;
+    expect(again.groups.map((g) => g.workflow)).toEqual(['ticket-pass']);
+    expect(ids(again.done)).toEqual(['f']);
   });
 
   it('a finished plain row is in no fold, and stays only while held', () => {
@@ -545,6 +555,20 @@ describe('workflow groups', () => {
     expect(after.groups.map((g) => [g.workflow, g.phases, ids(g.open)])).toEqual([
       ['ticket-pass', STEPS, ['a']],
     ]);
+  });
+
+  it('a restored (dormant) plain session stays listed and counts nowhere; a closed-by-exit one does not', () => {
+    const restored = row({
+      id: 'r',
+      state: 'finished',
+      at: 0,
+      session: { lifecycle: 'dormant' } as SessionInfo,
+    });
+    const exited = row({ id: 'e', state: 'finished', session: { lifecycle: 'exited' } as SessionInfo });
+    const l = lanes([restored, exited], PROJECTS, NOW)[0]!;
+    expect(ids(l.plain)).toEqual(['r']);
+    expect(Object.values(counts(rowsOf(l))).every((n) => n === 0)).toBe(true);
+    expect(wordOf(restored)).toBe('');
   });
 
   it('counts a plain finished row as nothing and a finished run as done', () => {

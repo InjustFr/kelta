@@ -279,9 +279,9 @@
     "status_source": "hook",
     "attention": "none",
     "seen": true,
-    "lifecycle": "dormant",
+    "lifecycle": "exited",
     "pid": null,
-    "exit_code": null,
+    "exit_code": 0,
     "work_item_id": "0199a6b2-0000-7000-8000-00000000a004",
     "claude": {
       "session_uuid": "8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0011",
