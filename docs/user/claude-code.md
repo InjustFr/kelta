@@ -4,7 +4,7 @@ How Kelta works with Claude Code. Kelta needs `claude` in your login PATH; Setti
 
 ## Set up with Claude
 
-On a fresh install Overview offers **Set up with Claude** under **Add project...**; the command palette has the
+On a fresh install Home offers **Set up with Claude** under **Add project...**; the command palette has the
 same action at any time. Kelta registers its MCP server in Claude Code if that is not done yet, then opens a Claude session in
 Home with a guided script. Claude looks at your code folders, remotes and CLIs (`gh`, `glab`, `nvim`), then asks
 what it needs: code host and tracker accounts, which repositories are projects, a ticket source, your editor.
@@ -30,7 +30,7 @@ Kelta's MCP server gives Claude its ticket tools, also in a `claude` you start i
 ## Questions from Claude
 
 In a session Kelta starts, Claude has an `ask` tool: a question with up to nine fixed answers and an optional
-Markdown body. Kelta shows one button per answer on the session's row on Overview (and in the Queue with tickets on) and in a strip above the session's
+Markdown body. Kelta shows one button per answer on the session's row on Home (and in the Queue with tickets on) and in a strip above the session's
 terminal. A click types the answer into the session and presses Enter, so Claude gets it as your
 next message. Typing something else works too. While the session shows one of Claude's own prompts (a permission
 request), the buttons are off until you answer that prompt, so the click cannot answer it by mistake.
@@ -100,7 +100,7 @@ A workflow is a task for Claude that runs in the background in its own tab. Kelt
 `~/.claude/workflows/`. On a ticket, `w` runs one: Kelta claims the ticket for it, starts Claude in a new tab and
 tells it to run that workflow on the ticket. The run reports its phase, and the ticket's row shows it.
 
-Every run shows as a row on Overview and as a card on the Workflows board. A run that claimed a ticket shows its phase
+Every run shows as a row on Home and as a card on the Workflows board. A run that claimed a ticket shows its phase
 on that ticket (its row in the Queue, with tickets on). The session's runs are also in its Info drawer (`Cmd+I`), beside
 its terminal, so you can follow the run and talk to Claude at once.
 
