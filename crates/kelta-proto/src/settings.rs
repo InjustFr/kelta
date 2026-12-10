@@ -588,6 +588,8 @@ pub struct TerminalSettings {
     #[schemars(extend("x-kelta-exec" = true))]
     pub env: BTreeMap<String, String>,
     pub minimum_contrast_ratio: f64,
+    /// Lets screen readers such as VoiceOver or Orca read terminal output.
+    pub screen_reader_mode: bool,
     /// `daemon` = sessions survive quit (keltad).
     #[schemars(extend("x-kelta-restart" = true, "x-kelta-scope" = ["global"]))]
     pub session_host: SessionHost,
@@ -625,6 +627,7 @@ impl Default for TerminalSettings {
             shell_integration: ShellIntegration::Auto,
             env: BTreeMap::new(),
             minimum_contrast_ratio: 1.0,
+            screen_reader_mode: false,
             session_host: SessionHost::Daemon,
         }
     }

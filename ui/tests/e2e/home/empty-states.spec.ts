@@ -45,7 +45,7 @@ async function nothingRunning(page: Page, key = false): Promise<void> {
   });
   if (key) await page.keyboard.press('Meta+0');
   else await page.getByTestId('header-home').click();
-  await expect(listbox(page)).toBeFocused();
+  await expect(newWork(page)).toBeFocused();
 }
 
 test('first run: Home shows Add a project to start, Add project... opens the project sheet', async ({
@@ -103,7 +103,8 @@ test('first run: a top-left block, Add project... and Set up with Claude as equa
   const list = (await page.getByTestId('home-list').boundingBox())!;
   expect(b.x - list.x).toBeLessThan(24);
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
-  await expect(listbox(page)).toHaveAttribute('tabindex', '-1');
+  await expect(listbox(page)).not.toHaveAttribute('tabindex');
+  expect(await page.getByTestId('home-list').ariaSnapshot()).not.toMatch(/^\s*- (listbox|status)\b/m);
   await expect(add).toBeFocused();
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
@@ -187,23 +188,22 @@ test('projects, nothing running: the specimen above the project headers, one New
   await expect(footer(page)).not.toContainText('New work');
 });
 
-test('projects, nothing running: ⌘0, Shift+Tab, Tab draw no frame on the pane, the ring on the focused control (#819)', async ({
+test('projects, nothing running: ⌘0 focuses New work, no listbox or status in the tree, the pane frameless (#819, #857)', async ({
   page,
 }) => {
   await nothingRunning(page, true);
+  await expect(newWork(page)).toBeFocused();
+  await expect(newWork(page)).toHaveCSS('outline-style', 'solid');
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await expect(pane(page)).toHaveCSS('outline-style', 'none');
-  await expect(pane(page).locator('[data-testid="home-lane-head"][aria-current="true"]')).not.toHaveCSS(
-    'box-shadow',
-    'none',
-  );
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByTestId('home-new-work')).toBeFocused();
-  await expect(page.getByTestId('home-new-work')).toHaveCSS('outline-style', 'solid');
-  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
-  await page.keyboard.press('Tab');
-  await expect(listbox(page)).toBeFocused();
-  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  expect(await page.getByTestId('home-list').ariaSnapshot()).not.toMatch(/^\s*- (listbox|status)\b/m);
+  await expect(listbox(page)).not.toHaveAttribute('tabindex');
+  await expect(block(page)).not.toHaveAttribute('role');
+  const heads = pane(page).getByTestId('home-lane-head');
+  await expect(heads.nth(0)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('j');
+  await expect(heads.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(newWork(page)).toBeFocused();
 });
 
 test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stays frameless (#819)', async ({

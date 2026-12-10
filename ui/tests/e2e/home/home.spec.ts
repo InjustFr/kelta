@@ -623,6 +623,19 @@ test('a headline phrase filters the list; Esc clears it', async ({ page }) => {
   await expect(rowsOf(page)).toHaveCount(all);
 });
 
+test('the headline is a level-1 heading; its filter buttons are named without punctuation (#857)', async ({
+  page,
+}) => {
+  await open(page);
+  const headline = page.getByTestId('home-headline');
+  expect(await headline.ariaSnapshot()).toMatch(/^- heading "[^"]+" \[level=1\]/);
+  await expect(pane(page).getByRole('heading', { level: 1 })).toHaveCount(1);
+  const buttons = headline.getByRole('button');
+  expect(await buttons.count()).toBeGreaterThan(1);
+  for (const b of await buttons.all()) await expect(b).toHaveAccessibleName(/[^.,\s]$/);
+  await expect(headline).toHaveText(/\.$/);
+});
+
 test('Home shows keycaps only in the footer, tooltips and menus', async ({ page }) => {
   await open(page);
   await row(page, SESSIONS.shopClaude).click();

@@ -37,6 +37,13 @@ export default {
     group: TEXT,
     order: 3,
   },
+  'terminal.screen_reader_mode': {
+    label: msg('Screen reader mode for terminals'),
+    help: msg('Lets screen readers such as VoiceOver or Orca read terminal output.'),
+    keywords: [msg('accessibility')],
+    group: TEXT,
+    order: 4,
+  },
   'terminal.cursor_style': { label: msg('Cursor shape'), group: CURSOR, order: 10 },
   'terminal.cursor_blink': {
     label: msg('Blink the cursor'),

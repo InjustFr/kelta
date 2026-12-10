@@ -104,7 +104,14 @@ describe('components', () => {
 
   it('EmptyState and ErrorState', async () => {
     render(EmptyState, { props: { title: 'No review requests.' } });
-    expect(screen.getByText('No review requests.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('No review requests.');
+    const withActions = render(EmptyState, {
+      props: {
+        title: 'Nothing running.',
+        actions: createRawSnippet(() => ({ render: () => '<button>New work</button>' })),
+      },
+    });
+    expect(withActions.container.querySelector('.k-empty')!.hasAttribute('role')).toBe(false);
     const onretry = vi.fn();
     render(ErrorState, {
       props: { error: { code: 'network', message: 'offline', detail: null, retry_after_ms: null }, onretry },

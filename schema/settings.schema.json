@@ -3753,6 +3753,7 @@
         "osc52": "write",
         "primary_selection": true,
         "renderer": "auto",
+        "screen_reader_mode": false,
         "scrollback": {
           "claude": 3000,
           "custom": 3000,
@@ -3917,6 +3918,11 @@
             "dom"
           ],
           "type": "string"
+        },
+        "screen_reader_mode": {
+          "default": false,
+          "description": "Lets screen readers such as VoiceOver or Orca read terminal output.",
+          "type": "boolean"
         },
         "scrollback": {
           "additionalProperties": false,

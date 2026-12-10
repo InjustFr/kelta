@@ -3162,5 +3162,9 @@
   "Your first piece of work": "Votre première tâche",
   "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet.",
   "Home, {count}": "Home, {count}",
-  "Decisions wait": "Des décisions attendent"
+  "Decisions wait": "Des décisions attendent",
+  "Screen reader mode": "Mode lecteur d’écran",
+  "Screen reader mode for terminals": "Mode lecteur d’écran pour les terminaux",
+  "Lets screen readers such as VoiceOver or Orca read terminal output.": "Les lecteurs d’écran comme VoiceOver ou Orca peuvent lire la sortie du terminal.",
+  "accessibility": "accessibilité"
 }

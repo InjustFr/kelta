@@ -244,6 +244,14 @@ test.describe('settings pane', () => {
     for (const p of ['copy_on_select', 'osc52', 'confirm_multiline_paste'])
       await expect(clipboard.locator(`[data-testid="field"][data-path="terminal.${p}"]`)).toBeVisible();
     await expect(clipboard.getByText('Let programs copy to the clipboard')).toBeVisible();
+    const text = page
+      .locator('[data-testid="copy-group"]')
+      .filter({ has: page.getByRole('heading', { name: 'Text', exact: true }) });
+    await expect(
+      text
+        .locator('[data-testid="field"][data-path="terminal.screen_reader_mode"]')
+        .getByRole('switch', { name: 'Screen reader mode for terminals' }),
+    ).toBeVisible();
     await expect(page.locator('[data-testid="group"][data-path="terminal.scrollback"]')).toBeVisible();
     await expect(page.getByTestId('terminal-preview')).toBeVisible();
 
