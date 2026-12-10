@@ -2138,6 +2138,8 @@ export function createMockTransport(options: MockOptions = {}): {
     work_send: ({ id, prompt, files, threads, feedback_at }) => {
       const w = work(id);
       if (!prompt.trim()) throw err('invalid_argument', 'the prompt is empty');
+      if (w.auto_finish && w.state.kind === 'pr_open')
+        Object.assign(w, { auto_finish: false, deploy_after_merge: false });
       const claude = state.sessions.find((s) => w.session_ids.includes(s.id) && s.kind.type === 'claude');
       void files;
       // Never refused: held while Claude works, copied when Kelta cannot tell it is idle.

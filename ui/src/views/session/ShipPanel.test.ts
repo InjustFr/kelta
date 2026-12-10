@@ -39,6 +39,17 @@ describe('ShipPanel', () => {
     expect(screen.queryByTestId('ship-deploy')).toBeNull();
   });
 
+  it('says sending cancels the merge only while armed', () => {
+    const { unmount } = mount(null);
+    expect(screen.queryByTestId('ship-cancels')).toBeNull();
+    unmount();
+    item = { ...item, auto_finish: true };
+    mount(null);
+    expect(screen.getByTestId('ship-cancels').textContent).toContain(
+      'Sending changes back cancels the merge.',
+    );
+  });
+
   it('a project with a deploy step ticks it by default and Approve stores it', async () => {
     mount(true);
     const box = screen.getByTestId('ship-deploy') as HTMLInputElement;
