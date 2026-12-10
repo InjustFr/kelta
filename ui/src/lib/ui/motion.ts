@@ -129,6 +129,8 @@ export const reveal = (_node?: Element): TransitionConfig =>
 
 type Styled = HTMLElement | SVGElement;
 
+let latest: ViewTransition | undefined;
+
 export function morph(
   from: Styled | null | undefined,
   update: () => Promise<unknown>,
@@ -151,8 +153,10 @@ export function morph(
     landed = page.querySelector<Styled>(to);
     landed?.style.setProperty('view-transition-name', 'k-morph');
   });
+  latest = vt;
   vt.ready.catch(() => {});
   const clear = () => {
+    if (latest !== vt) return;
     landed?.style.removeProperty('view-transition-name');
     page.style.removeProperty('view-transition-name');
     root.style.removeProperty('--k-morph');

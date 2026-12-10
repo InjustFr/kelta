@@ -107,9 +107,10 @@ describe('motion (#398)', () => {
     host.append(from);
     document.body.append(host);
     let run: () => Promise<unknown> = () => Promise.resolve();
+    const ends: Array<() => void> = [];
     const start = vi.fn((cb: () => Promise<unknown>) => {
       run = cb;
-      return { ready: Promise.resolve(), finished: new Promise(() => {}) };
+      return { ready: Promise.resolve(), finished: new Promise<void>((r) => ends.push(r)) };
     });
     Object.assign(document, { startViewTransition: start });
     const update = vi.fn(async () => {
@@ -123,6 +124,15 @@ describe('motion (#398)', () => {
     expect(document.documentElement.style.getPropertyValue('--k-morph')).toBe('260ms');
     await run();
     expect(update).toHaveBeenCalledOnce();
+
+    morph(from, update, '.to', 200);
+    ends[0]!();
+    await Promise.resolve();
+    expect(host.style.getPropertyValue('view-transition-name')).toBe('k-page');
+    expect(document.documentElement.style.getPropertyValue('--k-morph')).toBe('200ms');
+    ends[1]!();
+    await Promise.resolve();
+    expect(host.style.getPropertyValue('view-transition-name')).toBe('');
 
     delete (document as { startViewTransition?: unknown }).startViewTransition;
     document.documentElement.style.removeProperty('--k-morph');
