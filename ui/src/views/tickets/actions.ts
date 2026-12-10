@@ -1,6 +1,6 @@
 // Action handlers owned by L9 (tickets): `tickets.open`, `tickets.board`, `tickets.overview` (+ the
 // toast helper `tickets.open_in_browser`).
-import { t } from '$lib/i18n/index.svelte';
+import { msg, t } from '$lib/i18n/index.svelte';
 import { registerAction } from '$lib/actions';
 import type { ProjectId, Scope, TicketsMode } from '$lib/gen';
 import { openExternal } from '$lib/ipc/commands';
@@ -60,7 +60,7 @@ registerAction('tickets.overview', async () => {
     if (findTab(l, OVERVIEW_TAB)) return activateTab(l, OVERVIEW_TAB);
     const tickets = pane({ kind: 'tickets', scope, view_id: null, mode: 'list', who: 'mine' });
     const root = splitPane(tickets, tickets.id, 'row', pane({ kind: 'reviews', scope: reviewScope }));
-    return addTab(l, makeTab('Overview', root, { id: OVERVIEW_TAB }));
+    return addTab(l, makeTab(msg('Tickets and pull requests'), root, { id: OVERVIEW_TAB }));
   });
 });
 

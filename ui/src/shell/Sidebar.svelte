@@ -4,9 +4,9 @@
   import { t } from '$lib/i18n/index.svelte';
   import type { ProjectId, SessionInfo, Tab } from '$lib/gen';
   import { layout, projects, sessions, settings, toasts, ui } from '$lib/stores';
-  import { STATE_WORD } from '$lib/state';
+  import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { frames } from '$lib/terminal/raf';
-  import { Icon, IconButton, LineSwatch, Menu, type MenuItem } from '$lib/ui';
+  import { Icon, IconButton, LineSwatch, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { claudeSlots } from '../views/work/batch.svelte';
@@ -31,6 +31,7 @@
   import { latestWindow } from './usage';
 
   const rows = $derived(sidebarRows());
+  const titles = $derived(rows.map((r) => tabTitle(r.tab)));
 
   // The footer line (DIRECTION §4.7): `Claude 3/4 · 5h 41%`.
   const slots = $derived(claudeSlots());
@@ -196,6 +197,7 @@
         {@const p = projects.byId(r.project)}
         {@const st = tabState(r.tab)}
         {@const text = tabTitle(r.tab)}
+        {@const twin = titles.indexOf(text) !== titles.lastIndexOf(text)}
         {@const active = isFront(r.project, r.tab.id)}
         <li class:pane-over={rowOver === r.tab.id && paneDrag.current && paneDrag.current.tabId !== r.tab.id}>
           <button
@@ -204,6 +206,13 @@
             class="item"
             class:active
             title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
+            aria-label={st
+              ? t('{title}, {project}, {state}', {
+                  title: text,
+                  project: p?.name ?? '',
+                  state: t(STATE_WORD[st]),
+                })
+              : t('{title}, {project}', { title: text, project: p?.name ?? '' })}
             aria-current={active ? 'page' : undefined}
             data-testid="sidebar-tab"
             data-project-id={r.project}
@@ -255,7 +264,10 @@
           >
             <LineSwatch color={p?.color} />
             <span class="name">{text}</span>
-            {#if st}<span class="status" data-testid="sidebar-tab-status">{t(STATE_WORD[st])}</span>{/if}
+            {#if twin}<span class="project" data-testid="sidebar-tab-project">{p?.name}</span>{/if}
+            {#if st}<span class="status" data-testid="sidebar-tab-status" data-mark={STATE_MARK[st]}
+                ><StateIcon state={st} label /></span
+              >{/if}
           </button>
         </li>
       {/each}
@@ -415,13 +427,31 @@
 
   .name {
     flex: 1;
-    min-width: 0;
+    min-width: 6ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .status {
+    color: var(--k-sign-ink-2);
+  }
+
+  .status[data-mark='needs'] {
+    color: var(--k-sign-needs);
+  }
+
+  .status[data-mark='failed'] {
+    color: var(--k-sign-failed);
+  }
+
+  .project {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 35%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--k-sign-ink-2);
   }
 

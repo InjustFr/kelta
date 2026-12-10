@@ -3004,6 +3004,9 @@
   "Try 3 ways": "Auf 3 Arten versuchen",
   "{n} attempts, keep one": "{n} Versuche, einen behalten",
   "Start tries 3 ways once. {ticket} still files one ticket.": "Starten versucht einmal 3 Arten. {ticket} legt weiterhin ein einzelnes Ticket an.",
+  "{start} Start · {ticket} File ticket · {tries} Try 3 ways · {project} Project": "{start} Starten · {ticket} Ticket anlegen · {tries} Auf 3 Arten versuchen · {project} Projekt",
+  "Describe the work first.": "Beschreibe zuerst die Arbeit.",
+  "Project: {project}": "Projekt: {project}",
   "Decision": "Entscheidung",
   "{what} · {i} of {n}, waiting {time}": "{what} · {i} von {n}, wartet seit {time}",
   "Review ready": "Review bereit",
@@ -3131,5 +3134,7 @@
   "{n} yours": "{n} für Sie",
   "Started": "Gestartet",
   "The Queue lists its next step": "Die Warteschlange zeigt den nächsten Schritt",
-  "{phase}. Next step in the Queue.": "{phase}. Nächster Schritt in der Warteschlange."
+  "{phase}. Next step in the Queue.": "{phase}. Nächster Schritt in der Warteschlange.",
+  "{title}, {project}, {state}": "{title}, {project}, {state}",
+  "{title}, {project}": "{title}, {project}"
 }
