@@ -2,6 +2,19 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.28.1](https://github.com/InjustFr/kelta/compare/v1.28.0...v1.28.1) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** one preposition for Home, and the docs and comments stop pointing to the Queue ([#776](https://github.com/InjustFr/kelta/issues/776)) ([f6bb61d](https://github.com/InjustFr/kelta/commit/f6bb61d8ce1fb1446848bb552aa1e85459e97ab9))
+* **ui:** Settings and toasts point to Home, not the hidden Queue ([#773](https://github.com/InjustFr/kelta/issues/773)) ([a28df1c](https://github.com/InjustFr/kelta/commit/a28df1c71324fb651a0ac3977bd6873c67b055fe))
+* **ui:** Settings panes share one header shape, Keys keeps its action column, first run offers two peer actions ([#778](https://github.com/InjustFr/kelta/issues/778)) ([555a23a](https://github.com/InjustFr/kelta/commit/555a23a72581291bbb59da51a8ccba6dc3cfd336)), closes [#768](https://github.com/InjustFr/kelta/issues/768)
+* **ui:** the New sheet teaches its keys, Tab moves focus instead of the project, and an empty Start does nothing ([#769](https://github.com/InjustFr/kelta/issues/769)) ([209f727](https://github.com/InjustFr/kelta/commit/209f7271f38ad0baba85af5888c79e70baa81c3e))
+* **ui:** the palette has one New work entry, ranks uninstalled tools last and turns no match into New work ([#775](https://github.com/InjustFr/kelta/issues/775)) ([8d095b9](https://github.com/InjustFr/kelta/commit/8d095b941883afb86c1c60ceb74a4e83048250ca)), closes [#767](https://github.com/InjustFr/kelta/issues/767) [#767](https://github.com/InjustFr/kelta/issues/767)
+* **ui:** the Terminals sidebar marks Needs you and Failed, and tells same-named rows apart by project ([#770](https://github.com/InjustFr/kelta/issues/770)) ([0dd265a](https://github.com/InjustFr/kelta/commit/0dd265a84c552535aefc20b4f0584e9758e1d501)), closes [#766](https://github.com/InjustFr/kelta/issues/766)
+* **ui:** tracker views get one header row on the ground, and their keys switch between them ([#780](https://github.com/InjustFr/kelta/issues/780)) ([ffe34a6](https://github.com/InjustFr/kelta/commit/ffe34a60eaf9ad3c1a0eb7ae126b4ba77afad4fa))
+* **ui:** tracker views stay legible and speak the Signal state words; amber only for Needs you and Your turn ([#771](https://github.com/InjustFr/kelta/issues/771)) ([5929bfb](https://github.com/InjustFr/kelta/commit/5929bfb3849a07c755597da6f3f11db2e3c8ae0d))
+
 ## [1.28.0](https://github.com/InjustFr/kelta/compare/v1.27.0...v1.28.0) (2026-12-10)
 
 ### Features
