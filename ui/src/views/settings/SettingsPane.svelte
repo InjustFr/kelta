@@ -718,6 +718,8 @@
 
   h1 {
     margin: 0 0 var(--k-space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   /* Narrow pane: a slimmer nav, so the rows keep their two columns longer. */
