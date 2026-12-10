@@ -831,8 +831,8 @@
     min-height: 0;
     container-type: inline-size;
     outline: none;
-    background: var(--k-ground);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
   }
 
   /* Split view: list and detail share one pane, so mark which side has the keys (DESIGN §7). */
@@ -857,7 +857,7 @@
     font-size: var(--k-font-size-xl);
     font-weight: var(--k-weight-strong);
     line-height: 1.28;
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
   }
 
   .line {
@@ -869,7 +869,7 @@
 
   .where,
   .preview {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-sm);
   }
 
@@ -887,7 +887,7 @@
     max-width: var(--k-measure);
     padding: var(--k-space-2) var(--k-space-3);
     border-radius: var(--k-radius-sm);
-    background: var(--k-select);
+    background: var(--surface-3);
   }
 
   .callout b {
@@ -895,21 +895,21 @@
     margin-bottom: var(--k-space-1);
     font-size: var(--k-font-size-xs);
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .callout.open {
-    background: color-mix(in oklab, var(--k-warn) 14%, var(--k-ground));
+    background: color-mix(in oklab, var(--signal-text) 14%, var(--ground));
   }
 
   .callout.open b {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   /* The spec: a section per heading, folded but the first. */
   details {
     max-width: var(--k-measure);
-    border-top: 1px solid var(--k-border);
+    border-top: 1px solid var(--rule-1);
   }
 
   summary {
@@ -918,7 +918,7 @@
     gap: var(--k-space-2);
     padding: var(--k-space-2) 0;
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
     cursor: pointer;
   }
 
@@ -937,21 +937,21 @@
     align-items: baseline;
     gap: var(--k-space-2);
     padding: 1px var(--k-space-2);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-1);
     border-radius: var(--k-radius-sm);
-    background: var(--k-ground);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
     text-decoration: none;
   }
 
   .spec :global(a.ref:hover) {
-    border-color: var(--k-border-strong);
+    border-color: var(--rule-2);
   }
 
   .spec :global(.ref-key) {
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .spec :global(.gwt-title) {
@@ -969,7 +969,7 @@
 
   .spec :global(dl.gwt dt) {
     font-weight: var(--k-weight-strong);
-    color: var(--k-accent);
+    color: var(--ink-1);
   }
 
   .spec :global(dl.gwt dd) {
@@ -980,22 +980,22 @@
     display: inline-flex;
     align-items: center;
     gap: var(--k-space-1);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-sm);
   }
 
   .key {
     font-family: var(--k-font-mono);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .muted {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-weight: 400;
   }
 
   .late {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 
   .parent {
@@ -1004,7 +1004,7 @@
 
   .parent-title {
     overflow: hidden;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1016,7 +1016,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--k-accent);
+    color: var(--ink-1);
     font: inherit;
     cursor: pointer;
   }
@@ -1038,7 +1038,7 @@
 
   .field:hover,
   .field:focus-visible {
-    border-bottom-color: var(--k-fg-subtle);
+    border-bottom-color: var(--ink-3);
   }
 
   .status :global(.label) {
@@ -1081,7 +1081,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--k-space-1) var(--k-space-4);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-xs);
   }
 
@@ -1105,7 +1105,7 @@
     border: 0;
     border-radius: var(--k-radius-sm);
     background: transparent;
-    color: var(--k-fg);
+    color: var(--ink-1);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -1113,7 +1113,7 @@
 
   .child:hover,
   .child:focus-visible {
-    background: var(--k-select);
+    background: var(--surface-3);
   }
 
   /* The description is content inside the ticket: an indented block keeps its headings inside it. */
@@ -1127,7 +1127,7 @@
   }
 
   .comment + .comment {
-    border-top: 1px solid var(--k-border);
+    border-top: 1px solid var(--rule-1);
   }
 
   .comment header {
@@ -1161,7 +1161,7 @@
     font-size: var(--k-font-size-sm);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    background: var(--k-select);
+    background: var(--surface-3);
     border-radius: var(--k-radius-sm);
   }
 

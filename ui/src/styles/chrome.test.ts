@@ -22,6 +22,16 @@ describe('chrome', () => {
   it('never uppercases text', () =>
     expect(files.filter(([, s]) => /text-transform:\s*uppercase/.test(s)).map(([f]) => f)).toEqual([]));
 
+  it('keeps the old colour names out of the tracker views (#665)', () => {
+    const old =
+      /--k-(accent|fg|bg|border|warn|danger|ok|info|ground|raised|sunken|float|line|ink|select|primary)\b/;
+    expect(
+      files
+        .filter(([f, s]) => /^views\/(inbox|tickets|reviews|filters|work\/shared)\//.test(f) && old.test(s))
+        .map(([f]) => f),
+    ).toEqual([]);
+  });
+
   it('has no blue hex outside the project lines and the terminal tokens', () => {
     const hits = files.flatMap(([f, s]) =>
       s

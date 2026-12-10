@@ -3,6 +3,7 @@
 
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { Review, WorkItem } from '$lib/gen';
+import type { RunState } from '$lib/state';
 import type { LineStage, LineState } from '$lib/ui/lineStage';
 
 import { ZONES, zoneOf } from '../inbox/groups';
@@ -73,6 +74,9 @@ export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
   at: s.mark === 'done' ? 'done' : (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
   state: ({ you: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[s.mark],
 });
+
+export const stateOfStage = (s: Stage): RunState | null =>
+  (({ you: 'needs', wait: null, broken: 'failed', done: 'finished' }) as const)[s.mark];
 
 /** A work item's stage. `mine`: its row is in Your move. `deploying`: its ticket waits for a deploy. */
 export function workStage(

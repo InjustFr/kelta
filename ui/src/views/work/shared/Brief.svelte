@@ -156,8 +156,8 @@
     gap: var(--k-space-4);
     min-width: 0;
     padding: var(--k-space-4);
-    background: var(--k-bg-elev);
-    color: var(--k-fg);
+    background: var(--surface-3);
+    color: var(--ink-1);
     font-size: var(--k-font-size);
   }
 
@@ -166,7 +166,7 @@
     gap: var(--k-space-3);
     margin-bottom: var(--k-space-1);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .key {
@@ -181,14 +181,14 @@
     margin: 0;
     font-size: var(--k-font-size-lg);
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
 
   .where {
     margin: var(--k-space-1) 0 0;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .actions {
@@ -205,10 +205,10 @@
     width: 100%;
     padding: var(--k-space-1) var(--k-space-2);
     min-height: 30px;
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-1);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bg);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -222,7 +222,7 @@
   }
 
   .btn:hover {
-    border-color: var(--k-border-strong);
+    border-color: var(--rule-2);
   }
 
   .btn:focus-visible {
@@ -231,14 +231,14 @@
   }
 
   .primary {
-    border-color: var(--k-accent);
-    background: var(--k-accent);
-    color: var(--k-accent-fg);
+    border-color: var(--ink-1);
+    background: var(--ink-1);
+    color: var(--ground);
     font-weight: var(--k-weight-strong);
   }
 
   .primary:hover {
-    border-color: var(--k-accent);
+    border-color: var(--ink-1);
     filter: brightness(1.1);
   }
 
@@ -251,15 +251,15 @@
 
   .more {
     border-style: dashed;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   blockquote {
     margin: 0;
     padding: var(--k-space-2) var(--k-space-3);
-    border-left: 2px solid var(--k-accent);
+    border-left: 2px solid var(--ink-1);
     border-radius: 0 var(--k-radius-sm) var(--k-radius-sm) 0;
-    background: var(--k-bg);
+    background: var(--ground);
   }
 
   cite {
@@ -267,7 +267,7 @@
     margin-bottom: var(--k-space-1);
     font-style: normal;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .msg {
@@ -292,7 +292,7 @@
   }
 
   dt {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   dd {
@@ -302,10 +302,10 @@
   }
 
   dd.warn {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   dd.danger {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 </style>

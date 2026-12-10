@@ -34,13 +34,13 @@ test('a tag made in Settings goes on a ticket and a PR and filters the list', as
   ).toEqual(['tags_get', 'tags_set']);
 
   const tickets = page.getByTestId('tickets-pane');
-  await expect(tickets.locator('.k-row.tk')).not.toHaveCount(1);
+  await expect(tickets.locator('.tk')).not.toHaveCount(1);
   await tickets
     .getByRole('group', { name: 'Filter by tag' })
     .getByRole('button', { name: /retest/ })
     .click();
-  await expect(tickets.locator('.k-row.tk')).toHaveCount(1);
-  await expect(tickets.locator('.k-row.tk')).toHaveAttribute('data-key', 'jira-acme:SHOP-142');
+  await expect(tickets.locator('.tk')).toHaveCount(1);
+  await expect(tickets.locator('.tk')).toHaveAttribute('data-key', 'jira-acme:SHOP-142');
 
   // The rail, not `reviews.open`: with a list focused, ⇧⌘R refreshes it (#417).
   await dispatch(page, 'reviews.open');

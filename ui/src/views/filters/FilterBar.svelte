@@ -47,7 +47,7 @@
     align-items: center;
     gap: var(--k-space-2);
     padding: var(--k-space-2) var(--k-space-4);
-    background: var(--k-select);
+    background: var(--surface-3);
     font-size: var(--k-font-size-sm);
   }
 
@@ -83,10 +83,10 @@
     max-width: 240px;
     height: var(--k-control-height-sm);
     padding: 0 2px 0 var(--k-space-2);
-    border: 1px solid var(--k-accent);
+    border: 1px solid var(--ink-1);
     border-radius: 999px;
-    background: var(--k-bg-selected);
-    color: var(--k-fg);
+    background: var(--surface-3);
+    color: var(--ink-1);
     font-size: var(--k-font-size-xs);
     white-space: nowrap;
   }
@@ -102,12 +102,12 @@
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     cursor: pointer;
   }
 
   .chip button:hover {
-    background: var(--k-bg-hover);
-    color: var(--k-fg);
+    background: var(--surface-2);
+    color: var(--ink-1);
   }
 </style>

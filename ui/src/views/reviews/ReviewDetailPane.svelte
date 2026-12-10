@@ -458,8 +458,8 @@
     min-height: 0;
     overflow-y: auto;
     outline: none;
-    background: var(--k-bg-elev);
-    color: var(--k-fg);
+    background: var(--surface-3);
+    color: var(--ink-1);
   }
 
   /* The split view's column paints the surface and scrolls (base.css .k-split-side). */
@@ -479,8 +479,8 @@
     align-items: center;
     gap: var(--k-space-3);
     padding: var(--k-space-2) var(--k-space-4);
-    background: var(--k-select);
-    color: var(--k-warn);
+    background: var(--surface-3);
+    color: var(--signal-text);
   }
 
   .changed span {
@@ -488,7 +488,7 @@
   }
 
   .pending {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .branches {
@@ -498,7 +498,7 @@
     gap: var(--k-space-1) var(--k-space-2);
     margin: var(--k-space-1) 0 0;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     overflow-wrap: anywhere;
   }
 
@@ -508,14 +508,14 @@
     gap: var(--k-space-1);
     padding: var(--k-space-2) var(--k-space-3);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bg);
+    background: var(--ground);
     font-size: var(--k-font-size-sm);
   }
 
   .callout b {
     font-size: var(--k-font-size-xs);
     font-weight: 600;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .callout p {
@@ -524,11 +524,11 @@
 
   /* Before merging: the description's deploy steps, on the warning surface so they are not missed. */
   .heads {
-    background: color-mix(in srgb, var(--k-warn) 14%, var(--k-bg));
+    background: color-mix(in srgb, var(--signal-text) 14%, var(--ground));
   }
 
   .heads b {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .reviewers {
@@ -547,19 +547,19 @@
   }
 
   .st {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .st.approved {
-    color: var(--k-ok);
+    color: var(--ink-2);
   }
 
   .st.changes_requested {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 
   details {
-    border-top: 1px solid var(--k-border);
+    border-top: 1px solid var(--rule-1);
   }
 
   summary {
@@ -571,7 +571,7 @@
   summary small,
   .area small {
     font-weight: 400;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .area {
@@ -581,7 +581,7 @@
     margin: var(--k-space-2) 0 var(--k-space-1);
     font-size: var(--k-font-size-xs);
     font-weight: 600;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .area i {
@@ -592,19 +592,19 @@
   }
 
   .area .code {
-    background: var(--k-fg-muted);
+    background: var(--ink-2);
   }
 
   .area .tests {
-    background: var(--k-info);
+    background: var(--ink-1);
   }
 
   .area .config {
-    background: var(--k-warn);
+    background: var(--signal-text);
   }
 
   .area .other {
-    background: var(--k-border-strong);
+    background: var(--rule-2);
   }
 
   .files {
@@ -639,7 +639,7 @@
   }
 
   .dir {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .fbar {
@@ -691,21 +691,21 @@
   }
 
   .muted {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   /* What Review locally does (#419), under the buttons. */
   .hint {
     margin: 0;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .link {
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--k-accent);
+    color: var(--ink-1);
     cursor: pointer;
   }
 </style>

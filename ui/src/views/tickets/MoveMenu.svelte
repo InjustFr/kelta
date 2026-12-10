@@ -163,16 +163,16 @@
     gap: var(--k-space-2) var(--k-space-4);
     margin: 0;
     padding: var(--k-space-2) var(--k-space-3) var(--k-space-3);
-    border-bottom: 1px solid var(--k-border);
+    border-bottom: 1px solid var(--rule-1);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     white-space: nowrap;
   }
 
   .flow .current {
     padding-left: 6px;
     box-shadow: inset 2px 0 0 var(--bar);
-    color: var(--k-fg);
+    color: var(--ink-1);
     font-weight: var(--k-weight-strong);
   }
 
@@ -184,15 +184,15 @@
     margin: 0 0 var(--k-space-2);
     padding: 0 var(--k-space-3);
     border: 0;
-    border-bottom: 1px solid var(--k-border);
+    border-bottom: 1px solid var(--rule-1);
     background: transparent;
-    color: var(--k-fg);
+    color: var(--ink-1);
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
   }
 
   .filter::placeholder {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-family: var(--k-font-ui, inherit);
   }
 
@@ -206,7 +206,7 @@
     align-items: flex-start;
     gap: var(--k-space-2);
     padding: var(--k-space-2) var(--k-space-3);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .none p {

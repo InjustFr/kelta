@@ -31,7 +31,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 ## 2. Tokens
 
-`ui/src/styles/tokens.css` is the source. The sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint only, with no side bar (#625). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
+`ui/src/styles/tokens.css` is the source. The sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
 The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
@@ -381,7 +381,7 @@ Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by proj
 - Inside a lane, Needs you and Your turn (oldest first) and Failed are pinned on top, the rest by start time, ties by title then id. Rows never reorder while the list has focus: a change applies on blur or after 2 s without a key or click. Done today folds into "3 done today ▸" (`→` or a click expands); older finished work leaves Home and stays in `⌘K`. A project with nothing open shows its header only.
 - Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
 
-The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, keep their row grammar from `styles/base.css`.
+The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, use Home's row grammar through the `.k-signal-row` class (`styles/base.css`): a 1px `--rule-1` rule under each row, at least `--k-h-lane` high (two lines when the row has a detail line), `--type-body`, the `--surface-1` fill and the 3px ink bar when selected. Group headers use `--type-lane`, column headers `--type-station`. Each title starts with its state mark (`StateIcon`): Needs you when the move is yours, Failed when a check or step failed, Finished when done, none while it waits on someone else. These views use the Signal colour names only; `styles/chrome.test.ts` keeps the old names out of them.
 
 ### 6.9 Run detail
 

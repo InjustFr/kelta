@@ -3,10 +3,12 @@ import { tick } from 'svelte';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { sheetRegistry } from '$app/registry';
+import { t } from '$lib/i18n/index.svelte';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import type { PaneContent, Settings } from '$lib/gen';
+import { STATE_WORD } from '$lib/state';
 import { GLOBAL, layout, projects, reviews, settings, tickets, toasts, ui, work } from '$lib/stores';
 
 import { activateProject } from '../../shell/nav';
@@ -235,6 +237,17 @@ describe('TicketsPane board', () => {
 });
 
 describe('TicketsPane states', () => {
+  it('list rows are Signal rows (#665)', async () => {
+    const { container } = mountBoard('list');
+    await waitFor(() => expect(row(container, 'SHOP-155')).not.toBeNull());
+    const rows = [...container.querySelectorAll('.tk[data-key]')];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.classList.contains('k-signal-row')).toBe(true);
+    const words = Object.values(STATE_WORD).map((w) => t(w));
+    for (const m of container.querySelectorAll('.tk .k-state'))
+      expect(words).toContain(m.querySelector('[role="img"]')!.getAttribute('aria-label'));
+  });
+
   it('filters with / and shows the empty filter state', async () => {
     const { container } = mountBoard('list');
     await waitFor(() => expect(card(container, 'SHOP-151')).not.toBeNull());

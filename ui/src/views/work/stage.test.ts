@@ -11,6 +11,7 @@ import {
   PR,
   REVIEW,
   stage,
+  stateOfStage,
   TICKET,
   workHeader,
   workStage,
@@ -142,6 +143,13 @@ describe('workHeader (#428): the mark per phase row of FLOW §2.2', () => {
 });
 
 describe('lineOf (#650)', () => {
+  it('gives each mark its state word, none while it waits on others (#665)', () => {
+    expect(stateOfStage(stage(TICKET, 'you'))).toBe('needs');
+    expect(stateOfStage(stage(REVIEW, 'wait'))).toBeNull();
+    expect(stateOfStage(stage(PR, 'broken'))).toBe('failed');
+    expect(stateOfStage(stage(DEPLOY, 'done'))).toBe('finished');
+  });
+
   it('maps the six stages onto the five stations', () => {
     expect(lineOf(stage(TICKET, 'you'))).toEqual({ at: 'plan', state: 'needs' });
     expect(lineOf(stage(REVIEW, 'wait'))).toEqual({ at: 'review', state: 'working' });

@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
+import { t } from '$lib/i18n/index.svelte';
 import { findContent } from '$lib/layout';
+import { STATE_WORD } from '$lib/state';
 
 import { LOOP_SHIPPED } from '../onboarding/firstRun';
 import { globalContent, loadGlobalLayout, persistPaneContent } from '../work/nav';
@@ -131,6 +133,17 @@ describe('Now', () => {
     expect(container.querySelectorAll('.row [data-testid="line-track"]').length).toBe(
       container.querySelectorAll('.row[data-row]').length,
     );
+  });
+
+  it('rows are Signal rows; a row on your move carries the Needs you mark (#665)', async () => {
+    const { container } = mountNow();
+    await screen.findByText('Flaky test in cart service');
+    await nextWaitingTo(container, `w:${FLAKY}`);
+    for (const r of container.querySelectorAll('.row[data-row]'))
+      expect(r.classList.contains('k-signal-row')).toBe(true);
+    const row = container.querySelector<HTMLElement>(`.row[data-row="w:${FLAKY}"]`)!;
+    expect(row.querySelector('.k-state')?.getAttribute('data-state')).toBe('needs');
+    expect(within(row).getByRole('img', { name: t(STATE_WORD.needs) })).toBeTruthy();
   });
 
   it('the brief: primary filled, two next actions, the rest behind "more actions" (.), message, facts', async () => {

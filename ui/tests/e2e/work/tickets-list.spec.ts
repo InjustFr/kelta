@@ -68,7 +68,7 @@ test('x, Shift+J and m move both tickets through the moves they share', async ({
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('toasts')).toContainText('Moved 2 tickets to In review');
   await expect(group(page, 'In review')).toHaveText('2');
-  await expect(page.locator('.k-row.picked')).toHaveCount(0);
+  await expect(page.locator('.tk.picked')).toHaveCount(0);
 });
 
 test('a background run claim shows on the ticket row and follows report_progress', async ({ page }) => {

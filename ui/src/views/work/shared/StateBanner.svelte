@@ -67,8 +67,8 @@
     gap: var(--k-space-2);
     padding: var(--k-space-1) var(--k-space-3);
     font-size: var(--k-font-size-sm);
-    background: var(--k-select);
-    color: var(--k-fg-muted);
+    background: var(--surface-3);
+    color: var(--ink-2);
   }
 
   .banner span {
@@ -76,10 +76,10 @@
   }
 
   .warn {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .danger {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 </style>

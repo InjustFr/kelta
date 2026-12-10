@@ -54,16 +54,16 @@
     justify-content: center;
     width: 24px;
     height: 24px;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .rb:hover {
-    background: var(--k-bg-active);
-    color: var(--k-fg);
+    background: var(--surface-3);
+    color: var(--ink-1);
   }
 
   .rb[aria-disabled='true'] {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     opacity: 0.5;
     cursor: default;
   }

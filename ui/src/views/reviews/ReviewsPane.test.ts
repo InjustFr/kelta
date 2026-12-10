@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
+import { t } from '$lib/i18n/index.svelte';
 import { findContent } from '$lib/layout';
+import { STATE_WORD } from '$lib/state';
 import type { JsonValue, ReviewKind, Settings } from '$lib/gen';
 import { GLOBAL, layout, projects, reviews, settings, tickets, toasts, ui } from '$lib/stores';
 
@@ -106,6 +108,19 @@ describe('ReviewsPane keys (#417)', () => {
 });
 
 describe('ReviewsPane next step column (#447)', () => {
+  it('rows are Signal rows; marks say Needs you or Failed (#665)', async () => {
+    mountGlobal();
+    await waitFor(() => expect(document.querySelectorAll('.row').length).toBeGreaterThan(0));
+    for (const row of document.querySelectorAll('button.row'))
+      expect(row.classList.contains('k-signal-row')).toBe(true);
+    const marks = [...document.querySelectorAll('button.row .k-state')];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const m of marks)
+      expect([t(STATE_WORD.needs), t(STATE_WORD.failed)]).toContain(
+        m.querySelector('[role="img"]')!.getAttribute('aria-label'),
+      );
+  });
+
   it('a row not mine has an Open review button; Yours shows the step as text', async () => {
     mountGlobal();
     await waitFor(() => expect(document.querySelectorAll('.row').length).toBeGreaterThan(0));

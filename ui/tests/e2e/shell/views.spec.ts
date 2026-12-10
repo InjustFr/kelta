@@ -130,12 +130,12 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
   }
 });
 
-test('selected rows carry no side bar and keys are neutral in the Queue, Tickets and Pull requests', async ({
+test('selected rows wear the 3px ink bar and keys are neutral in the Queue, Tickets and Pull requests', async ({
   page,
 }) => {
   await boot(page);
-  const accent = await cssColor(page, 'var(--k-accent)');
-  const muted = await cssColor(page, 'var(--k-fg-muted)');
+  const ink = await cssColor(page, 'var(--ink-1)');
+  const muted = await cssColor(page, 'var(--ink-2)');
   const style = (sel: string) =>
     page
       .locator(sel)
@@ -144,23 +144,25 @@ test('selected rows carry no side bar and keys are neutral in the Queue, Tickets
         const c = getComputedStyle(e);
         return { shadow: c.boxShadow, color: c.color };
       });
-  const bar = `${accent} 2px 0px 0px 0px inset`;
+  const bar = `${ink} 3px 0px 0px 0px inset`;
 
   await dispatch(page, 'inbox.open');
   await expect(page.getByTestId('inbox-pane').locator('.row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="inbox-pane"] .row.selected')).shadow).not.toContain(bar);
+  expect((await style('[data-testid="inbox-pane"] .row.selected')).shadow).toContain(bar);
   expect((await style('[data-testid="inbox-pane"] .row.grid:not(.selected) .id')).color).toBe(muted);
 
   await dispatch(page, 'tickets.open');
   const tickets = page.getByTestId('tickets-pane');
   await expect(tickets.locator('.k-row-key').first()).toBeVisible();
-  if (!(await tickets.locator('.k-row.selected').count())) await page.keyboard.press('ArrowDown');
-  await expect(tickets.locator('.k-row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="tickets-pane"] .k-row.selected')).shadow).not.toContain(bar);
-  expect((await style('[data-testid="tickets-pane"] .k-row:not(.selected) .k-row-key')).color).toBe(muted);
+  if (!(await tickets.locator('.k-signal-row.selected').count())) await page.keyboard.press('ArrowDown');
+  await expect(tickets.locator('.k-signal-row.selected').first()).toBeVisible();
+  expect((await style('[data-testid="tickets-pane"] .k-signal-row.selected')).shadow).toContain(bar);
+  expect((await style('[data-testid="tickets-pane"] .k-signal-row:not(.selected) .k-row-key')).color).toBe(
+    muted,
+  );
 
   await dispatch(page, 'reviews.open');
   await expect(page.getByTestId('reviews-pane').locator('.row.selected').first()).toBeVisible();
-  expect((await style('[data-testid="reviews-pane"] .row.selected')).shadow).not.toContain(bar);
+  expect((await style('[data-testid="reviews-pane"] .row.selected')).shadow).toContain(bar);
   expect((await style('[data-testid="reviews-pane"] .row.grid:not(.selected) .num')).color).toBe(muted);
 });

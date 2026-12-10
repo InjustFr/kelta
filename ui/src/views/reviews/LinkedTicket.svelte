@@ -24,7 +24,7 @@
 </script>
 
 <span
-  class="link k-row-keep"
+  class="link"
   role="button"
   {tabindex}
   title={t('Open {name}', { name: ticketKey })}
