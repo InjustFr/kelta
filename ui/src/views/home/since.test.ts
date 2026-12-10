@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { WorkEvent, WorkItem, WorkStatus } from '$lib/gen';
 
-import { resumable, rowOf, summaryOf, wordOf } from './since';
+import { onePerItem, resumable, rowOf, summaryOf, wordOf } from './since';
 import type { HomeRow } from './rows';
 
 const ev = (status: WorkStatus, words = 'raw words'): WorkEvent => ({
@@ -31,6 +31,16 @@ describe('wordOf', () => {
     [{ kind: 'stalled' }, 'raw words'],
   ])('%j reads %s', (status, word) => {
     expect(wordOf(ev(status))).toBe(word);
+  });
+});
+
+describe('onePerItem', () => {
+  const a = { ...ev({ kind: 'released', tag: 'v1' }), seq: 3 };
+  const b = { ...ev({ kind: 'merged', sha: null }), seq: 2 };
+  const c = { ...ev({ kind: 'failed', phase: 'gate', reason: 'r' }), seq: 1, work_item_id: 'w2' };
+  it('keeps the latest event of each work item', () => {
+    expect(onePerItem([a, b, c]).map((e) => e.seq)).toEqual([3, 1]);
+    expect(summaryOf(onePerItem([a, b, c])).map((p) => p.text)).toEqual(['1 released', '1 failed']);
   });
 });
 

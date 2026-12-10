@@ -1,15 +1,7 @@
 // Display labels for sessions and panes (headers, palette, sidebar).
 
 import { msg, t } from '$lib/i18n/index.svelte';
-import type {
-  ClaudeRun,
-  PaneContent,
-  RunClaim,
-  SessionId,
-  SessionInfo,
-  SessionKind,
-  ToolInfo,
-} from '$lib/gen';
+import type { PaneContent, SessionInfo, SessionKind, ToolInfo } from '$lib/gen';
 import { effectiveChords } from '$lib/keys/manager';
 import { defaultTitle } from '$lib/layout';
 import { settings } from '$lib/stores';
@@ -89,57 +81,16 @@ export function paneTitle(content: PaneContent, session: SessionInfo | null): st
 }
 
 const RUN_STATUS: Record<string, string> = {
-  running: msg('running'),
-  completed: msg('completed'),
-  failed: msg('failed'),
-  killed: msg('killed'),
-  blocked: msg('blocked'),
-  done: msg('done'),
+  running: msg('Working'),
+  completed: msg('Finished'),
+  failed: msg('Failed'),
+  killed: msg('Stopped'),
+  blocked: msg('Needs you'),
+  done: msg('Finished'),
 };
 /** A Claude workflow run status (`completed`, `killed`, ...); an unknown one is shown as is. */
 export function runStatusLabel(status: string): string {
   return t(RUN_STATUS[status] ?? status);
-}
-
-/** A session's run to show: the last running one, else the last (#272). */
-export function currentRun(list: readonly ClaudeRun[] | undefined): ClaudeRun | null {
-  return list?.findLast((r) => r.status === 'running') ?? list?.at(-1) ?? null;
-}
-
-/** The run's phase with a running agent, or its final status. */
-export function runPhase(run: ClaudeRun): string {
-  if (run.status !== 'running') return runStatusLabel(run.status);
-  const phase = run.phases.findLast((p) => p.agents.some((a) => !a.done)) ?? run.phases.at(-1);
-  return phase?.title ?? t('starting');
-}
-
-/**
- * A rail tab row's run sub line (#392): its work item's claimed run, else the running runs of its
- * sessions that no live claim names (those show on their ticket), `+N` past the first.
- */
-export function runLine(
-  claim: RunClaim | null | undefined,
-  runs: readonly ClaudeRun[],
-  claims: readonly RunClaim[],
-): { text: string; sessionId: SessionId } | null {
-  if (claim?.session_id && claim.state !== 'done') {
-    const phase = claim.state === 'running' && claim.phase ? claim.phase : runStatusLabel(claim.state);
-    return { text: `${claim.name ?? t('workflow')} · ${phase}`, sessionId: claim.session_id };
-  }
-  // One live claim takes one running run of its session with the same workflow name.
-  const left = claims
-    .filter((c) => c.state === 'running' || c.state === 'blocked')
-    .map((c) => `${c.session_id} ${c.name}`);
-  const loose = runs.filter((r) => {
-    if (r.status !== 'running') return false;
-    const i = left.indexOf(`${r.session_id} ${r.name}`);
-    if (i >= 0) left.splice(i, 1);
-    return i < 0;
-  });
-  const first = loose[0];
-  if (!first) return null;
-  const more = loose.length > 1 ? ` +${loose.length - 1}` : '';
-  return { text: `${first.name ?? t('workflow')} · ${runPhase(first)}${more}`, sessionId: first.session_id };
 }
 
 // Well-known tools without an `icon`, by id or lower-cased label (#377).
@@ -178,13 +129,6 @@ export function chordFor(actionId: string): string | undefined {
 export function tip(text: string, id: string): string {
   const c = chordFor(id);
   return c ? `${text} (${formatChord(c).join(currentPlatform() === 'macos' ? '' : '+')})` : text;
-}
-
-/** "<1m", "4m", "2h", "3d": how long a row, a card or a run has been going (#573, #645); hours up to 48 h, then days. */
-export function elapsed(ms: number): string {
-  const m = Math.max(0, Math.floor(ms / 60_000));
-  const h = Math.floor(m / 60);
-  return m < 1 ? '<1m' : m < 60 ? `${m}m` : h <= 48 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
 
 /** "2m 5s" / "40s" of a run's duration. */

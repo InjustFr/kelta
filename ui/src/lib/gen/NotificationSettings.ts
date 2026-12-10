@@ -2,7 +2,7 @@
 
 export type NotificationSettings = { enabled: boolean, 
 /**
- * Claude needs input, asks a question or replied without changes.
+ * Claude asks a question or replied without changes.
  */
 claude_blocked: boolean, 
 /**

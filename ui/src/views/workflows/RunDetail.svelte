@@ -56,7 +56,7 @@
             <Icon
               name={a.done ? 'circle-check' : 'circle-dot'}
               size={14}
-              label={a.done ? t('done') : t('running')}
+              label={a.done ? t('Finished') : t('Working')}
             />
             <span class="label" title={a.label}>{a.label}</span>
           </span>

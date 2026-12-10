@@ -480,11 +480,11 @@ export function reviewOf(pr: PhasePr): string {
 }
 
 const RUN_STATE: Record<RunState, string> = {
-  running: msg('running'),
-  blocked: msg('blocked'),
-  failed: msg('failed'),
-  done: msg('done'),
-  orphaned: msg('orphaned'),
+  running: msg('Working'),
+  blocked: msg('Needs you'),
+  failed: msg('Failed'),
+  done: msg('Finished'),
+  orphaned: msg('Stopped'),
 };
 
 // Blocked is amber (the `needs_input` lamp), failed red (the `error` lamp).

@@ -9,7 +9,7 @@
 
   import { goToWork } from '../work/nav';
   import { homeRows } from './rows';
-  import { ciFailing, resumable, rowOf, summaryOf, wordOf } from './since';
+  import { ciFailing, onePerItem, resumable, rowOf, summaryOf, wordOf } from './since';
 
   let { shown }: { shown: boolean } = $props();
 
@@ -50,7 +50,7 @@
     workSince()
       .then((d) => {
         if (!live) return;
-        events = [...d.events].reverse();
+        events = onePerItem([...d.events].reverse());
         seen = d.events.at(-1)?.seq ?? 0;
         empty = d.events.length === 0;
       })

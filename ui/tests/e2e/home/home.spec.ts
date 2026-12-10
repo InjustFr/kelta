@@ -95,7 +95,9 @@ async function pushEvents(page: Page, n: number): Promise<void> {
         seq,
         work_item_id: failed
           ? '0199a6b2-0000-7000-8000-00000000a002'
-          : '0199a6b2-0000-7000-8000-00000000a006',
+          : seq === 1
+            ? '0199a6b2-0000-7000-8000-00000000a006'
+            : `merged-${seq}`,
         project_id: 'billing',
         title: failed ? '4567' : '4590',
         at,
@@ -689,7 +691,7 @@ test('since you looked: a CI failure counts in the line, failures in the fail co
   await page.evaluate(() => {
     window.__keltaMock!.state.workEvents.push({
       seq: 3,
-      work_item_id: '0199a6b2-0000-7000-8000-00000000a006',
+      work_item_id: 'ci-3',
       project_id: 'billing',
       title: '4600',
       at: new Date().toISOString(),

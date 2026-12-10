@@ -24,6 +24,18 @@ const CATALOGS: Record<string, Catalog> = { fr, de };
 
 const SRC = join(import.meta.dirname, '../..');
 const LIT = String.raw`('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`;
+const OLD_LABELS = new Set([
+  'Needs input',
+  'Running',
+  'Exited',
+  'Idle',
+  'Shipped',
+  'Lanes',
+  'killed',
+  'completed',
+  'orphaned',
+]);
+const METAPHOR = /\b(floor|fold back|unfold|lit lane|lands in|belt|needs input)\b/i;
 const CALL = String.raw`(?<![\w$.])`;
 const T_RE = new RegExp(`${CALL}(?:t|msg)\\(\\s*${LIT}`, 'g');
 const TN_RE = new RegExp(`${CALL}tn\\(\\s*${LIT}\\s*,\\s*${LIT}`, 'g');
@@ -80,6 +92,10 @@ describe('i18n catalogs', () => {
 
   it('messages are literal strings, not template literals', () => {
     expect(templates).toEqual([]);
+  });
+
+  it('no metaphor words or old state names (#652)', () => {
+    expect([...keys.keys()].filter((k) => OLD_LABELS.has(k) || METAPHOR.test(k))).toEqual([]);
   });
 
   for (const [name, catalog] of Object.entries(CATALOGS)) {

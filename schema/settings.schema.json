@@ -2591,7 +2591,7 @@
         },
         "claude_blocked": {
           "default": true,
-          "description": "Claude needs input, asks a question or replied without changes.",
+          "description": "Claude asks a question or replied without changes.",
           "type": "boolean"
         },
         "claude_done": {
@@ -2717,7 +2717,7 @@
         },
         "min_secs": {
           "default": 30,
-          "description": "Redmine floor 60 enforced in code.",
+          "description": "Kelta polls Redmine at most once a minute.",
           "format": "uint32",
           "minimum": 30,
           "type": "integer"
