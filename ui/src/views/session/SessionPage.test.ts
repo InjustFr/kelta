@@ -6,10 +6,9 @@ import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { STATE_WORD } from '$lib/state';
 import { applyUiEvent, layout, projects, sessions, settings, work, workflowRuns } from '$lib/stores';
 
-import { shownState, stateTime } from '../home/lanes';
+import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
 
@@ -88,12 +87,11 @@ describe('Session page (work_item pane)', () => {
     expect(screen.getByTestId('strip-map').querySelectorAll('li')).toHaveLength(7);
   });
 
-  it('a Your turn page opens with the reply focused, without the while-it-works placeholder', async () => {
+  it('a review page opens on the diff: no reply box, the page keeps focus', async () => {
     mount('0199a6b2-0000-7000-8000-000000000008');
-    const reply = await screen.findByTestId('claude-reply');
-    expect(screen.getByTestId('session-status').textContent).toMatch(/^Your turn/);
-    expect(reply.getAttribute('placeholder')).toBe('Reply to Claude');
-    await waitFor(() => expect(document.activeElement).toBe(reply));
+    await screen.findByTestId('diff-view');
+    expect(screen.queryByTestId('claude-reply')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('session-page')));
   });
 
   it("the header's time in state is the Home row's time text", async () => {
@@ -114,7 +112,7 @@ describe('Session page (work_item pane)', () => {
     for (const r of firstOfState) {
       mount(r.id);
       const status = await screen.findByTestId('session-status');
-      expect(status.textContent!.startsWith(t(STATE_WORD[shownState(r)]))).toBe(true);
+      expect(status.textContent!.startsWith(t(wordOf(r)))).toBe(true);
       cleanup();
     }
   });

@@ -1,12 +1,12 @@
 <script lang="ts">
   // One Home row (#658): 28px, one line: title, track, status word, time in the state.
   import { t } from '$lib/i18n/index.svelte';
-  import { STATE_MARK, STATE_WORD } from '$lib/state';
+  import { STATE_MARK } from '$lib/state';
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
   import { compact } from '$lib/ui/density';
 
   import { chordFor } from '../../shell/labels';
-  import { detailOf, shownState, trackOf } from './lanes';
+  import { detailOf, shownState, trackOf, wordOf } from './lanes';
   import type { HomeRow } from './rows';
 
   interface Props {
@@ -64,7 +64,7 @@
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else}<span class="word" data-mark={STATE_MARK[shown]}>{t(STATE_WORD[shown])}</span>{#if detail}<span
+      />{:else}<span class="word" data-mark={STATE_MARK[shown]}>{t(wordOf(row))}</span>{#if detail}<span
           class="detail">, {detail}</span
         >{/if}{/if}
   </span>

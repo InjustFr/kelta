@@ -1,11 +1,12 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import { reasonOf, reasonOfRun, type RunState } from '$lib/state';
+import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
 import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
+import { mergingWord } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { isRunRow, kindOf, type HomeRow } from './rows';
+import { DECISION_WORD, isRunRow, kindOf, type HomeRow } from './rows';
 
 /** The names of the list header's five stations (#650). */
 export const STATION_WORD: Record<LineStage, string> = {
@@ -30,6 +31,9 @@ type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
   r.state === 'turn' && !kindOf(r) ? 'working' : r.state;
 
+export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string =>
+  kindOf(r) === 'review' ? DECISION_WORD.review : STATE_WORD[shownState(r)];
+
 /** Where the row sits on its LineTrack (#650). */
 export function trackOf(r: Shape): { at: LineStage; state: LineState } {
   const merged = r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
@@ -39,7 +43,10 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState } {
   };
 }
 
-export function detailOf(r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts'>): string | null {
+export function detailOf(
+  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'item'>,
+): string | null {
+  if (r.item?.auto_finish && (r.state === 'turn' || r.state === 'working')) return mergingWord(r.item);
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });

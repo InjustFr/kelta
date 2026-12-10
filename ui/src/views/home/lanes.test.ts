@@ -359,6 +359,13 @@ describe('detailOf', () => {
     expect(detailOf(row({ state: 'turn', session }))).toBeNull();
   });
 
+  it('an armed item says how it merges, even while Claude works', () => {
+    const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
+    const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
+    expect(detailOf(row({ state: 'turn', item }))).toBe('Merging when CI passes');
+    expect(detailOf(row({ state: 'working', item, session }))).toBe('Merging when CI passes');
+  });
+
   it('one attempt, or another state, says nothing', () => {
     expect(detailOf(row({ state: 'turn' }))).toBeNull();
     expect(detailOf(row({ state: 'working', attempts: 3 }))).toBeNull();

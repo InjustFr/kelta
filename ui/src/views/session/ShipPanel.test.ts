@@ -50,6 +50,16 @@ describe('ShipPanel', () => {
     );
   });
 
+  it('armed, it offers Cancel the merge in place of Approve, and that disarms', async () => {
+    item = { ...item, auto_finish: true };
+    mount(null);
+    expect(screen.queryByTestId('ship-approve')).toBeNull();
+    await fireEvent.click(screen.getByTestId('ship-merge-cancel'));
+    await waitFor(() =>
+      expect(mock.calls.find((c) => c.cmd === 'work_disarm_merge')?.args).toMatchObject({ id: item.id }),
+    );
+  });
+
   it('a project with a deploy step ticks it by default and Approve stores it', async () => {
     mount(true);
     const box = screen.getByTestId('ship-deploy') as HTMLInputElement;
