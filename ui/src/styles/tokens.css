@@ -200,7 +200,7 @@
   --k-accent-fg: var(--k-primary-ink);
   --k-danger: var(--k-state-failed);
   --k-danger-fg: var(--k-primary-ink);
-  --k-warn: var(--signal-text);
+  --k-warn: var(--ink-1);
   --k-ok: var(--ink-2);
   --k-info: var(--k-state-working);
 

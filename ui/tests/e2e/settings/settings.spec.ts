@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import type * as Ipc from '$lib/ipc/commands';
 
-import { boot, dispatch, withTracker } from '../shell/helpers';
+import { boot, cssColor, dispatch, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -299,6 +299,7 @@ test.describe('settings pane', () => {
     await expect(page.getByTestId('recorder')).toBeFocused();
     await page.keyboard.press(splitRight);
     await expect(page.getByTestId('conflict')).toContainText('Split right');
+    await expect(page.getByTestId('conflict')).toHaveCSS('color', await cssColor(page, 'var(--ink-1)'));
     await page.getByRole('button', { name: 'Pick another' }).click();
     await expect(page.getByTestId('recorder')).toBeVisible();
     await page.keyboard.press(splitRight);

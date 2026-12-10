@@ -1149,7 +1149,6 @@
                   tabindex="-1"
                   class="k-group head"
                   class:selected={selKey === r.key}
-                  class:wip={overWip}
                   aria-expanded={r.open}
                   data-group={r.group.id}
                   onclick={() => {
@@ -1467,10 +1466,6 @@
     text-overflow: ellipsis;
     display: block;
     line-height: var(--k-row-height);
-  }
-
-  .head.wip {
-    color: var(--signal-text);
   }
 
   .card-more :global(.rb) {

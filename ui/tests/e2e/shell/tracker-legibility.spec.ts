@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, cssColor, dispatch, withTracker } from './helpers';
+import { boot, cssColor, dispatch, SESSIONS, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -158,4 +158,24 @@ test('the Queue shows 8 rows at 1000x700 under one header row that names it once
   expect(shown).toBeGreaterThanOrEqual(8);
   await expect(page.getByText('Queue', { exact: true })).toHaveCount(1);
   await expect(pane.getByTestId('filter-bar')).toContainText(/\d+ yours/);
+});
+
+test('a failed row keeps the neutral next step, and the PR card says who it waits on in ink (#782)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+  await open(page, 'inbox.open', 'inbox-pane');
+  const ink = await cssColor(page, 'var(--ink-1)');
+  for (const label of ['Fix with Claude', 'Retry updating the ticket']) {
+    const act = page.getByTestId('inbox-pane').locator('[data-next]', { hasText: label }).first();
+    await expect(act).toHaveCSS('color', ink);
+    await expect(act).toHaveCSS('border-top-color', ink);
+  }
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  const wait = page.getByTestId('story-pr-reviewers').locator('.wait.late');
+  await expect(wait).toContainText('waiting on');
+  await expect(wait).toHaveCSS('color', ink);
 });

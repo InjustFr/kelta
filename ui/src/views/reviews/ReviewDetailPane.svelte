@@ -481,7 +481,7 @@
     gap: var(--k-space-3);
     padding: var(--k-space-2) var(--k-space-4);
     background: var(--surface-3);
-    color: var(--signal-text);
+    color: var(--ink-1);
   }
 
   .changed span {
@@ -489,7 +489,7 @@
   }
 
   .pending {
-    color: var(--signal-text);
+    color: var(--ink-1);
   }
 
   .branches {
@@ -525,11 +525,11 @@
 
   /* Before merging: the description's deploy steps, on the warning surface so they are not missed. */
   .heads {
-    background: color-mix(in srgb, var(--signal-text) 14%, var(--ground));
+    background: var(--surface-3);
   }
 
   .heads b {
-    color: var(--signal-text);
+    color: var(--ink-1);
   }
 
   .reviewers {
@@ -601,7 +601,7 @@
   }
 
   .area .config {
-    background: var(--signal-text);
+    background: var(--ink-4);
   }
 
   .area .other {

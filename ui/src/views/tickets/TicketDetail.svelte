@@ -898,12 +898,8 @@
     color: var(--ink-2);
   }
 
-  .callout.open {
-    background: color-mix(in oklab, var(--signal-text) 14%, var(--ground));
-  }
-
   .callout.open b {
-    color: var(--signal-text);
+    color: var(--ink-1);
   }
 
   /* The spec: a section per heading, folded but the first. */

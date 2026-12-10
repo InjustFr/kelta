@@ -505,7 +505,7 @@
   }
 
   .note.warn {
-    color: var(--k-sign-needs);
+    color: var(--k-sign-ink);
   }
 
   /* The right edge: drag it, or ←/→ (Shift: bigger steps). */

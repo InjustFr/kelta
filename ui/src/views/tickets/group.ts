@@ -47,7 +47,7 @@ export function categoryBar(c: StatusCategory): string {
   return c === 'in_progress'
     ? 'var(--ink-1)'
     : c === 'in_review'
-      ? 'var(--signal-text)'
+      ? 'var(--ink-3)'
       : c === 'done'
         ? 'var(--ink-2)'
         : 'var(--rule-2)';

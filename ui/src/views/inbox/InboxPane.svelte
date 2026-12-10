@@ -1035,7 +1035,7 @@
                       {#if next}<RowButton
                           label={next.label}
                           onclick={() => void inflight.track(l.row.id, next.run)}
-                          ><span class="act" class:broken={v.stage.mark === 'broken'} data-next
+                          ><span class="act" data-next
                             >{#if inflight.has(l.row.id)}<Spinner size={10} />{/if}{next.label}</span
                           ></RowButton
                         >{:else}<span class="reason"
@@ -1218,7 +1218,7 @@
 
   .asof {
     font-size: var(--k-font-size-xs);
-    color: var(--signal-text);
+    color: var(--ink-2);
   }
 
   /* The list, and the selected item's brief beside it (#399): 340px, 300px below 1180px, under the
@@ -1404,7 +1404,7 @@
     max-width: 100%;
   }
 
-  /* The next step: outlined, accent when it is my move, danger when something broke. */
+  /* The next step: outlined, in strong ink when it is my move. */
   .act {
     max-width: 100%;
     display: inline-flex;
@@ -1425,11 +1425,6 @@
     border-color: var(--ink-1);
     color: var(--ink-1);
     font-weight: var(--k-weight-medium);
-  }
-
-  .yours .act.broken {
-    border-color: var(--fail);
-    color: var(--fail);
   }
 
   .act:hover {

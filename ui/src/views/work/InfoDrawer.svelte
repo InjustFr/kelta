@@ -171,6 +171,7 @@
   }
 
   .hot {
-    color: var(--k-state-needs);
+    color: var(--ink-1);
+    font-weight: var(--k-weight-strong);
   }
 </style>
