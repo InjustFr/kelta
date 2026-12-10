@@ -332,10 +332,9 @@ describe('Home rows (#658)', () => {
   });
 
   it('terminalRows lists the live non-Claude sessions of open projects, each with its kind word', () => {
-    const open = base.project_id;
     const tool = toolInfos[0]!;
     tools.byProject = {
-      [open]: {
+      other: {
         data: [tool],
         loading: false,
         error: null,

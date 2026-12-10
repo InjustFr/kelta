@@ -93,8 +93,7 @@ export function listedSessions(
 const kindWord = (s: SessionInfo): string => {
   if (s.kind.type === 'editor') return s.kind.adapter;
   if (s.kind.type === 'tool') {
-    const id = s.kind.tool_id;
-    return tools.list(s.project_id).find((x) => x.id === id)?.label ?? id;
+    return tools.find(s.kind.tool_id)?.label ?? s.kind.tool_id;
   }
   return t('Terminal');
 };

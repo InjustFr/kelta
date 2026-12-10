@@ -32,6 +32,21 @@ it("the panel's project follows the focused lane's and holds a hand pick until i
   stop();
 });
 
+it('a hand pick holds when the lane rewrites the same project', () => {
+  let pick!: ReturnType<typeof projectPick>;
+  const stop = $effect.root(() => {
+    pick = projectPick('shop', () => true, true);
+  });
+  lane.project = 'billing';
+  flushSync();
+  pick.id = 'ops';
+  lane.project = null;
+  lane.project = 'billing';
+  flushSync();
+  expect(pick.id).toBe('ops');
+  stop();
+});
+
 it("the sheet's project does not follow the lane", () => {
   let pick!: ReturnType<typeof projectPick>;
   const stop = $effect.root(() => {
