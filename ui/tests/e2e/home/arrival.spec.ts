@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { boot, dispatch, SESSIONS } from '../shell/helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+
+async function quiet(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude')) {
+      Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+      if (s.claude) s.claude.question = null;
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+    window.__kelta!.stores.sessions.outside = {};
+  });
+}
+
+async function ask(page: Page, id: string, question: string, options: string[]): Promise<void> {
+  await page.evaluate(
+    ([id, question, options]) => {
+      const mock = window.__keltaMock!;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      s.status_at_ms = Date.now();
+      s.claude!.question = { question: question as string, options: options as string[], body_html: null };
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    },
+    [id, question, options] as const,
+  );
+}
+
+async function openPage(page: Page, id: string): Promise<void> {
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${id}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+}
+
+test('a question raised on a session page: amber Home count, one toast whose Open shows it, answering clears the count', async ({
+  page,
+}) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const count = page.getByTestId('header-home-count');
+  await expect(count).toHaveCount(0);
+
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  await expect(count).toHaveText('1');
+  const amber = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--signal-text)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(count).toHaveCSS('color', amber);
+
+  const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
+  await expect(toast).toHaveCount(1);
+  await toast.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(count).toHaveText('1');
+
+  const reply = page.getByTestId('claude-reply');
+  await reply.fill('Redis');
+  await reply.press('Enter');
+  await expect(count).toHaveCount(0);
+});
+
+test('Space on a session page opens the next decision and the footer shows it', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await ask(page, REVIEW, 'Second?', ['Gamma', 'Delta']);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('key-footer')).toContainText('Next decision');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(page.getByTestId('key-footer')).not.toContainText('Next decision');
+});
+
+test('a question raised on the Home list shows no count and no toast', async ({ page }) => {
+  await boot(page);
+  await quiet(page);
+  await dispatch(page, 'overview.open');
+  await ask(page, REVIEW, 'Second?', ['Gamma', 'Delta']);
+  await expect(page.getByTestId('header-home-count')).toHaveCount(0);
+  await expect(page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' })).toHaveCount(0);
+});

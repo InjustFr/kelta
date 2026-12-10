@@ -53,6 +53,7 @@ describe('chrome', () => {
     ).toEqual([
       'lib/ui/LineTrack.svelte',
       'lib/ui/StateIcon.svelte',
+      'shell/AppHeader.svelte',
       'shell/PaneHost.svelte',
       'shell/Sidebar.svelte',
       'styles/tokens.css',

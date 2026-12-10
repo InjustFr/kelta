@@ -13,6 +13,8 @@
   import { tip } from './labels';
   import { openTerminals, sidebarRows } from './nav';
 
+  let { waiting }: { waiting: number } = $props();
+
   let lights = $state(false);
   onMount(() => {
     if (currentPlatform() === 'macos')
@@ -22,6 +24,7 @@
   });
 
   const home = $derived(ui.view === 'overview' && !ui.settings);
+  const list = $derived(home && !ui.page);
   const terminals = $derived(!ui.view && !ui.settings);
   const count = $derived(sidebarRows().length);
 </script>
@@ -38,7 +41,9 @@
       onclick={() => {
         flushJump(); // the place this click leaves is a stop on the way back, settled or not
         void dispatch('overview.open');
-      }}>{t('Home')}</button
+      }}
+      >{t('Home')}{#if waiting && !list}
+        <span class="count needs k-num" data-testid="header-home-count">{waiting}</span>{/if}</button
     >
     <button
       type="button"
@@ -120,6 +125,10 @@
 
   .count {
     color: var(--ink-3);
+  }
+
+  .count.needs {
+    color: var(--signal-text);
   }
 
   .spacer {

@@ -2,7 +2,7 @@
   // The shell root: sidebar, view header, layout renderer, palette, project switcher,
   // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
   import { listen } from '@tauri-apps/api/event';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import type { AnyComponent } from '$app/registry';
   import { dispatch } from '$lib/actions';
@@ -48,6 +48,7 @@
   import { confirms, prompts } from './confirm.svelte';
   import { closeDetachedWindow, detached } from './detached';
   import AppHeader from './AppHeader.svelte';
+  import { arrivals } from './arrivals';
   import DialogHost from './DialogHost.svelte';
   import JumpHud from './JumpHud.svelte';
   import StopConfirm from './StopConfirm.svelte';
@@ -164,13 +165,22 @@
     if (!detached) unlockOnce(settings.value()); // asked once, in the main window
   });
 
-  const waiting = $derived(decisions().length);
+  const queue = $derived(decisions());
+  const waiting = $derived(queue.length);
   $effect(() => {
     if (detached || import.meta.env.VITE_IPC === 'mock') return;
     const n = waiting;
     void import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => getCurrentWindow().setBadgeCount(n || undefined))
       .catch(() => {});
+  });
+  const announce = arrivals();
+  $effect(() => {
+    if (detached) return;
+    const q = queue;
+    const away = !(ui.view === 'overview' && !ui.page && !ui.settings);
+    const page = ui.page?.id ?? null;
+    untrack(() => announce(q, away, page));
   });
 
   // ---- layouts ---------------------------------------------------------------------------------
@@ -432,7 +442,7 @@
 </script>
 
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
-  {#if !detached}<AppHeader />{/if}
+  {#if !detached}<AppHeader {waiting} />{/if}
   <div class="row">
     {#if !detached && !ui.view && !ui.settings && !sidebar.collapsed}
       <Sidebar />

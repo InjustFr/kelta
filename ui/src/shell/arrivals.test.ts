@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { toasts } from '$lib/stores';
+
+import type { BaseRow } from '../views/home/rows';
+import { arrivals } from './arrivals';
+
+const START = 1_000_000;
+const row = (id: string, since = START + 1, state: BaseRow['state'] = 'needs') =>
+  ({
+    id,
+    state,
+    since,
+    title: id,
+    key: id === 'a' ? 'SHOP-1' : null,
+    session: null,
+    item: null,
+    run: null,
+  }) as unknown as BaseRow;
+
+beforeEach(() => toasts.clear());
+
+describe('arrivals', () => {
+  it('toasts a decision that arrived after start once, with Open on its page', () => {
+    const announce = arrivals(START);
+    announce([row('a')], true, null);
+    announce([row('a')], true, null);
+    expect(toasts.list).toHaveLength(1);
+    expect(toasts.list[0]!.toast.text).toBe('Needs you: SHOP-1 a');
+    expect(toasts.list[0]!.toast.action).toEqual({
+      label: 'Open',
+      command: 'decision.open',
+      args: { id: 'a' },
+    });
+  });
+
+  it('stays quiet for decisions older than start, on the Home list and on their own page', () => {
+    const announce = arrivals(START);
+    announce([row('old', START - 1)], true, null);
+    announce([row('b')], false, null);
+    announce([row('b')], true, null);
+    announce([row('c')], true, 'c');
+    expect(toasts.list).toEqual([]);
+  });
+
+  it('merges arrivals while its toast shows into one count that opens Home', () => {
+    const announce = arrivals(START);
+    announce([row('a')], true, null);
+    announce([row('a'), row('b', START + 2)], true, null);
+    expect(toasts.list).toHaveLength(1);
+    expect(toasts.list[0]!.toast.text).toBe('2 need you');
+    expect(toasts.list[0]!.toast.action?.command).toBe('overview.open');
+  });
+
+  it('words a Your turn arrival with its own word', () => {
+    const announce = arrivals(START);
+    announce([row('t', START + 1, 'turn')], true, null);
+    expect(toasts.list[0]!.toast.text).toBe('Your turn: t');
+  });
+});
