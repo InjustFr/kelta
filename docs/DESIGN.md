@@ -349,7 +349,7 @@ Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never 
 - The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab, the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
 - The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}". In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
-With custom decorations on Linux the app header carries the window buttons at its right end.
+With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
 
 ### 6.4 Panes and the Info drawer
 
@@ -377,7 +377,7 @@ Panes and the Info drawer belong to Terminals.
 Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
 - The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
-- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "Needs you · 1 of 3, waiting 4 min", followed by the decision's own row, the question in `--type-question`, Claude's context sentence, numbered options, and the reply field "Or answer in your own words, ↩ sends". Options by kind (`KINDS`):
+- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "Needs you · 1 of 3, waiting 4 min", followed by the decision's own row, the question in `--type-question`, the numbered options and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence and, for a permission prompt, the note that Always allow adds the command. Options by kind (`KINDS`):
   - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
   - Review ready: Approve and merge, Open the review.
   - Failed: Retry, Open, and Drop.

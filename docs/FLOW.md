@@ -22,7 +22,7 @@ And the two questions behind them, asked many times a day with many things in fl
 Kelta has Home, the session page with Compare, Terminals and the New overlay (DESIGN §1.1); the places below exist with `app.tracker_views` on:
 
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Your move**, **Claude working**, **Waiting on others**. It answers both questions on one screen.
-- **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions ⇧⌘.`) and the Info drawer, the item's story in stage order (§2.4).
+- **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
 - **App header**: Home, Terminals, Find work, New; the three places above open from their keys and the palette. Terminals' sidebar lists every open tab in a stable order (the order they started).
 
@@ -31,8 +31,8 @@ The loop runs through them: pick a ticket in the Library, start it (`s`), Claude
 ### 1.2 Rules
 
 - **The work item is the unit of parallel work.** One branch, one worktree, one Claude conversation, at most one PR, with or without a ticket. Everything Louis does to his own code goes through a work item. A ticket that ships as several PRs (parts, two repos, a follow-up fix) holds several unfinished work items, one per PR (#456).
-- **Every work item has exactly one next action**, derived from its state. The same action is `↵` on its row in the Queue, the primary button in its Info drawer, and `⌘↵` (or `⇧⌘.` `↵`) from inside Claude or nvim. Learn one key, use it everywhere.
-- **Five keys first.** `↵` the next step, `⇧⌘.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` Home, `⇧⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
+- **Every work item has exactly one next action**, derived from its state. The same action is `↵` on its row in the Queue, the primary button in its Info drawer, and `⌘↵` (or prefix `.` `↵`) from inside Claude or nvim. Learn one key, use it everywhere.
+- **Five keys first.** `↵` the next step, prefix `.` the actions of whatever is selected, `⌘K` find anything, `⌘J` the next thing that needs you, `⌘0` Home, `⇧⌘0` the Queue and back (§7). A letter means the same in every list (§3.3). The prefix reaches every action, and its which-key panel lists them.
 - **One call signal (the attention budget).** In the window only a Claude blocked on you calls: Home's decision panel and the dock badge, `⌘J`, the row's state word. Everything else waits in the Queue without asking: a finished Claude does not notify by default (`notifications.claude_done`), and an info toast closes when you leave the view that raised it.
 - **"Claude finished" is durable** until Louis acts on it. A glance at a tab never clears it.
 - **Menus show what can run now.** What cannot comes last, with its reason (§2.5).
@@ -155,15 +155,15 @@ Writes are field-level (§8): the hook listener never overwrites `pr_url` or `st
 | Queue | one row in its section's zone, with its stage track and next step; selected, the brief beside the list (§3.2). |
 | Palette | Work items group (§3.5), and Recent once you have been there. |
 
-The footer of the sidebar carries no segment per item. The ticket status, the PR and its CI, the branch, `behind` and the cost are in the Info drawer's summaries. `⌘↵` runs the primary from any pane, terminals included (#441): `work.start` ("Start or continue work") moves the work forward, one chord for one action. It submits an open sheet or dialog, starts the marked or selected tickets, and on a work tab with neither runs the item's next step, gated as the button: a blocked one toasts its reason and never runs. The button's tooltip shows the chord; `⇧⌘.` `↵` stays the alternative. `views/work/InfoDrawer.svelte` is the drawer (sections in `views/work/story/`).
+The footer of the sidebar carries no segment per item. The ticket status, the PR and its CI, the branch, `behind` and the cost are in the Info drawer's summaries. `⌘↵` runs the primary from any pane, terminals included (#441): `work.start` ("Start or continue work") moves the work forward, one chord for one action. It submits an open sheet or dialog, starts the marked or selected tickets, and on a work tab with neither runs the item's next step, gated as the button: a blocked one toasts its reason and never runs. The button's tooltip shows the chord; prefix `.` `↵` stays the alternative. `views/work/InfoDrawer.svelte` is the drawer (sections in `views/work/story/`).
 
-### 2.5 The work menu (`⇧⌘.`)
+### 2.5 The work menu (prefix `.`)
 
-`⇧⌘.` works on any selection: it opens the action menu of whatever has the keys. In the Queue, Tickets (list and board) and Pull requests it is the selected row's menu, anchored on the row like its `⋯`, the next step first and lit, so `⇧⌘.` `↵` runs it; in a detail column (or a ticket detail in its own pane) that has the keys, the detail's More menu; on a work tab, the work menu below. With nothing selected it opens the palette, never a toast.
+prefix `.` works on any selection: it opens the action menu of whatever has the keys. In the Queue, Tickets (list and board) and Pull requests it is the selected row's menu, anchored on the row like its `⋯`, the next step first and lit, so prefix `.` `↵` runs it; in a detail column (or a ticket detail in its own pane) that has the keys, the detail's More menu; on a work tab, the work menu below. With nothing selected it opens the palette, never a toast.
 
 On a work tab, `work.menu` opens a menu anchored to the Actions button of the focused tab's header, from any pane including terminals (it is a Mod chord, like `⌘K`). Single letters run actions; `↵` runs the primary.
 
-It lists only what can run now: the next step first (`↵`, its own letter runs it too and is not listed twice), then the available actions grouped by what they act on: the work item, its ticket, its branch or PR. With no next step it starts with its first available action; "No next action" is never an entry. Actions of this kind of item that cannot run now come last, under **Not available now (n)**, each with its reason on a second line: at most 5, those whose group sits nearest the phase's stage (§2.2, the stage track) first. In the Queue, `⇧⌘.` on a work row opens this menu too: its Continue / Abort rebase and Skip step letters are not Queue keys. Actions that belong to one situation are left out while it does not hold: Continue / Abort rebase and Open conflicts without a stopped rebase, Skip step without a failed step, Link and Create ticket on a ticketed item, Open ticket without one, and a review checkout's read-only keys. The letters never change: a key whose entry is not available, listed or not, does nothing and flashes its reason (as outside the menu).
+It lists only what can run now: the next step first (`↵`, its own letter runs it too and is not listed twice), then the available actions grouped by what they act on: the work item, its ticket, its branch or PR. With no next step it starts with its first available action; "No next action" is never an entry. Actions of this kind of item that cannot run now come last, under **Not available now (n)**, each with its reason on a second line: at most 5, those whose group sits nearest the phase's stage (§2.2, the stage track) first. In the Queue, prefix `.` on a work row opens this menu too: its Continue / Abort rebase and Skip step letters are not Queue keys. Actions that belong to one situation are left out while it does not hold: Continue / Abort rebase and Open conflicts without a stopped rebase, Skip step without a failed step, Link and Create ticket on a ticketed item, Open ticket without one, and a review checkout's read-only keys. The letters never change: a key whose entry is not available, listed or not, does nothing and flashes its reason (as outside the menu).
 
 | Key | Action | Notes |
 |---|---|---|
@@ -238,7 +238,7 @@ Sections run in the order of the table above, grouped in three zones by whose mo
 | Claude working | Claude working | Your parallel capacity: back in minutes. |
 | Waiting on others | In flight, Elsewhere, Blocked, Waiting to deploy | Reviewers, checks, deploys and blockers: hours or days. |
 
-Claude working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 your move, 2 Claude working, 2 waiting on others`. The sidebar's Queue row reads `9 your move`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
+Claude working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 your move, 2 Claude working, 2 waiting on others`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
 
 ### 3.2 Row grammar and the brief
 
@@ -275,7 +275,7 @@ The **brief** (`views/work/shared/Brief.svelte`) sits beside the list (under it 
 | `Space` | show or hide the side panel | brief | brief | brief |
 | `/` `?` | filter, every key | | | |
 
-`⇧R` is only Mark reviewed (only with `review_due`); refresh is `⇧⌘R` in every list and detail (§7). Continue rebase, Abort rebase and Skip step keep their letters (`c`, `a`, `s`) inside the work menu only: `⇧⌘.` on a work row of the Queue opens that menu, they are not list keys.
+`⇧R` is only Mark reviewed (only with `review_due`); refresh is `⇧⌘R` in every list and detail (§7). Continue rebase, Abort rebase and Skip step keep their letters (`c`, `a`, `s`) inside the work menu only: prefix `.` on a work row of the Queue opens that menu, they are not list keys.
 
 The Queue's other keys:
 
@@ -305,7 +305,7 @@ Gating is the work menu's (§2.5): disabled keys on review items do nothing and 
 
 ### 3.4 Next waiting, without opening the Queue
 
-`attention.next` ("Next waiting", `⌘J`, `⇧⌘J` back) walks the waiting rows of the Queue in priority bands (SPEC §4), *going* to each row's place (like `g`), cycling on repeat. The bands, most urgent first: needs input (including outside sessions), error (a broken item, or a Claude stopped by an API error), ready for review, feedback and red CI on my PRs, review requests (blocking first). From there `⇧⌘.` `↵` runs the action. So the whole day can be driven as: `⌘J`, look, `⇧⌘.` `↵`, repeat. Inside a Claude session that needs you, a strip above its terminal shows the question, its answers and a reply field; the terminal fits to the rows left.
+`attention.next` ("Next waiting", `⌘J`, `⇧⌘J` back) walks the waiting rows of the Queue in priority bands (SPEC §4), *going* to each row's place (like `g`), cycling on repeat. The bands, most urgent first: needs input (including outside sessions), error (a broken item, or a Claude stopped by an API error), ready for review, feedback and red CI on my PRs, review requests (blocking first). From there prefix `.` `↵` runs the action. So the whole day can be driven as: `⌘J`, look, prefix `.` `↵`, repeat. Inside a Claude session that needs you, a strip above its terminal shows the question, its answers and a reply field; the terminal fits to the rows left.
 
 ### 3.5 Palette
 
@@ -338,19 +338,19 @@ Keystroke counts use macOS chords. Typing free text (a prompt, a search) counts 
 2. Start sheet (existing `StartWorkSheet`) with **Start focused**: `⌘↵`.
    - **Finish first** (#354, `work.finish_first`, default on). A new ticket start (never a Resume) with other work unfinished opens on that list: my unfinished work items, then my tickets in progress or in review that have none, closest to done first (merged, approved, in review, in progress), each with its phase or status and a Blocked chip when the tracker says so. A row goes to that item and closes the sheet. **Start anyway** (`Enter`) shows the plan. **Don't ask again** sets `work.finish_first = false`. It asks, it never forbids, and it shows even when `work.plan_preview` is off or the start was `S`.
    - Then the plan. Its first field is **Project** when several open projects have a repository: the default follows the six ticket rules of SPEC §3.1 (unfinished work item, explicit pick, source route, last pick for the source, the source's projects, the active project); when it is only a guess, the sheet always shows, focus starts on Project and a hint says Kelta will remember the pick. Under the Claude prompt sit the **start options** (#357): checkboxes (one value) and choices (several) that the ticket's route or the template declares (`options`, SETTINGS §2). The picked values go into the prompt at `{options}`, else after it; the last picks are remembered per route or template and a start without the sheet uses them. Assign me, move to In Progress and the comment run after the sessions are up (existing saga). The new work tab opens and takes focus (mock must do this too, bug B5).
-3. Claude works with the ticket file and the `ticket` prompt. The sidebar row and the Queue row show the working ring. Louis goes elsewhere.
+3. Claude works with the ticket file and the `ticket` prompt. The Queue row shows the line track working. Louis goes elsewhere.
 4. Claude stops with changes: `review_due` is set. Desktop notification "SHOP-142 ready to review" if the tab is not visible (§2.3). The item moves to **To review** in the Queue, with Claude's last message in the brief row. (Claude stops with a question and no changes: `claude_replied`, the item moves to **Claude needs you** with the question as reason.)
 5. Review, either way:
-   - **In nvim**: `Enter` on the row (or `⌘J`, then `⇧⌘.` `Enter`). `work_diff` opens a split in the work tab running `nvim` with `editor.review_args` rendered for this item, zoomed, cwd = worktree. The diff is **merge base to working tree**, so uncommitted work is included: for own work items `{range}` renders as `origin/{base}` (for example `-c "DiffviewOpen origin/{base}"`, no `...HEAD`). Closing it returns to the Claude + nvim layout. With `review_args` empty, it opens a shell pane running `git diff $(git merge-base origin/{base} HEAD)` through the user's pager. `review_args` now applies to own work items too, not only review items: one setting, one diff command. The row and bar show `dirty` next to `+ins −del` when part of the diff is uncommitted.
+   - **In nvim**: `Enter` on the row (or `⌘J`, then prefix `.` `Enter`). `work_diff` opens a split in the work tab running `nvim` with `editor.review_args` rendered for this item, zoomed, cwd = worktree. The diff is **merge base to working tree**, so uncommitted work is included: for own work items `{range}` renders as `origin/{base}` (for example `-c "DiffviewOpen origin/{base}"`, no `...HEAD`). Closing it returns to the Claude + nvim layout. With `review_args` empty, it opens a shell pane running `git diff $(git merge-base origin/{base} HEAD)` through the user's pager. `review_args` now applies to own work items too, not only review items: one setting, one diff command. The row and bar show `dirty` next to `+ins −del` when part of the diff is uncommitted.
    - **On GitHub**: `p` (Ship, §4.5) with Draft on. The PR opens in the browser with `⇧⌘O` (last toast action) or `o` in the Queue. There is no "compare page without a PR": reviewing on GitHub means a (draft) PR.
 6. Not happy: type into Claude (`g` then type). The prompt submit clears `review_due`; the next Stop sets it again. Happy: Ship. A UI Ship clears it.
 
 | | Before | After |
 |---|---|---|
 | Start | `⇧⌘0`, `j`×N, `s`, click Start: 3+N | `⇧⌘0`, `j`×N, `s`, `⌘↵`: 3+N, no mouse |
-| Know Claude is done | green dot on a sidebar tab, cleared by any glance | durable To review row + header count |
-| Open the diff | `⌘N` project, `⇧⌘]`×k, `⌥⌘→`, type `:DiffviewOpen origin/main...HEAD`: 4+k, misses uncommitted work | `⇧⌘0` `Enter`, or `⌘J` `⇧⌘.` `Enter`: 2-3, includes uncommitted work |
-| Ship and open PR | Create PR, Create, Open PR: 3 clicks | `⇧⌘.` `p` `⌘↵` `⇧⌘O`: 4 keys |
+| Know Claude is done | the session's row reads Finished in `--ink-2`, never green | durable To review row on the Queue |
+| Open the diff | `⌘N` project, `⇧⌘]`×k, `⌥⌘→`, type `:DiffviewOpen origin/main...HEAD`: 4+k, misses uncommitted work | `⇧⌘0` `Enter`, or `⌘J` prefix `.` `Enter`: 2-3, includes uncommitted work |
+| Ship and open PR | Create PR, Create, Open PR: 3 clicks | prefix `.` `p` `⌘↵` `⇧⌘O`: 4 keys |
 
 ### 4.2 Flow 2: feedback into the previous Claude conversation
 
@@ -358,7 +358,7 @@ Trigger: a changes-requested review (GitLab: unresolved blocking discussions) or
 
 New comments: the authored poll reports per PR its unresolved threads and `last_comment_at`, the newest last comment of an unresolved thread that is not mine (GitHub: a `Threads` fragment in the authored search only; GitLab: `/discussions` per MR, fetched again only when `(updated_at, user_notes_count)` moved). A thread I (or Claude, through my token) replied to last is answered. `WorkItem.feedback_at` is the watermark: the newest comment or review time the sheet showed at the last send. Times are compared as instants. PRs without a work item never get this row (nothing would clear it); Bitbucket and Gitea report nothing.
 
-1. `⇧⌘0`, the item is at or near the top of Fix. `Enter` (or `f`; or `⇧⌘.` `f` from the work tab). On a **Checks failed** row `Enter` is `fix_checks`, **Send failures to Claude**: no sheet, `work_feedback` is read, only its failed checks go to `feedback.md` with `claude.prompt_templates.checks`, and step 3 runs at once ("Sent 2 failed checks to Claude."). With no failed check left it sends nothing: "No failed check on #142 any more." `f` still opens the sheet.
+1. `⇧⌘0`, the item is at or near the top of Fix. `Enter` (or `f`; or prefix `.` `f` from the work tab). On a **Checks failed** row `Enter` is `fix_checks`, **Send failures to Claude**: no sheet, `work_feedback` is read, only its failed checks go to `feedback.md` with `claude.prompt_templates.checks`, and step 3 runs at once ("Sent 2 failed checks to Claude."). With no failed check left it sends nothing: "No failed check on #142 any more." `f` still opens the sheet.
 2. **Fix with Claude** sheet (`FixSheet.svelte`, mockup `f3-fix-sheet.png`):
    - `work_feedback` lists unresolved review threads (author, `path:line`, body), review summaries with a body, and failed checks (check runs and legacy commit statuses) with the last 80 log lines, cleaned of ANSI sequences, GitLab section markers, `\r` overwrites and GitHub timestamps, a GitHub log cut after its last `##[error]` line. Threads and reviews newer than `feedback_at` (all of them while it is unset) and every failed check are checked; older threads and reviews, and threads I answered last, are listed unchecked under **Seen before** in their group. `j`/`k` + `Space` toggle (§7.1).
    - Prompt from `claude.prompt_templates.feedback` (`checks` when the feedback is failed checks only), editable, focused.
@@ -371,7 +371,7 @@ New comments: the authored poll reports per PR its unresolved threads and `last_
    - Every `work_send` caller (the sheet, `fix_checks`, Ask Claude to resolve, Ask Claude to commit) works this way; the sent thread ids are stored at send time, also when held.
    ![Fix with Claude sheet](images/flow/f3-fix-sheet.png)
 
-4. Claude fixes and stops: `review_due` → To review (row 8 wins over row 11, §2.2). Review, then `⇧⌘.` `Enter` = Push (row 14, no confirmation for a plain push). The push toast offers **Re-request review from {reviewers}** (one CodeHost call) and **Resolve sent threads** (the ids remembered in step 3); `⇧⌘O` runs the first. The item moves to In flight ("In review") until the reviewer reacts.
+4. Claude fixes and stops: `review_due` → To review (row 8 wins over row 11, §2.2). Review, then prefix `.` `Enter` = Push (row 14, no confirmation for a plain push). The push toast offers **Re-request review from {reviewers}** (one CodeHost call) and **Resolve sent threads** (the ids remembered in step 3); `⇧⌘O` runs the first. The item moves to In flight ("In review") until the reviewer reacts.
 
 "Previous conversation" must really be the previous one. Today `WorkItem.claude_uuid` goes stale after `/clear` or an in-Claude `/resume` (bug B3). kelta-work now updates it from the hook-learned `session_id` of the item's Claude session (`SessionStart`, and any hook carrying a new id).
 
@@ -391,22 +391,22 @@ Own PRs in the PR detail pane no longer offer Approve / Request changes; they of
 
 ### 4.3 Flow 3: ticket-free (scratch) work
 
-1. `⌘N` anywhere (or the sidebar's New row, `N` in the Queue, `kelta-ctl start --task "…"`): quick capture (`CaptureOverlay.svelte`) with Where = New worktree, project defaulting to the active one; the text is the first prompt (`{task}` in `standalone`); the branch `wip/{slug}` comes from the first line.
+1. `⌘N` anywhere (or New in the app header, `N` in the Queue, `kelta-ctl start --task "…"`): quick capture (`CaptureOverlay.svelte`) with Where = New worktree, project defaulting to the active one; the text is the first prompt (`{task}` in `standalone`); the branch `wip/{slug}` comes from the first line.
 2. `Enter`: same saga as ticket work minus tracker steps (`WorkSource::Branch{name, task}`); capture stays open and logs "Started Claude in <project>", whose link opens the work tab.
 3. From here it is a normal work item: To review, Ship (PR title = item title, body includes the task text), Fix, Rebase, Finish.
-4. **Link to ticket** later (`⇧⌘.` `l`, or palette): ticket picker over `tracker_search`, then `work_link`. The item becomes ticket-kind; the branch is never renamed. A checkbox (default on) applies `on_start` (assign me, move to In Progress), and if a PR exists, `on_pr` (move to In Review, comment the PR URL) and the ticket key is added to the PR title on the next Ship/Push only if the PR title has no key yet.
-5. **Create ticket** (`⇧⌘.` `⇧T`, or palette), next to Link to ticket when no ticket exists yet: title, body (task and diffstat) prefilled from the item and editable, plus the tracker source to file it in when the project has several; `work_create_ticket` creates it, then links it as in step 4.
+4. **Link to ticket** later (prefix `.` `l`, or palette): ticket picker over `tracker_search`, then `work_link`. The item becomes ticket-kind; the branch is never renamed. A checkbox (default on) applies `on_start` (assign me, move to In Progress), and if a PR exists, `on_pr` (move to In Review, comment the PR URL) and the ticket key is added to the PR title on the next Ship/Push only if the PR title has no key yet.
+5. **Create ticket** (prefix `.` `⇧T`, or palette), next to Link to ticket when no ticket exists yet: title, body (task and diffstat) prefilled from the item and editable, plus the tracker source to file it in when the project has several; `work_create_ticket` creates it, then links it as in step 4.
 
 `⌘T` (New session) stays the way to open a plain session with no branch. **Make this a work item** (palette, or the sidebar row's right-click menu, on a live Claude session in no work item, #502) turns a running one into an item: pick a ticket (the item its MCP `claim_ticket` would make, §6) or none (a scratch item on the worktree's branch, never its base), and a worktree (default: the session's folder; any git worktree of the project's repos). The session keeps its conversation and cwd. The item's editor and git use the worktree, and opening the item moves the session beside the editor. Link to ticket and Create ticket work on the scratch item as on any.
 
 | | Before | After |
 |---|---|---|
 | Start an exploration | `⌘T`, template, project, directory, `Enter`: 5, in the main checkout, colliding with any other exploration | `⌘N`, Where = New worktree, type, `Enter`: 3, own worktree and branch |
-| Turn it into a PR | shell: `git switch -c`, `git push -u`, `gh pr create`: 3 typed commands | `⇧⌘.` `p` `⌘↵`: 3 |
+| Turn it into a PR | shell: `git switch -c`, `git push -u`, `gh pr create`: 3 typed commands | prefix `.` `p` `⌘↵`: 3 |
 
 ### 4.4 Flow 4: rebase
 
-`⇧⌘.` `r` (or `r` in the Queue, or primary action when the PR conflicts). `work_rebase{op: start}`:
+prefix `.` `r` (or `r` in the Queue, or primary action when the PR conflicts). `work_rebase{op: start}`:
 
 1. **Preconditions**, each refused with the reason and a way out, never worked around:
    - Claude `Working` or `NeedsInput` in this worktree: "Claude is working in this worktree. Rebase when it stops."
@@ -428,12 +428,12 @@ Rebase is single-item. No bulk update and no merge strategy (§11.2).
 | | Before | After |
 |---|---|---|
 | Know a rebase is needed | `↓n` on the focused tab only, wrong after first push | `↓n` on every row and bar; Fix row when the PR conflicts |
-| Rebase, no conflicts, PR exists | `⌘D`, type `git fetch && git rebase origin/main`, type `git push --force-with-lease`: 3, can drop a reviewer's suggestion commit | `⇧⌘.` `r`, `⇧⌘.` `Enter`, `Enter`: 5 keys, no typing, refuses to drop remote commits |
-| Conflicts | by hand, or explain them to Claude by hand | `⇧⌘.` `Enter`; or `⇧⌘.` `n`, edit, `⇧⌘.` `c` |
+| Rebase, no conflicts, PR exists | `⌘D`, type `git fetch && git rebase origin/main`, type `git push --force-with-lease`: 3, can drop a reviewer's suggestion commit | prefix `.` `r`, prefix `.` `Enter`, `Enter`: 5 keys, no typing, refuses to drop remote commits |
+| Conflicts | by hand, or explain them to Claude by hand | prefix `.` `Enter`; or prefix `.` `n`, edit, prefix `.` `c` |
 
 ### 4.5 Ship
 
-`⇧⌘.` `p` (or `p` in the Queue, or primary in Ready to ship). The existing Create PR dialog, renamed **Ship**:
+prefix `.` `p` (or `p` in the Queue, or primary in Ready to ship). The existing Create PR dialog, renamed **Ship**:
 
 - Title prefilled (ticket: `work.pr.title_template`; scratch: item title), Draft toggle (default `work.pr.draft`), `⌘↵`.
 - Claude `Working` or `NeedsInput` on this item: Ship, Push and Force push are refused, "Claude is working in this worktree. Ship when it stops." (same rule as rebase: never push a half-finished turn).
@@ -484,7 +484,7 @@ A running workflow can stop and ask: MCP `ask` (§2.2 row 0) shows its question 
 
 ### 4.9 Ticket flow (#461, #565)
 
-A ticket's flow has three built-in steps: `implementing` (`work_started`), `pr` (`pr_opened`) and `done` (`merged`). Each moves the ticket to the source's `status_map` target (`start`, `review`, `done`), else the `work.on_*` target, and posts the `on_start` / `on_pr` comment. Nothing is stored per ticket, and the step view is the Workflow board (#564).
+A ticket's flow has three built-in steps: `implementing` (`work_started`), `pr` (`pr_opened`) and `done` (`merged`). Each moves the ticket to the source's `status_map` target (`start`, `review`, `done`), else the `work.on_*` target, and posts the `on_start` / `on_pr` comment. Nothing is stored per ticket, and the runs are rows on Home.
 
 - **Once per work item.** Entering a step runs its transition, then its comment, once per work item, journaled in the item's `effects_done` (`<step>:transition`, `<step>:comment`) and under a per-ticket lock, so two events on one item never run them twice.
 - **Signals.** `work_started`: the Start saga. `pr_opened`: Ship, a PR linked to an item, or a PR joined to the ticket. `merged`: the merge (§4.6), not while another PR of the ticket is open. The merge's transition stays strict: several Done statuses mean "choose Done status" (§4.6). A failed transition (not the merge's) toasts and is not retried by later signals.
@@ -547,8 +547,8 @@ All follow DESIGN §6.13: one sentence saying what happened, one or two actions.
 
 | Key | macOS | Linux | Prefix | Action id | What it does |
 |---|---|---|---|---|---|
-| next step | `↵` | `Enter` | | (the list's or the header's primary) | the selected row's next step in any list; on a work tab `⌘↵` (or `⇧⌘.` `↵`) from any pane, terminals included (§2.4, §2.5) |
-| actions | `⇧⌘.` | `Ctrl+Alt+Shift+.` | `>` | `work.menu` | the menu of what has the keys: a selected row, a detail, a work tab (§2.5); else the palette |
+| next step | `↵` | `Enter` | | (the list's or the header's primary) | the selected row's next step in any list; on a work tab `⌘↵` (or prefix `.` `↵`) from any pane, terminals included (§2.4, §2.5) |
+| actions | unbound | unbound | `.` | `work.menu` | the menu of what has the keys: a selected row, a detail, a work tab (§2.5); else the palette |
 | stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `q` | `session.stop` | Ctrl+C to the selected row's or the focused pane's session; a second press within 3 s asks inline, then kills it (#654) |
 | find anything | `⌘K` | `Ctrl+Shift+K` | `:` | `palette.open` | the palette (§3.5) |
 | next that needs you | `⌘J` (`⇧⌘J` back) | `Ctrl+Shift+J` (`Ctrl+Alt+Shift+J`) | `u` (`U`) | `attention.next` | goes to the next waiting row's place (§3.4) |
@@ -564,7 +564,7 @@ The other window-level chords:
 |---|---|---|---|---|
 | `inbox.open` ("Open Queue") | `⇧⌘0` | `Ctrl+Alt+Shift+0` | | global, with `app.tracker_views` on: opens the Queue, recording the tab and pane that had focus as the way back (the `‹` tooltip names it); on the Queue the chord returns there through the jumplist, focused. The palette entry only opens it |
 | `tickets.open` ("Open tickets") | `⇧⌘B` | `Ctrl+Alt+Shift+B` | `t` | global, the Library's Tickets |
-| `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as `⇧⌘.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
+| `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as prefix `.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist |
 | `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
 | `info.toggle` ("Info") | `⌘I` | `Ctrl+Shift+I` | `i` | global, on a tab with a Claude session or a work item: shows or hides the Info drawer |
@@ -659,7 +659,7 @@ Settings: `claude.prompt_templates.feedback`, `claude.prompt_templates.conflicts
 All nine are built. Each ticket shipped with mock support for its states and an E2E path on the mock; `bash scripts/ci-local.sh` is the gate.
 
 1. **Navigation fixes**: B1, B5, palette Work items group and `KEY claude` session names. Small, unblocks the rest.
-2. **Phase model and view header**: `phase.ts` + tests (including the Flow 2 ordering cases of §2.2), view header (primary action, `⇧⌘.` menu with all letters and review-item gating, phase → WorkItemPane), tab lamp. `work_status_all`, B4, `GitStatus` additions.
+2. **Phase model and view header**: `phase.ts` + tests (including the Flow 2 ordering cases of §2.2), view header (primary action, prefix `.` menu with all letters and review-item gating, phase → WorkItemPane), tab lamp. `work_status_all`, B4, `GitStatus` additions.
 3. **To review and Claude replied**: `review_due` and `claude_replied` (model, listener, clear rules, field-level writes + race test), Mark reviewed, `work_diff` (merge base to working tree, `dirty` tag), B3.
 4. **The Queue**: sections and in-flight sub-order, row grammar, expanded row, keys, split header and badge tooltip, Next waiting, §7.1 keyboard rules, `toast.run_last`.
 5. **Scratch work items**: quick capture, `WorkSource::Branch{task}`, slug template, `kelta-ctl start --task`, Link to ticket.
@@ -675,11 +675,11 @@ All nine are built. Each ticket shipped with mock support for its states and an 
 - **The Queue replaces the Inbox instead of adding a "My work" view.** The two questions are one question ("what do I do next?") and deserve one screen. A separate work list would show the same items without priority. The Inbox's slot, chord and action id are kept, so nothing Louis configured breaks.
 - **One row per thing, placed by urgency, not grouped by project.** With many items in flight, grouping by project hides the order of work; the project-hue bar keeps "which project" readable at a glance.
 - **The header is split in decision order** ("Claude: asks, ready · Teammates · Fix · working · up next"), not one "waiting" number. It answers "review LLM work or grab a feature?" without reading the list.
-- **One next action per work item, same key everywhere** (`Enter` in the Queue, primary button, `⇧⌘.` `Enter`). This is the main keystroke saving and the main learning saving.
+- **One next action per work item, same key everywhere** (`Enter` in the Queue, primary button, prefix `.` `Enter`). This is the main keystroke saving and the main learning saving.
 - **"To review" and "Claude replied" are work-item flags owned by the backend, not a UI seen-state.** They must survive restarts and glances, and only real Stop hooks set them. "Claude replied" exists because a turn ending in a question is the most common way a parallel slot dies silently.
 - **Local work beats remote verdicts.** `review_due` ranks above Changes requested, and Changes requested needs the local HEAD to be the PR head. Otherwise a fixed-but-unpushed item asks for the same fix again.
 - **"Needs you" means `status = NeedsInput`, never `WaitingUser`.** An idle, finished Claude is safe to paste into and is not an interrupt.
-- **A work menu on `⇧⌘.` instead of more global chords.** Global chords are scarce (SPEC §4 reserves most of the keyboard for terminals); one chord plus letters reaches every work action from inside Claude or nvim, including Continue/Abort during a rebase.
+- **A work menu on prefix `.` instead of more global chords.** Global chords are scarce (SPEC §4 reserves most of the keyboard for terminals); one chord plus letters reaches every work action from inside Claude or nvim, including Continue/Abort during a rebase.
 - **Feedback goes through a file plus a short prompt**, not a giant paste. `feedback.md` lives in the item's private Claude run dir next to `ticket.md`, never in the worktree: the tree stays clean for rebase, Ship and Finish, and review comments cannot be committed into the PR. Review comments are untrusted text: Louis sees them in the sheet before they reach Claude, and Claude's permission mode still applies.
 - **Kelta never types into Claude while it is working or asking for permission, and never without hook status.** A pasted prompt could answer a permission dialog.
 - **Ship and push wait for Claude's turn to end; Claude's own ship does not count as review.** `work_create_pr` has an `origin`; only a UI Ship clears `review_due`.
