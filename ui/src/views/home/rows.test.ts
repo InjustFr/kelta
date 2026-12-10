@@ -405,9 +405,17 @@ describe('the decision queue (#656)', () => {
     expect(decisions(rows).length).toBe(c.needs + c.turn + c.failed);
   });
 
+  it('a clean PR with no CI is a review ready', async () => {
+    await reviews.load({ kind: 'all' }, 'authored');
+    reviewOf().ci = 'none';
+    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('review');
+  });
+
   it.each([
     ['a draft PR', () => (reviewOf().draft = true)],
     ['a CI that is not green', () => (reviewOf().ci = 'failure')],
+    ['a PR that conflicts with its base', () => (reviewOf().mergeable = false)],
+    ['a PR whose CI runs', () => (reviewOf().ci = 'pending')],
     ['a review checkout', () => work.upsert({ ...work.get(A003)!, kind: 'review' })],
     [
       'a state past pr_open',

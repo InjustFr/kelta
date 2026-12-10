@@ -9,6 +9,7 @@ import { reviewKey } from '$lib/stores/reducers';
 import type { FooterKey } from '../../shell/KeyFooter.svelte';
 import { sendToClaude } from '../work/fixloop.svelte';
 import { prOf } from '../work/live';
+import { shipState, type ShipState } from '../work/phase';
 
 export interface DiffRow {
   kind: 'hunk' | 'add' | 'del' | 'ctx';
@@ -61,6 +62,17 @@ export const reviewing = (item: WorkItem | null, phase: RunState): boolean =>
   item.state.kind === 'pr_open' &&
   (item.auto_finish || phase === 'turn' || phase === 'finished');
 
+export const shipOf = (item: WorkItem): ShipState => {
+  const pr = prOf(item);
+  return pr ? shipState(pr) : 'checks_running';
+};
+
+export function shipBlock(item: WorkItem, state: ShipState = shipOf(item)): string | null {
+  if (state === 'checks_failed') return t('Checks failed');
+  if (state === 'conflicts') return t('Conflicts with {base}', { base: item.base });
+  return null;
+}
+
 export function mergingWord(item: WorkItem): string {
   const pr = prOf(item);
   const pending = pr
@@ -70,10 +82,12 @@ export function mergingWord(item: WorkItem): string {
   return pending ? t('Merging when {check} passes', { check: pending }) : t('Merging when CI passes');
 }
 
-export const reviewKeys = (armed: boolean): FooterKey[] => [
-  armed
-    ? { ids: ['page.undo'], label: t('Cancel the merge'), keep: true }
-    : { ids: ['lane.approve'], keep: true },
+export const reviewKeys = (armed: boolean, approve = true): FooterKey[] => [
+  ...(armed
+    ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
+    : approve
+      ? [{ ids: ['lane.approve'], keep: true }]
+      : []),
   { ids: ['diff.prev_file', 'diff.next_file'], label: t('File') },
   { ids: ['lane.prev', 'lane.next'], label: t('Line') },
   { ids: ['diff.prev_hunk', 'diff.next_hunk'], label: t('Hunk') },

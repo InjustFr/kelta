@@ -4,7 +4,7 @@ import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
 import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
-import { mergingWord } from '../session/review.svelte';
+import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
 import { DECISION_WORD, isRunRow, kindOf, type HomeRow } from './rows';
 
@@ -65,6 +65,7 @@ export function detailOf(
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });
+  if (r.state === 'turn' && r.item && reviewing(r.item, 'turn')) return shipBlock(r.item);
   if (r.state !== 'failed' && r.state !== 'finished') return null;
   if (r.run && isRunRow(r)) return reasonOfRun(r.run);
   return r.session ? reasonOf(r.session) : null;
