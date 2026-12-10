@@ -22,38 +22,33 @@ const tk = (category: 'todo' | 'in_progress' | 'done', prs: Partial<PrLink>[] = 
 
 describe('standing (#400)', () => {
   it('done, and waiting to deploy with or without a PR seen', () => {
-    expect(standing(tk('done'), null, true, false).stage).toEqual({
+    expect(standing(tk('done'), null, false).stage).toEqual({
       at: DEPLOY,
       reached: DEPLOY,
       mark: 'done',
     });
-    expect(standing(tk('in_progress'), null, true, true)).toEqual({
+    expect(standing(tk('in_progress'), null, true)).toEqual({
       stage: { at: DEPLOY, reached: DEPLOY, mark: 'wait', unconfirmed: true },
       where: 'Waiting for a deploy. Nothing for you to do.',
     });
-    expect(standing(tk('in_progress', [{ state: 'merged' }]), null, true, true).stage.unconfirmed).toBe(
-      false,
-    );
+    expect(standing(tk('in_progress', [{ state: 'merged' }]), null, true).stage.unconfirmed).toBe(false);
   });
 
   it('without work: from the PR, else at Ticket', () => {
-    expect(standing(tk('todo'), null, true, false).stage).toMatchObject({ at: TICKET, mark: 'you' });
-    expect(standing(tk('todo'), null, false, false).stage.mark).toBe('wait');
-    expect(
-      standing(tk('in_progress', [{ ci: 'failure', review: 'approved' }]), null, true, false).stage,
-    ).toEqual({
+    expect(standing(tk('todo'), null, false).stage).toMatchObject({ at: TICKET, mark: 'wait' });
+    expect(standing(tk('in_progress', [{ ci: 'failure', review: 'approved' }]), null, false).stage).toEqual({
       at: PR,
       reached: REVIEW,
       mark: 'broken',
     });
-    expect(standing(tk('in_progress', [{ draft: true }]), null, true, false).stage.at).toBe(PR);
-    expect(standing(tk('in_progress', [{ review: 'approved' }]), null, true, false).stage.at).toBe(MERGE);
-    expect(standing(tk('in_progress', [{ review: 'changes_requested' }]), null, true, false).stage).toEqual({
+    expect(standing(tk('in_progress', [{ draft: true }]), null, false).stage.at).toBe(PR);
+    expect(standing(tk('in_progress', [{ review: 'approved' }]), null, false).stage.at).toBe(MERGE);
+    expect(standing(tk('in_progress', [{ review: 'changes_requested' }]), null, false).stage).toEqual({
       at: CLAUDE,
       reached: REVIEW,
-      mark: 'you',
+      mark: 'wait',
     });
-    expect(standing(tk('in_progress', [{}]), null, true, false)).toEqual({
+    expect(standing(tk('in_progress', [{}]), null, false)).toEqual({
       stage: { at: REVIEW, reached: REVIEW, mark: 'wait' },
       where: 'Waiting on a reviewer.',
     });
@@ -62,13 +57,13 @@ describe('standing (#400)', () => {
   it('with work: as Now places it, a waiting status wins unless it needs me', () => {
     const item = { pr_url: null, review: null, feedback_at: null } as unknown as WorkItem;
     const draft = { id: 'draft', lamp: 'none', label: 'Draft PR', section: 'ship' } as Phase;
-    expect(standing(tk('in_progress'), { item, phase: draft, pr: null }, true, false)).toEqual({
-      stage: { at: PR, reached: PR, mark: 'you' },
-      where: 'Draft PR. Your move in the Queue.',
+    expect(standing(tk('in_progress'), { item, phase: draft, pr: null }, false)).toEqual({
+      stage: { at: PR, reached: PR, mark: 'wait' },
+      where: 'Draft PR. Next step in the Queue.',
     });
-    expect(standing(tk('in_progress'), { item, phase: draft, pr: null }, true, true).stage.at).toBe(DEPLOY);
+    expect(standing(tk('in_progress'), { item, phase: draft, pr: null }, true).stage.at).toBe(DEPLOY);
     const fix = { id: 'checks_failed', lamp: 'error', label: 'Checks failed', section: 'fix' } as Phase;
-    expect(standing(tk('in_progress'), { item, phase: fix, pr: null }, true, true).stage.mark).toBe('broken');
+    expect(standing(tk('in_progress'), { item, phase: fix, pr: null }, true).stage.mark).toBe('broken');
   });
 
   it('the row names the PR and its state', () => {

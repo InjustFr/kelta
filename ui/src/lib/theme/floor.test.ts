@@ -37,7 +37,7 @@ describe('contrast floor', () => {
   it.each([
     ['light', light],
     ['dark', dark],
-  ] as const)('%s: text 4.5:1 on ground and surface-2, graphics 3:1 on ground', (_, v) => {
+  ] as const)('%s: text 4.5:1 on ground, surface-2 and surface-3, graphics 3:1 on ground', (_, v) => {
     for (const text of [
       '--ink-1',
       '--ink-2',
@@ -49,6 +49,8 @@ describe('contrast floor', () => {
     ])
       for (const g of ['--ground', '--surface-2'])
         expect(contrast(v[text]!, v[g]!), `${text} on ${g}`).toBeGreaterThanOrEqual(4.5);
+    for (const text of ['--ink-1', '--ink-2', '--ink-3', '--signal-text', '--fail'])
+      expect(contrast(v[text]!, v['--surface-3']!), `${text} on --surface-3`).toBeGreaterThanOrEqual(4.5);
     for (const mark of ['--ink-4', '--signal-mark', ...LINES])
       expect(contrast(v[mark]!, v['--ground']!), mark).toBeGreaterThanOrEqual(3);
     expect(contrast(v['--signal-ink']!, v['--signal']!)).toBeGreaterThanOrEqual(4.5);

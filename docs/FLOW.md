@@ -21,7 +21,7 @@ And the two questions behind them, asked many times a day with many things in fl
 
 Kelta has Home, the session page with Compare, Terminals and the New overlay (DESIGN §1.1); the places below exist with `app.tracker_views` on:
 
-- **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Your move**, **Claude working**, **Waiting on others**. It answers both questions on one screen.
+- **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Yours**, **Working**, **Waiting on others**. It answers both questions on one screen.
 - **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
 - **App header**: Home, Terminals, Find work, New; the three places above open from their keys and the palette. Terminals' sidebar lists every open tab in a stable order (the order they started).
@@ -150,7 +150,7 @@ Writes are field-level (§8): the hook listener never overwrites `pr_url` or `st
 |---|---|
 | Terminals sidebar row (DESIGN §6.2) | the line swatch, the tab title and its status word, in the order the work started. The state folds in `review_due`, `claude_replied` and work-item errors, not just sessions; a session that needs input shows Needs you. |
 | View header (DESIGN §6.3) | the item's title, project and branch; the session's context and cost; a Claude blocked on you counts in the dock badge. |
-| Info drawer, top (`⌘I`; DESIGN §6.4) | key, project and title; one sentence of why, the Queue's zone and the phase label and detail (`Your move: To review, +212 −3`); the stage track (`workStage`) with its stage named and the mark of whose move; the primary button; **Actions ⇧⌘.** (§2.5). |
+| Info drawer, top (`⌘I`; DESIGN §6.4) | key, project and title; one sentence of why, the Queue's zone and the phase label and detail (`Yours: To review, +212 −3`); the stage track (`workStage`) with its stage named and the mark of whose move; the primary button; **Actions ⇧⌘.** (§2.5). |
 | Info drawer sections (`⌘I`, right of the work tab; DESIGN §6.4) | the item's story in stage order: Ticket (status and acceptance criteria), Claude (status, task list, last message, cost), Changes (file by file since you looked), Pull request (checks, reviewers, threads), Log (start steps, open by itself on a failed step with Retry / Skip step). The current stage's section is open, the others fold to a one-line summary. |
 | Queue | one row in its section's zone, with its stage track and next step; selected, the brief beside the list (§3.2). |
 | Palette | Work items group (§3.5), and Recent once you have been there. |
@@ -234,18 +234,18 @@ Sections run in the order of the table above, grouped in three zones by whose mo
 
 | Zone | Sections | Hint |
 |---|---|---|
-| Your move | Claude needs you, Ready for review, Next up, New for you, Fix, Review requests, Ship and clean up, Up next | Answer, review, fix, ship or start: it waits on you. |
+| Yours | Claude needs you, Ready for review, Next up, New for you, Fix, Review requests, Ship and clean up, Up next | Answer, review, fix, ship or start: it waits on you. |
 | Claude working | Claude working | Your parallel capacity: back in minutes. |
 | Waiting on others | In flight, Elsewhere, Blocked, Waiting to deploy | Reviewers, checks, deploys and blockers: hours or days. |
 
-Claude working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 your move, 2 Claude working, 2 waiting on others`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
+Working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 yours, 2 working, 2 waiting on others`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
 
 ### 3.2 Row grammar and the brief
 
 A row (DESIGN §6.8) is `id | title over its why line | stage track | next step | last change`, with a 3px project-hue bar at the left edge (the raw project colour, as on sidebar rows), so rows from many projects stay legible without grouping by project. Scratch items show `wip` as their id.
 
 - **Why line**, under the title: the one detail that says why, the thing to read (Claude's words or question, "Allow `pnpm test:int`?", the failed checks, who asked; a waiting-to-deploy row its tracker status), then a warning in `--k-warn` (`tests: none` when source changed) and the local tags. The project, diffstat, PR number and `↓n {base}` are the brief's facts.
-- **Stage track**: Ticket, Claude, PR, Review, Merge, Deploy. The line runs to the furthest stage reached and the mark sits where the item is now: filled when it is your move, a ring while it waits, a diamond when something broke.
+- **Stage track**: Ticket, Claude, PR, Review, Merge, Deploy. The line runs to the furthest stage reached and the mark sits where the item is now: amber when Claude needs you or it is your turn, a ring while it waits, a diamond when something broke.
 - **Next step**: the row's `↵` action as a button that runs it on a click; a row with none shows its state there ("Claude working").
 - **Last change**: the age, tabular; for Ready for review the wait since Claude stopped.
 - A row whose Claude asks (an MCP `ask`) has its option buttons on a line under it.

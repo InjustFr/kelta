@@ -104,7 +104,7 @@ describe('work tab header', () => {
       unmount();
     }
     expect(marks).toEqual([
-      ['to_review', 'you'],
+      ['to_review', 'turn'],
       ['failed', 'broken'],
     ]);
   });

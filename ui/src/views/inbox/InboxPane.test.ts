@@ -104,8 +104,8 @@ describe('Now', () => {
     await waitFor(() => expect(zoneIds(container)).toEqual(['yours', 'claude', 'waiting']));
     const { yours, claude, others } = nowSummary();
     const header = screen.getByTestId('now-header').textContent;
-    expect(header).toContain(`${yours} your move`);
-    expect(header).toContain(`${claude} Claude working`);
+    expect(header).toContain(`${yours} yours`);
+    expect(header).toContain(`${claude} working`);
     expect(header).toContain(`${others} waiting on others`);
     expect(container.querySelector('[data-zone="yours"] .count')?.textContent).toBe(String(yours));
     expect(container.querySelector('[data-zone="claude"] .k-group-hint')?.textContent).toBe(
@@ -135,15 +135,15 @@ describe('Now', () => {
     );
   });
 
-  it('rows are Signal rows; a row on your move carries the Needs you mark (#665)', async () => {
+  it('rows are Signal rows; a diff to review carries the Your turn mark (#665, #762)', async () => {
     const { container } = mountNow();
     await screen.findByText('Flaky test in cart service');
     await nextWaitingTo(container, `w:${FLAKY}`);
     for (const r of container.querySelectorAll('.row[data-row]'))
       expect(r.classList.contains('k-signal-row')).toBe(true);
     const row = container.querySelector<HTMLElement>(`.row[data-row="w:${FLAKY}"]`)!;
-    expect(row.querySelector('.k-state')?.getAttribute('data-state')).toBe('needs');
-    expect(within(row).getByRole('img', { name: t(STATE_WORD.needs) })).toBeTruthy();
+    expect(row.querySelector('.k-state')?.getAttribute('data-state')).toBe('turn');
+    expect(within(row).getByRole('img', { name: t(STATE_WORD.turn) })).toBeTruthy();
   });
 
   it('the brief: primary filled, two next actions, the rest behind "more actions" (.), message, facts', async () => {
@@ -253,8 +253,8 @@ describe('Now', () => {
     };
     const sends = () => mock.calls.filter((c) => c.cmd === 'work_send').map((c) => c.args);
 
-    // Claude replied, dormant: resumed with the reply ("Sent to Claude."); working, it leaves Your move.
-    expect(brief.textContent).toContain('Claude replied');
+    // Your turn (Claude replied), dormant: resumed with the reply ("Sent to Claude."); working, it leaves Yours.
+    expect(brief.textContent).toContain(t(STATE_WORD.turn));
     await send('Make it configurable');
     await waitFor(() =>
       expect(sends()).toEqual([{ id: SPIKE, prompt: 'Make it configurable', files: [], threads: null }]),

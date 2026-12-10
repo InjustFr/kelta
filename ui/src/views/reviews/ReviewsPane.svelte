@@ -921,7 +921,7 @@
   }
 
   .legend .config {
-    background: var(--signal-text);
+    background: var(--ink-4);
   }
 
   .legend .other {
@@ -991,8 +991,8 @@
   }
 
   /* Yours (#419): their next step is in the Queue, so the words are quieter. */
-  .row.dim > * {
-    opacity: 0.6;
+  .row.dim .ttl {
+    color: var(--ink-2);
   }
 
   .num {
@@ -1061,7 +1061,7 @@
   }
 
   .sub .warn {
-    color: var(--signal-text);
+    color: var(--ink-2);
   }
 
   .mapcell {
@@ -1114,7 +1114,7 @@
 
   .age.stale {
     font-weight: 600;
-    color: var(--signal-text);
+    color: var(--ink-2);
   }
 
   .acts {

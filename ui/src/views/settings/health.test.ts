@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
 import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { settings, tickets } from '$lib/stores';
+import { settings, tickets, toasts } from '$lib/stores';
 
 import { health, healthProblems, type HealthInput } from './lib/health.svelte';
 import './actions';
@@ -66,6 +66,18 @@ describe('healthProblems', () => {
     expect(healthProblems({ ...fine, hooks: false, mcp: false, hooksOffer: false, mcpOffer: false })).toEqual(
       [],
     );
+  });
+});
+
+describe('Home, not the hidden Queue', () => {
+  it('names Home in the hooks problem and the install toast', async () => {
+    const [problem] = healthProblems({ ...fine, hooks: false });
+    expect(problem!.what).toContain('Home');
+    expect(problem!.what).not.toContain('Queue');
+    render(Health);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install hooks' }));
+    await waitFor(() => expect(toasts.list.at(-1)?.toast.text).toContain('Home'));
+    expect(toasts.list.at(-1)?.toast.text).not.toContain('Queue');
   });
 });
 

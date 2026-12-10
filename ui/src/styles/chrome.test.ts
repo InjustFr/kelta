@@ -32,6 +32,18 @@ describe('chrome', () => {
     ).toEqual([]);
   });
 
+  it('mutes tracker rows with ink tokens, never opacity (#762)', () => {
+    expect(
+      files
+        .filter(([f]) =>
+          /^views\/(inbox\/InboxPane|tickets\/TicketRow|tickets\/TicketsPane|reviews\/ReviewsPane)\.svelte$/.test(
+            f,
+          ),
+        )
+        .flatMap(([f, s]) => (s.match(/opacity:\s*0?\.\d+/g) ?? []).map((m) => `${f} ${m}`)),
+    ).toEqual([]);
+  });
+
   it('has no blue hex outside the project lines and the terminal tokens', () => {
     const hits = files.flatMap(([f, s]) =>
       s
