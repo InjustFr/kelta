@@ -2,6 +2,14 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.33.0](https://github.com/InjustFr/kelta/compare/v1.32.0...v1.33.0) (2026-12-10)
+
+### Features
+
+* **core:** a workflow-agnostic run contract with a generic run detail and an optional report channel ([#906](https://github.com/InjustFr/kelta/issues/906)) ([300551f](https://github.com/InjustFr/kelta/commit/300551fb972c99a0c4be20cb8fe13070dca9c287))
+* **ui:** Home lists open terminals per project and has a New work panel and a projects section ([#907](https://github.com/InjustFr/kelta/issues/907)) ([1045204](https://github.com/InjustFr/kelta/commit/10452043fafa03f0219827548520f0d6d8800cd2))
+* **ui:** plain sessions have no status; workflow runs show their own steps, grouped per workflow ([#905](https://github.com/InjustFr/kelta/issues/905)) ([e405ee1](https://github.com/InjustFr/kelta/commit/e405ee1aca2bb3fc534fe4c907d1289f6064308a))
+
 ## [1.32.0](https://github.com/InjustFr/kelta/compare/v1.31.2...v1.32.0) (2026-12-10)
 
 ### Features
