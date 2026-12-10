@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail } from '$lib/ipc/commands';
-  import { sessions, toasts } from '$lib/stores';
+  import { sessions, toasts, ui } from '$lib/stores';
   import { Button, InlineConfirm } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
 
@@ -13,6 +13,7 @@
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
+  import { openPage } from './page';
 
   interface Props {
     row: BaseRow;
@@ -58,8 +59,14 @@
 
   function retry(): void {
     if (blocked) return;
-    if (runRow?.ticket) void runWorkflow(runRow.ticket, runRow.workflow);
-    else if (row.item?.state.kind === 'failed') void runWorkAction('retry', row.item);
+    if (runRow?.ticket) {
+      const key = runRow.ticket.key;
+      const from = ui.page?.id;
+      void runWorkflow(runRow.ticket, runRow.workflow).then((start) => {
+        if (start && !start.running && ui.view === 'overview' && ui.page?.id === from)
+          openPage({ id: start.session.id, key, title: row.title });
+      });
+    } else if (row.item?.state.kind === 'failed') void runWorkAction('retry', row.item);
     else if (row.session?.lifecycle === 'live' && row.session.kind.type === 'claude')
       onreply(t('This failed: “{reason}”. Try again.', { reason }));
     else if (row.session) {

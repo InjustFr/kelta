@@ -50,6 +50,26 @@ test('the page header and strip of the shop Claude session', async ({ page }) =>
   await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Spec/);
 });
 
+test('after ⌘. the page keeps its Home row: status, the run phases, and Esc selects that row (#722)', async ({
+  page,
+}) => {
+  const RUN = 'wf_a1b2c3d4';
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.locator('[data-testid="strip-map"] li')).toHaveCount(7);
+  await page.keyboard.press('Control+Shift+Period');
+  await expect.poll(async () => (await callsOf(page, 'session_stop')).length).toBe(1);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', RUN);
+  await expect(page.getByTestId('session-status')).toHaveText('Working, Editing src/rate_limit.rs');
+  await expect(page.locator('[data-testid="strip-map"] li')).toHaveCount(7);
+  await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Spec/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${RUN}`);
+  await expect(rowOf(page, RUN)).toHaveAttribute('aria-selected', 'true');
+  await expect(rowOf(page, RUN)).toHaveAttribute('data-state', 'working');
+  await expect(rowOf(page, RUN)).toContainText('Editing src/rate_limit.rs');
+});
+
 test("T opens the item's terminal", async ({ page }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);

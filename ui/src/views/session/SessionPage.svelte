@@ -19,7 +19,7 @@
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, trackOf } from '../home/lanes';
-  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, openRow } from '../home/rows';
+  import { canDrop, dropQuestion, dropRow, homeRows, isRunRow, openRow, type BaseRow } from '../home/rows';
   import { ciGlyph } from '../work/common';
   import { prOf } from '../work/live';
   import { disarmMerge } from '../work/fixloop.svelte';
@@ -38,10 +38,14 @@
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
 
+  const held = $state<Record<string, string>>({});
+  const runId = $derived(held[content.id] ?? content.id);
   const row = $derived.by(() => {
-    const is = (r: { id: string; item: { id: string } | null }) =>
-      r.id === content.id || r.item?.id === content.id;
-    return homeRows(Date.now()).find(is) ?? homeRows(Date.now(), true).find(is) ?? null;
+    const mine = (rows: BaseRow[]) =>
+      rows.find((r) => r.id === content.id && !!r.run) ??
+      rows.find((r) => r.run?.run_id === runId) ??
+      rows.find((r) => r.id === content.id || r.item?.id === content.id);
+    return mine(homeRows(Date.now())) ?? mine(homeRows(Date.now(), true)) ?? null;
   });
   const item = $derived(row?.item ?? work.get(content.id) ?? null);
   const session = $derived(row?.session ?? null);
@@ -105,6 +109,9 @@
 
   $effect(() => {
     if (session && run) void sessions.loadRuns(session.id);
+  });
+  $effect(() => {
+    if (row?.run) held[content.id] = row.run.run_id;
   });
   $effect(() => {
     if (visible) return workflowRuns.watch();
