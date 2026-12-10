@@ -449,6 +449,27 @@ test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ dr
   expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
+test('⌘⌫ drops a failed run row after the confirm; U brings it back', async ({ page }) => {
+  await open(page);
+  const failed = row(page, 'wf_f6a7b8c9');
+  await failed.click();
+  await page.keyboard.press(DROP);
+  await expect(failed.getByTestId('inline-confirm')).toContainText('again, Esc to keep');
+  await page.keyboard.press(DROP);
+  await expect(failed).toHaveCount(0);
+  await expect(page.getByTestId('toasts')).toContainText(/Dropped /);
+  await page.keyboard.press('u');
+  await expect(failed).toBeVisible();
+});
+
+test('⌘⌫ on a row that cannot be dropped says why', async ({ page }) => {
+  await open(page);
+  await row(page, 'wf_b2c3d4e5').click();
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('jump-hud')).toHaveText('Stop the run first, then drop it');
+  await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
+});
+
 test('a headline phrase filters the list; Esc clears it', async ({ page }) => {
   await open(page);
   const all = await rowsOf(page).count();

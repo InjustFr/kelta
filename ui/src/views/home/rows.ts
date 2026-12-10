@@ -95,7 +95,16 @@ export function projectOfCwd(list: readonly ProjectInfo[], cwd: string | null): 
 }
 
 /** Rows dropped with ⌘⌫ whose undo toast still shows (#661). */
-export const dropped = new SvelteSet<string>();
+const DROPPED_RUNS = 'kelta.droppedRuns.v1';
+const droppedRuns = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DROPPED_RUNS) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+export const dropped = new SvelteSet<string>(droppedRuns());
 
 /** Answers sent from the decision panel whose undo toast still shows (#656), by `answerKey`. */
 export const answered = new SvelteSet<string>();
@@ -254,24 +263,38 @@ export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boo
 export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
   t('Drop {what}?', { what: r.key ?? r.title });
 
-/** A Kelta Claude session row (not a run, not outside Kelta) can be dropped; a row of attempts is not (keep one first: #673). */
-export const canDrop = (r: {
+/** Why ⌘⌫ can't drop the row, null when it can: a Kelta Claude session row, or a run row once it ended (dismissed, a run can't be deleted); a row of attempts keeps one first (#673). */
+export function dropBlocked(r: {
   id: string;
   session: SessionInfo | null;
-  run: { run_id: string } | null;
+  run: Pick<WorkflowRecentRun, 'run_id' | 'status'> | null;
   attempts?: number;
-}): boolean => !!r.session && !isRunRow(r) && (r.attempts ?? 1) <= 1;
+}): string | null {
+  if (r.run && isRunRow(r)) return r.run.status == null ? t('Stop the run first, then drop it') : null;
+  if ((r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });
+  return r.session ? null : t('Only a Claude session Kelta started can be dropped');
+}
 
-/** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends; U brings it back. */
+export const canDrop = (r: Parameters<typeof dropBlocked>[0]): boolean => !dropBlocked(r);
+
+/** ⌘⌫ confirmed: the row hides now; its session closes only when the 10 s undo toast ends (a run stays hidden, its session untouched); U brings it back. */
 export function dropRow(r: BaseRow | HomeRow): void {
-  const s = r.session;
-  if (!s || isRunRow(r)) return;
+  if (!canDrop(r)) return;
+  const s = isRunRow(r) ? null : r.session;
   dropped.add(r.id);
   toasts.undoable(
     t('Dropped {what}', { what: r.key ?? r.title }),
     () => dropped.delete(r.id),
-    () => void closeSession(s).finally(() => dropped.delete(r.id)),
+    () => (s ? void closeSession(s).finally(() => dropped.delete(r.id)) : keepDropped(r.id)),
   );
+}
+
+function keepDropped(id: string): void {
+  try {
+    localStorage.setItem(DROPPED_RUNS, JSON.stringify([...droppedRuns(), id].slice(-200)));
+  } catch {
+    // storage unavailable: the run stays hidden until the window closes
+  }
 }
 
 async function closeSession(s: SessionInfo): Promise<void> {
