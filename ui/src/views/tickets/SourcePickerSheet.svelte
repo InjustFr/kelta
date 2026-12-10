@@ -250,7 +250,7 @@
     align-items: center;
     gap: var(--k-space-2);
     margin: 0;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .list {
@@ -263,12 +263,12 @@
     gap: var(--k-space-3);
     height: var(--k-row-height);
     padding: 0 var(--k-space-3);
-    color: var(--k-fg);
+    color: var(--ink-1);
     cursor: pointer;
   }
 
   .row.selected {
-    background: var(--k-bg-selected);
+    background: var(--surface-3);
   }
 
   .row.added {
@@ -281,7 +281,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     width: 56px;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-sm);
     text-transform: capitalize;
   }
@@ -297,7 +297,7 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -310,7 +310,7 @@
   }
 
   .done {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-size: var(--k-font-size-xs);
   }
 </style>

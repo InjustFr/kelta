@@ -100,6 +100,6 @@
   .pane {
     height: 100%;
     min-height: 0;
-    background: var(--k-ground);
+    background: var(--ground);
   }
 </style>

@@ -109,6 +109,6 @@
 
   .hint {
     margin: 0;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 </style>

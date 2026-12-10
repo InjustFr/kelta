@@ -3,12 +3,13 @@
   import type { TicketItem } from '$lib/gen';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
-  import { Icon, LineTrack, relativeTime, Spinner } from '$lib/ui';
+  import { Icon, LineTrack, relativeTime, Spinner, StateIcon } from '$lib/ui';
+  import { STATE_MARK } from '$lib/state';
 
   import { waitChip } from '../people/waiting';
   import { batch } from '../work/batch.svelte';
   import { initials } from '../work/common';
-  import { lineOf, stageName } from '../work/stage';
+  import { lineOf, stageName, stateOfStage } from '../work/stage';
   import { fieldText } from './fields';
   import { ageDays, type GroupBy } from './group';
   import RowButton from './RowButton.svelte';
@@ -57,6 +58,7 @@
   const STALE = 14;
   const tk = $derived(item.ticket);
   const pr = $derived(prState(item));
+  const mark = $derived(stateOfStage(standing.stage));
   /** No age without the tracker's status date, nor once done. */
   const days = $derived(tk.status_since && tk.status.category !== 'done' ? ageDays(tk, Date.now()) : null);
   /** The epic by name (#400), not by key; Redmine sends no title, so the key then. */
@@ -81,7 +83,7 @@
 <button
   type="button"
   tabindex="-1"
-  class="k-row tk"
+  class="k-signal-row tk"
   class:selected
   class:picked
   class:picking
@@ -107,7 +109,8 @@
   >
   <span class="c-what">
     <span class="text"
-      >{#if tk.blocked}<span class="blocked" data-blocked>{t('Blocked')}</span>{/if}{tk.title}</span
+      >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}><StateIcon state={mark} size={12} /></span
+        >{/if}{#if tk.blocked}<span class="blocked" data-blocked>{t('Blocked')}</span>{/if}{tk.title}</span
     >
     <span class="sub">
       {#if batch.has(tk.ref)}<span
@@ -162,7 +165,6 @@
     padding-block: var(--k-space-2);
     padding-inline: var(--k-space-4);
     white-space: normal;
-    --track-bg: var(--k-ground);
   }
 
   .tk.has-source {
@@ -201,7 +203,7 @@
     left: var(--k-space-4);
     white-space: nowrap;
     font-size: var(--k-text-meta);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .c-age {
@@ -218,11 +220,6 @@
 
   .tk.dim > :not(.c-stage) {
     opacity: 0.55;
-  }
-
-  .tk.selected,
-  .tk.picked {
-    --track-bg: var(--k-bg-selected-row);
   }
 
   .tk > * {
@@ -251,10 +248,16 @@
     overflow: hidden;
     overflow-wrap: anywhere;
     font-weight: var(--k-weight-medium);
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
   }
 
-  .k-row.selected .text {
+  .mark {
+    display: inline-flex;
+    vertical-align: -2px;
+    margin-right: var(--k-s1);
+  }
+
+  .tk.selected .text {
     font-weight: var(--k-weight-strong);
   }
 
@@ -263,9 +266,9 @@
     font-weight: normal;
     margin-right: var(--k-space-2);
     padding: 0 var(--k-space-1);
-    border: 1px solid var(--k-danger);
+    border: 1px solid var(--fail);
     border-radius: var(--k-radius-sm);
-    color: var(--k-danger);
+    color: var(--fail);
     font-size: var(--k-font-size-xs);
   }
 
@@ -277,7 +280,7 @@
     overflow: hidden;
     white-space: nowrap;
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .epic,
@@ -298,11 +301,11 @@
 
   .marked {
     flex: none;
-    color: var(--k-accent);
+    color: var(--ink-1);
   }
 
   .pr.bad {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 
   /* The source's chosen tracker fields (#351): they give way first, ellipsised. */
@@ -313,8 +316,8 @@
     overflow: hidden;
     padding: 0 var(--k-space-1);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bg-hover);
-    color: var(--k-fg-muted);
+    background: var(--surface-2);
+    color: var(--ink-2);
     text-overflow: ellipsis;
   }
 
@@ -323,11 +326,11 @@
     white-space: nowrap;
     font-size: var(--k-font-size-xs);
     font-variant-numeric: tabular-nums;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .c-age.stale {
-    color: var(--k-warn);
+    color: var(--signal-text);
     font-weight: var(--k-weight-strong);
   }
 
@@ -336,7 +339,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .c-who {
@@ -399,18 +402,16 @@
     }
   }
 
-  .k-row.picked {
-    background: var(--k-bg-selected-row);
-    --k-fg-subtle: var(--k-fg-subtle-sel);
-    --k-fg-muted: var(--k-fg-muted-sel);
+  .tk.picked {
+    background: var(--surface-3);
   }
 
   .box {
     display: inline-flex;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .box.on {
-    color: var(--k-accent);
+    color: var(--ink-1);
   }
 </style>

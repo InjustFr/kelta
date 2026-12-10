@@ -95,15 +95,15 @@
     margin: 0 0 var(--k-space-2);
     padding: 0 var(--k-space-3);
     border: 0;
-    border-bottom: 1px solid var(--k-border);
+    border-bottom: 1px solid var(--rule-1);
     background: transparent;
-    color: var(--k-fg);
+    color: var(--ink-1);
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
   }
 
   .filter::placeholder {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-family: var(--k-font-ui, inherit);
   }
 
@@ -114,7 +114,7 @@
   .none {
     margin: 0;
     padding: var(--k-space-2) var(--k-space-3);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-size: var(--k-font-size-sm);
   }
 </style>

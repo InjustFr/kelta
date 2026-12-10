@@ -25,7 +25,7 @@
     display: inline-block;
     max-width: 140px;
     overflow: hidden;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     font-size: var(--k-font-size-xs);
     white-space: nowrap;
     text-overflow: ellipsis;

@@ -257,7 +257,7 @@
   }
 
   .asof {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     font-size: var(--k-font-size-xs);
   }
 
@@ -270,7 +270,7 @@
     border: 0;
     border-radius: var(--k-radius);
     background: transparent;
-    color: var(--k-fg-chrome);
+    color: var(--ink-2);
     cursor: pointer;
   }
 
@@ -282,12 +282,12 @@
 
   .source:hover,
   .source[aria-expanded='true'] {
-    background: var(--k-bg-hover);
-    color: var(--k-fg);
+    background: var(--surface-2);
+    color: var(--ink-1);
   }
 
   .source.on {
-    color: var(--k-fg);
+    color: var(--ink-1);
   }
 
   /* The View menu narrows the list: one accent dot says so without opening it. */
@@ -295,7 +295,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--k-accent);
+    background: var(--ink-1);
   }
 
   .view {
@@ -314,7 +314,7 @@
     min-width: 220px;
     padding: var(--k-space-3);
     border-radius: var(--k-radius-lg);
-    background: var(--k-bg-float);
+    background: var(--surface-2);
     box-shadow: var(--k-shadow);
     animation: k-float-in var(--k-duration) var(--k-ease);
   }

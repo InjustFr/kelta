@@ -166,6 +166,6 @@
   }
 
   .muted {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 </style>

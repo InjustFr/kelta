@@ -45,12 +45,12 @@ const FLOW_ORDER: StatusCategory[] = ['todo', 'in_progress', 'in_review', 'done'
 /** 2px category bar colour (DESIGN: the category colours, the native name labels). */
 export function categoryBar(c: StatusCategory): string {
   return c === 'in_progress'
-    ? 'var(--k-info)'
+    ? 'var(--ink-1)'
     : c === 'in_review'
-      ? 'var(--k-warn)'
+      ? 'var(--signal-text)'
       : c === 'done'
-        ? 'var(--k-ok)'
-        : 'var(--k-border-strong)';
+        ? 'var(--ink-2)'
+        : 'var(--rule-2)';
 }
 
 /** Statuses deduped by name, in workflow order (stable within a category). */

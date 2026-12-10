@@ -46,24 +46,24 @@
     gap: 6px;
     height: var(--k-control-height-sm);
     padding: 0 var(--k-space-2);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-1);
     border-radius: 999px;
     background: transparent;
-    color: var(--k-fg-chrome);
+    color: var(--ink-2);
     font-size: var(--k-font-size-xs);
     white-space: nowrap;
     cursor: pointer;
   }
 
   .chip:hover {
-    background: var(--k-bg-hover);
-    color: var(--k-fg);
+    background: var(--surface-2);
+    color: var(--ink-1);
   }
 
   .chip[aria-pressed='true'] {
-    border-color: var(--k-accent);
-    background: var(--k-bg-selected);
-    color: var(--k-fg);
+    border-color: var(--ink-1);
+    background: var(--surface-3);
+    color: var(--ink-1);
   }
 
   .dot {
@@ -80,6 +80,6 @@
   }
 
   .n {
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 </style>

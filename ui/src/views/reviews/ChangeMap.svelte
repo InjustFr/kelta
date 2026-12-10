@@ -80,26 +80,26 @@
   }
 
   .code {
-    background: var(--k-fg-muted);
+    background: var(--ink-2);
   }
 
   .tests {
-    background: var(--k-info);
+    background: var(--ink-1);
   }
 
   .config {
-    background: var(--k-warn);
+    background: var(--signal-text);
   }
 
   .other {
-    background: var(--k-border-strong);
+    background: var(--rule-2);
   }
 
   .size,
   .legend {
     font-size: var(--k-font-size-xs);
     font-variant-numeric: tabular-nums;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
     white-space: nowrap;
   }
 
@@ -108,7 +108,7 @@
     flex-wrap: wrap;
     gap: var(--k-space-1) var(--k-space-3);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     white-space: normal;
   }
 
@@ -120,7 +120,7 @@
 
   .legend b {
     font-weight: 600;
-    color: var(--k-fg);
+    color: var(--ink-1);
   }
 
   i {

@@ -35,9 +35,11 @@
     Menu,
     ROW_HEIGHT,
     Spinner,
+    StateIcon,
     VirtualList,
     relativeTime,
   } from '$lib/ui';
+  import { STATE_MARK } from '$lib/state';
 
   import { chordFor } from '../../shell/labels';
   import { openView } from '../../shell/nav';
@@ -85,6 +87,7 @@
     STAGES,
     TICKET,
     stage,
+    stateOfStage,
     workStage,
     type Stage,
   } from '../work/stage';
@@ -993,10 +996,11 @@
                   {@const v = view(l.row, l.section)}
                   {@const next = v.actions.find((a) => a.key === 'enter')}
                   {@const sel = cur === l.row}
+                  {@const mark = stateOfStage(v.stage)}
                   <button
                     type="button"
                     tabindex="-1"
-                    class="row grid {zoneOf(l.section)}"
+                    class="k-signal-row row grid {zoneOf(l.section)}"
                     class:dim={v.dim}
                     class:selected={sel}
                     class:over={overId === l.row.id && dragId !== l.row.id}
@@ -1026,7 +1030,11 @@
                   >
                     <span class="id">{v.id}</span>
                     <span class="what">
-                      <span class="ttl">{v.title}</span>
+                      <span class="ttl"
+                        >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}
+                            ><StateIcon state={mark} size={12} /></span
+                          >{/if}{v.title}</span
+                      >
                       <span class="why">
                         {#if v.hint}<span class="hint" class:warn={v.hint === v.warn} title={v.hint}
                             >{v.hint}</span
@@ -1199,8 +1207,8 @@
     height: 100%;
     min-height: 0;
     outline: none;
-    background: var(--k-bg);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
   }
 
   .pane:focus-visible {
@@ -1213,8 +1221,8 @@
     gap: var(--k-space-4);
     min-height: var(--k-toolbar-height);
     padding: 0 var(--k-space-3) 0 var(--k-space-4);
-    border-bottom: 1px solid var(--k-border);
-    background: var(--k-bg-elev);
+    border-bottom: 1px solid var(--rule-1);
+    background: var(--surface-3);
   }
 
   .title {
@@ -1229,17 +1237,17 @@
     min-width: 0;
     font-size: var(--k-font-size-sm);
     font-variant-numeric: tabular-nums;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .split :global(b) {
     font-weight: 600;
-    color: var(--k-fg);
+    color: var(--ink-1);
   }
 
   .asof {
     font-size: var(--k-font-size-xs);
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .spacer {
@@ -1275,8 +1283,8 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    border-left: 1px solid var(--k-border);
-    background: var(--k-bg-elev);
+    border-left: 1px solid var(--rule-1);
+    background: var(--surface-3);
   }
 
   /* id, title and why, the stage track, the next step, the age: one grid for the header and the rows. */
@@ -1291,9 +1299,9 @@
   .cols {
     flex: none;
     padding-block: var(--k-space-2) var(--k-space-1);
-    border-bottom: 1px solid var(--k-border);
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    border-bottom: 1px solid var(--rule-1);
+    font: var(--type-station);
+    color: var(--ink-3);
   }
 
   .ends {
@@ -1311,20 +1319,20 @@
     gap: var(--k-space-2);
     height: 100%;
     padding: var(--k-space-4) var(--k-space-4) var(--k-space-1);
-    background: var(--k-bg);
-    font-size: var(--k-font-size-sm);
-    font-weight: 600;
-    color: var(--k-fg-strong);
+    background: var(--ground);
+    font: var(--type-lane);
+    font-weight: 700;
+    color: var(--ink-1);
   }
 
   .zone.waiting {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .count {
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .foldline {
@@ -1340,7 +1348,7 @@
     background: none;
     font: inherit;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
     cursor: pointer;
   }
 
@@ -1357,35 +1365,20 @@
     rotate: 90deg;
   }
 
-  .row {
-    width: 100%;
-    min-height: 56px;
-    padding-block: var(--k-space-2);
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--k-font-size);
-    text-align: left;
-    cursor: default;
-    --track-bg: var(--k-bg);
+  .mark {
+    display: inline-flex;
+    vertical-align: -2px;
+    margin-right: var(--k-s1);
   }
 
-  .row:hover {
-    background: var(--k-bg-hover);
+  .row {
+    min-height: 56px;
+    padding-block: var(--k-space-2);
   }
 
   /* Outside Kelta (#345): the words quieter. */
   .row.dim > :not(.stage) {
     opacity: 0.6;
-  }
-
-  /* Subtle and muted text on the selected row take their -sel steps (#399: 3.58:1 before, in light). */
-  .selected {
-    background: var(--k-bg-selected-row);
-    --k-fg-subtle: var(--k-fg-subtle-sel);
-    --k-fg-muted: var(--k-fg-muted-sel);
-    --track-bg: var(--k-bg-selected-row);
   }
 
   .id {
@@ -1394,7 +1387,7 @@
     white-space: nowrap;
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .what {
@@ -1411,11 +1404,11 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     overflow-wrap: anywhere;
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
   }
 
   .waiting .ttl {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .why {
@@ -1432,12 +1425,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .hint.warn,
   .meta.warn {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .meta {
@@ -1461,10 +1454,10 @@
     align-items: center;
     gap: var(--k-space-1);
     padding: 3px var(--k-space-2);
-    border: 1px solid var(--k-border-strong);
+    border: 1px solid var(--rule-2);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bg);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;
     overflow: hidden;
@@ -1472,18 +1465,18 @@
   }
 
   .yours .act {
-    border-color: var(--k-accent);
-    color: var(--k-accent);
+    border-color: var(--ink-1);
+    color: var(--ink-1);
     font-weight: var(--k-weight-medium);
   }
 
   .yours .act.broken {
-    border-color: var(--k-danger);
-    color: var(--k-danger);
+    border-color: var(--fail);
+    color: var(--fail);
   }
 
   .act:hover {
-    background: var(--k-bg-active);
+    background: var(--surface-3);
   }
 
   .reason {
@@ -1495,7 +1488,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .age {
@@ -1503,13 +1496,13 @@
     font-size: var(--k-font-size-xs);
     font-variant-numeric: tabular-nums;
     text-align: right;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .nosource {
     padding: var(--k-space-2) var(--k-space-4);
-    border-bottom: 1px solid var(--k-border);
-    color: var(--k-fg-muted);
+    border-bottom: 1px solid var(--rule-1);
+    color: var(--ink-2);
     font-size: var(--k-font-size-sm);
   }
 
@@ -1519,7 +1512,7 @@
 
   /* Next up drag (#397): the row it lands on carries the accent line. */
   .row.over {
-    box-shadow: inset 0 2px 0 var(--k-accent);
+    box-shadow: inset 0 2px 0 var(--ink-1);
   }
 
   .moreline {
@@ -1531,7 +1524,7 @@
     font: inherit;
     font-size: var(--k-font-size-sm);
     text-align: left;
-    color: var(--k-accent);
+    color: var(--ink-1);
     cursor: pointer;
   }
 
@@ -1580,7 +1573,7 @@
       flex: 0 1 auto;
       max-height: 50%;
       border-left: 0;
-      border-top: 1px solid var(--k-border);
+      border-top: 1px solid var(--rule-1);
     }
   }
 
@@ -1628,7 +1621,7 @@
     margin: 0 0 var(--k-space-1);
     font-size: var(--k-font-size-sm);
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .progress h4 span {
@@ -1651,20 +1644,20 @@
   .tasks li > span {
     flex: none;
     width: 1ch;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .tasks li[data-state='completed'] {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .tasks li[data-state='in_progress'] {
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
     font-weight: var(--k-weight-strong);
   }
 
   .tasks li[data-state='in_progress'] > span {
-    color: var(--k-accent);
+    color: var(--ink-1);
   }
 
   .files li {

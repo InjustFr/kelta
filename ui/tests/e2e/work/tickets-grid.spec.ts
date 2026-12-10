@@ -59,7 +59,7 @@ async function openRailTickets(page: Page): Promise<void> {
 }
 
 /** Ticket rows on screen (VirtualList renders the visible ones). */
-const rows = (page: Page) => page.getByTestId('tickets-pane').locator('.k-row[data-key]');
+const rows = (page: Page) => page.getByTestId('tickets-pane').locator('.k-signal-row[data-key]');
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

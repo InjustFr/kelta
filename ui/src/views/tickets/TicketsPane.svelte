@@ -1417,9 +1417,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--tk-stage) var(--tk-age);
     padding: var(--k-space-2) var(--k-space-4) var(--k-space-1);
-    border-bottom: 1px solid var(--k-border);
+    border-bottom: 1px solid var(--rule-1);
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .ends {
@@ -1448,10 +1448,8 @@
   }
 
   .head.selected {
-    background: var(--k-bg-selected-row);
-    --k-fg-subtle: var(--k-fg-subtle-sel);
-    --k-fg-muted: var(--k-fg-muted-sel);
-    box-shadow: inset 0 -1px 0 var(--k-border);
+    background: var(--surface-1);
+    box-shadow: inset 0 -1px 0 var(--rule-1);
   }
 
   /* Under the title column: past the lamp and key columns. */
@@ -1472,7 +1470,7 @@
   }
 
   .head.wip {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .card-more :global(.rb) {
@@ -1501,7 +1499,7 @@
     display: flex;
     gap: var(--k-space-3);
     padding: var(--k-space-3);
-    background: var(--k-ground);
+    background: var(--ground);
     overflow: auto;
   }
 
@@ -1511,11 +1509,11 @@
     flex-direction: column;
     min-height: 0;
     border-radius: var(--k-radius-sm);
-    background: var(--k-sunken);
+    background: var(--surface-1);
   }
 
   .lane.over {
-    box-shadow: inset 0 2px 0 var(--k-accent);
+    box-shadow: inset 0 2px 0 var(--ink-1);
   }
 
   .lane h3 {
@@ -1526,7 +1524,7 @@
     padding: var(--k-space-3) var(--k-space-3) var(--k-space-2);
     font-size: var(--k-font-size-sm);
     font-weight: var(--k-weight-strong);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .cards {
@@ -1544,18 +1542,16 @@
     flex-direction: column;
     gap: var(--k-space-2);
     padding: var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-1);
     border-radius: var(--k-radius-sm);
-    background: var(--k-ground);
+    background: var(--ground);
     color: inherit;
     text-align: left;
     cursor: grab;
   }
 
   .card.selected {
-    background: var(--k-bg-selected-row);
-    --k-fg-subtle: var(--k-fg-subtle-sel);
-    --k-fg-muted: var(--k-fg-muted-sel);
+    background: var(--surface-3);
   }
 
   .card-row {
@@ -1572,7 +1568,7 @@
   .key {
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .card-more {

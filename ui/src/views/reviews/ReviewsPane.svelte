@@ -20,11 +20,13 @@
     Menu,
     Select,
     Spinner,
+    StateIcon,
     ROW_HEIGHT,
     VirtualList,
     relativeTime,
     type MenuItem,
   } from '$lib/ui';
+  import { STATE_MARK } from '$lib/state';
 
   import { runWorkAction, viewPrChanges } from '../work/actions';
   import { isAuthError, reviewPhase } from '../work/common';
@@ -637,10 +639,11 @@
                   {@const map = changeMap(rv, rv.files)}
                   {@const days = openDays(rv)}
                   {@const failing = rv.ci === 'failure' || rv.ci === 'error'}
+                  {@const mark = failing ? 'failed' : l.section === 'asked' ? 'needs' : null}
                   <button
                     type="button"
                     tabindex="-1"
-                    class="row grid"
+                    class="k-signal-row row grid"
                     class:selected={sel}
                     class:dim={mine}
                     aria-current={sel ? 'true' : undefined}
@@ -655,7 +658,11 @@
                     <span class="what" style:padding-left="{Math.max(0, l.s.depth - 1) * 12}px">
                       {#if l.s.depth > 0}<span class="elbow" aria-hidden="true">└</span>{/if}
                       <span class="txt">
-                        <span class="ttl">{rv.title}</span>
+                        <span class="ttl"
+                          >{#if mark}<span class="mark" data-mark={STATE_MARK[mark]}
+                              ><StateIcon state={mark} size={12} /></span
+                            >{/if}{rv.title}</span
+                        >
                         <span class="sub">
                           {#if failing}<span class="bad">{t('Checks failed')}</span
                             >{:else if rv.ci === 'pending'}<span>{t('Checks running')}</span>{/if}
@@ -800,8 +807,8 @@
     height: 100%;
     min-height: 0;
     outline: none;
-    background: var(--k-bg);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
   }
 
   .pane:focus-visible {
@@ -814,8 +821,8 @@
     gap: var(--k-space-4);
     min-height: var(--k-toolbar-height);
     padding: 0 var(--k-space-3) 0 var(--k-space-4);
-    border-bottom: 1px solid var(--k-border);
-    background: var(--k-bg-elev);
+    border-bottom: 1px solid var(--rule-1);
+    background: var(--surface-3);
   }
 
   .title {
@@ -825,7 +832,7 @@
 
   .asof {
     font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .spacer {
@@ -834,8 +841,8 @@
 
   .nosource {
     padding: var(--k-space-2) var(--k-space-4);
-    border-bottom: 1px solid var(--k-border);
-    color: var(--k-fg-muted);
+    border-bottom: 1px solid var(--rule-1);
+    color: var(--ink-2);
     font-size: var(--k-font-size-sm);
   }
 
@@ -868,8 +875,8 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    border-left: 1px solid var(--k-border);
-    background: var(--k-bg-elev);
+    border-left: 1px solid var(--rule-1);
+    background: var(--surface-3);
   }
 
   /* number, title and state, the change map, the next step, the age, the row's menu: one grid for header and rows. */
@@ -884,9 +891,9 @@
   .cols {
     flex: none;
     padding-block: var(--k-space-2) var(--k-space-1);
-    border-bottom: 1px solid var(--k-border);
-    font-size: var(--k-font-size-xs);
-    color: var(--k-fg-subtle);
+    border-bottom: 1px solid var(--rule-1);
+    font: var(--type-station);
+    color: var(--ink-3);
   }
 
   .legend {
@@ -909,19 +916,19 @@
   }
 
   .legend .code {
-    background: var(--k-fg-muted);
+    background: var(--ink-2);
   }
 
   .legend .tests {
-    background: var(--k-info);
+    background: var(--ink-1);
   }
 
   .legend .config {
-    background: var(--k-warn);
+    background: var(--signal-text);
   }
 
   .legend .other {
-    background: var(--k-border-strong);
+    background: var(--rule-2);
   }
 
   .right {
@@ -934,7 +941,7 @@
     padding-right: var(--k-space-3);
     margin: 0;
     height: 100%;
-    background: var(--k-bg);
+    background: var(--ground);
   }
 
   .section button {
@@ -945,22 +952,21 @@
     padding: var(--k-space-4) var(--k-space-4) var(--k-space-1);
     border: 0;
     background: none;
-    font: inherit;
-    font-size: var(--k-font-size-sm);
-    font-weight: 600;
+    font: var(--type-lane);
+    font-weight: 700;
     text-align: left;
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
     cursor: pointer;
   }
 
   .section.quiet button {
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .count {
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .chevron {
@@ -979,24 +985,18 @@
     margin: 0;
     padding: 0 var(--k-space-4) var(--k-space-1) calc(var(--k-space-4) + 60px + var(--k-space-4));
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
+  }
+
+  .mark {
+    display: inline-flex;
+    vertical-align: -2px;
+    margin-right: var(--k-s1);
   }
 
   .row {
-    width: 100%;
     min-height: 56px;
     padding-block: var(--k-space-2);
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--k-font-size);
-    text-align: left;
-    cursor: default;
-  }
-
-  .row:hover {
-    background: var(--k-bg-hover);
   }
 
   /* Yours (#419): their next step is in the Queue, so the words are quieter. */
@@ -1004,19 +1004,12 @@
     opacity: 0.6;
   }
 
-  /* Subtle and muted text on the selected row take their -sel steps (as Now, #399). */
-  .selected {
-    background: var(--k-bg-selected-row);
-    --k-fg-subtle: var(--k-fg-subtle-sel);
-    --k-fg-muted: var(--k-fg-muted-sel);
-  }
-
   .num {
     display: inline-flex;
     align-items: center;
     gap: var(--k-space-1);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .what {
@@ -1029,7 +1022,7 @@
     flex: none;
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .txt {
@@ -1046,7 +1039,7 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     overflow-wrap: anywhere;
-    color: var(--k-fg-strong);
+    color: var(--ink-1);
   }
 
   .sub {
@@ -1057,7 +1050,7 @@
     overflow: hidden;
     white-space: nowrap;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .sub > span {
@@ -1069,15 +1062,15 @@
 
   .sub .state {
     flex: 0 1 auto;
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .sub .bad {
-    color: var(--k-danger);
+    color: var(--fail);
   }
 
   .sub .warn {
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .mapcell {
@@ -1097,10 +1090,10 @@
   .act {
     max-width: 100%;
     padding: 3px var(--k-space-2);
-    border: 1px solid var(--k-border-strong);
+    border: 1px solid var(--rule-2);
     border-radius: var(--k-radius-sm);
-    background: var(--k-bg);
-    color: var(--k-fg);
+    background: var(--ground);
+    color: var(--ink-1);
     font-size: var(--k-font-size-sm);
     white-space: nowrap;
     overflow: hidden;
@@ -1108,7 +1101,7 @@
   }
 
   .act:hover {
-    background: var(--k-bg-active);
+    background: var(--surface-3);
   }
 
   .step {
@@ -1117,7 +1110,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--k-font-size-sm);
-    color: var(--k-fg-muted);
+    color: var(--ink-2);
   }
 
   .age {
@@ -1125,12 +1118,12 @@
     font-size: var(--k-font-size-xs);
     font-variant-numeric: tabular-nums;
     text-align: right;
-    color: var(--k-fg-subtle);
+    color: var(--ink-3);
   }
 
   .age.stale {
     font-weight: 600;
-    color: var(--k-warn);
+    color: var(--signal-text);
   }
 
   .acts {
@@ -1164,7 +1157,7 @@
       flex: 0 1 auto;
       max-height: 50%;
       border-left: 0;
-      border-top: 1px solid var(--k-border);
+      border-top: 1px solid var(--rule-1);
     }
   }
 
