@@ -48,7 +48,8 @@
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);
   const vs = $derived(tries.find((a) => a.n === versus) ?? null);
-  const draft = $derived(open ? new ReviewDraft(open.item.id) : null);
+  const openId = $derived(open?.item.id ?? null);
+  const draft = $derived(openId ? new ReviewDraft(openId) : null);
   const line = $derived(projectLine(row.project?.color) ?? { color: 'var(--ink-4)', cased: false });
   const label = $derived(
     sel
