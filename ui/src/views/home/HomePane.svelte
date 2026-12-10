@@ -353,8 +353,8 @@
         ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
         : []),
     { ids: ['page.leave'] },
-    ...(all.length ? [{ ids: ['page.new'] }] : []),
-    { ids: ['palette.open'] },
+    ...(all.length ? [{ ids: ['page.new'], keep: true }] : []),
+    { ids: ['palette.open'], keep: true },
   ]);
 
   function onkeydown(e: KeyboardEvent): void {

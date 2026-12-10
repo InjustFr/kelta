@@ -1357,7 +1357,9 @@ test.describe('compact at 900x600', () => {
   });
 });
 
-test('at 1100x720 the key footer shows every key whole', async ({ page }) => {
+test('at 1100x720 the key footer drops row keys from the end, never New work or Find work', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1100, height: 720 });
   await open(page);
   await row(page, SESSIONS.shopClaude).click();
@@ -1373,6 +1375,9 @@ test('at 1100x720 the key footer shows every key whole', async ({ page }) => {
       .map((i) => i.textContent);
   });
   expect(clipped).toEqual([]);
+  const shown = footer.locator('.item:not([hidden])');
+  await expect(shown.filter({ hasText: 'New work' })).toHaveCount(1);
+  await expect(shown.filter({ hasText: 'Find work' })).toHaveCount(1);
 });
 
 test('⌘↩ on Home opens New work, no ticket hint (#877)', async ({ page }) => {

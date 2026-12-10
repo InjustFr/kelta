@@ -181,6 +181,18 @@ describe('L9 actions', () => {
       expect(ui.view).toBeNull();
     });
 
+    it('with tracker views off the chord never runs the primary', async () => {
+      await onWorkTab();
+      await ipc.settingsSet({ layer: 'global', path: 'app.tracker_views', value: false });
+      await settings.load();
+      const open = vi.fn();
+      const off = registerAction('capture.open', open);
+      await dispatch('work.start');
+      off();
+      expect(open).toHaveBeenCalledOnce();
+      expect(mock.calls.some((c) => c.cmd === 'work_diff')).toBe(false);
+    });
+
     it('a selected ticket still starts work', async () => {
       await onWorkTab();
       selectTicket({ account: 'jira-acme', key: 'SHOP-151', id: '10151' }, 'shop');

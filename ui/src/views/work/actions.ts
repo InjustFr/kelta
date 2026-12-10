@@ -571,6 +571,7 @@ registerAction('work.finish_merged', () => ui.openSheet('finish_merged'));
 
 registerAction('work.start', async (args) => {
   if (!args?.ticket && hasAction('compare.keep')) return void dispatch('compare.keep');
+  if (settings.hides('work.start')) return void dispatch('capture.open');
   // Marked tickets (#141): the chord starts them, as the key hints say ("Start marked").
   if (!args?.ticket && batch.list.length > 0) return void ui.openSheet('start_batch');
   const ticket = (args?.ticket as TicketRef | undefined) ?? selection.ticket;
