@@ -7,6 +7,7 @@
   import type { SessionId, SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
+  import { sentence } from '$lib/state';
   import { sessions, toasts } from '$lib/stores';
   import { Button, ping, reveal } from '$lib/ui';
 
@@ -233,7 +234,7 @@
 
   const heading = $derived.by((): string | null => {
     if (!cur) return null;
-    if (kind === 'failed') return detailOf(cur) ?? t('Failed');
+    if (kind === 'failed') return sentence(detailOf(cur) ?? t('Failed'));
     if (kind === 'review') return t('Ready to merge');
     if (kind === 'keep') return t('Keep one of {n} attempts', { n: cur.attempts ?? 1 });
     if (kind === 'turn') return null;

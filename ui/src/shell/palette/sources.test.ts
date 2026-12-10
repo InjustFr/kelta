@@ -241,6 +241,15 @@ describe('palette sources', () => {
     expect(items.every((i) => i.group === 'Work')).toBe(true);
   });
 
+  it('a session keeps its own state when one of its runs is finished or failed (#754)', async () => {
+    await workflowRuns.load();
+    const rows = homeRows(Date.now(), true);
+    const own = rows.filter((r) => r.session && !r.run);
+    expect(own.length).toBeGreaterThan(0);
+    const items = new Map(sessionItems().map((i) => [i.id, i]));
+    for (const r of own) expect(items.get(`session:${r.session!.id}`)!.state, r.id).toBe(r.state);
+  });
+
   it('lists unfinished work items with project and state, the key once (#660)', () => {
     const find = () => workItems().find((i) => i.label.startsWith('SHOP-155'))!;
     const w = work.all.find((x) => x.ticket?.key === 'SHOP-155' && x.state.kind !== 'finished')!;

@@ -125,6 +125,8 @@ export function reasonOf(s: Pick<SessionInfo, 'exit_code' | 'status' | 'claude' 
   return null;
 }
 
+export const sentence = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+
 /** Why a run is Failed ("Code: error line", "at merge", "blocked by …") or Stopped, never its state word; `null` while running or completed without a Failed result. */
 export function reasonOfRun(
   run: Pick<WorkflowBoardRun, 'status' | 'result_status' | 'phase' | 'error'>,

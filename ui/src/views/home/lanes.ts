@@ -46,13 +46,10 @@ export function stationsOf(r: Shape): { titles: string[]; at: number; slot: Line
     return { titles: LINE_STAGES.map((s) => t(STATION_WORD[s])), at: LINE_STAGES.indexOf(slot), slot };
   }
   const phase = r.run?.phase.trim().toLowerCase() ?? '';
-  const at = merged
-    ? phases.length - 1
-    : Math.max(
-        0,
-        phases.findIndex((p) => p.trim().toLowerCase() === phase),
-      );
-  return { titles: phases, at, slot: merged ? 'done' : lineStage(phases[at], pr) };
+  const found = phases.findIndex((p) => p.trim().toLowerCase() === phase);
+  const at = merged ? phases.length - 1 : Math.max(0, found);
+  const slot = merged ? 'done' : lineStage(found < 0 ? r.run?.phase : phases[found], pr);
+  return { titles: phases, at, slot };
 }
 
 /** Where the row sits on its LineTrack (#650), and the station's name. */

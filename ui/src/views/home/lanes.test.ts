@@ -388,11 +388,12 @@ describe('trackOf', () => {
       state: 'working',
       station: 'Code',
     });
-    expect(trackOf({ state: 'working', run: declared('Other'), item: null })).toEqual({
-      at: 'plan',
-      state: 'working',
+    expect(trackOf({ state: 'working', run: declared('Other'), item: null })).toMatchObject({
+      at: 'build',
       station: 'Triage',
     });
+    const short = { phase: 'Merge', phases: ['Triage', 'Code'] } as unknown as WorkflowRecentRun;
+    expect(trackOf({ state: 'working', run: short, item: null }).at).toBe('ship');
   });
 });
 
