@@ -200,6 +200,28 @@ test('projects, nothing running: ⌘0, Shift+Tab, Tab draw no frame on the pane,
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
 });
 
+test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stays frameless (#819)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions) {
+      Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    mock.state.workflowRuns.length = 0;
+    mock.emit({ type: 'workflow.updated', run: {} as never });
+  });
+  await page.keyboard.press('Meta+0');
+  await expect(listbox(page)).toBeFocused();
+  await expect(pane(page).getByTestId('home-fold').first()).toBeVisible();
+  await expect(pane(page).locator('.row')).toHaveCount(0);
+  await expect(listbox(page)).not.toHaveCSS('box-shadow', 'none');
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+});
+
 for (const width of [1440, 1000]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`${colorScheme} theme at ${width}`, () => {

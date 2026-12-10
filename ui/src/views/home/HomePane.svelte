@@ -554,6 +554,9 @@
   .lanes:focus-visible .head[aria-current='true'] {
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
+  .lanes:focus-visible:not(:has(:global(.row.selected), .head[aria-current='true'])) {
+    box-shadow: inset 0 0 0 2px var(--k-focus);
+  }
   .lanes:focus-visible :global(.row.selected) {
     box-shadow:
       inset 3px 0 0 var(--ink-1),
