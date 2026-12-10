@@ -22,7 +22,7 @@
   import { openView, revealSession } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
-  import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
+  import { detailOf, shownState, stateTime, statusOf, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
     decisions,
@@ -87,7 +87,7 @@
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
   const word = $derived(t(row ? wordOf(row) : STATE_WORD[phase]));
-  const status = $derived(item?.auto_finish && detail ? detail : [word, detail].filter(Boolean).join(', '));
+  const status = $derived(statusOf(word, detail, item));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
