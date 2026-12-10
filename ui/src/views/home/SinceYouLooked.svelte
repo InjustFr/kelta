@@ -160,13 +160,7 @@
 <style>
   .column {
     display: none;
-    grid-column: 2;
-    grid-row: 1 / 4;
     flex-direction: column;
-    width: 332px;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--k-s3) var(--k-s4) var(--k-s3) 0;
   }
   h2 {
     display: flex;
@@ -178,8 +172,6 @@
     color: var(--ink-1);
   }
   .line {
-    grid-row: 2;
-    grid-column: 1;
     margin: 0 var(--k-s4) var(--k-s2);
   }
   .line .rows {

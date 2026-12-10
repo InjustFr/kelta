@@ -66,6 +66,7 @@
   data-testid="home-row"
   data-id={row.id}
   data-lane
+  data-terminal={row.terminal != null || undefined}
   data-state={row.state}
   data-target={target || undefined}
   data-project={row.project?.id}
@@ -97,9 +98,10 @@
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else}<span class="word" data-mark={STATE_MARK[shown]}>{t(wordOf(row))}</span>{#if detail}<span
-          class="detail">, {detail}</span
-        >{/if}{/if}
+      />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}<span
+        class="word"
+        data-mark={STATE_MARK[shown]}>{t(wordOf(row))}</span
+      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
@@ -178,7 +180,8 @@
   .word[data-mark='failed'] {
     color: var(--fail);
   }
-  .detail {
+  .detail,
+  .kind {
     color: var(--ink-3);
   }
   .time {

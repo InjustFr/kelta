@@ -30,11 +30,13 @@ async function quietIn(page: Page, inGroup = false): Promise<string> {
         id: (e as HTMLElement).dataset.id!,
         state: (e as HTMLElement).dataset.state!,
         grouped: !!e.closest('[data-testid="home-group"]'),
+        terminal: (e as HTMLElement).dataset.terminal !== undefined,
       })),
     );
   return rows
     .filter(
       (r) =>
+        !r.terminal &&
         r.grouped === inGroup &&
         !r.id.startsWith('wf_') &&
         !r.id.startsWith('out-') &&
@@ -199,7 +201,7 @@ test('a lane per open project: trunk, name, branch, counts in words; the headlin
   ).toHaveText(['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy']);
   await addPlain(page, ['plain-a']);
   await expect(row(page, await quietIn(page)).getByTestId('line-track')).toHaveCount(0);
-  const shown = await rowsOf(page).count();
+  const shown = await rowsOf(page).and(page.locator(':not([data-terminal])')).count();
   const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
   expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
 });
@@ -546,7 +548,7 @@ const quietHome = async (page: Page, keep?: string) => {
 
 const rowYs = (page: Page) =>
   page
-    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]:not([data-terminal])')
     .evaluateAll((l) => l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const));
 
 test('with nothing needing you, the pointer entering Home moves no row', async ({ page }) => {
@@ -562,7 +564,7 @@ test('with nothing needing you, an arriving decision under the pointer opens the
   page,
 }) => {
   await quietHome(page);
-  const first = (await laneRowIds(page))[0]!;
+  const first = (await rowYs(page))[0]![0];
   await row(page, first).hover();
   const before = await rowYs(page);
   const arriving = before[1]![0];
@@ -813,7 +815,11 @@ test('audit: at most 15 visible controls with one row selected', async ({ page }
         ...(r?.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]') ?? []),
       ])
       .filter(
-        (e) => e.offsetParent !== null && !e.hasAttribute('data-lane') && e.dataset.testid !== 'home-fold',
+        (e) =>
+          e.offsetParent !== null &&
+          !e.hasAttribute('data-lane') &&
+          e.dataset.testid !== 'home-fold' &&
+          !e.closest('[data-testid="home-side"]'),
       ).length;
   });
   expect(n).toBeLessThanOrEqual(15);
@@ -869,7 +875,7 @@ test('since you looked: a 332px column at 1440x900; at 1100x720 one line under t
   const line = page.getByTestId('home-since-line');
   await expect(since).toBeVisible();
   await expect(line).toBeHidden();
-  expect((await since.boundingBox())!.width).toBe(332);
+  expect((await page.getByTestId('home-side').boundingBox())!.width).toBe(332);
   await expect(since.getByTestId('home-since-row')).toHaveCount(8);
   await expect(since.getByTestId('home-since-more')).toHaveText('and 2 more');
   await since.getByTestId('home-since-more').click();
@@ -896,7 +902,7 @@ test('since you looked: still a 332px column at 1440x680', async ({ page }) => {
   const since = page.getByTestId('home-since');
   await expect(since).toBeVisible();
   await expect(page.getByTestId('home-since-line')).toBeHidden();
-  expect((await since.boundingBox())!.width).toBe(332);
+  expect((await page.getByTestId('home-side').boundingBox())!.width).toBe(332);
   expect(
     await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
   ).toEqual([24]);
@@ -1519,4 +1525,182 @@ test('a failed run a newer run of its ticket replaced is not on Home nor in the 
   await expect(row(page, 'wf_f6a7b8c9')).toHaveCount(1);
   await expect(row(page, 'wf_superseded')).toHaveCount(0);
   await expect(failed).toHaveText(new RegExp(`^${was} `));
+});
+
+const GUTTER = { position: { x: 8, y: 14 } };
+const side = (p: Page) => p.getByTestId('home-side');
+
+test('terminal rows: a live shell and nvim show their kind word, no track, no count; Enter reveals the pane (#893)', async ({
+  page,
+}) => {
+  await open(page);
+  const headline = await page.getByTestId('home-headline').textContent();
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const nvim = mock.state.sessions.find((x) => x.id.endsWith('0002'))!;
+    const shell = {
+      ...structuredClone(nvim),
+      id: 'term-shell',
+      name: 'zsh',
+      title: null,
+      kind: { type: 'shell' as const },
+      work_item_id: null,
+    };
+    mock.state.sessions.push(shell);
+    mock.emit({ type: 'session.updated', session: shell });
+  });
+  const shell = row(page, 'term-shell');
+  const nvim = row(page, SESSIONS.shopNvim);
+  await expect(shell.locator('.kind')).toHaveText('Terminal');
+  await expect(nvim.locator('.kind')).toHaveText('nvim');
+  for (const r of [shell, nvim]) {
+    await expect(r).toHaveAttribute('data-terminal', 'true');
+    await expect(r.getByTestId('line-track')).toHaveCount(0);
+  }
+  await expect(page.getByTestId('home-headline')).toHaveText(headline!);
+  await shell.click(GUTTER);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+});
+
+test('a project with nothing open has no lane, and still a row in the projects section (#893)', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(lane(page, 'shop')).toHaveCount(1);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions.filter((x) => x.project_id === 'shop'))
+      mock.emit({ type: 'session.removed', id: s.id });
+    mock.state.sessions = mock.state.sessions.filter((x) => x.project_id !== 'shop');
+    mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.project_id !== 'shop');
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    window.__kelta!.stores.workflowRuns.list = structuredClone(mock.state.workflowRuns);
+  });
+  await expect(lane(page, 'shop')).toHaveCount(0);
+  await expect(page.locator('[data-testid="home-lane-head"][data-project="shop"]')).toHaveCount(0);
+  await expect(page.getByTestId('home-projects').locator('[data-project="shop"]')).toHaveCount(1);
+});
+
+test('the right column holds Since you looked when there are events, then New work, then Projects (#893)', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  const order = () =>
+    side(page).evaluate((aside) =>
+      [...aside.children]
+        .filter((e) => (e as HTMLElement).offsetParent !== null)
+        .map((e) => (e as HTMLElement).dataset.testid),
+    );
+  expect(await order()).toEqual(['home-new-work-panel', 'home-projects']);
+  expect((await side(page).boundingBox())!.width).toBe(332);
+  await page.getByTestId('header-terminals').click();
+  await pushEvents(page, 2);
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-since')).toBeVisible();
+  expect(await order()).toEqual(['home-since', 'home-new-work-panel', 'home-projects']);
+});
+
+test('the New work panel starts work in the project of the selected row, its keys stay text (#893)', async ({
+  page,
+}) => {
+  await open(page);
+  const project = page.locator('#home-capture-project');
+  const field = page.locator('#home-capture-text');
+  const plain = (id: string) =>
+    lane(page, id).locator('[data-testid="home-row"]:not([data-terminal])').first();
+  await plain('billing').click(GUTTER);
+  await expect(project).toHaveValue('billing');
+  await plain('shop').click(GUTTER);
+  await expect(project).toHaveValue('shop');
+  const before = await laneIds(page, 'shop');
+  await field.click();
+  await page.keyboard.type('jk');
+  await expect(field).toHaveValue('jk');
+  await expect(listbox(page)).not.toBeFocused();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('Speed up search');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByTestId('home-capture-log-line')).toHaveCount(1);
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+  await expect.poll(async () => (await laneIds(page, 'shop')).length).toBeGreaterThan(before.length);
+  await page.keyboard.press('Escape');
+  await expect(listbox(page)).toBeFocused();
+});
+
+test('with the panel on Home, N opens the sheet alone: one capture, one field, no id collision (#893)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-new-work-panel')).toBeVisible();
+  await page.keyboard.press('Meta+N');
+  await expect(page.getByTestId('capture')).toHaveCount(1);
+  await expect(page.locator('#capture-text')).toHaveCount(1);
+  await expect(page.locator('#capture-text')).toBeFocused();
+  await expect(page.getByTestId('home-capture')).toHaveCount(1);
+});
+
+test('the projects section starts Claude or a terminal in a project, or puts it in the panel (#893)', async ({
+  page,
+}) => {
+  await open(page);
+  const mine = page.getByTestId('home-projects').locator('[data-project="billing"]');
+  await mine.getByRole('button', { name: /^Claude in / }).click();
+  await expect.poll(async () => (await callsOf(page, 'session_spawn_template')).length).toBe(1);
+  expect((await callsOf(page, 'session_spawn_template'))[0]!.args).toMatchObject({
+    project_id: 'billing',
+    template_id: 'claude',
+    placement: 'new_tab',
+  });
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
+  await page.getByTestId('header-home').click();
+  await mine.getByRole('button', { name: /^Terminal in / }).click();
+  await expect.poll(async () => (await callsOf(page, 'session_spawn_template')).length).toBe(2);
+  expect((await callsOf(page, 'session_spawn_template'))[1]!.args).toMatchObject({
+    project_id: 'billing',
+    template_id: 'shell',
+  });
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await page.getByTestId('header-home').click();
+  await page
+    .getByTestId('home-projects')
+    .locator('[data-project="shop"]')
+    .getByRole('button', { name: /^New work in / })
+    .click();
+  await expect(page.locator('#home-capture-project')).toHaveValue('shop');
+  await expect(page.locator('#home-capture-text')).toBeFocused();
+});
+
+test('at 1100px the column collapses: the projects list sits under the lanes and opens the sheet (#893)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await open(page);
+  await expect(page.getByTestId('home-new-work-panel')).toBeHidden();
+  await expect(page.getByTestId('home-projects')).toBeHidden();
+  const below = page.getByTestId('home-projects-below');
+  await expect(below).toBeVisible();
+  const last = (await page.getByTestId('home-lane').last().boundingBox())!;
+  expect((await below.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
+  await below
+    .locator('[data-project="billing"]')
+    .getByRole('button', { name: /^New work in / })
+    .click();
+  await expect(page.locator('#capture-project')).toHaveValue('billing');
 });

@@ -2,13 +2,24 @@
   // Home (#658): every work item, grouped by project, each on its own line track.
   import { paneComponent, type PaneProps } from '$app/registry';
   import { tick, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
-  import type { ProjectId } from '$lib/gen';
+  import type { ProjectId, ProjectInfo } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
-  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrunk, morph } from '$lib/ui';
+  import {
+    Button,
+    DURATION,
+    EmptyState,
+    Icon,
+    IconButton,
+    ICON_FOR,
+    LineSwatch,
+    LineTrunk,
+    morph,
+  } from '$lib/ui';
   import { compact } from '$lib/ui/density';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { stationPitch, stationX, trackBox } from '$lib/ui/lineStage';
@@ -20,10 +31,12 @@
   import { hud } from '../../shell/hud.svelte';
   import { chordFor } from '../../shell/labels';
   import { lazyComponents } from '../../shell/lazy.svelte';
-  import { railProjects } from '../../shell/nav';
+  import { activateProject, railProjects } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
+  import { spawnTemplate } from '../../shell/spawn';
   import { anchorOf, canStopRow, recentStop, stopRow } from '../../shell/stop.svelte';
   import { lane as newWork } from '../capture/lane.svelte';
+  import NewWorkForm from '../capture/NewWorkForm.svelte';
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
   import { blockedReason } from '../work/actions';
@@ -55,6 +68,7 @@
     kindOf,
     openRow,
     sectionOf,
+    terminalRows,
     type HomeRow,
   } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
@@ -68,7 +82,7 @@
     Promise.race([preloadPage(), new Promise((done) => setTimeout(done, PRELOAD_CAP))]);
 
   const open = (r: HomeRow): void =>
-    tabId === GLOBAL
+    tabId === GLOBAL && r.terminal == null
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
@@ -84,9 +98,14 @@
   // The rows without their state clock: `since` (the core's time in state) is what this window falls back on.
   // The clock follows these rows and they read its `now` (Stalled, the 24 h cut); the closure defers the read until it exists.
   const now = () => clock.now;
-  const base = $derived(homeRows(now()));
+  const base = $derived([...homeRows(now()), ...terminalRows()]);
   const clock = stateClock(() => base.map((r) => [r.id, r.state, r.since] as const), undefined, 60_000);
-  const rows = $derived(base.map((r): HomeRow => ({ ...r, at: clock.since.get(r.id)?.at ?? r.since })));
+  const rows = $derived(
+    base.map((r): HomeRow => ({
+      ...r,
+      at: r.terminal != null ? r.since : (clock.since.get(r.id)?.at ?? r.since),
+    })),
+  );
 
   // The runs (#579): the store refreshes them while Home shows.
   $effect(() => {
@@ -130,13 +149,16 @@
       seen = [];
       return live;
     }
-    const open = rows.find((r) => r.id === panelId);
-    if (open) seen = [...seen.filter((r) => r.id !== open.id), open];
+    const watched = rows.filter((r) => r.terminal != null || r.id === panelId);
+    seen = [...seen.filter((r) => !watched.some((w) => w.id === r.id)), ...watched];
     const gone = seen.filter(
       (r) => held!.includes(r.id) && !dropped.has(r.id) && !rows.some((x) => x.id === r.id),
     );
     return lanes(
-      [...rows, ...gone.map((r): HomeRow => ({ ...r, state: 'working', session: null }))],
+      [
+        ...rows,
+        ...gone.map((r): HomeRow => (r.terminal != null ? r : { ...r, state: 'working', session: null })),
+      ],
       rail,
       clock.now,
       held,
@@ -156,7 +178,7 @@
     settled
       .map((l) => {
         const narrowed = (rs: HomeRow[]) =>
-          home.filter ? rs.filter((r) => bucketOf(r) === home.filter) : rs;
+          home.filter ? rs.filter((r) => r.terminal == null && bucketOf(r) === home.filter) : rs;
         return {
           ...l,
           words: phrases(counts(rowsOf(l)))
@@ -188,14 +210,22 @@
 
   // First run (DIRECTION §11): no project of Kelta's own yet, Home only.
   const firstRun = $derived(projects.loaded && projects.list.every((p) => p.builtin));
-  // Nothing listed: the open projects as rows, Enter opens capture on one.
-  const emptyProjects = $derived(
-    all.length === 0 && !firstRun ? view.flatMap((l) => (l.project ? [l.project] : [])) : [],
-  );
-  let projAt = $state(0);
-  const projCur = $derived(emptyProjects[Math.min(projAt, emptyProjects.length - 1)] ?? null);
+  const own = $derived(rail.filter((p) => !p.builtin));
+  const idle = $derived(all.length === 0 && !firstRun ? own.length : 0);
   const captureChord = $derived(chordFor('capture.open'));
   const startIn = (id: ProjectId): void => void dispatch('capture.open', { project: id });
+  let panel = $state<NewWorkForm>();
+  const starting = new SvelteSet<string>();
+  async function begin(p: ProjectInfo, template: 'claude' | 'shell'): Promise<void> {
+    const key = `${p.id}\n${template}`;
+    if (starting.has(key)) return;
+    starting.add(key);
+    try {
+      if (await spawnTemplate(p.id, template)) await activateProject(p.id);
+    } finally {
+      starting.delete(key);
+    }
+  }
 
   // A selected row that leaves the list hands the selection to the row now at its index.
   const panelRow = $derived(rows.find((r) => r.id === panelId) ?? null);
@@ -217,7 +247,7 @@
   // New work opens on the selected lane's project (#659).
   $effect(() => {
     if (!shown || !focused) return; // a terminal focused beside this pane has no focused lane
-    newWork.project = cur?.project?.id ?? projCur?.id ?? null;
+    newWork.project = cur?.project?.id ?? null;
     return () => (newWork.project = null);
   });
 
@@ -259,14 +289,7 @@
   });
 
   function step(delta: number): void {
-    if (visible.length === 0) {
-      if (emptyProjects.length)
-        projAt = Math.min(
-          emptyProjects.length - 1,
-          Math.max(0, (projCur ? emptyProjects.indexOf(projCur) : 0) + delta),
-        );
-      return;
-    }
+    if (visible.length === 0) return;
     const at = cur ? visible.indexOf(cur) : -1;
     const next =
       at < 0
@@ -313,6 +336,7 @@
   /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
     !!cur &&
+    cur.terminal == null &&
     (cur.attempts ?? 1) <= 1 &&
     (cur.id === home.selId || !recentStop()) &&
     stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)), cur.title);
@@ -332,7 +356,6 @@
       'lane.prev': () => step(-1),
       'lane.open': () => {
         if (cur) open(cur);
-        else if (projCur) startIn(projCur.id);
       },
       'page.terminal': () => {
         if (cur) void openRow(cur);
@@ -373,10 +396,8 @@
   });
 
   const footer = $derived<FooterKey[]>([
-    ...(visible.length > 1 || emptyProjects.length > 1
-      ? [{ ids: ['lane.prev', 'lane.next'], label: t('Move') }]
-      : []),
-    ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
+    ...(visible.length > 1 ? [{ ids: ['lane.prev', 'lane.next'], label: t('Move') }] : []),
+    ...(cur ? [{ ids: ['lane.open'] }] : []),
     ...(cur ? [{ ids: ['page.terminal'] }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(decision?.footerKeys() ?? []),
@@ -396,7 +417,7 @@
 
   function onkeydown(e: KeyboardEvent): void {
     touch();
-    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.target !== listbox) return;
     if (e.key !== 'ArrowRight' || !cur) return;
     const g = view.flatMap((l) => l.groups).find((x) => x.open.includes(cur) || x.done.includes(cur));
     if (g?.done.length) expanded.add(g.key);
@@ -430,10 +451,10 @@
   }}
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
-  {#if all.length || emptyProjects.length}
+  {#if all.length || idle}
     <h1 class="headline k-type-status" data-testid="home-headline">
       {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
-      {#if !all.length}<span>{idlePhrase(emptyProjects.length)}</span>{/if}
+      {#if !all.length}<span>{idlePhrase(idle)}</span>{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
@@ -445,7 +466,16 @@
       {/each}
     </h1>
   {/if}
-  <SinceYouLooked bind:this={since} {shown} />
+  {#if !firstRun}
+    <aside class="side" data-testid="home-side">
+      <SinceYouLooked bind:this={since} {shown} />
+      <section class="new-work-panel" data-testid="home-new-work-panel" aria-labelledby="home-new-work-title">
+        <h2 id="home-new-work-title">{t('New work')}</h2>
+        <NewWorkForm bind:this={panel} prefix="home-capture" panel onescape={focusPane} />
+      </section>
+      {@render projectsSection(false)}
+    </aside>
+  {/if}
   <div class="list" class:toasted={toasts.list.length > 0} data-testid="home-list" bind:this={list}>
     <DecisionPanel
       bind:this={decision}
@@ -505,14 +535,7 @@
           data-project={lane.key}
           aria-label={lane.project?.name ?? t('No project')}
         >
-          <div
-            class="head"
-            data-testid="home-lane-head"
-            data-project={lane.key}
-            aria-current={all.length === 0 && lane.project && lane.project.id === projCur?.id
-              ? 'true'
-              : undefined}
-          >
+          <div class="head" data-testid="home-lane-head" data-project={lane.key}>
             <LineTrunk color={lane.project?.color} head end={!rowsOf(lane).length} />
             <span class="name">{lane.project?.name ?? t('No project')}</span>
             {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
@@ -590,9 +613,53 @@
         <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
       </div>
     {/if}
+    {#if !firstRun}{@render projectsSection(true)}{/if}
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
 </div>
+
+{#snippet projectsSection(below: boolean)}
+  {@const heading = below ? 'home-projects-below-title' : 'home-projects-title'}
+  <section
+    class="projects"
+    class:below
+    data-testid={below ? 'home-projects-below' : 'home-projects'}
+    aria-labelledby={heading}
+  >
+    <h2 id={heading}>{t('Projects')}</h2>
+    <ul>
+      {#each own as p (p.id)}
+        <li data-testid="home-project" data-project={p.id}>
+          <LineSwatch color={p.color} />
+          <span class="pname" title={p.name}>{p.name}</span>
+          <IconButton
+            size="sm"
+            icon={ICON_FOR.new}
+            label={t('New work in {project}', { project: p.name })}
+            onclick={() => (below ? startIn(p.id) : panel?.startIn(p.id))}
+          />
+          <IconButton
+            size="sm"
+            icon={ICON_FOR.claude}
+            label={t('Claude in {project}', { project: p.name })}
+            disabled={starting.has(`${p.id}\nclaude`)}
+            onclick={() => void begin(p, 'claude')}
+          />
+          <IconButton
+            size="sm"
+            icon={ICON_FOR.shell}
+            label={t('Terminal in {project}', { project: p.name })}
+            disabled={starting.has(`${p.id}\nshell`)}
+            onclick={() => void begin(p, 'shell')}
+          />
+        </li>
+      {/each}
+    </ul>
+    <button type="button" class="k-link" onclick={() => ui.openSheet('project_new')}
+      >{t('Add project...')}</button
+    >
+  </section>
+{/snippet}
 
 {#snippet laneRow(row: HomeRow)}
   <LaneRow
@@ -662,8 +729,7 @@
       inset 0 0 0 2px var(--k-focus);
   }
   @media (forced-colors: active) {
-    .lanes:focus-visible,
-    .home:focus-within .head[aria-current='true'] {
+    .lanes:focus-visible {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
@@ -742,11 +808,65 @@
     border-bottom: 1px solid var(--rule-1);
     white-space: nowrap;
   }
-  .head[aria-current='true'] {
-    background: var(--surface-1);
-  }
   .new-work {
     padding: var(--k-space-4) var(--k-space-6);
+  }
+  .side {
+    grid-row: 2;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .new-work-panel,
+  .projects:not(.below) {
+    display: none;
+  }
+  .side h2,
+  .projects h2 {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    margin: 0;
+    font: var(--type-lane);
+    font-weight: 700;
+    color: var(--ink-1);
+  }
+  .new-work-panel h2 {
+    margin-bottom: var(--k-s2);
+  }
+  .projects ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .projects li {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s1);
+    height: 28px;
+    border-bottom: 1px solid var(--rule-1);
+  }
+  .pname {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--type-lane);
+  }
+  .projects li :global(.k-icon-button) {
+    flex: none;
+    color: var(--ink-3);
+  }
+  .projects li :global(.k-icon-button:is(:hover, :focus-visible)) {
+    color: var(--ink-1);
+  }
+  .projects > .k-link {
+    margin-top: var(--k-s2);
+  }
+  .projects.below {
+    margin-top: var(--k-s6);
+    padding-left: 24px;
   }
   .specimen {
     margin-top: var(--k-s6);
@@ -812,6 +932,24 @@
   }
   .fold:hover {
     background: var(--k-bg-hover);
+  }
+  @container (min-width: 1280px) {
+    .side {
+      grid-row: 1 / 4;
+      grid-column: 2;
+      width: 332px;
+      min-height: 0;
+      overflow-y: auto;
+      gap: var(--k-s5);
+      padding: var(--k-s3) var(--k-s4) var(--k-s3) 0;
+    }
+    .new-work-panel,
+    .projects:not(.below) {
+      display: block;
+    }
+    .projects.below {
+      display: none;
+    }
   }
   /* A narrow pane keeps the status word: the track shrinks, the group's step names go. */
   @container (max-width: 700px) {

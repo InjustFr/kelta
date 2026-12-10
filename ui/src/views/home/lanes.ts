@@ -88,10 +88,11 @@ export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
 export function counts(
-  rows: readonly Pick<HomeRow, 'state' | 'item' | 'attempts' | 'run' | 'session'>[],
+  rows: readonly Pick<HomeRow, 'state' | 'item' | 'attempts' | 'run' | 'session' | 'terminal'>[],
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
+    if (r.terminal != null) continue;
     const b = bucketOf(r);
     if (b !== 'done' || (r.run && !isStopped(r))) c[b]++;
   }
@@ -169,7 +170,7 @@ export function lanes(
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
     const mine = rows.filter((r) => laneOf(r) === key);
-    const isOpen = (r: HomeRow) => r.state !== 'finished' || keep?.has(r.id);
+    const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
     const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
     const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
     const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));
@@ -194,7 +195,7 @@ export function lanes(
     return { key, project, plain, groups };
   };
   const all = [...projects.map((p) => make(p.id, p)), make('', null)];
-  return all.filter((l) => rowsOf(l).length || (l.project && !l.project.builtin));
+  return all.filter((l) => rowsOf(l).length);
 }
 
 /** A row's time in its state: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". Always with units. */
