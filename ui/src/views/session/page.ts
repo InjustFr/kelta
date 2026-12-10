@@ -4,6 +4,7 @@ import { ui } from '$lib/stores';
 import type { FooterKey } from '../../shell/KeyFooter.svelte';
 import { stationsOf } from '../home/lanes';
 import { isRunRow, type BaseRow } from '../home/rows';
+import { doing } from '../work/phase';
 
 export type StationState = 'passed' | 'now' | 'failed' | 'ahead';
 export interface Station {
@@ -21,7 +22,7 @@ export function retryLabel(r: Pick<BaseRow, 'id' | 'run' | 'item'>): string {
       ? t('Restart from {phase}', { phase: r.run.phases[0] })
       : t('Restart from the start');
   const st = r.item?.state;
-  return st?.kind === 'failed' ? t('Restart from {phase}', { phase: st.step }) : t('Retry');
+  return st?.kind === 'failed' ? t('Retry {step}', { step: doing(st.step) }) : t('Retry');
 }
 
 export const lastMessage = (

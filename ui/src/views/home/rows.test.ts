@@ -155,6 +155,26 @@ describe('dropRow (⌘⌫, #661)', () => {
   });
 });
 
+describe('persisted dropped runs', () => {
+  const load = async (raw: string) => {
+    localStorage.setItem('kelta.droppedRuns.v1', raw);
+    vi.resetModules();
+    const m = await import('./rows');
+    localStorage.clear();
+    return [...m.dropped];
+  };
+
+  it('stored ids stay hidden after a reload', async () => {
+    expect(await load('["wf_a","wf_b"]')).toEqual(['wf_a', 'wf_b']);
+  });
+
+  it('garbage in storage loads as nothing', async () => {
+    expect(await load('{')).toEqual([]);
+    expect(await load('{"a":1}')).toEqual([]);
+    expect(await load('[1,"a"]')).toEqual(['a']);
+  });
+});
+
 describe('attempts (#672)', () => {
   it('3 attempts are one row that splits, reads keep one at their prompt, and is the kept one after keep', async () => {
     const plan = await workPlan({
