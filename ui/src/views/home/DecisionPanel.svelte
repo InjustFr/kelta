@@ -8,9 +8,10 @@
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
-  import { Button, LineSwatch, ping, reveal } from '$lib/ui';
+  import { Button, InlineConfirm, LineSwatch, ping, reveal } from '$lib/ui';
 
   import type { FooterKey } from '../../shell/KeyFooter.svelte';
+  import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { openPage } from '../session/page';
@@ -18,12 +19,13 @@
   import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
   import { detailOf, stateTime } from './lanes';
-    import {
+  import {
     answered,
     answerKey,
     canDrop,
     DECISION_WORD,
     decisions,
+    dropQuestion,
     dropRow,
     kindOf,
     openRow,
@@ -300,6 +302,9 @@
             chord={chordFor('lane.drop')}
             onclick={() => guarded(() => dropRow(cur))}>{t('Drop')}</Button
           >
+          {#if inlineConfirm.pending === cur.id}
+            <InlineConfirm question={dropQuestion(cur)} chord={chordFor('lane.drop') ?? 'mod+backspace'} />
+          {/if}
         {/if}
         {#if canReply}
           <input

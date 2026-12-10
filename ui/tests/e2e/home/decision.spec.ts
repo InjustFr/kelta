@@ -276,6 +276,7 @@ test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }
   await expect(panel(page).getByRole('button', { name: 'Drop' })).toBeVisible();
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('home-lane').getByTestId('inline-confirm')).toBeVisible();
+  await expect(panel(page).getByTestId('inline-confirm')).toBeVisible();
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
@@ -312,6 +313,11 @@ test('Drop reaches a failed decision picked in the list', async ({ page }) => {
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
 
+const boxes = (page: Page) =>
+  page
+    .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+    .evaluateAll((l) => l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const));
+
 test('answering the only decision while Home is focused, a new decision opens in place and 1 answers it', async ({
   page,
 }) => {
@@ -323,16 +329,12 @@ test('answering the only decision while Home is focused, a new decision opens in
     },
   });
   await expect(meta(page)).toContainText('1 of 1');
+  const asked = await boxes(page);
   await page.waitForTimeout(GUARD);
   await page.keyboard.press('1');
   await expect(panel(page)).toHaveCount(0);
-  const boxes = () =>
-    page
-      .locator('[data-testid="home-lane"] [data-testid="home-row"]')
-      .evaluateAll((l) =>
-        l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const),
-      );
-  const before = await boxes();
+  const before = await boxes(page);
+  expect(before).toEqual(asked);
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;
@@ -341,8 +343,8 @@ test('answering the only decision while Home is focused, a new decision opens in
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, SESSIONS.shopClaude);
   await expect(question(page)).toHaveText('Second?', { timeout: 500 });
-  const after = await boxes();
-  expect(after.map(([id]) => id)).toEqual([SESSIONS.shopClaude, ...before.map(([id]) => id)]);
+  const after = await boxes(page);
+  expect(after).toEqual(before);
   await dismissToast(page);
   await page.waitForTimeout(GUARD);
   await page.keyboard.press('1');
