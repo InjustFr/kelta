@@ -209,6 +209,23 @@ test.describe('new work', () => {
     expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
   });
 
+  test('the start key works from the project select and the empty error clears on typing', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Meta+N');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#capture-project')).toBeFocused();
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('capture-error')).toHaveText('Describe the work first.');
+    expect(await callsOf(page, 'work_start')).toHaveLength(0);
+    await text(page).fill('Fix x');
+    await expect(page.getByTestId('capture-error')).toHaveCount(0);
+    await page.locator('#capture-project').focus();
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+  });
+
   test('the sheet teaches its keys', async ({ page }) => {
     await page.keyboard.press('Meta+N');
     const keys = page.getByTestId('capture-keys');

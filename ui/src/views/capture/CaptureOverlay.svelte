@@ -45,6 +45,10 @@
   });
   let pending = $state(0);
   let failure = $state<string | null>(null);
+  const emptyMsg = t('Describe the work first.');
+  $effect(() => {
+    if (text.trim() !== '' && failure === emptyMsg) failure = null;
+  });
   let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
     [],
   );
@@ -78,7 +82,7 @@
       return;
     }
     if (task === '') {
-      failure = t('Describe the work first.');
+      failure = emptyMsg;
       return;
     }
     text = '';
@@ -260,7 +264,8 @@
 </script>
 
 <Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
-  <div class="capture" data-testid="capture" aria-busy={pending > 0}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="capture" data-testid="capture" aria-busy={pending > 0} {onkeydown}>
     <TextInput
       multiline
       rows={3}
@@ -268,7 +273,6 @@
       autofocus
       placeholder={t('What should get done?')}
       bind:value={text}
-      {onkeydown}
     />
     <div class="row">
       <div class="pick">
