@@ -88,7 +88,7 @@
   }
 
   .config {
-    background: var(--signal-text);
+    background: var(--ink-4);
   }
 
   .other {

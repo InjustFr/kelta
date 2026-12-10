@@ -213,7 +213,7 @@ describe('toStartOf', () => {
   const at = (i: TicketItem, work: WorkItem | null = null, rank: number | null = null) =>
     toStartOf(i, { work, rank }, NOW);
 
-  it('sorts a ticket into Up next, Ready, In the queue, Blocked, Backlog or Done', () => {
+  it('sorts a ticket into Up next, Ready, Started, Blocked, Backlog or Done', () => {
     expect(at(item('A', ['To Do', 'todo']), null, 1)).toBe('up_next');
     expect(at(item('A', ['To Do', 'todo']))).toBe('ready');
     // In progress on the tracker but no work in Kelta: still to start.
@@ -255,7 +255,7 @@ describe('toStartOf', () => {
     expect(summary(groups)).toEqual([
       ['Up next', ['D', 'C']],
       ['Ready to start', ['H']],
-      ['In the queue', ['E']],
+      ['Started', ['E']],
       ['Blocked', ['F']],
       ['Backlog', ['B']],
       ['Done in the last 7 days', ['A']],

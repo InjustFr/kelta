@@ -2,6 +2,7 @@
 // Pure; used by Now, the work bar, the tab lamp, the rail tile and the palette.
 
 import { msg, t, tn } from '$lib/i18n/index.svelte';
+import { STATE_WORD } from '$lib/state';
 import type {
   ClaudeQuestion,
   GitStatus,
@@ -318,7 +319,7 @@ function phaseRow(
   if (item.claude_replied && !(pr && atPrHead))
     return p(
       'replied',
-      t('Claude replied'),
+      t(STATE_WORD.turn),
       claude?.claude?.preview ?? '',
       'needs_input',
       'go_claude',

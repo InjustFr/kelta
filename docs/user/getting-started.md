@@ -61,16 +61,16 @@ nvim, the desk. One piece of work (a branch, a worktree, a Claude conversation, 
    Kelta creates a worktree and a branch in the ticket's project, moves the ticket to In progress and opens Claude,
    already briefed on the ticket, next to nvim. No ticket? `Cmd+N` (New, Claude session in a new worktree) starts one from one sentence.
 2. **Let Claude work.** The work item's tab is the desk. Its header names the item and says, in one sentence,
-   whose move it is and why (`Your move: To review, +212 −3` once Claude stops); the stage track under it runs Ticket, Claude, PR, Review,
+   whose move it is and why (`Yours: To review, +212 −3` once Claude stops); the stage track under it runs Ticket, Claude, PR, Review,
    Merge, Deploy. The **Info drawer** (`Cmd+I`) shows Claude's tasks, the files it touched, its workflow runs, the worktree, model and spend;
    with tickets on, the stage track, the ticket, the changes and the pull request. You can go elsewhere: the item keeps its place in the sidebar.
-3. **Come back when it needs you.** When Claude stops, asks or finishes, the item moves to **Your move** in the
+3. **Come back when it needs you.** When Claude stops, asks or finishes, the item moves to **Yours** in the
    Queue (`Cmd+Shift+0`). `Cmd+J` goes straight to the next thing that needs you, wherever it is. A Claude that asks a
    question can be answered from the Queue: `1`–`9` pick an option, or type in **Reply to Claude**.
 4. **Review.** `Enter` runs the item's next step, here **Review changes**: the diff of what Claude changed since you
    last looked, in nvim. `Shift+R` marks it reviewed; send fixes back to Claude from the Info drawer's Changes.
 5. **Ship.** `p` pushes the branch and opens the pull request; the ticket moves to review. The item now waits on
-   others (reviewers, checks) in the Queue, and comes back to Your move when a review asks for changes or checks
+   others (reviewers, checks) in the Queue, and comes back to Yours when a review asks for changes or checks
    fail. Once merged, **Finish** removes the worktree.
 
 Pull requests you are asked to review are in **Pull requests** (`Cmd+Shift+R`): read, approve, or review one
@@ -93,14 +93,14 @@ it and a panel lists the keys that follow (`Esc` closes it, `?` opens the full l
 
 The **Queue** lists all your work, across projects, in three zones by whose move it is:
 
-- **Your move**: Claude needs you, ready for review, next up, new for you, fix, review requests, ship and clean up,
+- **Yours**: Claude needs you, ready for review, next up, new for you, fix, review requests, ship and clean up,
   up next.
-- **Claude working**: work whose Claude is working, background runs included: back in minutes.
+- **Working**: work whose Claude is working, background runs included: back in minutes.
 - **Waiting on others**: reviewers, checks and deploys: in flight, elsewhere, blocked, then waiting to deploy
   (collapsed: tickets in a status their source lists as waiting for a deployment, set in Settings > Sources).
 
-The header sums them up: "9 your move, 2 Claude working, 2 waiting on others". Each row has a stage track: the line
-runs to the furthest stage reached and the mark sits where the item is now, filled when it is your move, a ring while
+The header sums them up: "9 yours, 2 working, 2 waiting on others". Each row has a stage track: the line
+runs to the furthest stage reached and the mark sits where the item is now, amber when Claude needs you or it is your turn, a ring while
 it waits, a diamond when something broke. The row's next step is a button that runs it. The selected item's brief
 sits beside the list (under it in a narrow pane): its next action, the two likely after it, the rest behind "more
 actions" (`.`), Claude's last message and the facts.

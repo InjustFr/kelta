@@ -659,7 +659,7 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     onTestFinished(() => void (nextUp.entries = {}));
     const { container } = mountBoard('list', 'shop', { who: 'mine' });
     await waitFor(() => expect(row(container, 'SHOP-142')).not.toBeNull());
-    expect(groupNames(container)).toEqual(['Up next 1', 'In the queue 1', 'Blocked 1']);
+    expect(groupNames(container)).toEqual(['Up next 1', 'Started 1', 'Blocked 1']);
     expect(row(container, 'SHOP-142').classList.contains('dim')).toBe(true);
     expect(row(container, 'SHOP-142').querySelector('.c-stage [data-testid="line-track"]')).not.toBeNull();
     expect(row(container, 'SHOP-151').classList.contains('dim')).toBe(false);

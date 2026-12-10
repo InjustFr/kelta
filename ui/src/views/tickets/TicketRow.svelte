@@ -218,8 +218,8 @@
     padding-left: var(--k-space-4);
   }
 
-  .tk.dim > :not(.c-stage) {
-    opacity: 0.55;
+  .tk.dim .text {
+    color: var(--ink-2);
   }
 
   .tk > * {
@@ -324,7 +324,7 @@
   }
 
   .c-age.stale {
-    color: var(--signal-text);
+    color: var(--ink-2);
     font-weight: var(--k-weight-strong);
   }
 

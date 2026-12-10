@@ -117,14 +117,14 @@
   --rule-2: #c3c9c3;
   --ink-1: #121614;
   --ink-2: #4a524e;
-  --ink-3: #5f6863;
+  --ink-3: #59625d;
   --ink-4: #7f8883; /* graphics only */
   --signal: #ffb21a;
   --signal-ink: #1a1200;
   --signal-text: #8f5600;
   --signal-mark: #b26b00;
   --signal-wash: #fff1cf;
-  --fail: #c8102e;
+  --fail: #c40f2d;
   --focus: var(--ink-1);
   --diff-add-bg: #dcefe2;
   --diff-add-mark: #17783f;

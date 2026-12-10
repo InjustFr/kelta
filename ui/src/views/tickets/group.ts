@@ -121,7 +121,7 @@ const TO_STARTS: readonly ToStart[] = ['up_next', 'ready', 'queue', 'blocked', '
 const TO_START_LABELS: Record<ToStart, string> = {
   up_next: msg('Up next'),
   ready: msg('Ready to start'),
-  queue: msg('In the queue'),
+  queue: msg('Started'),
   blocked: msg('Blocked'),
   backlog: msg('Backlog'),
   done: msg('Done in the last 7 days'),
@@ -129,7 +129,7 @@ const TO_START_LABELS: Record<ToStart, string> = {
 export const TO_START_HINTS: Record<string, string> = {
   up_next: msg('Your order, as the Queue lists it'),
   ready: msg('No work yet, ready to start'),
-  queue: msg('Started: the next step is in the Queue'),
+  queue: msg('The Queue lists its next step'),
   backlog: msg('Not planned yet'),
 };
 

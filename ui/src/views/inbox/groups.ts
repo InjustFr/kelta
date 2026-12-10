@@ -2,6 +2,7 @@
 // sections in the order to work in, each with its own order. Pure: the pane and the rail feed it.
 
 import { msg } from '$lib/i18n/index.svelte';
+import { STATE_WORD } from '$lib/state';
 import type { OutsideSession, ReviewItem, SessionInfo, TicketItem, WorkItem } from '$lib/gen';
 
 import { reviewPhase } from '../work/common';
@@ -305,8 +306,8 @@ export function waitingCount(sections: readonly Section[]): number {
 export type Zone = 'yours' | 'claude' | 'waiting';
 
 export const ZONES: readonly { id: Zone; label: string; hint: string }[] = [
-  { id: 'yours', label: msg('Your move'), hint: msg('Answer, review, fix, ship or start: it waits on you.') },
-  { id: 'claude', label: msg('Claude working'), hint: msg('Your parallel capacity: back in minutes.') },
+  { id: 'yours', label: msg('Yours'), hint: msg('Answer, review, fix, ship or start: it waits on you.') },
+  { id: 'claude', label: STATE_WORD.working, hint: msg('Your parallel capacity: back in minutes.') },
   {
     id: 'waiting',
     label: msg('Waiting on others'),

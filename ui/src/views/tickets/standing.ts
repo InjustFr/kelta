@@ -11,7 +11,7 @@ import { ticketWork } from '../work/startWork';
 import { waitingStatuses } from '../inbox/nextUp.svelte';
 import { phaseNow, prOf } from '../work/live';
 import { outsidePhase, type Phase } from '../work/phase';
-import { CLAUDE, DEPLOY, MERGE, PR, REVIEW, TICKET, stage, workStage, type Stage } from '../work/stage';
+import { CLAUDE, DEPLOY, MERGE, PR, REVIEW, TICKET, decisionMark, stage, workStage, type Stage } from '../work/stage';
 import { mainPr, prLabel } from './prs';
 
 export interface Standing {
@@ -21,13 +21,12 @@ export interface Standing {
 }
 
 /**
- * `work`: the ticket's unfinished work item, its phase and PR (as Now reads them). `mine`: assigned to me.
+ * `work`: the ticket's unfinished work item, its phase and PR (as Now reads them).
  * `waiting`: the ticket sits in a status its source lists as waiting for a deploy (#391).
  */
 export function standing(
   item: Pick<TicketItem, 'ticket' | 'prs'>,
   work: { item: WorkItem; phase: Phase; pr: Review | null } | null,
-  mine: boolean,
   waiting: boolean,
 ): Standing {
   const deploy = t('Waiting for a deploy. Nothing for you to do.');
@@ -42,31 +41,30 @@ export function standing(
       where: deploying
         ? deploy
         : yours
-          ? t('{phase}. Your move in the Queue.', { phase: phase.label })
+          ? t('{phase}. Next step in the Queue.', { phase: phase.label })
           : t('{phase}.', { phase: phase.label }),
     };
   }
-  return byPr(item, mine, waiting, deploy);
+  return byPr(item, waiting, deploy);
 }
 
 /** Without a work item: the linked PR, else the tracker's word for it (#400). */
-function byPr(item: Pick<TicketItem, 'prs'>, mine: boolean, waiting: boolean, deploy: string): Standing {
+function byPr(item: Pick<TicketItem, 'prs'>, waiting: boolean, deploy: string): Standing {
   const pr = mainPr(item.prs);
   const live = pr && pr.state !== 'closed' ? pr : null;
   // No branch or PR seen: the track takes the tracker's word for the stages before.
   if (waiting) return { stage: { ...stage(DEPLOY, 'wait'), unconfirmed: !live }, where: deploy };
-  const mark = mine ? 'you' : 'wait';
-  if (!live) return { stage: stage(TICKET, mark), where: t('Not started in Kelta.') };
+  if (!live) return { stage: stage(TICKET, 'wait'), where: t('Not started in Kelta.') };
   if (live.state === 'merged') return { stage: stage(MERGE, 'wait'), where: t('The PR is merged.') };
   if (live.ci === 'failure' || live.ci === 'error')
     return {
       stage: stage(PR, 'broken', live.review ? REVIEW : PR),
       where: t('A check failed on the PR.'),
     };
-  if (live.draft) return { stage: stage(PR, mark), where: t('The PR is still a draft.') };
-  if (live.review === 'approved') return { stage: stage(MERGE, mark), where: t('Approved, ready to merge.') };
+  if (live.draft) return { stage: stage(PR, 'wait'), where: t('The PR is still a draft.') };
+  if (live.review === 'approved') return { stage: stage(MERGE, 'wait'), where: t('Approved, ready to merge.') };
   if (live.review === 'changes_requested')
-    return { stage: stage(CLAUDE, mark, REVIEW), where: t('Changes requested on the PR.') };
+    return { stage: stage(CLAUDE, 'wait', REVIEW), where: t('Changes requested on the PR.') };
   return { stage: stage(REVIEW, 'wait'), where: t('Waiting on a reviewer.') };
 }
 
@@ -80,7 +78,7 @@ export function assignedToMe(item: Pick<TicketItem, 'ticket'>, mine: readonly Ti
 
 /** `standing` from the stores: the ticket's live work item and its source's waiting statuses; without
  *  work, a Claude session Kelta did not start on the ticket (#345) puts it with Claude. */
-export function standingNow(item: TicketItem, mine: boolean): Standing {
+export function standingNow(item: TicketItem): Standing {
   // The ticket sits at its least advanced item (#456).
   const at = (w: WorkItem): number => workStage(w, phaseNow(w), prOf(w), false).at;
   const lagging = ticketWork(item.ticket.ref).reduce<WorkItem | null>(
@@ -94,18 +92,17 @@ export function standingNow(item: TicketItem, mine: boolean): Standing {
   if (outside && item.ticket.status.category !== 'done') {
     const phase = outsidePhase(outside);
     const yours = zoneOf(phase.section) === 'yours';
-    const st = stage(CLAUDE, yours ? 'you' : 'wait');
+    const st = stage(CLAUDE, decisionMark(phase));
     return {
       stage: st,
       where: yours
-        ? t('{phase}. Your move in the Queue.', { phase: phase.label })
+        ? t('{phase}. Next step in the Queue.', { phase: phase.label })
         : t('{phase}.', { phase: phase.label }),
     };
   }
   return standing(
     item,
     live ? { item: live, phase: phaseNow(live), pr: prOf(live) } : null,
-    mine,
     waits(item, waitingStatuses()),
   );
 }

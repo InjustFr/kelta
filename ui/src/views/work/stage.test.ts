@@ -6,6 +6,7 @@ import { phaseOf, type PhaseGit, type PhaseItem, type PhasePr } from './phase';
 import {
   CLAUDE,
   DEPLOY,
+  decisionMark,
   lineOf,
   MERGE,
   PR,
@@ -22,29 +23,29 @@ const item = { pr_url: null, review: null, feedback_at: null };
 
 describe('workStage (#399)', () => {
   it('a diff to review sits with Claude, my move', () => {
-    expect(workStage(item, { id: 'to_review', lamp: 'done' }, null, true)).toEqual({
+    expect(workStage(item, { id: 'to_review', lamp: 'done', section: 'to_review' }, null, true)).toEqual({
       at: CLAUDE,
       reached: CLAUDE,
-      mark: 'you',
+      mark: 'turn',
     });
   });
 
   it('back with Claude after review: the line runs to Review, the mark on Claude', () => {
     const back = { ...item, pr_url: 'https://h/p/1', feedback_at: '2026-10-01T00:00:00Z' };
-    expect(workStage(back, { id: 'to_review', lamp: 'done' }, null, true)).toEqual({
+    expect(workStage(back, { id: 'to_review', lamp: 'done', section: 'to_review' }, null, true)).toEqual({
       at: CLAUDE,
       reached: REVIEW,
-      mark: 'you',
+      mark: 'turn',
     });
   });
 
   it('red checks are broken at PR; a PR in review waits at Review', () => {
     const pr = { ...item, pr_url: 'https://h/p/1' };
-    expect(workStage(pr, { id: 'checks_failed', lamp: 'error' }, null, true)).toMatchObject({
+    expect(workStage(pr, { id: 'checks_failed', lamp: 'error', section: 'fix' }, null, true)).toMatchObject({
       at: PR,
       mark: 'broken',
     });
-    expect(workStage(pr, { id: 'in_review', lamp: 'none' }, null, false)).toEqual({
+    expect(workStage(pr, { id: 'in_review', lamp: 'none', section: 'in_flight' }, null, false)).toEqual({
       at: REVIEW,
       reached: REVIEW,
       mark: 'wait',
@@ -52,8 +53,8 @@ describe('workStage (#399)', () => {
   });
 
   it('approved waits to merge; a ticket waiting for its deploy is at Deploy', () => {
-    expect(workStage(item, { id: 'approved', lamp: 'none' }, { decision: 'approved' }, true).at).toBe(MERGE);
-    expect(workStage(item, { id: 'merged', lamp: 'none' }, null, false, true)).toEqual({
+    expect(workStage(item, { id: 'approved', lamp: 'none', section: 'ship' }, { decision: 'approved' }, true).at).toBe(MERGE);
+    expect(workStage(item, { id: 'merged', lamp: 'none', section: 'ship' }, null, false, true)).toEqual({
       at: DEPLOY,
       reached: DEPLOY,
       mark: 'wait',
@@ -107,12 +108,12 @@ describe('workHeader (#428): the mark per phase row of FLOW §2.2', () => {
     ['starting', w({ state: { kind: 'starting' } }), null, null, null, CLAUDE, 'wait'],
     ['needs_you', w({ review_due: true }), claude('needs_input'), null, null, CLAUDE, 'you'],
     ['working', w({ review_due: true }), claude('working'), null, null, CLAUDE, 'wait'],
-    ['to_review', w({ review_due: true }), claude('done'), null, git(), CLAUDE, 'you'],
-    ['ready', w(), null, null, git({ ahead: 2 }), PR, 'you'],
+    ['to_review', w({ review_due: true }), claude('done'), null, git(), CLAUDE, 'turn'],
+    ['ready', w(), null, null, git({ ahead: 2 }), PR, 'wait'],
     ['checks_failed', w(withPr), null, pr({ ci: 'failure' }), git(), PR, 'broken'],
     ['in_review', w(withPr), null, pr(), git(), REVIEW, 'wait'],
     ['changes_requested', w(withPr), null, pr({ decision: 'changes_requested' }), git(), REVIEW, 'broken'],
-    ['approved', w(withPr), null, pr({ decision: 'approved', ci: 'success' }), git(), MERGE, 'you'],
+    ['approved', w(withPr), null, pr({ decision: 'approved', ci: 'success' }), git(), MERGE, 'wait'],
     ['merged', w({ state: { kind: 'merged', detail: null } }), null, null, null, MERGE, 'done'],
   ];
 
@@ -130,7 +131,7 @@ describe('workHeader (#428): the mark per phase row of FLOW §2.2', () => {
       detail: '2 commits',
       section: 'ship',
     } as const;
-    expect(workHeader(w(), phase, null).why).toBe('Your move: Ready to ship, 2 commits');
+    expect(workHeader(w(), phase, null).why).toBe('Yours: Ready to ship, 2 commits');
     const waiting = {
       ...phase,
       id: 'working',
@@ -148,6 +149,8 @@ describe('lineOf (#650)', () => {
     expect(stateOfStage(stage(REVIEW, 'wait'))).toBeNull();
     expect(stateOfStage(stage(PR, 'broken'))).toBe('failed');
     expect(stateOfStage(stage(DEPLOY, 'done'))).toBe('finished');
+    expect(stateOfStage(stage(CLAUDE, 'turn'))).toBe('turn');
+    expect(lineOf(stage(CLAUDE, 'turn')).state).toBe('needs');
   });
 
   it('maps the six stages onto the five stations', () => {
@@ -159,5 +162,15 @@ describe('lineOf (#650)', () => {
   it('puts a done mark (a done ticket, a merged work item) on Done', () => {
     expect(lineOf(stage(DEPLOY, 'done'))).toEqual({ at: 'done', state: 'merged' });
     expect(lineOf(stage(MERGE, 'done'))).toEqual({ at: 'done', state: 'merged' });
+  });
+});
+
+describe('decisionMark (#762)', () => {
+  it('is amber only for Needs you and Your turn', () => {
+    expect(decisionMark({ id: 'asking', section: 'needs_you' })).toBe('you');
+    expect(decisionMark({ id: 'replied', section: 'needs_you' })).toBe('turn');
+    expect(decisionMark({ id: 'to_review', section: 'to_review' })).toBe('turn');
+    expect(decisionMark({ id: 'approved', section: 'ship' })).toBe('wait');
+    expect(decisionMark({ id: 'ready', section: 'next_up' })).toBe('wait');
   });
 });

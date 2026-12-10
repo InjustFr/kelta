@@ -46,14 +46,14 @@ The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for 
 | `--rule-2` | `#c3c9c3` | `#3a4641` | input borders, rings on floating layers |
 | `--ink-1` | `#121614` | `#eef1ea` | text, focus, primary button, links, toggles |
 | `--ink-2` | `#4a524e` | `#c3cac4` | muted text, "Passed" and done |
-| `--ink-3` | `#5f6863` | `#939c96` | subtle text |
+| `--ink-3` | `#59625d` | `#939c96` | subtle text |
 | `--ink-4` | `#7f8883` | `#6b746f` | graphics only, never text |
 | `--signal` | `#ffb21a` | `#ffb21a` | Needs you fill (lamp, button) |
 | `--signal-ink` | `#1a1200` | `#1a1200` | text on a `--signal` fill |
 | `--signal-text` | `#8f5600` | `#ffb21a` | amber text |
 | `--signal-mark` | `#b26b00` | `#ffb21a` | amber marks |
 | `--signal-wash` | `#fff1cf` | `#2a220c` | Needs you row ground |
-| `--fail` | `#c8102e` | `#ff5f4f` | failure text and marks |
+| `--fail` | `#c40f2d` | `#ff5f4f` | failure text and marks |
 | `--focus` | `var(--ink-1)` | `var(--ink-1)` | focus ring |
 | `--diff-add-bg` | `#dcefe2` | `#13261e` | added lines, diffs only |
 | `--diff-add-mark` | `#17783f` | `#5fd08a` | added marks and counts, diffs only |
@@ -109,7 +109,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 `ui/src/lib/theme/floor.test.ts` asserts these pairs, in light and dark:
 
-- Text tokens (`--ink-1`, `--ink-2`, `--ink-3`, `--signal-text`, `--fail` and the two diff marks) at 4.5:1 or more on `--ground` and `--surface-2`.
+- Text tokens (`--ink-1`, `--ink-2`, `--ink-3`, `--signal-text`, `--fail` and the two diff marks) at 4.5:1 or more on `--ground` and `--surface-2`; `--ink-1`, `--ink-2`, `--ink-3`, `--signal-text` and `--fail` also on `--surface-3` (bands, side panels, selected rows).
 - `--ink-4`, `--signal-mark` and the six line tokens at 3:1 or more on `--ground`.
 - `--signal-ink` on `--signal`, and `--k-sign-ink-2` on `--k-sign`, at 4.5:1 or more.
 - The `@media` dark block and `:root[data-theme='dark']` hold the same values.
@@ -389,7 +389,7 @@ Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by proj
 - Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
 - The 28px key footer (`shell/KeyFooter.svelte`) shows only the keys that apply: Move, Open, Next decision, Diff, Approve merge, Drop, Undo, New work and Find work.
 
-The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, use Home's row grammar through the `.k-signal-row` class (`styles/base.css`): a 1px `--rule-1` rule under each row, at least `--k-h-lane` high (two lines when the row has a detail line), `--type-body`, the `--surface-1` fill and the 3px ink bar when selected. Group headers use `--type-lane`, column headers `--type-station`. Each title starts with its state mark (`StateIcon`): Needs you when the move is yours, Failed when a check or step failed, Finished when done, none while it waits on someone else. These views use the Signal colour names only; `styles/chrome.test.ts` keeps the old names out of them.
+The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, use Home's row grammar through the `.k-signal-row` class (`styles/base.css`): a 1px `--rule-1` rule under each row, at least `--k-h-lane` high (two lines when the row has a detail line), `--type-body`, the `--surface-1` fill and the 3px ink bar when selected. Group headers use `--type-lane`, column headers `--type-station`. Each title starts with its state mark (`StateIcon`, `decisionMark` in `views/work/stage.ts`): Needs you when Claude asks or a review is requested of you, Your turn when Claude replied or left a diff to review, Failed when a check or step failed, Finished when done, none otherwise. Only those two decisions are amber (mark and track lamp); Backlog, Up next, Approved, ages and staleness read in ink (`--ink-2` with the number). Muted rows (started tickets, your own pull requests, Claude sessions Kelta did not start) take an `--ink-2` title, never `opacity`; their actions keep full contrast. Words beyond the state vocabulary (§6.1): the Queue's zones Yours, Working and Waiting on others, its headline "17 yours · 1 working · 1 waiting on others", and Tickets' To start group Started. These views use the Signal colour names only; `styles/chrome.test.ts` keeps the old names out of them.
 
 ### 6.9 Session page
 
