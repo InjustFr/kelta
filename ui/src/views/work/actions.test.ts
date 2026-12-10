@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dispatch } from '$lib/actions';
+import { dispatch, registerAction } from '$lib/actions';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -112,9 +112,12 @@ describe('L9 actions', () => {
     ui.view = null;
   });
 
-  it('work.start without a selection explains what to do', async () => {
+  it('work.start with nothing selected opens New work (#877)', async () => {
+    const open = vi.fn();
+    const off = registerAction('capture.open', open);
     await dispatch('work.start');
-    expect(toasts.list.at(-1)?.toast.text).toMatch(/Select a ticket/);
+    off();
+    expect(open).toHaveBeenCalledOnce();
     expect(mock.calls.some((c) => c.cmd === 'work_plan')).toBe(false);
   });
 

@@ -281,7 +281,11 @@
     !!cur &&
     (cur.attempts ?? 1) <= 1 &&
     (cur.id === home.selId || !recentStop()) &&
-    stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)));
+    stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)), cur.title);
+
+  const stoppable = $derived(
+    !!cur && (cur.attempts ?? 1) <= 1 && !cur.outside && (cur.state === 'working' || cur.state === 'stalled'),
+  );
 
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
@@ -292,6 +296,9 @@
       'lane.open': () => {
         if (cur) open(cur);
         else if (projCur) startIn(projCur.id);
+      },
+      'page.terminal': () => {
+        if (cur) void openRow(cur);
       },
       'lane.diff': () => {
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
@@ -333,6 +340,8 @@
       ? [{ ids: ['lane.prev', 'lane.next'], label: t('Move') }]
       : []),
     ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
+    ...(cur ? [{ ids: ['page.terminal'] }] : []),
+    ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
@@ -343,6 +352,7 @@
       : armed
         ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
         : []),
+    { ids: ['page.leave'] },
     ...(all.length ? [{ ids: ['page.new'] }] : []),
     { ids: ['palette.open'] },
   ]);

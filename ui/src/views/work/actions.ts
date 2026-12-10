@@ -577,10 +577,7 @@ registerAction('work.start', async (args) => {
   // No ticket on a work tab (#441): the chord runs the next step, as the header's primary does.
   const item = ticket ? null : focusedWorkItem();
   if (item) return runPrimary(item);
-  if (!ticket) {
-    toasts.info(t('Select a ticket to start work'));
-    return;
-  }
+  if (!ticket) return void dispatch('capture.open');
   // Only an explicit pick (a trigger's project_id): the backend picks the default (SPEC §3.1).
   await startWorkOnTicket(ticket, args?.project_id as string | undefined);
 });

@@ -40,11 +40,13 @@ export function anchorOf(el: Element | null | undefined): Anchor {
 
 const fail = (err: unknown): void => void toasts.error(err, t('Stopping the session failed'));
 
-export async function stopSession(id: SessionId, at: Anchor): Promise<void> {
+export async function stopSession(id: SessionId, at: Anchor, name?: string): Promise<void> {
   if (stopUi.confirm) return; // only Enter or a click on Stop and close kills
   if (last?.id === id && recentStop()) return askStopAndClose(id, at);
   last = { id, at: Date.now(), anchor: at };
-  await sessionStop({ id }).catch(fail);
+  await sessionStop({ id }).then(() => {
+    if (name) toasts.info(t('Stopped “{name}”', { name }));
+  }, fail);
 }
 
 export function askStopAndClose(id: SessionId, at: Anchor): void {
@@ -79,10 +81,14 @@ export const runStopReason = (run: Pick<WorkflowBoardRun, 'session_uuid'>): stri
       ? t("This run's session is not running")
       : t('This run belongs to a session Kelta did not start');
 
-export async function stopRun(run: Pick<WorkflowBoardRun, 'session_uuid'>, at: Anchor): Promise<void> {
+export async function stopRun(
+  run: Pick<WorkflowBoardRun, 'session_uuid'>,
+  at: Anchor,
+  name?: string,
+): Promise<void> {
   const s = runSession(run);
   if (!s) return void toasts.info(runStopReason(run)!);
-  await stopSession(s.id, at);
+  await stopSession(s.id, at, name);
 }
 
 /** Stops a list row's session or running run; false when there is nothing to stop. */
@@ -93,14 +99,15 @@ export function stopRow(
     run?: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'> | null;
   },
   at: Anchor,
+  name?: string,
 ): boolean {
   if (r.run && (r.id === undefined || r.id === r.run.run_id)) {
     if (r.run.status != null) return false;
-    void stopRun(r.run, at);
+    void stopRun(r.run, at, name);
     return true;
   }
   if (r.session?.lifecycle !== 'live') return false;
-  void stopSession(r.session.id, at);
+  void stopSession(r.session.id, at, name);
   return true;
 }
 

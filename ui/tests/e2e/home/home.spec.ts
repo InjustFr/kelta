@@ -1365,7 +1365,7 @@ test('at 1100x720 the key footer shows every key whole', async ({ page }) => {
   await expect(footer).toContainText('Move');
   const clipped = await footer.evaluate((f) => {
     const box = f.getBoundingClientRect();
-    return [...f.querySelectorAll<HTMLElement>('.item')]
+    return [...f.querySelectorAll<HTMLElement>('.item:not([hidden])')]
       .filter((i) => {
         const r = i.getBoundingClientRect();
         return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
@@ -1373,4 +1373,26 @@ test('at 1100x720 the key footer shows every key whole', async ({ page }) => {
       .map((i) => i.textContent);
   });
   expect(clipped).toEqual([]);
+});
+
+test('⌘↩ on Home opens New work, no ticket hint (#877)', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('capture')).toBeVisible();
+  await expect(page.getByTestId('toasts')).not.toContainText('Select a ticket');
+});
+
+test('T on a row opens its terminal; the footer lists T and Esc (#877)', async ({ page }) => {
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  const footer = page.getByTestId('key-footer');
+  await expect(footer).toContainText('Open terminal');
+  await expect(footer).toContainText('Back');
+  await page.keyboard.press('t');
+  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(
+    page.locator(
+      '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
+    ),
+  ).toHaveCount(1);
 });

@@ -58,8 +58,7 @@ export const keyManager = new KeyManager({
   keys: () => settings.value()?.keys ?? null,
   // ⌘⇧0 on the Queue goes back (#415); the same action from the palette or the HUD only opens it.
   dispatch: (id, args) => dispatch(id, id === 'inbox.open' ? { chord: true } : args),
-  hasAction: (id) =>
-    hasAction(id) && (!settings.hides(id) || (id === 'work.start' && hasAction('compare.keep'))),
+  hasAction: (id) => hasAction(id) && (!settings.hides(id) || id === 'work.start'),
   readClipboard: () => clipboardRead({ kind: 'clipboard' }),
   extraBindings: toolBindings,
   // ⌘1-9 keep their meaning over New work (#659); TerminalPane leaves the field focused while it shows.
