@@ -2,7 +2,6 @@
   // Home (#658): every work item, grouped by project, each on its own line track.
   import { paneComponent, type PaneProps } from '$app/registry';
   import { tick, untrack } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
 
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId } from '$lib/gen';
@@ -85,10 +84,8 @@
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
   let over = $state(false);
-  const asked = new SvelteSet<string>();
   const release = (): void => {
     held = null;
-    asked.clear();
   };
   let mounting = true;
   const hold = (): void => {
@@ -320,7 +317,8 @@
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" data-testid="home-list">
     <DecisionPanel
-      rows={held && panelId === null && (over || asked.size) ? rows.filter((r) => asked.has(r.id)) : rows}
+      {rows}
+      reserve={held !== null}
       now={clock.now}
       {shown}
       selected={!!cur && cur.id === panelId}
@@ -332,10 +330,7 @@
         select(r);
         listbox?.focus({ preventScroll: true });
       }}
-      oncurrent={(id) => {
-        panelId = id;
-        if (id) asked.add(id);
-      }}
+      oncurrent={(id) => (panelId = id)}
     />
     {#if firstRun}
       <EmptyState

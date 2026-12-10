@@ -34,13 +34,14 @@
     rows: readonly HomeRow[];
     now: number;
     shown: boolean;
+    reserve?: boolean;
     selected: boolean;
     onleave: () => void;
     onpick: (row: HomeRow) => void;
     oncurrent: (id: string | null) => void;
   }
 
-  let { rows, now, shown, selected, onleave, onpick, oncurrent }: Props = $props();
+  let { rows, now, shown, reserve = false, selected, onleave, onpick, oncurrent }: Props = $props();
 
   const WORD: Record<DecisionKind, string> = {
     question: msg('Needs you'),
@@ -55,6 +56,14 @@
     label: string;
     run: () => void;
   }
+
+  let height = $state(0);
+  let peak = $state(0);
+  $effect(() => {
+    if (!reserve) peak = 0;
+    else if (height > peak) peak = height;
+  });
+  const slot = $derived(reserve && peak ? `${peak}px` : null);
 
   const queue = $derived(decisions(rows));
   let pinned = $state<string | null>(null);
@@ -231,6 +240,8 @@
   <section
     in:reveal
     class="decision"
+    bind:offsetHeight={height}
+    style:min-height={slot}
     aria-label={t('Decision')}
     data-testid="decision-panel"
     data-kind={kind}
@@ -285,6 +296,8 @@
       </p>
     {/if}
   </section>
+{:else if reserve}
+  <p class="decision idle" style:min-height={slot} data-testid="decision-idle">{t('Nothing needs you.')}</p>
 {/if}
 
 <style>
@@ -301,6 +314,13 @@
     padding: var(--k-s2) var(--k-s4);
     background: var(--signal-wash);
     border-left: 2px solid var(--signal);
+  }
+  .idle {
+    margin-top: 0;
+    background: none;
+    border-left-color: transparent;
+    font: var(--type-meta);
+    color: var(--ink-3);
   }
   .meta {
     margin: 0;
