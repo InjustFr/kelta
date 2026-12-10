@@ -47,8 +47,11 @@ import {
   commandItems,
   GROUP_ORDER,
   itemText,
+  newWorkItem,
   parseQuery,
   projectItems,
+  recentItems,
+  rememberRecent,
   runItems,
   sessionItems,
   workItems,
@@ -319,6 +322,8 @@ describe('palette sources', () => {
     const zoom = items.find((i) => i.id === 'action:pane.zoom')!;
     expect(zoom.label).toBe('Zoom pane');
     expect(zoom.kbd).toBeTruthy();
+    expect(items.find((i) => i.id === 'action:capture.open')!.label).toBe('New work');
+    expect(items.filter((i) => ['action:page.new', 'action:session.new'].includes(i.id))).toEqual([]);
     // Actions owned by other lanes are not offered until they are registered; goto.N is omitted.
     expect(items.find((i) => i.id.startsWith('action:project.goto'))).toBeUndefined();
     expect(items.find((i) => i.id === 'action:tickets.open')).toBeUndefined();
@@ -328,6 +333,36 @@ describe('palette sources', () => {
   it('lists tools of the active project and settings sections', () => {
     expect(toolItems().map((i) => i.label)).toContain('Open lazygit');
     expect(settingsItems().map((i) => i.label)).toContain('Settings: Keys');
+  });
+
+  it('lists the last actions run, most recent first, under Recent (#767)', () => {
+    localStorage.clear();
+    rememberRecent('action:pane.zoom');
+    rememberRecent('action:pane.split_right');
+    rememberRecent('action:pane.zoom');
+    rememberRecent('gone');
+    expect(recentItems(buildItems()).map((i) => [i.id, i.group, i.label])).toEqual([
+      ['recent:action:pane.zoom', 'Recent', 'Zoom pane'],
+      ['recent:action:pane.split_right', 'Recent', 'Split right'],
+    ]);
+    localStorage.clear();
+  });
+
+  it('flags tools that are not installed (#767)', () => {
+    expect(
+      toolItems()
+        .filter((i) => i.missing)
+        .map((i) => i.id),
+    ).toEqual(['tool:sl-web', 'tool-for:sl-web']);
+  });
+
+  it('New work: <text> opens the New sheet with the text (#767)', async () => {
+    const item = newWorkItem('zzzqq');
+    expect(item.label).toBe('New work: zzzqq');
+    item.run();
+    await waitFor(() => expect(ui.overlay).toBe('capture'));
+    expect(ui.paletteQuery).toBe('zzzqq');
+    ui.closeOverlay();
   });
 
   it('offers "for project…" only for tools that take a project, and it always asks', async () => {
@@ -502,11 +537,9 @@ describe('palette sources', () => {
     expect(runItems().find((i) => i.id === `run:${row.id}`)!.detail).toContain(now);
   });
 
-  it('every row shows an object or state icon, actions none (#585)', async () => {
+  it('every row shows an object, state or command icon (#767)', async () => {
     await workflowRuns.load();
-    for (const i of buildItems().filter((i) => i.group !== 'Actions'))
-      expect(Boolean(i.icon || i.state), i.id).toBe(true);
-    expect(actionItems().every((i) => !i.icon && !i.state)).toBe(true);
+    for (const i of buildItems()) expect(Boolean(i.icon || i.state), i.id).toBe(true);
     const runs = buildItems().filter((i) => i.id.startsWith('run:'));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.every((i) => i.id.startsWith('run:wf_'))).toBe(true);

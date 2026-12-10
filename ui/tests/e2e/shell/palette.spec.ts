@@ -84,7 +84,7 @@ test.describe('palette', () => {
     await expect(input).toHaveAttribute('aria-activedescendant', (await rows.nth(0).getAttribute('id'))!);
   });
 
-  test('empty query lists sessions with state icons first, actions without icons', async ({ page }) => {
+  test('empty query lists sessions with state icons first, actions with an icon', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette').waitFor();
@@ -96,7 +96,7 @@ test.describe('palette', () => {
     await expect(page.locator('[data-testid="palette-item"] [data-state="needs"]').first()).toBeVisible();
     await page.getByTestId('palette-input').fill('split right');
     await expect(rows.first()).toContainText('Split right');
-    await expect(rows.first().locator('.k-icon')).toHaveCount(0);
+    await expect(rows.first().locator('.k-icon')).toHaveCount(1);
   });
 
   test('lists workflow runs with their state icon', async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe('palette', () => {
     ).toBeVisible();
   });
 
-  test('finds actions, projects, tools and settings sections', async ({ page }) => {
+  test('finds actions, projects, tools and settings sections; no match offers New work', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
     const input = page.getByTestId('palette-input');
@@ -127,7 +127,7 @@ test.describe('palette', () => {
     await input.fill('settings keys');
     await expect(page.getByTestId('palette-item').first()).toContainText('Settings: Keys');
     await input.fill('zzzzqqq');
-    await expect(page.getByTestId('palette-item')).toHaveCount(0);
+    await expect(page.getByTestId('palette-item').locator('.label')).toHaveText(['New work: zzzzqqq']);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('palette')).toHaveCount(0);
   });
@@ -204,12 +204,65 @@ test.describe('palette', () => {
     expect(call.args).toMatchObject({ scope: { kind: 'all' }, text: 'SHOP-1' });
   });
 
-  test('runs an action from the palette and the typed query survives opening', async ({ page }) => {
+  test('"new" lists one New work entry with its chord, and ↩ opens the New sheet (#767)', async ({
+    page,
+  }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
-    await page.getByTestId('palette-input').fill('new session');
+    await page.getByTestId('palette-input').fill('new');
+    const rows = page.getByTestId('palette-item');
+    await expect(rows.locator('.label').filter({ hasText: /^New\b/ })).toHaveText(['New work']);
+    await expect(rows.first().locator('.label')).toHaveText('New work');
+    await expect(rows.first().locator('kbd')).toHaveAttribute('aria-label', /^(cmd|ctrl\+shift)\+n$/);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('capture')).toBeVisible();
+  });
+
+  test('a tool that is not installed ranks below every installed match (#767)', async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette-input').fill('open');
+    const rows = page.getByTestId('palette-item');
+    await expect(rows.filter({ hasText: 'Open Sapling ISL' }).first()).toBeVisible();
+    const labels = await rows.locator('.label').allTextContents();
+    const missing = labels.indexOf('Open Sapling ISL');
+    for (const l of ['Open lazygit', 'Open lazydocker', 'Open htop'])
+      expect(labels.indexOf(l), l).toBeLessThan(missing);
+    expect(labels.indexOf('Open Sapling ISL for project…')).toBeGreaterThan(missing);
+  });
+
+  test('a query that matches nothing offers New work with it; ↩ opens the sheet with the text (#767)', async ({
+    page,
+  }) => {
+    await boot(page);
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette-input').fill('zzzqq');
+    await expect(page.getByTestId('palette-item').locator('.label')).toHaveText(['New work: zzzqq']);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('palette')).toHaveCount(0);
+    await expect(page.locator('#capture-text')).toHaveValue('zzzqq');
+  });
+
+  test('an action run from the palette comes back first under Recent, and a second pick moves to the front (#767)', async ({
+    page,
+  }) => {
+    await boot(page);
+    const run = async (query: string): Promise<void> => {
+      await page.keyboard.press('Control+Shift+K');
+      await page.getByTestId('palette-input').fill(query);
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('palette')).toHaveCount(0);
+    };
+    await run('zoom pane');
+    await run('split right');
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    const rows = page.getByTestId('palette-item');
+    await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Recent');
+    await expect(rows.nth(0).locator('.label')).toHaveText('Split right');
+    await expect(rows.nth(1).locator('.label')).toHaveText('Zoom pane');
+    await page.getByTestId('palette-input').fill('>');
+    await expect(page.getByTestId('palette').locator('.group')).not.toContainText(['Recent']);
   });
 
   test('⌘P opens the one palette; a project row switches to it (#660)', async ({ page }) => {

@@ -230,7 +230,7 @@ export const ACTIONS: readonly ActionMeta[] = [
   { id: "compare.keep", label: "Keep the selected attempt", mac: [], linux: [], prefix: null, context: "page" },
   { id: "work.start", label: "Start or continue work", mac: ["cmd+enter"], linux: ["ctrl+shift+enter"], prefix: "s", context: "no_text_field" },
   { id: "toast.run_last", label: "Run last toast action", mac: ["cmd+shift+o"], linux: ["ctrl+shift+o"], prefix: "o", context: "global" },
-  { id: "capture.open", label: "New (quick capture)", mac: ["cmd+n"], linux: ["ctrl+shift+n"], prefix: "w", context: "global" },
+  { id: "capture.open", label: "New work", mac: ["cmd+n"], linux: ["ctrl+shift+n"], prefix: "w", context: "global" },
   { id: "editor.send_selection", label: "Send selection to Claude", mac: ["cmd+shift+l"], linux: ["ctrl+shift+l"], prefix: "@", context: "editor" },
   { id: "editor.quickfix_claude", label: "Quickfix: files Claude touched", mac: [], linux: [], prefix: null, context: "global" },
   { id: "terminal.search", label: "Search terminal", mac: ["cmd+f"], linux: ["ctrl+shift+f"], prefix: "/", context: "terminal" },

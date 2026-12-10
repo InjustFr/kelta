@@ -18,11 +18,11 @@ test.describe('app header', () => {
         .locator('button, a[href], input, select, [role="tab"]')
         .evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset.testid)),
     ).toEqual(['header-home', 'header-terminals', 'header-find', 'header-new']);
-    await expect(h).toHaveText(/^\s*Kelta\s*Home\s*Terminals\s*9\s*Find work\s*New\s*$/);
+    await expect(h).toHaveText(/^\s*Kelta\s*Home\s*Terminals\s*9\s*Find work\s*New work\s*$/);
     expect((await h.boundingBox())!.height).toBe(44);
     await expect(h.locator('kbd, .k-kbd')).toHaveCount(0); // keys show in tooltips only
     await expect(page.getByTestId('header-find')).toHaveAttribute('title', /^Find work \(.+\)$/);
-    await expect(page.getByTestId('header-new')).toHaveAttribute('title', /^New \(.+\)$/);
+    await expect(page.getByTestId('header-new')).toHaveAttribute('title', /^New work \(.+\)$/);
     await expect(page.getByTestId('header-terminals')).toHaveAttribute('aria-current', 'page');
 
     await page.getByTestId('header-home').click();

@@ -190,7 +190,7 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),
     a!("toast.run_last", "Run last toast action", ["cmd+shift+o"], Some("o"), Global),
     // Quick capture (DIRECTION §5.4, #578); Linux derives ctrl+shift+n.
-    a!("capture.open", "New (quick capture)", ["cmd+n"], Some("w"), Global),
+    a!("capture.open", "New work", ["cmd+n"], Some("w"), Global),
     a!("editor.send_selection", "Send selection to Claude", ["cmd+shift+l"], Some("@"), Editor),
     a!("editor.quickfix_claude", "Quickfix: files Claude touched", [], None, Global),
     // Linux: ctrl+shift+f, the GNOME Terminal / Konsole / Ghostty search chord (#525).
