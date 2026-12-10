@@ -543,6 +543,25 @@ describe('a run folds into its session row (#696)', () => {
     expect(decisions().filter((r) => r.id === NEEDS)).toHaveLength(1);
   });
 
+  it('an asking orchestrator keeps its several live runs as rows (#919)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    const child = (run_id: string) => ({ ...live, run_id, ticket_key: null });
+    workflowRuns.list = [child('wf_o1'), child('wf_o2'), child('wf_o3')];
+    const rows = homeRows();
+    expect(rows.filter(isRunRow).map((r) => r.id)).toEqual(['wf_o1', 'wf_o2', 'wf_o3']);
+    expect(rows.find((r) => r.id === NEEDS)!.run).toBeNull();
+  });
+
+  it('an asking session folds its single live run (#919)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    workflowRuns.list = [live];
+    const rows = homeRows();
+    expect(rows.some((r) => r.id === live.run_id)).toBe(false);
+    expect(rows.find((r) => r.id === NEEDS)!.run?.run_id).toBe(live.run_id);
+  });
+
   it('the palette still lists every run as its own row', () => {
     expect(
       homeRows(Date.now(), true)
