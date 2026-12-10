@@ -318,6 +318,9 @@ test('control boundaries wear --rule-control in light and dark: Request changes,
     }
   };
   await same([page.getByTestId('ship-request'), page.getByTestId('ship-send')]);
+  await page.keyboard.press('c');
+  await same([page.getByTestId('diff-comment-input')]);
+  await page.keyboard.press('Escape');
   await dispatch(page, 'settings.open', { section: 'general' });
   const select = page.locator('[data-testid="field"][data-path="app.language"]').getByRole('combobox');
   await expect(select).toBeVisible();

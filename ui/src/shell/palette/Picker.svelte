@@ -320,7 +320,7 @@
     height: 16px;
     border-radius: 8px;
     background: var(--k-sunken);
-    box-shadow: inset 0 0 0 1px var(--k-border-strong);
+    box-shadow: inset 0 0 0 1px var(--rule-control);
   }
 
   .switch::after {
