@@ -49,5 +49,6 @@ describe('docs/DESIGN.md', () => {
 
   it('describes the shipped UI only', () => {
     expect(doc).not.toMatch(/bezel|\brail\b(?!\.toggle)|top bar|status bar|story panel|peek/i);
+    expect(doc).not.toMatch(/\bOverview\b|Work board|Now screen|Overpass|blue accent/);
   });
 });

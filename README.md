@@ -7,18 +7,19 @@ needs you or is done. nvim and a shell sit beside Claude, in one light desktop w
 [![Latest release](https://img.shields.io/github/v/release/InjustFr/kelta)](https://github.com/InjustFr/kelta/releases)
 ![Platforms: macOS 13+, Linux](https://img.shields.io/badge/platforms-macOS%2013%2B%20%7C%20Linux-lightgrey.svg)
 
-![Home: every work item grouped by project, each on its own line track](docs/images/readme/overview.webp)
+![Home: the open decision under the headline, every work item on its project's line](docs/images/readme/home.webp)
 
-| A Claude session with nvim | New: start Claude in any project |
+| A running session | A session in review |
 |---|---|
-| ![Claude Code and nvim side by side in the SHOP-142 worktree](docs/images/readme/work-item.webp) | ![New over Home: one task started, the next typed](docs/images/readme/capture.webp) |
+| ![SHOP-142's session page while Claude works: its plan, stations and reply field](docs/images/readme/running.webp) | ![A finished session in review: the diff and the ship panel](docs/images/readme/review.webp) |
+
+![Compare: three attempts side by side, one selected to keep](docs/images/readme/compare.webp)
 
 ## Why Kelta
 
-- **One list for every Claude.** Overview groups every session and workflow run across your projects as Needs you,
-  Your turn, Failed, Stalled, Working and Finished. Answer Claude's question from the list, without opening its terminal.
-- **Start many things fast.** `Cmd+N` opens quick capture over whatever you are doing: pick a project, start Claude
-  in its folder or in a new worktree, or file a ticket and hand it to a workflow. It stays open for the next one.
+- **One list for every Claude.** Home groups every session and workflow run by project, each on its own line, and asks you one decision at a time: Needs you, Your turn, Review ready, Failed. Answer Claude's question from the list, without opening its terminal.
+- **Start many things fast.** `Cmd+N` opens New over whatever you are doing: pick a project, then start Claude in
+  a new worktree, file a ticket for a workflow (`Cmd+Shift+Enter`), or try 3 ways at once. It stays open for the next one.
 - **Many projects, one light window.** Every project and session stays live when you switch. Memory budget: under
   220 MB on macOS (250 MB on Linux) for 3 projects and 10 live sessions, 60 MB with the window closed.
 
@@ -29,13 +30,13 @@ Svelte 5 and Rust. The [user guide](docs/user/README.md) covers everything below
 
 **Claude sessions**
 
-- **Overview** lists every Claude session in every project, started in Kelta or outside it, by state. Six states
+- **Home** lists every Claude session in every project, started in Kelta or outside it, by state. Six states
   (needs you, your turn, working, stalled, failed, finished) come from Claude Code hooks:
   [status on every pane](docs/user/claude-code.md#status-on-every-pane).
-- Answer a question or a permission prompt from Overview or from the strip above the pane, with number keys:
+- Answer a question or a permission prompt from Home's decision panel or from the strip above the pane, with number keys:
   [questions from Claude](docs/user/claude-code.md#questions-from-claude).
 - The Info drawer (`Cmd+I`) shows the task list, files touched, workflow runs, worktree, model and spend.
-- Sessions you start in another terminal show on Overview, and Kelta can run Claude in your own terminal or tmux:
+- Sessions you start in another terminal show on Home, and Kelta can run Claude in your own terminal or tmux:
   [sessions started outside Kelta](docs/user/claude-code.md#sessions-started-outside-kelta),
   [Claude in your own terminal](docs/user/claude-code.md#claude-in-your-own-terminal).
 - Kelta's MCP tools work in any Claude session. Set Kelta up by asking Claude (**Set up with Claude**):
@@ -43,8 +44,7 @@ Svelte 5 and Rust. The [user guide](docs/user/README.md) covers everything below
 
 **Workflows**
 
-- A board of workflow runs: a column per phase, a card per run, stalled and failed runs on top, and a run detail
-  with its phases, log and links: [workflow board](docs/user/claude-code.md#workflow-board).
+- Every workflow run is a row on Home, its phases as stations on the line; its session page shows the phases, log and links: [workflow runs](docs/user/claude-code.md#workflow-board).
 - Hand a ticket to a workflow from quick capture; write your own orchestrator: [orchestrators](docs/user/orchestrators.md).
 
 **Panes and tools**

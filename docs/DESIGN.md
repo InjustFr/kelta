@@ -1,22 +1,23 @@
-# Kelta design: Wayfinding
+# Kelta design: Signal
 
-Status: shipped in 1.21.0 (redesign epic #570). Where this page and `ui/src/styles/tokens.css` differ, the file wins. `ui/src/styles/tokens-doc.test.ts` checks every token value and the icon table below against the code.
+Status: shipped with the Signal hybrid (#644). Where this page and `ui/src/styles/tokens.css` differ, the file wins. `ui/src/styles/tokens-doc.test.ts` checks every token value and the icon table below against the code.
 
 Read this before you touch the UI. Section numbers are stable: code comments cite them (`DESIGN §6.2`).
 
 ## 1. Product model
 
-Kelta is where you start Claude sessions and workflow runs in any of your projects, then watch them in one list until each one needs you or is done.
+Kelta is a work desk. The unit is a piece of work from intent to merged change: you start Claude sessions and workflow runs in any of your projects, see where each one stands on its project's line, and answer only the decisions that are yours. It is not a terminal multiplexer. Terminals exist to drill down into a session.
 
 ### 1.1 The map
 
-Three surfaces and one overlay. Everything else (Settings, the palette, the tracker views) is reached from these and never shown beside them.
+Four screens and one overlay. Settings, Find work (the palette) and the tracker views are reached from these and never shown beside them.
 
 | Surface | Key | Where |
 | --- | --- | --- |
 | Home | `⌘0` | `views/home/HomePane.svelte`, the home screen |
-| Session | `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
-| Workflows | `⌘E` | Home (the board is gone, #658); `views/workflows/RunDetail.svelte` stays for the work session page (#657) |
+| Session page | `↩` on a Home row | `views/session/SessionPage.svelte` (pane kind `work_item`); opens over Home, and `Esc` returns to the same row |
+| Compare | `1` on a keep-one decision | `views/session/Compare.svelte`, inside the session page |
+| Terminals | `⌘1`-`⌘9`, the Terminals tab | `shell/Sidebar.svelte` + `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
 | New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
 With the default setting you can start Claude anywhere (in the project folder or a fresh worktree), file tickets and hand them to a workflow, see what every session and run is doing, answer Claude without opening its terminal, and split panes beside Claude. Browsing tickets, reviewing pull requests, shipping and merging need the tracker setting.
@@ -27,11 +28,11 @@ With the default setting you can start Claude anywhere (in the project folder or
 - UI name "Tickets and pull requests", in Settings › General › Workspace, first row.
 - Off hides, without deleting code: Queue, Tickets, Pull requests, the ticket and review details; the sheets reached only from them (Start work, Batch start, Groom, Fix, Ship, Merge, Finish merged, Link ticket, Source picker); the work tab's stage track; the Info drawer sections Ticket, Changes and Pull request; their palette commands and keys; the PR, CI and review bands of `attention.next`; the Settings sections Sources, Reviews and Tags; the notifications for PR, CI and review events.
 - Off leaves alone: MCP tools (`claim_ticket`, `report_progress`), background ticket-pass runs, work items and their worktrees, `kelta-ctl`. A workflow that claims a ticket still shows its key on Home; the key opens the tracker in the browser.
-- On adds a TRACKER group to the sidebar (Queue, Tickets, Pull requests) under Workflows, and brings everything above back whole.
+- On brings everything above back whole. There is no sidebar group and no header entry: Queue (`⌘⇧0`), Tickets (`⌘⇧B`) and Pull requests (`⌘⇧R`) open from their keys and the palette.
 
 ## 2. Tokens
 
-`ui/src/styles/tokens.css` is the source. The sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
+`ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
 The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
@@ -101,7 +102,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 - A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex is painted as is.
 - The picker (`onboarding/LinePicker.svelte`) offers the six lines and presses the one the stored colour snaps to.
-- Project colour appears in three places only: the 4x14px line chip (sidebar group, Overview row, view header), the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`), and the chip on Workflows cards. The window never takes the project's hue.
+- Project colour appears as the 4px line (the lane trunk, the line track, the strip map and Compare's map), as the line swatch (Home's lane header, Terminals rows, the session page header, the view header) and as the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`). The window never takes the project's hue.
 - The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. `ProjectInfo.color` paints projects with them.
 
 ### 2.2 Contrast floor
@@ -193,6 +194,14 @@ These names stay as aliases for plugin screens and older components (`lib/plugin
 - Borders: `--k-border`, `--k-border-strong`.
 - Accent and status: `--k-accent`, `--k-accent-fg`, `--k-danger`, `--k-danger-fg`, `--k-info`.
 
+### 2.7 Tag and tracker colours
+
+`views/onboarding/ColorPicker.svelte` picks the colour of a tag (Settings › Tags, `views/settings/sections/Tags.svelte`) and of a tracker status (`views/settings/TrackerSources.svelte`). Projects never use it: their colour is a line (§2.1).
+
+- It offers the active theme's ANSI slots, red to bright cyan (`SLOTS` in `lib/theme/projectColor.ts`), as 18px chips. A slot that paints like an earlier one is hidden unless it is selected (`pickerSlots`). Tooltips use the slot names ("Green", "Bright blue"): names of terminal slots, not UI accents.
+- A pick is stored as `theme:<slot>` and follows the theme (`resolveProjectColor` paints the slot's ANSI colour). A custom `#rrggbb` is kept as typed.
+- The swatch hexes stored before #253 read as their closest slot (`LEGACY_SWATCHES`). No startup migration touches tags or status colours, so that mapping stays.
+
 ## 3. Type
 
 Archivo (variable, width axis 62-125%) for all UI text, and JetBrains Mono bundled as `Kelta Mono` for code, paths, branches and commands only; both ship in `ui/src/assets/fonts` (OFL) and load with no network. Terminals keep the user's font. Times and counts are tabular (`font-variant-numeric: tabular-nums`). Sentence case everywhere: no uppercase, no tracked labels.
@@ -244,7 +253,7 @@ One meaning, one icon, used everywhere. Views ask `ICON_FOR` for the meaning, ne
 
 | Key | Meaning | Icon |
 | --- | --- | --- |
-| `overview` | Overview | `radar` |
+| `overview` | Home | `radar` |
 | `workflow` | Workflows, workflow run | `workflow` |
 | `new` | New | `plus` |
 | `claude` | Claude session | `bot` |
@@ -314,84 +323,101 @@ The cursor is neutral, never project-coloured.
 | --- | --- | --- | --- | --- | --- |
 | Needs you | "Needs you" | `message-circle-question-mark` | amber | status `needs_input`, or an open MCP `ask` question | its Kelta session needs you |
 | Your turn | "Your turn" | `message-circle-reply` | amber | Claude ended its turn or waits for its first prompt (status `waiting_user`, `done` or `running`), seen or not; only a prompt clears it | n/a |
-| Working | "Working" | `circle-dot` | blue | status `starting` or `working`, output under 10 min ago | no final record, last activity under 10 min ago |
-| Stalled | "Stalled" | `circle-pause` | grey | running, no output for 10 min | no final record, no activity for 10 min |
+| Working | "Working" | `circle-dot` | ink | status `starting` or `working`, output under 10 min ago | no final record, last activity under 10 min ago |
+| Stalled | "Stalled" | `circle-pause` | ink-4 | running, no output for 10 min | no final record, no activity for 10 min |
 | Failed | "Failed" | `circle-x` | red | status `error`, or exited non-zero, with its reason ("Exited with code N." or the error preview) | final status other than `completed` or `killed`, with its reason ("Phase: error line") |
-| Finished | "Finished" | `circle-check` | green | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette | final status `completed`; `killed` reads "Stopped" |
+| Finished | "Finished" | `circle-check` | ink-2 | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette | final status `completed`; `killed` reads "Stopped" |
 
 - `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes and `FINISHED_LIST_MS` is 24 hours. `STATE_MARK` sends each state to its mark colour: amber only for Needs you and Your turn, red only for Failed. `reasonOf` and `reasonOfRun` give a failed session's or run's reason.
+- Home's decisions add the word "Review ready" (`DECISION_WORD`, `views/home/rows.ts`) for a Your turn whose pull request is green and merges by hand. The full status vocabulary is Needs you, Your turn, Working, Stalled, Failed, Finished or Stopped, Review ready, Merged and Released.
 - A state is always a word; the icon may sit beside it but never replaces it.
 - Stalled comes from `SessionInfo.last_output_ms` (core stamps it at most once a second) compared with the clock at render; no timer runs for it.
 - Time in state comes from `SessionInfo.status_at_ms` (core stamps each status or attention change, in memory only); Home shows it as "4 min" or "6 h 40 min".
 - Shells and editors have no Claude state: they show their object icon, or Failed when they exited with an error.
 - Desktop notifications use the same words: "Needs you: SHOP-142 Rate-limit login".
 
-### 6.2 Sidebar
+### 6.2 Terminals and the sidebar
 
-`shell/Sidebar.svelte`, width in `shell/sidebar-state.svelte.ts`. The only navigation. Top to bottom:
+The Terminals tab of the app header carries the open-tab count. The sidebar (`shell/Sidebar.svelte`, width in `shell/sidebar-state.svelte.ts`) shows only in Terminals. It holds one 32px row per open tab across projects, in the `⌘1`-`⌘9` order: the line swatch, the title, and the status word for a Claude tab. Right-click a row for Close, Move to new window or back, Make this a work item and Close project; drag a row out of the window to detach it.
 
-1. macOS traffic lights inset, a 40px drag region.
-2. New (`plus`, `⌘N`): the only filled row, `--k-sign-primary` ground.
-3. Overview (`radar`): badge with the decisions waiting (Needs you plus Your turn), plus a second red number when something failed.
-4. Workflows (`workflow`): badge with the running count, neutral.
-5. With the tracker setting on, the caption TRACKER, then Queue, Tickets, Pull requests, one line each.
-6. The caption PROJECTS, then a group per open project: the line chip and the name (13px, 600; a click folds it), then a row per tab. A tab row shows the state icon for a Claude tab or the object icon (`square-terminal`, `file-code`, `wrench`), the title, and elapsed time only when Working or Needs you.
-7. The footer, pinned: the usage line (`sidebar-usage`, `gauge`), "Restart needed" or "Update ready · Restart" when there is one, and the Settings gear, aligned with the row icons.
+The footer is pinned: the usage line (`sidebar-usage`, `gauge`) as "Claude 3/4 · 5h 41%", "Restart needed" or "Update ready · Restart" when there is one, and the Settings gear.
 
 Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column.
 
-Spacing (#626, `Sidebar.svelte` styles): 12px panel padding, 16px at the bottom, 2px between rows, 8px under New, 12px between project groups, 24px above a caption and 8px below it. Rows are 32px; tab rows indent 24px so their icon sits under the project name.
+### 6.3 App header and view header
 
-### 6.3 View header
+- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab, the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
+- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}". In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
-`shell/ViewHeader.svelte`, filled from `shell/Shell.svelte`. A 40px drag region at the top of the content: an icon or state mark, the title, then meta (the project chip `view-header-project`, the branch `view-header-branch` in a worktree), then at most two controls on the right:
-
-- the tracker scope button "Shop · Show all projects" (`scope.clear`);
-- the session usage "ctx 43% · $1.20" (in the needs colour above 85% context);
-- the "Live status off" badge with **Fix**;
-- the Info icon button.
-
-With custom decorations (Linux) it is the title bar and the window buttons sit at its right end. It is the only bar above content.
+With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
 
 ### 6.4 Panes and the Info drawer
+
+Panes and the Info drawer belong to Terminals.
 
 - A pane has a 24px label row only when its tab has two or more panes: object icon, name, state. No buttons. The focused pane's label row has a 2px top line in the project colour. Pane actions (close, zoom, split, detach, restart, rename) live in the palette, the keys and the label row's right-click menu.
 - The Info drawer (`views/work/InfoDrawer.svelte`) is 320px on the right, closed by default, remembered per tab, toggled with `⌘I`. It holds Claude's task list, the files touched, the session's workflow runs, worktree and branch, model and spend. With the tracker setting on it adds Ticket, Changes and Pull request and the stage track. It slides 12px and fades over `--k-dur-panel`.
 
 ### 6.5 ClaudeAnswer and the Needs you strip
 
-`$lib/ui/ClaudeAnswer.svelte` (#580, #617) renders Claude's question: numbered option buttons answered with `1`-`9`, and a reply field with a Send icon button. The Overview detail and the strip at the top of a pane (`views/work/AskBar.svelte`, on the needs tint) both use it. Answering sends the keystrokes and removes the strip.
+`$lib/ui/ClaudeAnswer.svelte` (#580, #617) renders Claude's question: numbered option buttons answered with `1`-`9`, and a reply field with a Send icon button. The strip at the top of a pane (`views/work/AskBar.svelte`, on the needs tint) and the session page's reply (`views/session/ClaudeCentre.svelte`) use it. Home's decision panel answers through `$lib/claudeAnswer` (§6.8). Answering sends the keystrokes and removes the strip.
 
-### 6.6 Command palette and which-key panel
+### 6.6 Find work and which-key panel
 
-`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. One palette (#619, #660) does search, jump and actions in three sections: Work (work items, sessions and runs by state, Needs you first, finished ones included, then projects), Actions (commands with their chord as a keycap in the UI font, right-aligned) and Settings (theme, font, notifications, tracker, keys; every other key stays in Settings). Rows sit on one grid: title, project, state 96px, key 120px. It opens at once with row 1 selected (`--k-select`, `--k-ink`). `⌘P` and Open project… open the same palette. The which-key panel shows the prefix key's continuations.
+`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. Find work (`palette.open`, `⌘K`) is one palette (#619, #660) does search, jump and actions in three sections: Work (work items, sessions and runs by state, Needs you first, finished ones included, then projects), Actions (commands with their chord as a keycap in the UI font, right-aligned) and Settings (theme, font, notifications, tracker, keys; every other key stays in Settings). Rows sit on one grid: title, project, state 96px, key 120px. It opens at once with row 1 selected (`--k-select`, `--k-ink`). `⌘P` and Open project… open the same palette. The which-key panel shows the prefix key's continuations.
 
-### 6.7 Capture, sheets, dialogs, menus, toasts
+### 6.7 New, sheets, dialogs, menus, toasts
 
-- Capture is a `Sheet` 560px wide at 20vh over the 30% overlay (`CaptureOverlay.svelte`). Two modes with icons and words: Claude session and Ticket (`⌘1`, `⌘2`, remembered). A project picker, a "Where" select (Project folder or New worktree) in Claude mode, a "Then" select (Nothing or Run a workflow) in Ticket mode. `Enter` submits, `Shift+Enter` adds a line, the field clears and keeps focus, and a log under it lists what the capture made. `Esc` closes and returns focus to where it was.
-- Ticket mode is disabled with a reason when the project has no tracker.
-- Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and capture open at once (#660); see §8.
+- New (`CaptureOverlay.svelte`) is a `Sheet` 560px wide at 20vh over the 30% overlay. It holds a project select, a primary Start button (`⌘↩` starts Claude in a new worktree), the field "What should get done?" and the "Try 3 ways" toggle (Start then starts three attempts once). `⌘⇧↩` files one ticket and runs the project's ticket-pass workflow. The sheet stays open and a log under the field lists what started, with a state icon for each session. `Esc` closes it and returns focus to where it was.
+- Filing a ticket is disabled with a reason when the project has no tracker.
+- Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and New open at once (#660); see §8.
 
 ### 6.8 Lists: Home and the tracker lists
 
 Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
-- The headline (`--type-status`) counts in words: "2 need you. 4 working, 2 in review, 1 failed, 2 done today." One function (`lanes.ts counts()`) feeds it and the lane headers. A phrase filters the list, `Esc` clears it. A list header names the stations once: Plan, Build, Review, Ship, Done.
-- A lane is a project: a 28px header (12×4 line swatch, name, branch, counts in words) and a 4px trunk in the project's colour down the left gutter. Each 28px row branches off it at 45° into its own track: title (300px at most, the full title after 500 ms of hover), track 280px, the status word (Needs you in amber, Failed in red, the question or reason after it), time in the state.
-- Inside a lane, Needs you and Your turn (oldest first) and Failed are pinned on top, the rest by start time, ties by title then id. Rows never reorder while the list has focus: a change applies on blur or after 2 s without a key or click. Done today folds into "3 done today ▸" (`→` or a click expands); older finished work leaves Home and stays in `⌘K`. A project with nothing open shows its header only.
+- The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
+- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "Needs you · 1 of 3, waiting 4 min", followed by the decision's own row, the question in `--type-question`, the numbered options and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence and, for a permission prompt, the note that Always allow adds the command. Options by kind (`KINDS`):
+  - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
+  - Review ready: Approve and merge, Open the review.
+  - Failed: Retry, Open, and Drop.
+  - Keep one of {n} attempts: Compare the attempts (§6.15).
+  Digits always answer this panel. An answer waits 10 s behind an undo toast "Answered: …", and the panel ignores keys for 250 ms after the decision changes.
+- Since you looked (`SinceYouLooked.svelte`, `since.ts`) lists what changed since this window last looked: released, merged, failed, CI failing, one event per item. It is a 332px right column when the container is 1280px wide or more, otherwise one line under the headline that expands. It shows 8 rows, then Show more, and marks an item seen after 3 s on screen. A click lands on the item's row or opens it.
+- A lane is a project: a 28px header (the line swatch, name, base branch, counts in words) and a 4px trunk in the project's colour down the left gutter. A header row names the stations once (Plan, Build, Review, Ship, Done), then "Status" and "In state" head the last two columns. Each 28px row branches off the trunk at 45° into its own track: title (300px at most, the full title after 500 ms of hover), track 280px, the status word (Needs you in amber, Failed in red, the reason after it), time in the state.
+- Inside a lane, Needs you, Your turn and Failed are pinned on top (oldest first), the rest by start time, ties by title then id. Rows never reorder while Home holds focus or the pointer: a change applies on blur or after 2 s without a key or click. A click selects a row, a double click or `↩` opens its session page, and `→` unfolds "N done today"; older finished work leaves Home and stays in Find work. A project with nothing open shows its header only.
 - Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
+- The 28px key footer (`shell/KeyFooter.svelte`) shows only the keys that apply: Move, Open, Next decision, Diff, Approve merge, Drop, Undo, New work and Find work.
 
 The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, use Home's row grammar through the `.k-signal-row` class (`styles/base.css`): a 1px `--rule-1` rule under each row, at least `--k-h-lane` high (two lines when the row has a detail line), `--type-body`, the `--surface-1` fill and the 3px ink bar when selected. Group headers use `--type-lane`, column headers `--type-station`. Each title starts with its state mark (`StateIcon`): Needs you when the move is yours, Failed when a check or step failed, Finished when done, none while it waits on someone else. These views use the Signal colour names only; `styles/chrome.test.ts` keeps the old names out of them.
 
-### 6.9 Run detail
+### 6.9 Session page
 
-`RunDetail.svelte` and `board.ts` (#627) are kept for the work session page (#657); the Workflows board is gone (#658), a run is a row on Home.
+`views/session/SessionPage.svelte` (`page.ts`, `review.svelte.ts`) is one piece of work. A session opens it from its Home row, `Esc` returns to the same row. A missing work item shows "Work item not found." (§6.13).
 
-- The run detail is 360px: the result status, each phase as a vertical line with its agents, the last 10 log lines, and links (Open session, Ticket, Pull request).
+- The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline.
+- The strip map (`StripMap.svelte`) shows the run's phases or the five stations with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI.
+- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre.
+- The centre depends on the state:
+  - Working, Needs you, Your turn: `ClaudeCentre.svelte`, with the reply field "Write to Claude while it works". On Your turn the reply field takes focus.
+  - Failed: `FailedCentre.svelte` with "Why it failed", "Failing check: {name}", Retry (`1`), Open terminal (`2`) and Drop.
+  - In review (a pull request is open and it is your turn, or the work finished): `DiffView.svelte` and, on the right, the 340px `ShipPanel.svelte` with "Approve and merge after CI", "Then deploy to production", Request changes and Cancel the merge.
+  - Keep one attempt: Compare (§6.15).
+  - Finished or anything else: "Claude's last message".
+- In compact density the page uses tabs (Session, Diff or Attempts, Claude's plan, Pull request, Log) and the ship panel becomes a 56px bar.
+- The key footer follows the state (§7).
 
-### 6.10 Station line
+### 6.10 Line track
 
-The station line borrows from transit signage: `LineTrack` (#650) puts a row on Plan, Build, Review, Ship or Done, and Home's list header names the five stations once.
+`LineTrack.svelte` and `lineStage.ts` draw a work item on its project's line. A track is 280×28 (200×24 in compact density). The travelled part is 4px in the line colour, and a cased line adds a 1px ground stripe. The way ahead is dashed `--rule-2`. The five stations are Plan, Build, Review, Ship and Done; a workflow run's phases map onto them. `LineTrunk.svelte` draws the lane's trunk, and `StripMap.svelte` the larger track of the session page. Marks:
+
+- Working: an ink disc.
+- Needs you: an amber disc with one pulse.
+- Failed: a red 3×16 bar.
+- Merged: a ring. Released: a capsule.
+- Paused: two ink bars. Ended: a small ink-3 dot.
+- Attempts: up to three thin parallel lines.
+- A branch leaves the trunk at 45°. Angles are only 0, 45 and 90°.
 
 ### 6.11 Chips and badges
 
@@ -408,15 +434,16 @@ The station line borrows from transit signage: `LineTrack` (#650) puts a row on 
 - Kbd: one quiet mark per chord in mono 12. macOS writes `⌘⇧K` as one word, Linux joins keys with `+` (`Ctrl+Shift+K`). Inside a Button the chord is plain glyphs, not a keycap.
 - Settings: one layout grammar for every section (`views/settings/layout/`): section head, `SectionForm`, groups, rows and cards. Sections add no layout CSS of their own. Settings belongs to no project: it opens over the window like the global views, `Esc` or `⌘,` closes it.
 - Path fields: a text input with a **Browse…** button that opens the system picker. Cancel leaves the field alone; typing the path stays possible.
-- Project colour picker: the theme's slot colours as 18px chips (tooltip "Green", "Bright blue"), then a custom hex field.
+- Line picker: §2.1. Tag and tracker colour picker: §2.7.
 
 ### 6.13 Empty and error states
 
 `$lib/ui/EmptyState.svelte` and `ErrorState.svelte`: a 20px icon in `--k-ink-3`, a heading, one sentence, at most one button, top-left, no illustration. Shipped copy:
 
-- Home, no project: "Add a project to start." with **Add project...** and a "Set up with Claude" link.
+- Home, no project: "Add a project to start." with **Add project...**, the body "Pick a folder with a git repository. Kelta finds its repos and remotes." and a "Set up with Claude" link.
 - Home, nothing running: "Nothing running." with "Press ⌘N to start Claude in a project." and the open projects as rows.
-- Capture, Ticket mode without a tracker: "{project} has no tracker. Add one in Settings › Projects." (`CaptureOverlay.svelte`).
+- Session page, work item not found: "Work item not found." with "It was finished and removed, or it belongs to another project."
+- New, a project without a tracker: "{project} has no tracker. Add one in Settings › Projects." (`CaptureOverlay.svelte`).
 
 Errors say what failed and what to do: "Could not file the ticket: GitHub said 401. Check the account in Settings › Integrations."
 
@@ -432,7 +459,16 @@ French and German run longer than English. Design every label for the longest of
 - One message per sentence, with `{name}` placeholders and `tn()` for plurals. Never join fragments: word order moves between languages.
 - Chords, keys and ids stay as typed (mono).
 
-Check a change in German and French before it lands: switch the language, then look at the sidebar, the view header, Overview, Workflows, capture and Settings.
+Check a change in German and French before it lands: switch the language, then look at the app header, the sidebar, Home, the session page, Compare, New and Settings.
+
+### 6.15 Compare
+
+`views/session/Compare.svelte` shows the attempts of a Try 3 ways side by side, inside the session page. It opens from the keep-one decision on Home ("Keep one of {n} attempts", `1` on the panel) and from the session page of any attempt.
+
+- The map: the trunk splits into one line per attempt. The selected line is 8px, a failed attempt ends in a red bar, and labels read "{n} {state}".
+- One column per attempt: an "Attempt N" select button, its status or "Attempt {n} failed at {check}: {reason}", the approach (Claude's message), "+a −d · Took X", the file count and list, and Tests (the CI label and the failing checks).
+- `↩` opens the focused attempt's diff at full width, with "Back to the attempts". `D` diffs against the selected attempt and reads "Attempt n against attempt m".
+- The primary button reads "Keep 2, drop 1 and 3" (`⌘↩`). It is disabled with "Wait for every attempt to finish" until every attempt has settled. Keeping shows a toast "Kept attempt N" with Undo (`U`).
 
 ## 7. Keyboard and focus
 
@@ -440,28 +476,31 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 
 | Action | macOS | Linux | Prefix |
 | --- | --- | --- | --- |
-| New (quick capture) | `⌘N` | `Ctrl+Shift+N` | `w` |
-| Drop (inline confirm, 10 s undo) | `⌘⌫` | `Ctrl+Shift+Backspace` | none |
-| Overview | `⌘0` | `Ctrl+Shift+0` | `0` |
-| Workflows | `⌘E` | `Ctrl+Shift+E` | `W` |
+| New | `⌘N` | `Ctrl+Shift+N` | `w` |
+| Home | `⌘0` | `Ctrl+Shift+0` | `0` |
 | Terminals 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
-| Next / previous decision (Needs you, Your turn) | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
-| Palette | `⌘K` | `Ctrl+Shift+K` | `:` |
-| Palette (switch project) | `⌘P` | `Ctrl+Shift+P` | `p` |
-| Actions of what has focus | `⇧⌘.` | `Ctrl+Alt+Shift+.` | `>` |
-| Stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `.` |
+| Next / previous decision | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
+| Find work | `⌘K` | `Ctrl+Shift+K` | `:` |
+| Switch project | `⌘P` | `Ctrl+Shift+P` | `p` |
+| Stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `q` |
 | Info drawer | `⌘I` | `Ctrl+Shift+I` | `i` |
 | Toggle sidebar (`rail.toggle`) | `⌘B` | `Ctrl+Shift+B` | `b` |
 | Back / forward | `⌘⌃←` / `⌘⌃→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` |
 | New shell or template in this tab | `⌘T` | `Ctrl+Shift+T` | `c` |
 | Settings | `⌘,` | `Ctrl+Shift+,` | `,` |
+| Queue (tracker setting on) | `⌘⇧0` | `Ctrl+Alt+Shift+0` | none |
+| Tickets (tracker setting on) | `⌘⇧B` | `Ctrl+Alt+Shift+B` | `t` |
+| Pull requests (tracker setting on) | `⌘⇧R` | `Ctrl+Shift+R` | `r` |
 
-Split, focus, zoom, close, search, copy and paste keep their chords.
+`⌘E` (`workflows.open`) also opens Home. Split, focus, zoom, close, search, copy and paste keep their chords.
 
-In-view keys:
+In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `compare.*` in `actions.rs`):
 
-- One map on Home and work pages, the same on every platform: `R` write to Claude, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work, `Space` next decision, `J` `K` and the arrows move, `Enter` opens, `1`-`9` choose in the open decision. `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`.
-- Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
+- Home: `J` `K` or the arrows move, `↩` opens, `→` unfolds the done row, `Space` goes to the next decision, `1`-`9` answer the panel, `R` replies in the panel, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work. `Esc` follows §6.8.
+- Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
+- Compare: `←` `→` focus an attempt, `1`-`9` select it, `↩` opens its diff (`Esc` goes back), `D` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
+
+`Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
 
 Focus ring: 2px `--k-focus`, 1px offset. Anything shown only on hover also shows on focus-visible.
 
@@ -478,7 +517,7 @@ The palette, the New sheet, menus and J/K focus moves are instant. The Info draw
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--k-dur-panel` | `160ms` | Info drawer, run detail |
+| `--k-dur-panel` | `160ms` | Info drawer |
 | `--k-ease-overlay` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | lane-to-page curve |
 | `--k-duration-fast` | `90ms` | hover, press, out transitions |
 | `--k-duration` | `150ms` | disclosure, toasts |
@@ -496,18 +535,21 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 - Say what happens: "Start", "File ticket", "Open", "Mark seen". Not "Submit", not "Proceed".
 - Name things the same everywhere: "Claude session", "workflow run", "project", "ticket", "pull request", and the five state words. "Work item" stays an internal term; the UI says "worktree" for the branch folder.
 - Errors say what failed and what to do.
+- No metaphor words in the UI: floor, fold back, unfold, lit lane, lands in.
+- One status vocabulary (§6.1). The time column is always time in the current state. Attempts are numbered 1, 2, 3.
 
 ## 10. Decisions
 
-- A clean break: The flat pass (#552) changed colour and borders, not structure. The problem was too many surfaces and the same fact said three or four times, so the structure changed.
-- One sidebar, no bars: The sidebar is the only navigation. The old toolbar, the footer strip, pane buttons and the docked side panel are gone; their jobs moved to the palette, the view header, the footer and the Info drawer.
-- Home is one list of every work item, grouped by project, with the headline counts in words: it answers "what needs me?" in one look.
-- Lines, not a board (#658): a run is a row with its own line track on Home; the Workflows board is gone.
-- Selection is a tint (#625): A selected row takes the tint and nothing else, so no row looks like an alert.
-- Themes recolour the terminal only (#586): The UI has light and dark and nothing else.
+- A work desk, not a multiplexer: the unit is a piece of work from intent to merged change.
+- One app header; the sidebar only in Terminals.
+- Home is lanes: one list grouped by project, with the headline counts matching the rows (#658).
+- One loud thing: only the open decision gets the amber ground (#656).
+- Keys live in the footer, tooltips and menus (#661).
+- Selection is a tint (#625).
+- Themes recolour the terminal only (#586).
 
 ## 11. Checks
 
 - `cd ui && pnpm exec vitest run src/styles/tokens-doc.test.ts` diffs the tables above against `tokens.css` and `ICON_FOR`, and rejects the retired words.
-- Screenshots: `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` rewrites `docs/images/readme/*.webp`.
+- Screenshots: `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` rewrites `docs/images/readme/{home,running,review,compare}.webp`.
 - Switch to German and French and look at every screen you touched (§6.14).
