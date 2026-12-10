@@ -538,6 +538,7 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 - Say what happens: "Start", "File ticket", "Open", "Mark seen". Not "Submit", not "Proceed".
 - Name things the same everywhere: "Claude session", "workflow run", "project", "ticket", "pull request", and the five state words. "Work item" stays an internal term; the UI says "worktree" for the branch folder.
 - Errors say what failed and what to do.
+- Home is a screen: "on Home" ("show on Home", "Nothing open on Home"), never "in Home". The built-in Home project keeps "in the Home project".
 - No metaphor words in the UI: floor, fold back, unfold, lit lane, lands in.
 - One status vocabulary (§6.1). The time column is always time in the current state. Attempts are numbered 1, 2, 3.
 

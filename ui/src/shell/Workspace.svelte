@@ -101,7 +101,7 @@
     {#if projectId === projects.home?.id}
       <EmptyState
         icon="square-terminal"
-        title={t('Nothing open in Home')}
+        title={t('Nothing open on Home')}
         body={t('Home runs terminals in your home folder, outside any project.')}
       >
         {#snippet actions()}
