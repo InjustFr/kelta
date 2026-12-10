@@ -80,12 +80,15 @@ function byPr(item: Pick<TicketItem, 'prs'>, waiting: boolean, deploy: string): 
   return { stage: stage(REVIEW, 'wait'), where: t('Waiting on a reviewer.') };
 }
 
-/** Assigned to me: its assignee is the one on my tickets (Now's list, every source) of that tracker. */
-export function assignedToMe(item: Pick<TicketItem, 'ticket'>, mine: readonly TicketItem[] = []): boolean {
+/** Assigned to me: its assignee is the one on my tickets (every source) of that tracker. */
+export function assignedToMe(item: Pick<TicketItem, 'ticket'>): boolean {
   const a = item.ticket.assignee;
-  const me = (i: TicketItem): boolean =>
-    i.ticket.ref.account === item.ticket.ref.account && i.ticket.assignee?.id === a?.id;
-  return !!a && (mine.some(me) || tickets.items({ kind: 'all' }, null, 'mine').some(me));
+  return (
+    !!a &&
+    tickets
+      .items({ kind: 'all' }, null, 'mine')
+      .some((i) => i.ticket.ref.account === item.ticket.ref.account && i.ticket.assignee?.id === a.id)
+  );
 }
 
 /** `standing` from the stores: the ticket's live work item and its source's waiting statuses; without
