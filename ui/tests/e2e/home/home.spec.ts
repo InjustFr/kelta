@@ -157,7 +157,7 @@ test('a session enters Needs you; its row moves to the top of its project only a
       const now = await laneIds(page, 'shop');
       const above = now.slice(0, now.indexOf(quiet));
       const states = await Promise.all(above.map((id) => row(page, id).getAttribute('data-state')));
-      return states.every((s) => s === 'needs') && now.indexOf(quiet) < before.indexOf(quiet);
+      return states.every((s) => s === 'needs' || s === 'turn') && now.indexOf(quiet) < before.indexOf(quiet);
     })
     .toBe(true);
 });

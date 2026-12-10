@@ -273,6 +273,62 @@ test('the headline need-you, your-turn and failed counts equal the panel of N', 
   expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);
 });
 
+test('a question on a session with ended runs keeps those runs on Home and the counts consistent (#814)', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  const ENDED = ['wf_f6a7b8c9', 'wf_r0a7b8c9d', 'wf_r1a7b8c9d', 'wf_r2a7b8c9d', 'wf_r3a7b8c9d'];
+  const panelN = async () => Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
+  const headlineN = async () =>
+    (
+      await page
+        .locator(
+          '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="review"], [data-bucket="failed"])',
+        )
+        .allTextContents()
+    ).reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0);
+  await expect(meta(page)).toBeVisible();
+  for (const id of ENDED)
+    await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
+  const waitingBefore = await panelN();
+  expect(waitingBefore).toBeGreaterThan(0);
+  expect(await headlineN()).toBe(waitingBefore);
+
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'none', status_at_ms: Date.now() });
+    if (s.claude) s.claude.question = { question: 'Ship it?', options: ['Yes', 'No'], body_html: null };
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+
+  await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`)).toHaveCount(1);
+  for (const id of ENDED)
+    await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
+  const waitingAfter = await panelN();
+  expect(waitingAfter).toBeGreaterThanOrEqual(waitingBefore);
+  expect(await headlineN()).toBe(waitingAfter);
+});
+
+test('a failed run row never restarts the session that is asking (#814)', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('header-home').click();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'needs_input', attention: 'none', status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  for (let i = 0; i < 12 && (await panel(page).getAttribute('data-id')) !== 'wf_r0a7b8c9d'; i++)
+    await panel(page).getByTestId('decision-next').click();
+  await expect(panel(page)).toHaveAttribute('data-id', 'wf_r0a7b8c9d');
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  await expect(page.getByTestId('decision-option')).toHaveText(['1Open']);
+  await page.keyboard.press('1');
+  expect(await callsOf(page, 'session_restart')).toHaveLength(0);
+});
+
 test('a digit right after the panel changes is ignored', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);
