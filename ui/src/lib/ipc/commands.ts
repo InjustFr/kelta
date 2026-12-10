@@ -274,6 +274,7 @@ export interface Commands {
     result: Ticket;
   };
   tracker_comment: { args: { ticket: TicketRef; markdown: string }; result: null };
+  tracker_append_body: { args: { ticket: TicketRef; markdown: string }; result: null };
   /** Files a ticket in the first view of the project's tracker (quick capture, #584). */
   tracker_create: { args: { project_id: ProjectId; title: string; body_md: string }; result: Ticket };
   tracker_assign: { args: { ticket: TicketRef; assignee: Assignee }; result: Ticket };
@@ -543,6 +544,7 @@ export const COMMAND_NAMES = [
   'tracker_transition',
   'tracker_move',
   'tracker_comment',
+  'tracker_append_body',
   'tracker_create',
   'tracker_assign',
   'tracker_assignable_users',
@@ -805,6 +807,7 @@ export const trackerTransitions = wrap('tracker_transitions');
 export const trackerTransition = wrap('tracker_transition');
 export const trackerMove = wrap('tracker_move');
 export const trackerComment = wrap('tracker_comment');
+export const trackerAppendBody = wrap('tracker_append_body');
 export const trackerCreate = wrap('tracker_create');
 export const trackerAssign = wrap('tracker_assign');
 export const trackerAssignableUsers = wrap('tracker_assignable_users');

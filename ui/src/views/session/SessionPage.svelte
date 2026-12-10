@@ -55,6 +55,8 @@
   import RunRail from './RunRail.svelte';
   import { lastOf, openLink, startedAt, stepNotes } from './run';
   import ShipPanel from './ShipPanel.svelte';
+  import { endSteer, pendingOf, steerUi } from './steer.svelte';
+  import { successorOf } from './steer';
   import StripMap from './StripMap.svelte';
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
@@ -205,6 +207,15 @@
     if (row?.run) held[content.id] = row.run.run_id;
   });
   $effect(() => {
+    const prev = runId;
+    const waiting = pendingOf(prev);
+    if (!waiting || waiting.control === 'pause') return;
+    const next = successorOf(workflowRuns.list, waiting);
+    if (!next) return;
+    held[content.id] = next.run_id;
+    endSteer(prev);
+  });
+  $effect(() => {
     if (visible) return workflowRuns.watch();
   });
   $effect(() => {
@@ -282,7 +293,8 @@
     if (!visible || !focused) return;
     const off = pageKeys({
       'page.leave': () => {
-        if (inlineConfirm.pending) inlineConfirm.cancel();
+        if (steerUi.close) steerUi.close();
+        else if (inlineConfirm.pending) inlineConfirm.cancel();
         else if (!attempts?.closeDiff() && tabId === GLOBAL) back();
       },
       'page.terminal': () => {
@@ -457,8 +469,8 @@
         {#if runOwn && runDetail && (!narrow.current || side === 'run')}
           <RunRail detail={runDetail} run={runOwn} />
         {/if}
-        {#if runOwn && runDetail && narrow.current && side === 'run'}
-          <RunAside detail={runDetail} />
+        {#if runOwn && runDetail && row && narrow.current && side === 'run'}
+          <RunAside detail={runDetail} run={runOwn} {row} />
         {/if}
         {#if runOwn && !runDetail && narrow.current && side === 'run'}
           <p class="muted" data-testid="run-left-state">
@@ -535,7 +547,7 @@
         </aside>
       {:else if runOwn && !narrow.current}
         <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
-          {#if runDetail}<RunAside detail={runDetail} />{/if}
+          {#if runDetail && row}<RunAside detail={runDetail} run={runOwn} {row} />{/if}
         </aside>
       {/if}
     </div>

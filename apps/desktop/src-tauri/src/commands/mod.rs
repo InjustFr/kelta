@@ -185,6 +185,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tracker::tracker_transition,
         tracker::tracker_move,
         tracker::tracker_comment,
+        tracker::tracker_append_body,
         tracker::tracker_create,
         tracker::tracker_assign,
         tracker::tracker_assignable_users,
