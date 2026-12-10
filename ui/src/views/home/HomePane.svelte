@@ -7,7 +7,6 @@
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId, ProjectInfo } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
-  import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
   import {
     Button,
@@ -65,6 +64,7 @@
     dropped,
     dropRow,
     homeRows,
+    isIdle,
     kindOf,
     openRow,
     sectionOf,
@@ -178,7 +178,9 @@
     settled
       .map((l) => {
         const narrowed = (rs: HomeRow[]) =>
-          home.filter ? rs.filter((r) => r.terminal == null && bucketOf(r) === home.filter) : rs;
+          home.filter
+            ? rs.filter((r) => r.terminal == null && !isIdle(r) && bucketOf(r) === home.filter)
+            : rs;
         return {
           ...l,
           words: phrases(counts(rowsOf(l)))
@@ -401,7 +403,7 @@
     ...(cur ? [{ ids: ['page.terminal'] }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     ...(decision?.footerKeys() ?? []),
-    ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
+    ...(visible.some((r) => kindOf(r)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),

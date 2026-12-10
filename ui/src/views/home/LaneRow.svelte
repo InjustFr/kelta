@@ -25,7 +25,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf, wordOf } from './lanes';
-  import type { HomeRow } from './rows';
+  import { isIdle, type HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -41,6 +41,7 @@
   let { row, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
 
   const shown = $derived(shownState(row));
+  const word = $derived(wordOf(row));
   const detail = $derived(detailOf(row));
   const track = $derived(trackOf(row));
 
@@ -63,6 +64,7 @@
   class="row"
   class:selected
   class:target
+  class:closed={row.state === 'finished' && isIdle(row)}
   data-testid="home-row"
   data-id={row.id}
   data-lane
@@ -98,10 +100,10 @@
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}<span
-        class="word"
-        data-mark={STATE_MARK[shown]}>{t(wordOf(row))}</span
-      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
+      />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}{#if word}<span
+          class="word"
+          data-mark={STATE_MARK[shown]}>{t(word)}</span
+        >{/if}{#if detail}<span class="detail">{word ? ', ' : ''}{detail}</span>{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
@@ -148,6 +150,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 var(--k-s3) 0 var(--k-s1);
+  }
+  .row.closed .title {
+    color: var(--ink-3);
   }
   .title.wide {
     grid-column: 2 / 4;

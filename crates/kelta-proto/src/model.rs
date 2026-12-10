@@ -356,6 +356,13 @@ pub struct ClaudeMeta {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub activity: Option<String>,
+    /// The test and check commands Claude ran, newest first (#902), in memory only.
+    #[serde(default)]
+    pub tests: Vec<ClaudeTestRun>,
+    /// The session's first prompt (#902), in memory only.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub first_prompt: Option<String>,
     /// The open MCP `ask` question (#356), in memory only; the next input to the session clears it.
     #[serde(default)]
     #[ts(optional = nullable)]
@@ -382,6 +389,26 @@ pub enum ClaudeTaskState {
     Pending,
     InProgress,
     Completed,
+}
+
+/// One test or check command Claude ran through its `Bash` tool (#902).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ClaudeTestRun {
+    pub tool_use_id: Option<String>,
+    pub command: String,
+    pub state: ClaudeTestState,
+    pub exit_code: Option<i32>,
+    pub started_ms: u64,
+    pub ended_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ClaudeTestState {
+    Running,
+    Passed,
+    Failed,
+    Stopped,
 }
 
 /// MCP `ask` (#356): a question with one button per option, answered by typing the option.

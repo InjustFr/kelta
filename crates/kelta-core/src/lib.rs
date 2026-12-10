@@ -733,6 +733,7 @@ impl CoreApi for Core {
         self.remember_permission_mode(id, payload);
         self.claude_runs_hook(id, payload);
         self.apply_tasks(id, payload);
+        self.apply_tests(id, payload);
         self.apply_claude_activity(id, payload);
     }
     fn claude_permission_mode(&self) -> Option<kelta_proto::settings::PermissionMode> {

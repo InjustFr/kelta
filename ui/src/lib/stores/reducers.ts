@@ -98,7 +98,7 @@ export interface RecentStep {
   done: boolean;
 }
 
-export const RECENT_MAX = 6;
+export const RECENT_MAX = 10;
 
 export function recordRecent(
   list: RecentStep[],

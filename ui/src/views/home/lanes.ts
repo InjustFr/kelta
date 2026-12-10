@@ -1,12 +1,12 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo, WorkItem } from '$lib/gen';
-import { t, tn } from '$lib/i18n/index.svelte';
+import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { isRunning, reasonOf, reasonOfRun, STATE_WORD, stateOf, type RunState } from '$lib/state';
 import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { DECISION_WORD, inLane, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
+import { DECISION_WORD, inLane, isIdle, isPlain, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
 
 const STATE_LINE: Record<RunState, LineState> = {
   needs: 'needs',
@@ -20,10 +20,16 @@ const STATE_LINE: Record<RunState, LineState> = {
 type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 
 export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
-  r.state === 'turn' && !kindOf(r) ? 'working' : r.state;
+  r.state === 'turn' && r.item?.auto_finish ? 'working' : r.state;
 
-export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string =>
-  kindOf(r) === 'review' ? DECISION_WORD.review : STATE_WORD[shownState(r)];
+/** A plain session says "Asks you" or nothing; a run and a row of attempts keep the six words. An idle or closed one has none, so ''. */
+export const wordOf = (
+  r: Pick<HomeRow, 'state' | 'item' | 'attempts' | 'session' | 'run' | 'terminal'>,
+): string => {
+  if (kindOf(r) === 'review') return DECISION_WORD.review;
+  if (isIdle(r)) return '';
+  return isPlain(r) && r.state === 'needs' ? msg('Asks you') : STATE_WORD[shownState(r)];
+};
 
 const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.pr?.state === 'merged';
 
@@ -92,7 +98,7 @@ export function counts(
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
-    if (r.terminal != null) continue;
+    if (r.terminal != null || isIdle(r)) continue;
     const b = bucketOf(r);
     if (b !== 'done' || (r.run && !isStopped(r))) c[b]++;
   }
@@ -170,7 +176,8 @@ export function lanes(
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
     const mine = rows.filter((r) => laneOf(r) === key);
-    const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
+    const isOpen = (r: HomeRow) =>
+      r.state !== 'finished' || r.terminal != null || keep?.has(r.id) || (isPlain(r) && r.at >= midnight);
     const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
     const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
     const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));

@@ -25,7 +25,7 @@ import { reasonOf, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, ICON_FOR, isIconName } from '$lib/ui';
 
 import { shownState, trackOf, wordOf } from '../../views/home/lanes';
-import { GROUPS, homeRows, isRunRow, type BaseRow } from '../../views/home/rows';
+import { GROUPS, homeRows, isIdle, isRunRow, type BaseRow } from '../../views/home/rows';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -109,10 +109,8 @@ export function itemText(item: PaletteItem): string {
 /** Detail segments are separated by space, not middle dots (DESIGN §3). */
 const SEP = '\u2002\u2002';
 
-const asRow = (r: BaseRow): Pick<PaletteItem, 'state' | 'word'> => ({
-  state: shownState(r),
-  word: wordOf(r),
-});
+const asRow = (r: BaseRow): Pick<PaletteItem, 'state' | 'word'> =>
+  isIdle(r) ? {} : { state: shownState(r), word: wordOf(r) };
 
 function projectName(id: ProjectId): string {
   return projects.byId(id)?.name ?? id;
@@ -123,6 +121,10 @@ function sessionDetail(s: SessionInfo): string {
   // The kind only adds information when the session was renamed ("claude" titled "claude" says it twice).
   return [kind === s.name ? null : kind, reasonOf(s)].filter(Boolean).join(SEP);
 }
+
+/** A Claude session with no row has no status: only Asks you, Working and Failed show; a shell shows its icon unless it failed (DIRECTION §7). */
+const shownOnSession = (s: SessionInfo): boolean =>
+  s.kind.type === 'claude' ? !['turn', 'finished'].includes(stateOf(s)) : !!s.exit_code;
 
 export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
   const open = new Set(unfinishedWork().map((w) => w.id));
@@ -146,7 +148,7 @@ export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): Palet
       project: projectName(s.project_id),
       icon: sessionIcon(s.kind),
       // Shells and editors show their object icon unless they failed (DIRECTION §7).
-      ...(s.kind.type === 'claude' || s.exit_code ? { state: stateOf(s) } : {}),
+      ...(shownOnSession(s) ? { state: stateOf(s) } : {}),
       run: () => void revealSession(s.id),
     }));
 }
@@ -155,7 +157,7 @@ export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): Palet
 function workState(w: WorkItem): RunState | undefined {
   const states = w.session_ids.flatMap((id) => {
     const s = sessions.get(id);
-    return s?.kind.type === 'claude' ? [stateOf(s)] : [];
+    return s && s.kind.type === 'claude' && shownOnSession(s) ? [stateOf(s)] : [];
   });
   return GROUPS.find((g) => states.includes(g));
 }

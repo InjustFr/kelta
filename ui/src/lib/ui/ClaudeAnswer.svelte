@@ -15,6 +15,7 @@
     session: SessionInfo;
     /** After an answer or Esc: the caller takes the keys back (the answered block goes away). */
     onleave?: () => void;
+    onsent?: () => void;
     /** The session's last lines: Claude's own numbered prompt (needs_input) is read from them. */
     tail?: string;
     /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
@@ -22,7 +23,15 @@
     placeholder?: string;
     draft?: string;
   }
-  let { session, onleave, tail = '', numbered = true, placeholder, draft = $bindable('') }: Props = $props();
+  let {
+    session,
+    onleave,
+    onsent,
+    tail = '',
+    numbered = true,
+    placeholder,
+    draft = $bindable(''),
+  }: Props = $props();
 
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
   const busy = $derived(session.status === 'needs_input');
@@ -44,8 +53,10 @@
     if (!text || busy) return;
     // Emptied first so a second Enter cannot send it twice; put back if it failed.
     draft = '';
-    if (await answer(session.id, text)) onleave?.();
-    else if (!draft) draft = text;
+    if (await answer(session.id, text)) {
+      onsent?.();
+      onleave?.();
+    } else if (!draft) draft = text;
   }
 
   function onkeydown(e: KeyboardEvent): void {

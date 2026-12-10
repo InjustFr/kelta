@@ -2,6 +2,8 @@
   /** One footer entry: the action ids whose chords show (several: a `first–last` range when `range`), and its word. `keep`: never the one hidden when the line runs out. */
   export interface FooterKey {
     ids: readonly string[];
+    /** Literal chords shown in place of the ids' own (keys that are no action, like the ones of a field). */
+    chords?: readonly string[];
     label?: string;
     range?: boolean;
     keep?: boolean;
@@ -21,14 +23,14 @@
 
   const shown = $derived(
     keys.flatMap((k) => {
-      const chords = k.ids.map(chordFor);
+      const chords = k.chords ?? k.ids.map(chordFor);
       if (chords.some((c) => c === undefined)) return [];
       return [
         {
           chords: chords as string[],
           range: !!k.range,
           keep: !!k.keep,
-          label: k.label ?? t(actionMeta(k.ids[0]!)?.label ?? ''),
+          label: k.label ?? t(actionMeta(k.ids[0] ?? '')?.label ?? ''),
         },
       ];
     }),

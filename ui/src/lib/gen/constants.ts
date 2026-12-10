@@ -92,4 +92,4 @@ export const PLUGIN_METHODS = [
   "kv.list"
 ] as const;
 
-export const HOOK_EVENTS = ["SessionStart","UserPromptSubmit","PermissionRequest","Notification","PreToolUse","PostToolUse","Stop","StopFailure","SessionEnd","SubagentStart","SubagentStop"] as const;
+export const HOOK_EVENTS = ["SessionStart","UserPromptSubmit","PermissionRequest","Notification","PreToolUse","PostToolUse","PostToolUseFailure","Stop","StopFailure","SessionEnd","SubagentStart","SubagentStop"] as const;

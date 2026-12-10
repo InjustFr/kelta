@@ -510,6 +510,8 @@ Per Claude session, Kelta writes `<runtime>/s/<sid8>/claude-settings.json` (0600
                            "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "async": true, "timeout": 5 } ] } ],
   "PostToolUse":       [ { "matcher": "*",
                            "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "async": true, "timeout": 5 } ] } ],
+  "PostToolUseFailure": [ { "matcher": "*",
+                           "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "async": true, "timeout": 5 } ] } ],
   "Stop":              [ { "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "async": true, "timeout": 5 } ] } ],
   "StopFailure":       [ { "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "async": true, "timeout": 5 } ] } ],
   "SessionEnd":        [ { "hooks": [ { "type": "command", "command": "'<data>/bin/current/kelta-ctl' hook", "timeout": 5 } ] } ],

@@ -39,8 +39,10 @@ export function detectMenu(tail: string): MenuOption[] | null {
 
 /** A typed reply: bracketed paste, then Enter as its own write (like `work_send`). A retry of the returned send resumes at the write that failed. */
 export function replySender(id: SessionId, text: string): () => Promise<void> {
-  // No control bytes: an ESC could close the bracket and run keys in Claude's TUI.
-  const clean = [...text].filter((c) => c >= ' ' && c !== '\x7f').join('');
+  // Newlines stay, every other control byte goes: an ESC could close the bracket and run keys in Claude's TUI.
+  const clean = [...text.replace(/\r\n?/g, '\n')]
+    .filter((c) => (c >= ' ' && c !== '\x7f') || c === '\n')
+    .join('');
   let pasted = false;
   return async () => {
     if (!pasted) {

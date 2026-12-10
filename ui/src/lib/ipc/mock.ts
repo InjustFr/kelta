@@ -1249,6 +1249,7 @@ export function createMockTransport(options: MockOptions = {}): {
               files_touched: [],
               hooks_active: true,
               tasks: [],
+              tests: [],
             }
           : null,
       editor: kind.type === 'editor' ? { adapter: kind.adapter, socket: null } : null,
@@ -1616,6 +1617,10 @@ export function createMockTransport(options: MockOptions = {}): {
       if (s.claude?.question && data[0] !== 0x1b) {
         s.claude.question = null;
         emit({ type: 'session.updated', session: clone(s) });
+      }
+      // Like core (`interrupts()`): a lone ESC ends a working turn.
+      if (data.length === 1 && data[0] === 0x1b && s.claude && s.status === 'working') {
+        updateSession(s, { status: 'waiting_user', last_output_ms: Date.now() });
       }
       // Echo input back like a cooked tty.
       const text = new TextDecoder().decode(data).replace(/\r/g, '\r\n');

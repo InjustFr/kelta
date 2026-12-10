@@ -524,7 +524,7 @@ describe('the decision queue (#656)', () => {
   const A003 = '0199a6b2-0000-7000-8000-00000000a003';
   const reviewOf = () => prOf(work.get(A003)!)!;
 
-  it('has one decision of each kind: question, turn, review, failed', async () => {
+  it('has one decision of each kind: question, review, failed; an idle plain session is none', async () => {
     await reviews.load({ kind: 'all' }, 'authored');
     workflowRuns.list = [];
     sessions.byId = Object.fromEntries(
@@ -537,7 +537,7 @@ describe('the decision queue (#656)', () => {
             : x,
       ]),
     );
-    expect(decisions().map(kindOf).sort()).toEqual(['failed', 'question', 'review', 'turn']);
+    expect(decisions().map(kindOf).sort()).toEqual(['failed', 'question', 'review']);
   });
 
   it('an armed merge is no decision', async () => {
@@ -566,9 +566,9 @@ describe('the decision queue (#656)', () => {
       'a state past pr_open',
       () => work.upsert({ ...work.get(A003)!, state: { kind: 'merged', detail: null } }),
     ],
-  ])('%s is a Your turn, not a review ready', async (_, mutate) => {
+  ])('%s is no decision, not a review ready', async (_, mutate) => {
     await reviews.load({ kind: 'all' }, 'authored');
     mutate();
-    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBe('turn');
+    expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
   });
 });
