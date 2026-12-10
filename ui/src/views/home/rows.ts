@@ -68,6 +68,11 @@ export interface HomeRow {
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
+/** A session's last known activity; a restored one that never ran since has none (its `created_at` is the restart), so it reads as old. */
+function lastActiveMs(s: SessionInfo): number {
+  return s.status_at_ms ?? (s.lifecycle === 'dormant' ? 0 : (s.last_output_ms ?? Date.parse(s.created_at)));
+}
+
 /** Kelta's Claude sessions Home lists: those of open projects. */
 export function listedSessions(
   all: readonly SessionInfo[],
@@ -78,10 +83,7 @@ export function listedSessions(
     (s) =>
       s.kind.type === 'claude' &&
       isOpen(s.project_id) &&
-      !(
-        stateOf(s, now) === 'finished' &&
-        now - (s.status_at_ms ?? s.last_output_ms ?? Date.parse(s.created_at)) > FINISHED_LIST_MS
-      ),
+      !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS),
   );
 }
 

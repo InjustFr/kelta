@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::common::*;
 use kelta_proto::api::CoreApi;
 use kelta_proto::ids::{ProjectId, SessionId};
-use kelta_proto::model::{Lifecycle, RestorePolicy, SessionKind, SpawnRequest};
+use kelta_proto::model::{Lifecycle, RestorePolicy, SessionKind, SessionStatus, SpawnRequest, StatusChange};
 use kelta_proto::settings::{RestoreMode, Settings};
 use kelta_proto::term::TerminalEvent;
 use kelta_proto_testing::{FakeTerminalHost, RecordingSink};
@@ -156,6 +156,50 @@ async fn dormant_sessions_spawn_on_first_attach() {
     h.core.session_attach(&seeded.tool, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     assert_eq!(term.with_session(&seeded.tool, |s| s.generation).unwrap(), gen1 + 1);
     assert_eq!(term.spawned_ids().len(), 4);
+}
+
+#[tokio::test]
+async fn a_restored_session_keeps_its_last_status_time() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let claude = h
+        .core
+        .session_spawn(req(
+            SessionKind::Claude,
+            Some("claude"),
+            &["--session-id", "U-1"],
+            RestorePolicy::None,
+        ))
+        .await
+        .unwrap();
+    let never_ran = h
+        .core
+        .session_spawn(req(
+            SessionKind::Claude,
+            Some("claude"),
+            &["--session-id", "U-2"],
+            RestorePolicy::None,
+        ))
+        .await
+        .unwrap();
+    let change = StatusChange {
+        status: SessionStatus::Done,
+        preview: None,
+        file_edited: None,
+        raw_event: "t".into(),
+        session_uuid: None,
+    };
+    h.core.session_apply_hook(&claude.id, change).await.unwrap();
+    let at = h.core.session_get(&claude.id).unwrap().status_at_ms;
+    assert!(at.is_some());
+    h.core.shutdown().await.unwrap();
+
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    settle().await;
+    let restored = h.core.session_get(&claude.id).unwrap();
+    assert_eq!(restored.lifecycle, Lifecycle::Dormant);
+    assert_eq!(restored.status_at_ms, at);
+    assert_eq!(h.core.session_get(&never_ran.id).unwrap().status_at_ms, None);
 }
 
 #[tokio::test]

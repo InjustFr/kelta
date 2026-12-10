@@ -306,6 +306,19 @@ describe('Home rows (#658)', () => {
     expect(listed.map((x) => x.id)).toEqual(['recent', 'failed']);
   });
 
+  it('a restored session that never ran since has no activity time and is not listed as finished', () => {
+    const NOW = 1_800_000_000_000;
+    const restored = s({
+      id: 'r',
+      lifecycle: 'dormant',
+      status_at_ms: null,
+      last_output_ms: null,
+      created_at: new Date(NOW).toISOString(),
+    });
+    const yesterday = s({ id: 'y', lifecycle: 'dormant', status_at_ms: NOW - 3_600_000 });
+    expect(listedSessions([restored, yesterday], () => true, NOW).map((x) => x.id)).toEqual(['y']);
+  });
+
   it('projectOfCwd matches a repo path or a path below it, not a sibling prefix', () => {
     const shop = proj('shop');
     expect(projectOfCwd([shop], '/code/shop/src')).toBe(shop);
