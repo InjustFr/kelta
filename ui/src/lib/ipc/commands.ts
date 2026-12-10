@@ -17,6 +17,7 @@ import type {
   ClaudeRun,
   WorkflowBoard,
   WorkflowRecentRun,
+  WorkflowRunDetail,
   ClipboardKind,
   Column,
   Cursor,
@@ -243,6 +244,8 @@ export interface Commands {
   workflow_board: { args: { workflow?: string | null }; result: WorkflowBoard };
   /** The runs of the last 24 h of every workflow, each with its workflow's phase titles (#598). */
   workflow_runs_recent: { args: NoArgs; result: WorkflowRecentRun[] };
+  /** One run of any workflow, read on demand from Claude's files: steps, agents, reported facts, result (#900). */
+  workflow_run_detail: { args: { session_uuid: string; run_id: string }; result: WorkflowRunDetail };
   terminal_set_palette: { args: { palette: TerminalPalette }; result: null };
   // ---- tickets -----------------------------------------------------------------------------
   tracker_list: {
@@ -530,6 +533,7 @@ export const COMMAND_NAMES = [
   'claude_run_tail',
   'workflow_board',
   'workflow_runs_recent',
+  'workflow_run_detail',
   'terminal_set_palette',
   'tracker_list',
   'tracker_get',
@@ -756,6 +760,7 @@ export const claudeRunsList = wrap('claude_runs_list');
 export const claudeRunTail = wrap('claude_run_tail');
 export const workflowBoard = wrap('workflow_board');
 export const workflowRunsRecent = wrap('workflow_runs_recent');
+export const workflowRunDetail = wrap('workflow_run_detail');
 export const terminalSetPalette = wrap('terminal_set_palette');
 
 /** Normalizes what a Tauri raw channel delivers into bytes. */

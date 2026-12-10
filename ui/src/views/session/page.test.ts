@@ -41,7 +41,11 @@ describe('stations', () => {
     const phases = ['Triage', 'Code', 'Deploy'];
     const s = stations({
       state: 'finished',
-      run: run({ phases, phase: 'Code', result_status: 'merged' }),
+      run: run({
+        phases,
+        phase: 'Code',
+        pr: { url: 'https://github.com/a/b/pull/1', state: 'merged' },
+      }),
       item: null,
     });
     expect(states(s)).toEqual(['passed', 'passed', 'now']);

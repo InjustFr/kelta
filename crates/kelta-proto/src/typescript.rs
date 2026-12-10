@@ -78,6 +78,8 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         FinishMergedReport, SkippedItem, ShipOrigin, ReviewDelta, DeltaFile, FileDiff, NoteState, ReviewNote, ReviewNotes,
         NextUpItem, NextUp, LocalTags, LocalTag, WorkflowInfo, WorkflowSource, WorkflowStart, ClaudeRun, ClaudeRunPhase, ClaudeRunAgent, OutsideSession,
         WorkStatus, WorkEvent, SinceYouLooked, TranscriptLine, WorkflowBoard, WorkflowBoardPhase, WorkflowBoardRun, WorkflowRecentRun,
+        RunOutcome, RunPr, WorkflowRunDetail, RunStepState, RunStep, RunAgentState, RunAgent, RunCommand, FactSource, RunFact,
+        FactCheckStatus, FindingSeverity, Fact,
         // tracker / codehost
         TrackerKind, TrackerCaps, User, TicketRef, StatusCategory, Status, Ticket, BodyFormat,
         Comment, TicketDetail, Transition, Column, Cursor, Page<Ticket>, Assignee, AccountError,

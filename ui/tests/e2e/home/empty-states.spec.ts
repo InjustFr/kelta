@@ -279,7 +279,7 @@ test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stay
     }
     mock.emit({ type: 'outside.removed', id: 'out-1' });
     for (const run of mock.state.workflowRuns) {
-      Object.assign(run, { status: 'completed', result_status: 'merged', ended_at_ms: Date.now() });
+      Object.assign(run, { status: 'completed', outcome: 'done', ended_at_ms: Date.now() });
       mock.emit({ type: 'workflow.updated', run: structuredClone(run) } as never);
     }
   });

@@ -85,6 +85,18 @@ fn env(root: &Path) -> (H, PathBuf) {
 }
 
 #[tokio::test]
+async fn workflow_run_detail_refuses_unsafe_ids_and_unknown_runs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, _) = env(tmp.path());
+    for (uuid, run) in [("../x", "wf_a"), ("s1", "a/b"), ("", "wf_a"), ("s1", "wf_a.json")] {
+        let e = h.core.workflow_run_detail(uuid.into(), run.into()).await.unwrap_err();
+        assert_eq!(e.code, ErrorCode::InvalidArgument, "{uuid} {run}");
+    }
+    let e = h.core.workflow_run_detail("no-such-session".into(), "wf_none".into()).await.unwrap_err();
+    assert_eq!((e.code, e.message.as_str()), (ErrorCode::NotFound, "workflow run wf_none"));
+}
+
+#[tokio::test]
 async fn lists_repo_and_home_workflows_and_the_repo_shadows_home() {
     let tmp = tempfile::tempdir().unwrap();
     let (h, repo) = env(tmp.path());
@@ -234,6 +246,14 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     assert!(std::fs::read_to_string(&ticket_md).unwrap().starts_with("# SHOP-142: "));
     assert_eq!(json["ticket"]["key"], "SHOP-142");
     assert_eq!(json["ticket"]["file"], ticket_md.to_string_lossy().as_ref());
+    assert_eq!(json["kelta"]["v"], 1);
+    let facts = json["kelta"]["facts"].as_array().unwrap();
+    assert_eq!(facts.len(), 1);
+    assert_eq!(facts[0]["kind"], "subject");
+    assert_eq!(facts[0]["key"], "SHOP-142");
+    assert_eq!(facts[0]["url"], json["ticket"]["url"]);
+    assert_eq!(facts[0]["title"], json["ticket"]["title"]);
+    assert_eq!(facts[0]["project"], "shop");
 
     let items = h.core.work_list(None).await.unwrap();
     assert_eq!(items.len(), 1);

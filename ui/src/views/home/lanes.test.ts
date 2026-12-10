@@ -330,13 +330,13 @@ describe('a completed run that needs you (#707)', () => {
     id: 'b',
     state: 'failed',
     at,
-    run: { status: 'completed', result_status: 'blocked' } as WorkflowRecentRun,
+    run: { status: 'completed', outcome: 'failed' } as WorkflowRecentRun,
   });
   const undoable = row({
     id: 'n',
     state: 'turn',
     at,
-    run: { status: 'completed', result_status: 'not-doable' } as WorkflowRecentRun,
+    run: { status: 'completed', outcome: 'needs_you' } as WorkflowRecentRun,
   });
 
   it('sits in the open list, not the done fold, and counts as failed or your turn', () => {
@@ -454,7 +454,10 @@ describe('trackOf', () => {
       at: 2,
       state: 'ended',
     });
-    const done = { ...run('Triage'), result_status: 'merged' } as WorkflowRecentRun;
+    const done = {
+      ...run('Triage'),
+      pr: { url: 'https://github.com/a/b/pull/1', state: 'merged' },
+    } as unknown as WorkflowRecentRun;
     expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({
       at: 3,
       count: 4,

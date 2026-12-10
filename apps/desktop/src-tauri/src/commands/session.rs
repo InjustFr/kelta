@@ -177,6 +177,16 @@ pub async fn workflow_runs_recent(core: State<'_, Arc<Core>>) -> Res<Vec<Workflo
     core.workflow_runs_recent().await
 }
 
+/// One workflow run read on demand from Claude's files: steps, agents, facts, result (#900).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn workflow_run_detail(
+    core: State<'_, Arc<Core>>,
+    session_uuid: String,
+    run_id: String,
+) -> Res<WorkflowRunDetail> {
+    core.workflow_run_detail(session_uuid, run_id).await
+}
+
 /// Pushed on theme change (OSC 4/10/11/12 replies).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn terminal_set_palette(core: State<'_, Arc<Core>>, palette: TerminalPalette) -> Res<()> {

@@ -29,7 +29,7 @@
     sessionId ? sessions.runs[sessionId]?.find((r) => r.run_id === run.run_id) : undefined,
   );
   // Why it failed or stopped, else its outcome: replaces the bare status that read "Failed failed" (#651).
-  const reason = $derived(sentence(reasonOfRun(run) ?? run.result_status ?? ''));
+  const reason = $derived(sentence(reasonOfRun(run) ?? ''));
   const phases = $derived(detailPhases(run, claude));
   const logs = $derived(claude?.logs.slice(-10) ?? []);
   const browser = $derived(!settings.trackerViews);
