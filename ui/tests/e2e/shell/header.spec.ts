@@ -71,7 +71,7 @@ for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
         await boot(page, mac ? 'macos' : 'linux');
         const h = page.getByTestId('app-header');
         const hb = (await h.boundingBox())!;
-        expect(hb.height).toBe(44);
+        expect(hb.height).toBe(40);
         for (const id of ['mark', 'header-home', 'header-terminals', 'header-find', 'header-new']) {
           const b = (await page.getByTestId(id).boundingBox())!;
           expect(b.y, id).toBeGreaterThanOrEqual(hb.y);

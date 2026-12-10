@@ -75,7 +75,7 @@
     display: flex;
     align-items: center;
     gap: var(--k-s5);
-    height: 44px;
+    height: var(--k-h-app-header);
     flex: none;
     min-width: 0;
     overflow: hidden;

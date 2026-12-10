@@ -1,7 +1,7 @@
 // Home (#658): every work item grouped by project, each on its own line track, with the keys.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, cssColor, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -118,7 +118,7 @@ test('a lane per open project: trunk, name, branch, counts in words; the headlin
     await expect(h.getByTestId('line-trunk')).toHaveCount(1);
     await expect(h.locator('.name')).not.toBeEmpty();
   }
-  await expect(page.getByTestId('home-stations')).toHaveText('PlanBuildReviewShipDone');
+  await expect(page.getByTestId('home-stations')).toHaveText(/^\s*PlanBuildReviewShipDone\s*StatusIn state$/);
   const shown = await rowsOf(page).count();
   const folded = numbers((await page.getByTestId('home-fold').allTextContents()).join(' '));
   expect(numbers((await page.getByTestId('home-headline').textContent())!)).toBe(shown + folded);
@@ -462,7 +462,7 @@ test('Home shows keycaps only in the footer, tooltips and menus', async ({ page 
   expect(stray).toBe(0);
 });
 
-test('worst case: 80-character titles ellipsize at 300px, 200 sessions scroll without layout shift', async ({
+test('worst case: 80-character titles ellipsize at 240px in compact, 200 sessions scroll without layout shift', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 900, height: 800 });
@@ -493,13 +493,13 @@ test('worst case: 80-character titles ellipsize at 300px, 200 sessions scroll wi
   expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
   expect(
     await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
-  ).toEqual([28]);
+  ).toEqual([24]);
   const first = row(page, 'w-0').locator('.title');
   expect(await first.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
-  expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(300);
+  expect(await first.evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(240);
   expect(await list.evaluate((e) => e.clientWidth)).toBe(w0);
   expect(await list.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
-  const header = page.getByTestId('view-header');
+  const header = page.getByTestId('home-headline');
   const before = await header.boundingBox();
   await list.evaluate((e) => (e.scrollTop = e.scrollHeight));
   expect(await header.boundingBox()).toEqual(before);
@@ -552,7 +552,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await failed.focus();
   await expect(failed).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(listbox(page)).toHaveAttribute('aria-activedescendant', /^home-row-.+/);
+  await expect(page.getByTestId('home-list').locator('[aria-selected="true"]')).toHaveCount(1);
   await expect(listbox(page)).toBeFocused();
   await page.waitForTimeout(3100);
   await page.getByTestId('header-terminals').click();
@@ -621,6 +621,9 @@ test('since you looked: a finished or failed work that left Home never resumes',
   const rows = page.getByTestId('home-since').getByTestId('home-since-row');
   await rows.filter({ hasText: 'Released' }).click();
   await expect(page.getByTestId('toasts')).toContainText('no pull request');
+  await page.evaluate(() =>
+    window.__kelta!.stores.toasts.list.forEach((e) => window.__kelta!.stores.toasts.dismiss(e.id)),
+  );
   await rows.filter({ hasText: 'Failed at gate' }).click();
   await expect.poll(async () => (await callsOf(page, 'open_external')).length).toBe(1);
   expect(await callsOf(page, 'work_resume')).toHaveLength(0);
@@ -833,4 +836,65 @@ test('holding J moves the focus and runs no animation (#662)', async ({ page }) 
   }
   await page.keyboard.up('j');
   await expect(row(page, all[4]!)).toHaveAttribute('aria-selected', 'true');
+});
+
+test.describe('compact at 900x600', () => {
+  test.use({ viewport: { width: 900, height: 600 } });
+
+  test('30 items: at least 12 lanes in view, 24px rows, no view header, the headline at the top, nothing cut', async ({
+    page,
+  }) => {
+    await open(page);
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+      for (let i = 0; i < 30; i++) {
+        const s = {
+          ...structuredClone(src),
+          id: `c-${i}`,
+          title: `Item ${i}`,
+          name: `Item ${i}`,
+          work_item_id: null,
+          status: 'working' as const,
+        };
+        mock.state.sessions.push(s);
+        mock.emit({ type: 'session.updated', session: s });
+      }
+    });
+    await expect(row(page, 'c-29')).toBeAttached();
+    await expect(page.getByTestId('view-header')).toBeHidden();
+    expect((await page.getByTestId('home-headline').boundingBox())!.y).toBeLessThanOrEqual(60);
+    const inView = await page.getByTestId('home-list').evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      return [...list.querySelectorAll('[data-lane]')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top >= box.top && r.bottom <= box.bottom;
+      }).length;
+    });
+    expect(inView).toBeGreaterThanOrEqual(12);
+    expect(
+      await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+    ).toEqual([24]);
+    await expect(page.getByTestId('home-stations')).toContainText('Status');
+    await expect(page.getByTestId('home-stations')).toContainText('In state');
+    expect(await clippedText(page, 'home-pane')).toEqual([]);
+  });
+});
+
+test('at 1100x720 the key footer shows every key whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await open(page);
+  await row(page, SESSIONS.shopClaude).click();
+  const footer = page.getByTestId('key-footer');
+  await expect(footer).toContainText('Move');
+  const clipped = await footer.evaluate((f) => {
+    const box = f.getBoundingClientRect();
+    return [...f.querySelectorAll<HTMLElement>('.item')]
+      .filter((i) => {
+        const r = i.getBoundingClientRect();
+        return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
+      })
+      .map((i) => i.textContent);
+  });
+  expect(clipped).toEqual([]);
 });

@@ -330,7 +330,7 @@
     flex-direction: column;
     gap: var(--k-s1);
     box-sizing: border-box;
-    min-height: 132px;
+    min-height: var(--k-h-decision);
     padding: var(--k-s2) var(--k-s4);
     background: var(--signal-wash);
     border-left: 2px solid var(--signal);
@@ -388,5 +388,26 @@
   .context.long {
     -webkit-line-clamp: 3;
     line-clamp: 3;
+  }
+  @media (max-height: 699px), (max-width: 1099px) {
+    .decision {
+      gap: 0;
+      padding: 0 var(--k-s4);
+      margin-bottom: var(--k-s2);
+    }
+    .q {
+      font: var(--type-title);
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    .context,
+    .context.long {
+      font: var(--type-meta);
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    .context + .context {
+      display: none;
+    }
   }
 </style>

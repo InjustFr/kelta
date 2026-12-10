@@ -152,10 +152,19 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-h-control` | `32px` | default control |
 | `--k-h-control-sm` | `28px` | compact control |
 | `--k-h-menu-item` | `28px` | menu item |
+| `--k-h-app-header` | `44px` | app header; 40px in compact density |
+| `--k-h-lane` | `28px` | Home row and project header; 24px in compact density |
+| `--k-w-lane-title` | `300px` | Home title column; 240px in compact density |
+| `--k-w-lane-track` | `280px` | Home track column; 200px in compact density |
+| `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
+| `--k-h-decision` | `132px` | decision panel minimum; 112px in compact density |
+| `--k-h-strip` | `80px` | session strip map; 40px in compact density |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
 | `--k-gutter-hit` | `12px` | pane gutter hit area |
 | `--k-radius-screen` | `0` | panes sit flush |
 | `--k-gap` | `0px` | pane gap, kept for plugins |
+
+Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`.
 
 Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` between regions only. Lists have no card borders: rows are separated by space. No shadows: floating layers carry a 1px `--rule-2` ring (`--k-shadow`). Radii are 4, 6 and 8px, nothing above.
 

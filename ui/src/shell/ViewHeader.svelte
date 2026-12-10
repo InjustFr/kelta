@@ -16,6 +16,7 @@
     runState = null,
     meta,
     description,
+    bare = false,
     children,
   }: {
     icon: string;
@@ -23,6 +24,7 @@
     runState?: RunState | null;
     meta?: Snippet;
     description?: string;
+    bare?: boolean;
     children?: Snippet;
   } = $props();
 
@@ -74,6 +76,7 @@
   data-tauri-drag-region
   data-testid="view-header"
   data-custom={custom || undefined}
+  class:bare={bare && !(custom && !mac)}
 >
   <span class="title" data-tauri-drag-region data-testid="view-header-title"
     >{#if runState}<StateIcon state={runState} label />{:else}<Icon name={icon} size={16} />{/if}<span
@@ -103,6 +106,9 @@
 {/if}
 
 <style>
+  .view-header.bare {
+    display: none;
+  }
   .view-header {
     display: flex;
     align-items: center;

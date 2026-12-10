@@ -6,10 +6,11 @@
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
   import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
-  import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph } from '$lib/ui';
+  import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
+  import { compact } from '$lib/ui/density';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
@@ -114,6 +115,20 @@
   const confirming = $derived(!!row && inlineConfirm.pending === row.id && phase !== 'failed');
 
   const review = $derived(!compare && reviewing(item, phase));
+  type Side = 'centre' | 'plan' | 'pr' | 'log';
+  let pick = $state<Side>('centre');
+  const sides = $derived<{ id: Side; label: string }[]>([
+    { id: 'centre', label: review ? t('Diff') : compare ? t('Attempts') : t('Session') },
+    ...(tasks.length ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
+    ...(item
+      ? [
+          { id: 'pr' as const, label: t('Pull request') },
+          { id: 'log' as const, label: t('Log') },
+        ]
+      : []),
+  ]);
+  const side = $derived(sides.some((s) => s.id === pick) ? pick : 'centre');
+  const here = $derived(visible && focused && (!compact.current || side === 'centre'));
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
@@ -289,8 +304,11 @@
     </header>
     <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
     <div class="cols">
-      <section class="left" data-testid="session-left">
-        {#if tasks.length}
+      {#if compact.current && sides.length > 1}
+        <Tabs items={sides} bind:value={pick} label={t('Session')} />
+      {/if}
+      <section class="left" data-testid="session-left" hidden={compact.current && side === 'centre'}>
+        {#if tasks.length && (!compact.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
@@ -305,22 +323,22 @@
           </Section>
         {/if}
         {#if item}
-          <PullRequest {item} open />
-          <Log {item} />
+          {#if !compact.current || side === 'pr'}<PullRequest {item} open />{/if}
+          {#if !compact.current || side === 'log'}<Log {item} />{/if}
         {/if}
       </section>
-      <section class="centre" data-testid="session-centre">
+      <section class="centre" data-testid="session-centre" hidden={compact.current && side !== 'centre'}>
         {#if compare && row}
-          <Compare {row} active={visible && focused} onleave={() => tabId === GLOBAL && back()} />
+          <Compare {row} active={here} onleave={() => tabId === GLOBAL && back()} />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
-            keys={visible && focused}
+            keys={here}
             onreply={(text) => void reply(text)}
             onleave={() => tabId === GLOBAL && back()}
           />
         {:else if review && item}
-          <DiffView {item} {draft} active={visible && focused} />
+          <DiffView {item} {draft} active={here} />
         {:else if !steer && said}
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
@@ -330,7 +348,7 @@
             {session}
             message={said}
             working={phase === 'working'}
-            focus={visible && focused && turn}
+            focus={here && turn}
             onleave={leaveReply}
           />
         {:else if replying && session}
@@ -356,7 +374,7 @@
 <style>
   .session {
     display: grid;
-    grid-template-rows: 72px 80px minmax(0, 1fr) auto;
+    grid-template-rows: 72px var(--k-h-strip) minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
     background: var(--ground);
@@ -518,6 +536,31 @@
       grid-area: 2 / 2;
       border-left: 0;
       border-top: 1px solid var(--rule-1);
+    }
+  }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    .cols,
+    .cols:has(> .right) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .cols > :global(.k-tabs) {
+      padding: 0 var(--k-s5);
+      border-bottom: 1px solid var(--rule-1);
+    }
+
+    .left,
+    .centre {
+      grid-area: 2 / 1;
+      border-right: 0;
+    }
+
+    .right {
+      grid-area: 3 / 1;
+      height: 56px;
+      overflow: hidden;
     }
   }
 </style>

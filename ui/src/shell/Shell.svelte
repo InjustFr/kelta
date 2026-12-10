@@ -450,6 +450,7 @@
           title={header.title}
           runState={header.state}
           description={header.description}
+          bare={ui.view === 'overview' && !ui.page}
         >
           {#snippet meta()}
             {#if tab && active}
