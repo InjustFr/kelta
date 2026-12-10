@@ -99,13 +99,16 @@ export function isStalled(
   return run.status == null && now - run.last_activity_ms >= STALL_MS;
 }
 
-/** The Claude session a run is, none when other live runs share its uuid: they are subagents of that session (an orchestrator's), whose messages are not theirs. */
+/** The Claude session a live run is, none when other live runs share its uuid: they are subagents of that session (an orchestrator's), whose messages are not theirs. */
 export function ownSessionOf(
-  run: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid'>,
+  run: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'>,
   runs: readonly Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'>[],
   sessions: readonly SessionInfo[],
 ): SessionInfo | null {
-  if (runs.some((r) => r.run_id !== run.run_id && r.status == null && r.session_uuid === run.session_uuid)) {
+  if (
+    run.status == null &&
+    runs.some((r) => r.run_id !== run.run_id && r.status == null && r.session_uuid === run.session_uuid)
+  ) {
     return null;
   }
   return sessions.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null;

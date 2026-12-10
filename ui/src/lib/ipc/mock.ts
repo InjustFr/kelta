@@ -244,6 +244,7 @@ function mockBoard(): WorkflowBoard {
       {
         ...base,
         run_id: 'wf_b2c3d4e5',
+        session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0099',
         phase: 'PR',
         agent: 'pr-shop#140',
         started_at_ms: ago(90),
