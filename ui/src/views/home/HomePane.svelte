@@ -50,18 +50,21 @@
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
   const preloadPage = () => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!);
+  const PRELOAD_CAP = 300;
+  const preloadForMorph = () =>
+    Promise.race([preloadPage(), new Promise((done) => setTimeout(done, PRELOAD_CAP))]);
 
   const open = (r: HomeRow): void =>
     tabId === GLOBAL
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
-            await preloadPage();
             openPage(r);
             await tick();
           },
           '[data-testid="strip-map"] svg',
           DURATION.open,
+          preloadForMorph,
         )
       : void openRow(r);
 

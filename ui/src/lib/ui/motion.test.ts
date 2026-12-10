@@ -50,8 +50,10 @@ describe('motion (#398)', () => {
     ping(document.body);
     expect(animate).not.toHaveBeenCalled();
     const update = vi.fn(() => Promise.resolve());
-    morph(document.body, update, 'x', 260);
+    const before = vi.fn(() => new Promise<void>(() => {}));
+    morph(document.body, update, 'x', 260, before);
     expect(update).toHaveBeenCalledOnce();
+    expect(before).not.toHaveBeenCalled();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     expect(motion()).toBe('on');
     setMotion('reduced');
@@ -125,7 +127,18 @@ describe('motion (#398)', () => {
     await run();
     expect(update).toHaveBeenCalledOnce();
 
-    morph(from, update, '.to', 200);
+    let release: () => void = () => {};
+    const gate = vi.fn(() => new Promise<void>((r) => (release = r)));
+    update.mockClear();
+    morph(from, update, '.to', 200, gate);
+    const pending = run();
+    await Promise.resolve();
+    expect(gate).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
+    release();
+    await pending;
+    expect(update).toHaveBeenCalledOnce();
+
     ends[0]!();
     await Promise.resolve();
     expect(host.style.getPropertyValue('view-transition-name')).toBe('k-page');
