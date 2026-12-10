@@ -60,6 +60,33 @@ describe('Compare', () => {
     expect(keeps()).toHaveLength(0);
   });
 
+  it('a digit focuses the attempt it selects', async () => {
+    mount();
+    await dispatch('decision.choose.3');
+    await tick();
+    expect(screen.getAllByTestId('compare-attempt').map((c) => c.classList.contains('focus'))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('closeDiff closes an open diff and keeps the selection', async () => {
+    const { view } = mount();
+    await dispatch('decision.choose.2');
+    await dispatch('lane.open');
+    await tick();
+    expect(screen.queryAllByTestId('compare-attempt')).toHaveLength(0);
+    expect(view.component.closeDiff()).toBe(true);
+    await tick();
+    expect(screen.getAllByTestId('compare-attempt').map((c) => c.dataset.selected)).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(view.component.closeDiff()).toBe(false);
+  });
+
   it('⌘↩ keeps the selected attempt, the toast undoes it', async () => {
     const { onleave } = mount();
     await dispatch('decision.choose.2');

@@ -80,6 +80,80 @@ test.describe('compare attempts', () => {
     });
   });
 
+  test.describe('at 1100x720', () => {
+    test.use({ viewport: { width: 1100, height: 720 } });
+
+    test('the footer fits and shows the ⌘↩ hint', async ({ page }) => {
+      await openCompare(page);
+      const footer = page.getByTestId('key-footer');
+      expect(
+        await footer.evaluate(
+          (e) =>
+            e.scrollWidth <= e.clientWidth &&
+            e.scrollHeight <= e.clientHeight &&
+            e.getBoundingClientRect().right <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await expect(footer.getByText('Keep the selected attempt')).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  test('⌘., R and T act on no attempt; the rail shows no Ship', async ({ page }) => {
+    await openCompare(page);
+    await page.keyboard.press('Meta+Period');
+    await expect(page.getByTestId('toasts')).toContainText('Focus a running session to stop it');
+    expect(await callsOf(page, 'session_stop')).toHaveLength(0);
+    await page.keyboard.press('r');
+    await expect(page.getByTestId('claude-reply')).toHaveCount(0);
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('compare')).toBeVisible();
+    await expect(page.getByTestId('session-left')).toBeHidden();
+    await expect(page.getByTestId('story-pr-ship')).toHaveCount(0);
+  });
+
+  test('Back from a diff refocuses the page and → moves the ring', async ({ page }) => {
+    await openCompare(page);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Attempt 1' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to the attempts' }).click();
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(attempts(page).nth(1)).toHaveClass(/\bfocus\b/);
+  });
+
+  test('Esc in a diff shows the columns with the ring kept; a second Esc goes Home', async ({ page }) => {
+    await openCompare(page);
+    await page.keyboard.press('2');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Attempt 2' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(attempts(page)).toHaveCount(3);
+    await expect(attempts(page).nth(1)).toHaveAttribute('data-selected', 'true');
+    await expect(attempts(page).nth(1)).toHaveClass(/\bfocus\b/);
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('home-listbox')).toBeFocused();
+  });
+
+  test('3 then ↩ opens attempt 3', async ({ page }) => {
+    await openCompare(page);
+    await page.keyboard.press('3');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Attempt 3' })).toBeVisible();
+  });
+
+  test('select 2, ←, D diffs attempt 1 against attempt 2', async ({ page }) => {
+    await openCompare(page);
+    const first = await attempts(page).nth(0).getAttribute('data-id');
+    const second = await attempts(page).nth(1).getAttribute('data-id');
+    await page.keyboard.press('2');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('d');
+    await expect.poll(() => callsOf(page, 'work_diff')).toHaveLength(1);
+    expect((await callsOf(page, 'work_diff'))[0]!.args).toEqual({ id: first, against: second });
+  });
+
   test('a digit alone drops nothing', async ({ page }) => {
     await openCompare(page);
     await page.keyboard.press('2');
