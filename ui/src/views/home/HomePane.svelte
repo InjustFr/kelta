@@ -232,15 +232,19 @@
     if (next) select(next);
   }
 
-  async function showRow(id: string): Promise<void> {
-    await tick();
-    const el = root?.querySelector(`#home-row-${CSS.escape(id)}`);
-    if (!el) return;
+  async function fit(): Promise<void> {
     const need = decision?.need() ?? 0;
     if (slot !== null && need > slot) {
       slot = need;
       await tick();
     }
+  }
+
+  async function showRow(id: string): Promise<void> {
+    await tick();
+    const el = root?.querySelector(`#home-row-${CSS.escape(id)}`);
+    if (!el) return;
+    await fit();
     const under =
       (root?.querySelector('[data-testid="decision-panel"]')?.getBoundingClientRect().bottom ?? -Infinity) -
       el.getBoundingClientRect().top;
@@ -397,7 +401,10 @@
         home.selId = null;
         listbox?.focus({ preventScroll: true });
       }}
-      oncurrent={(id) => (panelId = id)}
+      oncurrent={(id) => {
+        panelId = id;
+        void tick().then(fit);
+      }}
       onstep={(id) => void showRow(id)}
     />
     {#if firstRun}
