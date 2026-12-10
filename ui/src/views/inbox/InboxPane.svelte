@@ -29,7 +29,6 @@
     EmptyState,
     ErrorState,
     Icon,
-    IconButton,
     LineTrack,
     LoadBar,
     Menu,
@@ -875,26 +874,6 @@
   use:onActions={menuKey}
   use:onRefresh={refresh}
 >
-  <header class="bar">
-    <span class="title">{t('Queue')}</span>
-    <!-- One summary line (#399): the zones below carry the rest. -->
-    <span class="split" data-testid="now-header">
-      <span>{@render count(t('{n} yours', { n: yours }), yours)}</span>
-      <span>{@render count(tn('{n} working', '{n} working', claude), claude)}</span>
-      <span>{@render count(t('{n} waiting on others', { n: others }), others)}</span>
-    </span>
-    {#if stale}<span class="asof" data-testid="now-asof"
-        >{t('Updated {ago}', { ago: relativeTime(stale.ms) })}</span
-      >{/if}
-    <span class="spacer"></span>
-    <IconButton
-      icon="plus"
-      size="sm"
-      label={t('New')}
-      chord={chordFor('capture.open')}
-      onclick={() => ui.openOverlay('capture')}
-    />
-  </header>
   <FilterBar
     bind:value={filter}
     bind:input={filterEl}
@@ -904,7 +883,16 @@
     onfocus={() => (filtering = true)}
     onkeydown={onFilterKey}
     onblur={() => (filtering = false)}
-  />
+  >
+    <span class="split" data-testid="now-header">
+      <span>{@render count(t('{n} yours', { n: yours }), yours)}</span>
+      <span>{@render count(tn('{n} working', '{n} working', claude), claude)}</span>
+      <span>{@render count(t('{n} waiting on others', { n: others }), others)}</span>
+    </span>
+    {#if stale}<span class="asof" data-testid="now-asof"
+        >{t('Updated {ago}', { ago: relativeTime(stale.ms) })}</span
+      >{/if}
+  </FilterBar>
   <LoadBar active={!loading && lists.some((l) => l.loading)} label={t('Loading Queue')} />
 
   {#if loading}
@@ -1213,21 +1201,6 @@
     box-shadow: inset 0 0 0 1px var(--k-focus);
   }
 
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: var(--k-space-4);
-    min-height: var(--k-toolbar-height);
-    padding: 0 var(--k-space-3) 0 var(--k-space-4);
-    border-bottom: 1px solid var(--rule-1);
-    background: var(--surface-3);
-  }
-
-  .title {
-    flex: none;
-    font-weight: 600;
-  }
-
   .split {
     display: inline-flex;
     flex-wrap: wrap;
@@ -1246,10 +1219,6 @@
   .asof {
     font-size: var(--k-font-size-xs);
     color: var(--signal-text);
-  }
-
-  .spacer {
-    flex: 1;
   }
 
   /* The list, and the selected item's brief beside it (#399): 340px, 300px below 1180px, under the
@@ -1530,8 +1499,13 @@
       display: none;
     }
 
-    .row .next {
+    .row .what {
       grid-column: 2;
+      grid-row: 1 / 3;
+    }
+
+    .row .next {
+      grid-column: 3;
       grid-row: 2;
     }
 
@@ -1573,6 +1547,10 @@
     .grid {
       grid-template-columns: 64px minmax(0, 1fr) 56px;
       padding-inline: var(--k-space-3);
+    }
+
+    .row .what {
+      grid-row: 1;
     }
 
     .row .stage {

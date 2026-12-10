@@ -11,6 +11,7 @@
   import { reviewKey } from '$lib/stores/reducers';
   import { Badge, Button, EmptyState, ErrorState, HtmlContent, Icon, StateIcon } from '$lib/ui';
 
+  import { chordFor } from '../../shell/labels';
   import { reviewCtx } from '../plugins/actions';
   import PluginActions from '../plugins/PluginActions.svelte';
   import { ciGlyph, isAuthError, myStateInfo } from '../work/common';
@@ -126,7 +127,7 @@
       ...(configWorkflows('pr').length > 0
         ? [{ key: 'w', label: t('Run workflow'), run: () => pickPrWorkflow(ref, projectId) }]
         : []),
-      { key: 'mod+shift+r', label: t('Refresh'), run: refresh },
+      { key: chordFor('tickets.refresh') ?? 'mod+r', label: t('Refresh'), run: refresh },
     ];
     if (own)
       return [

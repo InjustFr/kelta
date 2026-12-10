@@ -32,7 +32,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 ## 2. Tokens
 
-`ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
+`ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). A view's toolbar and filter row sit on `--ground` with a 1px `--rule-1` rule under the one view header; no band. Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
 The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
@@ -493,7 +493,8 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | Settings | `⌘,` | `Ctrl+Shift+,` | `,` |
 | Queue (tracker setting on) | `⌘⇧0` | `Ctrl+Alt+Shift+0` | none |
 | Tickets (tracker setting on) | `⌘⇧B` | `Ctrl+Alt+Shift+B` | `t` |
-| Pull requests (tracker setting on) | `⌘⇧R` | `Ctrl+Shift+R` | `r` |
+| Pull requests (tracker setting on) | `⌘⇧R` | `Ctrl+Alt+Shift+R` | `r` |
+| Refresh a tracker list (tracker setting on) | `⌘R` | `Ctrl+Shift+R` | none |
 
 `⌘E` (`workflows.open`) also opens Home. Split, focus, zoom, close, search, copy and paste keep their chords.
 

@@ -140,3 +140,22 @@ test('the tracker views speak the Signal words (#762)', async ({ page }) => {
   await open(page, 'inbox.open', 'inbox-pane');
   await expect(page.getByTestId('now-header')).toContainText(/\d+ yours/);
 });
+
+test('the Queue shows 8 rows at 1000x700 under one header row that names it once (#763)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await boot(page);
+  await dispatch(page, 'inbox.open');
+  const pane = page.getByTestId('inbox-pane');
+  await expect(pane.locator('.k-signal-row').first()).toBeVisible();
+  const shown = await pane.locator('.list').evaluate((list) => {
+    const bottom = Math.min(list.getBoundingClientRect().bottom, window.innerHeight);
+    return [...list.querySelectorAll('[data-row]')].filter(
+      (r) => r.getBoundingClientRect().top + 24 <= bottom,
+    ).length;
+  });
+  expect(shown).toBeGreaterThanOrEqual(8);
+  await expect(page.getByText('Queue', { exact: true })).toHaveCount(1);
+  await expect(pane.getByTestId('filter-bar')).toContainText(/\d+ yours/);
+});

@@ -14,10 +14,10 @@ export function onActions(el: HTMLElement, open: () => boolean): { destroy: () =
   return onActionsOf(ACTIONS_EVENT, el, open);
 }
 
-/** `⇧⌘R` (#417) sends this to the focused element: the list or detail around it refreshes. */
+/** `⌘R` (#763) sends this to the focused element: the list or detail around it refreshes. */
 export const REFRESH_EVENT = 'kelta:refresh';
 
-/** `use:onRefresh={refresh}`: `⇧⌘R` inside the element runs `refresh` (and goes no further up). */
+/** `use:onRefresh={refresh}`: `⌘R` inside the element runs `refresh` (and goes no further up). */
 export function onRefresh(el: HTMLElement, refresh: () => void): { destroy: () => void } {
   return onActionsOf(REFRESH_EVENT, el, () => (refresh(), true));
 }

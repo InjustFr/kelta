@@ -379,13 +379,7 @@ export class KeyManager {
             binding.action.startsWith('decision.choose.'))
         )
           return this.#consume(event);
-        // `reviews.open` only refreshes the pane in focus when the chord itself (not the leader key or
-        // the palette) ran it (#417).
-        this.#run(
-          binding.action === 'reviews.open'
-            ? { ...binding, args: { ...binding.args, chord: true } }
-            : binding,
-        );
+        this.#run(binding);
         return this.#consume(event);
       }
     }

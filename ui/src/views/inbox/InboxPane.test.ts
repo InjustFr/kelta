@@ -337,7 +337,7 @@ describe('Now', () => {
     );
   });
 
-  it('one verb per letter (#417): c, e and s on a work row; ⇧⌘R refreshes', async () => {
+  it('one verb per letter (#417): c, e and s on a work row; ⌘R refreshes', async () => {
     mountNow();
     await screen.findByText('Flaky test in cart service');
     const pane = screen.getByTestId('inbox-pane');
@@ -350,7 +350,7 @@ describe('Now', () => {
     expect(
       await within(screen.getByTestId('now-brief')).findByRole('button', { name: 'Show less' }),
     ).toBeTruthy();
-    // `⇧⌘R` reaches the pane as REFRESH_EVENT (the key manager runs `reviews.open`).
+    // `⌘R` reaches the pane as REFRESH_EVENT (`tickets.refresh`).
     pane.focus();
     const calls = mock.calls.length;
     expect(askFocused(REFRESH_EVENT)).toBe(true);

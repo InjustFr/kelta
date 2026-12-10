@@ -177,7 +177,8 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `tickets.open` (the Tickets view; with `project_id`, that project's Tickets tab) | Cmd+Shift+B | Ctrl+Alt+Shift+B | `t` |
 | `tickets.board` ("Open project board": the active project's Tickets tab as a board; palette only) | — | — | — |
 | `tickets.groom` ("Groom tickets": one ticket at a time across every bound tracker, mine and unassigned, triaged into my Next up list; palette only) | — | — | — |
-| `reviews.open` (the Pull requests view; with `project_id`, scoped to that project) | Cmd+Shift+R | Ctrl+Shift+R | `r` |
+| `reviews.open` (the Pull requests view; with `project_id`, scoped to that project) | Cmd+Shift+R | Ctrl+Alt+Shift+R | `r` |
+| `tickets.refresh` ("Refresh": the Queue, Tickets or Pull requests list or detail in focus; only with `app.tracker_views` on) | Cmd+R | Ctrl+Shift+R | |
 | `tickets.overview` ("Open tickets and pull requests side by side": a tab of the active project, my Tickets beside Pull requests; focused when already open; palette only) | — | — | — |
 | `attention.next` / `attention.prev` ("Next waiting", Mod+J: the decisions Home's panel counts (Needs you, Your turn, Review ready, Failed, Keep one attempt), each oldest first, cycling, opening the row; HUD `Needs you · SHOP-142, 2 of 5`, or `nothing waiting`) | Cmd+J / Cmd+Shift+J | Ctrl+Shift+J / Ctrl+Alt+Shift+J | `u` / `U` |
 | `nav.back` / `nav.forward` (jumplist of every focus change, 100 places) | Cmd+Ctrl+← / → | Ctrl+Alt+Shift+[ / ] | `-` / `=` |

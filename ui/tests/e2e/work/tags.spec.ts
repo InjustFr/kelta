@@ -42,7 +42,6 @@ test('a tag made in Settings goes on a ticket and a PR and filters the list', as
   await expect(tickets.locator('.tk')).toHaveCount(1);
   await expect(tickets.locator('.tk')).toHaveAttribute('data-key', 'jira-acme:SHOP-142');
 
-  // The rail, not `reviews.open`: with a list focused, ⇧⌘R refreshes it (#417).
   await dispatch(page, 'reviews.open');
   const reviews = page.getByTestId('reviews-pane');
   const pr = reviews.locator('.row.selected');

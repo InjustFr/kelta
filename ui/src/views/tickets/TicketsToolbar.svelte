@@ -5,6 +5,7 @@
   import type { TicketSort, TicketsMode, Who } from '$lib/gen';
   import { Button, Icon, IconButton, relativeTime, Select, Tabs } from '$lib/ui';
 
+  import { chordFor } from '../../shell/labels';
   import TagFilter from '../tags/TagFilter.svelte';
   import { GROUP_BYS, SORTS, type GroupBy } from './group';
 
@@ -240,7 +241,13 @@
     <span class="asof" data-testid="tickets-asof">{t('Updated {ago}', { ago: relativeTime(fetchedAt) })}</span
     >
   {/if}
-  <IconButton icon="refresh-cw" label={t('Refresh')} chord="mod+shift+r" size="sm" onclick={onrefresh} />
+  <IconButton
+    icon="refresh-cw"
+    label={t('Refresh')}
+    chord={chordFor('tickets.refresh')}
+    size="sm"
+    onclick={onrefresh}
+  />
 </header>
 
 <style>

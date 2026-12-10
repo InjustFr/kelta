@@ -376,7 +376,7 @@ describe('TicketsPane states', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Show team' }));
     mock.state.tickets = [];
     pane().focus();
-    expect(askFocused(REFRESH_EVENT)).toBe(true); // ⇧⌘R (#417)
+    expect(askFocused(REFRESH_EVENT)).toBe(true); // ⌘R (#763)
     expect(await screen.findByText('No open tickets on Shop board.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(2);
   });

@@ -148,6 +148,8 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tickets.board", "Open project board", [], None, Global),
     a!("tickets.groom", "Groom tickets", [], None, Global),
     a!("reviews.open", "Open pull requests", ["cmd+shift+r"], Some("r"), Global),
+    // Refreshes the Queue, Tickets or Pull requests list or detail in focus (#763); its cmd+r sends reviews.open to ctrl+alt+shift+r on Linux.
+    a!("tickets.refresh", "Refresh", ["cmd+r"], None, Global),
     a!("scope.clear", "Show all projects", [], None, Global),
     a!("workflows.open", "Open Workflows", ["cmd+e"], Some("W"), Global),
     // The active project's Tickets beside Reviews For me over Reviews Mine, in one tab (#374).
@@ -281,6 +283,8 @@ mod tests {
             ("attention.prev", "ctrl+alt+shift+j"),
             ("rail.toggle", "ctrl+shift+b"),
             ("tickets.open", "ctrl+alt+shift+b"),
+            ("reviews.open", "ctrl+alt+shift+r"),
+            ("tickets.refresh", "ctrl+shift+r"),
             ("work.start", "ctrl+shift+enter"),
             ("pane.zoom", "ctrl+alt+shift+enter"),
             ("project.goto.1", "ctrl+shift+1"),
