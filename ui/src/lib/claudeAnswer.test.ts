@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { detectMenu } from './claudeAnswer';
+import type { SessionId } from '$lib/gen';
+import { sessionWrite } from '$lib/ipc/commands';
+
+import { detectMenu, replySender } from './claudeAnswer';
+
+vi.mock('$lib/ipc/commands', () => ({ sessionWrite: vi.fn() }));
 
 // Screen tails as `session_text_tail` returns them (Claude Code 2.x).
 const BOXED = `╭──────────────────────────────────────────────────────────╮
@@ -76,5 +81,23 @@ describe('detectMenu', () => {
       { key: '1', label: 'Yes' },
       { key: '2', label: 'No' },
     ]);
+  });
+});
+
+describe('replySender', () => {
+  it('a retry after a failed Enter does not paste the text again (#797)', async () => {
+    const writes: string[] = [];
+    vi.mocked(sessionWrite).mockImplementation((_id, data) => {
+      if (data === '\r' && !writes.includes('\r')) {
+        writes.push('\r');
+        return Promise.reject(new Error('daemon went away'));
+      }
+      writes.push(String(data));
+      return Promise.resolve();
+    });
+    const send = replySender('s1' as SessionId, 'Alpha');
+    await expect(send()).rejects.toThrow('daemon went away');
+    await send();
+    expect(writes).toEqual(['\x1b[200~Alpha\x1b[201~', '\r', '\r']);
   });
 });

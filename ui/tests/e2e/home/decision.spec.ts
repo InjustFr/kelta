@@ -527,3 +527,53 @@ test('no CI and clean: Review ready on Home, A arms on Home and on the page, the
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(2);
 });
+
+const status = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"] .status`);
+const PASTE = (s: string) => `\x1b[200~${s}\x1b[201~`;
+
+async function answerFirst(page: Page): Promise<void> {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { ask: { question: 'First?', options: ['Alpha', 'Beta'] } } });
+  await page.waitForTimeout(GUARD);
+}
+
+test('leaving within the undo window writes the answer once (#797)', async ({ page }) => {
+  await answerFirst(page);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeunload')));
+  await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual([PASTE('Alpha'), '\r']);
+  await expect(page.getByTestId('toasts')).not.toContainText('Answered: Alpha');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeunload')));
+  await page.evaluate(() => window.__kelta!.stores.toasts.flushUndo());
+  await page.waitForTimeout(300);
+  expect(await writes(page, SESSIONS.shopClaude)).toEqual([PASTE('Alpha'), '\r']);
+});
+
+test('an answered row reads Sending… until the write, then Working (#797)', async ({ page }) => {
+  await answerFirst(page);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
+  await expect(status(page, SESSIONS.shopClaude)).toHaveText('Working, Sending…');
+  await expect(panel(page)).toHaveCount(0);
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude)).toHaveLength(2);
+  await expect(status(page, SESSIONS.shopClaude).locator('.word')).toHaveText('Working');
+  await expect(status(page, SESSIONS.shopClaude)).not.toContainText('Sending');
+});
+
+test('a failed answer comes back with Retry, which writes it (#797)', async ({ page }) => {
+  await answerFirst(page);
+  await page.evaluate(() =>
+    window.__keltaMock!.failNext('session_write', { code: 'network', message: 'daemon went away' }),
+  );
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
+  await dismissToast(page);
+  const toast = page.getByTestId('toasts');
+  await expect(toast).toContainText('Sending to the session failed');
+  await expect(question(page)).toHaveText('First?');
+  await toast.getByRole('button', { name: /Retry/ }).click();
+  await expect.poll(() => writes(page, SESSIONS.shopClaude)).toEqual([PASTE('Alpha'), PASTE('Alpha'), '\r']);
+  await expect(panel(page)).toHaveCount(0);
+});

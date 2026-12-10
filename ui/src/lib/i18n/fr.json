@@ -3150,5 +3150,6 @@
   "Restart from the start": "Relancer depuis le début",
   "Stop the run first, then drop it": "Arrêtez d’abord le run, puis abandonnez-le",
   "Previous decision": "Décision précédente",
-  "Needs a project with a git repository": "Nécessite un projet avec un dépôt git"
+  "Needs a project with a git repository": "Nécessite un projet avec un dépôt git",
+  "Sending…": "Envoi en cours…"
 }

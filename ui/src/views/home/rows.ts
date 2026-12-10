@@ -1,6 +1,6 @@
 // Home's rows (#658) from the stores: which Claude sessions and runs it lists, how a row opens, and ⌘J / ⌘⇧J over them (§10). Their lanes: ./lanes.
 import { msg, t } from '$lib/i18n/index.svelte';
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type {
   OutsideSession,
@@ -62,6 +62,8 @@ export interface HomeRow {
   attempts?: number;
   /** The attempts' sessions, one per attempt, in attempt order (#673 Compare). */
   tries?: SessionInfo[];
+  /** Answered from the decision panel, not yet written to the session (#797). */
+  sending?: boolean;
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
@@ -106,8 +108,8 @@ const droppedRuns = (): string[] => {
 };
 export const dropped = new SvelteSet<string>(droppedRuns());
 
-/** Answers sent from the decision panel whose undo toast still shows (#656), by `answerKey`. */
-export const answered = new SvelteSet<string>();
+/** Answers sent from the decision panel (#656), by `answerKey`: `sending` until the write lands (#797). */
+export const answered = new SvelteMap<string, 'sending' | 'sent'>();
 export const answerKey = (r: Pick<BaseRow, 'id' | 'state' | 'since' | 'session'>): string =>
   [r.id, r.state, r.since, r.session?.claude?.question?.question ?? ''].join('\n');
 
@@ -253,7 +255,12 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         run,
         item: null,
       })),
-  ].filter((r) => !dropped.has(r.id) && !answered.has(answerKey(r)));
+  ]
+    .filter((r) => !dropped.has(r.id))
+    .map((r) => {
+      const a = answered.get(answerKey(r));
+      return a ? { ...r, state: 'working' as const, sending: a === 'sending' } : r;
+    });
 }
 
 /** A run's own row: a session row may carry the run it launched, its id stays the session's. */

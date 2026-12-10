@@ -411,6 +411,12 @@ describe('detailOf', () => {
     expect(detailOf(row({ state: 'turn', session }))).toBeNull();
   });
 
+  it('an answer not yet written reads Sending… over what Claude does', () => {
+    const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
+    expect(detailOf(row({ state: 'working', sending: true, session }))).toBe('Sending…');
+    expect(detailOf(row({ state: 'working', sending: false, session }))).toBe('Editing src/a.rs');
+  });
+
   it('an armed item says how it merges, even while Claude works', () => {
     const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
     const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;

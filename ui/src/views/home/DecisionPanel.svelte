@@ -3,8 +3,8 @@
   import { tick } from 'svelte';
 
   import { dispatch } from '$lib/actions';
-  import { answer, detectMenu } from '$lib/claudeAnswer';
-  import type { SessionId, SessionInfo } from '$lib/gen';
+  import { detectMenu, replySender } from '$lib/claudeAnswer';
+  import type { SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sentence } from '$lib/state';
@@ -84,35 +84,35 @@
     !!menu && menu.length === 3 && /^Yes\b/.test(menu[0]!.label) && /^No\b/.test(menu[2]!.label),
   );
 
-  const write = (id: SessionId, data: string): Promise<boolean> =>
-    sessionWrite(id, data).then(
-      () => true,
-      (err: unknown) => (toasts.error(err, t('Sending to the session failed')), false),
-    );
-
   const promptOf = (s: SessionInfo | null): string =>
     s ? [s.status, s.status_at_ms, s.claude?.question?.question ?? ''].join('\n') : '';
 
-  function settle(r: HomeRow, label: string, send: () => Promise<boolean>): void {
+  function settle(r: HomeRow, label: string, send: () => Promise<unknown>): void {
     const k = answerKey(r);
     const sid = r.session?.id;
     const seen = promptOf(r.session);
-    answered.add(k);
+    const commit = (): Promise<void> | undefined => {
+      if (!sid || promptOf(sessions.get(sid)) !== seen) {
+        answered.delete(k);
+        return;
+      }
+      answered.set(k, 'sending');
+      return send().then(
+        () => void answered.set(k, 'sent'),
+        (err: unknown) => {
+          answered.delete(k);
+          toasts.error(err, t('Sending to the session failed'), () => void commit());
+        },
+      );
+    };
+    answered.set(k, 'sending');
     toasts.undoable(
       t('Answered: {answer}', { answer: label }),
       () => {
         answered.delete(k);
         pinned = r.id;
       },
-      () => {
-        if (!sid || promptOf(sessions.get(sid)) !== seen) {
-          answered.delete(k);
-          return;
-        }
-        void send().then((ok) => {
-          if (!ok) answered.delete(k);
-        });
-      },
+      commit,
       t('Show the question again'),
     );
   }
@@ -147,7 +147,7 @@
     if (kind === 'turn') return [];
     const id = r.session.id;
     if (ask && !busy) {
-      return ask.options.map((o) => ({ label: o, run: () => settle(r, o, () => answer(id, o)) }));
+      return ask.options.map((o) => ({ label: o, run: () => settle(r, o, replySender(id, o)) }));
     }
     if (menu) {
       const labels = permission
@@ -155,7 +155,7 @@
         : menu.map((m) => m.label);
       return menu.map((m, i) => {
         const label = labels[i]!;
-        return { label, run: () => settle(r, label, () => write(id, m.key)) };
+        return { label, run: () => settle(r, label, () => sessionWrite(id, m.key)) };
       });
     }
     return [open];
@@ -236,7 +236,7 @@
     if (!text || !cur || !s) return;
     const id = s.id;
     draft = '';
-    settle(cur, text, () => answer(id, text));
+    settle(cur, text, replySender(id, text));
     onleave();
   }
 
