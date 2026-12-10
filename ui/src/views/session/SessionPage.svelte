@@ -162,6 +162,15 @@
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
+  let shownId: string | undefined;
+  $effect.pre(() => {
+    const previous = shownId;
+    shownId = content.id;
+    if (previous === undefined || previous === content.id) return;
+    untrack(() => {
+      if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
+    });
+  });
   $effect(() => {
     void review;
     untrack(() => {
@@ -377,17 +386,19 @@
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
         {/if}
-        {#if steer && session && (!review || answering)}
-          <ClaudeCentre
-            {session}
-            message={said}
-            working={phase === 'working'}
-            focus={here && turn}
-            onleave={leaveReply}
-          />
-        {:else if replying && session}
-          <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
-        {/if}
+        {#key session?.id}
+          {#if steer && session && (!review || answering)}
+            <ClaudeCentre
+              {session}
+              message={said}
+              working={phase === 'working'}
+              focus={here && turn}
+              onleave={leaveReply}
+            />
+          {:else if replying && session}
+            <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
+          {/if}
+        {/key}
       </section>
       {#if review && item}
         <aside class="right" data-testid="session-ship">
