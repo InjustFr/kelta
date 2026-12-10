@@ -2,6 +2,18 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.36.0](https://github.com/InjustFr/kelta/compare/v1.35.0...v1.36.0) (2026-12-10)
+
+### Features
+
+* **ui:** a session page with a Claude shows the live Claude terminal, so you work with it in place ([#921](https://github.com/InjustFr/kelta/issues/921)) ([af909e3](https://github.com/InjustFr/kelta/commit/af909e3b9478fdb4eaf4a8f4634a99e294bc9bf6))
+* **ui:** the plain session page has Write to Claude, Send note, Redirect and Pause, a right column and a Your turn panel ([#914](https://github.com/InjustFr/kelta/issues/914)) ([d7641a0](https://github.com/InjustFr/kelta/commit/d7641a0c188150b791000ac401b49fdeb4883afe))
+
+### Bug Fixes
+
+* **ui:** an asking orchestrator keeps its child workflow runs listed on Home ([#919](https://github.com/InjustFr/kelta/issues/919)) ([30a16fa](https://github.com/InjustFr/kelta/commit/30a16fa97ac8aa88488421207d219829a61beb21))
+* **work:** a claiming session's messages no longer land on the items it holds ([#916](https://github.com/InjustFr/kelta/issues/916)) ([4861a9b](https://github.com/InjustFr/kelta/commit/4861a9b01c267006e1f5a40bbab5dd6422bc9f64))
+
 ## [1.35.0](https://github.com/InjustFr/kelta/compare/v1.34.0...v1.35.0) (2026-12-10)
 
 ### Features
