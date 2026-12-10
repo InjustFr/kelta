@@ -133,7 +133,7 @@ export interface Commands {
   /** Kelta's MCP registered in Claude Code at user scope; `null` = Claude Code not found. */
   claude_mcp_status: { args: NoArgs; result: boolean | null };
   claude_mcp_install: { args: NoArgs; result: null };
-  /** Installs Kelta's MCP in Claude Code if needed, then starts the setup session in Home (#343). */
+  /** Installs Kelta's MCP in Claude Code if needed, then starts the setup session on Home (#343). */
   claude_setup: { args: NoArgs; result: SessionInfo };
   claude_mcp_remove: { args: NoArgs; result: null };
   /** The last mode a Claude session switched to (#277); `null` = Claude's own default. */

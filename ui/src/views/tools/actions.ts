@@ -57,7 +57,7 @@ type OpenableTool = Pick<ToolInfo, 'id' | 'label'> & {
  * current tab of `projectId`: one instance per work item (`ctx.work_item_id`) for `work` (default),
  * one per project for `project` and `user`; a running one (shown or hidden) comes to the current tab
  * instead of a second copy. A web tool keeps its own place: `work` at its placement, `project` as its
- * own tab, `user` as its own tab in Home; a shown one gets focus. Activates the host first. Returns
+ * own tab, `user` as its own tab on Home; a shown one gets focus. Activates the host first. Returns
  * true when opened or focused, the failed check when the open failed because the binary is missing,
  * false otherwise (toasted). Checks only after a failed open.
  */
@@ -209,7 +209,7 @@ registerAction('tools.open', async (args) => {
     return;
   }
   const home = projects.home?.id ?? 'home';
-  // A global view (Tickets, Now, Reviews) hides the active project: the tool opens in Home there.
+  // A global view (Tickets, Now, Reviews) hides the active project: the tool opens on Home there.
   const here = ui.view === null && projects.activeId !== home ? projects.activeId : null;
   const info = tools.list(projects.activeId).find((t) => t.id === toolId) ?? tools.find(toolId);
   const tool = info ?? { id: toolId, label: toolId };

@@ -94,7 +94,6 @@ registerAction('claude.mcp_install', async () => {
 registerAction('claude.mcp_never', async () => {
   await ipc.settingsSet({ layer: 'global', path: 'claude.mcp_offer', value: false });
 });
-// The startup offer of Kelta's hook relay (#345): sessions started outside Kelta show in Now.
 registerAction('claude.hooks_install', async () => {
   await ipc.claudeHooksInstall();
   toasts.info(t('Installed: Claude sessions you start from now on show on Home'));
@@ -134,7 +133,7 @@ registerAction('settings.restore', async (args) => {
 });
 
 // "Set up with Claude" (#343), from Overview's first-run state and the palette: core installs Kelta's MCP when
-// needed and opens the setup session in Home.
+// needed and opens the setup session on Home.
 registerAction('claude.setup', async () => {
   try {
     const info = await ipc.claudeSetup();

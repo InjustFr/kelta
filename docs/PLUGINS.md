@@ -38,7 +38,7 @@ pub struct ToolDef {
   pub check: Option<Vec<String>>,      // argv run by tool_check; exit 0 = installed
   pub install_hint: Option<String>,
   pub placement: Placement,            // split_right (default) | split_down | new_tab | replace_focused | focused
-  pub scope: ToolScope,                // work (default: one per work item, else per project) | project (one tab per project) | user (one tab in Home); SETTINGS [[tools]]
+  pub scope: ToolScope,                // work (default: one per work item, else per project) | project (one tab per project) | user (one tab on Home); SETTINGS [[tools]]
   pub keybinding: Option<Chord>,
   pub autostart: bool,                 // open when its project opens (default false)
   pub enabled: bool,                   // default true
@@ -296,7 +296,7 @@ Location: `<data>/plugins/<id>/` (Linux `~/.local/share/kelta/plugins`, macOS `~
 | `[[contributes.commands]]` | `{id, title, do: [ActionDef], when?: "terminal"\|"ticket"\|"review"\|"work"\|"always", keybinding?: Chord, enabled? = true}` | | palette entries (§3.1) |
 | `[[contributes.keybindings]]` | `{command, key: Chord}` | | user bindings win; conflicts reported |
 | `[[contributes.session_templates]]` | session template `{id, label, layout, options, enabled, claude_host?}` (SETTINGS) | | `claude_host` = `builtin` \| `terminal` \| `multiplexer`: where its Claude runs (ARCHITECTURE §2, #347) |
-| `[[contributes.screens]]` | ScreenDef | | §4.1; each gets an `Open <title>` palette entry (command `<plugin>/open:<screen>`, no `ui.open` needed: the user opens it), project screens in the active project, global ones in Home, that project shown first |
+| `[[contributes.screens]]` | ScreenDef | | §4.1; each gets an `Open <title>` palette entry (command `<plugin>/open:<screen>`, no `ui.open` needed: the user opens it), project screens in the active project, global ones on Home, that project shown first |
 | `[[contributes.ticket_actions]]`, `[[contributes.review_actions]]`, `[[contributes.work_actions]]` | `{id, title, do: [ActionDef]}` | | commands `<plugin>/<id>` with `when = ticket\|review\|work` (also in the palette, §3.1). Ticket/review actions come after the built-ins of the ticket detail action bar / the review detail buttons (one ghost button, or a `Plugins ▾` menu when there are several; no key); work actions after a separator at the end of the work menu (⌘., no letters), with the work item (`{branch}`, `{worktree}`, `{work.*}`) in its project. Ticket actions get the ticket and its work item (`{branch}`, `{worktree}`, `{work.*}`); review actions get `{pr.*}`. They run in the ticket's work item's project, else the ticket's or PR's first project, the pane's, then the active project; an action with an `open_screen`, `open_tool` or `spawn_session` step shows that project first |
 | `[contributes.settings]` | `{schema = "settings.schema.json"}` | | flat JSON Schema mounted at `plugins.<id>`, validated, rendered in Settings |
 | `[provider]` | ProviderDef | | process (KPP) tracker / code-host provider, §9; needs the `provider` permission |
