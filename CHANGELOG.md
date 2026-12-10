@@ -2,6 +2,21 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.29.0](https://github.com/InjustFr/kelta/compare/v1.28.3...v1.29.0) (2026-12-10)
+
+### Features
+
+* **ui:** a new decision shows on the Home tab and as a toast while you are elsewhere ([#804](https://github.com/InjustFr/kelta/issues/804)) ([f7fdd89](https://github.com/InjustFr/kelta/commit/f7fdd899894267c48b0be8bc1375b7d80f49f487))
+* **ui:** mouse-only and first-run seams: one click opens a row, decision prev/next, Enter creates a project ([#809](https://github.com/InjustFr/kelta/issues/809)) ([70c5f28](https://github.com/InjustFr/kelta/commit/70c5f28bfa5fe1930468d5749cd2bbbddaa47136)), closes [#798](https://github.com/InjustFr/kelta/issues/798)
+
+### Bug Fixes
+
+* **ui:** an answer is never lost in its undo window: flushed on quit, shown as Sending, Retry on failure ([#812](https://github.com/InjustFr/kelta/issues/812)) ([e984934](https://github.com/InjustFr/kelta/commit/e984934314ab9087c2e150dbfaf2b94b7c7f3a7a))
+* **ui:** error toasts name the button and offer the way forward ([#810](https://github.com/InjustFr/kelta/issues/810)) ([f367cd8](https://github.com/InjustFr/kelta/commit/f367cd83fbe6a161b955e7bdf55f9c4f81f760c6))
+* **ui:** German keeps one form of address, French reads once, and the footer never drops Esc ([#807](https://github.com/InjustFr/kelta/issues/807)) ([087e34e](https://github.com/InjustFr/kelta/commit/087e34ebaf08a5a21efb9c47919776b177837003))
+* **ui:** Home and Compare title work by its task, not "claude" ([#806](https://github.com/InjustFr/kelta/issues/806)) ([8dc7cce](https://github.com/InjustFr/kelta/commit/8dc7ccec38a56fde27b05d8b86904df2e88d8b03)), closes [#799](https://github.com/InjustFr/kelta/issues/799)
+* **ui:** the sidebar reads the same work title as Home, one helper name ([#811](https://github.com/InjustFr/kelta/issues/811)) ([c7b0ae4](https://github.com/InjustFr/kelta/commit/c7b0ae45a7948807e1aa391a707a1f8970effb1b))
+
 ## [1.28.3](https://github.com/InjustFr/kelta/compare/v1.28.2...v1.28.3) (2026-12-10)
 
 ### Bug Fixes
