@@ -2913,7 +2913,6 @@
   "Add a project to start.": "Ajoutez un projet pour commencer.",
   "Pick a folder with a git repository. Kelta finds its repos and remotes.": "Choisissez un dossier avec un dépôt git. Kelta trouve ses dépôts et ses remotes.",
   "Add project...": "Ajouter un projet...",
-  "Nothing running.": "Rien en cours.",
   "Memory HUD.": "HUD mémoire.",
   "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Couleurs d’interface d’un thème : l’interface garde ses propres jetons, `well` et `fg` servent au terminal\net `accent` n’est qu’une teinte pour la couleur de projet de repli.",
   "Terminals": "Terminaux",
@@ -3160,5 +3159,7 @@
   "Needs a project with a git repository": "Nécessite un projet avec un dépôt git",
   "Sending…": "Envoi en cours…",
   "Your first piece of work": "Votre première tâche",
-  "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet."
+  "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet.",
+  "Home, {count}": "Home, {count}",
+  "Decisions wait": "Des décisions attendent"
 }

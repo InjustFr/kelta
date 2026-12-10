@@ -421,16 +421,14 @@
         </EmptyState>
       </div>
     {:else if all.length === 0}
-      <EmptyState icon={ICON_FOR.overview} title={t('Nothing running.')}>
-        {#snippet actions()}
-          <Button
-            variant="primary"
-            chord={captureChord ?? undefined}
-            data-testid="home-new-work"
-            onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
-          >
-        {/snippet}
-      </EmptyState>
+      <div class="new-work">
+        <Button
+          variant="primary"
+          chord={captureChord ?? undefined}
+          data-testid="home-new-work"
+          onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
+        >
+      </div>
     {:else}
       <div class="stations" aria-hidden="true" data-testid="home-stations">
         <span></span><span></span>
@@ -438,22 +436,6 @@
           >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
         >
         <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
-      </div>
-    {/if}
-    {#if !all.length}
-      <div class="specimen" data-testid="home-specimen">
-        <div aria-hidden="true">
-          <div class="head">
-            <LineTrunk color={null} head />
-            <span class="name">{t('Project')}</span>
-          </div>
-          <div class="sample">
-            <LineTrunk color={null} />
-            <span class="title">{t('Your first piece of work')}</span>
-            <LineTrack color={null} at="plan" compact={compact.current} />
-          </div>
-        </div>
-        <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
       </div>
     {/if}
     <div
@@ -519,6 +501,28 @@
         </section>
       {/each}
     </div>
+    {#if !all.length}
+      <div class="specimen" data-testid="home-specimen">
+        <div aria-hidden="true">
+          <div class="stations" data-testid="home-specimen-stations">
+            <span></span><span></span>
+            <span class="names"
+              >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
+            >
+          </div>
+          <div class="head">
+            <LineTrunk color={null} head />
+            <span class="name">{t('Project')}</span>
+          </div>
+          <div class="sample">
+            <LineTrunk color={null} />
+            <span class="title">{t('Your first piece of work')}</span>
+            <LineTrack color={null} at="plan" compact={compact.current} />
+          </div>
+        </div>
+        <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
+      </div>
+    {/if}
   </div>
   <div class="foot"><KeyFooter keys={footer} /></div>
 </div>
@@ -657,7 +661,11 @@
   .head[aria-current='true'] {
     background: var(--surface-1);
   }
+  .new-work {
+    padding: var(--k-space-4) var(--k-space-6);
+  }
   .specimen {
+    margin-top: var(--k-s4);
     color: var(--ink-4);
   }
   .specimen .head,

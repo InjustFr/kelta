@@ -14,6 +14,7 @@ test.describe('app header', () => {
     await expect(h.getByTestId('mark')).toHaveText('Kelta');
     await expect(page.getByTestId('header-terminals')).toHaveText(/^Terminals\s*9$/);
     await expect(page.getByTestId('header-home-count')).toHaveText('7');
+    await expect(page.getByTestId('header-home')).toHaveAccessibleName('Home, 7 need you');
     expect(
       await h
         .locator('button, a[href], input, select, [role="tab"]')
@@ -77,6 +78,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       };
       await expect(page.getByTestId('header-home-count')).toHaveText('7');
       await expect(mark).toHaveClass(/\blit\b/);
+      await expect(mark.getByRole('img', { name: 'Decisions wait' })).toHaveCount(1);
       await expect(upper).toHaveCSS('stroke', await cssColor(page, 'var(--signal-mark)'));
       await shot('lit');
       await page.evaluate(() => {
@@ -89,6 +91,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
       await expect(page.getByTestId('header-home-count')).toHaveCount(0);
       await expect(mark).not.toHaveClass(/\blit\b/);
+      await expect(mark.getByRole('img')).toHaveCount(0);
+      await expect(page.getByTestId('header-home')).toHaveAccessibleName('Home');
       await expect(upper).toHaveCSS('stroke', await cssColor(page, 'var(--line-teal)'));
       await shot('unlit');
     });

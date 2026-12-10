@@ -10,6 +10,7 @@ const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
 const specimen = (p: Page) => pane(p).getByTestId('home-specimen');
 const footer = (p: Page) => p.getByTestId('key-footer');
+const stationNames = ['Plan', 'Build', 'Review', 'Ship', 'Done'];
 const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work' });
 const HINT = "Work you start shows up here, on its project's line.";
 
@@ -128,11 +129,11 @@ test('projects, nothing running: the open projects as headers; j then Enter open
   page,
 }) => {
   await nothingRunning(page);
-  await expect(block(page)).toContainText('Nothing running.');
-  await expect(block(page)).not.toContainText('Press');
-  await expect(block(page).locator('.title')).toHaveCSS('font-stretch', '112%');
+  await expect(pane(page)).not.toContainText('Nothing running.');
+  await expect(block(page)).toHaveCount(0);
+  await expect(pane(page).getByTestId('home-headline')).toHaveCount(1);
+  await expect(newWork(page)).toHaveCount(1);
   await expect(pane(page).getByTestId('home-headline')).toHaveCSS('font-stretch', '112%');
-  await expect(block(page).locator('use[href="#i-radar"]')).toHaveCount(1);
   const rows = pane(page).getByTestId('home-lane-head');
   const open = await page.evaluate(
     () => window.__kelta!.stores.projects.list.filter((p) => p.open && !p.builtin).length,
@@ -151,7 +152,7 @@ test('projects, nothing running: the open projects as headers; j then Enter open
 test('projects, nothing running: a New work button opens the capture sheet (#798)', async ({ page }) => {
   await nothingRunning(page);
   await expect(newWork(page)).toHaveCount(1);
-  const button = block(page).getByRole('button', { name: 'New work' });
+  const button = pane(page).getByRole('button', { name: 'New work' });
   await expect(button).toHaveClass(/primary/);
   await button.click();
   await expect(page.getByTestId('capture')).toBeVisible();
@@ -166,6 +167,9 @@ test('first run: a specimen lane at Plan under the buttons, no New work and no M
   await expect(specimen(page)).toContainText(HINT);
   await expect(specimen(page).getByTestId('line-track')).toHaveAttribute('data-at', 'plan');
   await expect(specimen(page).getByTestId('line-trunk')).toHaveCount(2);
+  await expect(specimen(page).getByTestId('home-specimen-stations').locator('.names > span')).toHaveText(
+    stationNames,
+  );
   const b = (await block(page).boundingBox())!;
   const sp = (await specimen(page).boundingBox())!;
   expect(sp.y).toBeGreaterThanOrEqual(b.y + b.height);
@@ -174,15 +178,18 @@ test('first run: a specimen lane at Plan under the buttons, no New work and no M
   await expect(footer(page)).not.toContainText('New work');
 });
 
-test('projects, nothing running: the specimen above the project headers, one New work, no N in the footer (#819)', async ({
+test('projects, nothing running: the specimen below the project headers with the five station names, one New work, no N in the footer (#819)', async ({
   page,
 }) => {
   await nothingRunning(page);
   await expect(specimen(page)).toContainText('Your first piece of work');
   await expect(specimen(page)).toContainText(HINT);
   const sp = (await specimen(page).boundingBox())!;
-  const head = (await pane(page).getByTestId('home-lane-head').first().boundingBox())!;
-  expect(sp.y + sp.height).toBeLessThanOrEqual(head.y);
+  const last = (await pane(page).getByTestId('home-lane-head').last().boundingBox())!;
+  expect(sp.y).toBeGreaterThanOrEqual(last.y + last.height);
+  await expect(specimen(page).getByTestId('home-specimen-stations').locator('.names > span')).toHaveText(
+    stationNames,
+  );
   await expect(newWork(page)).toHaveCount(1);
   await expect(footer(page)).toContainText('Move');
   await expect(footer(page)).not.toContainText('New work');
