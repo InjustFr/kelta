@@ -74,6 +74,11 @@ test('first run: Enter after the scan creates the project; Create project shows 
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('project-create')).toHaveText('Create project');
   await expect(page.getByTestId('project-create')).toHaveAttribute('title', '⌘↩');
+  expect(await callsOf(page, 'project_detect')).toHaveLength(1);
+  await page.getByTestId('project-path').fill('/x/other-proj');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await callsOf(page, 'project_detect')).length).toBe(2);
+  expect(await callsOf(page, 'project_create')).toHaveLength(0);
   await page.getByTestId('project-path').focus();
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await callsOf(page, 'project_create')).length).toBe(1);

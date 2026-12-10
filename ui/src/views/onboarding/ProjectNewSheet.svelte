@@ -26,6 +26,7 @@
     if (typeof initialPath === 'string' && path === '') path = initialPath;
   });
   let draft = $state<ProjectDraft | null>(null);
+  let scanned = '';
   let detecting = $state(false);
   let creating = $state(false);
   let error = $state<string | null>(null);
@@ -55,6 +56,7 @@
     error = null;
     try {
       draft = await ipc.projectDetect({ path: path.trim() });
+      scanned = path.trim();
       idTouched = false;
     } catch (err) {
       draft = null;
@@ -102,7 +104,7 @@
     class="sheet"
     onsubmit={(e) => {
       e.preventDefault();
-      if (draft) void create();
+      if (draft && path.trim() === scanned) void create();
       else void detect();
     }}
   >
