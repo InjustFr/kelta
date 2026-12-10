@@ -101,6 +101,7 @@
     "allow-tracker-transition",
     "allow-tracker-move",
     "allow-tracker-comment",
+    "allow-tracker-append-body",
     "allow-tracker-create",
     "allow-tracker-assign",
     "allow-tracker-assignable-users",

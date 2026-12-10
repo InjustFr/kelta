@@ -1,72 +1,12 @@
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap } from 'svelte/reactivity';
 
-import { answer } from '$lib/claudeAnswer';
-import { t } from '$lib/i18n/index.svelte';
-import { sessionWrite } from '$lib/ipc/commands';
-import { toasts } from '$lib/stores';
+import type { PendingSteer } from './steer';
 
-import { hud } from '../../shell/hud.svelte';
+const pending = new SvelteMap<string, PendingSteer>();
 
-export const REDIRECT_GAP_MS = 250;
-const ESC = '\x1b';
+export const pendingOf = (runId: string): PendingSteer | undefined => pending.get(runId);
+export const beginSteer = (p: PendingSteer): void => void pending.set(p.run_id, p);
+export const endSteer = (runId: string): void => void pending.delete(runId);
 
-const drafts = $state<Record<string, string>>({});
-export const draftOf = (id: string): string => drafts[id] ?? '';
-export const setDraft = (id: string, text: string): void => {
-  drafts[id] = text;
-};
-
-export const paused = new SvelteSet<string>();
-
-async function escape(id: string): Promise<boolean> {
-  try {
-    await sessionWrite(id, ESC);
-    return true;
-  } catch (err) {
-    toasts.error(err, t('Sending to the session failed'));
-    return false;
-  }
-}
-
-function putBack(id: string, text: string): false {
-  if (!drafts[id]) drafts[id] = text;
-  return false;
-}
-
-export async function sendNote(id: string, text: string): Promise<boolean> {
-  const note = text.trim();
-  if (!note) return false;
-  drafts[id] = '';
-  if (!(await answer(id, note))) return putBack(id, text);
-  paused.delete(id);
-  hud.show(t('Note sent.'));
-  return true;
-}
-
-export async function redirect(id: string, text: string): Promise<boolean> {
-  const note = text.trim();
-  if (!note) return false;
-  drafts[id] = '';
-  if (!(await escape(id))) return putBack(id, text);
-  await new Promise((resolve) => setTimeout(resolve, REDIRECT_GAP_MS));
-  if (!(await answer(id, note))) return putBack(id, text);
-  paused.delete(id);
-  hud.show(t('Redirected.'));
-  return true;
-}
-
-export async function pause(id: string): Promise<boolean> {
-  const stopped = await escape(id);
-  if (stopped) paused.add(id);
-  return stopped;
-}
-
-export async function resume(id: string): Promise<boolean> {
-  const sent = await answer(id, 'continue');
-  if (sent) paused.delete(id);
-  return sent;
-}
-
-export function settle(id: string, working: boolean): void {
-  if (working) paused.delete(id);
-}
+/** The open form or copy box of the run aside, so `page.leave` closes it before it leaves the page. */
+export const steerUi = $state<{ close: (() => void) | null }>({ close: null });

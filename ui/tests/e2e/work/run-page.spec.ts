@@ -43,7 +43,21 @@ test('the run that reports facts: subject, PR with its CI, checks, change stat, 
   await expect(aside.getByTestId('run-decisions')).toContainText('Retry up to three times');
   await expect(aside.getByTestId('run-findings')).toContainText('High');
   await expect(aside.getByTestId('run-findings')).toContainText('1 open, 0 resolved');
-  await expect(aside.getByTestId('run-steer-slot')).toBeEmpty();
+  const steer = aside.getByTestId('run-steer-slot');
+  await expect(steer.getByRole('heading', { name: 'Steer this run' })).toBeVisible();
+  await expect(steer.getByRole('button')).toHaveText(['Fix with Claude', 'Redirect']);
+  await steer.getByRole('button', { name: 'Redirect' }).click();
+  await expect(steer.getByLabel('What should change')).toBeFocused();
+  await expect(steer.getByLabel('Restart from').locator('option')).toHaveText([
+    'Triage',
+    'Spec',
+    'Code',
+    'Review',
+    'PR',
+    'Merge',
+    'Deploy',
+  ]);
+  await expect(steer.getByRole('button', { name: /^Redirect from/ })).toBeDisabled();
 
   const question = page.getByTestId('run-question');
   await expect(question).toContainText('The run asks');
@@ -82,6 +96,7 @@ test('a run that reports nothing still reads: arguments, agents, commands, log',
   await expect(page.getByTestId('run-aside')).toContainText('No decisions reported.');
   await expect(page.getByTestId('run-aside')).toContainText('No findings reported.');
   await expect(page.getByTestId('session-page')).not.toContainText('kelta');
+  await expect(page.getByTestId('run-steer-slot')).toBeEmpty();
 });
 
 test('a failed run: reason, step, details, the failing check and the log of the run; 1 and 2 still act', async ({
@@ -96,6 +111,24 @@ test('a failed run: reason, step, details, the failing check and the log of the 
   await expect(page.getByTestId('failed-log').locator('li')).toHaveCount(3);
   await page.keyboard.press('1');
   await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+});
+
+test('a failed run: Fix with Claude shows the instruction to give its session, with the failure', async ({
+  page,
+}) => {
+  await openRun(page, FAILED, true);
+  const steer = page.getByTestId('run-steer-slot');
+  await expect(steer.getByRole('button')).toHaveText(['Continue', 'Fix with Claude', 'Redirect']);
+  await steer.getByRole('button', { name: 'Fix with Claude' }).click();
+  const text = steer.getByTestId('run-steer-text');
+  await expect(text).toContainText('"from":"Code"');
+  await expect(text).toContainText('cargo nextest: 2 tests failed');
+  await expect(steer.getByTestId('run-steer-copy')).toContainText(
+    'claude --resume 8d0f1c1e-5c43-4a43-9e57-0b7f3c1a00ff',
+  );
+  await steer.getByRole('button', { name: 'Close' }).click();
+  await expect(steer.getByTestId('run-steer-copy')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toBeVisible();
 });
 
 test('a session that only carries a run keeps its page: no run aside', async ({ page }) => {

@@ -4,7 +4,7 @@
   import { Button } from '$lib/ui';
 
   import ClaudeCentre from './ClaudeCentre.svelte';
-  import { draftOf, setDraft } from './steer.svelte';
+  import { draftOf, setDraft } from './plainSteer.svelte';
 
   interface Props {
     session: SessionInfo;

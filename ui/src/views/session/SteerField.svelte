@@ -5,7 +5,7 @@
   import { ICON_FOR } from '$lib/ui/icons';
 
   import { tip } from '../../shell/labels';
-  import { draftOf, pause, redirect, sendNote, setDraft } from './steer.svelte';
+  import { draftOf, pause, redirect, sendNote, setDraft } from './plainSteer.svelte';
 
   interface Props {
     session: SessionInfo;

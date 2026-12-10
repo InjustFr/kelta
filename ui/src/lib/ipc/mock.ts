@@ -606,6 +606,8 @@ function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
     total_tool_calls: agents.reduce((n, a) => n + (a.tool_calls ?? 0), 0),
     duration_ms: row.duration_ms,
     changed: withFacts ? { files: 6, insertions: 214, deletions: 37 } : null,
+    script: `/Users/ada/.claude/projects/-Users-ada-code-shop/${row.session_uuid}/workflows/scripts/${row.workflow}-${row.run_id}.js`,
+    steerable: withFacts || failedRun,
   };
 }
 const MOCK_WORKFLOWS: WorkflowInfo[] = [
@@ -1844,6 +1846,11 @@ export function createMockTransport(options: MockOptions = {}): {
       if (!ticketItem(ticket).caps.comment) throw err('unsupported', `${ticket.account} cannot comment`);
       const key = refKey(ticket);
       state.comments[key] = [...(state.comments[key] ?? []), markdown];
+      return null;
+    },
+    tracker_append_body: ({ ticket, markdown }) => {
+      if (!markdown.trim()) throw err('invalid_argument', 'nothing to add to the description');
+      ticketItem(ticket);
       return null;
     },
     // Like `Core::tracker_create`: the first view of the project's tracker, no link.

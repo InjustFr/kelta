@@ -26,6 +26,7 @@ fn expected_command_settings(ctl: &str) -> serde_json::Value {
         "Notification":      [ { "matcher": "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input", "hooks": [ h ] } ],
         "PreToolUse":        [ { "matcher": "*", "hooks": [ h ] } ],
         "PostToolUse":       [ { "matcher": "*", "hooks": [ h ] } ],
+        "PostToolUseFailure": [ { "matcher": "*", "hooks": [ h ] } ],
         "Stop":              [ { "hooks": [ h ] } ],
         "StopFailure":       [ { "hooks": [ h ] } ],
         "SessionEnd":        [ { "hooks": [ { "type": "command", "command": cmd, "timeout": 5 } ] } ],

@@ -59,7 +59,7 @@ describe('Sidebar', () => {
       within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent?.trim();
     expect(status('shop-t1')).toBe('Working');
     expect(status('billing-t1')).toBe('Needs you');
-    expect(status('kt-t1')).toBe('Your turn');
+    expect(status('kt-t1')).toBeUndefined();
     expect(status('shop-t2')).toBeUndefined();
   });
 

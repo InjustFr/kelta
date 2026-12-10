@@ -11,7 +11,8 @@ import { applyUiEvent, layout, projects, reviews, sessions, settings, work, work
 import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
-import { paused } from './steer.svelte';
+import { paused } from './plainSteer.svelte';
+import { beginSteer, pendingOf } from './steer.svelte';
 
 let mock: MockControls;
 
@@ -216,6 +217,79 @@ describe('Session page (work_item pane)', () => {
       expect(screen.getByTestId('run-aside').textContent).toContain('No decisions reported.');
       expect(screen.getByTestId('run-aside').textContent).toContain('No findings reported.');
       expect(screen.getByTestId('run-log').textContent).toContain('Log (3 lines)');
+    });
+
+    it('follows the successor run once a steer makes one, and drops the pending steer', async () => {
+      await workflowRuns.load();
+      mount(FACTS);
+      await screen.findByTestId('run-rail');
+      const old = mock.state.workflowRuns.find((r) => r.run_id === FACTS)!;
+      const at = Date.now();
+      beginSteer({
+        run_id: FACTS,
+        session_uuid: old.session_uuid,
+        workflow: old.workflow,
+        ticket_key: old.ticket_key,
+        control: 'redirect',
+        at,
+        since: at,
+        from: 'Code',
+        copy: false,
+      });
+      expect(detailCalls()).toHaveLength(1);
+      mock.state.workflowRuns.push({
+        ...old,
+        run_id: 'wf_successor',
+        started_at_ms: at + 1000,
+        last_activity_ms: at + 1000,
+        ended_at_ms: null,
+        status: null,
+        outcome: 'running',
+      });
+      await workflowRuns.load();
+      await waitFor(() =>
+        expect(detailCalls().map((c) => (c.args as { run_id: string }).run_id)).toContain('wf_successor'),
+      );
+      expect(pendingOf(FACTS)).toBeUndefined();
+      expect(await screen.findByTestId('run-rail')).toBeTruthy();
+      expect(screen.queryByText('Work item not found')).toBeNull();
+    });
+
+    it('follows the successor of a run with no ticket instead of snapping back to the old run', async () => {
+      const NOTICKET = 'wf_d4e5f6a7';
+      await workflowRuns.load();
+      mount(NOTICKET);
+      await screen.findByTestId('run-rail');
+      const old = mock.state.workflowRuns.find((r) => r.run_id === NOTICKET)!;
+      expect(old.ticket_key).toBeNull();
+      const at = Date.now();
+      beginSteer({
+        run_id: NOTICKET,
+        session_uuid: old.session_uuid,
+        workflow: old.workflow,
+        ticket_key: null,
+        control: 'redirect',
+        at,
+        since: at,
+        from: null,
+        copy: false,
+      });
+      mock.state.workflowRuns.push({
+        ...old,
+        run_id: 'wf_successor2',
+        started_at_ms: at + 1000,
+        last_activity_ms: at + 1000,
+        ended_at_ms: null,
+        status: null,
+        outcome: 'running',
+      });
+      await workflowRuns.load();
+      await waitFor(() =>
+        expect(detailCalls().map((c) => (c.args as { run_id: string }).run_id)).toContain('wf_successor2'),
+      );
+      expect(pendingOf(NOTICKET)).toBeUndefined();
+      const last = detailCalls().at(-1)!.args as { run_id: string };
+      expect(last.run_id).toBe('wf_successor2');
     });
 
     it("a session that only carries a run keeps today's page", async () => {

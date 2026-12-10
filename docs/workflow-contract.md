@@ -112,6 +112,50 @@ The outcome of a run does not depend on the workflow:
 
 Questions and failures that agents report mid-run are history, shown in the run's detail, and never set the outcome: the script states what is still open in its return value. The reason shown for a failed run is the final record's error, else the reason of the last `failure` in the return value.
 
+## Steering a run
+
+Kelta never talks to a workflow agent: a message sent to a running agent breaks the run (Claude Code starts a second copy). It talks to the **orchestrator**, the Claude session whose uuid is the run's `session_uuid`, with one line of text, a **steering instruction**. Claude in that session carries it out with the tools it already has: it stops the background workflow task, or calls `Workflow({ scriptPath, resumeFromRunId, args })`, which replays the finished agents from cache and runs the first changed or unfinished `agent()` call and everything after it live.
+
+- Kelta session found by uuid and live: Kelta types the instruction into it. If that session waits for an answer (a permission prompt or a question) nothing is sent and the controls are disabled until it is answered.
+- Any other orchestrator (a terminal Kelta did not start, a session that ended): Kelta shows the instruction with a Copy button and `claude --resume <session_uuid>`. A resume only works inside the session that ran the workflow.
+
+The instructions are English, one line, and read as is by Claude. `{script}` is the run's script copy (`workflows/scripts/<name>-<run>.js` in the session dir); without a copy, `scriptPath "{script}"` becomes `the scriptPath it ran`.
+
+| Control | Instruction |
+|---|---|
+| Pause | `Kelta steering, run {run_id}: pause it. Stop the background workflow task of run {run_id} now (agents still working are cancelled). Do not resume it or start another run until asked.` |
+| Continue | `Kelta steering, run {run_id}: continue it. Call Workflow with scriptPath "{script}", resumeFromRunId "{run_id}" and the same args it was launched with. Then wait for it like the first run.` |
+| Redirect, Fix with Claude | `Kelta steering, run {run_id}: {redirect it \| fix it}. If it is still running, stop its background task first. Then call Workflow with scriptPath "{script}", resumeFromRunId "{run_id}" and the same args it was launched with, with "steer" set to {steer}. Then wait for it like the first run.` |
+
+Pause and Continue need nothing from the workflow. Redirect and Fix need the script to honour `args.steer`, so a workflow opts in by declaring it in the `meta` literal:
+
+```js
+export const meta = { name: 'fix-ticket', description: '…', phases: [ … ], kelta: { v: 1, steer: true } }
+```
+
+Kelta reads the flag from the run's own script copy, like `meta.phases`, so it is what that run actually ran. A script without it gets Pause and Continue only, and Kelta says the workflow takes no steering.
+
+`{steer}` is `JSON.stringify({ at, from, feedback })` on one line: `at` is the epoch ms of the press (every steer is unique, so a repeated redirect still breaks the cache), `from` the title of a step, `feedback` text for the agents, at most 6000 characters (cut with `…`). `steer: true` means the script:
+
+1. reads `args.steer = { at, from, feedback }` when present;
+2. adds a line built from it (at least `at` and `feedback`) to the prompt of every agent of step `from` and of every later step, in its own step order, and to none before it, so earlier steps replay from cache and step `from` onward run live with the feedback;
+3. treats an unknown `from` as the first step.
+
+```js
+const STEER = (phase) => {
+  const s = args.steer
+  if (!s) return ''
+  const order = meta.phases.map((p) => p.title)
+  const from = Math.max(0, order.indexOf(s.from))
+  return order.indexOf(phase) >= from ? `\nSteering ${s.at}: ${s.feedback}` : ''
+}
+await agent(`Implement the ticket.${STEER('Code')}`, { phase: 'Code' })
+```
+
+Fix with Claude sends, as `feedback`, the failure, the failed checks, the open findings (high first) and the open question of the run's own facts. Redirect sends the user's note, and appends it to the subject's description when the run has one and the user leaves that on.
+
+Limits: `feedback` is capped at 6000 characters; Pause cancels the agents still working, so they start over on Continue; a resume has to happen in the Claude session that ran the workflow; the steer is a request to Claude, and Kelta only sees that it worked when a new run of the same workflow appears in that session.
+
 ## Minimal example
 
 ```js
