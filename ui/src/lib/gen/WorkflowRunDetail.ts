@@ -27,4 +27,12 @@ logs: Array<string>, error: string | null, total_tokens: number | null, total_to
 /**
  * The diff stat of the last worktree fact's checkout against the project's base; `None` when it cannot be read.
  */
-changed: RunChanges | null, };
+changed: RunChanges | null, 
+/**
+ * The run's script copy (`workflows/scripts/<name>-<run>.js`), the `scriptPath` a resume names.
+ */
+script: string | null, 
+/**
+ * The script copy declares `meta.kelta.steer: true` (docs/workflow-contract.md): it honours `args.steer`.
+ */
+steerable: boolean, };

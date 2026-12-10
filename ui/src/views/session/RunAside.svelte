@@ -2,9 +2,13 @@
   import type { WorkflowRunDetail } from '$lib/gen';
   import { formatDate, t } from '$lib/i18n/index.svelte';
 
-  import { decisionsOf, findingsOf } from './run';
+  import type { WorkflowRecentRun } from '$lib/gen';
 
-  let { detail }: { detail: WorkflowRunDetail } = $props();
+  import type { BaseRow } from '../home/rows';
+  import { decisionsOf, findingsOf } from './run';
+  import RunSteer from './RunSteer.svelte';
+
+  let { detail, run, row }: { detail: WorkflowRunDetail; run: WorkflowRecentRun; row: BaseRow } = $props();
 
   const decisions = $derived(decisionsOf(detail.facts));
   const findings = $derived(findingsOf(detail.facts));
@@ -21,7 +25,7 @@
 </script>
 
 <div data-testid="run-aside-body">
-  <div data-testid="run-steer-slot"></div>
+  <div data-testid="run-steer-slot"><RunSteer {detail} {run} {row} /></div>
   <section class="block" aria-label={t('Decisions on this run')} data-testid="run-decisions">
     <h2 class="label">{t('Decisions on this run')}</h2>
     {#if decisions.length}

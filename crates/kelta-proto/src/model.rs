@@ -1277,6 +1277,10 @@ pub struct WorkflowRunDetail {
     pub duration_ms: Option<u64>,
     /// The diff stat of the last worktree fact's checkout against the project's base; `None` when it cannot be read.
     pub changed: Option<RunChanges>,
+    /// The run's script copy (`workflows/scripts/<name>-<run>.js`), the `scriptPath` a resume names.
+    pub script: Option<String>,
+    /// The script copy declares `meta.kelta.steer: true` (docs/workflow-contract.md): it honours `args.steer`.
+    pub steerable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

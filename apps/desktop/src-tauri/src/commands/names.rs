@@ -96,6 +96,7 @@ pub const COMMANDS: &[&str] = &[
     "tracker_transition",
     "tracker_move",
     "tracker_comment",
+    "tracker_append_body",
     "tracker_create",
     "tracker_assign",
     "tracker_assignable_users",
