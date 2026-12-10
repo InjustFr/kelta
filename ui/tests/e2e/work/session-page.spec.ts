@@ -44,7 +44,9 @@ test('↩ on a lane opens its page; Esc returns to Home with that row focused', 
 test('the page header and strip of the shop Claude session', async ({ page }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
-  await expect(page.getByTestId('view-header-title')).toContainText('Home › SHOP-142 Rate-limit login');
+  await expect(page.getByTestId('view-header-title')).toContainText(
+    'Home › SHOP-142 Rate-limit login attempts',
+  );
   await expect(page.getByTestId('session-status')).toContainText('Working');
   await expect(page.locator('[data-testid="strip-map"] li')).toHaveCount(7);
   await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Spec/);
@@ -94,7 +96,7 @@ test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
   }, SESSIONS.shopClaude);
   await openPage(page, SESSIONS.shopClaude);
   await expect(page.getByTestId('session-branch')).toHaveText(/^feat\/x{115}$/);
-  await expect(page.getByTestId('session-title')).toHaveText('SHOP-142 Rate-limit login');
+  await expect(page.getByTestId('session-title')).toHaveText('SHOP-142 Rate-limit login attempts');
   expect(await page.getByTestId('session-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
 
