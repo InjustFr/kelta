@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.34.0](https://github.com/InjustFr/kelta/compare/v1.33.0...v1.34.0) (2026-12-10)
+
+### Features
+
+* **ui:** a workflow run's session page shows its subject, PR, checks, timeline, decisions and failure ([#909](https://github.com/InjustFr/kelta/issues/909)) ([4d05a1e](https://github.com/InjustFr/kelta/commit/4d05a1e1798c0bf0cf71a232b8c14afc31ea0a1b)), closes [#901](https://github.com/InjustFr/kelta/issues/901)
+
 ## [1.33.0](https://github.com/InjustFr/kelta/compare/v1.32.0...v1.33.0) (2026-12-10)
 
 ### Features
