@@ -1,6 +1,14 @@
+import { createHash } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = Number(process.env.E2E_PORT ?? 5179);
+const checkoutPort =
+  5200 +
+  (createHash('sha1')
+    .update(import.meta.dirname)
+    .digest()
+    .readUInt16BE(0) %
+    800);
+const PORT = Number(process.env.E2E_PORT ?? checkoutPort);
 
 // UI e2e against the Vite dev server with the in-memory IPC mock (VITE_IPC=mock).
 // Lanes add specs under tests/e2e/<lane>/.
@@ -22,7 +30,7 @@ export default defineConfig({
     command: `pnpm exec vite --port ${PORT} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${PORT}`,
     env: { VITE_IPC: 'mock' },
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
     timeout: 60_000,
   },
 });
