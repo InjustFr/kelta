@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail } from '$lib/ipc/commands';
+  import { sentence } from '$lib/state';
   import { sessions, toasts, ui } from '$lib/stores';
   import { Button, InlineConfirm } from '$lib/ui';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
@@ -24,7 +25,7 @@
   let { row, keys, onreply, onleave }: Props = $props();
 
   const ERROR = /error|failed|panicked|timed out/i;
-  const reason = $derived(detailOf(row) ?? t('Failed'));
+  const reason = $derived(sentence(detailOf(row) ?? t('Failed')));
   const check = $derived(row.item ? prOf(row.item)?.failed_check_names[0] : undefined);
   const runRow = $derived(row.run && isRunRow(row) ? row.run : null);
   const blocked = $derived(

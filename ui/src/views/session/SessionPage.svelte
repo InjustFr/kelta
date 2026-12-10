@@ -6,7 +6,7 @@
   import { dispatch } from '$lib/actions';
   import { formatDate, t } from '$lib/i18n/index.svelte';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
-  import { GLOBAL, projects, sessions, work, workflowRuns } from '$lib/stores';
+  import { GLOBAL, projects, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
@@ -84,11 +84,8 @@
     pr?.ref.number ?? item?.pr_url?.match(/\/(\d+)\/?$/)?.[1] ?? run?.review?.number ?? null,
   );
   const ci = $derived(pr?.ci ? ciGlyph(pr.ci).label : null);
-  const claude = $derived(
-    session && run ? sessions.runs[session.id]?.find((r) => r.run_id === run.run_id) : undefined,
-  );
   const shape = $derived({ state: phase, run, item });
-  const strip = $derived(row || item ? stations(shape, claude) : []);
+  const strip = $derived(row || item ? stations(shape) : []);
   const line = $derived(trackOf(shape).state);
   const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
   const notes = $derived(
@@ -151,9 +148,6 @@
   let quote = $state('');
   let root = $state<HTMLElement>();
 
-  $effect(() => {
-    if (session && run) void sessions.loadRuns(session.id);
-  });
   $effect(() => {
     if (row?.run) held[content.id] = row.run.run_id;
   });

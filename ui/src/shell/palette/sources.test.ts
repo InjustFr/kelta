@@ -35,7 +35,9 @@ import { StateIcon } from '$lib/ui';
 import '../actions';
 import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
+import { trackOf } from '../../views/home/lanes';
 import { homeRows } from '../../views/home/rows';
+import { stations } from '../../views/session/page';
 import { tabState } from '../nav';
 import { rank } from './fuzzy';
 import Palette from './Palette.svelte';
@@ -47,6 +49,7 @@ import {
   itemText,
   parseQuery,
   projectItems,
+  runItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -236,6 +239,15 @@ describe('palette sources', () => {
     expect(items[0]!.state).toBe('needs');
     expect(items[0]!.project).toBe('Billing');
     expect(items.every((i) => i.group === 'Work')).toBe(true);
+  });
+
+  it('a session keeps its own state when one of its runs is finished or failed (#754)', async () => {
+    await workflowRuns.load();
+    const rows = homeRows(Date.now(), true);
+    const own = rows.filter((r) => r.session && !r.run);
+    expect(own.length).toBeGreaterThan(0);
+    const items = new Map(sessionItems().map((i) => [i.id, i]));
+    for (const r of own) expect(items.get(`session:${r.session!.id}`)!.state, r.id).toBe(r.state);
   });
 
   it('lists unfinished work items with project and state, the key once (#660)', () => {
@@ -475,6 +487,19 @@ describe('palette sources', () => {
     const labels = ticketItems([hit]).map((i) => i.label);
     expect(labels).toContain(`Move ${hit.ticket.ref.key} to…`);
     expect(labels).not.toContain(`Assign ${hit.ticket.ref.key} to me`);
+  });
+
+  it('a run with 7 phases names the same current station on Home, its page and the palette (#754)', async () => {
+    await workflowRuns.load();
+    const base = workflowRuns.list.find((r) => r.phases.length === 7)!;
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === base.run_id ? { ...r, phase: 'Code' } : r,
+    );
+    const row = homeRows(Date.now(), true).find((r) => r.run?.run_id === base.run_id)!;
+    const now = stations(row).find((s) => s.state === 'now' || s.state === 'failed')!.title;
+    expect(now).toBe('Code');
+    expect(trackOf(row).station).toBe(now);
+    expect(runItems().find((i) => i.id === `run:${row.id}`)!.detail).toContain(now);
   });
 
   it('every row shows an object or state icon, actions none (#585)', async () => {

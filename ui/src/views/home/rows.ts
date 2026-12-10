@@ -336,7 +336,7 @@ export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   const row = queue[i]!;
   lastJump = row.id;
   hud.show(
-    `${t(STATE_WORD[row.state])} · ${row.key ?? row.title}, ${t('{i} of {n}', { i: i + 1, n: queue.length })}`,
+    `${t(DECISION_WORD[kindOf(row)!])} · ${row.key ?? row.title}, ${t('{i} of {n}', { i: i + 1, n: queue.length })}`,
   );
   await openRow(row);
 }

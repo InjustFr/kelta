@@ -18,9 +18,19 @@
     compact?: boolean;
     /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
     branch?: boolean;
+    /** The current station's name (a run's own phase, else Plan…Done): the svg's tooltip. */
+    station?: string;
   }
 
-  let { color, at, state = 'working', attempts = 1, compact = false, branch = false }: Props = $props();
+  let {
+    color,
+    at,
+    state = 'working',
+    attempts = 1,
+    compact = false,
+    branch = false,
+    station,
+  }: Props = $props();
 
   const W = $derived(compact ? 200 : 280);
   const H = $derived(compact ? 24 : 28);
@@ -59,7 +69,9 @@
   data-testid="line-track"
   data-state={state}
   data-at={at}
+  data-station={station}
 >
+  {#if station}<title>{station}</title>{/if}
   {#if branch}
     <path
       class="branch"

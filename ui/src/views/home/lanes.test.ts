@@ -62,7 +62,7 @@ function row(
     ...rest,
   };
 }
-const run = (phase: string): WorkflowRecentRun => ({ phase }) as WorkflowRecentRun;
+const run = (phase: string): WorkflowRecentRun => ({ phase, phases: [] }) as unknown as WorkflowRecentRun;
 const merged = { state: { kind: 'merged', detail: null }, pr_url: 'x' } as WorkItem;
 
 // 30 items over 4 projects: 6 decisions, 3 failed, 10 working, 2 stalled, 6 finished today, 3 finished yesterday.
@@ -204,14 +204,15 @@ describe.each<[string, () => HomeRow[]]>([
 });
 
 describe('phrases', () => {
-  const zero = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
+  const zero = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   const text = (c: Partial<typeof zero>) => phrases({ ...zero, ...c }).map((p) => p.text);
 
   it('BUCKETS order, plurals, zeros omitted', () => {
-    expect(text({ needs: 1, working: 4, stalled: 1, failed: 2, turn: 3, done: 2 })).toEqual([
+    expect(text({ needs: 1, working: 4, stalled: 1, failed: 2, turn: 3, review: 2, done: 2 })).toEqual([
       '1 needs you',
       '2 failed',
       '3 your turn',
+      '2 review ready',
       '1 stalled',
       '4 working',
       '2 done today',
@@ -228,6 +229,7 @@ describe('phrases', () => {
     const word = {
       needs: 'Needs you',
       turn: 'Your turn',
+      review: 'Your turn',
       failed: 'Failed',
       stalled: 'Stalled',
       working: 'Working',
@@ -323,32 +325,75 @@ describe('stateTime', () => {
 
 describe('trackOf', () => {
   it('places the row on its line', () => {
-    expect(trackOf({ state: 'needs', run: null, item: null })).toEqual({ at: 'build', state: 'needs' });
+    expect(trackOf({ state: 'needs', run: null, item: null })).toEqual({
+      at: 'build',
+      state: 'needs',
+      station: 'Build',
+    });
     expect(trackOf({ state: 'working', run: run('Review'), item: null })).toEqual({
       at: 'review',
       state: 'working',
+      station: 'Review',
     });
     expect(trackOf({ state: 'failed', run: run('Code'), item: null })).toEqual({
       at: 'build',
       state: 'failed',
+      station: 'Build',
     });
-    expect(trackOf({ state: 'working', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
-    expect(trackOf({ state: 'stalled', run: null, item: null })).toEqual({ at: 'build', state: 'paused' });
+    expect(trackOf({ state: 'working', run: null, item: merged })).toEqual({
+      at: 'done',
+      state: 'merged',
+      station: 'Done',
+    });
+    expect(trackOf({ state: 'stalled', run: null, item: null })).toEqual({
+      at: 'build',
+      state: 'paused',
+      station: 'Build',
+    });
   });
 
   it('a finished run ends where it stopped, with no ring; only merged work reaches Done with the ring', () => {
     expect(trackOf({ state: 'finished', run: run('Review'), item: null })).toEqual({
       at: 'review',
       state: 'ended',
+      station: 'Review',
     });
-    expect(trackOf({ state: 'finished', run: null, item: merged })).toEqual({ at: 'done', state: 'merged' });
+    expect(trackOf({ state: 'finished', run: null, item: merged })).toEqual({
+      at: 'done',
+      state: 'merged',
+      station: 'Done',
+    });
   });
 
   it('a run that merged shows the ring at Done, one that did not does not', () => {
-    const done = { phase: 'Deploy', result_status: 'merged' } as WorkflowRecentRun;
-    expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({ at: 'done', state: 'merged' });
-    const open = { phase: 'Review', result_status: null } as WorkflowRecentRun;
-    expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({ at: 'review', state: 'ended' });
+    const done = { phase: 'Deploy', phases: [], result_status: 'merged' } as unknown as WorkflowRecentRun;
+    expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({
+      at: 'done',
+      state: 'merged',
+      station: 'Done',
+    });
+    const open = { phase: 'Review', phases: [], result_status: null } as unknown as WorkflowRecentRun;
+    expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({
+      at: 'review',
+      state: 'ended',
+      station: 'Review',
+    });
+  });
+
+  it('a run with declared phases is named by its own phase, on its five-slot place', () => {
+    const phases = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
+    const declared = (phase: string) => ({ phase, phases }) as unknown as WorkflowRecentRun;
+    expect(trackOf({ state: 'working', run: declared('code'), item: null })).toEqual({
+      at: 'build',
+      state: 'working',
+      station: 'Code',
+    });
+    expect(trackOf({ state: 'working', run: declared('Other'), item: null })).toMatchObject({
+      at: 'build',
+      station: 'Triage',
+    });
+    const short = { phase: 'Merge', phases: ['Triage', 'Code'] } as unknown as WorkflowRecentRun;
+    expect(trackOf({ state: 'working', run: short, item: null }).at).toBe('ship');
   });
 });
 

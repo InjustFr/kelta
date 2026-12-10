@@ -2929,8 +2929,6 @@
   "Main navigation": "Hauptnavigation",
   "Switch to a project, or create one from a code folder.": "Wechseln Sie zu einem Projekt oder erstellen Sie eines aus einem Code-Ordner.",
   "Stopped": "Gestoppt",
-  "Run failed": "Lauf fehlgeschlagen",
-  "Merge failed": "Zusammenführen fehlgeschlagen",
   "Write to Claude": "An Claude schreiben",
   "Diff": "Diff",
   "Approve merge": "Merge freigeben",
@@ -2998,6 +2996,10 @@
     "one": "{n} Sie sind dran",
     "other": "{n} Sie sind dran"
   },
+  "{n} review ready": {
+    "one": "{n} Review bereit",
+    "other": "{n} Reviews bereit"
+  },
   "What should get done?": "Was soll erledigt werden?",
   "No ticket-pass workflow in {project}.": "Kein ticket-pass-Workflow in {project}.",
   "Open terminal": "Terminal öffnen",
@@ -3012,6 +3014,11 @@
   "Decision": "Entscheidung",
   "{what} · {i} of {n}, waiting {time}": "{what} · {i} von {n}, wartet seit {time}",
   "Review ready": "Review bereit",
+  "at merge": "beim Zusammenführen",
+  "at merge: {error}": "beim Zusammenführen: {error}",
+  "blocked": "blockiert",
+  "blocked by {error}": "blockiert durch {error}",
+  "at {phase}": "bei {phase}",
   "Allow once": "Einmal erlauben",
   "Always allow in {project}": "Immer erlauben in {project}",
   "Deny": "Ablehnen",
