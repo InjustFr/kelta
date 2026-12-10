@@ -609,7 +609,7 @@ describe('SettingsStore', () => {
 });
 
 describe('ToastsStore', () => {
-  it('undo toast: U within 10 s runs the undo, after 10 s it commits and U does nothing; one at a time', async () => {
+  it('undo toast: U within 10 s runs the undo, after 10 s it commits and U does nothing', async () => {
     vi.useFakeTimers();
     const store = new ToastsStore();
     const undo = vi.fn();
@@ -624,14 +624,87 @@ describe('ToastsStore', () => {
     expect(store.undo()).toBe(false);
     expect(undo).toHaveBeenCalledTimes(1);
     expect(store.undoId).toBeNull();
-    // A second undo toast commits the first and replaces it.
-    store.undoable('one', undo, commit);
-    store.undoable('two', undo);
-    expect(commit).toHaveBeenCalledTimes(2);
-    expect(store.list.map((t) => t.toast.text)).toEqual(['two']);
-    // Its button undoes.
-    await store.run(store.undoId!);
-    expect(undo).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('two undo toasts each keep their own 10 s: each commit runs once at its own time (#813)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const [c1, c2] = [vi.fn(), vi.fn()];
+    store.undoable('one', vi.fn(), c1);
+    vi.advanceTimersByTime(4_000);
+    const two = store.undoable('two', vi.fn(), c2);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['one', 'two']);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([0, 0]);
+    expect(store.undoId).toBe(two);
+    vi.advanceTimersByTime(6_000);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([1, 0]);
+    expect(store.undoId).toBe(two);
+    vi.advanceTimersByTime(4_000);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([1, 1]);
+    expect(store.undoId).toBeNull();
+    vi.advanceTimersByTime(10_000);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([1, 1]);
+    vi.useRealTimers();
+  });
+
+  it('U undoes the latest pending toast, then the one before; a button undoes its own (#813)', async () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const [u1, u2, u3, u4, commit] = [vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const a = store.undoable('a', u1, commit);
+    store.undoable('b', u2, commit);
+    expect(store.undo()).toBe(true);
+    expect([u1.mock.calls.length, u2.mock.calls.length, store.undoId]).toEqual([0, 1, a]);
+    expect(store.undo()).toBe(true);
+    expect(u1).toHaveBeenCalledTimes(1);
+    expect(store.undo()).toBe(false);
+    const x = store.undoable('x', u3, commit);
+    store.undoable('y', u4, commit);
+    await store.run(x);
+    expect([u3.mock.calls.length, u4.mock.calls.length]).toEqual([1, 0]);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['y']);
+    expect(commit).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('flushUndo commits every pending undo once and awaits them (#813)', async () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const [c1, c2] = [vi.fn(() => Promise.resolve()), vi.fn(() => Promise.resolve())];
+    store.undoable('one', vi.fn(), c1);
+    store.undoable('two', vi.fn(), c2);
+    await store.flushUndo();
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([1, 1]);
+    expect([store.list.length, store.undoId]).toEqual([0, null]);
+    await store.flushUndo();
+    vi.advanceTimersByTime(10_000);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([1, 1]);
+    vi.useRealTimers();
+  });
+
+  it('the cap never evicts a pending undo (#813)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const commits = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const ids = commits.map((c, i) => store.undoable(`u${i + 1}`, vi.fn(), c));
+    store.error('e');
+    expect(store.list.map((e) => e.toast.text)).toEqual(['u1', 'u2', 'u3', 'u4', 'e']);
+    expect(commits.every((c) => c.mock.calls.length === 0)).toBe(true);
+    expect(store.undoId).toBe(ids[3]);
+    vi.useRealTimers();
+  });
+
+  it('an undo toast that replaces a pending one drops it without its commit (#813)', () => {
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    const [c1, c2] = [vi.fn(), vi.fn()];
+    const a = store.undoable('Dropped #1', vi.fn(), c1);
+    store.undoable('Dropped 2', vi.fn(), c2, undefined, a);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['Dropped 2']);
+    expect(c1).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect([c1.mock.calls.length, c2.mock.calls.length]).toEqual([0, 1]);
     vi.useRealTimers();
   });
 

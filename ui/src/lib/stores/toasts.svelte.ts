@@ -22,9 +22,10 @@ const UNDO_MS = 10_000;
 
 export class ToastsStore {
   list = $state<ToastEntry[]>([]);
-  /** The undo toast on screen (#661): one at a time. */
+  /** The latest pending undo toast (#661, #813): U undoes it, older ones keep their button and their own 10 s. */
   undoId = $state<number | null>(null);
-  #undo: { undo: () => void; commit?: () => unknown } | null = null;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
+  #undos = new Map<number, { undo: () => void; commit?: () => unknown }>();
   #nextId = 1;
   /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
@@ -35,6 +36,13 @@ export class ToastsStore {
 
   #arm(id: number, ms: number): void {
     this.#timers.set(id, { timer: setTimeout(() => this.dismiss(id), ms), ms, at: Date.now() });
+  }
+
+  #take(id: number): { undo: () => void; commit?: () => unknown } | undefined {
+    const u = this.#undos.get(id);
+    this.#undos.delete(id);
+    this.undoId = [...this.#undos.keys()].at(-1) ?? null;
+    return u;
   }
 
   /**
@@ -48,7 +56,7 @@ export class ToastsStore {
     const extra = this.list.length - MAX_TOASTS;
     if (extra > 0)
       for (const e of this.list
-        .filter((x) => x.id !== this.undoId && this.#timers.get(x.id)?.timer !== null)
+        .filter((x) => x.id !== id && !this.#undos.has(x.id) && this.#timers.get(x.id)?.timer !== null)
         .slice(0, extra))
         this.dismiss(e.id);
     const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS[toast.level];
@@ -97,39 +105,43 @@ export class ToastsStore {
     return id;
   }
 
-  /** `text · U <label>` (Undo by default) for 10 s: U or its button runs `undo`; when it ends (timeout, dismiss, the next undo toast) `commit` runs. */
-  undoable(text: string, undo: () => void, commit?: () => unknown, label = t('Undo')): number {
-    if (this.undoId !== null) this.dismiss(this.undoId);
+  /** `text · U <label>` (Undo by default) for 10 s: U or its button runs `undo`; when its own 10 s end or it is dismissed, `commit` runs. `replaces`: a pending undo toast this one takes over, gone without its commit. */
+  undoable(
+    text: string,
+    undo: () => void,
+    commit?: () => unknown,
+    label = t('Undo'),
+    replaces?: number,
+  ): number {
+    if (replaces !== undefined && this.#take(replaces)) this.dismiss(replaces);
     const id = this.push(
       { level: 'info', text, action: { label, command: 'page.undo', args: null } },
       { timeoutMs: UNDO_MS, view: null },
     );
+    this.#undos.set(id, { undo, commit });
     this.undoId = id;
-    this.#undo = { undo, commit };
     return id;
   }
 
-  /** Runs the undo of the toast on screen; false when there is none (after 10 s). */
-  undo(): boolean {
-    const u = this.#undo;
-    const id = this.undoId;
-    if (!u || id === null) return false;
-    this.#undo = null;
-    this.undoId = null;
+  /** Runs the undo of a pending toast, the latest by default; false when none is pending. */
+  undo(id = this.undoId): boolean {
+    if (id === null) return false;
+    const u = this.#take(id);
+    if (!u) return false;
     this.dismiss(id);
     u.undo();
     return true;
   }
 
-  /** Ends the undo toast on screen now and returns the pending commit's promise (quit, reload): runs once. */
+  /** Ends every pending undo toast now and awaits their commits (quit, reload): each runs once. */
   async flushUndo(): Promise<void> {
-    const u = this.#undo;
-    const id = this.undoId;
-    if (!u || id === null) return;
-    this.#undo = null;
-    this.undoId = null;
-    this.dismiss(id);
-    await u.commit?.();
+    await Promise.all(
+      [...this.#undos.keys()].map((id) => {
+        const u = this.#take(id);
+        this.dismiss(id);
+        return u?.commit?.();
+      }),
+    );
   }
 
   /** The most recent toast still shown that has an action (`toast.run_last`, ⇧⌘O). */
@@ -139,8 +151,8 @@ export class ToastsStore {
 
   /** Dismisses a toast and runs its action (or its `secondary` one). */
   async run(id: number, secondary = false): Promise<void> {
-    if (!secondary && id === this.undoId) {
-      this.undo();
+    if (!secondary && this.#undos.has(id)) {
+      this.undo(id);
       return;
     }
     const again = secondary ? undefined : this.#retries.get(id);
@@ -184,12 +196,7 @@ export class ToastsStore {
     this.#timers.delete(id);
     this.#retries.delete(id);
     this.list = this.list.filter((t) => t.id !== id);
-    if (id === this.undoId) {
-      const u = this.#undo;
-      this.#undo = null;
-      this.undoId = null;
-      u?.commit?.();
-    }
+    if (this.#undos.has(id)) this.#take(id)?.commit?.();
   }
 
   /** `view` is now on screen: closes the info toasts raised elsewhere. Errors, warnings and toasts with an action stay. */
@@ -203,7 +210,7 @@ export class ToastsStore {
     for (const { timer } of this.#timers.values()) if (timer) clearTimeout(timer);
     this.#timers.clear();
     this.#retries.clear();
-    this.#undo = null;
+    this.#undos.clear();
     this.undoId = null;
     this.list = [];
   }

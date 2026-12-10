@@ -36,7 +36,7 @@
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
   import { blockedReason } from '../work/actions';
-  import { armMerge } from '../work/fixloop.svelte';
+  import { armMerge, disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
@@ -46,6 +46,7 @@
     decisions,
     dropBlocked,
     dropQuestion,
+    dropped,
     dropRow,
     homeRows,
     kindOf,
@@ -119,7 +120,9 @@
     }
     const open = rows.find((r) => r.id === panelId);
     if (open) seen = [...seen.filter((r) => r.id !== open.id), open];
-    const gone = seen.filter((r) => held!.includes(r.id) && !rows.some((x) => x.id === r.id));
+    const gone = seen.filter(
+      (r) => held!.includes(r.id) && !dropped.has(r.id) && !rows.some((x) => x.id === r.id),
+    );
     return lanes(
       [...rows, ...gone.map((r): HomeRow => ({ ...r, state: 'working', session: null }))],
       rail,
@@ -239,6 +242,7 @@
 
   const curItem = $derived(cur?.item ?? null);
   const approveBlocked = $derived(!!curItem && !curItem.auto_finish && !!shipBlock(curItem));
+  const armed = $derived(!!curItem?.auto_finish);
   const panelDrop = $derived(
     panelRow && kindOf(panelRow) === 'failed' && canDrop(panelRow) ? panelRow : null,
   );
@@ -276,6 +280,7 @@
         if (why) hud.show(why);
         else if (inlineConfirm.press(dropTarget.id)) dropRow(dropTarget);
       },
+      ...(armed ? { 'page.cancel': () => void (curItem && disarmMerge(curItem)) } : {}),
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
         else if (home.filter) home.filter = null;
@@ -304,7 +309,11 @@
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
-    ...(toasts.undoId !== null ? [{ ids: ['page.undo'] }] : []),
+    ...(toasts.undoId !== null
+      ? [{ ids: ['page.undo'] }]
+      : armed
+        ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
+        : []),
     { ids: ['page.new'] },
     { ids: ['palette.open'] },
   ]);
