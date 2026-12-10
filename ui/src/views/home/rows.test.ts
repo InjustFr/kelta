@@ -105,6 +105,38 @@ describe('a run a newer run of its ticket replaced (#891)', () => {
   });
 });
 
+describe('runs launched by one session (#913)', () => {
+  it('none is that session: its question and last message are not theirs', () => {
+    const orchestrator = Object.values(sessions.byId).find((x) => x.kind.type === 'claude' && x.claude)!;
+    const uuid = orchestrator.claude!.session_uuid;
+    sessions.byId = {
+      ...sessions.byId,
+      [orchestrator.id]: { ...orchestrator, status: 'needs_input' },
+    };
+    const base = workflowRuns.list.find((r) => r.status === 'failed')!;
+    workflowRuns.list = ['wf_a', 'wf_b', 'wf_c'].map((run_id, i) => ({
+      ...base,
+      run_id,
+      session_uuid: uuid,
+      status: null,
+      ticket_key: `T-${i}`,
+      last_activity_ms: Date.now(),
+    }));
+    const rows = homeRows(Date.now(), true).filter((r) => r.id.startsWith('wf_'));
+    expect(rows.map((r) => r.id)).toEqual(['wf_a', 'wf_b', 'wf_c']);
+    expect(rows.every((r) => r.session === null && r.state === 'working')).toBe(true);
+  });
+
+  it('a lone run is its session', () => {
+    const own = Object.values(sessions.byId).find((x) => x.kind.type === 'claude' && x.claude)!;
+    const base = workflowRuns.list.find((r) => r.status === 'failed')!;
+    workflowRuns.list = [
+      { ...base, run_id: 'wf_solo', session_uuid: own.claude!.session_uuid, status: null },
+    ];
+    expect(homeRows(Date.now(), true).find((r) => r.id === 'wf_solo')!.session?.id).toBe(own.id);
+  });
+});
+
 describe('the badge equals the decisions waiting (#651)', () => {
   it.each<[string, () => void]>([
     ['the mock as loaded', () => {}],

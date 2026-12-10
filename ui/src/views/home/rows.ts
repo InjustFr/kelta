@@ -18,6 +18,7 @@ import {
   STATE_WORD,
   stateOf,
   stateOfOutside,
+  ownSessionOf,
   stateOfRun,
   type RunState,
 } from '$lib/state';
@@ -203,7 +204,7 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
   const bySession = new Map<string, WorkflowRecentRun>();
   const taken = new Set<string>();
   const live = workflowRuns.list.filter((r) =>
-    ['needs', 'working'].includes(stateOfRun(r, sessions.all, now)),
+    ['needs', 'working'].includes(stateOfRun(r, sessions.all, now, workflowRuns.list)),
   );
   const free = () => live.filter((r) => !taken.has(r.run_id));
   const claim = (s: SessionInfo, run: WorkflowRecentRun | undefined) => {
@@ -301,13 +302,13 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
       )
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
-        state: stateOfRun(run, sessions.all, now),
+        state: stateOfRun(run, sessions.all, now, workflowRuns.list),
         title: run.title ?? run.workflow,
         key: run.ticket_key,
         project: run.project_id ? projects.byId(run.project_id) : null,
         started: run.started_at_ms,
         since: run.ended_at_ms ?? run.started_at_ms,
-        session: sessions.all.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null,
+        session: ownSessionOf(run, workflowRuns.list, sessions.all),
         outside: null,
         run,
         item: null,

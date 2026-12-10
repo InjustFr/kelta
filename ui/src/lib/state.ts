@@ -99,12 +99,25 @@ export function isStalled(
   return run.status == null && now - run.last_activity_ms >= STALL_MS;
 }
 
+/** The Claude session a run is, none when other live runs share its uuid: they are subagents of that session (an orchestrator's), whose messages are not theirs. */
+export function ownSessionOf(
+  run: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid'>,
+  runs: readonly Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'>[],
+  sessions: readonly SessionInfo[],
+): SessionInfo | null {
+  if (runs.some((r) => r.run_id !== run.run_id && r.status == null && r.session_uuid === run.session_uuid)) {
+    return null;
+  }
+  return sessions.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null;
+}
+
 export function stateOfRun(
   run: WorkflowBoardRun,
   sessions: readonly SessionInfo[],
   now = Date.now(),
+  runs: readonly WorkflowBoardRun[] = [],
 ): RunState {
-  const session = sessions.find((s) => s.claude?.session_uuid === run.session_uuid);
+  const session = ownSessionOf(run, runs, sessions);
   // First: a run waiting on you is quiet, not stalled.
   if (run.status == null && session && stateOf(session, now) === 'needs') return 'needs';
   if (run.status == null) return isStalled(run, now) ? 'stalled' : 'working';

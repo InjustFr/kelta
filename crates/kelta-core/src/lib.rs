@@ -919,7 +919,21 @@ impl CoreApi for Core {
         sha: Option<String>,
         caller: Option<&SessionId>,
     ) -> Result<WorkItem, KeltaError> {
-        self.work.release(key, sha, caller).await
+        let released = self.work.release(key, sha, caller).await?;
+        let detached: Vec<SessionId> = self
+            .sessions
+            .lock()
+            .values()
+            .filter(|e| e.info.work_item_id.as_ref() == Some(&released.id))
+            .map(|e| e.info.id.clone())
+            .filter(|id| !released.session_ids.contains(id))
+            .collect();
+        for id in detached {
+            if let Err(e) = self.session_unlink(&id) {
+                tracing::warn!(work = %released.id, error = %e.message, "released item's Claude not unlinked");
+            }
+        }
+        Ok(released)
     }
     async fn work_link_pr(
         &self,

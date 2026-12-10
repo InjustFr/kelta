@@ -1415,6 +1415,14 @@ impl Core {
         })
     }
 
+    pub fn session_unlink(&self, id: &SessionId) -> Result<SessionInfo, KeltaError> {
+        self.update_info(id, |e| {
+            e.info.work_item_id = None;
+            e.spec.work_item_id = None;
+            e.ticket = None;
+        })
+    }
+
     pub fn session_mark_seen(&self, id: &SessionId) -> Result<(), KeltaError> {
         let (state, source) = {
             let s = self.sessions.lock();
