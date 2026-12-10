@@ -38,6 +38,7 @@ export {
   morph,
   motion,
   movePair,
+  ping,
   pulse,
   resolveMotion,
   reveal,

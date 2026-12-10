@@ -41,8 +41,12 @@
   let drawn: number | undefined;
   $effect(() => {
     const from = drawn;
-    drawn = split;
-    if (from !== undefined && from < split && trail && mark) advance(trail, mark, (from - x0) / (split - x0));
+    drawn = i;
+    if (from !== undefined && from < i && trail && mark)
+      advance(
+        { trail, mark, ahead: trail.parentElement?.querySelector('.ahead') },
+        { start: x0, from: x0 + from * step, to: X, end },
+      );
   });
 </script>
 
@@ -69,6 +73,7 @@
   {#if ahead}
     <line
       class="ahead"
+      style:transform-origin="{end}px {cy}px"
       x1={X}
       y1={cy}
       x2={end}

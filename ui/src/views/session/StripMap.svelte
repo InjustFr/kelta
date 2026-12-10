@@ -5,6 +5,7 @@
   import { compact } from '$lib/ui/density';
 
   import type { LineState } from '$lib/ui/lineStage';
+  import { advance, amber, pulse } from '$lib/ui/motion';
 
   import type { Station } from './page';
 
@@ -30,14 +31,34 @@
       : { h: 80, cy: 40, w: 8, r: 5, disc: 12, ring: 8, bar: 14 },
   );
   const line = $derived(projectLine(color) ?? { color: 'var(--ink-4)', cased: false });
+
+  let strip: HTMLDivElement | undefined;
+  let drawn: number | undefined;
+  $effect(() => {
+    const from = drawn;
+    drawn = at;
+    const svg = strip?.querySelector('svg');
+    const trail = svg?.querySelector('.trail');
+    const mark = svg?.querySelector('.mark');
+    if (from === undefined || from < 0 || from >= at || !svg || !trail || !mark) return;
+    const w = svg.getBoundingClientRect().width;
+    const px = (k: number) => ((k + 0.5) / n) * w;
+    if (w)
+      advance(
+        { trail, mark, ahead: svg.querySelector('.ahead') },
+        { start: px(0), from: px(from), to: px(at), end: px(n - 1) },
+      );
+  });
 </script>
 
-<div class="strip" data-testid="strip-map">
+<div class="strip" data-testid="strip-map" bind:this={strip}>
   {#if n}
     <svg width="100%" height={g.h} aria-hidden="true">
       {#if ahead}
         <line
           class="ahead"
+          style:transform-origin="{x(n - 1)}
+          {g.cy}px"
           x1={x(at)}
           x2={x(n - 1)}
           y1={g.cy}
@@ -48,26 +69,28 @@
           style:stroke="var(--rule-2)"
         />
       {/if}
-      <line
-        class="travelled"
-        x1={x(0)}
-        x2={x(at)}
-        y1={g.cy}
-        y2={g.cy}
-        stroke-width={g.w}
-        style:stroke={line.color}
-      />
-      {#if line.cased}
+      <g class="trail" style:transform-origin="{x(0)} {g.cy}px">
         <line
-          class="cased"
+          class="travelled"
           x1={x(0)}
           x2={x(at)}
           y1={g.cy}
           y2={g.cy}
-          stroke-width={g.w / 4}
-          style:stroke="var(--ground)"
+          stroke-width={g.w}
+          style:stroke={line.color}
         />
-      {/if}
+        {#if line.cased}
+          <line
+            class="cased"
+            x1={x(0)}
+            x2={x(at)}
+            y1={g.cy}
+            y2={g.cy}
+            stroke-width={g.w / 4}
+            style:stroke="var(--ground)"
+          />
+        {/if}
+      </g>
       {#each stations as s, i (i)}
         {#if i !== at}
           <circle
@@ -80,42 +103,67 @@
           />
         {/if}
       {/each}
-      {#if failed}
-        <line
-          class="buffer"
-          x1={x(at)}
-          x2={x(at)}
-          y1={g.cy - g.bar}
-          y2={g.cy + g.bar}
-          stroke-width="4"
-          style:stroke="var(--fail)"
-        />
-      {:else if at >= 0 && state === 'merged'}
-        <circle
-          class="ring"
-          cx={x(at)}
-          cy={g.cy}
-          r={g.ring}
-          stroke-width="3"
-          style:fill="var(--ground)"
-          style:stroke="var(--ink-1)"
-        />
-      {:else if at >= 0 && state === 'ended'}
-        <circle class="end" cx={x(at)} cy={g.cy} r={g.r} style:fill="var(--ink-3)" />
-      {:else if at >= 0}
-        <circle
-          class={state === 'needs' ? 'lamp' : 'disc'}
-          cx={x(at)}
-          cy={g.cy}
-          r={g.disc}
-          stroke-width={g.w / 2}
-          style:fill={state === 'needs' ? 'var(--signal-mark)' : line.color}
-          style:stroke="var(--ground)"
-        />
-        {#if pr && !compact.current}
-          <text class="pr" x={x(at)} y={g.cy + 3.5} text-anchor="middle">{pr}</text>
+      <g class="mark">
+        {#if failed}
+          <line
+            class="buffer"
+            x1={x(at)}
+            x2={x(at)}
+            y1={g.cy - g.bar}
+            y2={g.cy + g.bar}
+            stroke-width="4"
+            style:stroke="var(--fail)"
+          />
+        {:else if at >= 0 && state === 'merged'}
+          <circle
+            class="ring"
+            cx={x(at)}
+            cy={g.cy}
+            r={g.ring}
+            stroke-width="3"
+            style:fill="var(--ground)"
+            style:stroke="var(--ink-1)"
+          />
+        {:else if at >= 0 && state === 'ended'}
+          <circle class="end" cx={x(at)} cy={g.cy} r={g.r} style:fill="var(--ink-3)" />
+        {:else if at >= 0}
+          {#if state === 'needs'}
+            <circle
+              class="lamp"
+              cx={x(at)}
+              cy={g.cy}
+              r={g.disc}
+              stroke-width={g.w / 2}
+              style:fill="var(--signal-mark)"
+              style:stroke="var(--ground)"
+              in:amber
+            />
+            <circle
+              class="pulse"
+              cx={x(at)}
+              cy={g.cy}
+              r={g.disc}
+              fill="none"
+              stroke-width={g.w / 2}
+              style:stroke="var(--signal-mark)"
+              in:pulse
+            />
+          {:else}
+            <circle
+              class="disc"
+              cx={x(at)}
+              cy={g.cy}
+              r={g.disc}
+              stroke-width={g.w / 2}
+              style:fill={line.color}
+              style:stroke="var(--ground)"
+            />
+          {/if}
+          {#if pr && !compact.current}
+            <text class="pr" x={x(at)} y={g.cy + 3.5} text-anchor="middle">{pr}</text>
+          {/if}
         {/if}
-      {/if}
+      </g>
     </svg>
   {/if}
   <ol aria-label={t('Phases')} style:grid-template-columns="repeat({n}, minmax(0, 1fr))">
@@ -245,6 +293,12 @@
   li:hover .tip,
   li:focus-visible .tip {
     display: block;
+  }
+
+  .pulse {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
   }
 
   .pr {

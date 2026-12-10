@@ -570,7 +570,7 @@ kbd {
   scroll-behavior: auto !important;
 }
 
-/* motion.ts morph() names the two pages k-page and the shared track k-morph, and sets --k-morph to 260 or 200ms. */
+/* motion.ts morph() names the two pages k-page and the shared track k-morph, and sets --k-morph to 260 or 200ms; k-morph is cropped, never scaled, so its stroke keeps its drawn width. */
 ::view-transition-group(*) {
   animation-duration: var(--k-morph);
   animation-timing-function: var(--k-ease-overlay);
@@ -583,6 +583,21 @@ kbd {
 
 ::view-transition-old(k-page) {
   animation-name: k-dim;
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-new(k-page) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(k-morph),
+::view-transition-new(k-morph) {
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+  overflow: clip;
 }
 
 @keyframes k-dim {

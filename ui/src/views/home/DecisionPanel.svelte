@@ -1,12 +1,14 @@
 <script lang="ts">
   // The decision panel (#656): the one decision Home asks of you, pinned under the headline; digits always answer it.
+  import { tick } from 'svelte';
+
   import { dispatch } from '$lib/actions';
   import { answer, detectMenu } from '$lib/claudeAnswer';
   import type { SessionId, SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
-  import { Button, reveal } from '$lib/ui';
+  import { Button, ping, reveal } from '$lib/ui';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
@@ -167,6 +169,20 @@
     pinned = curId;
     oncurrent(curId);
     changedAt = performance.now();
+  });
+
+  let lit: string | null | undefined;
+  $effect(() => {
+    const was = lit;
+    lit = curId;
+    if (was === undefined || !curId || curId === was) return;
+    void tick().then(() => {
+      const lanes = document.querySelector(
+        `[data-testid="home-lane"] [data-testid="home-row"][data-id="${curId}"] .pulse`,
+      );
+      if (!lanes?.getAnimations().length)
+        ping(document.querySelector('[data-testid="decision-panel"] .pulse'));
+    });
   });
 
   let draft = $state('');
