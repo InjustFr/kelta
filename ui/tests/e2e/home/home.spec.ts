@@ -451,7 +451,7 @@ test('with nothing needing you, the pointer entering Home moves no row', async (
   expect(await rowYs(page)).toEqual(before);
 });
 
-test('with nothing needing you, an arriving decision under the pointer opens the panel in place and 1 acts on it', async ({
+test('with nothing needing you, an arriving decision under the pointer opens the panel above the rows, which shift down as one block, and 1 acts on it', async ({
   page,
 }) => {
   await quietHome(page);
@@ -470,7 +470,15 @@ test('with nothing needing you, an arriving decision under the pointer opens the
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, arriving);
   await expect(page.getByTestId('decision-panel')).toHaveCount(1, { timeout: 500 });
-  expect(await rowYs(page)).toEqual(before);
+  const panelBottom = await page
+    .getByTestId('decision-panel')
+    .evaluate((e) => e.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await rowYs(page)).map(([id]) => id)).toEqual(before.map(([id]) => id));
+  const after = await rowYs(page);
+  const shift = after[0]![1] - before[0]![1];
+  expect(shift).toBeGreaterThanOrEqual(0);
+  expect(after.map(([, y]) => y - shift)).toEqual(before.map(([, y]) => y));
+  for (const [, y] of after) expect(y).toBeGreaterThanOrEqual(panelBottom);
   await page.waitForTimeout(300);
   await page.keyboard.press('1');
   await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
