@@ -2,7 +2,7 @@
   // The shell root: sidebar, view header, layout renderer, palette, project switcher,
   // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
   import { listen } from '@tauri-apps/api/event';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import type { AnyComponent } from '$app/registry';
   import { dispatch } from '$lib/actions';
@@ -175,7 +175,11 @@
       .then(({ getCurrentWindow }) => getCurrentWindow().setBadgeCount(n || undefined))
       .catch(() => {});
   });
-  const announce = arrivals();
+  let heard = $state('');
+  const announce = arrivals(undefined, (text) => {
+    heard = '';
+    void tick().then(() => (heard = text));
+  });
   $effect(() => {
     if (detached) return;
     const q = queue;
@@ -573,6 +577,7 @@
   {/if}
   <SheetHost />
   <DialogHost />
+  <p class="k-visually-hidden" aria-live="polite" data-testid="home-announce">{heard}</p>
   <ToastHost />
   <JumpHud />
   <StopConfirm />

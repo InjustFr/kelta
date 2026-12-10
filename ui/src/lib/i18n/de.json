@@ -3163,5 +3163,7 @@
   "Needs a project with a git repository": "Braucht ein Projekt mit einem Git-Repository",
   "Sending…": "Wird gesendet…",
   "Your first piece of work": "Ihre erste Aufgabe",
-  "Work you start shows up here, on its project's line.": "Arbeit, die Sie starten, erscheint hier auf der Linie ihres Projekts."
+  "Work you start shows up here, on its project's line.": "Arbeit, die Sie starten, erscheint hier auf der Linie ihres Projekts.",
+  "Home, {count}": "Home, {count}",
+  "Decisions wait": "Entscheidungen warten"
 }

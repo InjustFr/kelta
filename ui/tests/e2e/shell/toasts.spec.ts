@@ -21,6 +21,14 @@ async function threeToasts(page: Page): Promise<void> {
   await expect(page.getByTestId('toasts').locator('.k-toast')).toHaveCount(3);
 }
 
+test('an error toast is an alert, info and undo toasts are not', async ({ page }) => {
+  await boot(page);
+  await threeToasts(page);
+  const alerts = page.getByTestId('toasts').getByRole('alert');
+  await expect(alerts).toHaveCount(1);
+  await expect(alerts).toContainText('Merging: base branch moved');
+});
+
 function covered(page: Page, selector: string): Promise<string[]> {
   return page.evaluate((sel) => {
     const stack = [...document.querySelectorAll('[data-testid="toasts"] .k-toast')].map((e) =>

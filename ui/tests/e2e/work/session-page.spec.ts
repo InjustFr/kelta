@@ -114,6 +114,81 @@ test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
   expect(await page.getByTestId('session-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
 
+type Heard = { state: string[]; activity: string[] };
+
+test('the page announces a state change once and Claude activity at most once per 10 s', async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const heard = () => page.evaluate(() => (window as unknown as { __heard: Heard }).__heard);
+  const emit = (patch: Record<string, unknown>, activity?: string) =>
+    page.evaluate(
+      ([id, patch, activity]) => {
+        const mock = window.__keltaMock!;
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        Object.assign(s, patch);
+        if (activity) s.claude!.activity = activity as string;
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      },
+      [SESSIONS.shopClaude, patch, activity] as const,
+    );
+  await expect(page.getByTestId('session-activity-heard')).toHaveText('Editing src/rate_limit.rs');
+  await expect(page.getByTestId('session-announce')).toHaveText('Working');
+  await page.evaluate(() => {
+    const log: Heard = { state: [], activity: [] };
+    (window as unknown as { __heard: Heard }).__heard = log;
+    for (const [id, list] of [
+      ['session-announce', log.state],
+      ['session-activity-heard', log.activity],
+    ] as const) {
+      const el = document.querySelector(`[data-testid="${id}"]`)!;
+      new MutationObserver(() => list.push(el.textContent ?? '')).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+  });
+
+  for (let i = 0; i < 20; i++) await emit({}, `Step ${i}`);
+  await expect(page.getByTestId('session-activity')).toHaveText('Step 19');
+  expect(await heard()).toEqual({ state: [], activity: [] });
+
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 11_000;
+  });
+  await emit({}, 'Running tests');
+  await expect.poll(async () => (await heard()).activity).toEqual(['Running tests']);
+
+  await page.evaluate(() => {
+    window.__keltaMock!.state.workflowRuns = [];
+    window.__kelta!.stores.workflowRuns.list = [];
+  });
+  await emit({ status: 'done', attention: 'done' });
+  await emit({ status: 'done', attention: 'done' });
+  await expect.poll(async () => (await heard()).state).toEqual(['Your turn']);
+  expect((await heard()).activity).toEqual(['Running tests']);
+});
+
+test('a completed plan task is heard', async ({ page }) => {
+  await boot(page);
+  const setTask = (state: string) =>
+    page.evaluate(
+      ([id, state]) => {
+        const mock = window.__keltaMock!;
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        s.claude!.tasks = [{ id: null, title: 'Write the limiter', state: state as 'completed' }];
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      },
+      [SESSIONS.shopClaude, state] as const,
+    );
+  await setTask('in_progress');
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-task-announce')).toHaveText('');
+  await setTask('completed');
+  await expect(page.getByTestId('session-task-announce')).toHaveText('Write the limiter: Completed');
+});
+
 test('the session title carries the wide display face; the meta line stays at 100% (#855)', async ({
   page,
 }) => {

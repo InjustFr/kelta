@@ -42,7 +42,7 @@
   let { toast, ondismiss, onaction, onsecondary, kbd = null }: Props = $props();
 </script>
 
-<div class="k-toast {toast.level}">
+<div class="k-toast {toast.level}" role={toast.level === 'error' ? 'alert' : undefined}>
   <span class="mark" aria-hidden="true"></span>
   <p class="text k-selectable">{t(toast.text)}</p>
   {#if toast.action && onaction}
