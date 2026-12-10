@@ -460,6 +460,11 @@
         {#if runOwn && runDetail && narrow.current && side === 'run'}
           <RunAside detail={runDetail} />
         {/if}
+        {#if runOwn && !runDetail && narrow.current && side === 'run'}
+          <p class="muted" data-testid="run-left-state">
+            {runError ? t("Kelta can't read this run's files.") : t('Reading the run…')}
+          </p>
+        {/if}
         {#if tasks.length && !compare && (!narrow.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
@@ -680,6 +685,12 @@
     overflow: auto;
     padding: var(--k-s3) var(--k-s5);
     border-right: 1px solid var(--rule-1);
+  }
+
+  .left .muted {
+    margin: 0;
+    font: var(--type-meta);
+    color: var(--ink-3);
   }
 
   .centre {

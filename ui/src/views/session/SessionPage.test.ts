@@ -181,7 +181,11 @@ describe('Session page (work_item pane)', () => {
       await workflowRuns.load();
       mount(FACTS);
       await screen.findByTestId('run-rail');
+      const reviewCalls = () => mock.calls.filter((c) => c.cmd === 'review_get').length;
+      await waitFor(() => expect(reviewCalls()).toBe(1));
       await workflowRuns.load();
+      await workflowRuns.load();
+      expect(reviewCalls()).toBe(1);
       expect(detailCalls()).toHaveLength(1);
       mock.state.workflowRuns.find((r) => r.run_id === FACTS)!.last_activity_ms += 1000;
       await workflowRuns.load();

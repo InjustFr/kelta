@@ -26,12 +26,11 @@
   const title = $derived(run.title ?? subject?.title ?? null);
   const url = $derived(subject?.url ?? null);
 
-  const ref = $derived(run.ticket);
+  const ticketId = $derived(run.ticket ? ticketKey(run.ticket) : null);
   $effect(() => {
-    const r = ref;
-    if (r) untrack(() => void tickets.loadDetail(r));
+    if (ticketId) untrack(() => run.ticket && void tickets.loadDetail(run.ticket));
   });
-  const asked = $derived(ref ? (tickets.details[ticketKey(ref)]?.data?.body_md.trim() ?? '') : '');
+  const asked = $derived(ticketId ? (tickets.details[ticketId]?.data?.body_md.trim() ?? '') : '');
   const excerpt = $derived(asked.slice(0, 280));
 
   const prFact = $derived(lastOf(detail.facts, 'pr')?.fact ?? null);
@@ -44,8 +43,7 @@
   const review = $derived(run.review);
   const reviewId = $derived(review ? reviewKey(review) : null);
   $effect(() => {
-    const r = review;
-    if (reviewId && r) untrack(() => void reviews.loadDetail(r));
+    if (reviewId) untrack(() => run.review && void reviews.loadDetail(run.review));
   });
   const loaded = $derived(reviewId ? reviews.details[reviewId] : undefined);
   const ci = $derived(loaded?.data ? checksFirst(loaded.data.checks) : null);
