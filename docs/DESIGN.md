@@ -12,13 +12,13 @@ Kelta is a work desk. The unit is a piece of work from intent to merged change: 
 
 Four screens and one overlay. Settings, Find work (the palette) and the tracker views are reached from these and never shown beside them.
 
-| Surface      | Key                          | Where                                                                                                          |
-| ------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Home         | `⌘0`                         | `views/home/HomePane.svelte`, the home screen                                                                  |
-| Session page | `↩` on a Home row            | `views/session/SessionPage.svelte` (pane kind `work_item`); opens over Home, and `Esc` returns to the same row |
-| Compare      | `1` on a keep-one decision   | `views/session/Compare.svelte`, inside the session page                                                        |
-| Terminals    | `⌘1`-`⌘9`, the Terminals tab | `shell/Sidebar.svelte` + `shell/Workspace.svelte` + `shell/PaneHost.svelte`                                    |
-| New          | `⌘N`                         | `views/capture/CaptureOverlay.svelte`, an overlay                                                              |
+| Surface | Key | Where |
+| --- | --- | --- |
+| Home | `⌘0` | `views/home/HomePane.svelte`, the home screen |
+| Session page | `↩` on a Home row | `views/session/SessionPage.svelte` (pane kind `work_item`); opens over Home, and `Esc` returns to the same row |
+| Compare | `1` on a keep-one decision | `views/session/Compare.svelte`, inside the session page |
+| Terminals | `⌘1`-`⌘9`, the Terminals tab | `shell/Sidebar.svelte` + `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
+| New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
 With the default setting you can start Claude anywhere (in the project folder or a fresh worktree), file tickets and hand them to a workflow, see what every session and run is doing, answer Claude without opening its terminal, and split panes beside Claude. Browsing tickets, reviewing pull requests, shipping and merging need the tracker setting.
 
@@ -36,68 +36,68 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you and Your turn (their marks, the decision panel, the ship decision, and the mark's upper branch while decisions wait; `styles/chrome.test.ts` names the files); red only for Failed; warnings, lateness and staleness in ink; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
-| Token             | Light          | Dark           | Use                                                                             |
-| ----------------- | -------------- | -------------- | ------------------------------------------------------------------------------- |
-| `--ground`        | `#f3f4f0`      | `#0f1312`      | page ground                                                                     |
-| `--surface-1`     | `#ffffff`      | `#151a18`      | panels, inputs                                                                  |
-| `--surface-2`     | `#e9ebe6`      | `#1b2220`      | raised layers, menus, cards                                                     |
-| `--surface-3`     | `#dfe2dc`      | `#232b28`      | selected rows, wells                                                            |
-| `--rule-1`        | `#dce0da`      | `#26302c`      | 1px rules between regions                                                       |
-| `--rule-2`        | `#c3c9c3`      | `#3a4641`      | rings on floating layers, tooltips, hover rules                                 |
-| `--rule-control`  | `#78817c`      | `#6b746f`      | control boundaries: bordered buttons, inputs, selects, textareas, toggle tracks |
-| `--ink-1`         | `#121614`      | `#eef1ea`      | text, focus, primary button, links, toggles                                     |
-| `--ink-2`         | `#4a524e`      | `#c3cac4`      | muted text, "Passed" and done                                                   |
-| `--ink-3`         | `#59625d`      | `#939c96`      | subtle text                                                                     |
-| `--ink-4`         | `#7f8883`      | `#6b746f`      | graphics only, never text                                                       |
-| `--signal`        | `#ffb21a`      | `#ffb21a`      | Needs you fill (lamp, button)                                                   |
-| `--signal-ink`    | `#1a1200`      | `#1a1200`      | text on a `--signal` fill                                                       |
-| `--signal-text`   | `#8f5600`      | `#ffb21a`      | amber text                                                                      |
-| `--signal-mark`   | `#b26b00`      | `#ffb21a`      | amber marks                                                                     |
-| `--signal-wash`   | `#fff1cf`      | `#2a220c`      | Needs you row ground                                                            |
-| `--fail`          | `#c40f2d`      | `#ff5f4f`      | failure text and marks                                                          |
-| `--focus`         | `var(--ink-1)` | `var(--ink-1)` | focus ring                                                                      |
-| `--diff-add-bg`   | `#dcefe2`      | `#13261e`      | added lines, diffs only                                                         |
-| `--diff-add-mark` | `#17783f`      | `#5fd08a`      | added marks and counts, diffs only                                              |
-| `--diff-del-bg`   | `#f8e1de`      | `#2c1614`      | removed lines                                                                   |
-| `--diff-del-mark` | `#b3261e`      | `#ff8a7a`      | removed marks and counts                                                        |
-| `--line-teal`     | `#00897b`      | `#2ec8b8`      | project line colour                                                             |
-| `--line-azure`    | `#0b6fd0`      | `#4aa8ff`      | project line colour                                                             |
-| `--line-cobalt`   | `#3a4fd6`      | `#6f86ff`      | project line colour                                                             |
-| `--line-violet`   | `#6e3fd6`      | `#9c7cff`      | project line colour                                                             |
-| `--line-orchid`   | `#a13bb5`      | `#d77be6`      | project line colour                                                             |
-| `--line-silver`   | `#7d8782`      | `#aeb9b3`      | project line colour                                                             |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--ground` | `#f3f4f0` | `#0f1312` | page ground |
+| `--surface-1` | `#ffffff` | `#151a18` | panels, inputs |
+| `--surface-2` | `#e9ebe6` | `#1b2220` | raised layers, menus, cards |
+| `--surface-3` | `#dfe2dc` | `#232b28` | selected rows, wells |
+| `--rule-1` | `#dce0da` | `#26302c` | 1px rules between regions |
+| `--rule-2` | `#c3c9c3` | `#3a4641` | rings on floating layers, tooltips, hover rules |
+| `--rule-control` | `#78817c` | `#6b746f` | control boundaries: bordered buttons, inputs, selects, textareas, toggle tracks |
+| `--ink-1` | `#121614` | `#eef1ea` | text, focus, primary button, links, toggles |
+| `--ink-2` | `#4a524e` | `#c3cac4` | muted text, "Passed" and done |
+| `--ink-3` | `#59625d` | `#939c96` | subtle text |
+| `--ink-4` | `#7f8883` | `#6b746f` | graphics only, never text |
+| `--signal` | `#ffb21a` | `#ffb21a` | Needs you fill (lamp, button) |
+| `--signal-ink` | `#1a1200` | `#1a1200` | text on a `--signal` fill |
+| `--signal-text` | `#8f5600` | `#ffb21a` | amber text |
+| `--signal-mark` | `#b26b00` | `#ffb21a` | amber marks |
+| `--signal-wash` | `#fff1cf` | `#2a220c` | Needs you row ground |
+| `--fail` | `#c40f2d` | `#ff5f4f` | failure text and marks |
+| `--focus` | `var(--ink-1)` | `var(--ink-1)` | focus ring |
+| `--diff-add-bg` | `#dcefe2` | `#13261e` | added lines, diffs only |
+| `--diff-add-mark` | `#17783f` | `#5fd08a` | added marks and counts, diffs only |
+| `--diff-del-bg` | `#f8e1de` | `#2c1614` | removed lines |
+| `--diff-del-mark` | `#b3261e` | `#ff8a7a` | removed marks and counts |
+| `--line-teal` | `#00897b` | `#2ec8b8` | project line colour |
+| `--line-azure` | `#0b6fd0` | `#4aa8ff` | project line colour |
+| `--line-cobalt` | `#3a4fd6` | `#6f86ff` | project line colour |
+| `--line-violet` | `#6e3fd6` | `#9c7cff` | project line colour |
+| `--line-orchid` | `#a13bb5` | `#d77be6` | project line colour |
+| `--line-silver` | `#7d8782` | `#aeb9b3` | project line colour |
 
 The old colour names, as aliases of the tokens above (the sign panel keeps literals).
 
-| Token                  | Light                       | Dark                        | Use                                                    |
-| ---------------------- | --------------------------- | --------------------------- | ------------------------------------------------------ |
-| `--k-sign`             | `#151a18`                   | `#151a18`                   | sidebar ground                                         |
-| `--k-sign-ink`         | `#eef1ea`                   | `#eef1ea`                   | sidebar text                                           |
-| `--k-sign-ink-2`       | `#939c96`                   | `#939c96`                   | sidebar muted text                                     |
-| `--k-sign-hover`       | `rgba(255, 255, 255, 0.06)` | `rgba(255, 255, 255, 0.06)` | sidebar row hover                                      |
-| `--k-sign-selected`    | `rgba(255, 255, 255, 0.1)`  | `rgba(255, 255, 255, 0.1)`  | sidebar selected row                                   |
-| `--k-sign-primary`     | `#eef1ea`                   | `#eef1ea`                   | New row fill on the sign panel                         |
-| `--k-sign-primary-ink` | `#0f1312`                   | `#0f1312`                   | text on it                                             |
-| `--k-sign-working`     | `#eef1ea`                   | `#eef1ea`                   | Working mark on the sign panel                         |
-| `--k-sign-needs`       | `#ffb21a`                   | `#ffb21a`                   | Needs you mark on the sign panel                       |
-| `--k-sign-done`        | `#c3cac4`                   | `#c3cac4`                   | Finished mark on the sign panel                        |
-| `--k-sign-failed`      | `#ff5f4f`                   | `#ff5f4f`                   | Failed mark on the sign panel                          |
-| `--k-sign-idle`        | `#6b746f`                   | `#6b746f`                   | Stalled mark on the sign panel                         |
-| `--k-ground`           | `var(--ground)`             | `var(--ground)`             | content                                                |
-| `--k-raised`           | `var(--surface-2)`          | `var(--surface-2)`          | detail panels, Info drawer                             |
-| `--k-sunken`           | `var(--surface-1)`          | `var(--surface-1)`          | pane label rows                                        |
-| `--k-float`            | `var(--surface-2)`          | `var(--surface-2)`          | palette, capture, menus, toasts, dialogs               |
-| `--k-line`             | `var(--rule-1)`             | `var(--rule-1)`             | 1px borders between regions                            |
-| `--k-line-strong`      | `var(--rule-2)`             | `var(--rule-2)`             | strong decorative rules (scrollbar, gutter, quote bar) |
-| `--k-ink`              | `var(--ink-1)`              | `var(--ink-1)`              | text                                                   |
-| `--k-ink-2`            | `var(--ink-2)`              | `var(--ink-2)`              | muted text                                             |
-| `--k-ink-3`            | `var(--ink-3)`              | `var(--ink-3)`              | subtle text, empty-state icons                         |
-| `--k-select`           | `var(--surface-3)`          | `var(--surface-3)`          | selected row                                           |
-| `--k-primary`          | `var(--ink-1)`              | `var(--ink-1)`              | primary button fill                                    |
-| `--k-primary-ink`      | `var(--ground)`             | `var(--ground)`             | text on a primary fill                                 |
-| `--k-focus`            | `var(--focus)`              | `var(--focus)`              | focus ring                                             |
-| `--k-overlay`          | `rgba(22, 24, 29, 0.3)`     | `rgba(0, 0, 0, 0.55)`       | scrim under sheets                                     |
-| `--k-shadow`           | `0 0 0 1px var(--rule-2)`   | `0 0 0 1px var(--rule-2)`   | floating layers: a 1px ring, no blur                   |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--k-sign` | `#151a18` | `#151a18` | sidebar ground |
+| `--k-sign-ink` | `#eef1ea` | `#eef1ea` | sidebar text |
+| `--k-sign-ink-2` | `#939c96` | `#939c96` | sidebar muted text |
+| `--k-sign-hover` | `rgba(255, 255, 255, 0.06)` | `rgba(255, 255, 255, 0.06)` | sidebar row hover |
+| `--k-sign-selected` | `rgba(255, 255, 255, 0.1)` | `rgba(255, 255, 255, 0.1)` | sidebar selected row |
+| `--k-sign-primary` | `#eef1ea` | `#eef1ea` | New row fill on the sign panel |
+| `--k-sign-primary-ink` | `#0f1312` | `#0f1312` | text on it |
+| `--k-sign-working` | `#eef1ea` | `#eef1ea` | Working mark on the sign panel |
+| `--k-sign-needs` | `#ffb21a` | `#ffb21a` | Needs you mark on the sign panel |
+| `--k-sign-done` | `#c3cac4` | `#c3cac4` | Finished mark on the sign panel |
+| `--k-sign-failed` | `#ff5f4f` | `#ff5f4f` | Failed mark on the sign panel |
+| `--k-sign-idle` | `#6b746f` | `#6b746f` | Stalled mark on the sign panel |
+| `--k-ground` | `var(--ground)` | `var(--ground)` | content |
+| `--k-raised` | `var(--surface-2)` | `var(--surface-2)` | detail panels, Info drawer |
+| `--k-sunken` | `var(--surface-1)` | `var(--surface-1)` | pane label rows |
+| `--k-float` | `var(--surface-2)` | `var(--surface-2)` | palette, capture, menus, toasts, dialogs |
+| `--k-line` | `var(--rule-1)` | `var(--rule-1)` | 1px borders between regions |
+| `--k-line-strong` | `var(--rule-2)` | `var(--rule-2)` | strong decorative rules (scrollbar, gutter, quote bar) |
+| `--k-ink` | `var(--ink-1)` | `var(--ink-1)` | text |
+| `--k-ink-2` | `var(--ink-2)` | `var(--ink-2)` | muted text |
+| `--k-ink-3` | `var(--ink-3)` | `var(--ink-3)` | subtle text, empty-state icons |
+| `--k-select` | `var(--surface-3)` | `var(--surface-3)` | selected row |
+| `--k-primary` | `var(--ink-1)` | `var(--ink-1)` | primary button fill |
+| `--k-primary-ink` | `var(--ground)` | `var(--ground)` | text on a primary fill |
+| `--k-focus` | `var(--focus)` | `var(--focus)` | focus ring |
+| `--k-overlay` | `rgba(22, 24, 29, 0.3)` | `rgba(0, 0, 0, 0.55)` | scrim under sheets |
+| `--k-shadow` | `0 0 0 1px var(--rule-2)` | `0 0 0 1px var(--rule-2)` | floating layers: a 1px ring, no blur |
 
 ### 2.1 Project colours
 
@@ -122,52 +122,52 @@ State colours are marks (3:1), never body text. A theme that misses the floor ge
 
 Marks are icons, dots and tints. The `--k-warn` and `--k-ok` rows are text colours. "Passed" and done read in ink-2.
 
-| Token                   | Light                | Dark                      | Use                            |
-| ----------------------- | -------------------- | ------------------------- | ------------------------------ |
-| `--k-state-working`     | `var(--ink-1)`       | `var(--ink-1)`            | Working mark                   |
-| `--k-state-needs`       | `var(--signal-mark)` | `var(--signal-mark)`      | Needs you and Your turn mark   |
-| `--k-state-done`        | `var(--ink-2)`       | `var(--ink-2)`            | Finished mark                  |
-| `--k-state-failed`      | `var(--fail)`        | `var(--fail)`             | Failed mark                    |
-| `--k-state-idle`        | `var(--ink-4)`       | `var(--ink-4)`            | Stalled mark                   |
-| `--k-state-needs-tint`  | `var(--signal-wash)` | `var(--signal-wash)`      | Needs you row and strip ground |
-| `--k-state-failed-tint` | `#fbe7e4`            | `rgba(255, 110, 97, 0.1)` | Failed row and card ground     |
-| `--k-warn`              | `var(--ink-1)`       | `var(--ink-1)`            | warning text, in ink           |
-| `--k-ok`                | `var(--ink-2)`       | `var(--ink-2)`            | success text                   |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--k-state-working` | `var(--ink-1)` | `var(--ink-1)` | Working mark |
+| `--k-state-needs` | `var(--signal-mark)` | `var(--signal-mark)` | Needs you and Your turn mark |
+| `--k-state-done` | `var(--ink-2)` | `var(--ink-2)` | Finished mark |
+| `--k-state-failed` | `var(--fail)` | `var(--fail)` | Failed mark |
+| `--k-state-idle` | `var(--ink-4)` | `var(--ink-4)` | Stalled mark |
+| `--k-state-needs-tint` | `var(--signal-wash)` | `var(--signal-wash)` | Needs you row and strip ground |
+| `--k-state-failed-tint` | `#fbe7e4` | `rgba(255, 110, 97, 0.1)` | Failed row and card ground |
+| `--k-warn` | `var(--ink-1)` | `var(--ink-1)` | warning text, in ink |
+| `--k-ok` | `var(--ink-2)` | `var(--ink-2)` | success text |
 
 Yellow belongs to Needs you and Your turn and is never a project colour.
 
 ### 2.4 Spacing, radius, heights
 
-| Token                 | Value   | Use                                                                                            |
-| --------------------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `--k-s1`              | `4px`   | spacing scale, 4px base                                                                        |
-| `--k-s2`              | `8px`   | spacing                                                                                        |
-| `--k-s3`              | `12px`  | spacing                                                                                        |
-| `--k-s4`              | `16px`  | spacing                                                                                        |
-| `--k-s5`              | `24px`  | spacing                                                                                        |
-| `--k-s6`              | `32px`  | spacing                                                                                        |
-| `--k-r-control`       | `4px`   | inputs, chips, badges, keycaps, rows                                                           |
-| `--k-r-button`        | `6px`   | buttons                                                                                        |
-| `--k-r-float`         | `8px`   | palette, capture, menus, toasts, dialogs                                                       |
-| `--k-h-header`        | `40px`  | view header                                                                                    |
-| `--k-h-sidebar-row`   | `32px`  | sidebar row                                                                                    |
-| `--k-h-pane-label`    | `24px`  | pane label row                                                                                 |
-| `--k-h-control`       | `32px`  | default control                                                                                |
-| `--k-h-control-sm`    | `28px`  | compact control                                                                                |
-| `--k-h-menu-item`     | `28px`  | menu item                                                                                      |
-| `--k-h-app-header`    | `44px`  | app header; 40px in compact density                                                            |
-| `--k-h-lane`          | `28px`  | Home row and project header; 24px in compact density                                           |
-| `--k-w-lane-title`    | `300px` | Home title column; 240px in compact density                                                    |
-| `--k-w-lane-track`    | `280px` | Home track column; 200px in compact density                                                    |
-| `--k-w-station-x0`    | `28px`  | centre of the first station on the lane track and the stations header; 20px in compact density |
-| `--k-w-station-pitch` | `56px`  | distance between station centres; 40px in compact density                                      |
-| `--k-w-lane-time`     | `88px`  | Home time-in-state column; 64px in compact density                                             |
-| `--k-w-toast`         | `360px` | Toast stack width, fixed bottom-right above the key footer                                     |
-| `--k-h-strip`         | `80px`  | session strip map; 40px in compact density                                                     |
-| `--k-row-height`      | `32px`  | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui`                                |
-| `--k-gutter-hit`      | `12px`  | pane gutter hit area                                                                           |
-| `--k-radius-screen`   | `0`     | panes sit flush                                                                                |
-| `--k-gap`             | `0px`   | pane gap, kept for plugins                                                                     |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--k-s1` | `4px` | spacing scale, 4px base |
+| `--k-s2` | `8px` | spacing |
+| `--k-s3` | `12px` | spacing |
+| `--k-s4` | `16px` | spacing |
+| `--k-s5` | `24px` | spacing |
+| `--k-s6` | `32px` | spacing |
+| `--k-r-control` | `4px` | inputs, chips, badges, keycaps, rows |
+| `--k-r-button` | `6px` | buttons |
+| `--k-r-float` | `8px` | palette, capture, menus, toasts, dialogs |
+| `--k-h-header` | `40px` | view header |
+| `--k-h-sidebar-row` | `32px` | sidebar row |
+| `--k-h-pane-label` | `24px` | pane label row |
+| `--k-h-control` | `32px` | default control |
+| `--k-h-control-sm` | `28px` | compact control |
+| `--k-h-menu-item` | `28px` | menu item |
+| `--k-h-app-header` | `44px` | app header; 40px in compact density |
+| `--k-h-lane` | `28px` | Home row and project header; 24px in compact density |
+| `--k-w-lane-title` | `300px` | Home title column; 240px in compact density |
+| `--k-w-lane-track` | `280px` | Home track column; 200px in compact density |
+| `--k-w-station-x0` | `28px` | centre of the first station on the lane track and the stations header; 20px in compact density |
+| `--k-w-station-pitch` | `56px` | distance between station centres; 40px in compact density |
+| `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
+| `--k-w-toast` | `360px` | Toast stack width, fixed bottom-right above the key footer |
+| `--k-h-strip` | `80px` | session strip map; 40px in compact density |
+| `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
+| `--k-gutter-hit` | `12px` | pane gutter hit area |
+| `--k-radius-screen` | `0` | panes sit flush |
+| `--k-gap` | `0px` | pane gap, kept for plugins |
 
 Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`. The two limits do different jobs (`COMPACT_HEIGHT`, `COMPACT_WIDTH`). Either one gives the dense sizes above, the compact decision panel and the compact Home headline, so a short but wide window keeps its columns. Only width (`COMPACT_WIDTH`, `narrow`) turns the session page into tabs and its strip into 3 names (§6.9); height alone only folds the ship panel into a bar under the centre.
 
@@ -175,14 +175,14 @@ Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` 
 
 ### 2.5 Layers
 
-| Token          | Value | Use                          |
-| -------------- | ----- | ---------------------------- |
-| `--k-z-pane`   | `1`   | panes                        |
-| `--k-z-drawer` | `25`  | overlay sidebar, Info drawer |
-| `--k-z-menu`   | `30`  | menus, palette               |
-| `--k-z-sheet`  | `40`  | sheets, capture              |
-| `--k-z-dialog` | `50`  | dialogs                      |
-| `--k-z-toast`  | `60`  | toasts                       |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--k-z-pane` | `1` | panes |
+| `--k-z-drawer` | `25` | overlay sidebar, Info drawer |
+| `--k-z-menu` | `30` | menus, palette |
+| `--k-z-sheet` | `40` | sheets, capture |
+| `--k-z-dialog` | `50` | dialogs |
+| `--k-z-toast` | `60` | toasts |
 
 ### 2.6 Old names
 
@@ -210,40 +210,40 @@ These names stay as aliases for plugin screens and older components (`lib/plugin
 
 Archivo (variable, width axis 62-125%) for all UI text, and JetBrains Mono bundled as `Kelta Mono` for code, paths, branches and commands only; both ship in `ui/src/assets/fonts` (OFL) and load with no network. Terminals keep the user's font. Times and counts are tabular (`font-variant-numeric: tabular-nums`). Sentence case everywhere: no uppercase, no tracked labels.
 
-| Token                  | Value                                                                                                             | Use                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `--k-font-ui`          | `'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif` | all UI text                                          |
-| `--k-font-mono`        | `'Kelta Mono', ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace`                    | code, paths, branches, commands                      |
-| `--k-text-caption`     | `11px`                                                                                                            | station names; never uppercase                       |
-| `--k-leading-caption`  | `16px`                                                                                                            | caption line height                                  |
-| `--k-text-meta`        | `12px`                                                                                                            | second lines, elapsed, chips, badges                 |
-| `--k-leading-meta`     | `16px`                                                                                                            | meta line height                                     |
-| `--k-text-body`        | `13px`                                                                                                            | rows, menus, forms; weight 500 for titles in rows    |
-| `--k-leading-body`     | `18px`                                                                                                            | body line height                                     |
-| `--k-text-title`       | `15px`                                                                                                            | view header, detail title, capture field; weight 600 |
-| `--k-leading-title`    | `20px`                                                                                                            | title line height                                    |
-| `--k-text-hero`        | `20px`                                                                                                            | empty-state heading only; weight 600                 |
-| `--k-leading-hero`     | `26px`                                                                                                            | hero line height                                     |
-| `--k-line-height`      | `1.43`                                                                                                            | default line height                                  |
-| `--k-line-height-read` | `1.55`                                                                                                            | long text                                            |
-| `--k-measure`          | `68ch`                                                                                                            | longest line of running text                         |
-| `--k-weight-medium`    | `500`                                                                                                             | titles in rows                                       |
-| `--k-weight-strong`    | `600`                                                                                                             | headings, captions                                   |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--k-font-ui` | `'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', sans-serif` | all UI text |
+| `--k-font-mono` | `'Kelta Mono', ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace` | code, paths, branches, commands |
+| `--k-text-caption` | `11px` | station names; never uppercase |
+| `--k-leading-caption` | `16px` | caption line height |
+| `--k-text-meta` | `12px` | second lines, elapsed, chips, badges |
+| `--k-leading-meta` | `16px` | meta line height |
+| `--k-text-body` | `13px` | rows, menus, forms; weight 500 for titles in rows |
+| `--k-leading-body` | `18px` | body line height |
+| `--k-text-title` | `15px` | view header, detail title, capture field; weight 600 |
+| `--k-leading-title` | `20px` | title line height |
+| `--k-text-hero` | `20px` | empty-state heading only; weight 600 |
+| `--k-leading-hero` | `26px` | hero line height |
+| `--k-line-height` | `1.43` | default line height |
+| `--k-line-height-read` | `1.55` | long text |
+| `--k-measure` | `68ch` | longest line of running text |
+| `--k-weight-medium` | `500` | titles in rows |
+| `--k-weight-strong` | `600` | headings, captions |
 
 The type scale. Each token is a font shorthand; the `font:` shorthand resets `font-stretch`, so the wide tokens are applied with their utility (`.k-type-display`, `.k-type-status`, `.k-caption` in `base.css`), which carries the width and the tracking; never write `font-stretch` by hand.
 
-| Token             | Value                              | Use                                                                                                                                                                                  |
-| ----------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--type-display`  | `800 32px/36px var(--k-font-ui)`   | work title on Session, wdth 112%, -0.01em, utility `.k-type-display`                                                                                                                 |
-| `--type-status`   | `600 20px/28px var(--k-font-ui)`   | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, and the Terminals view title, wdth 112%, utility `.k-type-status`                          |
-| `--type-question` | `700 22px/28px var(--k-font-ui)`   | Claude question, wdth 100%                                                                                                                                                           |
-| `--type-title`    | `700 17px/24px var(--k-font-ui)`   | detail and view titles, wdth 100%; the compact Home headline (short or narrow window) uses it at wdth 112% through `.k-type-status` (the component swaps the font the utility reads) |
-| `--type-lane`     | `600 15px/20px var(--k-font-ui)`   | lane names, wdth 100%                                                                                                                                                                |
-| `--type-body`     | `500 14px/20px var(--k-font-ui)`   | body text, wdth 100%                                                                                                                                                                 |
-| `--type-meta`     | `500 13px/18px var(--k-font-ui)`   | second lines, wdth 100%                                                                                                                                                              |
-| `--type-label`    | `600 12px/16px var(--k-font-ui)`   | section labels, sentence case, wdth 85%, +0.01em                                                                                                                                     |
-| `--type-station`  | `700 11px/14px var(--k-font-ui)`   | station names, wdth 85%                                                                                                                                                              |
-| `--type-code`     | `400 12px/18px var(--k-font-mono)` | code, paths, branches, commands                                                                                                                                                      |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em, utility `.k-type-display` |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, and the Terminals view title, wdth 112%, utility `.k-type-status` |
+| `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
+| `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100%; the compact Home headline (short or narrow window) uses it at wdth 112% through `.k-type-status` (the component swaps the font the utility reads) |
+| `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
+| `--type-body` | `500 14px/20px var(--k-font-ui)` | body text, wdth 100% |
+| `--type-meta` | `500 13px/18px var(--k-font-ui)` | second lines, wdth 100% |
+| `--type-label` | `600 12px/16px var(--k-font-ui)` | section labels, sentence case, wdth 85%, +0.01em |
+| `--type-station` | `700 11px/14px var(--k-font-ui)` | station names, wdth 85% |
+| `--type-code` | `400 12px/18px var(--k-font-mono)` | code, paths, branches, commands |
 
 Weights in use: 400, 500, 600, 700, 800. The middle dot joins meta segments only: "2 running · 1 failed", "ctx 43% · $1.20".
 
@@ -255,56 +255,56 @@ An icon is paired with a visible word, except four icon-only buttons that have a
 
 One meaning, one icon, used everywhere. Views ask `ICON_FOR` for the meaning, never for the icon name.
 
-| Key             | Meaning                 | Icon                           |
-| --------------- | ----------------------- | ------------------------------ |
-| `overview`      | Home                    | `radar`                        |
-| `workflow`      | Workflows, workflow run | `workflow`                     |
-| `new`           | New                     | `plus`                         |
-| `claude`        | Claude session          | `bot`                          |
-| `shell`         | Shell                   | `square-terminal`              |
-| `editor`        | Editor (nvim)           | `file-code`                    |
-| `tool`          | Tool                    | `wrench`                       |
-| `project`       | Project                 | `folder-git-2`                 |
-| `branch`        | Branch, worktree        | `git-branch`                   |
-| `ticket`        | Ticket                  | `ticket`                       |
-| `pullRequest`   | Pull request            | `git-pull-request`             |
-| `queue`         | Queue                   | `inbox`                        |
-| `working`       | Working                 | `circle-dot`                   |
-| `needs`         | Needs you               | `message-circle-question-mark` |
-| `turn`          | Your turn               | `message-circle-reply`         |
-| `stalled`       | Stalled                 | `circle-pause`                 |
-| `finished`      | Finished                | `circle-check`                 |
-| `failed`        | Failed                  | `circle-x`                     |
-| `tasks`         | Task list               | `list-checks`                  |
-| `files`         | Files touched           | `files`                        |
-| `spend`         | Spend                   | `coins`                        |
-| `usage`         | Claude usage            | `gauge`                        |
-| `send`          | Reply, send             | `send`                         |
-| `openInBrowser` | Open in browser         | `external-link`                |
-| `stop`          | Stop                    | `square`                       |
-| `restart`       | Restart                 | `rotate-ccw`                   |
-| `splitRight`    | Split right             | `columns-2`                    |
-| `splitDown`     | Split down              | `rows-2`                       |
-| `zoom`          | Zoom                    | `maximize-2`                   |
-| `info`          | Info drawer             | `panel-right`                  |
-| `settings`      | Settings                | `settings`                     |
-| `keys`          | Keys                    | `keyboard`                     |
-| `notifications` | Notifications           | `bell`                         |
-| `integrations`  | Integrations            | `plug`                         |
-| `close`         | Close                   | `x`                            |
-| `folded`        | Folded                  | `chevron-right`                |
-| `unfolded`      | Unfolded                | `chevron-down`                 |
+| Key | Meaning | Icon |
+| --- | --- | --- |
+| `overview` | Home | `radar` |
+| `workflow` | Workflows, workflow run | `workflow` |
+| `new` | New | `plus` |
+| `claude` | Claude session | `bot` |
+| `shell` | Shell | `square-terminal` |
+| `editor` | Editor (nvim) | `file-code` |
+| `tool` | Tool | `wrench` |
+| `project` | Project | `folder-git-2` |
+| `branch` | Branch, worktree | `git-branch` |
+| `ticket` | Ticket | `ticket` |
+| `pullRequest` | Pull request | `git-pull-request` |
+| `queue` | Queue | `inbox` |
+| `working` | Working | `circle-dot` |
+| `needs` | Needs you | `message-circle-question-mark` |
+| `turn` | Your turn | `message-circle-reply` |
+| `stalled` | Stalled | `circle-pause` |
+| `finished` | Finished | `circle-check` |
+| `failed` | Failed | `circle-x` |
+| `tasks` | Task list | `list-checks` |
+| `files` | Files touched | `files` |
+| `spend` | Spend | `coins` |
+| `usage` | Claude usage | `gauge` |
+| `send` | Reply, send | `send` |
+| `openInBrowser` | Open in browser | `external-link` |
+| `stop` | Stop | `square` |
+| `restart` | Restart | `rotate-ccw` |
+| `splitRight` | Split right | `columns-2` |
+| `splitDown` | Split down | `rows-2` |
+| `zoom` | Zoom | `maximize-2` |
+| `info` | Info drawer | `panel-right` |
+| `settings` | Settings | `settings` |
+| `keys` | Keys | `keyboard` |
+| `notifications` | Notifications | `bell` |
+| `integrations` | Integrations | `plug` |
+| `close` | Close | `x` |
+| `folded` | Folded | `chevron-right` |
+| `unfolded` | Unfolded | `chevron-down` |
 
 ## 5. Terminal palette
 
 The built-in default palettes are in `src/lib/terminal/theme.ts`, the source of truth (Rust needs `#rrggbb`). The tokens mirror them for the terminal fallbacks, and a unit test asserts that `--k-term-bg` and `--k-term-fg` equal theme.ts. A selected theme (`app.dark_theme` / `app.light_theme`, SETTINGS `[themes.<id>]`) is resolved by `src/lib/theme`: it hands its terminal colours to xterm and `terminal_set_palette` in place of the default palette.
 
-| Token                | Light     | Dark      | Use                 |
-| -------------------- | --------- | --------- | ------------------- |
-| `--k-term-bg`        | `#fcfdfd` | `#18191c` | terminal background |
-| `--k-term-fg`        | `#1f2227` | `#d6d7db` | terminal text       |
-| `--k-term-cursor`    | `#1f2227` | `#d6d7db` | cursor              |
-| `--k-term-selection` | `#caddf6` | `#28394f` | selection           |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--k-term-bg` | `#fcfdfd` | `#18191c` | terminal background |
+| `--k-term-fg` | `#1f2227` | `#d6d7db` | terminal text |
+| `--k-term-cursor` | `#1f2227` | `#d6d7db` | cursor |
+| `--k-term-selection` | `#caddf6` | `#28394f` | selection |
 
 ANSI 0-15:
 
@@ -323,14 +323,14 @@ The cursor is neutral, never project-coloured.
 
 `$lib/ui/StateIcon.svelte` (props `state`, `label`, `name`, `size`) draws the icon in its state mark colour and carries the word as its accessible name. Six states, the same icon, colour and word on every surface:
 
-| State     | Word        | Icon                           | Mark  | When, for sessions                                                                                                                     | When, for workflow runs                                                                |
-| --------- | ----------- | ------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Needs you | "Needs you" | `message-circle-question-mark` | amber | status `needs_input`, or an open MCP `ask` question                                                                                    | its Kelta session needs you                                                            |
-| Your turn | "Your turn" | `message-circle-reply`         | amber | Claude ended its turn or waits for its first prompt (status `waiting_user`, `done` or `running`), seen or not; only a prompt clears it | n/a                                                                                    |
-| Working   | "Working"   | `circle-dot`                   | ink   | status `starting` or `working`, output under 10 min ago                                                                                | no final record, last activity under 10 min ago                                        |
-| Stalled   | "Stalled"   | `circle-pause`                 | ink-4 | running, no output for 10 min                                                                                                          | no final record, no activity for 10 min                                                |
-| Failed    | "Failed"    | `circle-x`                     | red   | status `error`, or exited non-zero, with its reason ("Exited with code N." or the error preview)                                       | final status other than `completed` or `killed`, with its reason ("Phase: error line") |
-| Finished  | "Finished"  | `circle-check`                 | ink-2 | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette                                       | final status `completed`; `killed` reads "Stopped"                                     |
+| State | Word | Icon | Mark | When, for sessions | When, for workflow runs |
+| --- | --- | --- | --- | --- | --- |
+| Needs you | "Needs you" | `message-circle-question-mark` | amber | status `needs_input`, or an open MCP `ask` question | its Kelta session needs you |
+| Your turn | "Your turn" | `message-circle-reply` | amber | Claude ended its turn or waits for its first prompt (status `waiting_user`, `done` or `running`), seen or not; only a prompt clears it | n/a |
+| Working | "Working" | `circle-dot` | ink | status `starting` or `working`, output under 10 min ago | no final record, last activity under 10 min ago |
+| Stalled | "Stalled" | `circle-pause` | ink-4 | running, no output for 10 min | no final record, no activity for 10 min |
+| Failed | "Failed" | `circle-x` | red | status `error`, or exited non-zero, with its reason ("Exited with code N." or the error preview) | final status other than `completed` or `killed`, with its reason ("Phase: error line") |
+| Finished | "Finished" | `circle-check` | ink-2 | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette | final status `completed`; `killed` reads "Stopped" |
 
 - `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes and `FINISHED_LIST_MS` is 24 hours. `STATE_MARK` sends each state to its mark colour: amber only for Needs you and Your turn, red only for Failed. `reasonOf` and `reasonOfRun` give a failed session's or run's reason.
 - Home's decisions add the word "Review ready" (`DECISION_WORD`, `views/home/rows.ts`) for a Your turn whose pull request is green and merges by hand. `wordOf` and `shownState` (`views/home/lanes.ts`) give a row its word and state, and the Home row, the session page and the palette all read them, so one item shows one word everywhere. A Review ready row counts as "review ready" in the headline and the lane headers, not as Your turn. The full status vocabulary is Needs you, Your turn, Working, Stalled, Failed, Finished or Stopped, Review ready, Merged and Released.
@@ -390,7 +390,7 @@ Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by proj
   - Review ready: Approve and merge, Open the review.
   - Failed: Retry, Open, and Drop.
   - Keep one of {n} attempts: Compare the attempts (§6.15).
-    Digits always answer this panel. An answer waits 10 s behind an undo toast "Answered: …", and the panel ignores keys for 250 ms after the decision changes.
+  Digits always answer this panel. An answer waits 10 s behind an undo toast "Answered: …", and the panel ignores keys for 250 ms after the decision changes.
 - Since you looked (`SinceYouLooked.svelte`, `since.ts`) lists what changed since this window last looked: released, merged, failed, CI failing, one event per item. It is the top of the 332px right column when the container is 1280px wide or more, otherwise one line under the headline that expands. It shows 8 rows, then Show more, and marks an item seen after 3 s on screen. A click lands on the item's row or opens it.
 - The right column (`home-side`, 1280px and wider, absent on first run) holds, top to bottom and scrolling as one: Since you looked (only with events), the New work panel (the shared form of §6.7: field, project select with "Claude, new worktree", Try 3 ways, a full-width Start, "Project follows the row you are on.") and the Projects section. Projects lists every open project of your own in sidebar order, each with its line swatch, its name and three icon buttons: New work (puts the project in the panel), Claude and Terminal (start a plain session in a new tab of that project and show it), then an "Add project..." link. Below 1280px the panel is not shown (`⌘N` opens the sheet) and Projects sits at the end of the scrolling list, its New work button opening the sheet on that project.
 - A lane is a project: a 28px header (the line swatch, name, base branch, counts in words) and a 4px trunk in the project's colour down the left gutter. Each 28px row branches off the trunk at 45°: title (300px at most, the full title after 500 ms of hover), track 280px, the status word (Needs you in amber, Failed in red, the reason after it), time in the state. A plain row has no track: its title spans the title and track columns. Under the plain rows, each workflow gets a group: a header row (the workflow name, "· {n} running", and its step names centred over the stations, once for the whole group) then its rows, each with a track of N stations for the run's N steps. A workflow that declares no steps shows its name only, and its rows show the run's phase word in the track column. Groups are split by workflow and step list and sorted by name; the headline's "done today" counts workflow runs only, and a plain session that ends leaves Home (it stays in Find work). A project with nothing open has no lane: idle projects are in the Projects section, not in the list.
@@ -485,24 +485,24 @@ Check a change in German and French before it lands: switch the language, then l
 
 The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are in SPEC §4. Default chords live in `crates/kelta-proto/src/actions.rs`.
 
-| Action                                      | macOS         | Linux                               | Prefix    |
-| ------------------------------------------- | ------------- | ----------------------------------- | --------- |
-| New                                         | `⌘N`          | `Ctrl+Shift+N`                      | `w`       |
-| Home                                        | `⌘0`          | `Ctrl+Shift+0`                      | `0`       |
-| Terminals 1-9                               | `⌘1`-`⌘9`     | `Ctrl+Shift+1`-`9`                  | `1`-`9`   |
-| Next / previous decision                    | `⌘J` / `⌘⇧J`  | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
-| Find work                                   | `⌘K`          | `Ctrl+Shift+K`                      | `:`       |
-| Switch project                              | `⌘P`          | `Ctrl+Shift+P`                      | `p`       |
-| Stop (not in a terminal)                    | `⌘.`          | `Ctrl+Shift+.`                      | `q`       |
-| Info drawer                                 | `⌘I`          | `Ctrl+Shift+I`                      | `i`       |
-| Toggle sidebar (`rail.toggle`)              | `⌘B`          | `Ctrl+Shift+B`                      | `b`       |
-| Back / forward                              | `⌘⌃←` / `⌘⌃→` | `Ctrl+Alt+Shift+[` / `]`            | `-` / `=` |
-| New shell or template in this tab           | `⌘T`          | `Ctrl+Shift+T`                      | `c`       |
-| Settings                                    | `⌘,`          | `Ctrl+Shift+,`                      | `,`       |
-| Queue (tracker setting on)                  | `⌘⇧0`         | `Ctrl+Alt+Shift+0`                  | none      |
-| Tickets (tracker setting on)                | `⌘⇧B`         | `Ctrl+Alt+Shift+B`                  | `t`       |
-| Pull requests (tracker setting on)          | `⌘⇧R`         | `Ctrl+Alt+Shift+R`                  | `r`       |
-| Refresh a tracker list (tracker setting on) | `⌘R`          | `Ctrl+Shift+R`                      | none      |
+| Action | macOS | Linux | Prefix |
+| --- | --- | --- | --- |
+| New | `⌘N` | `Ctrl+Shift+N` | `w` |
+| Home | `⌘0` | `Ctrl+Shift+0` | `0` |
+| Terminals 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
+| Next / previous decision | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
+| Find work | `⌘K` | `Ctrl+Shift+K` | `:` |
+| Switch project | `⌘P` | `Ctrl+Shift+P` | `p` |
+| Stop (not in a terminal) | `⌘.` | `Ctrl+Shift+.` | `q` |
+| Info drawer | `⌘I` | `Ctrl+Shift+I` | `i` |
+| Toggle sidebar (`rail.toggle`) | `⌘B` | `Ctrl+Shift+B` | `b` |
+| Back / forward | `⌘⌃←` / `⌘⌃→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` |
+| New shell or template in this tab | `⌘T` | `Ctrl+Shift+T` | `c` |
+| Settings | `⌘,` | `Ctrl+Shift+,` | `,` |
+| Queue (tracker setting on) | `⌘⇧0` | `Ctrl+Alt+Shift+0` | none |
+| Tickets (tracker setting on) | `⌘⇧B` | `Ctrl+Alt+Shift+B` | `t` |
+| Pull requests (tracker setting on) | `⌘⇧R` | `Ctrl+Alt+Shift+R` | `r` |
+| Refresh a tracker list (tracker setting on) | `⌘R` | `Ctrl+Shift+R` | none |
 
 `⌘E` (`workflows.open`) also opens Home. Split, focus, zoom, close, search, copy and paste keep their chords.
 
@@ -527,15 +527,15 @@ Motion says one thing each time: a phase finished, a decision arrived, a page op
 
 The palette, the New sheet, menus and J/K focus moves are instant. The Info drawer slides 12px and fades over `--k-dur-panel`.
 
-| Token               | Value                                 | Use                                     |
-| ------------------- | ------------------------------------- | --------------------------------------- |
-| `--k-dur-panel`     | `160ms`                               | Info drawer                             |
-| `--k-ease-overlay`  | `cubic-bezier(0.2, 0.8, 0.2, 1)`      | lane-to-page curve                      |
-| `--k-duration-fast` | `90ms`                                | hover, press, out transitions           |
-| `--k-duration`      | `150ms`                               | disclosure, toasts                      |
-| `--k-ease`          | `cubic-bezier(0.215, 0.61, 0.355, 1)` | default curve (cubic out)               |
-| `--k-delay-show`    | `150ms`                               | a loader appears only after this        |
-| `--k-shift`         | `1`                                   | movement factor; 0 under reduced motion |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--k-dur-panel` | `160ms` | Info drawer |
+| `--k-ease-overlay` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | lane-to-page curve |
+| `--k-duration-fast` | `90ms` | hover, press, out transitions |
+| `--k-duration` | `150ms` | disclosure, toasts |
+| `--k-ease` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | default curve (cubic out) |
+| `--k-delay-show` | `150ms` | a loader appears only after this |
+| `--k-shift` | `1` | movement factor; 0 under reduced motion |
 
 `lib/ui/motion.ts` holds the durations (`DURATION`) and the four motions; Web Animations and Svelte transitions read it, not the CSS.
 
