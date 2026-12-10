@@ -124,10 +124,17 @@ describe('lanes', () => {
   });
 
   it('an older Your turn row sits below a newer Needs you row', () => {
-    const turn = row({ id: 'turn', state: 'turn', at: 1 });
-    const needs = row({ id: 'needs', state: 'needs', at: 2 });
-    const failed = row({ id: 'failed', state: 'failed', at: 0 });
+    const turn = row({ id: 'turn', state: 'turn', since: 1 });
+    const needs = row({ id: 'needs', state: 'needs', since: 2 });
+    const failed = row({ id: 'failed', state: 'failed', since: 0 });
     expect(ids(lanes([failed, turn, needs], PROJECTS, NOW)[0]!.open)).toEqual(['needs', 'turn', 'failed']);
+  });
+
+  it('orders decisions by the core time, not by when this window saw the change', () => {
+    const early = row({ id: 'early', state: 'turn', since: 1, at: 9 });
+    const late = row({ id: 'late', state: 'turn', since: 2, at: 0 });
+    expect(ids(lanes([late, early], PROJECTS, NOW)[0]!.open)).toEqual(['early', 'late']);
+    expect(ids(decisions([late, early], PROJECTS))).toEqual(['early', 'late']);
   });
 
   it('decisions() steps in the order Home shows the decision rows, lane by lane (#840)', () => {

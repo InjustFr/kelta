@@ -371,17 +371,17 @@ const pin = (r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): number => {
 };
 
 /** The order of open rows inside a lane: Needs you, the other decisions, Failed (each oldest first), then the rest by start time; ties by title, id. */
-export function inLane<T extends BaseRow & { at?: number }>(a: T, b: T): number {
+export function inLane<T extends BaseRow>(a: T, b: T): number {
   return (
     pin(a) - pin(b) ||
-    (pin(a) <= PINNED_LAST ? (a.at ?? a.since) - (b.at ?? b.since) : a.started - b.started) ||
+    (pin(a) <= PINNED_LAST ? a.since - b.since : a.started - b.started) ||
     a.title.localeCompare(b.title) ||
     a.id.localeCompare(b.id)
   );
 }
 
 /** The decisions waiting (#651, #656), in the order Home shows them: lane by lane in `rail` order, inside a lane Needs you, then Your turn, Review ready and keep-one, then Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
-export function decisions<T extends BaseRow & { at?: number } = BaseRow>(
+export function decisions<T extends BaseRow = BaseRow>(
   rows: readonly T[] = homeRows() as T[],
   rail: readonly ProjectInfo[] = railProjects(),
 ): T[] {
