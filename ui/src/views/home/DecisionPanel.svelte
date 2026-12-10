@@ -232,9 +232,23 @@
     if (performance.now() - changedAt >= GUARD_MS) run?.();
   }
 
+  let opts = $state<HTMLElement>();
+
   function choose(i: number): void {
     guarded(options[i]?.run);
   }
+
+  $effect.pre(() => {
+    void sig;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLButtonElement) || !opts?.contains(active)) return;
+    void tick().then(() => {
+      if (!shown) return;
+      const first = cur ? opts?.querySelector<HTMLElement>('button') : null;
+      if (first) first.focus({ preventScroll: true });
+      else onleave();
+    });
+  });
 
   function go(r: HomeRow): void {
     pinned = r.id;
@@ -336,10 +350,14 @@
         </span>
       </p>
       {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
-      <div class="opts" role="group" aria-label={heading ?? t(DECISION_WORD[kind])}>
+      <div class="opts" role="group" bind:this={opts} aria-label={heading ?? t(DECISION_WORD[kind])}>
         {#each options as o, i (`${cur.id}:${i}`)}
-          <Button size="sm" data-testid="decision-option" onclick={() => choose(i)}
-            >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button
+          <Button
+            size="sm"
+            data-testid="decision-option"
+            aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+            onclick={() => choose(i)}
+            >{#if i < 9}<span class="num" aria-hidden="true">{i + 1}</span>{/if}{o.label}</Button
           >
         {/each}
         {#if kind === 'failed' && canDrop(cur)}
