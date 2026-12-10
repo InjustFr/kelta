@@ -76,11 +76,13 @@
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
-  const status = $derived([t(row ? wordOf(row) : STATE_WORD[phase]), detail].filter(Boolean).join(', '));
+  const word = $derived(t(row ? wordOf(row) : STATE_WORD[phase]));
+  const status = $derived([word, detail].filter(Boolean).join(', '));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
   const said = $derived(lastMessage(item?.claude_message, session?.claude?.preview));
   const tasks = $derived(session?.claude?.tasks ?? []);
+  const doneTask = $derived(tasks.findLast((k) => k.state === 'completed')?.title ?? '');
   const pr = $derived(item ? prOf(item) : null);
   const prNum = $derived(
     pr?.ref.number ?? item?.pr_url?.match(/\/(\d+)\/?$/)?.[1] ?? run?.review?.number ?? null,
@@ -311,6 +313,12 @@
         <span class="k-visually-hidden" aria-live="polite"
           >{confirming && row ? confirmSentence(dropQuestion(row), dropChord) : ''}</span
         >
+        {#key content.id}
+          <span class="k-visually-hidden" aria-live="polite" data-testid="session-announce">{word}</span>
+          <span class="k-visually-hidden" aria-live="polite" data-testid="session-task-announce"
+            >{doneTask && t('{label}: {why}', { label: doneTask, why: t('Completed') })}</span
+          >
+        {/key}
         <Button
           size="sm"
           variant="ghost"

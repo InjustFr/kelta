@@ -65,7 +65,7 @@ test.describe('terminal pane', () => {
     expect(attaches.length).toBe(2);
   });
 
-  test('toasts: at 900x600 five long toasts show three in one live region and Restart stays clickable (#648)', async ({
+  test('toasts: at 900x600 five long toasts show three in one polite host, each error as an alert, and Restart stays clickable (#648)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 600 });
@@ -82,7 +82,8 @@ test.describe('terminal pane', () => {
     const toasts = page.getByTestId('toasts');
     await expect(toasts.locator('.k-toast')).toHaveCount(3);
     await expect(toasts).toHaveAttribute('aria-live', 'polite');
-    await expect(toasts.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
+    await expect(toasts.locator('[aria-live], [role="status"]')).toHaveCount(0);
+    await expect(toasts.locator('.k-toast[role="alert"]')).toHaveCount(3);
     await pane.getByTestId('exit-banner').getByRole('button', { name: 'Restart' }).click();
     await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
   });

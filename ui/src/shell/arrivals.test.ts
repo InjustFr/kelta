@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toasts } from '$lib/stores';
 
@@ -19,6 +19,7 @@ const row = (id: string, since = START + 1, state: BaseRow['state'] = 'needs') =
   }) as unknown as BaseRow;
 
 beforeEach(() => toasts.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe('arrivals', () => {
   it('toasts a decision that arrived after start once, with Open on its page', () => {
@@ -84,5 +85,42 @@ describe('arrivals', () => {
     announce([r], true, null, ['s1']);
     announce([r], true, null);
     expect(toasts.list).toEqual([]);
+  });
+
+  it('tells Home a new question with its project and a state change with its name, once each', () => {
+    const say = vi.fn();
+    const announce = arrivals(START, say);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(START + 10);
+    const q = {
+      ...row('q'),
+      project: { name: 'shop' },
+      session: { claude: { question: { question: 'Redis?' } } },
+    } as unknown as BaseRow;
+    announce([q], false, null);
+    announce([q], false, null);
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(say).toHaveBeenLastCalledWith('Needs you: Redis?, shop');
+    expect(toasts.list).toEqual([]);
+    now.mockReturnValue(START + 10_000);
+    announce([q, row('t', START + 2, 'turn')], false, null);
+    expect(say).toHaveBeenLastCalledWith('t: Your turn');
+  });
+
+  it('merges a burst on Home into one count', () => {
+    const say = vi.fn();
+    const announce = arrivals(START, say);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(START + 10);
+    announce([row('a')], false, null);
+    announce([row('a'), row('b', START + 2)], false, null);
+    expect(say).toHaveBeenLastCalledWith('2 need you');
+    now.mockReturnValue(START + 3_000);
+    announce([row('a'), row('b', START + 2), row('c', START + 3)], false, null);
+    expect(say).toHaveBeenLastCalledWith('Needs you: c');
+  });
+
+  it('stays silent off Home', () => {
+    const say = vi.fn();
+    arrivals(START, say)([row('a')], true, null);
+    expect(say).not.toHaveBeenCalled();
   });
 });

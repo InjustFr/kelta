@@ -24,6 +24,15 @@
     if (said && text && !expanded) overflows = text.offsetHeight > said.clientHeight + 1;
   });
 
+  const HEARD_EVERY_MS = 10_000;
+  let heard = $state('');
+  let heardAt = 0;
+  $effect(() => {
+    const a = working ? session.claude?.activity : null;
+    const now = Date.now();
+    if (a && now - heardAt >= HEARD_EVERY_MS) [heard, heardAt] = [a, now];
+  });
+
   let box = $state<HTMLElement>();
   $effect(() => {
     if (focus) box?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
@@ -31,6 +40,7 @@
 </script>
 
 <div class="claude" data-testid="session-claude" bind:this={box}>
+  <span class="k-visually-hidden" aria-live="polite" data-testid="session-activity-heard">{heard}</span>
   {#if working && session.claude?.activity}
     <p class="activity" data-testid="session-activity">{session.claude.activity}</p>
   {/if}
