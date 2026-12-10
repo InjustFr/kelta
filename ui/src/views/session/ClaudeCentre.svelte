@@ -1,8 +1,17 @@
+<script module lang="ts">
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once on mount, never rendered
+  const left = new Map<string, number>();
+</script>
+
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import type { SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
+  import { sessions } from '$lib/stores';
   import { Button } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
+  import { ageAgo } from '$lib/ui/format';
 
   interface Props {
     session: SessionInfo;
@@ -12,6 +21,31 @@
     onleave: () => void;
   }
   let { session, message, working, focus, onleave }: Props = $props();
+
+  const AWAY_MS = 120_000;
+  const DWELL_MS = 3000;
+  const id = untrack(() => session.id);
+  const was = left.get(id);
+  let fresh = $state(was !== undefined && Date.now() - was > AWAY_MS ? was : null);
+  $effect(() => () => left.set(id, Date.now()));
+  $effect(() => {
+    if (fresh === null) return;
+    const timer = setTimeout(() => (fresh = null), DWELL_MS);
+    return () => clearTimeout(timer);
+  });
+
+  const recent = $derived(sessions.recent[session.id] ?? []);
+  const live = $derived(
+    working ? recent.find((r) => !r.done && r.text === session.claude?.activity) : undefined,
+  );
+  const shown = $derived(recent.filter((r) => r !== live).slice(0, 5));
+  let now = $state(Date.now());
+  $effect(() => {
+    const newest = recent[0]?.at;
+    if (newest === undefined) return;
+    const timer = setTimeout(() => (now = Date.now()), now - newest < 60_000 ? 1000 : 60_000);
+    return () => clearTimeout(timer);
+  });
 
   let said = $state<HTMLElement>();
   let text = $state<HTMLElement>();
@@ -32,7 +66,25 @@
 
 <div class="claude" data-testid="session-claude" bind:this={box}>
   {#if working && session.claude?.activity}
-    <p class="activity" data-testid="session-activity">{session.claude.activity}</p>
+    <p class="activity" data-testid="session-activity-line">
+      <span data-testid="session-activity">{session.claude.activity}</span>{#if live}<span class="age k-num"
+          >, {ageAgo(live.at, now)}</span
+        >{/if}
+    </p>
+  {/if}
+  {#if shown.length}
+    <h2 class="label">{t('Recent steps')}</h2>
+    <ol class="recent" aria-label={t('Recent steps')} data-testid="session-recent">
+      {#each shown as r (r)}
+        <li>
+          <span class="what">{r.done ? t('Done: {task}', { task: r.text }) : r.text}</span>
+          {#if fresh !== null && r.at > fresh}<span class="new" data-testid="session-recent-new"
+              >{t('new')}</span
+            >{/if}
+          <span class="age k-num">{ageAgo(r.at, now)}</span>
+        </li>
+      {/each}
+    </ol>
   {/if}
   {#if message}
     <h2 class="label">{t("Claude's last message")}</h2>
@@ -75,12 +127,58 @@
 
   .activity {
     margin: 0;
+    display: flex;
+    min-width: 0;
     font: var(--type-body);
     font-weight: 600;
     color: var(--ink-1);
     white-space: nowrap;
+  }
+
+  .activity > span:first-child {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .age {
+    flex: none;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+
+  .recent {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s1);
+    font: var(--type-meta);
+    color: var(--ink-2);
+  }
+
+  .recent li {
+    display: flex;
+    gap: var(--k-s2);
+    min-width: 0;
+  }
+
+  .recent .what {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .recent .age {
+    margin-left: auto;
+  }
+
+  .new {
+    flex: none;
+    font-weight: 600;
+    color: var(--ink-1);
   }
 
   .label {

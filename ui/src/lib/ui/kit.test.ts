@@ -20,7 +20,7 @@ import StateIcon from './StateIcon.svelte';
 import Tabs from './Tabs.svelte';
 import Toggle from './Toggle.svelte';
 import VirtualList from './VirtualList.svelte';
-import { currentPlatform, formatChord, relativeTime } from './format';
+import { ageAgo, currentPlatform, formatChord, relativeTime } from './format';
 import { ICON_NAMES, ensureIcon, injectSprite, isIconName, spriteSvg } from './icons';
 import { setLinuxSuper } from './keymap.svelte';
 import VirtualListHarness from './VirtualListHarness.test.svelte';
@@ -81,6 +81,10 @@ describe('format', () => {
     expect(relativeTime(0, 10_000)).toBe('just now');
     expect(relativeTime(0, 5 * 60_000)).toBe('5 min ago');
     expect(relativeTime(0, 3 * 3600_000)).toBe('3 h ago');
+    expect(ageAgo(0, 12_400)).toBe('12 s ago');
+    expect(ageAgo(0, 59_999)).toBe('59 s ago');
+    expect(ageAgo(0, 5 * 60_000)).toBe('5 min ago');
+    expect(ageAgo(1000, 0)).toBe('0 s ago');
   });
 });
 

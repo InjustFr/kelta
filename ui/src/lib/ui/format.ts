@@ -83,3 +83,8 @@ export function relativeTime(fromMs: number, nowMs: number = Date.now()): string
   if (h < 24) return t('{n} h ago', { n: h });
   return t('{n} d ago', { n: Math.round(h / 24) });
 }
+
+export function ageAgo(fromMs: number, nowMs: number = Date.now()): string {
+  const s = Math.max(0, Math.floor((nowMs - fromMs) / 1000));
+  return s < 60 ? t('{n} s ago', { n: s }) : relativeTime(fromMs, nowMs);
+}

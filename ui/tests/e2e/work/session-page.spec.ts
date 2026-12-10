@@ -23,6 +23,20 @@ async function openPage(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('session-page')).toBeFocused();
 }
 
+const emitClaude = (page: Page, steps: { activity?: string; done?: string[] }[]) =>
+  page.evaluate(
+    ({ id, steps }) => {
+      const mock = window.__keltaMock!;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      for (const st of steps) {
+        if (st.activity) s.claude!.activity = st.activity;
+        for (const d of st.done ?? []) s.claude!.tasks.find((k) => k.id === d)!.state = 'completed';
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    },
+    { id: SESSIONS.shopClaude, steps },
+  );
+
 test('↩ on a lane opens its page; Esc returns to Home with that row focused', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
@@ -202,4 +216,85 @@ test.describe('at 900x600', () => {
     await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
     await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+test("a working page shows the activity's age and its last five steps, newest first", async ({ page }) => {
+  await page.clock.install();
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const line = page.getByTestId('session-activity-line');
+  await expect(line).toHaveText(/^Editing src\/rate_limit\.rs, \d+ s ago$/);
+  await page.clock.fastForward(20_000);
+  await expect(line).toHaveText(/, [2-5]\d s ago$/);
+  await emitClaude(
+    page,
+    ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map((a) => ({ activity: `Reading src/${a}.rs` })),
+  );
+  await expect(page.getByTestId('session-activity')).toHaveText('Reading src/a6.rs');
+  await expect(page.getByRole('list', { name: 'Recent steps' })).toBeVisible();
+  const items = page.getByTestId('session-recent').locator('li .what');
+  await expect(items).toHaveText([
+    'Reading src/a5.rs',
+    'Reading src/a4.rs',
+    'Reading src/a3.rs',
+    'Reading src/a2.rs',
+    'Reading src/a1.rs',
+  ]);
+  await emitClaude(page, [{ done: ['4'] }]);
+  await expect(items.first()).toHaveText('Done: Cover the burst case in rate_limit_test.rs');
+  await expect(items).toHaveCount(5);
+  await page.clock.fastForward('01:30');
+  await expect(line).toHaveText(/, \d+ min ago$/);
+});
+
+test('after more than two minutes away, the steps that came in carry a "new" mark that clears after 3 s on screen', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await page.clock.fastForward('02:30');
+  await emitClaude(page, [
+    { done: ['4'] },
+    { activity: 'Running cargo test' },
+    { activity: 'Reading src/lib.rs' },
+  ]);
+  await openPage(page, SESSIONS.shopClaude);
+  const fresh = page.getByTestId('session-recent-new');
+  await expect(fresh).toHaveCount(2);
+  await expect(fresh.first()).toHaveText('new');
+  await expect(
+    page
+      .getByTestId('session-recent')
+      .locator('li', { hasText: 'Editing src/rate_limit.rs' })
+      .getByTestId('session-recent-new'),
+  ).toHaveCount(0);
+  await page.clock.fastForward(3000);
+  await expect(fresh).toHaveCount(0);
+});
+
+test('the strip note keeps its since-time visible: first in the note at 1100x700, in the tooltip at 1000x700', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const cur = page.locator('[data-testid="strip-map"] li[aria-current="step"]');
+  const note = cur.locator('.note');
+  await expect(note).toHaveText(/^Since \d{1,2}:\d{2}/);
+  expect(
+    await note.evaluate((el) => {
+      const m = /^Since \d{1,2}:\d{2}( [AP]M)?/.exec(el.textContent!)!;
+      const r = document.createRange();
+      r.setStart(el.firstChild!, 0);
+      r.setEnd(el.firstChild!, m[0].length);
+      return r.getBoundingClientRect().right <= el.getBoundingClientRect().right;
+    }),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await cur.hover();
+  await expect(cur.locator('.tip')).toBeVisible();
+  await expect(cur.locator('.tip')).toContainText(/Since \d{1,2}:\d{2}/);
 });

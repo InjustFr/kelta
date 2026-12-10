@@ -12,12 +12,20 @@ import type {
 import * as ipc from '$lib/ipc/commands';
 
 import { toKeltaError } from './loadable';
-import { nextNeedingInput, reduceSessions, sessionsToMap, type SessionMap } from './reducers';
+import {
+  nextNeedingInput,
+  recordRecent,
+  reduceSessions,
+  sessionsToMap,
+  type RecentStep,
+  type SessionMap,
+} from './reducers';
 
 export class SessionsStore {
   byId = $state<SessionMap>({});
   loaded = $state(false);
   error = $state<KeltaError | null>(null);
+  recent = $state.raw<Record<SessionId, RecentStep[]>>({});
 
   get all(): SessionInfo[] {
     return Object.values(this.byId);
@@ -66,6 +74,7 @@ export class SessionsStore {
   }
 
   apply(ev: UiEvent): void {
+    if (ev.type === 'session.updated') this.#record(ev.session);
     const next = reduceSessions(this.byId, ev);
     if (next !== this.byId) this.byId = next;
     if (ev.type === 'outside.updated') this.outside = { ...this.outside, [ev.session.id]: ev.session };
@@ -76,6 +85,10 @@ export class SessionsStore {
     else if (ev.type === 'session.removed' && ev.id in this.runs) {
       const { [ev.id]: _gone, ...rest } = this.runs;
       this.runs = rest;
+    }
+    if (ev.type === 'session.removed' && ev.id in this.recent) {
+      const { [ev.id]: _gone, ...rest } = this.recent;
+      this.recent = rest;
     }
   }
 
@@ -90,6 +103,12 @@ export class SessionsStore {
     }
   }
 
+  #record(s: SessionInfo): void {
+    const list = this.recent[s.id] ?? [];
+    const next = recordRecent(list, this.byId[s.id], s, Date.now());
+    if (next !== list) this.recent = { ...this.recent, [s.id]: next };
+  }
+
   private putRun(run: ClaudeRun): void {
     const list = this.runs[run.session_id] ?? [];
     const i = list.findIndex((r) => r.run_id === run.run_id);
@@ -101,6 +120,7 @@ export class SessionsStore {
   async load(projectId?: ProjectId): Promise<void> {
     try {
       const list = await ipc.sessionList({ project_id: projectId ?? null });
+      for (const s of list) this.#record(s);
       if (projectId) {
         const kept: SessionMap = {};
         for (const [id, s] of Object.entries(this.byId)) if (s.project_id !== projectId) kept[id] = s;

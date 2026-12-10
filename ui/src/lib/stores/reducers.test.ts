@@ -5,8 +5,10 @@ import type { ProjectInfo, SessionInfo, UiEvent } from '$lib/gen';
 
 import {
   attentionFromProjects,
+  RECENT_MAX,
   lampOf,
   nextNeedingInput,
+  recordRecent,
   reduceAccounts,
   reduceAttention,
   reduceLayouts,
@@ -185,5 +187,49 @@ describe('reduceAccounts', () => {
     // same status keeps its start; a new one restarts it
     expect(reduceAccounts(map, ev, 2000)[ev.account_id]!.since).toBe(1000);
     expect(reduceAccounts(map, { ...ev, status: 'ok' }, 3000)[ev.account_id]!.since).toBe(3000);
+  });
+});
+
+describe('recordRecent', () => {
+  const claude = samples.sessionInfo.claude!;
+  const withClaude = (activity: string | null, tasks: NonNullable<SessionInfo['claude']>['tasks']) =>
+    session('s', { claude: { ...claude, activity, tasks } });
+  const task = (id: string | null, title: string, state: 'pending' | 'in_progress' | 'completed') => ({
+    id,
+    title,
+    state,
+  });
+
+  it('records a changed activity newest first, keeps RECENT_MAX', () => {
+    let prev: SessionInfo | undefined;
+    let list: ReturnType<typeof recordRecent> = [];
+    for (let i = 1; i <= 8; i++) {
+      const next = withClaude(`a${i}`, []);
+      list = recordRecent(list, prev, next, i);
+      prev = next;
+    }
+    expect(list.map((r) => r.text)).toEqual(['a8', 'a7', 'a6', 'a5', 'a4', 'a3']);
+    expect(list).toHaveLength(RECENT_MAX);
+  });
+
+  it('a same activity or no activity adds nothing and returns the same list', () => {
+    const s1 = withClaude('a', []);
+    const l = recordRecent([], undefined, s1, 0);
+    expect(recordRecent(l, s1, s1, 5)).toBe(l);
+    expect(recordRecent(l, s1, withClaude(null, []), 6)).toBe(l);
+  });
+
+  it('a task completed since the previous session is a done step, matched by id else title', () => {
+    const prev = withClaude('a', [task('1', 'one', 'in_progress'), task(null, 'x', 'pending')]);
+    const next = withClaude('a', [task('1', 'one', 'completed'), task(null, 'x', 'completed')]);
+    expect(recordRecent([], prev, next, 3)).toEqual([
+      { text: 'one', at: 3, done: true },
+      { text: 'x', at: 3, done: true },
+    ]);
+  });
+
+  it('first sight records the activity but not tasks already completed', () => {
+    const first = withClaude('act', [task('1', 'one', 'completed')]);
+    expect(recordRecent([], undefined, first, 7)).toEqual([{ text: 'act', at: 7, done: false }]);
   });
 });
