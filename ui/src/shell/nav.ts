@@ -59,7 +59,6 @@ import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import { info } from '../views/work/info.svelte';
 import { keyed, sessionWorkTitle } from '../views/work/live';
-import { workKey } from '../views/work/phase';
 
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
@@ -115,8 +114,8 @@ export async function restartSession(s: SessionInfo): Promise<void> {
 export function rowLabel(tab: Tab): string {
   const item = workItemOfTab(tab);
   const claude = item ? claudeOfTab(tab) : null;
-  if (item && claude) return keyed(workKey(item), sessionWorkTitle(claude));
   const key = item?.ticket?.key;
+  if (item && claude) return key ? keyed(key, sessionWorkTitle(claude)) : sessionWorkTitle(claude);
   // Default titles are stored in English ("Settings"): shown in the interface language.
   const title = t(tab.title);
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;

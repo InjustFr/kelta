@@ -94,6 +94,15 @@ describe('Sidebar', () => {
     expect(rowLabel({ ...tab, root: nvim })).toBe(tab.title);
   });
 
+  it('a ticketless work tab reads its session title with no key prefix', async () => {
+    const r = await setup();
+    const item = work.all.find((w) => w.ticket && w.session_ids.length > 0)!;
+    const tab = layout.byProject[item.project_id]!.tabs.find((x) => x.work_item_id === item.id)!;
+    work.byId = { ...work.byId, [item.id]: { ...item, ticket: null } };
+    expect(rowLabel(tab)).not.toMatch(/^(wip|#\d+) /);
+    await waitFor(() => expect(row(r, tab.id).getAttribute('aria-label')).not.toMatch(/^(wip|#\d+) /));
+  });
+
   it('arrows move focus between rows', async () => {
     const r = await setup();
     row(r, 'shop-t1').focus();
