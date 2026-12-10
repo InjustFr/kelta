@@ -8,17 +8,8 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
-  import {
-    Button,
-    currentPlatform,
-    DURATION,
-    EmptyState,
-    formatChord,
-    Icon,
-    ICON_FOR,
-    LineTrunk,
-    morph,
-  } from '$lib/ui';
+  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrack, LineTrunk, morph } from '$lib/ui';
+  import { compact } from '$lib/ui/density';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
   import { LINE_STAGES } from '$lib/ui/lineStage';
   import { stateClock } from '$lib/ui/stateClock.svelte';
@@ -322,7 +313,9 @@
   });
 
   const footer = $derived<FooterKey[]>([
-    { ids: ['lane.prev', 'lane.next'], label: t('Move') },
+    ...(visible.length > 1 || emptyProjects.length > 1
+      ? [{ ids: ['lane.prev', 'lane.next'], label: t('Move') }]
+      : []),
     ...(cur || projCur ? [{ ids: ['lane.open'] }] : []),
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => isDecision(r.state)) ? [{ ids: ['decision.next'] }] : []),
@@ -334,7 +327,7 @@
       : armed
         ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
         : []),
-    { ids: ['page.new'] },
+    ...(all.length ? [{ ids: ['page.new'] }] : []),
     { ids: ['palette.open'] },
   ]);
 
@@ -417,15 +410,7 @@
         </EmptyState>
       </div>
     {:else if all.length === 0}
-      <EmptyState
-        icon={ICON_FOR.overview}
-        title={t('Nothing running.')}
-        body={captureChord
-          ? t('Press {chord} to start Claude in a project.', {
-              chord: formatChord(captureChord).join(currentPlatform() === 'macos' ? '' : '+'),
-            })
-          : undefined}
-      >
+      <EmptyState icon={ICON_FOR.overview} title={t('Nothing running.')}>
         {#snippet actions()}
           <Button
             variant="primary"
@@ -442,6 +427,22 @@
           >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
         >
         <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
+      </div>
+    {/if}
+    {#if !all.length}
+      <div class="specimen" data-testid="home-specimen">
+        <div aria-hidden="true">
+          <div class="head">
+            <LineTrunk color={null} head />
+            <span class="name">{t('Project')}</span>
+          </div>
+          <div class="sample">
+            <LineTrunk color={null} />
+            <span class="title">{t('Your first piece of work')}</span>
+            <LineTrack color={null} at="plan" compact={compact.current} />
+          </div>
+        </div>
+        <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
       </div>
     {/if}
     <div
@@ -568,8 +569,19 @@
   .lanes {
     outline: none;
   }
-  .home:has(.lanes:focus-visible .lane) {
+  .home:focus-visible {
+    box-shadow: none;
+  }
+  .lanes:focus-visible .head[aria-current='true'] {
     box-shadow: inset 0 0 0 2px var(--k-focus);
+  }
+  .lanes:focus-visible:not(:has(:global(.row.selected), .head[aria-current='true'])) {
+    box-shadow: inset 0 0 0 2px var(--k-focus);
+  }
+  .lanes:focus-visible :global(.row.selected) {
+    box-shadow:
+      inset 3px 0 0 var(--ink-1),
+      inset 0 0 0 2px var(--k-focus);
   }
   .list {
     grid-row: 3;
@@ -578,17 +590,6 @@
     overflow-x: hidden;
     scrollbar-gutter: stable; /* no width shift when 200 rows overflow */
     padding: 0 var(--k-s3);
-  }
-  .first-run {
-    display: grid;
-    place-items: center;
-  }
-  .list:not(:has(.lane)) .first-run {
-    height: 100%;
-  }
-  .first-run :global(.k-empty) {
-    align-items: center;
-    text-align: center;
   }
   .stations {
     display: grid;
@@ -632,6 +633,32 @@
   }
   .head[aria-current='true'] {
     background: var(--surface-1);
+  }
+  .specimen {
+    color: var(--ink-4);
+  }
+  .specimen .head,
+  .sample {
+    border-bottom: 1px dashed var(--rule-2);
+  }
+  .sample {
+    display: grid;
+    grid-template-columns: var(--home-cols);
+    align-items: center;
+    height: var(--k-h-lane);
+  }
+  .sample .title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 var(--k-s3) 0 var(--k-s1);
+    font: var(--type-lane);
+  }
+  .hint {
+    margin: var(--k-s2) 0 var(--k-s4) 24px;
+    font: var(--type-meta);
+    color: var(--ink-3);
   }
   .name {
     min-width: 0;

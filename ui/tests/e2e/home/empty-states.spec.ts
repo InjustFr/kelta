@@ -8,6 +8,10 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const pane = (p: Page) => p.getByTestId('home-pane');
 const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
+const specimen = (p: Page) => pane(p).getByTestId('home-specimen');
+const footer = (p: Page) => p.getByTestId('key-footer');
+const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work' });
+const HINT = "Work you start shows up here, on its project's line.";
 
 /** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
 async function firstRun(page: Page, setupSession = false): Promise<void> {
@@ -29,7 +33,7 @@ async function firstRun(page: Page, setupSession = false): Promise<void> {
 }
 
 /** Projects, every session, outside session and run gone: Home has nothing to list. */
-async function nothingRunning(page: Page): Promise<void> {
+async function nothingRunning(page: Page, key = false): Promise<void> {
   await boot(page, 'macos');
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
@@ -39,7 +43,8 @@ async function nothingRunning(page: Page): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
-  await page.getByTestId('header-home').click();
+  if (key) await page.keyboard.press('Meta+0');
+  else await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
 }
 
@@ -85,7 +90,7 @@ test('first run: Enter after the scan creates the project; Create project shows 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('first run: a centred block, Add project... and Set up with Claude as equal buttons, no ring on the pane (#768)', async ({
+test('first run: a top-left block, Add project... and Set up with Claude as equal buttons, no ring on the pane (#768, #819)', async ({
   page,
 }) => {
   await firstRun(page);
@@ -95,13 +100,14 @@ test('first run: a centred block, Add project... and Set up with Claude as equal
   expect((await claude.boundingBox())!.height).toBe((await add.boundingBox())!.height);
   const b = (await block(page).boundingBox())!;
   const list = (await page.getByTestId('home-list').boundingBox())!;
-  expect(Math.abs(b.x + b.width / 2 - (list.x + list.width / 2))).toBeLessThan(12);
+  expect(b.x - list.x).toBeLessThan(24);
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await expect(listbox(page)).toHaveAttribute('tabindex', '-1');
   await expect(add).toBeFocused();
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
   await expect(claude).toBeFocused();
+  await expect(claude).toHaveCSS('outline-style', 'solid');
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await expect(pane(page)).toHaveCSS('outline-style', 'none');
 });
@@ -110,6 +116,7 @@ test('first run: the setup session row stays on screen under the block (#768)', 
   await firstRun(page, true);
   const row = pane(page).locator('[id^="home-row-"]').first();
   await expect(row).toBeVisible();
+  await expect(specimen(page)).toHaveCount(0);
   const list = (await page.getByTestId('home-list').boundingBox())!;
   const r = (await row.boundingBox())!;
   expect(r.y).toBeLessThan(list.y + list.height);
@@ -120,7 +127,7 @@ test('projects, nothing running: the open projects as headers; j then Enter open
 }) => {
   await nothingRunning(page);
   await expect(block(page)).toContainText('Nothing running.');
-  await expect(block(page)).toContainText('Press ⌘N to start Claude in a project.');
+  await expect(block(page)).not.toContainText('Press');
   await expect(block(page).locator('use[href="#i-radar"]')).toHaveCount(1);
   const rows = pane(page).getByTestId('home-lane-head');
   const open = await page.evaluate(
@@ -136,28 +143,103 @@ test('projects, nothing running: the open projects as headers; j then Enter open
 
 test('projects, nothing running: a New work button opens the capture sheet (#798)', async ({ page }) => {
   await nothingRunning(page);
+  await expect(newWork(page)).toHaveCount(1);
   const button = block(page).getByRole('button', { name: 'New work' });
   await expect(button).toHaveClass(/primary/);
   await button.click();
   await expect(page.getByTestId('capture')).toBeVisible();
 });
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`${colorScheme} theme`, () => {
-    test.use({ colorScheme });
-    const shot = async (page: Page, name: string) => {
-      const path = test.info().outputPath(`home-${name}-${colorScheme}.png`);
-      await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
-      await test.info().attach(`home-${name}-${colorScheme}`, { path, contentType: 'image/png' });
-    };
+test('first run: a specimen lane at Plan under the buttons, no New work and no Move (#819)', async ({
+  page,
+}) => {
+  await firstRun(page);
+  await expect(specimen(page)).toBeVisible();
+  await expect(specimen(page)).toContainText('Your first piece of work');
+  await expect(specimen(page)).toContainText(HINT);
+  await expect(specimen(page).getByTestId('line-track')).toHaveAttribute('data-at', 'plan');
+  await expect(specimen(page).getByTestId('line-trunk')).toHaveCount(2);
+  const b = (await block(page).boundingBox())!;
+  const sp = (await specimen(page).boundingBox())!;
+  expect(sp.y).toBeGreaterThanOrEqual(b.y + b.height);
+  await expect(newWork(page)).toHaveCount(0);
+  await expect(footer(page)).not.toContainText('Move');
+  await expect(footer(page)).not.toContainText('New work');
+});
 
-    test(`first run screenshot ${colorScheme}`, async ({ page }) => {
-      await firstRun(page);
-      await shot(page, 'first-run');
-    });
-    test(`nothing running screenshot ${colorScheme}`, async ({ page }) => {
-      await nothingRunning(page);
-      await shot(page, 'nothing-running');
-    });
+test('projects, nothing running: the specimen above the project headers, one New work, no N in the footer (#819)', async ({
+  page,
+}) => {
+  await nothingRunning(page);
+  await expect(specimen(page)).toContainText('Your first piece of work');
+  await expect(specimen(page)).toContainText(HINT);
+  const sp = (await specimen(page).boundingBox())!;
+  const head = (await pane(page).getByTestId('home-lane-head').first().boundingBox())!;
+  expect(sp.y + sp.height).toBeLessThanOrEqual(head.y);
+  await expect(newWork(page)).toHaveCount(1);
+  await expect(footer(page)).toContainText('Move');
+  await expect(footer(page)).not.toContainText('New work');
+});
+
+test('projects, nothing running: ⌘0, Shift+Tab, Tab draw no frame on the pane, the ring on the focused control (#819)', async ({
+  page,
+}) => {
+  await nothingRunning(page, true);
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await expect(pane(page)).toHaveCSS('outline-style', 'none');
+  await expect(pane(page).locator('[data-testid="home-lane-head"][aria-current="true"]')).not.toHaveCSS(
+    'box-shadow',
+    'none',
+  );
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('home-new-work')).toBeFocused();
+  await expect(page.getByTestId('home-new-work')).toHaveCSS('outline-style', 'solid');
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Tab');
+  await expect(listbox(page)).toBeFocused();
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+});
+
+test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stays frameless (#819)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions) {
+      Object.assign(s, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    mock.state.workflowRuns.length = 0;
+    mock.emit({ type: 'workflow.updated', run: {} as never });
   });
+  await page.keyboard.press('Meta+0');
+  await expect(listbox(page)).toBeFocused();
+  await expect(pane(page).getByTestId('home-fold').first()).toBeVisible();
+  await expect(pane(page).locator('.row')).toHaveCount(0);
+  await expect(listbox(page)).not.toHaveCSS('box-shadow', 'none');
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+});
+
+for (const width of [1440, 1000]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`${colorScheme} theme at ${width}`, () => {
+      test.use({ colorScheme, viewport: { width, height: 900 } });
+      const shot = async (page: Page, name: string) => {
+        const path = test.info().outputPath(`home-${name}-${colorScheme}-${width}.png`);
+        await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        await test.info().attach(`home-${name}-${colorScheme}-${width}`, { path, contentType: 'image/png' });
+      };
+
+      test(`first run screenshot ${colorScheme} ${width}`, async ({ page }) => {
+        await firstRun(page);
+        await shot(page, 'first-run');
+      });
+      test(`nothing running screenshot ${colorScheme} ${width}`, async ({ page }) => {
+        await nothingRunning(page);
+        await shot(page, 'nothing-running');
+      });
+    });
+  }
 }
