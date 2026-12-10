@@ -606,6 +606,20 @@ test('since you looked: a 332px column at 1440x900; at 1100x720 one line under t
   );
 });
 
+test('since you looked: still a 332px column at 1440x680', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 680 });
+  await boot(page);
+  await pushEvents(page, 2);
+  await page.getByTestId('header-home').click();
+  const since = page.getByTestId('home-since');
+  await expect(since).toBeVisible();
+  await expect(page.getByTestId('home-since-line')).toBeHidden();
+  expect((await since.boundingBox())!.width).toBe(332);
+  expect(
+    await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+  ).toEqual([24]);
+});
+
 test('since you looked: a finished or failed work that left Home never resumes', async ({ page }) => {
   await boot(page);
   await page.evaluate(() => {

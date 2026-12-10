@@ -2,7 +2,7 @@
   // The run's phases as named stations on the project's line (#657): LineTrack's geometry at page scale.
   import { t } from '$lib/i18n/index.svelte';
   import { projectLine } from '$lib/theme/projectColor';
-  import { compact } from '$lib/ui/density';
+  import { compact, narrow } from '$lib/ui/density';
 
   import type { LineState } from '$lib/ui/lineStage';
   import { advance, amber, pulse } from '$lib/ui/motion';
@@ -173,7 +173,7 @@
         tabindex="0"
         data-state={s.state}
         aria-current={i === at ? 'step' : undefined}
-        class:far={compact.current && Math.abs(i - at) > 1}
+        class:far={narrow.current && Math.abs(i - at) > 1}
         aria-label="{s.title}, {notes[i]}"
       >
         <span class="name"
@@ -250,10 +250,10 @@
     .note {
       display: none;
     }
+  }
 
-    .far .name {
-      visibility: hidden;
-    }
+  .far .name {
+    visibility: hidden;
   }
 
   .tip {
