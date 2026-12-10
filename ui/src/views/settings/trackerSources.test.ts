@@ -196,8 +196,8 @@ describe('Board block of a source', () => {
       return container.querySelector<HTMLElement>('.dot')!.style.background;
     };
     expect(dot(name, 'shop')).toBe('var(--k-ansi-2)');
-    expect(dot(name, 'ops')).toBe('var(--signal-text)');
-    expect(dot('Some other status', 'shop')).toBe('var(--signal-text)');
+    expect(dot(name, 'ops')).toBe('var(--ink-3)');
+    expect(dot('Some other status', 'shop')).toBe('var(--ink-3)');
 
     await fireEvent.click(within(picker).getByRole('button', { name: 'Green' }));
     await waitFor(() => expect(shop()?.status_colors).toEqual({}));

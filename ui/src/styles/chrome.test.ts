@@ -44,6 +44,28 @@ describe('chrome', () => {
     ).toEqual([]);
   });
 
+  it('paints amber only on Needs you and Your turn, the decision panel and the ship decision (#782)', () => {
+    expect(
+      files
+        .filter(([, s]) => /var\(--(signal|k-state-needs)/.test(s))
+        .map(([f]) => f)
+        .sort(),
+    ).toEqual([
+      'lib/ui/LineTrack.svelte',
+      'lib/ui/StateIcon.svelte',
+      'shell/PaneHost.svelte',
+      'styles/tokens.css',
+      'views/home/DecisionPanel.svelte',
+      'views/home/HomePane.svelte',
+      'views/home/LaneRow.svelte',
+      'views/session/SessionPage.svelte',
+      'views/session/ShipPanel.svelte',
+      'views/session/StripMap.svelte',
+      'views/terminal/TerminalPane.svelte',
+    ]);
+    expect(files.find(([f]) => f === 'styles/tokens.css')![1]).not.toMatch(/--k-warn:\s*var\(--signal/);
+  });
+
   it('has no blue hex outside the project lines and the terminal tokens', () => {
     const hits = files.flatMap(([f, s]) =>
       s

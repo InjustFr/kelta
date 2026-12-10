@@ -76,7 +76,7 @@
   }
 
   .warn {
-    color: var(--signal-text);
+    color: var(--ink-1);
   }
 
   .danger {

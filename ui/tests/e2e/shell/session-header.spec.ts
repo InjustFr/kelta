@@ -71,12 +71,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('ctx above 85% takes the needs colour', async ({ page }) => {
+test('ctx above 85% reads in strong ink, never amber (#782)', async ({ page }) => {
   await boot(page);
   await setUsage(page, 90, 1.2);
   const hot = page.getByTestId('view-header').locator('.usage .hot');
   await expect(hot).toContainText('ctx 90%');
-  await expect(hot).toHaveCSS('color', await cssColor(page, 'var(--k-state-needs)'));
+  await expect(hot).toHaveCSS('color', await cssColor(page, 'var(--ink-1)'));
+  await expect(hot).toHaveCSS('font-weight', '600');
 });
 
 test('right-click on a label row offers the pane actions; ⌘W still closes with the confirm', async ({

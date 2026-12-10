@@ -34,7 +34,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 `ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). A view's toolbar and filter row sit on `--ground` with a 1px `--rule-1` rule under the one view header; no band. Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
-The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
+The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you and Your turn (their marks, the decision panel, the ship decision; `styles/chrome.test.ts` names the files); red only for Failed; warnings, lateness and staleness in ink; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ Marks are icons, dots and tints. The `--k-warn` and `--k-ok` rows are text colou
 | `--k-state-idle` | `var(--ink-4)` | `var(--ink-4)` | Stalled mark |
 | `--k-state-needs-tint` | `var(--signal-wash)` | `var(--signal-wash)` | Needs you row and strip ground |
 | `--k-state-failed-tint` | `#fbe7e4` | `rgba(255, 110, 97, 0.1)` | Failed row and card ground |
-| `--k-warn` | `var(--signal-text)` | `var(--signal-text)` | warning text |
+| `--k-warn` | `var(--ink-1)` | `var(--ink-1)` | warning text, in ink |
 | `--k-ok` | `var(--ink-2)` | `var(--ink-2)` | success text |
 
 Yellow belongs to Needs you and Your turn and is never a project colour.

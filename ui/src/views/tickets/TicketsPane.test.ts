@@ -705,19 +705,18 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     expect(age('SHOP-155').title).toBe('25 days in To Do');
   });
 
-  it('turns the Doing header amber above tickets.wip_limit', async () => {
+  it('notes the Doing header above tickets.wip_limit, in ink', async () => {
     const { container } = mountBoard('list', 'shop', { group: 'flow' });
     await waitFor(() => expect(row(container, 'SHOP-142')).not.toBeNull());
     const doing = () => container.querySelector<HTMLElement>('[data-group="doing"]');
     await waitFor(() => expect(settings.value()).not.toBeNull());
-    expect(doing()?.classList.contains('wip')).toBe(false); // 1 in Doing, default limit 3
+    expect(doing()?.textContent).not.toContain('Above your limit'); // 1 in Doing, default limit 3
     const global = settings.effective[''];
     const value = settings.value()!;
     settings.effective = {
       '': { ...global!, data: { ...global!.data!, value: { ...value, tickets: { wip_limit: 0 } } as never } },
     };
     await tick();
-    expect(doing()?.classList.contains('wip')).toBe(true);
     expect(doing()?.textContent).toContain('Above your limit of 0');
     await fireEvent.click(screen.getByRole('button', { name: 'Change the limit' }));
     expect(takeKeyRequest()).toBe('tickets.wip_limit');
