@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkItem } from '$lib/gen';
+import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, settings, work } from '$lib/stores';
+import { applyUiEvent, layout, projects, sessions, settings, work, workflowRuns } from '$lib/stores';
 
 import { stateTime } from '../home/lanes';
 import { homeRows } from '../home/rows';
@@ -64,6 +65,25 @@ describe('Session page (work_item pane)', () => {
     expect(screen.getByTestId('session-activity').textContent).toBe('Editing src/rate_limit.rs');
     expect(screen.getByPlaceholderText('Write to Claude while it works')).toBeTruthy();
     expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
+  });
+
+  it('after Stop the page keeps the run row Home lists: its status and phases (#722)', async () => {
+    await eventsSubscribe(applyUiEvent);
+    await workflowRuns.load();
+    const id = '0199a6b2-0000-7000-8000-000000000001';
+    mount(id);
+    await waitFor(() => expect(screen.getByTestId('strip-map').querySelectorAll('li')).toHaveLength(7));
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, {
+      status: 'waiting_user',
+      attention: 'none',
+      stopped: true,
+      last_output_ms: Date.now(),
+    });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    await waitFor(() => expect(screen.getByTestId('session-page').dataset.id).toBe('wf_a1b2c3d4'));
+    expect(screen.getByTestId('session-status').textContent).toMatch(/^Working/);
+    expect(screen.getByTestId('strip-map').querySelectorAll('li')).toHaveLength(7);
   });
 
   it('a Your turn page opens with the reply focused, without the while-it-works placeholder', async () => {
