@@ -196,6 +196,7 @@
 
   let root = $state<HTMLElement>();
   let listbox = $state<HTMLElement>();
+  let list = $state<HTMLElement>();
 
   const emptyFirstRun = $derived(firstRun && view.length === 0);
 
@@ -225,10 +226,26 @@
     if (next) select(next);
   }
 
+  async function showRow(id: string): Promise<void> {
+    await tick();
+    const el = root?.querySelector(`#home-row-${CSS.escape(id)}`);
+    if (!el) return;
+    const need = decision?.need() ?? 0;
+    if (slot !== null && need > slot) {
+      slot = need;
+      await tick();
+    }
+    const under =
+      (root?.querySelector('[data-testid="decision-panel"]')?.getBoundingClientRect().bottom ?? -Infinity) -
+      el.getBoundingClientRect().top;
+    if (under > 0) list?.scrollBy({ top: -under });
+    else el.scrollIntoView({ block: 'nearest' });
+  }
+
   function select(next: HomeRow): void {
     inlineConfirm.cancel();
     home.selId = next.id;
-    root?.querySelector(`#home-row-${CSS.escape(next.id)}`)?.scrollIntoView({ block: 'nearest' });
+    void showRow(next.id);
   }
 
   const curItem = $derived(cur?.item ?? null);
@@ -362,7 +379,7 @@
     </p>
   {/if}
   <SinceYouLooked bind:this={since} {shown} />
-  <div class="list" data-testid="home-list">
+  <div class="list" data-testid="home-list" bind:this={list}>
     <DecisionPanel
       bind:this={decision}
       {rows}
@@ -374,6 +391,7 @@
         listbox?.focus({ preventScroll: true });
       }}
       oncurrent={(id) => (panelId = id)}
+      onstep={(id) => void showRow(id)}
     />
     {#if firstRun}
       <div class="first-run">

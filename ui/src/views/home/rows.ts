@@ -363,7 +363,7 @@ export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): Decisio
   return reviewReady(r.item) ? 'review' : 'turn';
 }
 
-/** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's "of N" and ⌘J all count this. */
+/** The decisions waiting (#651, #656): Needs you, Your turn, Review ready, Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
 export function decisions<T extends BaseRow = BaseRow>(rows: readonly T[] = homeRows() as T[]): T[] {
   const rank = (r: T) => KINDS.indexOf(kindOf(r)!);
   return rows
