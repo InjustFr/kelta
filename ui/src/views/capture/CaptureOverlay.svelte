@@ -1,5 +1,7 @@
 <script lang="ts">
   // New work (#659): one sentence, ⌘↩ starts Claude in a new worktree, ⌘⇧↩ ticket-pass on a new ticket; stays open for more.
+  import { onDestroy } from 'svelte';
+  import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import type { ProjectId, SessionId, Ticket, WorkflowInfo } from '$lib/gen';
   import { stateOf, type RunState } from '$lib/state';
@@ -45,6 +47,19 @@
   });
   let pending = $state(0);
   let failure = $state<string | null>(null);
+  let closed = false;
+  onDestroy(() => (closed = true));
+
+  function fail(err: unknown, inline: string, context: string): void {
+    if (closed) toasts.error(err, context);
+    else failure = inline;
+  }
+
+  function openSources(): void {
+    onclose();
+    void dispatch('settings.open', { section: 'sources' });
+  }
+
   const emptyMsg = t('Describe the work first.');
   $effect(() => {
     if (text.trim() !== '' && failure === emptyMsg) failure = null;
@@ -61,7 +76,7 @@
   const noTracker = $derived(
     projects.byId(projectId)?.tracker?.views.length
       ? null
-      : t('{project} has no tracker. Add one in Settings › Projects.', { project: projectName }),
+      : t('{project} has no tracker. Add one in Settings › Sources.', { project: projectName }),
   );
   const stateOfId = (id: SessionId): RunState | null => {
     const s = sessions.get(id);
@@ -108,12 +123,14 @@
         });
       } catch (err) {
         const e = toIpcError('tracker_create', err);
-        failure =
+        fail(
+          err,
           t('Could not file the ticket: {reason}', { reason: e.message }) +
-          (e.code === 'needs_auth' || e.code === 'permission_denied'
-            ? ' ' + t('Check the account in Settings › Integrations.')
-            : '');
-        toasts.error(err, t('Could not file the ticket in {project}: {task}', { project: name, task }));
+            (e.code === 'needs_auth' || e.code === 'permission_denied'
+              ? ' ' + t('Check the account in Settings › Integrations.')
+              : ''),
+          t('Could not file the ticket in {project}: {task}', { project: name, task }),
+        );
         text = text ? `${text}\n${task}` : task;
         return;
       }
@@ -150,12 +167,12 @@
         ];
       } catch (err) {
         // the ticket is filed: giving the text back would file it twice
-        failure = t('Could not start {workflow} on {key}: {reason}', {
+        const msg = t('Could not start {workflow} on {key}: {reason}', {
           workflow: wf.label,
           key,
           reason: toIpcError('workflow_run', err).message,
         });
-        toasts.error(err, failure);
+        fail(err, msg, msg);
       }
     } finally {
       pending -= 1;
@@ -229,9 +246,11 @@
         },
       ];
     } catch (err) {
-      failure = toIpcError('work_start', err).message;
-      // The overlay may be gone (Esc) or hold newer tasks: the toast names the task, and the text is appended, never lost.
-      toasts.error(err, t('Could not start Claude in {project}: {task}', { project: name, task }));
+      fail(
+        err,
+        toIpcError('work_start', err).message,
+        t('Could not start Claude in {project}: {task}', { project: name, task }),
+      );
       text = text ? `${text}\n${task}` : task;
     } finally {
       pending -= 1;
@@ -311,7 +330,14 @@
     {#if tries}<p class="starting" data-testid="capture-tries-hint">
         {t('Start tries 3 ways once. {ticket} still files one ticket.', { ticket: chord('mod+shift+enter') })}
       </p>{/if}
-    {#if failure}<p class="fail" role="alert" data-testid="capture-error">{failure}</p>{/if}
+    {#if failure}
+      <p class="fail" role="alert" data-testid="capture-error">{failure}</p>
+      {#if failure === noTracker}
+        <button type="button" class="k-link" data-testid="capture-sources" onclick={openSources}>
+          {t('Open sources')}
+        </button>
+      {/if}
+    {/if}
     {#if pending > 0}
       <p class="starting" data-testid="capture-pending">
         <Spinner size={14} label={t('Starting…')} />{t('Starting…')}
@@ -348,6 +374,10 @@
 
   .capture {
     flex-direction: column;
+  }
+
+  .capture > .k-link {
+    align-self: flex-start;
   }
 
   .pick {

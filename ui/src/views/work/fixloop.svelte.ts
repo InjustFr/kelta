@@ -86,9 +86,9 @@ function toast(level: Toast['level'], text: string, action: Toast['action'] = nu
 }
 
 /** `Claude is working…` style refusals are warnings; anything else is an error toast. */
-function refused(err: unknown, context: string): void {
+function refused(err: unknown, context: string, retry?: () => void): void {
   if (isIpcError(err, 'conflict')) toast('warn', err.message);
-  else toasts.error(err, context);
+  else toasts.error(err, context, retry);
 }
 
 // ---- briefs ----------------------------------------------------------------------------------
@@ -314,6 +314,8 @@ export async function sendToClaude(
   prompt: string,
   files: { name: string; content: string }[] = [],
   sent = t('Sent to Claude.'),
+  label = t('Send to Claude'),
+  retry?: () => void,
 ): Promise<boolean> {
   const deferred = sendDeferred(w.id);
   try {
@@ -321,7 +323,7 @@ export async function sendToClaude(
     if (!deferred) toast('info', sent);
     return true;
   } catch (err) {
-    refused(err, t('Send to Claude'));
+    refused(err, label, retry);
     return false;
   }
 }
@@ -334,12 +336,12 @@ export async function disarmMerge(item: WorkItem): Promise<void> {
   }
 }
 
-export async function armMerge(item: WorkItem, deploy?: boolean): Promise<void> {
+export async function armMerge(item: WorkItem, label: string, deploy?: boolean): Promise<void> {
   const method = settings.value(item.project_id)?.work.pr.merge_method ?? 'squash';
   try {
     work.upsert(await ipc.workArmMerge({ id: item.id, method, deploy }));
   } catch (err) {
-    toasts.error(err, t('Merge when ready…'));
+    toasts.error(err, label);
     return;
   }
   toasts.undoable(
@@ -386,6 +388,7 @@ export async function fixChecks(w: WorkItem): Promise<void> {
     promptTemplate('checks'),
     [{ name: 'feedback.md', content: feedbackMarkdown(checks) }],
     tn('Sent {n} failed check to Claude.', 'Sent {n} failed checks to Claude.', n),
+    t('Send failures to Claude'),
   );
 }
 

@@ -2903,7 +2903,7 @@
   "Starting…": "Démarrage…",
   "Finish worktree": "Terminer le worktree",
   "{i} of {n}": "{i} sur {n}",
-  "{project} has no tracker. Add one in Settings › Projects.": "{project} n'a pas de tracker. Ajoutez-en un dans Paramètres › Projets.",
+  "{project} has no tracker. Add one in Settings › Sources.": "{project} n'a pas de tracker. Ajoutez-en un dans Paramètres › Sources.",
   "Filed {key} in {project}": "{key} créé dans {project}",
   "Started {workflow} on {key}": "{workflow} lancé sur {key}",
   "Could not file the ticket: {reason}": "Impossible de créer le ticket : {reason}",
@@ -3149,6 +3149,9 @@
   "Restart from {phase}": "Relancer depuis {phase}",
   "Restart from the start": "Relancer depuis le début",
   "Stop the run first, then drop it": "Arrêtez d’abord le run, puis abandonnez-le",
+  "Offline": "Hors ligne",
+  "Retry in {time}": "Réessayer dans {time}",
+  "Open sources": "Ouvrir les sources",
   "Previous decision": "Décision précédente",
   "Needs a project with a git repository": "Nécessite un projet avec un dépôt git",
   "Sending…": "Envoi en cours…"

@@ -268,7 +268,7 @@ test.describe('new work', () => {
     await expect(live).toHaveText('Project: Shop');
   });
 
-  test('a failed start gives the text back and shows the error, and still toasts after Esc', async ({
+  test('a failed start shows one message: inline while open, a toast once closed (#796)', async ({
     page,
   }) => {
     await page.evaluate(() =>
@@ -280,13 +280,23 @@ test.describe('new work', () => {
     await page.keyboard.press('Meta+Enter');
     await expect(page.getByTestId('capture-error')).toContainText('no claude');
     await expect(text(page)).toHaveValue('one');
-    await page.evaluate(() =>
-      window.__keltaMock!.failAlways('work_start', { code: 'network', message: 'no claude' }),
-    );
+    await expect(page.getByTestId('toasts').getByText(/no claude/)).toHaveCount(0);
+    await page.evaluate(() => {
+      const w = window as unknown as { releaseStart: (e?: unknown) => void };
+      w.releaseStart = window.__keltaMock!.holdNext('work_start') as never;
+    });
     await page.keyboard.press('Meta+Enter');
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toBeHidden();
-    await expect(page.getByText(/Could not start Claude in .*: one: no claude/).first()).toBeVisible();
+    await page.evaluate(() =>
+      (window as unknown as { releaseStart: (e: object) => void }).releaseStart({
+        code: 'network',
+        message: 'no claude',
+      }),
+    );
+    await expect(
+      page.getByTestId('toasts').getByText(/Could not start Claude in .*: one: no claude/),
+    ).toBeVisible();
   });
 
   test('⌘1-9 keep their global meaning while the sheet is open (physical keys)', async ({ page }) => {
@@ -347,7 +357,7 @@ test.describe('new work', () => {
     await page.keyboard.type('x');
     await page.keyboard.press('Meta+Shift+Enter');
     await expect(page.getByTestId('capture-error')).toHaveText(
-      'Home has no tracker. Add one in Settings › Projects.',
+      'Home has no tracker. Add one in Settings › Sources.',
     );
     await expect(text(page)).toHaveValue('x');
     expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
@@ -357,6 +367,18 @@ test.describe('new work', () => {
     const spawns = await callsOf(page, 'session_spawn_template');
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.args).toMatchObject({ project_id: 'home' });
+  });
+
+  test('the no-tracker message links to Settings › Sources (#796)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    await page.locator('#capture-project').selectOption('home');
+    await text(page).focus();
+    await page.keyboard.type('x');
+    await page.keyboard.press('Meta+Shift+Enter');
+    await page.getByTestId('capture-sources').click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.getByTestId('settings-pane')).toBeVisible();
+    expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
   });
 
   test('Try 3 ways is off in a project without a repository and says why (#798)', async ({ page }) => {

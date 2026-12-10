@@ -738,6 +738,41 @@ describe('ToastsStore', () => {
     store.clear();
   });
 
+  it('an error offers its way forward and stays while it has one (#796)', async () => {
+    const one = (code: string, retry?: () => void, retry_after_ms: number | null = null) => {
+      const s = new ToastsStore();
+      s.error({ code, message: 'm', detail: null, retry_after_ms }, 'Send', retry);
+      return s;
+    };
+    const accounts = { label: 'Open accounts', command: 'settings.open', args: { section: 'accounts' } };
+    expect(one('needs_auth').list[0]!.toast.action).toEqual(accounts);
+    expect(one('permission_denied').list[0]!.toast.action).toEqual(accounts);
+
+    const offline = one('network');
+    expect(offline.list[0]!.toast.text).toBe('Send: m · Offline');
+    expect(offline.list[0]!.toast.action).toBeNull();
+
+    const retry = vi.fn();
+    const timeout = one('timeout', retry);
+    expect(timeout.list[0]!.toast.action).toEqual({ label: 'Retry', command: 'toast.retry', args: null });
+    await timeout.run(timeout.list[0]!.id);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(timeout.list).toHaveLength(0);
+
+    const limited = one('rate_limited', undefined, 30_000);
+    expect(limited.list[0]!.toast.text).toBe('Send: m · Retry in 30 s');
+    expect(one('rate_limited', vi.fn(), 30_000).list[0]!.toast.action?.label).toBe('Retry');
+    expect(one('upstream', vi.fn()).list[0]!.toast.action).toBeNull();
+
+    vi.useFakeTimers();
+    const store = new ToastsStore();
+    store.error({ code: 'needs_auth', message: 'm', detail: null, retry_after_ms: null }, 'Send');
+    store.error('boom');
+    vi.advanceTimersByTime(60_000);
+    expect(store.list.map((e) => e.toast.text)).toEqual(['Send: m']);
+    vi.useRealTimers();
+  });
+
   it('closes info toasts when their view is left, and only those', () => {
     const store = new ToastsStore();
     let view: string | null = 'a';

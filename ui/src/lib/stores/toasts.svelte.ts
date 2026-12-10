@@ -3,7 +3,7 @@
 
 import { t } from '$lib/i18n/index.svelte';
 import { dispatch } from '$lib/actions';
-import type { Toast, UiEvent } from '$lib/gen';
+import type { Toast, ToastAction, UiEvent } from '$lib/gen';
 import { toIpcError } from '$lib/ipc/transport';
 
 export interface ToastEntry {
@@ -31,7 +31,7 @@ export class ToastsStore {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
   #timers = new Map<number, { timer: ReturnType<typeof setTimeout> | null; ms: number; at: number }>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
-  #retry = new Map<number, () => void>();
+  #retries = new Map<number, () => void>();
 
   #arm(id: number, ms: number): void {
     this.#timers.set(id, { timer: setTimeout(() => this.dismiss(id), ms), ms, at: Date.now() });
@@ -64,22 +64,36 @@ export class ToastsStore {
     return this.push({ level: 'warn', text, action: null });
   }
 
-  /** Toast for a failed operation (any thrown value; IPC errors keep their message). A core error naming a setting (`detail.setting`, #477) offers to open it; a `retry` closure offers Retry. */
+  /** Toast for a failed operation (any thrown value; IPC errors keep their message). It offers the way forward: the setting it names (#477), Accounts for auth errors, Retry (when given) for network, timeout and rate limits; with one it stays until dismissed. */
   error(err: unknown, context?: string, retry?: () => void): number {
     const e = typeof err === 'string' ? null : toIpcError(context ?? 'ui', err);
     const message = e ? e.message : (err as string);
     const key = (e?.detail as { setting?: unknown } | null | undefined)?.setting;
-    const id = this.push({
-      level: 'error',
-      text: context ? `${context}: ${message}` : message,
-      action:
-        typeof key === 'string'
-          ? { label: t('Open setting'), command: 'settings.open', args: { key } }
-          : retry
+    const code = e?.code;
+    const hint =
+      code === 'network' || code === 'timeout'
+        ? t('Offline')
+        : code === 'rate_limited' && e?.retryAfterMs
+          ? t('Retry in {time}', { time: `${Math.ceil(e.retryAfterMs / 1000)} s` })
+          : null;
+    const retryable = !e || code === 'network' || code === 'timeout' || code === 'rate_limited';
+    const action: ToastAction | null =
+      typeof key === 'string'
+        ? { label: t('Open setting'), command: 'settings.open', args: { key } }
+        : code === 'needs_auth' || code === 'permission_denied'
+          ? { label: t('Open accounts'), command: 'settings.open', args: { section: 'accounts' } }
+          : retryable && retry
             ? { label: t('Retry'), command: 'toast.retry', args: null }
-            : null,
-    });
-    if (retry) this.#retry.set(id, retry);
+            : null;
+    const id = this.push(
+      {
+        level: 'error',
+        text: (context ? `${context}: ${message}` : message) + (hint ? ` · ${hint}` : ''),
+        action,
+      },
+      action ? { timeoutMs: 0 } : {},
+    );
+    if (retry && action?.command === 'toast.retry') this.#retries.set(id, retry);
     return id;
   }
 
@@ -129,7 +143,7 @@ export class ToastsStore {
       this.undo();
       return;
     }
-    const again = secondary ? undefined : this.#retry.get(id);
+    const again = secondary ? undefined : this.#retries.get(id);
     if (again) {
       this.dismiss(id);
       again();
@@ -168,7 +182,7 @@ export class ToastsStore {
     const t = this.#timers.get(id);
     if (t?.timer) clearTimeout(t.timer);
     this.#timers.delete(id);
-    this.#retry.delete(id);
+    this.#retries.delete(id);
     this.list = this.list.filter((t) => t.id !== id);
     if (id === this.undoId) {
       const u = this.#undo;
@@ -188,7 +202,7 @@ export class ToastsStore {
   clear(): void {
     for (const { timer } of this.#timers.values()) if (timer) clearTimeout(timer);
     this.#timers.clear();
-    this.#retry.clear();
+    this.#retries.clear();
     this.#undo = null;
     this.undoId = null;
     this.list = [];
