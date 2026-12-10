@@ -1,13 +1,27 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { WorkItem } from '$lib/gen';
+import type { WorkItem, WorkItemId } from '$lib/gen';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { work } from '$lib/stores';
 
-import { draftFor, requestMessage, reviewing, rowsOf } from './review.svelte';
+import { draftFor, requestMessage, ReviewDraft, reviewing, rowsOf } from './review.svelte';
 
 describe('review helpers', () => {
+  it('a new head_sha resets the review position and keeps the comments', () => {
+    const d = new ReviewDraft('x' as WorkItemId);
+    d.syncHead('aaa');
+    Object.assign(d, { at: 1, focus: 7, note: 'half', noteAt: 'src/b.rs:7', scroll: 300 });
+    d.viewed.add('src/a.rs');
+    d.comments.push({ path: 'src/a.rs', line: 1, body: 'note' });
+    d.syncHead('aaa');
+    d.syncHead(undefined);
+    expect([d.at, d.focus, d.note, d.scroll, d.viewed.size]).toEqual([1, 7, 'half', 300, 1]);
+    d.syncHead('bbb');
+    expect([d.at, d.focus, d.note, d.noteAt, d.scroll, d.viewed.size]).toEqual([0, 1, '', '', 0, 0]);
+    expect(d.comments).toHaveLength(1);
+  });
+
   it('rowsOf numbers rows in the new file and leaves deleted rows blank', () => {
     const rows = rowsOf(
       '@@ -10,3 +10,4 @@ fn x(\n     let ip = 1;\n-    a();\n+    b();\n+    c();\n\\ No newline at end of file\n@@ -40,3 +41,3 @@\n+d\n',

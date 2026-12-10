@@ -3,7 +3,8 @@ import { ui } from '$lib/stores';
 
 import type { FooterKey } from '../../shell/KeyFooter.svelte';
 import { stationsOf } from '../home/lanes';
-import type { BaseRow } from '../home/rows';
+import { isRunRow, type BaseRow } from '../home/rows';
+import { doing } from '../work/phase';
 
 export type StationState = 'passed' | 'now' | 'failed' | 'ahead';
 export interface Station {
@@ -13,6 +14,15 @@ export interface Station {
 
 export function openPage(r: Pick<BaseRow, 'id' | 'key' | 'title'>): void {
   ui.page = { id: r.id, title: r.key ? `${r.key} ${r.title}` : r.title };
+}
+
+export function retryLabel(r: Pick<BaseRow, 'id' | 'run' | 'item'>): string {
+  if (r.run && isRunRow(r))
+    return r.run.phases[0]
+      ? t('Restart from {phase}', { phase: r.run.phases[0] })
+      : t('Restart from the start');
+  const st = r.item?.state;
+  return st?.kind === 'failed' ? t('Retry {step}', { step: doing(st.step) }) : t('Retry');
 }
 
 export const lastMessage = (

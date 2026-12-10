@@ -34,7 +34,11 @@ async function openFailed(page: Page): Promise<void> {
 
 test('a failed run opens on the reason, the red station and the log', async ({ page }) => {
   await openFailed(page);
-  await expect(page.getByTestId('session-status')).toContainText('Failed');
+  await expect(page.getByTestId('session-status')).toHaveText('Failed');
+  await expect(page.getByTestId('session-page').getByText('cargo nextest: 2 tests failed')).toHaveCount(1);
+  await expect(page.getByTestId('failed-retry')).toContainText('Restart from Triage');
+  await expect(page.getByTestId('key-footer')).toContainText('Restart from Triage');
+  await expect(page.getByTestId('session-stop')).toHaveCount(0);
   await expect(page.getByTestId('failed-reason')).toHaveText('Code: cargo nextest: 2 tests failed');
   await expect(page.locator('[data-testid="strip-map"] li[data-state="failed"]')).toHaveText(/Code/);
   await expect(page.locator('[data-testid="strip-map"] .buffer')).toHaveCount(1);
@@ -107,11 +111,19 @@ test('R, Esc, 1, Esc goes Home', async ({ page }) => {
   await expect(page.getByTestId('home-listbox')).toBeFocused();
 });
 
-test('⌘⌫ on a failed run says why it cannot be dropped', async ({ page }) => {
+test('⌘⌫ drops a failed run from its page; U brings it back', async ({ page }) => {
   await openFailed(page);
+  await expect(page.getByTestId('key-footer')).toContainText('Drop');
   await page.keyboard.press(DROP);
-  await expect(page.getByTestId('jump-hud')).toHaveText('Only a Claude session Kelta started can be dropped');
-  await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
+  await expect(page.getByTestId('failed-centre').getByTestId('inline-confirm')).toHaveCount(1);
+  await page.keyboard.press(DROP);
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  const run = page.getByTestId('home-listbox').locator(`[data-id="${RUN}"]`);
+  await expect(run).toHaveCount(0);
+  await expect(page.getByTestId('toasts')).toContainText('Dropped #138');
+  await page.keyboard.press('u');
+  await expect(run).toHaveCount(1);
+  expect(await callsOf(page, 'session_kill')).toHaveLength(0);
 });
 
 test('a failed Claude session lists 1 Retry, 2 Open terminal and ⌘⌫ Drop in its footer', async ({ page }) => {

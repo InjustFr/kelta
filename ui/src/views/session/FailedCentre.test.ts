@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorkflowRecentRun } from '$lib/gen';
+import type { WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import { sessions } from '$lib/stores';
@@ -89,6 +89,23 @@ describe('FailedCentre', () => {
     );
   });
 
+  it('Retry names where a run restarts from, and a failed run can be dropped', () => {
+    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Restart from Code');
+    expect(screen.getByTestId('failed-drop')).toBeTruthy();
+  });
+
+  it('a failed work item: Retry names its step in words', () => {
+    const item = { state: { kind: 'failed', step: 'worktree', message: 'no space' } } as WorkItem;
+    render(FailedCentre, {
+      row: { ...row, run: null, item },
+      keys: false,
+      onreply: vi.fn(),
+      onleave: vi.fn(),
+    });
+    expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Retry creating the branch folder');
+  });
+
   it('a live Claude session: Retry opens the reply with the failure quoted', async () => {
     const s = sessions.get('0199a6b2-0000-7000-8000-000000000001')!;
     const r: HomeRow = {
@@ -104,6 +121,7 @@ describe('FailedCentre', () => {
     };
     const onreply = vi.fn();
     render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn() });
+    expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Retry');
     await fireEvent.click(screen.getByTestId('failed-retry'));
     expect(onreply).toHaveBeenCalledWith('This failed: “Build broke”. Try again.');
   });

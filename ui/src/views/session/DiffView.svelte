@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
 
   import type { FeedbackThread, FileDiff, WorkItem, WorkItemId } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
@@ -27,15 +26,12 @@
   let root = $state<HTMLElement>();
   let files = $state<FileDiff[] | null>(null);
   let threads = $state<FeedbackThread[]>([]);
-  let at = $state(0);
-  let focus = $state(1);
   let commenting = $state<number | null>(null);
-  let note = $state('');
-  let noteAt = '';
   let menu = $state<{ x: number; y: number } | null>(null);
-  const viewed = new SvelteSet<string>();
 
   const pr = $derived(prOf(item));
+  const centre = (): HTMLElement | null =>
+    root?.closest<HTMLElement>('[data-testid="session-centre"]') ?? null;
   const body = $derived(pr ? reviews.details[reviewKey(pr.ref)]?.data?.body_html : '');
   const parsed = $derived(
     (files ?? []).map((f) => {
@@ -52,7 +48,7 @@
     add: parsed.reduce((n, f) => n + f.add, 0),
     del: parsed.reduce((n, f) => n + f.del, 0),
   });
-  const file = $derived(parsed[at]);
+  const file = $derived(parsed[draft.at]);
   const rows = $derived(file?.rows ?? []);
   const binary = $derived(/Binary files .* differ|GIT binary patch/.test(file?.text ?? ''));
   const starts = $derived(rows.flatMap((r, i) => (r.kind === 'hunk' ? [i + 1] : [])));
@@ -62,6 +58,8 @@
     return shared ? p.split('/').slice(-2).join('/') : baseName(p);
   };
 
+  $effect(() => draft.syncHead(pr?.head_sha));
+
   $effect(() => {
     const id = item.id;
     const vs = against;
@@ -69,8 +67,13 @@
     let alive = true;
     untrack(() => {
       workDiffText({ id, against: vs })
-        .then((f) => {
-          if (alive) files = f;
+        .then(async (f) => {
+          if (!alive) return;
+          files = f;
+          draft.at = Math.min(draft.at, Math.max(f.length - 1, 0));
+          await tick();
+          const c = centre();
+          if (alive && c) c.scrollTop = draft.scroll;
         })
         .catch((err: unknown) => {
           if (!alive) return;
@@ -98,30 +101,31 @@
 
   function go(i: number): void {
     if (i < 0 || i >= parsed.length) return;
-    at = i;
-    focus = 1;
+    draft.at = i;
+    draft.focus = 1;
     commenting = null;
   }
 
   function line(d: number): void {
-    focus = Math.min(Math.max(focus + d, 0), Math.max(rows.length - 1, 0));
+    draft.focus = Math.min(Math.max(draft.focus + d, 0), Math.max(rows.length - 1, 0));
   }
 
   function hunk(d: number): void {
-    focus = (d > 0 ? starts.find((s) => s > focus) : starts.findLast((s) => s < focus)) ?? focus;
+    draft.focus =
+      (d > 0 ? starts.find((s) => s > draft.focus) : starts.findLast((s) => s < draft.focus)) ?? draft.focus;
   }
 
   async function comment(): Promise<void> {
-    const r = rows[focus];
+    const r = rows[draft.focus];
     if (r?.kind === 'del') {
       toasts.info(t('A deleted line is not in the new file: comment on a line next to it.'));
       return;
     }
     if (!file || r?.line == null) return;
-    const key = `${file.path}:${focus}`;
-    if (key !== noteAt) note = '';
-    noteAt = key;
-    commenting = focus;
+    const key = `${file.path}:${draft.focus}`;
+    if (key !== draft.noteAt) draft.note = '';
+    draft.noteAt = key;
+    commenting = draft.focus;
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="diff-comment-input"]')?.focus();
   }
@@ -129,18 +133,18 @@
   function mark(): void {
     const p = file?.path;
     if (!p) return;
-    if (viewed.delete(p)) return;
-    viewed.add(p);
-    go(at + 1);
+    if (draft.viewed.delete(p)) return;
+    draft.viewed.add(p);
+    go(draft.at + 1);
   }
 
   function commentKey(e: KeyboardEvent): void {
     if (e.key !== 'Enter' || commenting === null) return;
     e.preventDefault();
     const line = rows[commenting]?.line;
-    if (note.trim() && file && line != null)
-      draft.comments.push({ path: file.path, line, body: note.trim() });
-    note = '';
+    if (draft.note.trim() && file && line != null)
+      draft.comments.push({ path: file.path, line, body: draft.note.trim() });
+    draft.note = '';
     commenting = null;
     root?.closest<HTMLElement>('[data-page]')?.focus();
     if (e.metaKey || e.ctrlKey) void draft.send();
@@ -154,8 +158,8 @@
   $effect(() => {
     if (!active) return;
     return pageKeys({
-      'diff.next_file': () => go(at + 1),
-      'diff.prev_file': () => go(at - 1),
+      'diff.next_file': () => go(draft.at + 1),
+      'diff.prev_file': () => go(draft.at - 1),
       'lane.next': () => line(1),
       'lane.prev': () => line(-1),
       'diff.next_hunk': () => hunk(1),
@@ -166,11 +170,21 @@
   });
 
   $effect(() => {
-    void at;
-    void focus;
+    void draft.at;
+    void draft.focus;
     void tick().then(() =>
       root?.querySelector<HTMLElement>('[data-focused]')?.scrollIntoView?.({ block: 'nearest' }),
     );
+  });
+
+  $effect(() => {
+    const c = centre();
+    if (!c) return;
+    const save = (): void => {
+      draft.scroll = c.scrollTop;
+    };
+    c.addEventListener('scroll', save, { passive: true });
+    return () => c.removeEventListener('scroll', save);
   });
 </script>
 
@@ -215,7 +229,7 @@
                 id: f.path,
                 label: `${tabLabel(f.path)} +${f.add} −${f.del}`,
                 title: f.path,
-                icon: viewed.has(f.path) ? 'check' : undefined,
+                icon: draft.viewed.has(f.path) ? 'check' : undefined,
               }))}
               onchange={(p) => go(parsed.findIndex((f) => f.path === p))}
             />
@@ -226,7 +240,7 @@
           >
         {/if}
         <span class="at" data-testid="diff-file-at"
-          >{t('File {n} of {total}', { n: at + 1, total: parsed.length })}</span
+          >{t('File {n} of {total}', { n: draft.at + 1, total: parsed.length })}</span
         >
       </div>
       <div class="code">
@@ -241,9 +255,9 @@
             class="row"
             data-testid="diff-row"
             data-kind={r.kind}
-            data-focused={i === focus || undefined}
-            aria-current={i === focus ? 'true' : undefined}
-            onclick={() => (focus = i)}
+            data-focused={i === draft.focus || undefined}
+            aria-current={i === draft.focus ? 'true' : undefined}
+            onclick={() => (draft.focus = i)}
           >
             <span class="gutter">{r.line ?? ''}</span>
             <span class="sign">{r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ''}</span>
@@ -263,7 +277,7 @@
               data-testid="diff-comment-input"
               placeholder={t('Comment on this line')}
               aria-label={t('Comment on this line')}
-              bind:value={note}
+              bind:value={draft.note}
               onkeydown={commentKey}
               onblur={() => (commenting = null)}
             />
@@ -279,7 +293,7 @@
     items={parsed.map((f) => ({
       id: f.path,
       label: f.path,
-      icon: viewed.has(f.path) ? 'check' : undefined,
+      icon: draft.viewed.has(f.path) ? 'check' : undefined,
     }))}
     x={menu.x}
     y={menu.y}

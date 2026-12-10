@@ -1,7 +1,7 @@
 // Review and ship on the session page (#669): the diff, request changes, approve and cancel the merge.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, cssColor, dispatch } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, dispatch, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -361,4 +361,67 @@ test('control boundaries wear --rule-control in light and dark: Request changes,
   await dispatch(page, 'settings.open', { section: 'general' });
   await expect(select).toBeVisible();
   await same([select]);
+});
+
+test.describe('at 1440x600', () => {
+  test.use({ viewport: { width: 1440, height: 600 } });
+
+  test('answering a decision on Home keeps the file, line, scroll, viewed marks and unsent comment (#794)', async ({
+    page,
+  }) => {
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `+line ${i + 1}`).join('\n');
+    await openReview(page, [
+      { path: 'src/a.rs', text: `@@ -0,0 +1,3 @@\n${lines(3)}\n` },
+      { path: 'src/b.rs', text: `@@ -0,0 +1,80 @@\n${lines(80)}\n` },
+      { path: 'src/c.rs', text: `@@ -0,0 +1,3 @@\n${lines(3)}\n` },
+    ]);
+    const centre = page.getByTestId('session-centre');
+    const focused = page.locator('[data-testid="diff-row"][data-focused]');
+    await page.keyboard.press('v');
+    await expect(page.getByTestId('diff-file-at')).toHaveText('File 2 of 3');
+    for (let i = 0; i < 40; i++) await page.keyboard.press('j');
+    await expect(focused).toContainText('line 41');
+    await page.keyboard.press('c');
+    await page.keyboard.type('half a thought');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    const top = await centre.evaluate((e) => e.scrollTop);
+    expect(top).toBeGreaterThan(0);
+    const rowH = (await focused.boundingBox())!.height;
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('home-listbox')).toBeFocused();
+    await page.evaluate(
+      ([id, keep]) => {
+        const mock = window.__keltaMock!;
+        for (const s of mock.state.sessions.filter((x) => x.kind.type === 'claude' && x.id !== keep)) {
+          Object.assign(s, { status: 'working', attention: 'none', exit_code: null });
+          if (s.claude) s.claude.question = null;
+          if (s.id === id && s.claude) {
+            s.status_at_ms = Date.now() - 60_000;
+            s.claude.question = { question: 'Which one?', options: ['Alpha', 'Beta'], body_html: null };
+          }
+          mock.emit({ type: 'session.updated', session: structuredClone(s) });
+        }
+        mock.state.workflowRuns = [];
+        window.__kelta!.stores.workflowRuns.list = [];
+      },
+      [SESSIONS.shopClaude, REVIEW],
+    );
+    await expect(page.getByTestId('decision-question')).toHaveText('Which one?');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('1');
+    await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
+    await dismissToast(page);
+    await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await expect(page.getByTestId('diff-file-at')).toHaveText('File 2 of 3');
+    await expect(focused).toContainText('line 41');
+    await expect
+      .poll(async () => Math.abs((await centre.evaluate((e) => e.scrollTop)) - top))
+      .toBeLessThanOrEqual(rowH);
+    await expect(page.getByRole('tab', { name: /a\.rs/ }).locator('svg')).toHaveCount(1);
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('diff-comment-input')).toHaveValue('half a thought');
+  });
 });

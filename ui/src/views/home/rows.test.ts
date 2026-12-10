@@ -16,6 +16,8 @@ import { counts, trackOf } from './lanes';
 import {
   canDrop,
   decisions,
+  dropBlocked,
+  dropped,
   dropRow,
   homeRows,
   isRunRow,
@@ -104,7 +106,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
 
 describe('dropRow (⌘⌫, #661)', () => {
   const kills = () => mock.calls.filter((c) => c.cmd === 'session_kill');
-  const claudeRow = () => homeRows().find(canDrop)!;
+  const claudeRow = () => homeRows().find((r) => !isRunRow(r) && canDrop(r))!;
 
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => {
@@ -131,10 +133,45 @@ describe('dropRow (⌘⌫, #661)', () => {
     await vi.waitFor(() => expect(kills().map((c) => (c.args as { id: string }).id)).toEqual([row.id]));
   });
 
-  it('only a Claude session row can be dropped', () => {
-    const run = homeRows().find(isRunRow)!;
-    expect(canDrop(run)).toBe(false);
+  it('an ended run can be dropped; a running one says why not', () => {
+    const runs = homeRows().filter(isRunRow);
+    expect(dropBlocked(runs.find((r) => r.run!.status == null)!)).toBe('Stop the run first, then drop it');
+    expect(canDrop(runs.find((r) => r.state === 'failed')!)).toBe(true);
     expect(canDrop(claudeRow())).toBe(true);
+  });
+
+  it('a dropped run comes back with U, and stays hidden once its toast ends', () => {
+    const run = homeRows().find((r) => isRunRow(r) && r.state === 'failed')!;
+    dropRow(run);
+    expect(toasts.undo()).toBe(true);
+    expect(homeRows().some((r) => r.id === run.id)).toBe(true);
+    dropRow(run);
+    vi.advanceTimersByTime(10_000);
+    expect(homeRows().some((r) => r.id === run.id)).toBe(false);
+    expect(JSON.parse(localStorage.getItem('kelta.droppedRuns.v1')!)).toContain(run.id);
+    expect(kills()).toEqual([]);
+    dropped.delete(run.id);
+    localStorage.clear();
+  });
+});
+
+describe('persisted dropped runs', () => {
+  const load = async (raw: string) => {
+    localStorage.setItem('kelta.droppedRuns.v1', raw);
+    vi.resetModules();
+    const m = await import('./rows');
+    localStorage.clear();
+    return [...m.dropped];
+  };
+
+  it('stored ids stay hidden after a reload', async () => {
+    expect(await load('["wf_a","wf_b"]')).toEqual(['wf_a', 'wf_b']);
+  });
+
+  it('garbage in storage loads as nothing', async () => {
+    expect(await load('{')).toEqual([]);
+    expect(await load('{"a":1}')).toEqual([]);
+    expect(await load('[1,"a"]')).toEqual(['a']);
   });
 });
 
@@ -220,7 +257,7 @@ describe('Home rows (#658)', () => {
   });
 
   it("a session row's state time is status_at_ms, else its creation", () => {
-    const x = homeRows().find(canDrop)!.session!;
+    const x = homeRows().find((r) => !isRunRow(r) && canDrop(r))!.session!;
     sessions.byId[x.id] = { ...x, status_at_ms: 123 };
     expect(homeRows().find((r) => r.id === x.id)!.since).toBe(123);
     sessions.byId[x.id] = { ...x, status_at_ms: null };
