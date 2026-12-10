@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.31.2](https://github.com/InjustFr/kelta/compare/v1.31.1...v1.31.2) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** one name and one primary for approving, merging and shipping on the session page ([#884](https://github.com/InjustFr/kelta/issues/884)) ([836cd4d](https://github.com/InjustFr/kelta/commit/836cd4df7de2dffdeef2effcf2e6b8d16b1c2a13)), closes [#875](https://github.com/InjustFr/kelta/issues/875) [#875](https://github.com/InjustFr/kelta/issues/875) [#875](https://github.com/InjustFr/kelta/issues/875)
+
 ## [1.31.1](https://github.com/InjustFr/kelta/compare/v1.31.0...v1.31.1) (2026-12-10)
 
 ### Bug Fixes
