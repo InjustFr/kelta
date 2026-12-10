@@ -1,7 +1,7 @@
 // New work (#659) on the IPC mock: ⌘N from anywhere, ⌘↩ and ⌘⇧↩, several projects, the log, keys only.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf } from '../shell/helpers';
+import { activeProject, boot, callsOf, cssColor } from '../shell/helpers';
 
 const dialog = (page: Page) => page.getByTestId('capture');
 const text = (page: Page) => page.locator('#capture-text');
@@ -495,6 +495,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await test.info().attach(name, { path, contentType: 'image/png' });
       };
       await shot(`capture-${colorScheme}-empty`);
+      const select = page.locator('#capture-project');
+      await expect(select).toHaveCSS('appearance', 'none');
+      await expect(select).toHaveCSS('border-top-color', await cssColor(page, 'var(--rule-control)'));
       await submitTask(page, 'shop', 'Fix the login flake');
       await submitTask(page, 'billing', 'Update invoice totals');
       await submitTask(page, 'billing', 'Refactor the tax module');

@@ -44,6 +44,7 @@
   import { pageOf, SECTION_GROUPS, sectionLabel, sectionShown } from './lib/sections';
   import { health } from './lib/health.svelte';
   import RepoTrust from './RepoTrust.svelte';
+  import KeyFooter from '../../shell/KeyFooter.svelte';
 
   let { projectId, content }: PaneProps<'settings'> = $props();
 
@@ -448,7 +449,7 @@
         <EditToml {editor} />
       {:else if changedOn}
         <section data-testid="changed-settings">
-          <h1>{t('Changed by you')}</h1>
+          <h1 class="k-type-display">{t('Changed by you')}</h1>
           <p class="help">{t('Everything that differs from Kelta’s defaults, and where it is set.')}</p>
           {#if changedHits.length === 0}
             <EmptyState
@@ -489,7 +490,7 @@
         </section>
       {:else if searching}
         <section data-testid="search-results">
-          <h1>{t('Results for “{query}”', { query: query.trim() })}</h1>
+          <h1 class="k-type-display">{t('Results for “{query}”', { query: query.trim() })}</h1>
           {#if !editor.ready}
             <Spinner size={16} />
           {:else if hits.length === 0}
@@ -543,7 +544,7 @@
           {/if}
         </section>
       {:else}
-        <h1>{section ? sectionLabel(section) : ''}</h1>
+        <h1 class="k-type-display">{section ? sectionLabel(section) : ''}</h1>
         {#if sectionLoading && !Active}
           <Spinner size={16} />
         {:else if Active}
@@ -553,6 +554,7 @@
       {/if}
     </main>
   </div>
+  <KeyFooter keys={[{ ids: ['page.leave'], keep: true }]} />
 </div>
 
 <style>
@@ -716,8 +718,6 @@
 
   h1 {
     margin: 0 0 var(--k-space-2);
-    font-size: var(--k-font-size-lg);
-    font-weight: var(--k-weight-strong);
   }
 
   /* Narrow pane: a slimmer nav, so the rows keep their two columns longer. */

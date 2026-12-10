@@ -102,3 +102,12 @@ test('Palette: the focused search field keeps an outline (#850)', async ({ page 
   await expect(input).toBeFocused();
   await expect(input.locator('xpath=..')).toHaveCSS('outline-style', 'solid');
 });
+
+test('Settings: a select keeps its border without the native look (#878)', async ({ page }) => {
+  await boot(page, 'macos');
+  await dispatch(page, 'settings.open', { key: 'terminal.bell' });
+  const select = page.locator('[data-testid="field"][data-path="terminal.bell"] select');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveCSS('border-top-style', 'solid');
+  await expect(select).toHaveCSS('border-top-width', '1px');
+});
