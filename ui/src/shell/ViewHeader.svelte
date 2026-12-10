@@ -17,6 +17,7 @@
     meta,
     description,
     bare = false,
+    wide = false,
     children,
   }: {
     icon: string;
@@ -25,6 +26,7 @@
     meta?: Snippet;
     description?: string;
     bare?: boolean;
+    wide?: boolean;
     children?: Snippet;
   } = $props();
 
@@ -81,6 +83,7 @@
   <span class="title" data-tauri-drag-region data-testid="view-header-title"
     >{#if runState}<StateIcon state={runState} label />{:else}<Icon name={icon} size={16} />{/if}<span
       class="text"
+      class:k-type-status={wide}
       data-tauri-drag-region>{title}</span
     ></span
   >
