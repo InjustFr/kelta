@@ -240,7 +240,8 @@
 
   $effect.pre(() => {
     void sig;
-    if (!opts?.contains(document.activeElement)) return;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLButtonElement) || !opts?.contains(active)) return;
     void tick().then(() => {
       if (!shown) return;
       const first = cur ? opts?.querySelector<HTMLElement>('button') : null;

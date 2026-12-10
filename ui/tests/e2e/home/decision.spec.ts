@@ -263,6 +263,20 @@ test.describe('at 900x600', () => {
   });
 });
 
+test('the reply field keeps focus when the decision changes under it (#854)', async ({ page }) => {
+  await twoQuestions(page);
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    if (s.claude) s.claude.question = null;
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await expect(question(page)).toHaveText('Second?');
+  await expect(page.getByTestId('decision-reply')).toBeFocused();
+});
+
 test('U within 10 s shows the question again', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);
