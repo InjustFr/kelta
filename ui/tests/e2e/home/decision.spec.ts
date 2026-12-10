@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { SessionInfo } from '../../../src/lib/gen';
-import { boot, callsOf, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, contrast, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -259,6 +259,34 @@ test('a digit right after the panel changes is ignored', async ({ page }) => {
   await dismissToast(page);
   expect(await writes(page, REVIEW)).toEqual([]);
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [900, 600],
+] as const)
+  test(`one option: the chip edge reads at 3:1 on the panel and no empty band sits under it, dark ${width}x${height} (#783)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await boot(page);
+    await page.evaluate((id) => {
+      window.__keltaMock!.state.tails[id] = '';
+    }, SESSIONS.shopClaude);
+    await only(page, { [SESSIONS.shopClaude]: { status: 'needs_input' } });
+    const option = page.getByTestId('decision-option');
+    await expect(option).toHaveText('1Open');
+    const ground = await panel(page).evaluate((e) => getComputedStyle(e).backgroundColor);
+    const edge = await option.evaluate((e) => getComputedStyle(e).borderTopColor);
+    expect(await contrast(page, edge, ground)).toBeGreaterThanOrEqual(3);
+    const { top, band } = await panel(page).evaluate((p) => ({
+      top: parseFloat(getComputedStyle(p).paddingTop),
+      band:
+        p.getBoundingClientRect().bottom -
+        p.querySelector('[data-testid="decision-option"]')!.getBoundingClientRect().bottom,
+    }));
+    expect(band).toBeLessThanOrEqual(top + 0.5);
+  });
 
 test('a permission menu reads Allow once, Always allow in the project, Deny and writes the raw key', async ({
   page,

@@ -107,4 +107,10 @@
     opacity: 0.55;
     cursor: default;
   }
+
+  .k-button.primary:disabled {
+    opacity: 1;
+    background: var(--k-select);
+    color: var(--k-fg-subtle);
+  }
 </style>

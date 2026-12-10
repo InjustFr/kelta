@@ -101,7 +101,6 @@
   --k-w-lane-title: 300px;
   --k-w-lane-track: 280px;
   --k-w-lane-time: 88px;
-  --k-h-decision: 132px;
   --k-h-strip: 80px;
 
   /* Motion budget (§6.5) */
@@ -220,7 +219,6 @@
     --k-w-lane-title: 240px;
     --k-w-lane-track: 200px;
     --k-w-lane-time: 64px;
-    --k-h-decision: 112px;
     --k-h-strip: 40px;
   }
 }
