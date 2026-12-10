@@ -34,13 +34,14 @@
     rows: readonly HomeRow[];
     now: number;
     shown: boolean;
+    slot?: number | null;
     selected: boolean;
     onleave: () => void;
     onpick: (row: HomeRow) => void;
     oncurrent: (id: string | null) => void;
   }
 
-  let { rows, now, shown, selected, onleave, onpick, oncurrent }: Props = $props();
+  let { rows, now, shown, slot = null, selected, onleave, onpick, oncurrent }: Props = $props();
 
   const WORD: Record<DecisionKind, string> = {
     question: msg('Needs you'),
@@ -55,6 +56,9 @@
     label: string;
     run: () => void;
   }
+
+  let dock = $state<HTMLElement>();
+  export const measure = (): number => dock?.offsetHeight ?? 0;
 
   const queue = $derived(decisions(rows));
   let pinned = $state<string | null>(null);
@@ -187,8 +191,12 @@
     draft = '';
   });
 
+  function guarded(run: (() => void) | undefined): void {
+    if (performance.now() - changedAt >= GUARD_MS) run?.();
+  }
+
   function choose(i: number): void {
-    if (performance.now() - changedAt >= GUARD_MS) options[i]?.run();
+    guarded(options[i]?.run);
   }
 
   $effect(() => {
@@ -236,76 +244,101 @@
 </script>
 
 {#if cur && kind}
-  <section
-    in:reveal
-    class="decision"
-    aria-label={t('Decision')}
-    data-testid="decision-panel"
-    data-kind={kind}
-    data-id={cur.id}
+  <div
+    bind:this={dock}
+    class="dock"
+    class:held={slot !== null}
+    class:flat={slot === 0}
+    style:min-height={slot ? `${slot}px` : null}
   >
-    <p class="meta" data-testid="decision-meta">
-      {t('{what} · {i} of {n} · waiting {time}', {
-        what: t(WORD[kind]),
-        i: queue.indexOf(cur) + 1,
-        n: queue.length,
-        time: stateTime(now - cur.at),
-      })}
-    </p>
-    {#key cur.id}
-      <LaneRow
-        row={cur}
-        {selected}
-        time={stateTime(now - cur.at)}
-        confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
-        onselect={() => onpick(cur)}
-        onopen={() => void openRow(cur)}
-      />
-    {/key}
-    {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
-    <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
-      {#each options as o, i (`${cur.id}:${i}`)}
-        <Button size="sm" data-testid="decision-option" onclick={o.run}
-          >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button
-        >
-      {/each}
-      {#if kind === 'failed' && canDrop(cur)}
-        <Button size="sm" variant="ghost" chord={chordFor('lane.drop')} onclick={() => dropRow(cur)}
-          >{t('Drop')}</Button
-        >
-      {/if}
-      {#if s && !busy && kind !== 'failed' && kind !== 'keep'}
-        <input
-          bind:this={field}
-          bind:value={draft}
-          class="k-filter"
-          placeholder={t('Or answer in your own words, ↩ sends')}
-          aria-label={t('Reply to Claude')}
-          data-testid="decision-reply"
-          {onkeydown}
-        />
-      {/if}
-    </div>
-    {#if context}<p class="context" class:long={kind === 'turn'}>{context}</p>{/if}
-    {#if permission}
-      <p class="context">
-        {t("Always allow adds it to {project}'s allowed commands", { project })}
+    <section
+      in:reveal
+      class="decision"
+      aria-label={t('Decision')}
+      data-testid="decision-panel"
+      data-kind={kind}
+      data-id={cur.id}
+    >
+      <p class="meta" data-testid="decision-meta">
+        {t('{what} · {i} of {n} · waiting {time}', {
+          what: t(WORD[kind]),
+          i: queue.indexOf(cur) + 1,
+          n: queue.length,
+          time: stateTime(now - cur.at),
+        })}
       </p>
-    {/if}
-  </section>
+      {#key cur.id}
+        <LaneRow
+          row={cur}
+          {selected}
+          time={stateTime(now - cur.at)}
+          confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
+          onselect={() => onpick(cur)}
+          onopen={() => void openRow(cur)}
+        />
+      {/key}
+      {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
+      <div class="opts" role="group" aria-label={heading ?? t(WORD[kind])}>
+        {#each options as o, i (`${cur.id}:${i}`)}
+          <Button size="sm" data-testid="decision-option" onclick={() => choose(i)}
+            >{#if i < 9}<span class="num">{i + 1}</span>{/if}{o.label}</Button
+          >
+        {/each}
+        {#if kind === 'failed' && canDrop(cur)}
+          <Button
+            size="sm"
+            variant="ghost"
+            chord={chordFor('lane.drop')}
+            onclick={() => guarded(() => dropRow(cur))}>{t('Drop')}</Button
+          >
+        {/if}
+        {#if s && !busy && kind !== 'failed' && kind !== 'keep'}
+          <input
+            bind:this={field}
+            bind:value={draft}
+            class="k-filter"
+            placeholder={t('Or answer in your own words, ↩ sends')}
+            aria-label={t('Reply to Claude')}
+            data-testid="decision-reply"
+            {onkeydown}
+          />
+        {/if}
+      </div>
+      {#if context}<p class="context" class:long={kind === 'turn'}>{context}</p>{/if}
+      {#if permission}
+        <p class="context">
+          {t("Always allow adds it to {project}'s allowed commands", { project })}
+        </p>
+      {/if}
+    </section>
+  </div>
+{:else if slot}
+  <div bind:this={dock} class="dock idle" style:height="{slot}px" aria-hidden="true"></div>
 {/if}
 
 <style>
-  .decision {
+  .dock {
     position: sticky;
     top: 0;
     z-index: 1;
+    margin-bottom: var(--k-s3);
+  }
+  .dock.idle {
+    position: static;
+  }
+  .dock.flat {
+    margin-bottom: 0;
+  }
+  .dock.held > .decision {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .decision {
     display: flex;
     flex-direction: column;
     gap: var(--k-s1);
     box-sizing: border-box;
     min-height: 132px;
-    margin-bottom: var(--k-s3);
     padding: var(--k-s2) var(--k-s4);
     background: var(--signal-wash);
     border-left: 2px solid var(--signal);
