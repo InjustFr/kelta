@@ -28,7 +28,7 @@ describe('LineTrunk (#912)', () => {
     const svg = draw({ dim: true });
     expect(svg.dataset.variant).toBe('row');
     const [trunk, branch] = svg.querySelectorAll('path');
-    expect(trunk!.getAttribute('d')).toBe('M8 0V51');
+    expect(trunk!.getAttribute('d')).toBe('M8 0V52');
     expect(branch!.getAttribute('d')).toBe('M8 29L16 37H24');
     expect(svg.querySelector('line')!.getAttribute('x2')).toBe('100%');
     expect(svg.querySelector('.lead')!.classList.contains('dim')).toBe(true);

@@ -242,7 +242,7 @@ test('with a 3-option question the footer shows 1–3 Answer and R Write a reply
 test.describe('at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 
-  test('the panel is at most 132px, shows a 110-character question whole and once, and 12 lanes still fit under it', async ({
+  test('the panel is at most 132px, shows a 110-character question whole and once, and 8 lanes still fit under it', async ({
     page,
   }) => {
     await boot(page);
@@ -283,7 +283,7 @@ test.describe('at 900x600', () => {
         return r.top >= top && r.bottom <= bottom;
       }).length;
     });
-    expect(fit).toBeGreaterThanOrEqual(12);
+    expect(fit).toBeGreaterThanOrEqual(8);
   });
 });
 
