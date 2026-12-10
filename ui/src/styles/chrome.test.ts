@@ -35,7 +35,11 @@ describe('chrome', () => {
   it('mutes tracker rows with ink tokens, never opacity (#762)', () => {
     expect(
       files
-        .filter(([f]) => /^views\/(inbox\/InboxPane|tickets\/TicketRow|tickets\/TicketsPane|reviews\/ReviewsPane)\.svelte$/.test(f))
+        .filter(([f]) =>
+          /^views\/(inbox\/InboxPane|tickets\/TicketRow|tickets\/TicketsPane|reviews\/ReviewsPane)\.svelte$/.test(
+            f,
+          ),
+        )
         .flatMap(([f, s]) => (s.match(/opacity:\s*0?\.\d+/g) ?? []).map((m) => `${f} ${m}`)),
     ).toEqual([]);
   });

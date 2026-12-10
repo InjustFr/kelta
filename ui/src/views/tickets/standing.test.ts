@@ -31,16 +31,12 @@ describe('standing (#400)', () => {
       stage: { at: DEPLOY, reached: DEPLOY, mark: 'wait', unconfirmed: true },
       where: 'Waiting for a deploy. Nothing for you to do.',
     });
-    expect(standing(tk('in_progress', [{ state: 'merged' }]), null, true).stage.unconfirmed).toBe(
-      false,
-    );
+    expect(standing(tk('in_progress', [{ state: 'merged' }]), null, true).stage.unconfirmed).toBe(false);
   });
 
   it('without work: from the PR, else at Ticket', () => {
     expect(standing(tk('todo'), null, false).stage).toMatchObject({ at: TICKET, mark: 'wait' });
-    expect(
-      standing(tk('in_progress', [{ ci: 'failure', review: 'approved' }]), null, false).stage,
-    ).toEqual({
+    expect(standing(tk('in_progress', [{ ci: 'failure', review: 'approved' }]), null, false).stage).toEqual({
       at: PR,
       reached: REVIEW,
       mark: 'broken',

@@ -11,7 +11,18 @@ import { ticketWork } from '../work/startWork';
 import { waitingStatuses } from '../inbox/nextUp.svelte';
 import { phaseNow, prOf } from '../work/live';
 import { outsidePhase, type Phase } from '../work/phase';
-import { CLAUDE, DEPLOY, MERGE, PR, REVIEW, TICKET, decisionMark, stage, workStage, type Stage } from '../work/stage';
+import {
+  CLAUDE,
+  DEPLOY,
+  MERGE,
+  PR,
+  REVIEW,
+  TICKET,
+  decisionMark,
+  stage,
+  workStage,
+  type Stage,
+} from '../work/stage';
 import { mainPr, prLabel } from './prs';
 
 export interface Standing {
@@ -62,7 +73,8 @@ function byPr(item: Pick<TicketItem, 'prs'>, waiting: boolean, deploy: string): 
       where: t('A check failed on the PR.'),
     };
   if (live.draft) return { stage: stage(PR, 'wait'), where: t('The PR is still a draft.') };
-  if (live.review === 'approved') return { stage: stage(MERGE, 'wait'), where: t('Approved, ready to merge.') };
+  if (live.review === 'approved')
+    return { stage: stage(MERGE, 'wait'), where: t('Approved, ready to merge.') };
   if (live.review === 'changes_requested')
     return { stage: stage(CLAUDE, 'wait', REVIEW), where: t('Changes requested on the PR.') };
   return { stage: stage(REVIEW, 'wait'), where: t('Waiting on a reviewer.') };

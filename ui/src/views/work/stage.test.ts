@@ -53,7 +53,9 @@ describe('workStage (#399)', () => {
   });
 
   it('approved waits to merge; a ticket waiting for its deploy is at Deploy', () => {
-    expect(workStage(item, { id: 'approved', lamp: 'none', section: 'ship' }, { decision: 'approved' }, true).at).toBe(MERGE);
+    expect(
+      workStage(item, { id: 'approved', lamp: 'none', section: 'ship' }, { decision: 'approved' }, true).at,
+    ).toBe(MERGE);
     expect(workStage(item, { id: 'merged', lamp: 'none', section: 'ship' }, null, false, true)).toEqual({
       at: DEPLOY,
       reached: DEPLOY,

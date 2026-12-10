@@ -105,7 +105,9 @@ test('amber marks only Needs you and Your turn rows; ages, Backlog and Approved 
             amber.includes(c),
           );
           if (isAmber && (!decision || e.matches('[data-age], .age')))
-            out.push(`${row.getAttribute('data-row') ?? row.getAttribute('data-key')} ${e.getAttribute('class')}`);
+            out.push(
+              `${row.getAttribute('data-row') ?? row.getAttribute('data-key')} ${e.getAttribute('class')}`,
+            );
         }
       }
       return out;
@@ -115,8 +117,18 @@ test('amber marks only Needs you and Your turn rows; ages, Backlog and Approved 
   await open(page, 'inbox.open', 'inbox-pane');
   const queue = page.getByTestId('inbox-pane');
   const decision = '.k-state[data-state="needs"], .k-state[data-state="turn"]';
-  await expect(queue.locator('.k-signal-row').filter({ has: page.locator(decision) }).first()).toBeVisible();
-  await expect(queue.locator('.k-signal-row').filter({ hasNot: page.locator(decision) }).first()).toBeVisible();
+  await expect(
+    queue
+      .locator('.k-signal-row')
+      .filter({ has: page.locator(decision) })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    queue
+      .locator('.k-signal-row')
+      .filter({ hasNot: page.locator(decision) })
+      .first(),
+  ).toBeVisible();
 });
 
 test('the tracker views speak the Signal words (#762)', async ({ page }) => {
