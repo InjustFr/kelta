@@ -10,6 +10,7 @@ import { layout, plugins, reviews, toasts } from '$lib/stores';
 import { idle } from '$lib/stores/loadable';
 
 import { confirms } from '../../shell/confirm.svelte';
+import { chordFor } from '../../shell/labels';
 import ReviewDetailPane from './ReviewDetailPane.svelte';
 
 let mock: MockControls;
@@ -101,7 +102,7 @@ describe('ReviewDetailPane', () => {
     expect(shown()).toEqual(['s', 'a', 'c', expect.stringMatching(/more actions/)]);
     expect(screen.getByTestId('review-status').textContent).toContain('Review status');
     await fireEvent.keyDown(screen.getByTestId('review-detail'), { key: '.' });
-    expect(shown()).toEqual(['s', 'a', 'c', 'shift+c', 'v', 'o', 't', 'mod+shift+r']);
+    expect(shown()).toEqual(['s', 'a', 'c', 'shift+c', 'v', 'o', 't', chordFor('tickets.refresh')]);
     await fireEvent.click(brief.getByRole('button', { name: 'Tags' }));
     expect(await screen.findByRole('menu', { name: 'Tags' })).toBeTruthy();
   });

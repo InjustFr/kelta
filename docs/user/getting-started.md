@@ -105,7 +105,7 @@ it waits, a diamond when something broke. The row's next step is a button that r
 sits beside the list (under it in a narrow pane): its next action, the two likely after it, the rest behind "more
 actions" (`.`), Claude's last message and the facts.
 
-`j` `k` move, `Enter` runs the next step, `g` goes to its place without acting, `/` filters, `Cmd+Shift+R` refreshes,
+`j` `k` move, `Enter` runs the next step, `g` goes to its place without acting, `/` filters, `Cmd+R` refreshes,
 `?` lists every key. A letter means the same in the Queue, Tickets and Pull requests: `s` work on it (start a ticket,
 go to a work item's tab, review a pull request locally), `v` view changes (`Shift+V` the whole diff), `o` open on
 the host, `m` move the ticket, `c` comment, `e` expand Claude's message, `Shift+R` mark reviewed, `b` mark a ticket

@@ -93,7 +93,7 @@ Each view can be limited to the current iteration (Settings > Sources, or `curre
 
 A letter means the same in the Tickets list, the Queue and Pull requests: `Enter` the next step, `s` work on it, `v` view
 changes, `o` open on the host, `m` move the ticket, `c` comment, `b` mark for a batch start, `Space` show or hide the
-side panel, `/` filter, `?` every key, `Cmd+Shift+R` refresh.
+side panel, `/` filter, `?` every key, `Cmd+R` refresh.
 
 | Key | Action |
 |---|---|
@@ -125,7 +125,7 @@ side panel, `/` filter, `?` every key, `Cmd+Shift+R` refresh.
 | `w` | run a workflow on the ticket, in the background ([workflows](claude-code.md#workflows)) |
 | `y` | copy the branch name (in the detail) |
 | `o` | open in the tracker |
-| `Cmd+Shift+R` (`Ctrl+Shift+R` on Linux) | refresh (outside a list or detail, it opens Pull requests) |
+| `Cmd+R` (`Ctrl+Shift+R` on Linux) | refresh |
 | `Cmd+Shift+.` (`Ctrl+Alt+Shift+.` on Linux) | the selected ticket's actions in a menu, its next step first (`Enter` runs it); in the detail, its More menu |
 
 ## Grouping and sorting

@@ -517,7 +517,6 @@
 >
   <!-- k-toolbar: its selects keep their label for screen readers only. -->
   <header class="bar k-toolbar">
-    <span class="title">{t('Pull requests')}</span>
     <TagFilter
       kind="prs"
       keys={allItems.map((i) => reviewKey(i.review.ref))}
@@ -819,12 +818,6 @@
     min-height: var(--k-toolbar-height);
     padding: 0 var(--k-space-3) 0 var(--k-space-4);
     border-bottom: 1px solid var(--rule-1);
-    background: var(--surface-3);
-  }
-
-  .title {
-    flex: none;
-    font-weight: 600;
   }
 
   .asof {

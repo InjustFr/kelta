@@ -47,7 +47,8 @@
     align-items: center;
     gap: var(--k-space-2);
     padding: var(--k-space-2) var(--k-space-4);
-    background: var(--surface-3);
+    background: var(--ground);
+    border-bottom: 1px solid var(--rule-1);
     font-size: var(--k-font-size-sm);
   }
 

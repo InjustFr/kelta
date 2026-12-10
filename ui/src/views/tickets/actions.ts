@@ -1,4 +1,4 @@
-// Action handlers owned by L9 (tickets): `tickets.open`, `tickets.board`, `tickets.overview` (+ the
+// Action handlers owned by L9 (tickets): `tickets.open`, `tickets.refresh`, `tickets.board`, `tickets.overview` (+ the
 // toast helper `tickets.open_in_browser`).
 import { msg, t } from '$lib/i18n/index.svelte';
 import { registerAction } from '$lib/actions';
@@ -10,6 +10,7 @@ import { GLOBAL, layout, projects, toasts, ui } from '$lib/stores';
 import { activateProject, openView } from '../../shell/nav';
 import { listScope } from '../../shell/scope.svelte';
 import { loadGlobalLayout, persistPaneContent } from '../work/nav';
+import { askFocused, REFRESH_EVENT } from '../work/ui.svelte';
 
 /** A project's tickets: the Tickets view scoped to it (#409), no tab of their own; `mode` = as it was. */
 async function openProjectTickets(projectId: ProjectId, mode?: TicketsMode): Promise<void> {
@@ -27,6 +28,8 @@ registerAction('tickets.open', async (args) => {
   if (projectId) await openProjectTickets(projectId);
   else openView('tickets');
 });
+
+registerAction('tickets.refresh', () => void askFocused(REFRESH_EVENT));
 
 registerAction('tickets.board', async () => {
   const projectId = projects.activeId;

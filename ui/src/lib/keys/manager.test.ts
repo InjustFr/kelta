@@ -75,10 +75,11 @@ describe('direct chords (Linux)', () => {
     expect(ids()).toEqual(['palette.open']);
   });
 
-  it('marks reviews.open as run by its chord (the leader key does not)', () => {
-    const { manager, calls } = setup();
+  it('Ctrl+Shift+R refreshes, Ctrl+Alt+Shift+R opens Pull requests (#763)', () => {
+    const { manager, ids } = setup();
     manager.handleKeyDown(ctrlShift('KeyR', 'R'));
-    expect(calls).toEqual([{ id: 'reviews.open', args: { chord: true } }]);
+    manager.handleKeyDown(press({ code: 'KeyR', key: 'R', ctrlKey: true, altKey: true, shiftKey: true }));
+    expect(ids()).toEqual(['tickets.refresh', 'reviews.open']);
   });
 
   it('matches digits on the physical key', () => {

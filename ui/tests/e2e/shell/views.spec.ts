@@ -35,10 +35,8 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
   await expect(page.getByTestId('workspace').getByTestId('ticket-detail')).toBeVisible();
   await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: null } });
 
-  // Mod+Shift+R: the Reviews view from a project; Kelta reopens on it. (A list or detail with the
-  // keys refreshes instead, #417: the ticket detail gives them up first.)
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Control+Shift+R');
+  // Mod+Shift+R: the Pull requests view, from anywhere; Kelta reopens on it.
+  await page.keyboard.press('Control+Alt+Shift+R');
   await expect(host).toHaveAttribute('data-view', 'reviews');
   await expect(host.getByTestId('reviews-pane')).toBeVisible();
   await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: 'reviews' } });
@@ -165,4 +163,29 @@ test('selected rows wear the 3px ink bar and keys are neutral in the Queue, Tick
   await expect(page.getByTestId('reviews-pane').locator('.row.selected').first()).toBeVisible();
   expect((await style('[data-testid="reviews-pane"] .row.selected')).shadow).toContain(bar);
   expect((await style('[data-testid="reviews-pane"] .row.grid:not(.selected) .num')).color).toBe(muted);
+});
+
+test('the view keys switch between Queue, Tickets and Pull requests from inside them; refresh keeps its own key (#763)', async ({
+  page,
+}) => {
+  await boot(page);
+  const host = page.getByTestId('global-host');
+  await dispatch(page, 'tickets.open');
+  const tickets = host.getByTestId('tickets-pane');
+  await expect(tickets.locator('[data-key]').first()).toBeVisible();
+  await tickets.press('Control+Alt+Shift+R');
+  await expect(host).toHaveAttribute('data-view', 'reviews');
+  const prs = host.getByTestId('reviews-pane');
+  await expect(prs.locator('.row[data-key]').first()).toBeVisible();
+  await prs.press('Control+Alt+Shift+B');
+  await expect(host).toHaveAttribute('data-view', 'tickets');
+  const refreshes = async () =>
+    (await callsOf(page, 'tracker_list')).filter((c) => JSON.stringify(c.args).includes('"refresh":true'))
+      .length;
+  const before = await refreshes();
+  await tickets.press('Control+Shift+R');
+  await expect.poll(refreshes).toBeGreaterThan(before);
+  await expect(host).toHaveAttribute('data-view', 'tickets');
+  await tickets.press('Control+Alt+Shift+Digit0');
+  await expect(host).toHaveAttribute('data-view', 'now');
 });

@@ -16,7 +16,6 @@ export type Verb =
   | 'filter'
   | 'keys'
   | 'mark_reviewed'
-  | 'refresh'
   | 'mark'
   | 'panel';
 
@@ -33,7 +32,6 @@ export const VERB_OF: Readonly<Record<string, Verb>> = {
   '/': 'filter',
   '?': 'keys',
   'shift+r': 'mark_reviewed',
-  'mod+shift+r': 'refresh',
   b: 'mark',
   space: 'panel',
 };
@@ -43,6 +41,7 @@ export type ListKey = readonly [keys: string, label: string, verb?: Verb];
 
 const START_MARKED = msg('Start marked');
 const startMarked = (): ListKey => [chordFor('work.start') ?? 'mod+enter', START_MARKED];
+const refreshKey = (): ListKey => [chordFor('tickets.refresh') ?? 'mod+r', msg('Refresh')];
 
 /** The groups of a list's `?` panel (#437), in order; a key in none of them is in the `? All keys` dialog only. */
 const ON_ROW: readonly Verb[] = ['next', 'work', 'view', 'open', 'move', 'comment'];
@@ -74,7 +73,7 @@ export const queueKeys = (): ListKey[] => [
   ['b', msg('Mark ticket'), 'mark'],
   ['space', msg('Show or hide the brief'), 'panel'],
   startMarked(),
-  ['mod+shift+r', msg('Refresh'), 'refresh'],
+  refreshKey(),
 ];
 
 /** The Tickets list and board; `enter` names what Enter does on the selected row. */
@@ -100,7 +99,7 @@ export const ticketsKeys = (enter: string): ListKey[] => [
   ['c', msg('Comment'), 'comment'],
   ['t', msg('Tags')],
   ['o', msg('Open in browser'), 'open'],
-  ['mod+shift+r', msg('Refresh'), 'refresh'],
+  refreshKey(),
 ];
 
 /** The Reviews list. */
@@ -119,5 +118,5 @@ export const reviewsKeys = (): ListKey[] => [
   ['w', msg('Run workflow')],
   ['o', msg('Open in browser'), 'open'],
   ['shift+m', msg('Merge when ready')],
-  ['mod+shift+r', msg('Refresh'), 'refresh'],
+  refreshKey(),
 ];

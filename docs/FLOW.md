@@ -238,7 +238,7 @@ Sections run in the order of the table above, grouped in three zones by whose mo
 | Claude working | Claude working | Your parallel capacity: back in minutes. |
 | Waiting on others | In flight, Elsewhere, Blocked, Waiting to deploy | Reviewers, checks, deploys and blockers: hours or days. |
 
-Working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 yours, 2 working, 2 waiting on others`. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
+Working is split from Waiting on others because a Claude at work is my parallel capacity, back in minutes, while reviewers, checks and deploys take hours or days. The header is one summary line, the zone counts in the scope: `9 yours, 2 working, 2 waiting on others`. The summary line sits in the filter row, under the view header; the view title is not repeated. Inside a zone the sections have no header of their own (Waiting to deploy keeps its fold line). "needs you" is Home's headline and the dock badge only: the sessions of Claude needs you, the one call signal (§1.2). The dock badge counts the same blocked sessions.
 
 ### 3.2 Row grammar and the brief
 
@@ -275,7 +275,7 @@ The **brief** (`views/work/shared/Brief.svelte`) sits beside the list (under it 
 | `Space` | show or hide the side panel | brief | brief | brief |
 | `/` `?` | filter, every key | | | |
 
-`⇧R` is only Mark reviewed (only with `review_due`); refresh is `⇧⌘R` in every list and detail (§7). Continue rebase, Abort rebase and Skip step keep their letters (`c`, `a`, `s`) inside the work menu only: prefix `.` on a work row of the Queue opens that menu, they are not list keys.
+`⇧R` is only Mark reviewed (only with `review_due`); refresh is `⌘R` in every list and detail (§7). Continue rebase, Abort rebase and Skip step keep their letters (`c`, `a`, `s`) inside the work menu only: prefix `.` on a work row of the Queue opens that menu, they are not list keys.
 
 The Queue's other keys:
 
@@ -294,7 +294,7 @@ The Queue's other keys:
 | `N` | New (quick capture) |
 | `P` | Park the work row (same gate as the work menu's `P`) |
 | `/` | filter on id, title, project, branch |
-| `⇧⌘R` | refresh |
+| `⌘R` | refresh |
 | `Esc` | clear the filter, then the marks, then the brief's extra actions; with nothing to clear, back where `⇧⌘0` came from (§7) |
 
 In the Tickets list (not the Queue; the Library's Tickets, in the scope of §3; the board toggle shows once one source is in effect): `Enter` the next step (§3.3: a ticket with work runs its phase's action, another starts work), `1` `2` `3` Mine / Unassigned / Team, `f` `v` choose sources (all by default, "Add source…" at the end), `Shift+g` cycle the grouping (Flow, Status, Priority, Sprint, Assignee, Source, Parent, None), `f` `s` current sprint only, `x` mark the ticket, `b` mark it for a batch start (`⌘↵` starts the marked tickets, on the board too), `Shift+j` / `Shift+k` extend the marks (`Esc` clears them), `m` open the status picker (on the marked tickets when there are any; `1`-`9` picks a transition, only statuses every marked ticket can reach are listed), `s` Start or Resume work through the plan sheet (`work.plan_preview`), `S` start with no sheet, `p` open the linked PR in the review detail (browser when the code host is not bound) and `P` always in the browser, `a` / `A` assign to me / unassign, `c` comment, `w` run a workflow (§4.8), `t` put a local tag on the ticket or take it off, `o` open in the tracker. The detail column on the right follows the selection: `Space` shows or hides it (in Pull requests too), `g` moves the keys into it (`y` copies the branch there, `b` blocks or unblocks the ticket, `r` refines the ticket with Claude, `u` assigns to anyone the tracker offers, `!` changes the priority; in a narrow pane `g` opens the detail pane), `Esc` returns them to the list, `Shift+Enter` opens the standalone detail pane.
@@ -564,7 +564,8 @@ The other window-level chords:
 |---|---|---|---|---|
 | `inbox.open` ("Open Queue") | `⇧⌘0` | `Ctrl+Alt+Shift+0` | | global, with `app.tracker_views` on: opens the Queue, recording the tab and pane that had focus as the way back (the `‹` tooltip names it); on the Queue the chord returns there through the jumplist, focused. The palette entry only opens it |
 | `tickets.open` ("Open tickets") | `⇧⌘B` | `Ctrl+Alt+Shift+B` | `t` | global, the Library's Tickets |
-| `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Shift+R` | `r` | global; in a list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) the chord refreshes it instead: the key manager passes `chord`, the pane takes `kelta:refresh` (`use:onRefresh`), as prefix `.` takes `kelta:actions`. The prefix key and the palette always open Pull requests |
+| `reviews.open` ("Open pull requests") | `⇧⌘R` | `Ctrl+Alt+Shift+R` | `r` | global, the Library's Pull requests |
+| `tickets.refresh` ("Refresh") | `⌘R` | `Ctrl+Shift+R` | | the list or detail that has the keys (Queue, Tickets, Pull requests, ticket and review details) refreshes: the pane takes `kelta:refresh` (`use:onRefresh`), as prefix `.` takes `kelta:actions` |
 | `nav.back` / `nav.forward` | `⌃⌘←` / `⌃⌘→` | `Ctrl+Alt+Shift+[` / `]` | `-` / `=` | global, the jumplist |
 | `capture.open` | `⌘N` | `Ctrl+Shift+N` | `w` | global |
 | `info.toggle` ("Info") | `⌘I` | `Ctrl+Shift+I` | `i` | global, on a tab with a Claude session or a work item: shows or hides the Info drawer |

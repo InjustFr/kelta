@@ -55,16 +55,16 @@ describe('L9 actions', () => {
     ui.view = null;
   });
 
-  it('reviews.open from the leader key opens Reviews even where the chord would refresh (#417)', async () => {
+  it('tickets.refresh refreshes the focused list; reviews.open always opens Pull requests (#763)', async () => {
     const pane = document.body.appendChild(document.createElement('div'));
     pane.tabIndex = 0;
     const refreshed = vi.fn((e: Event) => e.preventDefault());
     pane.addEventListener(REFRESH_EVENT, refreshed);
     pane.focus();
     ui.view = null;
-    await dispatch('reviews.open', { chord: true });
+    await dispatch('tickets.refresh');
     expect([refreshed.mock.calls.length, ui.view]).toEqual([1, null]);
-    await dispatch('reviews.open'); // leader key `r`, palette
+    await dispatch('reviews.open');
     expect([refreshed.mock.calls.length, ui.view]).toEqual([1, 'reviews']);
     pane.remove();
     ui.view = null;

@@ -1,6 +1,6 @@
 # Pull requests
 
-**Pull requests** in the sidebar (`Cmd+Shift+R`, `Ctrl+Shift+R` on Linux) lists pull requests (merge requests on
+**Pull requests** in the sidebar (`Cmd+Shift+R`, `Ctrl+Alt+Shift+R` on Linux) lists pull requests (merge requests on
 GitLab) across every open project, next to your tickets. Opened for one project, it narrows to that project, and the view header shows "Shop · Show all projects" to widen it again. Pull requests come from the code host account bound to each repository: GitHub, GitLab, Bitbucket Cloud
 and Gitea/Forgejo ([Bitbucket](bitbucket.md), [Gitea](gitea.md)).
 
@@ -57,11 +57,11 @@ In the list:
 | `d` | on yours, mark ready for review, or convert back to a draft |
 | `t` | put a local tag on the pull request |
 | `w` | run a workflow on the pull request |
-| `Cmd+Shift+R` (`Ctrl+Shift+R` on Linux) | refresh (outside a list or detail, it opens Pull requests) |
+| `Cmd+R` (`Ctrl+Shift+R` on Linux) | refresh |
 | `Cmd+Shift+.` (`Ctrl+Alt+Shift+.` on Linux) | the selected pull request's actions in a menu, Open review first (`Enter` runs it); in the detail, its own actions |
 
 In the detail of someone else's pull request: `a` approve, `c` comment, `Shift+C` request changes, `s` review
-locally, `v` view the changes, `o` open on the host, `t` tags, `w` workflow, `Cmd+Shift+R` refresh, `.` every
+locally, `v` view the changes, `o` open on the host, `t` tags, `w` workflow, `Cmd+R` refresh, `.` every
 action. A letter means the same here as in the Queue and Tickets (`c` comments everywhere). On your own pull request the detail offers
 no approval or comment: `f` fixes it with Claude, `g` goes to its work item and `d` toggles the draft state
 (below).
