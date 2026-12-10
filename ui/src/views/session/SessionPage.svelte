@@ -74,10 +74,10 @@
   const phase = $derived(row ? shownState(row) : 'working');
   const group = $derived(!!row && (row.attempts ?? 1) > 1);
   const entered = $derived(group && row?.state !== 'needs' && row?.state !== 'stalled');
-  let latched = $state<string | null>(null);
-  const compare = $derived(group && (entered || latched === row?.id));
+  let mode = $state<{ id: string; compare: boolean } | null>(null);
+  const compare = $derived(group && mode?.id === content.id && mode.compare);
   $effect.pre(() => {
-    if (entered && row) latched = row.id;
+    if (group && mode?.id !== content.id) mode = { id: content.id, compare: entered };
   });
   let current = $state<SessionInfo>();
   const live = $derived(compare && current && isRunning(stateOf(current)) ? current : null);
@@ -179,7 +179,6 @@
     untrack(() => {
       replying = false;
       quote = '';
-      latched = null;
       if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
     });
   });
