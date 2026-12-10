@@ -102,7 +102,7 @@ export function clippedText(page: Page, testid: string): Promise<string[]> {
 
 export async function threeAttempts(page: Page): Promise<string> {
   await page.keyboard.press('Meta+N');
-  await page.getByTestId('capture').getByText('Try 3 ways').click();
+  await page.getByTestId('capture').getByText('Try 3 ways', { exact: true }).click();
   await page.locator('#capture-project').selectOption('shop');
   await page.locator('#capture-text').focus();
   await page.keyboard.type('Speed up search');
