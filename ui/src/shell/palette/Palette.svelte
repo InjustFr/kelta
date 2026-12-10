@@ -100,6 +100,7 @@
     project: r.project,
     group: projectsOnly ? undefined : r.group,
     state: r.state,
+    word: r.word,
     value: r.value,
     checked: r.checked,
   }))}

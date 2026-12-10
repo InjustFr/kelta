@@ -23,7 +23,8 @@ import { plugins, projects, reviews, sessions, settings, tickets, toasts, ui, wo
 import { reasonOf, stateOf, type RunState } from '$lib/state';
 import { currentPlatform, isIconName } from '$lib/ui';
 
-import { GROUPS, homeRows, openRow } from '../../views/home/rows';
+import { shownState, trackOf, wordOf } from '../../views/home/lanes';
+import { GROUPS, homeRows, isRunRow, openRow, type BaseRow } from '../../views/home/rows';
 import { reviewCtx, ticketCtx, workCtx } from '../../views/plugins/actions';
 import { toggleSetting } from '../../views/settings/actions';
 import { getAt, splitPath } from '../../views/settings/lib/paths';
@@ -61,6 +62,8 @@ export interface PaletteItem {
   icon?: string;
   /** Shown as a StateIcon in place of the object icon. */
   state?: RunState;
+  /** The row's word when it is not the state's (Review ready). */
+  word?: string;
   /** A settings key's current value (All projects), shown at the row's end. */
   value?: string;
   /** An on/off setting: drawn as a switch, ↵ flips it. */
@@ -102,6 +105,9 @@ export function itemText(item: PaletteItem): string {
 /** Detail segments are separated by space, not middle dots (DESIGN §3). */
 const SEP = '\u2002\u2002';
 
+const asRow = (r: BaseRow | undefined, fallback?: RunState): Pick<PaletteItem, 'state' | 'word'> =>
+  r ? { state: shownState(r), word: wordOf(r) } : { state: fallback };
+
 function projectName(id: ProjectId): string {
   return projects.byId(id)?.name ?? id;
 }
@@ -112,7 +118,8 @@ function sessionDetail(s: SessionInfo): string {
   return [kind === s.name ? null : kind, reasonOf(s)].filter(Boolean).join(SEP);
 }
 
-export function sessionItems(): PaletteItem[] {
+export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
+  const rows = new Map(all.flatMap((r) => (r.session && !isRunRow(r) ? [[r.session.id, r] as const] : [])));
   return [...sessions.all]
     .sort(
       (a, b) =>
@@ -126,14 +133,14 @@ export function sessionItems(): PaletteItem[] {
       project: projectName(s.project_id),
       icon: sessionIcon(s.kind),
       // Shells and editors show their object icon unless they failed (DIRECTION §7).
-      state: s.kind.type === 'claude' || s.exit_code ? stateOf(s) : undefined,
+      ...(s.kind.type === 'claude' || s.exit_code ? asRow(rows.get(s.id), stateOf(s)) : {}),
       run: () => void revealSession(s.id),
     }));
 }
 
 /** The runs of the last 24 h (#598), by state like sessions; a run opens as Home's row does (its Claude session, else the outside Claude). */
-export function runItems(): PaletteItem[] {
-  return homeRows(Date.now(), true)
+export function runItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
+  return all
     .filter((r) => r.run)
     .sort((a, b) => GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state))
     .map((r) => ({
@@ -141,9 +148,9 @@ export function runItems(): PaletteItem[] {
       group: 'Work' as const,
       label: r.title,
       project: r.project?.name,
-      detail: [r.run!.ticket_key, r.run!.workflow, r.run!.phase].filter(Boolean).join(SEP),
+      detail: [r.run!.ticket_key, r.run!.workflow, trackOf(r).station].filter(Boolean).join(SEP),
       icon: 'workflow',
-      state: r.state,
+      ...asRow(r),
       run: () => void openRow(r),
     }));
 }
@@ -158,7 +165,8 @@ function workState(w: WorkItem): RunState | undefined {
 }
 
 /** Every unfinished work item: `KEY title`, its branch as detail, its project and state as columns; matches key, title, branch. */
-export function workItems(): PaletteItem[] {
+export function workItems(all: BaseRow[] = homeRows(Date.now(), true)): PaletteItem[] {
+  const rows = new Map(all.flatMap((r) => (r.item ? [[r.item.id, r] as const] : [])));
   return unfinishedWork().map((w) => {
     const title = workTitle(w);
     return {
@@ -168,7 +176,7 @@ export function workItems(): PaletteItem[] {
       detail: title === w.branch ? undefined : w.branch,
       project: projectName(w.project_id),
       icon: 'git-branch',
-      state: workState(w),
+      ...asRow(rows.get(w.id), workState(w)),
       // work_resume recreates a closed tab and resumes Claude.
       run: () => void goToWork(w),
     };
@@ -509,8 +517,9 @@ export function ticketItems(hits: readonly TicketItem[]): PaletteItem[] {
 /** Every synchronous item in display order: Work by state (Needs you first, as Home's GROUPS), then projects; Actions; Settings. */
 export function buildItems(): PaletteItem[] {
   const urgency = (i: PaletteItem): number => (i.state ? GROUPS.indexOf(i.state) : GROUPS.length);
+  const rows = homeRows(Date.now(), true);
   return [
-    ...[...workItems(), ...sessionItems(), ...runItems()].sort((a, b) => urgency(a) - urgency(b)),
+    ...[...workItems(rows), ...sessionItems(rows), ...runItems(rows)].sort((a, b) => urgency(a) - urgency(b)),
     ...projectItems(),
     ...actionItems(),
     ...toolItems(),

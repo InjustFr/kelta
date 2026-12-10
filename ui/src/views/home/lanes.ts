@@ -2,7 +2,7 @@
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
-import { lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
+import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
 import { mergingWord } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
@@ -34,13 +34,28 @@ export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
 export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string =>
   kindOf(r) === 'review' ? DECISION_WORD.review : STATE_WORD[shownState(r)];
 
-/** Where the row sits on its LineTrack (#650). */
-export function trackOf(r: Shape): { at: LineStage; state: LineState } {
-  const merged = r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
-  return {
-    at: merged ? 'done' : lineStage(r.run?.phase, !!r.item?.pr_url),
-    state: merged ? 'merged' : STATE_LINE[shownState(r)],
-  };
+const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
+
+/** The one list of stations an item names everywhere: a run's declared phases, else the five line stations. */
+export function stationsOf(r: Shape): { titles: string[]; at: number; slot: LineStage } {
+  const merged = isMerged(r);
+  const pr = !!r.item?.pr_url;
+  const phases = r.run?.phases ?? [];
+  if (!phases.length) {
+    const slot = merged ? 'done' : lineStage(r.run?.phase, pr);
+    return { titles: LINE_STAGES.map((s) => t(STATION_WORD[s])), at: LINE_STAGES.indexOf(slot), slot };
+  }
+  const phase = r.run?.phase.trim().toLowerCase() ?? '';
+  const found = phases.findIndex((p) => p.trim().toLowerCase() === phase);
+  const at = merged ? phases.length - 1 : Math.max(0, found);
+  const slot = merged ? 'done' : lineStage(found < 0 ? r.run?.phase : phases[found], pr);
+  return { titles: phases, at, slot };
+}
+
+/** Where the row sits on its LineTrack (#650), and the station's name. */
+export function trackOf(r: Shape): { at: LineStage; state: LineState; station: string } {
+  const { titles, at, slot } = stationsOf(r);
+  return { at: slot, state: isMerged(r) ? 'merged' : STATE_LINE[shownState(r)], station: titles[at]! };
 }
 
 export function detailOf(
@@ -56,10 +71,11 @@ export function detailOf(
 }
 
 /** The headline's phrases, in this order: one per status word a row shows. */
-export const BUCKETS = ['needs', 'failed', 'turn', 'stalled', 'working', 'done'] as const;
+export const BUCKETS = ['needs', 'failed', 'turn', 'review', 'stalled', 'working', 'done'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
+export const bucketOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): Bucket => {
+  if (kindOf(r) === 'review') return 'review';
   const s = shownState(r);
   return s === 'finished' ? 'done' : s;
 };
@@ -69,9 +85,9 @@ export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
 
 /** The one count behind the headline and every lane header: they cannot disagree with the rows. */
 export function counts(
-  rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session'>[],
+  rows: readonly Pick<HomeRow, 'state' | 'item' | 'attempts' | 'run' | 'session'>[],
 ): Record<Bucket, number> {
-  const c = { needs: 0, failed: 0, turn: 0, stalled: 0, working: 0, done: 0 };
+  const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
     const b = bucketOf(r);
     if (b !== 'done' || !isStopped(r)) c[b]++;
@@ -84,6 +100,7 @@ export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: stri
     needs: (n) => tn('{n} needs you', '{n} need you', n),
     failed: (n) => tn('{n} failed', '{n} failed', n),
     turn: (n) => tn('{n} your turn', '{n} your turn', n),
+    review: (n) => tn('{n} review ready', '{n} review ready', n),
     stalled: (n) => tn('{n} stalled', '{n} stalled', n),
     working: (n) => tn('{n} working', '{n} working', n),
     done: (n) => tn('{n} done today', '{n} done today', n),

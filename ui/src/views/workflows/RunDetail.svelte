@@ -2,7 +2,7 @@
   // The run detail (#583, DIRECTION §5.3): result, phases with their agents, last log lines and links, beside the line diagram.
   import { t } from '$lib/i18n/index.svelte';
   import type { SessionId, WorkflowBoardRun } from '$lib/gen';
-  import { reasonOfRun, type RunState } from '$lib/state';
+  import { reasonOfRun, sentence, type RunState } from '$lib/state';
   import { sessions, settings } from '$lib/stores';
   import { Button, Icon, IconButton, StateIcon } from '$lib/ui';
 
@@ -29,7 +29,7 @@
     sessionId ? sessions.runs[sessionId]?.find((r) => r.run_id === run.run_id) : undefined,
   );
   // Why it failed or stopped, else its outcome: replaces the bare status that read "Failed failed" (#651).
-  const reason = $derived(reasonOfRun(run) ?? run.result_status);
+  const reason = $derived(sentence(reasonOfRun(run) ?? run.result_status ?? ''));
   const phases = $derived(detailPhases(run, claude));
   const logs = $derived(claude?.logs.slice(-10) ?? []);
   const browser = $derived(!settings.trackerViews);
