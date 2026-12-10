@@ -243,6 +243,28 @@ test.describe('palette', () => {
     await expect(page.locator('#capture-text')).toHaveValue('zzzqq');
   });
 
+  test('an action run from the palette comes back first under Recent, and a second pick moves to the front (#767)', async ({
+    page,
+  }) => {
+    await boot(page);
+    const run = async (query: string): Promise<void> => {
+      await page.keyboard.press('Control+Shift+K');
+      await page.getByTestId('palette-input').fill(query);
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('palette')).toHaveCount(0);
+    };
+    await run('zoom pane');
+    await run('split right');
+    await page.keyboard.press('Control+Shift+K');
+    await page.getByTestId('palette').waitFor();
+    const rows = page.getByTestId('palette-item');
+    await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Recent');
+    await expect(rows.nth(0).locator('.label')).toHaveText('Split right');
+    await expect(rows.nth(1).locator('.label')).toHaveText('Zoom pane');
+    await page.getByTestId('palette-input').fill('>');
+    await expect(page.getByTestId('palette').locator('.group')).not.toContainText(['Recent']);
+  });
+
   test('⌘P opens the one palette; a project row switches to it (#660)', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+P');

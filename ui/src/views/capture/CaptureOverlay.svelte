@@ -263,7 +263,7 @@
   }
 </script>
 
-<Sheet title={t('New')} side="top" width={560} top="20vh" {onclose}>
+<Sheet title={t('New work')} side="top" width={560} top="20vh" {onclose}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="capture" data-testid="capture" aria-busy={pending > 0} {onkeydown}>
     <TextInput

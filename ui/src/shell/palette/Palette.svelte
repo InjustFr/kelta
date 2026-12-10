@@ -32,6 +32,7 @@
   let query = $state(initialQuery);
   let hits = $state<TicketItem[]>([]);
   let searching = $state(false);
+  let settledFor = $state('');
   let seq = 0;
 
   // Settings keys come from the schema, fetched once per app run.
@@ -42,6 +43,8 @@
   const wantsTickets = $derived(
     !projectsOnly && settings.trackerViews && (!parsed.groups || parsed.groups.includes('Tickets')),
   );
+
+  const searchPending = $derived(wantsTickets && parsed.text.length >= 2 && settledFor !== parsed.text);
 
   const results = $derived.by((): PaletteItem[] => {
     const { groups, text: q } = parsed;
@@ -55,7 +58,8 @@
       return groups || projectsOnly ? local : [...recentItems(base), ...local];
     }
     const found = [...local, ...(wantsTickets ? ticketItems(hits) : [])];
-    return found.length > 0 || groups || projectsOnly ? found : [newWorkItem(q)];
+    if (found.length > 0 || groups || projectsOnly || searchPending) return found;
+    return [newWorkItem(q)];
   });
 
   $effect(() => {
@@ -76,7 +80,10 @@
       } catch {
         // tracker unavailable (no account, offline): the palette still works without tickets
       } finally {
-        if (mine === seq) searching = false;
+        if (mine === seq) {
+          searching = false;
+          settledFor = q;
+        }
       }
     }, 250);
     return () => {

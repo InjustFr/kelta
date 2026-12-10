@@ -63,9 +63,9 @@
   >
   <Button
     size="sm"
-    title={tip(t('New'), 'capture.open')}
+    title={tip(t('New work'), 'capture.open')}
     data-testid="header-new"
-    onclick={() => void dispatch('capture.open')}>{t('New')}</Button
+    onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
   >
 </header>
 
