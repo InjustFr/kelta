@@ -68,6 +68,73 @@ async function twoQuestions(page: Page): Promise<void> {
   });
 }
 
+async function many(page: Page, n: number, tall = false): Promise<void> {
+  await boot(page);
+  await page.evaluate((n) => {
+    const mock = window.__keltaMock!;
+    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    const open = mock.state.projects.filter((p) => p.open && !p.builtin).map((p) => p.id);
+    for (let i = 0; i < n; i++)
+      mock.state.sessions.push({
+        ...structuredClone(src),
+        id: `d-${i}`,
+        title: `Decision ${i}`,
+        name: `Decision ${i}`,
+        work_item_id: null,
+        project_id: open[i % open.length]!,
+      });
+  }, n);
+  await only(
+    page,
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        `d-${i}`,
+        {
+          status_at_ms: Date.now() - (n - i) * 60_000,
+          ask:
+            tall && i % 2
+              ? {
+                  question: `Question ${i}? ${'A long question that wraps over several lines. '.repeat(4)}`,
+                  options: Array.from(
+                    { length: 9 },
+                    (_, o) => `Option ${o} ${'with a long label '.repeat(4)}`,
+                  ),
+                }
+              : { question: `Question ${i}?`, options: ['Alpha', 'Beta'] },
+        },
+      ]),
+    ),
+  );
+}
+
+const placed = (page: Page) =>
+  page.evaluate(() => {
+    const p = document.querySelector<HTMLElement>('[data-testid="decision-panel"]')!;
+    const r = document
+      .querySelector(
+        `[data-testid="home-lane"] [data-testid="home-row"][data-id="${CSS.escape(p.dataset.id!)}"]`,
+      )!
+      .getBoundingClientRect();
+    const l = document.querySelector('[data-testid="home-list"]')!.getBoundingClientRect();
+    return r.top >= p.getBoundingClientRect().bottom - 1 && r.bottom <= Math.min(l.bottom, innerHeight) + 1;
+  });
+
+const BUCKET: Record<string, string> = {
+  question: 'needs',
+  turn: 'turn',
+  keep: 'turn',
+  review: 'review',
+  failed: 'failed',
+};
+async function sameN(page: Page): Promise<void> {
+  const n = Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
+  expect(n).toBeGreaterThan(0);
+  const bucket = BUCKET[(await panel(page).getAttribute('data-kind'))!];
+  await expect(page.locator(`[data-testid="home-headline"] [data-bucket="${bucket}"]`)).toHaveText(
+    new RegExp(`^${n} `),
+  );
+}
+
 const dismissToast = (page: Page) =>
   page.evaluate(() => {
     const t = window.__kelta!.stores.toasts;
@@ -91,6 +158,7 @@ test('two questions: 2 answers the first, then the second shows as 1 of 1', asyn
 test('the next and previous buttons move between decisions (#798)', async ({ page }) => {
   await twoQuestions(page);
   await expect(meta(page)).toContainText('1 of 2');
+  await expect(page.getByTestId('decision-preview')).toHaveCount(0);
   await panel(page).getByTestId('decision-next').click();
   await expect(meta(page)).toContainText('2 of 2');
   await expect(question(page)).toHaveText('Second?');
@@ -260,17 +328,52 @@ test('a review-ready item counts as review ready in the headline and reads the s
   await expect(items.locator('.state').filter({ hasText: 'Your turn' })).toHaveCount(0);
 });
 
-test('the headline need-you, your-turn and failed counts equal the panel of N', async ({ page }) => {
+test('the panel of N equals the headline count of its own kind (#817)', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();
-  const n = Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
-  expect(n).toBeGreaterThan(0);
-  const counts = await page
-    .locator(
-      '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="review"], [data-bucket="failed"])',
-    )
-    .allTextContents();
-  expect(counts.reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0)).toBe(n);
+  await sameN(page);
+});
+
+test('Space follows the decision: every step leaves the target row whole in view below the panel (#817)', async ({
+  page,
+}) => {
+  await many(page, 24);
+  let scrolled = 0;
+  for (let i = 0; i < 24; i++) {
+    const was = (await panel(page).getAttribute('data-id'))!;
+    await page.keyboard.press('Space');
+    await expect(panel(page)).not.toHaveAttribute('data-id', was);
+    await expect.poll(() => placed(page)).toBe(true);
+    await sameN(page);
+    scrolled = Math.max(scrolled, await page.getByTestId('home-list').evaluate((e) => e.scrollTop));
+  }
+  expect(scrolled).toBeGreaterThan(0);
+});
+
+test('a tall panel after short ones never covers the target row (#817)', async ({ page }) => {
+  await many(page, 12, true);
+  for (let i = 0; i < 12; i++) {
+    const was = (await panel(page).getAttribute('data-id'))!;
+    await page.keyboard.press('Space');
+    await expect(panel(page)).not.toHaveAttribute('data-id', was);
+    await expect.poll(() => placed(page)).toBe(true);
+  }
+});
+
+test('the preview lists the next three decisions and a click on one opens it, scrolled into view (#817)', async ({
+  page,
+}) => {
+  await many(page, 24);
+  const items = page.getByTestId('decision-preview-item');
+  await expect(items).toHaveCount(3);
+  const ids = await items.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
+  await page.keyboard.press('Space');
+  await expect(panel(page)).toHaveAttribute('data-id', ids[0]!);
+  await page.waitForTimeout(GUARD);
+  const id = (await items.nth(2).getAttribute('data-id'))!;
+  await items.nth(2).click();
+  await expect(panel(page)).toHaveAttribute('data-id', id);
+  await expect.poll(() => placed(page)).toBe(true);
 });
 
 test('a question on a session with ended runs keeps those runs on Home and the counts consistent (#814)', async ({
@@ -279,21 +382,10 @@ test('a question on a session with ended runs keeps those runs on Home and the c
   await boot(page);
   await page.getByTestId('header-home').click();
   const ENDED = ['wf_f6a7b8c9', 'wf_r0a7b8c9d', 'wf_r1a7b8c9d', 'wf_r2a7b8c9d', 'wf_r3a7b8c9d'];
-  const panelN = async () => Number(/of (\d+)/.exec((await meta(page).textContent()) ?? '')?.[1]);
-  const headlineN = async () =>
-    (
-      await page
-        .locator(
-          '[data-testid="home-headline"] :is([data-bucket="needs"], [data-bucket="turn"], [data-bucket="review"], [data-bucket="failed"])',
-        )
-        .allTextContents()
-    ).reduce((a, c) => a + Number(/\d+/.exec(c)?.[0] ?? 0), 0);
   await expect(meta(page)).toBeVisible();
   for (const id of ENDED)
     await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
-  const waitingBefore = await panelN();
-  expect(waitingBefore).toBeGreaterThan(0);
-  expect(await headlineN()).toBe(waitingBefore);
+  await sameN(page);
 
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
@@ -306,9 +398,7 @@ test('a question on a session with ended runs keeps those runs on Home and the c
   await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`)).toHaveCount(1);
   for (const id of ENDED)
     await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveCount(1);
-  const waitingAfter = await panelN();
-  expect(waitingAfter).toBeGreaterThanOrEqual(waitingBefore);
-  expect(await headlineN()).toBe(waitingAfter);
+  await sameN(page);
 });
 
 test('a failed run row never restarts the session that is asking (#814)', async ({ page }) => {
