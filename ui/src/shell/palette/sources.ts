@@ -216,7 +216,7 @@ export function actionItems(): PaletteItem[] {
       a.context !== 'external' &&
       // #502: only on a live Claude in no work item, as the sidebar menu.
       (a.id !== 'session.make_work' || (focused !== null && canMakeWorkItem(focused))) &&
-      !['palette.open', 'project.switcher', 'project.open'].includes(a.id) && // they open this palette (#660)
+      !['palette.open', 'project.switcher', 'project.open', 'tickets.refresh'].includes(a.id) && // they open this palette (#660); refresh needs the focused list
       !a.id.startsWith('project.goto.') &&
       !a.id.startsWith('tool.goto.') &&
       hasAction(a.id) &&

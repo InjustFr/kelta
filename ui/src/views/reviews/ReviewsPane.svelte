@@ -817,7 +817,6 @@
     gap: var(--k-space-4);
     min-height: var(--k-toolbar-height);
     padding: 0 var(--k-space-3) 0 var(--k-space-4);
-    border-bottom: 1px solid var(--rule-1);
   }
 
   .asof {
