@@ -60,6 +60,7 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   await expect(block(page).locator('use[href="#i-folder-git-2"]')).toHaveCount(1);
   await expect(block(page).locator('svg.k-icon').first()).toHaveAttribute('aria-hidden', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0); // no onboarding sheet any more
+  await expect(pane(page).getByTestId('home-headline')).toHaveCount(0);
   await block(page).getByRole('button', { name: 'Add project...' }).click();
   await expect(page.getByTestId('project-path')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -134,6 +135,9 @@ test('projects, nothing running: the open projects as headers; j then Enter open
     () => window.__kelta!.stores.projects.list.filter((p) => p.open && !p.builtin).length,
   );
   await expect(rows).toHaveCount(open);
+  await expect(pane(page).getByTestId('home-headline')).toHaveText(
+    `Nothing needs you. ${open} projects, no work yet.`,
+  );
   const second = await rows.nth(1).getAttribute('data-project');
   await page.keyboard.press('j');
   await page.keyboard.press('Enter');

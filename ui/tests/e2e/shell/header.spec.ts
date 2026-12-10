@@ -1,7 +1,7 @@
 // The app header (#655): the mark, Home, Terminals with its count, Find work and New; nothing else.
 import { expect, test } from '@playwright/test';
 
-import { boot, customChrome } from './helpers';
+import { boot, cssColor, customChrome } from './helpers';
 
 test.describe('app header', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -60,6 +60,40 @@ test.describe('app header', () => {
     expect((await row('shop-t1').boundingBox())!.height).toBe(32);
   });
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`mark lamp, ${colorScheme}`, () => {
+    test.use({ colorScheme, viewport: { width: 1440, height: 900 } });
+
+    test('the mark’s upper branch is amber iff decisions wait (#820)', async ({ page }) => {
+      await boot(page);
+      const header = page.getByTestId('app-header');
+      const mark = header.getByTestId('mark');
+      const upper = mark.locator('line.upper');
+      const shot = async (name: string) => {
+        const path = test.info().outputPath(`header-${name}-${colorScheme}.png`);
+        await header.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        await test.info().attach(`header-${name}-${colorScheme}`, { path, contentType: 'image/png' });
+      };
+      await expect(page.getByTestId('header-home-count')).toHaveText('7');
+      await expect(mark).toHaveClass(/\blit\b/);
+      await expect(upper).toHaveCSS('stroke', await cssColor(page, 'var(--signal-mark)'));
+      await shot('lit');
+      await page.evaluate(() => {
+        const mock = window.__keltaMock!;
+        for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
+        mock.state.sessions.length = 0;
+        mock.emit({ type: 'outside.removed', id: 'out-1' });
+        mock.state.workflowRuns.length = 0;
+        mock.emit({ type: 'workflow.updated', run: {} as never });
+      });
+      await expect(page.getByTestId('header-home-count')).toHaveCount(0);
+      await expect(mark).not.toHaveClass(/\blit\b/);
+      await expect(upper).toHaveCSS('stroke', await cssColor(page, 'var(--line-teal)'));
+      await shot('unlit');
+    });
+  });
+}
 
 // One line at 900x600, in every language and with the macOS traffic lights over its left end.
 for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
