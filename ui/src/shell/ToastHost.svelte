@@ -23,6 +23,9 @@
     <div
       role="presentation"
       animate:glide
+      onmousedown={(e) => {
+        if ((e.target as Element).closest('button')) e.preventDefault();
+      }}
       out:fadeMove={{ x: 16 }}
       onpointerenter={() => toasts.pause(entry.id)}
       onpointerleave={(e) => {
