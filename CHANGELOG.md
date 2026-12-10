@@ -2,6 +2,13 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.35.0](https://github.com/InjustFr/kelta/compare/v1.34.0...v1.35.0) (2026-12-10)
+
+### Features
+
+* **ui:** Home rows on two lines with the name above, a continuous project line, quiet group headers and thicker lanes ([#917](https://github.com/InjustFr/kelta/issues/917)) ([dbc7769](https://github.com/InjustFr/kelta/commit/dbc7769543615282d06376a73eb1ef9424e2a706))
+* **ui:** steer a workflow run from its page: pause, continue, redirect, fix with Claude ([#911](https://github.com/InjustFr/kelta/issues/911)) ([1bed29a](https://github.com/InjustFr/kelta/commit/1bed29a5d91ae8819ad728dfa96a342bc15ad103))
+
 ## [1.34.0](https://github.com/InjustFr/kelta/compare/v1.33.0...v1.34.0) (2026-12-10)
 
 ### Features
