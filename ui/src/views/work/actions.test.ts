@@ -86,6 +86,7 @@ describe('L9 actions', () => {
     expect(ui.view).toBeNull();
     const l = layout.get('shop');
     expect(l?.active_tab).toBe('overview');
+    expect(l?.tabs.find((t) => t.id === 'overview')?.title).toBe('Tickets and pull requests');
     const root = l?.tabs.find((t) => t.id === 'overview')?.root;
     expect(root).toMatchObject({
       type: 'split',
