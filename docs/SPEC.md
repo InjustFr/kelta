@@ -14,7 +14,7 @@ Glossary: **Project** = named set of local repos + tracker binding + code-host b
 ├──────────────────────────────────────────────────────────────────────────┤
 │ 2 need you, 1 failed, 4 working, 2 done today.                           │
 │ ┌──────────────────────────────────────────────────────────────────────┐ │
-│ │ Needs you · 1 of 2, waiting 4 min                                    │ │
+│ │ Needs you · 1 of 2, waiting 4 min   SHOP-142 Rate-limit login ▍ Shop │ │
 │ │ Which ledger is the source of truth?                                 │ │
 │ │ 1 Billing DB   2 Stripe   3 Both, reconciled nightly                 │ │
 │ │ Or answer in your own words, ↩ sends                                 │ │
@@ -27,13 +27,13 @@ Glossary: **Project** = named set of local repos + tracker binding + code-host b
 │ ├─ Add --json to kt status       ●────●────●────◉····○   Failed    3 min │
 │                                                                          │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ J K Move   ↩ Open   Space Next decision   N New work                     │ ← key footer, 28px
+│ J K Move   ↩ Open   1–3 Answer   R Write a reply   Space Next decision   │ ← key footer, 28px
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **App header** (`AppHeader.svelte`, 44 px; DESIGN §6.3): the mark, **Home** (`⌘0`), **Terminals** with the open-tab count, **Find work** (`⌘K`) and **New** (`⌘N`). Queue, Tickets and Pull requests have no entry there: with the tracker setting on they open from their keys and the palette.
 - **Sidebar** (`Sidebar.svelte`, Terminals only; DESIGN §6.2): one row per open tab across projects (`⌘1`–`⌘9`), a footer with the Claude usage line, "Restart needed" or "Update ready · Restart", and Settings. 264 px by default, 200–360 px by dragging its edge, `rail.toggle` hides it; there is no icon column. A global view renders outside any project and does not change the active project. Kelta reopens on the last place, a global one or a project. Tools are not in the sidebar: a terminal tool opens zoomed in the current tab (§3.5).
-- **View header** (`ViewHeader`, 40 px, top of the content; DESIGN §6.3): under the app header: bare on Home, "Home › {title}" on a session page, and in Terminals the tab's icon or state, the project and branch and at most two controls. With custom decorations the macOS traffic lights sit in the app header and the view header carries Kelta's Linux window buttons (so it is not bare on Home there); with native ones the window title follows the view.
+- **View header** (`ViewHeader`, 40 px, top of the content; DESIGN §6.3): under the app header: bare on Home, "Home › {title}" on a session page (bare there too in compact density), and in Terminals the tab's icon or state, the project and branch and at most two controls. With custom decorations the macOS traffic lights sit in the app header and the view header carries Kelta's Linux window buttons (so it is not bare on Home there); with native ones the window title follows the view.
 - **Switching projects** never stops or pauses sessions; attention keeps updating on Home and in the sidebar. Target ≤ 50 ms warm.
 - **Panes** contain: terminal, web tool, plugin screen, Home (`overview`), the session page (`work_item`), Settings, Diagnostics, and with the tracker setting on Tickets (list/board), Ticket detail, Pull requests, Review detail and Queue (`inbox`). Drag the gutter to resize; zoom a pane; move a pane to its own window (`pane.detach`, #342) and back. A pane gets a label row only when its tab has two or more panes; pane actions are in the palette, the keys and the label row's right-click menu. Closing a pane with a live session asks first: kill the process, move it to the background, or cancel. **Background sessions** stay listed in the palette (Sessions).
 - **Info drawer** (`⌘I`, 320 px, per tab; DESIGN §6.4): the Claude task list, files touched, workflow runs, worktree, model and spend; with the tracker setting on, also Ticket, Changes and Pull request.
@@ -209,7 +209,7 @@ The palette (`Cmd+K`) lists recent places, sessions and workflow runs first with
 
 In-view single keys (only when a list or board has focus, never in terminals; `keys.list_keys = false` turns the printable ones off, SETTINGS §2 `[keys]`). Where a key does not apply, nothing happens.
 - **Home:** `j` `k` or arrows move, `Enter` opens the session page, `→` unfolds the done row, `Space` the next decision, `1`–`9` answer the decision panel, `r` replies in it, `d` diff, `a` approve merge, `⌘⌫` drops (asks inline, then a 10 s undo), `u` undoes, `n` New, `Esc` cancels a drop, then clears the filter, then folds Since you looked, then goes back.
-- **Session page:** `Esc` back, `t` opens the terminal, `r` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops. Failed: `1` Retry, `2` Open terminal. In review: `a` approves and merges after CI (`u` cancels the merge), `[` `]` move between files, `j` `k` between lines, `,` `.` between hunks, `c` comments on the line, `v` marks it viewed.
+- **Session page:** `Esc` back, `t` opens the terminal, `r` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `a`/`u` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `a` approves and merges after CI (`u` cancels the merge), `[` `]` move between files, `j` `k` between lines, `,` `.` between hunks, `c` comments on the line, `v` marks it viewed.
 - **Compare:** `←` `→` focus an attempt, `1`–`9` select it, `Enter` opens its diff (`Esc` goes back), `d` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
 - **Every tracker list** (with `app.tracker_views` on: Queue, Tickets, Pull requests): `j` `k` or arrows move, `Home` `End`, `Enter` opens or acts, `/` filters, `R` refreshes.
 - (with `app.tracker_views` on) **Tickets:** `Space` split, `Shift+Enter` standalone detail, `g` focus the detail, `1` `2` `3` Who, `v` source menu, `G` group by, `f` `s` current sprint, `x` select (`Shift+j` / `Shift+k` extend, `Esc` clears), `b` mark for batch start (`Mod+Enter` starts the marked; the row says `marked`), `m` move, `E` move to step, `a` assign me, `A` unassign, `c` comment, `o` browser, `p` / `P` PR in Kelta / browser, `s` / `S` start work with / without the sheet, `w` Run workflow, `t` Tags; board: `h` `l` or arrows between columns, `Shift+←` `Shift+→` move the card. The detail has its own keys (§3.4b).

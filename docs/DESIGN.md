@@ -165,7 +165,7 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-radius-screen` | `0` | panes sit flush |
 | `--k-gap` | `0px` | pane gap, kept for plugins |
 
-Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`.
+Compact density switches on by itself below 700px of height or 1100px of width (`COMPACT` in `lib/ui/density.ts`): tokens.css swaps the values and components use the same `@media`. The two limits do different jobs (`COMPACT_HEIGHT`, `COMPACT_WIDTH`). Either one gives the dense sizes above, the compact decision panel and the compact Home headline, so a short but wide window keeps its columns. Only width (`COMPACT_WIDTH`, `narrow`) turns the session page into tabs and its strip into 3 names (§6.9); height alone only folds the ship panel into a bar under the centre.
 
 Panes, the sidebar and detail panels have no radius. Borders are 1px `--k-line` between regions only. Lists have no card borders: rows are separated by space. No shadows: floating layers carry a 1px `--rule-2` ring (`--k-shadow`). Radii are 4, 6 and 8px, nothing above.
 
@@ -329,7 +329,9 @@ The cursor is neutral, never project-coloured.
 | Finished | "Finished" | `circle-check` | ink-2 | exited 0, dormant, unknown; leaves the lists 24 h after its last output and stays in the palette | final status `completed`; `killed` reads "Stopped" |
 
 - `stateOf`, `stateOfRun` and `stateOfOutside` in `$lib/state.ts` are the only place these rules live. `STALL_MS` is 10 minutes and `FINISHED_LIST_MS` is 24 hours. `STATE_MARK` sends each state to its mark colour: amber only for Needs you and Your turn, red only for Failed. `reasonOf` and `reasonOfRun` give a failed session's or run's reason.
-- Home's decisions add the word "Review ready" (`DECISION_WORD`, `views/home/rows.ts`) for a Your turn whose pull request is green and merges by hand. The full status vocabulary is Needs you, Your turn, Working, Stalled, Failed, Finished or Stopped, Review ready, Merged and Released.
+- Home's decisions add the word "Review ready" (`DECISION_WORD`, `views/home/rows.ts`) for a Your turn whose pull request is green and merges by hand. `wordOf` and `shownState` (`views/home/lanes.ts`) give a row its word and state, and the Home row, the session page and the palette all read them, so one item shows one word everywhere. A Review ready row counts as "review ready" in the headline and the lane headers, not as Your turn. The full status vocabulary is Needs you, Your turn, Working, Stalled, Failed, Finished or Stopped, Review ready, Merged and Released.
+- A reason never repeats the state word. `reasonOfRun` gives "{phase}: {error}", "at {phase}", "at merge: {error}" or "blocked by {error}" for a Failed run, and "Stopped" for a killed one; `reasonOf` gives a session's.
+- One source names an item's stations: `stationsOf` (`views/home/lanes.ts`) returns a run's declared phases, else Plan, Build, Review, Ship and Done, and which one the item is at. The line track's tooltip, the session page's strip and the palette's run detail all read it, so the three never name a different station.
 - A state is always a word; the icon may sit beside it but never replaces it.
 - Stalled comes from `SessionInfo.last_output_ms` (core stamps it at most once a second) compared with the clock at render; no timer runs for it.
 - Time in state comes from `SessionInfo.status_at_ms` (core stamps each status or attention change, in memory only); Home shows it as "4 min" or "6 h 40 min".
@@ -347,7 +349,7 @@ Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never 
 ### 6.3 App header and view header
 
 - The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`), the Home tab, the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
-- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}". In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
+- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
 With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
 
@@ -376,8 +378,8 @@ Panes and the Info drawer belong to Terminals.
 
 Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by project, each on its own line track (§6.10):
 
-- The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
-- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "Needs you · 1 of 3, waiting 4 min", followed by the decision's own row, the question in `--type-question`, the numbered options and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence and, for a permission prompt, the note that Always allow adds the command. Options by kind (`KINDS`):
+- The headline (`--type-status`) is a run of phrase buttons from `lanes.ts` `phrases(counts())`, for example "2 need you, 1 failed, 1 review ready, 4 working, 2 done today." A click filters the list to that phrase and `Esc` clears it. "Nothing needs you." leads when no decision is open. One function (`counts()`) feeds the headline and the lane headers.
+- The decision panel (`DecisionPanel.svelte`) shows one decision at a time, sticky under the headline and at least `--k-h-decision` high. Its meta line reads "{what} · {i} of {n}, waiting {time}" on the left ("Needs you · 1 of 3, waiting 4 min", {what} from `DECISION_WORD`), and on the right the item's key and title, its line swatch and its project. Under it come the question once in `--type-question` (`--type-title` and 2 lines in compact density), the numbered options and the reply field "Or answer in your own words, ↩ sends", then Claude's context sentence (one line in compact density) and, for a permission prompt, the note that Always allow adds the command. The decision's own row stays in its lane, where a 2px `--signal` inset on its left edge marks it as the panel's target. Options by kind (`KINDS`):
   - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
   - Review ready: Approve and merge, Open the review.
   - Failed: Retry, Open, and Drop.
@@ -387,7 +389,7 @@ Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by proj
 - A lane is a project: a 28px header (the line swatch, name, base branch, counts in words) and a 4px trunk in the project's colour down the left gutter. A header row names the stations once (Plan, Build, Review, Ship, Done), then "Status" and "In state" head the last two columns. Each 28px row branches off the trunk at 45° into its own track: title (300px at most, the full title after 500 ms of hover), track 280px, the status word (Needs you in amber, Failed in red, the reason after it), time in the state.
 - Inside a lane, Needs you, Your turn and Failed are pinned on top (oldest first), the rest by start time, ties by title then id. Rows never reorder while Home holds focus or the pointer: a change applies on blur or after 2 s without a key or click. A click selects a row, a double click or `↩` opens its session page, and `→` unfolds "N done today"; older finished work leaves Home and stays in Find work. A project with nothing open shows its header only.
 - Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
-- The 28px key footer (`shell/KeyFooter.svelte`) shows only the keys that apply: Move, Open, Next decision, Diff, Approve merge, Drop, Undo, New work and Find work.
+- The 28px key footer (`shell/KeyFooter.svelte`) shows only the keys that apply: Move, Open, then the panel's `1`-`N` Answer and `R` Write a reply, Next decision, Diff, Approve merge, Drop, Undo, New work and Find work. When the keys do not fit on one line it drops whole items from the end rather than wrapping a hint.
 
 The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, use Home's row grammar through the `.k-signal-row` class (`styles/base.css`): a 1px `--rule-1` rule under each row, at least `--k-h-lane` high (two lines when the row has a detail line), `--type-body`, the `--surface-1` fill and the 3px ink bar when selected. Group headers use `--type-lane`, column headers `--type-station`. Each title starts with its state mark (`StateIcon`): Needs you when the move is yours, Failed when a check or step failed, Finished when done, none while it waits on someone else. These views use the Signal colour names only; `styles/chrome.test.ts` keeps the old names out of them.
 
@@ -396,16 +398,17 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 `views/session/SessionPage.svelte` (`page.ts`, `review.svelte.ts`) is one piece of work. A session opens it from its Home row, `Esc` returns to the same row. A missing work item shows "Work item not found." (§6.13).
 
 - The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline.
-- The strip map (`StripMap.svelte`) shows the run's phases or the five stations with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI.
-- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre.
+- The strip map (`StripMap.svelte`) shows the run's phases or the five stations with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI. In compact density the notes move into each station's tooltip.
+- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre. Below 700px of height the ship panel becomes a 56px bar under the centre and the left column keeps its width (316px, or 260px below 1280px), so a short but wide review keeps its columns.
 - The centre depends on the state:
   - Working, Needs you, Your turn: `ClaudeCentre.svelte`, with the reply field "Write to Claude while it works". On Your turn the reply field takes focus.
   - Failed: `FailedCentre.svelte` with "Why it failed", "Failing check: {name}", Retry (`1`), Open terminal (`2`) and Drop.
   - In review (a pull request is open and it is your turn, or the work finished): `DiffView.svelte` and, on the right, the 340px `ShipPanel.svelte` with "Approve and merge after CI", "Then deploy to production", Request changes and Cancel the merge.
   - Keep one attempt: Compare (§6.15).
   - Finished or anything else: "Claude's last message".
-- In compact density the page uses tabs (Session, Diff or Attempts, Claude's plan, Pull request, Log) and the ship panel becomes a 56px bar.
-- The key footer follows the state (§7).
+- Below 1100px of width, and only then, the page uses tabs (Session, Diff or Attempts, Claude's plan, Pull request, Log) and the ship panel is a 56px bar under the content; the strip names the current station and its neighbours (3 names). `Tabs` (`$lib/ui/Tabs.svelte`) move focus and selection with `←` and `→`.
+- The centre's keys work from every tab: pressing one switches to the centre and acts there (Retry and Open terminal on a failed item; the file, line, hunk, comment and viewed keys in review). `A` and `U` act in the ship bar, which stays visible on every tab. The page's own keys (`T`, `R`, `Esc`, `⌘.`, `⌘⌫`) work on every tab too.
+- The key footer follows the state (§7). It lists the page's own keys first (answers, review or Compare keys, reply, Drop) and `Esc`, `T`, `⌘.` and `⌘K` last, and `KeyFooter` hides whole items that would wrap.
 
 ### 6.10 Line track
 
@@ -430,7 +433,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 - Button: 32px high (28px for `sm`), radius `--k-r-control`. Default: `--k-raised` with a 1px `--k-line`. Primary: `--k-primary` fill and `--k-primary-ink`. Danger: `--k-danger` fill. Ghost: transparent with a 1px `--k-line-strong` outline. Labels name the action ("Start", "Open").
 - TextInput and Select: 1px `--k-line-strong`, radius `--k-r-control`. Focus is the focus ring.
 - Toggle: the thumb carries a notch on the on side, so state is not colour-only.
-- Tabs: text only; the active tab is 600 with a 2px underline.
+- Tabs: text only; the active tab is 600 with a 2px underline. `←` and `→` move focus and selection to the next enabled tab, wrapping.
 - Kbd: one quiet mark per chord in mono 12. macOS writes `⌘⇧K` as one word, Linux joins keys with `+` (`Ctrl+Shift+K`). Inside a Button the chord is plain glyphs, not a keycap.
 - Settings: one layout grammar for every section (`views/settings/layout/`): section head, `SectionForm`, groups, rows and cards. Sections add no layout CSS of their own. Settings belongs to no project: it opens over the window like the global views, `Esc` or `⌘,` closes it.
 - Path fields: a text input with a **Browse…** button that opens the system picker. Cancel leaves the field alone; typing the path stays possible.
@@ -497,7 +500,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `compare.*` in `actions.rs`):
 
 - Home: `J` `K` or the arrows move, `↩` opens, `→` unfolds the done row, `Space` goes to the next decision, `1`-`9` answer the panel, `R` replies in the panel, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast), `U` undo, `N` new work. `Esc` follows §6.8.
-- Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
+- Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `A`/`U` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
 - Compare: `←` `→` focus an attempt, `1`-`9` select it, `↩` opens its diff (`Esc` goes back), `D` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
 
 `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. Buttons carry theirs in the tooltip.
