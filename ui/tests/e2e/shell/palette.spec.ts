@@ -319,7 +319,7 @@ test.describe('palette', () => {
   test("⌘J opens the first decision's session page in Home's order", async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+J');
-    await expect(page.getByTestId('jump-hud')).toContainText(/^Your turn · .+, 1 of \d+/);
+    await expect(page.getByTestId('jump-hud')).toContainText(/^Failed · #138, 1 of \d+/);
     await expect(page.getByTestId('session-page')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
     expect((await callsOf(page, 'session_kill')).length).toBe(0);

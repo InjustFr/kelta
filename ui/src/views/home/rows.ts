@@ -402,7 +402,18 @@ export function inLane<T extends BaseRow>(a: T, b: T): number {
   );
 }
 
-/** The decisions waiting (#651, #656), in the order Home shows them: lane by lane in `rail` order, inside a lane Needs you, then Your turn, Review ready and keep-one, then Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
+/** A row's section in its lane: the plain rows first (''), then one per workflow and phase list, led by a newline so a run is never ''. */
+export const sectionOf = (r: Pick<BaseRow, 'run'>): string =>
+  r.run ? ['', r.run.workflow, ...(r.run.phases ?? [])].join('\n') : '';
+
+/** Code-unit order: `localeCompare` ignores the separator and would interleave two groups. */
+export const bySection = (a: Pick<BaseRow, 'run'>, b: Pick<BaseRow, 'run'>): number => {
+  const x = sectionOf(a);
+  const y = sectionOf(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/** The decisions waiting (#651, #656), in the order Home shows them: lane by lane in `rail` order, inside a lane the plain rows then each workflow group, in a section Needs you, then Your turn, Review ready and keep-one, then Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
 export function decisions<T extends BaseRow = BaseRow>(
   rows: readonly T[] = homeRows() as T[],
   rail: readonly ProjectInfo[] = railProjects(),
@@ -411,7 +422,7 @@ export function decisions<T extends BaseRow = BaseRow>(
     const i = rail.findIndex((p) => p.id === r.project?.id);
     return i < 0 ? rail.length : i;
   };
-  return rows.filter((r) => kindOf(r)).sort((a, b) => lane(a) - lane(b) || inLane(a, b));
+  return rows.filter((r) => kindOf(r)).sort((a, b) => lane(a) - lane(b) || bySection(a, b) || inLane(a, b));
 }
 
 /** `attention.next` / `attention.prev`: the decisions in `decisions()` order, cycling; HUD `Needs you · SHOP-142, 2 of 5`. */

@@ -353,7 +353,7 @@ describe('a run folds into its session row (#696)', () => {
     expect(isRunRow(rows[0]!)).toBe(false);
     expect(rows[0]!.run?.run_id).toBe(RUN);
     expect(rows[0]!.state).toBe('working');
-    expect(trackOf(rows[0]!).at).toBe('plan');
+    expect(trackOf(rows[0]!)).toMatchObject({ at: 1, station: 'Spec' });
   });
 
   it('a session that launched several unrelated runs lists each run once, its own ticket folded', () => {

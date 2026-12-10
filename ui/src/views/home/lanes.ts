@@ -1,21 +1,12 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo, WorkItem } from '$lib/gen';
-import { msg, t, tn } from '$lib/i18n/index.svelte';
+import { t, tn } from '$lib/i18n/index.svelte';
 import { isRunning, reasonOf, reasonOfRun, STATE_WORD, stateOf, type RunState } from '$lib/state';
-import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
+import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { DECISION_WORD, inLane, isRunRow, kindOf, type HomeRow } from './rows';
-
-/** The names of the list header's five stations (#650). */
-export const STATION_WORD: Record<LineStage, string> = {
-  plan: msg('Plan'),
-  build: msg('Build'),
-  review: msg('Review'),
-  ship: msg('Ship'),
-  done: msg('Done'),
-};
+import { DECISION_WORD, inLane, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
 
 const STATE_LINE: Record<RunState, LineState> = {
   needs: 'needs',
@@ -36,26 +27,24 @@ export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string 
 
 const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.pr?.state === 'merged';
 
-/** The one list of stations an item names everywhere: a run's declared phases, else the five line stations. */
-export function stationsOf(r: Shape): { titles: string[]; at: number; slot: LineStage } {
-  const merged = isMerged(r);
-  const pr = !!r.item?.pr_url;
+/** A run's declared phases are its stations; a row with none has no track. */
+export function stationsOf(r: Shape): { titles: string[]; at: number } {
   const phases = r.run?.phases ?? [];
-  if (!phases.length) {
-    const slot = merged ? 'done' : lineStage(r.run?.phase, pr);
-    return { titles: LINE_STAGES.map((s) => t(STATION_WORD[s])), at: LINE_STAGES.indexOf(slot), slot };
-  }
   const phase = r.run?.phase.trim().toLowerCase() ?? '';
   const found = phases.findIndex((p) => p.trim().toLowerCase() === phase);
-  const at = merged ? phases.length - 1 : Math.max(0, found);
-  const slot = merged ? 'done' : lineStage(found < 0 ? r.run?.phase : phases[found], pr);
-  return { titles: phases, at, slot };
+  return { titles: phases, at: isMerged(r) ? phases.length - 1 : Math.max(0, found) };
 }
 
-/** Where the row sits on its LineTrack (#650), and the station's name. */
-export function trackOf(r: Shape): { at: LineStage; state: LineState; station: string } {
-  const { titles, at, slot } = stationsOf(r);
-  return { at: slot, state: isMerged(r) ? 'merged' : STATE_LINE[shownState(r)], station: titles[at]! };
+/** Where a workflow row sits on its LineTrack (#650), and the station's name; null for a row without steps. */
+export function trackOf(r: Shape): { at: number; count: number; state: LineState; station: string } | null {
+  const { titles, at } = stationsOf(r);
+  if (!titles.length) return null;
+  return {
+    at,
+    count: titles.length,
+    state: isMerged(r) ? 'merged' : STATE_LINE[shownState(r)],
+    station: titles[at]!,
+  };
 }
 
 export function statusOf(word: string, detail: string | null, item?: WorkItem | null): string {
@@ -104,7 +93,7 @@ export function counts(
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
     const b = bucketOf(r);
-    if (b !== 'done' || !isStopped(r)) c[b]++;
+    if (b !== 'done' || (r.run && !isStopped(r))) c[b]++;
   }
   return c;
 }
@@ -125,14 +114,33 @@ export function phrases(c: Record<Bucket, number>): { bucket: Bucket; text: stri
 export const idlePhrase = (projects: number): string =>
   tn('{n} project, no work yet.', '{n} projects, no work yet.', projects);
 
-export interface Lane {
-  /** Project id; '' is the lane of rows with no known project. */
+export interface Group {
+  /** Unique across lanes: expanded folds are keyed by it. */
   key: string;
-  project: ProjectInfo | null;
+  workflow: string;
+  phases: string[];
   open: HomeRow[];
   /** Finished today: the fold. */
   done: HomeRow[];
 }
+
+export interface Lane {
+  /** Project id; '' is the lane of rows with no known project. */
+  key: string;
+  project: ProjectInfo | null;
+  /** Rows with no run: they have no state of their own and never count as done. */
+  plain: HomeRow[];
+  groups: Group[];
+}
+
+export const openOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
+  ...l.plain,
+  ...l.groups.flatMap((g) => g.open),
+];
+export const rowsOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
+  ...l.plain,
+  ...l.groups.flatMap((g) => [...g.open, ...g.done]),
+];
 
 /** Rows already in `held` keep that order; the others follow in their incoming order. */
 export function holdOrder<T extends { id: string }>(rows: readonly T[], held: readonly string[]): T[] {
@@ -146,12 +154,14 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
 /**
  * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready, keep-one), then Failed, each oldest first, then the rest by start time; ties by title, id.
  * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
+ * `heldIn`: the section each held row had when the hold began, so a row whose run came or went keeps its place.
  */
 export function lanes(
   rows: readonly HomeRow[],
   projects: readonly ProjectInfo[],
   now: number,
   held: readonly string[] | null = null,
+  heldIn: ReadonlyMap<string, string> = new Map(),
 ): Lane[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const keep = held ? new Set(held) : null;
@@ -159,14 +169,32 @@ export function lanes(
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
     const mine = rows.filter((r) => laneOf(r) === key);
-    const open = mine.filter((r) => r.state !== 'finished' || keep?.has(r.id)).sort(inLane);
-    const done = mine
-      .filter((r) => r.state === 'finished' && !isStopped(r) && !keep?.has(r.id) && r.at >= midnight)
-      .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
-    return { key, project, open: held ? holdOrder(open, held) : open, done };
+    const isOpen = (r: HomeRow) => r.state !== 'finished' || keep?.has(r.id);
+    const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
+    const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
+    const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));
+    const byKey = new Map<string, Group>();
+    for (const r of mine.filter((x) => sectionIn(x))) {
+      const section = sectionIn(r);
+      const [, workflow = '', ...phases] = section.split('\n');
+      const g = byKey.get(section) ?? { key: `${key}\n${section}`, workflow, phases, open: [], done: [] };
+      byKey.set(section, g);
+      if (isOpen(r)) g.open.push(r);
+      else if (r.state === 'finished' && !isStopped(r) && r.at >= midnight) g.done.push(r);
+    }
+    const groups = [...byKey.entries()]
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+      .map(([, g]) => g)
+      .map((g) => ({
+        ...g,
+        open: ordered(g.open),
+        done: g.done.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)),
+      }))
+      .filter((g) => g.open.length || g.done.length);
+    return { key, project, plain, groups };
   };
   const all = [...projects.map((p) => make(p.id, p)), make('', null)];
-  return all.filter((l) => l.open.length || l.done.length || (l.project && !l.project.builtin));
+  return all.filter((l) => rowsOf(l).length || (l.project && !l.project.builtin));
 }
 
 /** A row's time in its state: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". Always with units. */

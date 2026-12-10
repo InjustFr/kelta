@@ -74,6 +74,16 @@ test('the page header and strip of the shop Claude session', async ({ page }) =>
   await expect(page.locator('[data-testid="strip-map"] li[aria-current="step"]')).toHaveText(/Spec/);
 });
 
+test('a plain session page has no strip map: the header goes straight to the columns', async ({ page }) => {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  const plain = page.locator('[data-testid="home-lane"] > [data-testid="home-row"]').first();
+  const id = (await plain.getAttribute('data-id'))!;
+  await openPage(page, id);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
+  await expect(page.getByTestId('strip-map')).toHaveCount(0);
+});
+
 test('after ⌘. the page keeps its Home row: status, the run phases, and Esc selects that row (#722)', async ({
   page,
 }) => {

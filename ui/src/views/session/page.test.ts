@@ -23,10 +23,8 @@ describe('stations', () => {
     expect(states(s)).toEqual([...Array(6).fill('passed'), 'now', 'ahead', 'ahead']);
   });
 
-  it('a plain session: the five line stations, at Build', () => {
-    const s = stations({ state: 'working', run: null, item: null });
-    expect(s.map((x) => x.title)).toEqual(['Plan', 'Build', 'Review', 'Ship', 'Done']);
-    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
+  it('a plain session has no stations', () => {
+    expect(stations({ state: 'working', run: null, item: null })).toEqual([]);
   });
 
   it('a failed run ends at its phase', () => {
@@ -53,15 +51,8 @@ describe('stations', () => {
     expect(states(s)).toEqual(['passed', 'passed', 'now']);
   });
 
-  it('a finished plain session stays at its station', () => {
-    const s = stations({ state: 'finished', run: null, item: null });
-    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
-  });
-
-  it("a run that declares no phases reads the five line stations, at its phase's", () => {
-    const s = stations({ state: 'working', run: run({ phase: 'Code' }), item: null });
-    expect(s.map((x) => x.title)).toEqual(['Plan', 'Build', 'Review', 'Ship', 'Done']);
-    expect(states(s)).toEqual(['passed', 'now', 'ahead', 'ahead', 'ahead']);
+  it('a run that declares no phases has no stations', () => {
+    expect(stations({ state: 'working', run: run({ phase: 'Code' }), item: null })).toEqual([]);
   });
 });
 

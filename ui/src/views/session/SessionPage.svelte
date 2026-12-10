@@ -99,7 +99,7 @@
   const ci = $derived(pr?.ci ? ciGlyph(pr.ci).label : null);
   const shape = $derived({ state: phase, run, item });
   const strip = $derived(row || item ? stations(shape) : []);
-  const line = $derived(trackOf(shape).state);
+  const line = $derived(trackOf(shape)?.state ?? 'working');
   const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
   const notes = $derived(
     strip.map((s, i) =>
@@ -299,6 +299,7 @@
 <section
   class="session"
   class:empty={!row && !item}
+  class:no-strip={!strip.length}
   data-page
   data-testid="session-page"
   data-id={row?.id ?? content.id}
@@ -372,7 +373,9 @@
         {/if}
       </div>
     </header>
-    <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
+    {#if strip.length}
+      <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
+    {/if}
     <div class="cols">
       {#if narrow.current && sides.length > 1}
         <Tabs items={sides} bind:value={pick} label={t('Session')} />
@@ -470,6 +473,10 @@
 
   .session:focus-visible {
     outline: none;
+  }
+
+  .session.no-strip {
+    grid-template-rows: 72px minmax(0, 1fr) auto;
   }
 
   .session.empty {
