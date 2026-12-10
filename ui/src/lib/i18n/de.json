@@ -2914,7 +2914,6 @@
   "Pick a folder with a git repository. Kelta finds its repos and remotes.": "Wählen Sie einen Ordner mit einem Git-Repository. Kelta findet seine Repos und Remotes.",
   "Add project...": "Projekt hinzufügen...",
   "Nothing running.": "Nichts läuft.",
-  "Press {chord} to start Claude in a project.": "Drücken Sie {chord}, um Claude in einem Projekt zu starten.",
   "Memory HUD.": "Speicher-HUD.",
   "Chrome colours of a theme: the UI keeps its own tokens, `well` and `fg` back the terminal colours\nand `accent` is only a hue for the project colour fallback.": "Oberflächenfarben eines Themes: die Oberfläche behält ihre eigenen Tokens, `well` und `fg` dienen dem Terminal\nund `accent` ist nur ein Farbton für die Ersatz-Projektfarbe.",
   "Terminals": "Terminals",
@@ -3155,5 +3154,7 @@
   "Open sources": "Quellen öffnen",
   "Previous decision": "Vorherige Entscheidung",
   "Needs a project with a git repository": "Braucht ein Projekt mit einem Git-Repository",
-  "Sending…": "Wird gesendet…"
+  "Sending…": "Wird gesendet…",
+  "Your first piece of work": "Ihre erste Aufgabe",
+  "Work you start shows up here, on its project's line.": "Arbeit, die Sie starten, erscheint hier auf der Linie ihres Projekts."
 }

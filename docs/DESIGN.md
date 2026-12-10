@@ -443,10 +443,10 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 ### 6.13 Empty and error states
 
-`$lib/ui/EmptyState.svelte` and `ErrorState.svelte`: a 20px icon in `--k-ink-3`, a heading, one sentence, at most one button, top-left, no illustration. Home's first run is the exception: centred, with two peer buttons. Shipped copy:
+`$lib/ui/EmptyState.svelte` and `ErrorState.svelte`: a 20px icon in `--k-ink-3`, a heading, one sentence, at most one button, top-left, no illustration. Home's first run is the exception: two peer buttons. Home with nothing listed draws a specimen lane under the block: a ghost project and one row, "Your first piece of work", at Plan in `--ink-4` with dashed rules, and "Work you start shows up here, on its project's line." Shipped copy:
 
-- Home, no project: "Add a project to start." centred, the body "Pick a folder with a git repository. Kelta finds its repos and remotes." and two buttons of equal weight, **Add project...** and **Set up with Claude**.
-- Home, nothing running: "Nothing running." with "Press ⌘N to start Claude in a project." and the open projects as rows.
+- Home, no project: "Add a project to start." with the body "Pick a folder with a git repository. Kelta finds its repos and remotes." and two buttons of equal weight, **Add project...** and **Set up with Claude**.
+- Home, nothing running: "Nothing running." with one **New work** button, the specimen, and the open projects as rows.
 - Session page, work item not found: "Work item not found." with "It was finished and removed, or it belongs to another project."
 - New, a project without a tracker: "{project} has no tracker. Add one in Settings › Projects." (`CaptureOverlay.svelte`).
 
