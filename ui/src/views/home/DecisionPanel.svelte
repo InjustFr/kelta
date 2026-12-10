@@ -19,7 +19,7 @@
   import { runWorkAction } from '../work/actions';
   import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
-  import { detailOf, stateTime } from './lanes';
+  import { bucketOf, detailOf, stateTime } from './lanes';
   import {
     answered,
     answerKey,
@@ -41,9 +41,10 @@
     slot?: number | null;
     onleave: () => void;
     oncurrent: (id: string | null) => void;
+    onstep: (id: string) => void;
   }
 
-  let { rows, now, shown, slot = null, onleave, oncurrent }: Props = $props();
+  let { rows, now, shown, slot = null, onleave, oncurrent, onstep }: Props = $props();
 
   const GUARD_MS = 250;
 
@@ -59,6 +60,10 @@
   let pinned = $state<string | null>(null);
   const cur = $derived(queue.find((r) => r.id === pinned) ?? queue[0] ?? null);
   const kind = $derived(cur && kindOf(cur));
+  const peers = $derived(cur ? queue.filter((r) => bucketOf(r) === bucketOf(cur)) : []);
+  const ahead = $derived(
+    cur && queue.length > 3 ? [1, 2, 3].map((d) => queue[(queue.indexOf(cur) + d) % queue.length]!) : [],
+  );
   const s = $derived(cur?.session ?? null);
   const busy = $derived(s?.status === 'needs_input');
   const ask = $derived(questionOf(s));
@@ -216,9 +221,14 @@
     guarded(options[i]?.run);
   }
 
+  function go(r: HomeRow): void {
+    pinned = r.id;
+    onstep(r.id);
+  }
+
   function cycle(delta: number): void {
     const next = queue[(queue.indexOf(cur!) + delta + queue.length) % queue.length];
-    if (next) pinned = next.id;
+    if (next) go(next);
   }
 
   $effect(() => {
@@ -299,8 +309,8 @@
         <span class="ask" data-testid="decision-meta"
           >{t('{what} · {i} of {n}, waiting {time}', {
             what: t(DECISION_WORD[kind]),
-            i: queue.indexOf(cur) + 1,
-            n: queue.length,
+            i: peers.indexOf(cur) + 1,
+            n: peers.length,
             time: stateTime(now - cur.at),
           })}</span
         >
@@ -343,6 +353,23 @@
       {#if permission}
         <p class="context">
           {t("Always allow adds it to {project}'s allowed commands", { project })}
+        </p>
+      {/if}
+      {#if ahead.length}
+        <p class="next" data-testid="decision-preview">
+          <span>{t('Up next')}</span>
+          {#each ahead as r (r.id)}
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="decision-preview-item"
+              data-id={r.id}
+              onclick={() => guarded(() => go(r))}
+              ><span class="title">{r.key ? `${r.key} ` : ''}{r.title}</span>{#if r.project}<span
+                  >{r.project.name}</span
+                >{/if}<span>{stateTime(now - r.at)}</span></Button
+            >
+          {/each}
         </p>
       {/if}
     </section>
@@ -463,7 +490,31 @@
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
+  .next {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s1);
+    margin: 0;
+    min-width: 0;
+    font: var(--type-meta);
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .next :global(.k-button) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 34%;
+  }
+  .next :global(.k-button .label) {
+    display: flex;
+    gap: var(--k-s1);
+    min-width: 0;
+    color: var(--ink-2);
+  }
   @media (max-height: 699px), (max-width: 1099px) {
+    .next {
+      display: none;
+    }
     .decision {
       gap: 0;
       padding: var(--k-s1) var(--k-s4);

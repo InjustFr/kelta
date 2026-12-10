@@ -134,6 +134,7 @@ describe('Compare', () => {
       shown: true,
       onleave: vi.fn(),
       oncurrent: vi.fn(),
+      onstep: vi.fn(),
     });
     const el = within(panel.container);
     expect(el.getByTestId('decision-panel').dataset.kind).toBe('keep');
