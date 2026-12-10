@@ -193,7 +193,7 @@ test('one click on a row title opens its page; the rest of the row only selects 
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
-test('a double click on a row title opens once and never clicks inside the page (#818)', async ({ page }) => {
+async function overlapMergeButton(page: Page) {
   const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
   await open(page);
   await page.evaluate((id) => {
@@ -222,11 +222,56 @@ test('a double click on a row title opens once and never clicks inside the page 
   expect(aligned.y).toBeLessThan(merge.y + merge.height);
   expect(aligned.y + aligned.height).toBeGreaterThan(merge.y);
   await page.evaluate(() => ((window as unknown as { pageClicks: number }).pageClicks = 0));
-  await title.dblclick({ position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 } });
+  return {
+    REVIEW,
+    title,
+    position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 },
+    point: { x: merge.x + 8, y: merge.y + merge.height / 2 },
+  };
+}
+
+const pageClicks = (page: Page) =>
+  page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks);
+
+test('a double click on a row title opens once and never clicks inside the page (#818)', async ({ page }) => {
+  const { REVIEW, title, position } = await overlapMergeButton(page);
+  await title.dblclick({ position });
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await expect(page.getByTestId('session-page')).toHaveCount(1);
-  expect(await page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks)).toBe(0);
-  expect(await callsOf(page, 'work_arm_merge')).toEqual([]);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+});
+
+test('a slow double click, 600 ms between its clicks, never reaches the page (#827)', async ({ page }) => {
+  const { REVIEW, title, position, point } = await overlapMergeButton(page);
+  await title.click({ position });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await page.waitForTimeout(600);
+  await page.evaluate(({ x, y }) => {
+    document
+      .elementFromPoint(x, y)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+  }, point);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toHaveCount(1);
+});
+
+test('a triple click on a row title never reaches the page (#827)', async ({ page }) => {
+  const { REVIEW, title, position } = await overlapMergeButton(page);
+  await title.click({ position, clickCount: 3 });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  expect(await pageClicks(page)).toBe(0);
+  await expect(page.getByTestId('merge-dialog')).toHaveCount(0);
+});
+
+test('after the open, a single click on the page works (#827)', async ({ page }) => {
+  const { REVIEW, title, position, point } = await overlapMergeButton(page);
+  await title.click({ position });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId('merge-dialog')).toBeVisible();
+  expect(await pageClicks(page)).toBe(1);
 });
 
 test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
