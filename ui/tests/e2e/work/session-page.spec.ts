@@ -274,14 +274,33 @@ test('after more than two minutes away, the steps that came in carry a "new" mar
   ]);
   await openPage(page, SESSIONS.shopClaude);
   const fresh = page.getByTestId('session-recent-new');
-  await expect(fresh).toHaveCount(2);
+  await expect(fresh).toHaveCount(3);
   await expect(fresh.first()).toHaveText('new');
+  await expect(page.getByTestId('session-activity-line').getByTestId('session-recent-new')).toHaveCount(1);
   await expect(
     page
       .getByTestId('session-recent')
       .locator('li', { hasText: 'Editing src/rate_limit.rs' })
       .getByTestId('session-recent-new'),
   ).toHaveCount(0);
+  await page.clock.fastForward(3000);
+  await expect(fresh).toHaveCount(0);
+});
+
+test('a single new activity after more than two minutes away carries one "new" mark, on the activity line', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await page.clock.fastForward('02:30');
+  await emitClaude(page, [{ activity: 'Running cargo test' }]);
+  await openPage(page, SESSIONS.shopClaude);
+  const fresh = page.getByTestId('session-recent-new');
+  await expect(fresh).toHaveCount(1);
+  await expect(page.getByTestId('session-activity-line').getByTestId('session-recent-new')).toHaveText('new');
   await page.clock.fastForward(3000);
   await expect(fresh).toHaveCount(0);
 });

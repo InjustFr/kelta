@@ -69,7 +69,8 @@
     <p class="activity" data-testid="session-activity-line">
       <span data-testid="session-activity">{session.claude.activity}</span>{#if live}<span class="age k-num"
           >, {ageAgo(live.at, now)}</span
-        >{/if}
+        >{#if fresh !== null && live.at > fresh}
+          <span class="new" data-testid="session-recent-new">{t('new')}</span>{/if}{/if}
     </p>
   {/if}
   {#if shown.length}
@@ -173,6 +174,10 @@
 
   .recent .age {
     margin-left: auto;
+  }
+
+  .activity .new {
+    margin-left: var(--k-s2);
   }
 
   .new {
