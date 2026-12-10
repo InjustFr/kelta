@@ -9,15 +9,13 @@
   import { sessions, work } from '$lib/stores';
 
   import { runDuration, runStatusLabel } from '../../../shell/labels';
-  import { workKey } from '../phase';
+  import { ownsSession, workKey } from '../phase';
 
   let { sessionId }: { sessionId: SessionId } = $props();
 
   const session = $derived(sessions.byId[sessionId]);
   const runs = $derived([...(sessions.runs[sessionId] ?? [])].reverse());
-  const claimed = $derived(
-    work.all.filter((w) => w.run?.session_id === sessionId || w.id === session?.work_item_id),
-  );
+  const claimed = $derived(work.all.filter((w) => ownsSession(w, session)));
 
   // A restored pane can show before anything else asked for the session's runs.
   $effect(() => void sessions.loadRuns(sessionId));

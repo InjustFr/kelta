@@ -380,7 +380,15 @@ impl WorkService {
         .await?;
         let opts =
             FinishOpts { remove_worktree: false, delete_branch: false, force: false, transition_to: None };
-        self.finish_impl(id, opts).await
+        let adopted = self.load_journal(id).run_session;
+        let finished = self.finish_impl(id, opts).await?;
+        let Some(sid) = adopted.filter(|sid| finished.session_ids.contains(sid)) else { return Ok(finished) };
+        self.update(id, |w| {
+            w.session_ids.retain(|s| s != &sid);
+            w.claude_uuid = None;
+            true
+        })
+        .await
     }
 
     /// Startup and Queue open (FLOW §3.6, #444): a claim no live run drives whose worktree is gone or

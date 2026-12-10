@@ -457,6 +457,7 @@ async fn a_session_is_adopted_again_once_its_item_is_finished_and_reclaims_witho
     let again = core.work_claim(&shop, samples::ticket_ref(), None, None, claim.clone(), true).await.unwrap();
     assert_eq!(again.id, a.id, "same session, same ticket: the same item, no Conflict");
     core.work_release("SHOP-142", None, Some(&sid)).await.unwrap();
+    assert_eq!(h.core.session_get(&sid).unwrap().work_item_id, None, "a released item lets go of the Claude");
     let next = TicketRef { key: "SHOP-143".into(), id: "SHOP-143".into(), ..samples::ticket_ref() };
     let b = core.work_claim(&shop, next, None, None, claim, true).await.unwrap();
     assert_eq!(b.session_ids, vec![sid.clone()], "adopted: its previous item is Finished");
