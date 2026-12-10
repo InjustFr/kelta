@@ -1,7 +1,7 @@
 // Compare attempts (#673) on the IPC mock: a digit selects, only ⌘↩ keeps, U brings the others back.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, contrast, threeAttempts } from '../shell/helpers';
+import { attemptStatus, boot, callsOf, clippedText, contrast, threeAttempts } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -37,6 +37,73 @@ test.describe('compare attempts', () => {
       ]);
       expect(await contrast(page, fg!, bg!)).toBeGreaterThanOrEqual(4.5);
     });
+
+  test('while attempts run, Home counts the finished ones and Enter opens Compare with live cards (#852)', async ({
+    page,
+  }) => {
+    await threeAttempts(page);
+    await attemptStatus(page, { 2: 'working', 3: 'working' });
+    const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Working, 3 attempts, 1 finished');
+    await row.click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('compare')).toBeVisible();
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await expect(attempts(page)).toHaveCount(3);
+    await expect(attempts(page).locator('.status[data-state="working"]')).toHaveCount(2);
+    await expect(attempts(page).nth(1)).toContainText('Running benchmark 2');
+    await expect(attempts(page).nth(0).locator('.status')).toHaveAttribute('data-state', 'turn');
+    await expect(
+      attempts(page)
+        .nth(0)
+        .getByText(/^\d+ files?$/),
+    ).toBeVisible();
+    await expect(page.getByTestId('session-branch')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Attempt 1' })).toBeVisible();
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toBeVisible();
+  });
+
+  test('Keep reads why it waits until every attempt settles, then keeps (#852)', async ({ page }) => {
+    await threeAttempts(page);
+    await attemptStatus(page, { 2: 'working', 3: 'working' });
+    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    const keep = page.getByTestId('compare-keep');
+    await page.keyboard.press('1');
+    await expect(keep).toBeDisabled();
+    await expect(keep).toHaveText('Wait for every attempt to finish');
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('toasts')).toContainText('Wait for every attempt to finish');
+    expect(await callsOf(page, 'work_attempt_keep')).toHaveLength(0);
+    await attemptStatus(page, { 2: 'waiting_user', 3: 'waiting_user' });
+    await expect(keep).toBeEnabled();
+    await expect(keep).toHaveText('Keep 1, drop 2 and 3');
+  });
+
+  test('Compare stays open when an attempt asks a question, and Stop and the terminal reach the focused running attempt (#852)', async ({
+    page,
+  }) => {
+    await threeAttempts(page);
+    await attemptStatus(page, { 2: 'working', 3: 'working' });
+    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('compare')).toBeVisible();
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toBeVisible();
+    await attemptStatus(page, { 3: 'needs_input' });
+    await expect(page.getByTestId('compare').getByTestId('diff-view')).toBeVisible();
+    await expect(page.getByTestId('session-stop')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(attempts(page).nth(2).locator('.status')).toHaveAttribute('data-state', 'needs');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('session-stop')).toBeEnabled();
+    await expect(page.getByTestId('session-terminal')).toBeEnabled();
+  });
 
   test('Home and the Compare header name the work by its task (#799)', async ({ page }) => {
     await threeAttempts(page);

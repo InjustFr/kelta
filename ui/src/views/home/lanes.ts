@@ -1,7 +1,7 @@
 // Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
-import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
+import { isRunning, reasonOf, reasonOfRun, STATE_WORD, stateOf, type RunState } from '$lib/state';
 import { LINE_STAGES, lineStage, type LineStage, type LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
@@ -59,10 +59,16 @@ export function trackOf(r: Shape): { at: LineStage; state: LineState; station: s
 }
 
 export function detailOf(
-  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'item' | 'sending'>,
+  r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'attempts' | 'tries' | 'item' | 'sending'>,
 ): string | null {
   if (r.sending) return t('Sending…');
   if (r.item?.auto_finish && (r.state === 'turn' || r.state === 'working')) return mergingWord(r.item);
+  if ((r.state === 'working' || r.state === 'stalled') && (r.attempts ?? 1) > 1) {
+    const n = (r.tries ?? []).filter((s) => !isRunning(stateOf(s))).length;
+    return tn('{total} attempts, {n} finished', '{total} attempts, {n} finished', n, {
+      total: r.attempts ?? 1,
+    });
+  }
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state === 'turn' && (r.attempts ?? 1) > 1) return t('{n} attempts, keep one', { n: r.attempts ?? 1 });

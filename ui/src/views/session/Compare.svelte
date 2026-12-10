@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import type { FileDiff } from '$lib/gen';
+  import type { FileDiff, SessionInfo } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
   import { workAttemptKeep, workAttemptsCommit, workAttemptsUndo, workDiffText } from '$lib/ipc/commands';
-  import { STATE_WORD, stateOf } from '$lib/state';
+  import { isRunning, STATE_WORD, stateOf } from '$lib/state';
   import { toasts, work } from '$lib/stores';
   import { projectLine } from '$lib/theme/projectColor';
   import { Button, reveal } from '$lib/ui';
@@ -23,18 +23,17 @@
     row: BaseRow;
     active: boolean;
     onleave: () => void;
+    onfocus?: (s: SessionInfo | undefined) => void;
   }
-  let { row, active, onleave }: Props = $props();
+  let { row, active, onleave, onfocus }: Props = $props();
 
   const tries = $derived(
     (row.tries ?? []).flatMap((s) => {
       const item = s.work_item_id ? work.get(s.work_item_id) : null;
       if (!item?.attempt) return [];
       const state = stateOf(s);
-      const reason =
-        state === 'failed'
-          ? (detailOf({ id: s.id, state, run: null, session: s, item }) ?? t('Failed'))
-          : null;
+      const said = detailOf({ id: s.id, state, run: null, session: s, item });
+      const reason = state === 'failed' ? (said ?? t('Failed')) : isRunning(state) ? said : null;
       return [{ n: item.attempt.n, item, session: s, state, pr: prOf(item), reason }];
     }),
   );
@@ -45,6 +44,9 @@
   let diffs = $state<Record<string, FileDiff[]>>({});
   let el = $state<HTMLElement>();
   const cur = $derived(tries[Math.min(at, tries.length - 1)]);
+  $effect(() => {
+    onfocus?.(cur?.session);
+  });
   const sel = $derived(tries.find((a) => a.n === picked) ?? null);
   const open = $derived(tries.find((a) => a.n === diffing) ?? null);
   const vs = $derived(tries.find((a) => a.n === versus) ?? null);
@@ -211,7 +213,7 @@
           <p class="status" data-state={a.state}>
             {a.state === 'failed'
               ? failedNote(a.n, a.reason ?? t('Failed'), a.pr?.failed_check_names[0])
-              : t(STATE_WORD[a.state])}
+              : [t(STATE_WORD[a.state]), a.reason].filter(Boolean).join(', ')}
           </p>
           {#if approach}<p class="approach">{approach}</p>{/if}
           {#if usage || took != null}
@@ -250,9 +252,9 @@
       data-testid="compare-keep"
       disabled={!sel || !settled}
       title={tip(label ?? t('Keep the selected attempt'), 'work.start')}
-      onclick={() => void keep()}>{label ?? t('Select an attempt to keep')}</Button
+      onclick={() => void keep()}
+      >{!settled ? t('Wait for every attempt to finish') : (label ?? t('Select an attempt to keep'))}</Button
     >
-    {#if !settled}<p class="wait">{t('Wait for every attempt to finish')}</p>{/if}
   </div>
 </section>
 
@@ -343,11 +345,6 @@
 
   .map-label[data-state='failed'] {
     fill: var(--fail);
-  }
-
-  .wait {
-    margin: 0;
-    color: var(--ink-3);
   }
 
   .status[data-state='failed'],

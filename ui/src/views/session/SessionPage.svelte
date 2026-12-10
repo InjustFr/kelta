@@ -4,8 +4,9 @@
 
   import type { PaneProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
+  import type { SessionInfo } from '$lib/gen';
   import { formatDate, t } from '$lib/i18n/index.svelte';
-  import { STATE_MARK, STATE_WORD } from '$lib/state';
+  import { isRunning, STATE_MARK, STATE_WORD, stateOf } from '$lib/state';
   import { GLOBAL, projects, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
@@ -18,7 +19,7 @@
   import { hud } from '../../shell/hud.svelte';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor, tip } from '../../shell/labels';
-  import { openView } from '../../shell/nav';
+  import { openView, revealSession } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { anchorOf, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
@@ -30,7 +31,6 @@
     dropRow,
     homeRows,
     isRunRow,
-    kindOf,
     openRow,
     type BaseRow,
   } from '../home/rows';
@@ -72,7 +72,16 @@
   );
   const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
   const phase = $derived(row ? shownState(row) : 'working');
-  const compare = $derived(!!row && kindOf(row) === 'keep');
+  const group = $derived(!!row && (row.attempts ?? 1) > 1);
+  const entered = $derived(group && row?.state !== 'needs' && row?.state !== 'stalled');
+  let mode = $state<{ id: string; compare: boolean } | null>(null);
+  const compare = $derived(group && mode?.id === content.id && mode.compare);
+  $effect.pre(() => {
+    if (group && mode?.id !== content.id) mode = { id: content.id, compare: entered };
+  });
+  let current = $state<SessionInfo>();
+  const live = $derived(compare && current && isRunning(stateOf(current)) ? current : null);
+  const stopTarget = $derived(compare ? { session: live } : row);
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
   const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
@@ -108,9 +117,9 @@
     ),
   );
   const stoppable = $derived(
-    !compare &&
-      !!row &&
-      (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
+    compare
+      ? live?.lifecycle === 'live'
+      : !!row && (row.run && isRunRow(row) ? row.run.status == null : row.session?.lifecycle === 'live'),
   );
 
   const droppable = $derived(!!row && canDrop(row));
@@ -188,6 +197,11 @@
     await tick();
     root?.querySelector<HTMLInputElement>('[data-testid="claude-reply"]')?.focus();
   }
+  function openTerminal(): void {
+    if (compare) {
+      if (live) void revealSession(live.id);
+    } else if (row) void openRow(row);
+  }
   function back(): void {
     const id = row?.id;
     morph(
@@ -221,11 +235,12 @@
         else if (!attempts?.closeDiff() && tabId === GLOBAL) back();
       },
       'page.terminal': () => {
-        if (row && !compare) void openRow(row);
+        openTerminal();
       },
       'lane.reply': () => {
         if (toShip) ship?.request();
-        else if (session && !compare) void reply();
+        else if (compare) openTerminal();
+        else if (session) void reply();
       },
       'lane.drop': drop,
       'decision.next': () => {
@@ -267,13 +282,13 @@
       : []),
     ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
     ...(compare ? compareKeys(row?.attempts ?? 2) : []),
-    ...((session && !compare) || toShip
+    ...((compare ? live : session) || toShip
       ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
       : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
     ...(nextDecision ? [{ ids: ['decision.next'] }] : []),
     { ids: ['page.leave'], keep: true },
-    ...(phase !== 'failed' && row && !compare ? [{ ids: ['page.terminal'] }] : []),
+    ...(phase !== 'failed' && row && (!compare || live) ? [{ ids: ['page.terminal'] }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     { ids: ['palette.open'] },
   ]);
@@ -288,7 +303,7 @@
   data-id={row?.id ?? content.id}
   bind:this={root}
   use:onStop={() =>
-    !compare && !!row && stopRow(row, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
+    !!stopTarget && stopRow(stopTarget, anchorOf(root?.querySelector('[data-testid="session-stop"]')))}
   tabindex="0"
   role="group"
   aria-label={title}
@@ -303,7 +318,12 @@
           {#if project}
             <span class="project"><LineSwatch color={project.color} />{project.name}</span>
           {/if}
-          {#if branch}
+          {#if item?.attempt && !compare}
+            <span class="held" data-testid="session-attempt"
+              >{t('Attempt {n} of {total}', { n: item.attempt.n, total: item.attempt.of })}</span
+            >
+          {/if}
+          {#if branch && !compare}
             <span class="branch" data-testid="session-branch" title={branch}>{branch}</span>
           {/if}
         </p>
@@ -325,8 +345,8 @@
           icon={ICON_FOR.shell}
           title={tip(t('Open terminal'), 'page.terminal')}
           data-testid="session-terminal"
-          disabled={!row || compare}
-          onclick={() => row && void openRow(row)}>{t('Open terminal')}</Button
+          disabled={!row || (compare && !live)}
+          onclick={openTerminal}>{t('Open terminal')}</Button
         >
         <Button
           size="sm"
@@ -334,8 +354,8 @@
           icon={ICON_FOR.send}
           title={tip(toShip ? t('Request changes') : t('Write to Claude'), 'lane.reply')}
           data-testid="session-reply"
-          disabled={(!session || compare) && !toShip}
-          onclick={() => (toShip ? ship?.request() : void reply())}
+          disabled={!(compare ? live : session) && !toShip}
+          onclick={() => (toShip ? ship?.request() : compare ? openTerminal() : void reply())}
           >{toShip ? t('Request changes') : t('Write to Claude')}</Button
         >
         {#if stoppable || phase !== 'failed'}
@@ -346,7 +366,7 @@
             title={tip(t('Stop'), 'session.stop')}
             data-testid="session-stop"
             disabled={!stoppable}
-            onclick={(e) => row && stopRow(row, anchorOf(e.currentTarget))}>{t('Stop')}</Button
+            onclick={(e) => stopTarget && stopRow(stopTarget, anchorOf(e.currentTarget))}>{t('Stop')}</Button
           >
         {/if}
       </div>
@@ -382,7 +402,13 @@
       </section>
       <section class="centre" data-testid="session-centre" hidden={narrow.current && side !== 'centre'}>
         {#if compare && row}
-          <Compare bind:this={attempts} {row} active={here} onleave={() => tabId === GLOBAL && back()} />
+          <Compare
+            bind:this={attempts}
+            onfocus={(s) => (current = s)}
+            {row}
+            active={here}
+            onleave={() => tabId === GLOBAL && back()}
+          />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}

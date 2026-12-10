@@ -3163,6 +3163,11 @@
   "Sending…": "Envoi en cours…",
   "Your first piece of work": "Votre première tâche",
   "Work you start shows up here, on its project's line.": "Le travail que vous lancez s’affiche ici, sur la ligne de son projet.",
+  "{total} attempts, {n} finished": {
+    "one": "{total} essais, {n} terminé",
+    "other": "{total} essais, {n} terminés"
+  },
+  "Attempt {n} of {total}": "Essai {n} sur {total}",
   "Home, {count}": "Home, {count}",
   "Decisions wait": "Des décisions attendent"
 }

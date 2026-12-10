@@ -148,3 +148,20 @@ export async function threeAttempts(page: Page): Promise<string> {
   await expect(page.getByTestId('home-listbox')).toBeFocused();
   return group;
 }
+
+export async function attemptStatus(
+  page: Page,
+  by: Record<number, 'working' | 'waiting_user' | 'needs_input'>,
+): Promise<void> {
+  await page.evaluate((by) => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions) {
+      const n = mock.state.work.find((w) => w.id === s.work_item_id)?.attempt?.n;
+      const status = n ? by[n] : undefined;
+      if (!status) continue;
+      Object.assign(s, { status, last_output_ms: Date.now() });
+      if (s.claude) s.claude.activity = status === 'working' ? `Running benchmark ${n}` : null;
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+  }, by);
+}

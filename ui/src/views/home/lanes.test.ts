@@ -465,6 +465,16 @@ describe('detailOf', () => {
     expect(detailOf(row({ state: 'turn', attempts: 3 }))).toBe('3 attempts, keep one');
   });
 
+  it('a working row of attempts counts the finished ones (#852)', () => {
+    const s = (status: string) =>
+      ({ kind: { type: 'claude' }, lifecycle: 'live', status, last_output_ms: null }) as SessionInfo;
+    expect(
+      detailOf(
+        row({ state: 'working', attempts: 3, tries: [s('waiting_user'), s('working'), s('working')] }),
+      ),
+    ).toBe('3 attempts, 1 finished');
+  });
+
   it('a working row adds what Claude does now, a turn row does not', () => {
     const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
     expect(detailOf(row({ state: 'working', session }))).toBe('Editing src/a.rs');
@@ -486,7 +496,7 @@ describe('detailOf', () => {
 
   it('one attempt, or another state, says nothing', () => {
     expect(detailOf(row({ state: 'turn' }))).toBeNull();
-    expect(detailOf(row({ state: 'working', attempts: 3 }))).toBeNull();
+    expect(detailOf(row({ state: 'finished', attempts: 3 }))).toBeNull();
   });
 });
 

@@ -1,7 +1,15 @@
 // The work session page (#657): ↩ on a Home lane opens it, Esc returns, T opens the terminal.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';
+import {
+  activeProject,
+  attemptStatus,
+  boot,
+  callsOf,
+  dispatch,
+  SESSIONS,
+  threeAttempts,
+} from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -302,6 +310,47 @@ test.describe('at 900x600', () => {
     await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
     await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+test('an attempt that needs you opens its own page, and its meta says which attempt (#852)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await threeAttempts(page);
+  await attemptStatus(page, { 2: 'needs_input', 3: 'working' });
+  const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+  await expect(row).toContainText('Needs you');
+  await row.locator('.title').click();
+  await expect(page.getByTestId('session-page')).toBeVisible();
+  await expect(page.getByTestId('compare')).toHaveCount(0);
+  await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
+  await expect(page.getByTestId('session-branch')).toBeVisible();
+});
+
+test('a stalled attempt that prints output again keeps its own page and the half-typed message (#852)', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await threeAttempts(page);
+  await attemptStatus(page, { 2: 'working', 3: 'working' });
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of mock.state.sessions) {
+      if (mock.state.work.find((w) => w.id === s.work_item_id)?.attempt?.n !== 2) continue;
+      s.last_output_ms = Date.now() - 11 * 60_000;
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }
+  });
+  const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+  await expect(row).toContainText('Stalled');
+  await row.locator('.title').click();
+  await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
+  const reply = page.getByTestId('claude-reply');
+  await reply.fill('half typed');
+  await attemptStatus(page, { 2: 'working' });
+  await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
+  await expect(page.getByTestId('compare')).toHaveCount(0);
+  await expect(reply).toHaveValue('half typed');
 });
 
 test("a working page shows the activity's age and its last five steps, newest first", async ({ page }) => {
