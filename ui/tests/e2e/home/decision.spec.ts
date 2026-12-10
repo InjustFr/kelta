@@ -102,6 +102,17 @@ test('clicking the panel row makes it the Enter target, and a lane selection tak
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
+test('from the panel row, K lands on the last lane row and J on the first', async ({ page }) => {
+  await twoQuestions(page);
+  const rows = page.getByTestId('home-lane').getByTestId('home-row');
+  await panel(page).getByTestId('home-row').click();
+  await page.keyboard.press('k');
+  await expect(rows.last()).toHaveAttribute('aria-selected', 'true');
+  await panel(page).getByTestId('home-row').click();
+  await page.keyboard.press('j');
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+});
+
 test('U within 10 s shows the question again', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);

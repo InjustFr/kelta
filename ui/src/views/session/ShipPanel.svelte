@@ -156,4 +156,58 @@
   .count {
     font: var(--type-meta);
   }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    .ship {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--k-s3);
+      box-sizing: border-box;
+      height: 100%;
+      padding: 0 var(--k-s5);
+    }
+
+    .decision {
+      flex: none;
+      flex-direction: row;
+      align-items: center;
+      align-self: auto;
+    }
+
+    .meta,
+    .decision p,
+    .count {
+      display: none;
+    }
+
+    .decision :global(.k-button) {
+      height: var(--k-h-control);
+    }
+
+    .deploy {
+      white-space: nowrap;
+    }
+
+    .request {
+      flex: 1;
+      flex-direction: row;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .label {
+      flex: none;
+    }
+
+    textarea {
+      flex: 1;
+      min-width: 0;
+      height: var(--k-h-control);
+      resize: none;
+    }
+
+    .ship > :global([data-testid='ship-send']:disabled) {
+      display: none;
+    }
+  }
 </style>

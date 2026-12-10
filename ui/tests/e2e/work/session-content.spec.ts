@@ -90,7 +90,7 @@ test('narrowing the window offers the full message once the text no longer fits'
   const more = page.getByRole('button', { name: 'Show the full message' });
   await expect(page.getByTestId('session-said')).toBeVisible();
   await expect(more).toHaveCount(0);
-  await page.setViewportSize({ width: 900, height: 720 });
+  await page.setViewportSize({ width: 640, height: 720 });
   await expect(more).toBeVisible();
 });
 
@@ -129,8 +129,8 @@ test('at 1440 the station notes show without hovering', async ({ page }) => {
   await expect(page.locator('[data-testid="strip-map"] li[data-state="ahead"] .note')).toHaveCount(0);
 });
 
-test('at 900 the station notes truncate without overlapping', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 720 });
+test('at 1100 the station notes truncate without overlapping', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
   const notes = await page.locator('[data-testid="strip-map"] li').evaluateAll((lis) =>

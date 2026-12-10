@@ -1,7 +1,7 @@
 // Session page layout (#721): no empty right column, the 1280 breakpoint, toasts under the header.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, clippedText, dispatch, SESSIONS } from '../shell/helpers';
 
 const RUN = 'wf_f6a7b8c9';
 
@@ -145,4 +145,27 @@ test('a toast never covers the header actions', async ({ page }) => {
   await page.getByTestId('session-terminal').click({ trial: true });
   const header = (await page.getByTestId('session-header').boundingBox())!;
   expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+});
+
+test('at 900x600 the strip is one 40px row naming the last passed, current and next stations; the left column is tabs above the centre', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await boot(page);
+  await open(page, SESSIONS.shopClaude);
+  const strip = page.getByTestId('strip-map');
+  expect((await strip.boundingBox())!.height).toBe(40);
+  await expect(strip.locator('li[aria-current="step"] .name')).toBeVisible();
+  const named = await strip
+    .locator('li .name')
+    .evaluateAll((l) => l.filter((e) => getComputedStyle(e).visibility === 'visible').length);
+  expect(named).toBeLessThanOrEqual(3);
+  expect(await strip.locator('li').count()).toBeGreaterThan(named);
+  await expect(page.getByTestId('session-left')).toBeHidden();
+  await page.getByRole('tab', { name: 'Log' }).click();
+  await expect(page.getByTestId('session-left')).toBeVisible();
+  await expect(page.getByTestId('session-centre')).toBeHidden();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await expect(page.getByTestId('claude-reply')).toBeVisible();
+  expect(await clippedText(page, 'session-page')).toEqual([]);
 });

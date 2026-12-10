@@ -1,7 +1,7 @@
 // Compare attempts (#673) on the IPC mock: a digit selects, only ⌘↩ keeps, U brings the others back.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf } from '../shell/helpers';
+import { boot, callsOf, clippedText } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -54,6 +54,30 @@ test.describe('compare attempts', () => {
     await expect(panel).toHaveAttribute('data-kind', 'keep');
     await expect(panel).toHaveAttribute('data-id', group);
     await expect(page.getByTestId('decision-question')).toHaveText('Keep one of 3 attempts');
+  });
+
+  test.describe('at 900x600', () => {
+    test.use({ viewport: { width: 900, height: 600 } });
+
+    test('each attempt shows its approach and stats with nothing cut; Enter opens one attempt full width', async ({
+      page,
+    }) => {
+      await openCompare(page);
+      for (const a of await attempts(page).all()) {
+        await expect(a).toBeInViewport();
+        await expect(a.getByText(/^\d+ files?$/)).toBeVisible();
+        await expect(a.getByText('Tests')).toBeVisible();
+      }
+      expect(await clippedText(page, 'compare')).toEqual([]);
+      expect(await clippedText(page, 'session-page')).toEqual([]);
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: 'Attempt 1' })).toBeVisible();
+      await expect(attempts(page)).toHaveCount(0);
+      await expect(page.getByTestId('session-left')).toBeHidden();
+      const centre = (await page.getByTestId('session-centre').boundingBox())!;
+      const pageBox = (await page.getByTestId('session-page').boundingBox())!;
+      expect(Math.abs(centre.width - pageBox.width)).toBeLessThanOrEqual(1);
+    });
   });
 
   test('a digit alone drops nothing', async ({ page }) => {

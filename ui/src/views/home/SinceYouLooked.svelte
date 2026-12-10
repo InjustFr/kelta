@@ -271,4 +271,12 @@
       display: none;
     }
   }
+  @media (max-height: 699px), (max-width: 1099px) {
+    .column {
+      display: none;
+    }
+    .line {
+      display: block;
+    }
+  }
 </style>

@@ -48,7 +48,7 @@
   const open = (r: HomeRow): void =>
     tabId === GLOBAL
       ? morph(
-          root?.querySelector<SVGElement>(`[data-id="${CSS.escape(r.id)}"] [data-testid="line-track"]`),
+          root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
             openPage(r);
             await tick();
@@ -152,7 +152,7 @@
   let revealed = false;
   $effect(() => {
     if (revealed || !cur) return;
-    const el = root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`);
+    const el = root?.querySelector(`#home-row-${CSS.escape(cur.id)}`);
     if (!el) return;
     revealed = true;
     el.scrollIntoView({ block: 'nearest' });
@@ -192,14 +192,17 @@
       return;
     }
     const at = cur ? visible.indexOf(cur) : -1;
-    const next = visible[Math.min(visible.length - 1, Math.max(0, at + delta))];
+    const next =
+      at < 0
+        ? visible.at(delta > 0 ? 0 : -1)
+        : visible[Math.min(visible.length - 1, Math.max(0, at + delta))];
     if (next) select(next);
   }
 
   function select(next: HomeRow): void {
     inlineConfirm.cancel();
     home.selId = next.id;
-    root?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' });
+    root?.querySelector(`#home-row-${CSS.escape(next.id)}`)?.scrollIntoView({ block: 'nearest' });
   }
 
   const curItem = $derived(cur?.item ?? null);
@@ -214,7 +217,7 @@
     !!cur &&
     (cur.attempts ?? 1) <= 1 &&
     (cur.id === home.selId || !recentStop()) &&
-    stopRow(cur, anchorOf(root?.querySelector(`[data-id="${CSS.escape(cur.id)}"]`)));
+    stopRow(cur, anchorOf(root?.querySelector(`#home-row-${CSS.escape(cur.id)}`)));
 
   // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
@@ -305,7 +308,7 @@
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length}
     <p class="headline" data-testid="home-headline">
-      {#if !queued}{t('Nothing needs you.') + ' '}{/if}
+      {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
@@ -366,6 +369,7 @@
         <span class="names"
           >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
         >
+        <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
       </div>
     {/if}
     <div
@@ -453,7 +457,8 @@
 
 <style>
   .home {
-    --home-cols: 24px minmax(0, 300px) 280px minmax(0, 1fr) 88px;
+    --home-cols: 24px minmax(0, var(--k-w-lane-title)) var(--k-w-lane-track) minmax(0, 1fr)
+      var(--k-w-lane-time);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -512,14 +517,33 @@
     display: flex;
     justify-content: space-between;
   }
+  .stations .state {
+    padding-left: var(--k-s4);
+  }
+  .stations .when {
+    text-align: right;
+    padding-right: var(--k-s2);
+  }
   .lane {
     margin-bottom: 12px;
+  }
+  @media (max-height: 699px), (max-width: 1099px) {
+    .headline {
+      font: var(--type-title);
+      margin: var(--k-s1) var(--k-s4);
+    }
+    .calm {
+      display: none;
+    }
+    .lane {
+      margin-bottom: var(--k-s2);
+    }
   }
   .head {
     display: flex;
     align-items: center;
     gap: var(--k-s1);
-    height: 28px;
+    height: var(--k-h-lane);
     border-bottom: 1px solid var(--rule-1);
     white-space: nowrap;
   }
@@ -552,7 +576,7 @@
     align-items: center;
     gap: var(--k-s1);
     width: 100%;
-    height: 28px;
+    height: var(--k-h-lane);
     padding: 0;
     border: 0;
     border-bottom: 1px solid var(--rule-1);

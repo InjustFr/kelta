@@ -49,7 +49,7 @@
   .toasts {
     position: fixed;
     right: var(--k-space-5);
-    top: calc(44px + var(--k-h-header) + var(--k-space-3));
+    top: calc(var(--k-h-app-header) + var(--k-h-header) + var(--k-space-3));
     z-index: var(--k-z-toast);
     display: flex;
     flex-direction: column;
@@ -58,7 +58,7 @@
   }
 
   :global(.shell:has([data-testid='session-header'])) .toasts {
-    top: calc(44px + var(--k-h-header) + 72px + var(--k-space-3));
+    top: calc(var(--k-h-app-header) + var(--k-h-header) + 72px + var(--k-space-3));
   }
 
   .toasts > :global(*) {

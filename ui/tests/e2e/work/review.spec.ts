@@ -1,7 +1,7 @@
 // Review and ship on the session page (#669): the diff, request changes, approve and cancel the merge.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, clippedText, dispatch } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -78,6 +78,24 @@ test('A shows the cancel pill; U disarms the merge', async ({ page }) => {
   await page.keyboard.press('u');
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
   await expect(page.getByTestId('session-merging')).toBeHidden();
+});
+
+test.describe('at 900x600', () => {
+  test.use({ viewport: { width: 900, height: 600 } });
+
+  test('the ship panel is a 56px bottom bar and A in it arms the merge', async ({ page }) => {
+    await openReview(page);
+    const ship = (await page.getByTestId('session-ship').boundingBox())!;
+    const pageBox = (await page.getByTestId('session-page').boundingBox())!;
+    expect(Math.round(ship.height)).toBe(56);
+    expect(Math.abs(ship.width - pageBox.width)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('ship-approve')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('ship-request')).toBeInViewport({ ratio: 1 });
+    expect(await clippedText(page, 'session-page')).toEqual([]);
+    await page.keyboard.press('a');
+    await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+    expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
+  });
 });
 
 test('the Files menu opens under its button', async ({ page }) => {
