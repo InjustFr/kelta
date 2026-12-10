@@ -31,9 +31,24 @@
       ];
     }),
   );
+
+  let bar = $state<HTMLElement>();
+  $effect(() => {
+    void shown;
+    const el = bar;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const items = [...el.children] as HTMLElement[];
+      for (const i of items) i.hidden = false;
+      const tops = items.map((i) => i.offsetTop);
+      items.forEach((i, n) => (i.hidden = tops[n]! > tops[0]!));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 </script>
 
-<footer class="key-footer" data-testid="key-footer" aria-label={t('Keys')}>
+<footer class="key-footer" bind:this={bar} data-testid="key-footer" aria-label={t('Keys')}>
   {#each shown as k (k.label)}
     <span class="item"
       >{#each k.chords as c, i (i)}{#if i && k.range}–{/if}<Kbd chord={c} />{/each}<span>{k.label}</span
@@ -62,5 +77,8 @@
     display: inline-flex;
     align-items: center;
     gap: var(--k-s1);
+  }
+  .item:global([hidden]) {
+    display: none;
   }
 </style>

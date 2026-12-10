@@ -164,6 +164,23 @@ describe('components', () => {
     expect(onchange).toHaveBeenLastCalledWith('list');
   });
 
+  it('Tabs moves focus to the tab the arrows select', async () => {
+    render(Tabs, {
+      props: {
+        items: [
+          { id: 'list', label: 'List' },
+          { id: 'board', label: 'Board' },
+        ],
+        value: 'list',
+      },
+    });
+    const list = screen.getByRole('tab', { name: 'List' });
+    list.focus();
+    await fireEvent.keyDown(list, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByRole('tab', { selected: true }));
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Board' }));
+  });
+
   it('Tabs with no selected tab keeps the first enabled one in the Tab order', () => {
     render(Tabs, {
       props: {

@@ -171,3 +171,33 @@ test('a Your turn session opens with the reply box focused under its last messag
   await expect(page.getByTestId('session-said')).toContainText('Should I update the API docs too?');
   await expect(page.getByTestId('session-activity')).toHaveCount(0);
 });
+
+test.describe('at 900x600', () => {
+  test.use({ viewport: { width: 900, height: 600 } });
+
+  test('R from the Log tab selects the Session tab and focuses the reply', async ({ page }) => {
+    await boot(page);
+    await openPage(page, SESSIONS.shopClaude);
+    await page.getByRole('tab', { name: 'Log', exact: true }).click();
+    await page.keyboard.press('r');
+    await expect(page.getByRole('tab', { name: 'Session', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('claude-reply')).toBeFocused();
+  });
+
+  test('no breadcrumb line: the page header sits under the app header and Esc returns Home on the row', async ({
+    page,
+  }) => {
+    const id = SESSIONS.shopClaude;
+    await boot(page);
+    await openPage(page, id);
+    await expect(page.getByTestId('view-header')).toBeHidden();
+    expect((await page.getByTestId('session-header').boundingBox())!.y).toBeLessThanOrEqual(40);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('home-listbox')).toBeFocused();
+    await expect(page.getByTestId('home-listbox')).toHaveAttribute('aria-activedescendant', `home-row-${id}`);
+    await expect(rowOf(page, id)).toHaveAttribute('aria-selected', 'true');
+  });
+});

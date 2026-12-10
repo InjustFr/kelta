@@ -37,6 +37,8 @@
     if (next) {
       e.preventDefault();
       select(next.id);
+      const tabs = (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]');
+      tabs[items.indexOf(next)]?.focus();
     }
   }
 </script>
