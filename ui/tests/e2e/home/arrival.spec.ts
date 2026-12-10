@@ -86,6 +86,32 @@ test('X on a toast leaves focus on the element that had it', async ({ page }) =>
   await expect(page.getByTestId('session-page')).toBeFocused();
 });
 
+test('an arrival toast under a newer undo toast: each shows its key, Ctrl+Shift+O opens the arrival, U undoes (#816)', async ({
+  page,
+}) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  const arrival = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
+  await expect(arrival).toHaveCount(1);
+  await page.evaluate(() =>
+    window.__kelta!.stores.toasts.undoable('Dropped #138', () => {
+      document.body.dataset.undone = '1';
+    }),
+  );
+  const undo = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Dropped #138' });
+  await expect(arrival.locator('.key')).toHaveText('Ctrl+Shift+O');
+  await expect(undo.locator('.key')).toHaveText('U');
+  await page.keyboard.press('Control+Shift+O');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(arrival).toHaveCount(0);
+  await expect(undo).toHaveCount(1);
+  await page.keyboard.press('u');
+  await expect(page.locator('body')).toHaveAttribute('data-undone', '1');
+  await expect(undo).toHaveCount(0);
+});
+
 test('Space on a session page opens the next decision and the footer shows it', async ({ page }) => {
   await boot(page);
   await quiet(page);

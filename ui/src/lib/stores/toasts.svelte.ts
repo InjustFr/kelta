@@ -144,9 +144,9 @@ export class ToastsStore {
     );
   }
 
-  /** The most recent toast still shown that has an action (`toast.run_last`, ⇧⌘O). */
+  /** The most recent toast still shown with an action other than Undo (`toast.run_last`, ⇧⌘O); U runs the undo toasts. */
   get lastActionable(): ToastEntry | null {
-    return this.list.findLast((t) => t.toast.action) ?? null;
+    return this.list.findLast((e) => e.toast.action && e.toast.action.command !== 'page.undo') ?? null;
   }
 
   /** Dismisses a toast and runs its action (or its `secondary` one). */

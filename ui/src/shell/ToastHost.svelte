@@ -60,8 +60,15 @@
     pointer-events: none;
   }
 
-  :global(.shell:has([data-testid='session-header'])) .toasts {
-    top: calc(var(--k-h-app-header) + var(--k-h-header) + 72px + var(--k-h-strip) + var(--k-space-3));
+  :global(.shell:has([data-testid='key-footer'])) .toasts {
+    top: auto;
+    bottom: calc(28px + var(--k-space-3));
+  }
+
+  @media (max-height: 699px), (max-width: 1099px) {
+    :global(.shell:has([data-testid='session-ship'])) .toasts {
+      bottom: calc(28px + 56px + var(--k-space-3));
+    }
   }
 
   @media (min-width: 1280px) and (min-height: 700px) {
