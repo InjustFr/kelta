@@ -12,6 +12,7 @@
   interface Props {
     row: HomeRow;
     selected: boolean;
+    target?: boolean;
     time: string;
     /** The inline confirm's question (⌘⌫ pressed once): it replaces the status. */
     confirm: string | null;
@@ -19,7 +20,7 @@
     onopen: () => void;
   }
 
-  let { row, selected, time, confirm, onselect, onopen }: Props = $props();
+  let { row, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
 
   const shown = $derived(shownState(row));
   const detail = $derived(detailOf(row));
@@ -42,10 +43,12 @@
   tabindex="-1"
   class="row"
   class:selected
+  class:target
   data-testid="home-row"
   data-id={row.id}
   data-lane
   data-state={row.state}
+  data-target={target || undefined}
   data-project={row.project?.id}
   aria-selected={selected}
   onclick={onselect}
@@ -89,6 +92,9 @@
   }
   .row:hover:not(.selected) {
     background: var(--k-bg-hover);
+  }
+  .row.target {
+    box-shadow: inset 2px 0 0 var(--signal);
   }
   .row.selected {
     background: var(--surface-1);

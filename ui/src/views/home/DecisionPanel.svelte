@@ -8,8 +8,9 @@
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
   import { sessions, toasts } from '$lib/stores';
-  import { Button, ping, reveal } from '$lib/ui';
+  import { Button, InlineConfirm, LineSwatch, ping, reveal } from '$lib/ui';
 
+  import type { FooterKey } from '../../shell/KeyFooter.svelte';
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
@@ -18,7 +19,6 @@
   import { armMerge } from '../work/fixloop.svelte';
   import { questionOf } from '../work/phase';
   import { detailOf, stateTime } from './lanes';
-  import LaneRow from './LaneRow.svelte';
   import {
     answered,
     answerKey,
@@ -37,13 +37,11 @@
     now: number;
     shown: boolean;
     slot?: number | null;
-    selected: boolean;
     onleave: () => void;
-    onpick: (row: HomeRow) => void;
     oncurrent: (id: string | null) => void;
   }
 
-  let { rows, now, shown, slot = null, selected, onleave, onpick, oncurrent }: Props = $props();
+  let { rows, now, shown, slot = null, onleave, oncurrent }: Props = $props();
 
   const GUARD_MS = 250;
 
@@ -63,6 +61,7 @@
   const busy = $derived(s?.status === 'needs_input');
   const ask = $derived(questionOf(s));
   const project = $derived(cur?.project?.name ?? '');
+  const canReply = $derived(!!s && !busy && kind !== 'failed' && kind !== 'keep');
 
   const tailOf = $derived(s && busy && !ask ? s.id : null);
   let tail = $state('');
@@ -161,6 +160,22 @@
     return [open];
   });
 
+  export const footerKeys = (): FooterKey[] => {
+    const n = Math.min(options.length, 9);
+    return [
+      ...(n
+        ? [
+            {
+              ids: n > 1 ? ['decision.choose.1', `decision.choose.${n}`] : ['decision.choose.1'],
+              range: true,
+              label: t('Answer'),
+            },
+          ]
+        : []),
+      ...(canReply ? [{ ids: ['lane.reply'], label: t('Write a reply') }] : []),
+    ];
+  };
+
   const curId = $derived(cur?.id ?? null);
   const sig = $derived([curId, kind, options.map((o) => o.label).join('\u0001')].join('\n'));
   let changedAt = 0;
@@ -177,11 +192,10 @@
     lit = curId;
     if (was === undefined || !curId || curId === was) return;
     void tick().then(() => {
-      const lanes = document.querySelector(
+      const lamp = document.querySelector(
         `[data-testid="home-lane"] [data-testid="home-row"][data-id="${curId}"] .pulse`,
       );
-      if (!lanes?.getAnimations().length)
-        ping(document.querySelector('[data-testid="decision-panel"] .pulse'));
+      if (!lamp?.getAnimations().length) ping(lamp);
     });
   });
 
@@ -260,24 +274,20 @@
       data-kind={kind}
       data-id={cur.id}
     >
-      <p class="meta" data-testid="decision-meta">
-        {t('{what} · {i} of {n}, waiting {time}', {
-          what: t(DECISION_WORD[kind]),
-          i: queue.indexOf(cur) + 1,
-          n: queue.length,
-          time: stateTime(now - cur.at),
-        })}
+      <p class="meta">
+        <span class="ask" data-testid="decision-meta"
+          >{t('{what} · {i} of {n}, waiting {time}', {
+            what: t(DECISION_WORD[kind]),
+            i: queue.indexOf(cur) + 1,
+            n: queue.length,
+            time: stateTime(now - cur.at),
+          })}</span
+        >
+        <span class="what">
+          <span class="title">{cur.key ? `${cur.key} ` : ''}{cur.title}</span>
+          {#if cur.project}<LineSwatch color={cur.project.color} /><span>{project}</span>{/if}
+        </span>
       </p>
-      {#key cur.id}
-        <LaneRow
-          row={cur}
-          {selected}
-          time={stateTime(now - cur.at)}
-          confirm={inlineConfirm.pending === cur.id ? dropQuestion(cur) : null}
-          onselect={() => onpick(cur)}
-          onopen={() => void openRow(cur)}
-        />
-      {/key}
       {#if heading}<h2 class="q" data-testid="decision-question">{heading}</h2>{/if}
       <div class="opts" role="group" aria-label={heading ?? t(DECISION_WORD[kind])}>
         {#each options as o, i (`${cur.id}:${i}`)}
@@ -292,8 +302,11 @@
             chord={chordFor('lane.drop')}
             onclick={() => guarded(() => dropRow(cur))}>{t('Drop')}</Button
           >
+          {#if inlineConfirm.pending === cur.id}
+            <InlineConfirm question={dropQuestion(cur)} chord={chordFor('lane.drop') ?? 'mod+backspace'} />
+          {/if}
         {/if}
-        {#if s && !busy && kind !== 'failed' && kind !== 'keep'}
+        {#if canReply}
           <input
             bind:this={field}
             bind:value={draft}
@@ -345,10 +358,32 @@
     border-left: 2px solid var(--signal);
   }
   .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
     margin: 0;
     font: var(--type-meta);
+    white-space: nowrap;
+  }
+  .ask {
+    flex: none;
     font-weight: 600;
     color: var(--signal-text);
+  }
+  .what {
+    margin-left: auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
+    color: var(--ink-2);
+  }
+  .title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--ink-1);
   }
   .q {
     margin: 0;
@@ -406,8 +441,8 @@
     }
     .q {
       font: var(--type-title);
-      -webkit-line-clamp: 1;
-      line-clamp: 1;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
     .context,
     .context.long {

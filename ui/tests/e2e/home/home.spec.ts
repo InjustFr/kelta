@@ -1004,8 +1004,9 @@ test('the next decision landing in the panel pulses its lamp once (#734)', async
   await expect.poll(() => running(page)).toBe(0);
   await page.keyboard.press('Space');
   await expect(panel).not.toHaveAttribute('data-id', first!);
-  await expect(panel.getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
-  await expect.poll(() => pulses(page, '[data-testid="decision-panel"]')).toEqual([[900, 1]]);
+  const next = (await panel.getAttribute('data-id'))!;
+  await expect(row(page, next).getByTestId('line-track')).toHaveAttribute('data-state', 'needs');
+  await expect.poll(() => pulses(page, `[data-testid="home-lane"] [data-id="${next}"]`)).toEqual([[900, 1]]);
 });
 
 test('with reduced motion, opening a lane and Esc run no animation (#662)', async ({ page }) => {
