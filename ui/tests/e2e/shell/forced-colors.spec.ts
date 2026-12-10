@@ -93,3 +93,12 @@ test('Review: the diff cursor line keeps an outline (#850)', async ({ page }: { 
     'none',
   );
 });
+
+test('Palette: the focused search field keeps an outline (#850)', async ({ page }) => {
+  await boot(page, 'macos');
+  await page.keyboard.press('Meta+k');
+  await page.getByTestId('palette').waitFor();
+  const input = page.getByTestId('palette-input');
+  await expect(input).toBeFocused();
+  await expect(input.locator('xpath=..')).toHaveCSS('outline-style', 'solid');
+});
