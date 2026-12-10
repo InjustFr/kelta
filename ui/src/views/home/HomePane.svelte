@@ -107,7 +107,12 @@
     const open = rows.find((r) => r.id === panelId);
     if (open) seen = [...seen.filter((r) => r.id !== open.id), open];
     const gone = seen.filter((r) => held!.includes(r.id) && !rows.some((x) => x.id === r.id));
-    return lanes([...rows, ...gone.map((r): HomeRow => ({ ...r, state: 'working' }))], rail, clock.now, held);
+    return lanes(
+      [...rows, ...gone.map((r): HomeRow => ({ ...r, state: 'working', session: null }))],
+      rail,
+      clock.now,
+      held,
+    );
   });
 
   let since = $state<SinceYouLooked>();
