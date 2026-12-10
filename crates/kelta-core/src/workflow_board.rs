@@ -21,7 +21,7 @@ use kelta_proto::model::{
     WorkflowBoard, WorkflowBoardPhase, WorkflowBoardRun, WorkflowInfo, WorkflowRecentRun, WorkflowSource,
 };
 use kelta_proto::settings::ProjectConfig;
-use kelta_proto::tracker::TicketRef;
+use kelta_proto::tracker::{StatusCategory, TicketRef};
 use serde_json::Value;
 
 use crate::Core;
@@ -394,6 +394,17 @@ fn ticket_slot(r: &WorkflowBoardRun) -> String {
         .unwrap_or_default()
 }
 
+/// The Failed state of the UI's `stateOfRun`: a crashed run or a pass that ended blocked, merge-failed or failed.
+fn ended_failed(r: &WorkflowBoardRun) -> bool {
+    match r.status.as_deref() {
+        None | Some("killed") => false,
+        Some("completed") => {
+            matches!(r.result_status.as_deref(), Some("blocked" | "merge-failed" | "failed"))
+        }
+        Some(_) => true,
+    }
+}
+
 /// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles. As `build`, a run a newer run of its workflow, project and ticket replaced is not listed.
 pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> Vec<WorkflowRecentRun> {
     let mut titles: HashMap<String, Vec<String>> = HashMap::new();
@@ -470,7 +481,20 @@ impl Core {
             })
             .await;
         self.link_tickets(runs.iter_mut().map(|r| &mut r.run)).await;
-        Ok(runs)
+        let mut open = Vec::with_capacity(runs.len());
+        for r in runs {
+            if !(ended_failed(&r.run) && self.ticket_is_done(&r.run).await) {
+                open.push(r);
+            }
+        }
+        Ok(open)
+    }
+
+    async fn ticket_is_done(&self, r: &WorkflowBoardRun) -> bool {
+        let Some(t) = &r.ticket else { return false };
+        self.tracker_find(&t.key, Some(&t.account))
+            .await
+            .is_some_and(|i| i.ticket.status.category == StatusCategory::Done)
     }
 
     /// Each run's tracker ticket, cached per run id in `self.board` (a miss too).
@@ -781,6 +805,37 @@ mod tests {
             assert_eq!((r.status.as_deref(), r.result_status.as_deref()), (Some(want.0), want.1));
             assert_eq!((r.ticket_number, r.project.as_deref()), (Some(552), None));
         }
+    }
+
+    #[test]
+    fn only_a_crashed_or_failed_pass_ends_failed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let sess = home.join(".claude/projects/-u-kelta/s1");
+        let cases = [
+            (r#""status":"completed","result":{"status":"merged"}"#, false),
+            (r#""status":"completed","result":{"status":"needs-decision"}"#, false),
+            (r#""status":"completed","result":{"status":"merge-failed"}"#, true),
+            (r#""status":"completed","result":{"status":"blocked"}"#, true),
+            (r#""status":"killed""#, false),
+            (r#""status":"error""#, true),
+        ];
+        for (i, (fin, want)) in cases.iter().enumerate() {
+            let id = format!("wf_{i}");
+            run(
+                &sess,
+                &id,
+                &started("t", "triage-kelta#1", "Triage"),
+                Some(&format!("{{\"workflowName\":\"w\",{fin}}}")),
+            );
+            let got = scan_all(home, &mut Cache::default());
+            let r = &got.iter().find(|(_, r)| r.run_id == id).unwrap().1;
+            assert_eq!(ended_failed(r), *want, "{fin}");
+        }
+        let running = started("t", "triage-kelta#1", "Triage");
+        run(&sess, "wf_live", &running, None);
+        let got = scan_all(home, &mut Cache::default());
+        assert!(!ended_failed(&got.iter().find(|(_, r)| r.run_id == "wf_live").unwrap().1));
     }
 
     #[test]
