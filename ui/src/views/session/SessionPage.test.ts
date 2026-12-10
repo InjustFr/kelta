@@ -92,14 +92,17 @@ describe('Session page (work_item pane)', () => {
     const id = '0199a6b2-0000-7000-8000-000000000005';
     mock.state.sessions.find((x) => x.id === id)!.hosts_run = false;
     await sessions.load();
+    const uuid = mock.state.sessions.find((x) => x.id === id)!.claude!.session_uuid;
+    const live = mock.state.workflowRuns.find((r) => r.session_uuid === uuid)!;
+    mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.session_uuid !== uuid);
     await workflowRuns.load();
     mount(id);
     await waitFor(() =>
       expect(screen.getByTestId('session-title').textContent).toContain('Invoice rounding'),
     );
+    expect(screen.queryByTestId('run-rail')).toBeNull();
     const title = screen.getByTestId('session-title').textContent;
-    const live = mock.state.workflowRuns.find((r) => r.session_uuid.endsWith('0005'))!;
-    mock.state.workflowRuns.push({ ...live, run_id: 'wf_launched', ticket_key: null });
+    mock.state.workflowRuns.push({ ...live, run_id: 'wf_launched', ticket_key: null, status: null });
     await workflowRuns.load();
     await waitFor(() => expect(workflowRuns.list.some((r) => r.run_id === 'wf_launched')).toBe(true));
     expect(screen.queryByTestId('run-rail')).toBeNull();

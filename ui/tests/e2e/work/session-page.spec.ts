@@ -485,19 +485,30 @@ test('a session that launches a run stays itself: its page does not switch to th
 }) => {
   await boot(page);
   const id = SESSIONS.billingClaude;
-  await page.evaluate((sid) => {
+  await page.evaluate(async (sid) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === sid)!;
     s.hosts_run = false;
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    mock.state.workflowRuns = mock.state.workflowRuns.filter(
+      (r) => r.session_uuid !== s.claude!.session_uuid,
+    );
+    await window.__kelta!.stores.workflowRuns.load();
   }, id);
   await openPage(page, id);
+  await expect(page.getByTestId('run-rail')).toHaveCount(0);
   const title = await page.getByTestId('session-title').textContent();
   await page.evaluate(async (sid) => {
     const mock = window.__keltaMock!;
     const uuid = mock.state.sessions.find((x) => x.id === sid)!.claude!.session_uuid;
-    const live = mock.state.workflowRuns.find((r) => r.session_uuid === uuid)!;
-    mock.state.workflowRuns.push({ ...live, run_id: 'wf_launched', ticket_key: null });
+    const live = mock.state.workflowRuns[0]!;
+    mock.state.workflowRuns.push({
+      ...live,
+      run_id: 'wf_launched',
+      session_uuid: uuid,
+      ticket_key: null,
+      status: null,
+    });
     await window.__kelta!.stores.workflowRuns.load();
   }, id);
   await expect
