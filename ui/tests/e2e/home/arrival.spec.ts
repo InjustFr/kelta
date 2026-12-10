@@ -105,3 +105,61 @@ test('a question raised on the Home list shows no count and no toast', async ({ 
   await expect(page.getByTestId('header-home-count')).toHaveCount(0);
   await expect(page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' })).toHaveCount(0);
 });
+
+test('a reply typed on one session page never follows an arrival toast Open to another session', async ({
+  page,
+}) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  const reply = page.getByTestId('claude-reply');
+  await reply.fill('text for shop');
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
+  await toast.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(page.getByTestId('claude-reply')).toHaveValue('');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+});
+
+test('focus in the reply field moves to the page root when an arrival toast Open shows another session', async ({
+  page,
+}) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.getByTestId('claude-reply').focus();
+  await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
+  const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
+  await toast.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await ask(page, SESSIONS.shopClaude, 'Second?', ['Gamma', 'Delta']);
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+});
+
+test('the retry quote of a failed session never follows the next decision to another session', async ({
+  page,
+}) => {
+  await boot(page);
+  await quiet(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.evaluate(
+    ([a, b]) => {
+      const mock = window.__keltaMock!;
+      for (const id of [a, b]) {
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        Object.assign(s, { status: 'exited', exit_code: 1 });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    },
+    [SESSIONS.shopClaude, REVIEW] as const,
+  );
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('claude-reply')).toHaveValue(/This failed/);
+  await page.getByTestId('session-page').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(page.getByTestId('claude-reply')).toHaveCount(0);
+});
