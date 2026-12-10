@@ -2,6 +2,23 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.27.0](https://github.com/InjustFr/kelta/compare/v1.26.0...v1.27.0) (2026-12-10)
+
+### Features
+
+* **ui:** compact density at 900x600 for Home, the session page and Compare ([#742](https://github.com/InjustFr/kelta/issues/742)) ([a5a9d72](https://github.com/InjustFr/kelta/commit/a5a9d72672d279ad2a8fe6263701afc30e5a587a)), closes [#663](https://github.com/InjustFr/kelta/issues/663) [#663](https://github.com/InjustFr/kelta/issues/663)
+
+### Bug Fixes
+
+* **ui:** a decision arriving while Home is focused opens the decision panel ([#736](https://github.com/InjustFr/kelta/issues/736)) ([1141e51](https://github.com/InjustFr/kelta/commit/1141e51a7cfbb18eaeb20a614d50a9dbf07e0a1f))
+* **ui:** Compare's page actions never act on attempt 1; Back and Esc keep your place; a digit moves the focus ([#746](https://github.com/InjustFr/kelta/issues/746)) ([bc1df39](https://github.com/InjustFr/kelta/commit/bc1df39253a57942768c05bf7333e185e21ac8bf))
+* **ui:** lane-to-page morph keeps the track crisp and fades only the old page; the draw leaves no gap ([#743](https://github.com/InjustFr/kelta/issues/743)) ([afd1b11](https://github.com/InjustFr/kelta/commit/afd1b119544e55035b3f6ba6d9aaec1de51147af))
+* **ui:** one state vocabulary and plain words across the app ([#740](https://github.com/InjustFr/kelta/issues/740)) ([d648aa5](https://github.com/InjustFr/kelta/commit/d648aa5f943a7dc405ea72a323a3c8053ac67e99)), closes [#652](https://github.com/InjustFr/kelta/issues/652)
+* **ui:** review drafts survive leaving the page; a line comment stays on its line ([#737](https://github.com/InjustFr/kelta/issues/737)) ([fa5cc58](https://github.com/InjustFr/kelta/commit/fa5cc584fae7c2cfed376b7f07d2a84d2fbaa2f3))
+* **ui:** review states read the same everywhere; review opens on the diff with one composer ([#747](https://github.com/InjustFr/kelta/issues/747)) ([b5ad9fb](https://github.com/InjustFr/kelta/commit/b5ad9fba813adaf62bc3956dedf743e1ed8fa140))
+* **ui:** sending changes back to Claude cancels an armed merge, and focus stays on the page ([#738](https://github.com/InjustFr/kelta/issues/738)) ([3d6b3d7](https://github.com/InjustFr/kelta/commit/3d6b3d7bd20ea949d16e42591f4eda4b3d6fe0ef))
+* **ui:** the decision panel opens in place for pointer users and after an answer ([#741](https://github.com/InjustFr/kelta/issues/741)) ([dba68cb](https://github.com/InjustFr/kelta/commit/dba68cb4500f8bdbb5056109d8626823dc1a610e))
+
 ## [1.26.0](https://github.com/InjustFr/kelta/compare/v1.25.0...v1.26.0) (2026-12-10)
 
 ### Features
