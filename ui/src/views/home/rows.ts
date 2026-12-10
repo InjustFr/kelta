@@ -26,7 +26,7 @@ import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
 import { closePaneAndStop, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
-import { prOf, taskTitle } from '../work/live';
+import { prOf, sessionWorkTitle } from '../work/live';
 import { shipState } from '../work/phase';
 
 /** Group order: what needs you first. */
@@ -208,7 +208,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   return [
     ...groups.map(({ id, s, state, attempts, tries }) => {
       const key = ticketKeyOf(s);
-      const name = taskTitle(s);
+      const name = sessionWorkTitle(s);
       return {
         id,
         state,

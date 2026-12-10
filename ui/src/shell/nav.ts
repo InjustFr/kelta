@@ -58,6 +58,8 @@ import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import { info } from '../views/work/info.svelte';
+import { keyed, sessionWorkTitle } from '../views/work/live';
+import { workKey } from '../views/work/phase';
 
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
@@ -109,9 +111,12 @@ export async function restartSession(s: SessionInfo): Promise<void> {
   await sessions.restart(s.id).catch((err: unknown) => toasts.error(err, t('Restarting the session failed')));
 }
 
-/** Rail label of a tab: `KEY title` for a work tab whose title lacks the key. */
+/** Rail label of a tab: a work item's Claude tab reads the title Home shows, else `KEY title` for a work tab whose title lacks the key. */
 export function rowLabel(tab: Tab): string {
-  const key = workItemOfTab(tab)?.ticket?.key;
+  const item = workItemOfTab(tab);
+  const claude = item ? claudeOfTab(tab) : null;
+  if (item && claude) return keyed(workKey(item), sessionWorkTitle(claude));
+  const key = item?.ticket?.key;
   // Default titles are stored in English ("Settings"): shown in the interface language.
   const title = t(tab.title);
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;

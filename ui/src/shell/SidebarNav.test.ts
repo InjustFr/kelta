@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, sessions, settings, ui, work, workflowRuns } from '$lib/stores';
+import { layout, projects, sessions, settings, tickets, ui, work, workflowRuns } from '$lib/stores';
+import { ticketKey } from '$lib/stores/tickets.svelte';
 
 import '../views/tools/actions';
 import './actions';
+import { rowLabel } from './nav';
 import Sidebar from './Sidebar.svelte';
 import { updates } from './updates.svelte';
 
@@ -72,6 +74,24 @@ describe('Sidebar', () => {
     expect(row(r, 'shop-t2').getAttribute('aria-label')).toBe('Shell, Shop');
     expect(row(r, 'shop-t1').getAttribute('aria-label')).toMatch(/, Shop, Working$/);
     expect(row(r, 'billing-t1').getAttribute('aria-label')).toMatch(/, Billing, Needs you$/);
+  });
+
+  it('a work tab reads its ticket title as it loads; an editor-only tab of the item keeps its stored title', async () => {
+    const r = await setup();
+    const label = (tab: string) => row(r, tab).getAttribute('aria-label')!.split(',')[0];
+    const item = work.all.find((w) => w.ticket && w.session_ids.length > 0)!;
+    const tab = layout.byProject[item.project_id]!.tabs.find((x) => x.work_item_id === item.id)!;
+    const before = label(tab.id);
+    const key = ticketKey(item.ticket!);
+    const ticket = { ...tickets.details[key]?.data?.ticket, title: 'Renamed upstream' } as never;
+    tickets.details = {
+      ...tickets.details,
+      [key]: { data: { ticket }, loading: false, error: null } as never,
+    };
+    await waitFor(() => expect(label(tab.id)).toBe(`${item.ticket!.key} Renamed upstream`));
+    expect(before).not.toBe(label(tab.id));
+    const nvim = tab.root.type === 'split' ? tab.root.children[1]! : tab.root;
+    expect(rowLabel({ ...tab, root: nvim })).toBe(tab.title);
   });
 
   it('arrows move focus between rows', async () => {
