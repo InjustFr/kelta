@@ -380,8 +380,8 @@ export interface Commands {
   };
   /** The files of `reviewed..last` with their `+a −b` (empty before Claude's first `Stop`). */
   work_delta_files: { args: { id: WorkItemId }; result: DeltaFile[] };
-  /** `<base>...HEAD` per file: the session page's review. */
-  work_diff_text: { args: { id: WorkItemId }; result: FileDiff[] };
+  /** `<base>...HEAD` per file: the session page's review; `against`: from that item's working tree to this one's (Compare's D). */
+  work_diff_text: { args: { id: WorkItemId; against?: WorkItemId | null }; result: FileDiff[] };
   work_mark_reviewed: { args: { id: WorkItemId }; result: WorkItem };
   work_set_note: { args: { id: WorkItemId; note: string | null }; result: WorkItem };
   work_left: { args: { id: WorkItemId }; result: WorkItem };

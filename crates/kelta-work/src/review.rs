@@ -217,16 +217,28 @@ impl WorkService {
         delta_files(wt, &from, &last, &env.settings.reviews.ignore_globs).await
     }
 
-    pub(crate) async fn diff_text_impl(&self, id: &WorkItemId) -> Result<Vec<FileDiff>, KeltaError> {
+    pub(crate) async fn diff_text_impl(
+        &self,
+        id: &WorkItemId,
+        against: Option<&WorkItemId>,
+    ) -> Result<Vec<FileDiff>, KeltaError> {
         let item = self.load(id).await?;
         let wt = &item.worktree;
         if !wt.is_dir() {
             return Ok(Vec::new());
         }
-        let env = self.env(&item.project_id, &item.repo_id)?;
-        let Some(base) = Self::base_ref(&env, &item).await? else { return Ok(Vec::new()) };
-        let range = format!("{base}...HEAD");
-        let args = [
+        let range = match against {
+            Some(other) => {
+                let (theirs, ours) = self.compare_snapshots(&item, other).await?;
+                vec![theirs, ours]
+            }
+            None => {
+                let env = self.env(&item.project_id, &item.repo_id)?;
+                let Some(base) = Self::base_ref(&env, &item).await? else { return Ok(Vec::new()) };
+                vec![format!("{base}...HEAD")]
+            }
+        };
+        let mut args = vec![
             "-c",
             "core.quotePath=false",
             "diff",
@@ -235,8 +247,8 @@ impl WorkService {
             "--no-ext-diff",
             "--src-prefix=a/",
             "--dst-prefix=b/",
-            &range,
         ];
+        args.extend(range.iter().map(String::as_str));
         let out = git::run_ok(wt, &args, LOCAL_TIMEOUT).await?;
         Ok(crate::notes::file_diffs(&out.stdout))
     }

@@ -140,3 +140,23 @@ async fn attempts_refuse_an_existing_first_branch() {
     assert_eq!(w.start_attempts(plan, 3).await.unwrap_err().code, ErrorCode::Conflict);
     assert_eq!(fx.worktree_count(), 1, "nothing was created");
 }
+
+#[tokio::test]
+async fn diff_text_against_another_attempt_is_per_file_from_theirs_to_ours() {
+    need_git!();
+    let fx = Fx::new();
+    let (w, items) = three(&fx).await;
+    let (one, two) = (&items[0], &items[1]);
+    std::fs::write(one.worktree.join("one.rs"), "1\n").unwrap();
+    git(&one.worktree, &["add", "one.rs"]);
+    git(&one.worktree, &["commit", "-q", "-m", "one"]);
+    std::fs::write(two.worktree.join("two.rs"), "2\n").unwrap();
+    let files = w.diff_text(&one.id, Some(&two.id)).await.unwrap();
+    let rs: Vec<(&str, &str)> = files
+        .iter()
+        .filter(|f| f.path.ends_with(".rs"))
+        .map(|f| (f.path.as_str(), f.text.as_str()))
+        .collect();
+    assert_eq!(rs, [("one.rs", "@@ -0,0 +1 @@\n+1\n"), ("two.rs", "@@ -1 +0,0 @@\n-2\n")]);
+    assert!(w.diff_text(&one.id, None).await.unwrap().iter().all(|f| f.path != "two.rs"));
+}

@@ -406,9 +406,14 @@ impl WorkService {
         self.diff_impl(id, delta, from, path, against).await
     }
 
-    /// `work_diff_text`: `<base>...HEAD` per file (the session page's review).
-    pub async fn diff_text(&self, id: &WorkItemId) -> Result<Vec<FileDiff>, KeltaError> {
-        self.diff_text_impl(id).await
+    /// `work_diff_text`: `<base>...HEAD` per file (the session page's review); `against`: from that item's
+    /// working tree to this one's (Compare's D).
+    pub async fn diff_text(
+        &self,
+        id: &WorkItemId,
+        against: Option<&WorkItemId>,
+    ) -> Result<Vec<FileDiff>, KeltaError> {
+        self.diff_text_impl(id, against).await
     }
 
     /// `work_delta_files`: the files of `reviewed..last` with their `+a −b` (empty before the first `Stop`).

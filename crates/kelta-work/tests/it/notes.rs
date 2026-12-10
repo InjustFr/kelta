@@ -330,7 +330,7 @@ async fn diff_text_returns_each_file_and_its_hunks() {
     std::fs::write(wt.join("a.rs"), "one\n2\n").unwrap();
     git(wt, &["commit", "-qam", "edit"]);
     std::fs::write(wt.join("wip.rs"), "wip\n").unwrap();
-    let files = w.diff_text(&item.id).await.unwrap();
+    let files = w.diff_text(&item.id, None).await.unwrap();
     let rs: Vec<(&str, &str)> = files
         .iter()
         .filter(|f| f.path.ends_with(".rs"))

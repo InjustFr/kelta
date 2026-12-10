@@ -158,10 +158,15 @@ pub async fn work_diff(
     core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref(), against.as_ref()).await
 }
 
-/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669).
+/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669);
+/// `against`: from that item's working tree to this one's (Compare's D).
 #[tauri::command(rename_all = "snake_case")]
-pub async fn work_diff_text(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<FileDiff>> {
-    core.work().diff_text(&id).await
+pub async fn work_diff_text(
+    core: State<'_, Arc<Core>>,
+    id: WorkItemId,
+    against: Option<WorkItemId>,
+) -> Res<Vec<FileDiff>> {
+    core.work().diff_text(&id, against.as_ref()).await
 }
 
 /// The files of the delta since the last review (`reviewed..last`), for the Story panel's Changes.
