@@ -145,6 +145,7 @@ impl SessionEntry {
                 Some(t) if !t.is_empty() => Some(serde_json::to_string(t)?),
                 _ => None,
             },
+            status_at_ms: self.info.status_at_ms,
             updated_at: kelta_proto::now_rfc3339(),
         })
     }
@@ -379,7 +380,7 @@ impl Core {
                 pid: None,
                 exit_code: None,
                 last_output_ms: None,
-                status_at_ms: None,
+                status_at_ms: row.status_at_ms,
                 stopped: false,
                 work_item_id: row.work_item_id.clone(),
                 claude,

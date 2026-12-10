@@ -346,6 +346,36 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(done).toHaveCount(n);
 });
 
+test('a restored dormant session is not "done today" unless it finished today', async ({ page }) => {
+  await boot(page);
+  const shopClaude = SESSIONS.shopClaude;
+  const restored = '0199a6b2-0000-7000-8000-000000000012';
+  const yesterday = '0199a6b2-0000-7000-8000-000000000011';
+  await page.evaluate(
+    ([a, r, y]) => {
+      const mock = window.__keltaMock!;
+      const patch = (id: string, over: object) => {
+        const s = mock.state.sessions.find((x) => x.id === id)!;
+        Object.assign(s, over);
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      };
+      const midnight = new Date().setHours(0, 0, 0, 0);
+      patch(a!, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
+      patch(r!, { created_at: new Date().toISOString(), status_at_ms: null });
+      patch(y!, { status_at_ms: midnight - 60_000 });
+    },
+    [shopClaude, restored, yesterday] as const,
+  );
+  await page.getByTestId('header-home').click();
+  await expect(listbox(page)).toBeFocused();
+  await lane(page, 'shop').getByTestId('home-fold').click();
+  await expect(row(page, shopClaude)).toHaveAttribute('data-state', 'finished');
+  await expect(row(page, yesterday)).toHaveCount(0);
+  const billingFold = lane(page, 'billing').getByTestId('home-fold');
+  if (await billingFold.count()) await billingFold.click();
+  await expect(row(page, restored)).toHaveCount(0);
+});
+
 test('a completed run that ended blocked shows Failed and is not in "N done today" (#707)', async ({
   page,
 }) => {
