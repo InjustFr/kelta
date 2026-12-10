@@ -30,7 +30,7 @@
 </script>
 
 <header class="app-header" class:lights data-tauri-drag-region data-testid="app-header">
-  <Mark />
+  <Mark lit={waiting > 0} />
   <nav aria-label={t('Main navigation')} data-tauri-drag-region>
     <button
       type="button"

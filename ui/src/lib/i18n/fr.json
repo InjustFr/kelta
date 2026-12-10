@@ -3026,6 +3026,10 @@
   "Approve and merge": "Approuver et fusionner",
   "Open the review": "Ouvrir la revue",
   "Nothing needs you.": "Rien ne vous attend.",
+  "{n} projects, no work yet.": {
+    "one": "{n} projet, pas encore de travail.",
+    "other": "{n} projets, pas encore de travail."
+  },
   "Since you looked at {time}": "Depuis votre dernier passage à {time}",
   "Since {time}:": "Depuis {time} :",
   "{n} released": {

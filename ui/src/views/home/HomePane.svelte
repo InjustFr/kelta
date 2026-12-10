@@ -31,7 +31,7 @@
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
-  import { bucketOf, counts, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
+  import { bucketOf, counts, idlePhrase, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
   import {
     canDrop,
     decisions,
@@ -49,11 +49,14 @@
 
   let { tabId, focused, visible: shown }: PaneProps<'overview'> = $props();
 
+  const preloadPage = () => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!);
+
   const open = (r: HomeRow): void =>
     tabId === GLOBAL
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
+            await preloadPage();
             openPage(r);
             await tick();
           },
@@ -81,7 +84,7 @@
     return off;
   });
 
-  $effect(() => lazyComponents.ensure('pane:work_item', paneComponent('work_item')!));
+  $effect(() => void preloadPage());
 
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));
@@ -364,9 +367,10 @@
   }}
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
-  {#if all.length}
+  {#if all.length || emptyProjects.length}
     <p class="headline" data-testid="home-headline">
       {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
+      {#if !all.length}<span>{idlePhrase(emptyProjects.length)}</span>{/if}
       {#each headline as p, i (p.bucket)}
         <button
           type="button"
@@ -536,6 +540,7 @@
   .headline {
     grid-row: 1;
     font: var(--type-status);
+    font-stretch: 112%;
     margin: var(--k-s3) var(--k-s4);
   }
   .headline button {
@@ -614,6 +619,7 @@
   @media (max-height: 699px), (max-width: 1099px) {
     .headline {
       font: var(--type-title);
+      font-stretch: 112%;
       margin: var(--k-s1) var(--k-s4);
     }
     .calm {

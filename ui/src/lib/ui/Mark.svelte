@@ -1,5 +1,9 @@
-<!-- The K-junction mark (#649): a 4px ink trunk with two 45° branches (teal up, violet down), then the name. -->
-<span class="k-mark" data-testid="mark">
+<!-- The K-junction mark (#649): a 4px ink trunk with two 45° branches (teal up, violet down), then the name. Lit (#820): the upper branch turns amber while decisions wait. -->
+<script lang="ts">
+  let { lit = false }: { lit?: boolean } = $props();
+</script>
+
+<span class="k-mark" class:lit data-testid="mark">
   <svg width="16" height="20" viewBox="0 0 16 20" stroke-width="4" aria-hidden="true">
     <line class="upper" x1="5" y1="10" x2="13" y2="2" />
     <line class="lower" x1="5" y1="10" x2="13" y2="18" />
@@ -23,6 +27,10 @@
 
   .upper {
     stroke: var(--line-teal);
+  }
+
+  .lit .upper {
+    stroke: var(--signal-mark);
   }
 
   .lower {
