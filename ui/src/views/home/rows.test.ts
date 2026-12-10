@@ -1,10 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProjectInfo, SessionInfo } from '$lib/gen';
-import { projectInfo, sessionInfo } from '$lib/gen/fixtures';
+import { projectInfo, sessionInfo, toolInfos } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { layout, projects, reviews, sessions, settings, toasts, ui, work, workflowRuns } from '$lib/stores';
+import {
+  layout,
+  projects,
+  reviews,
+  sessions,
+  settings,
+  toasts,
+  tools,
+  ui,
+  work,
+  workflowRuns,
+} from '$lib/stores';
 
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
@@ -24,6 +35,7 @@ import {
   listedSessions,
   nextAttention,
   projectOfCwd,
+  terminalRows,
 } from './rows';
 
 let mock: MockControls;
@@ -317,6 +329,51 @@ describe('Home rows (#658)', () => {
     });
     const yesterday = s({ id: 'y', lifecycle: 'dormant', status_at_ms: NOW - 3_600_000 });
     expect(listedSessions([restored, yesterday], () => true, NOW).map((x) => x.id)).toEqual(['y']);
+  });
+
+  it('terminalRows lists the live non-Claude sessions of open projects, each with its kind word', () => {
+    const open = base.project_id;
+    const tool = toolInfos[0]!;
+    tools.byProject = {
+      [open]: {
+        data: [tool],
+        loading: false,
+        error: null,
+        stale: false,
+        fetchedAt: null,
+        invalidated: false,
+      },
+    };
+    const extra = [
+      s({ id: 'sh', kind: { type: 'shell' }, name: 'zsh' }),
+      s({ id: 'vi', kind: { type: 'editor', adapter: 'nvim' }, name: 'nvim' }),
+      s({ id: 'tl', kind: { type: 'tool', tool_id: tool.id }, name: 'tool' }),
+      s({ id: 'dorm', kind: { type: 'shell' }, lifecycle: 'dormant' }),
+      s({ id: 'gone', kind: { type: 'editor', adapter: 'nvim' }, lifecycle: 'exited' }),
+      s({ id: 'closed', kind: { type: 'shell' }, project_id: 'nowhere' }),
+      s({ id: 'cl', kind: { type: 'claude' } }),
+      s({ id: 'drop', kind: { type: 'shell' } }),
+    ];
+    for (const x of extra) sessions.byId[x.id] = x;
+    dropped.add('drop');
+    const mine = terminalRows().filter((r) => extra.some((x) => x.id === r.id));
+    expect(mine.map((r) => [r.id, r.terminal])).toEqual([
+      ['sh', 'Terminal'],
+      ['vi', 'nvim'],
+      ['tl', tool.label],
+    ]);
+    expect(mine.every((r) => r.run === null && r.item === null)).toBe(true);
+    expect(homeRows().some((r) => extra.some((x) => x.id === r.id && x.kind.type !== 'claude'))).toBe(false);
+    for (const x of extra) delete sessions.byId[x.id];
+    dropped.delete('drop');
+    tools.byProject = {};
+  });
+
+  it('a terminal row carries its work item ticket key', () => {
+    const item = work.all.find((w) => w.ticket)!;
+    sessions.byId['k'] = s({ id: 'k', kind: { type: 'shell' }, work_item_id: item.id });
+    expect(terminalRows().find((r) => r.id === 'k')!.key).toBe(item.ticket!.key);
+    delete sessions.byId['k'];
   });
 
   it('projectOfCwd matches a repo path or a path below it, not a sibling prefix', () => {

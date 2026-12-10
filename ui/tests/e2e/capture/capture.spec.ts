@@ -80,7 +80,7 @@ test.describe('new work', () => {
   test('Try 3 ways: one start, one Home row that counts 3 attempts (#672)', async ({ page }) => {
     await page.getByTestId('header-home').click();
     await page.getByTestId('home-pane').waitFor();
-    const rows = page.getByTestId('home-row');
+    const rows = page.locator('[data-testid="home-row"]:not([data-terminal])');
     const before = await rows.count();
     await page.keyboard.press('Meta+N');
     await dialog(page).getByText('Try 3 ways', { exact: true }).click();
@@ -447,9 +447,9 @@ test.describe('new work', () => {
   test('with a Shop row focused, N opens on Shop; ⌥↓ moves to the next project', async ({ page }) => {
     await page.getByTestId('header-home').click();
     const row = page
-      .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]')
+      .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]:not([data-terminal])')
       .first();
-    await row.click();
+    await row.click({ position: { x: 8, y: 14 } });
     await expect(row).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('n');
     await expect(page.locator('#capture-project')).toHaveValue('shop');

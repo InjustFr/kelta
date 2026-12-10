@@ -10,7 +10,7 @@ const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
 const specimen = (p: Page) => pane(p).getByTestId('home-specimen');
 const footer = (p: Page) => p.getByTestId('key-footer');
-const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work' });
+const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work', exact: true });
 const HINT = "Work you start shows up here, on its project's line.";
 
 /** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
@@ -20,9 +20,7 @@ async function firstRun(page: Page, setupSession = false): Promise<void> {
       s.projects = s.projects.filter((p) => p.builtin);
       const claude = s.sessions.find((x) => x.kind.type === 'claude');
       if (setup && claude) claude.project_id = 'home';
-      s.sessions = s.sessions.filter(
-        (x) => x.project_id === 'home' && (x.kind.type !== 'claude' || x === claude),
-      );
+      s.sessions = s.sessions.filter((x) => x.project_id === 'home' && x === claude);
       s.outside = [];
       s.workflowRuns = [];
     };
@@ -151,7 +149,7 @@ test('the last row dropped under a focused listbox: focus moves to the first con
   await expect(newWork(page)).toBeFocused();
 });
 
-test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({
+test('projects, nothing running: no lane per project, the headline counts them, the projects section lists them', async ({
   page,
 }) => {
   await nothingRunning(page);
@@ -160,25 +158,21 @@ test('projects, nothing running: the open projects as headers; j then Enter open
   await expect(pane(page).getByTestId('home-headline')).toHaveCount(1);
   await expect(newWork(page)).toHaveCount(1);
   await expect(pane(page).getByTestId('home-headline')).toHaveCSS('font-stretch', '112%');
-  const rows = pane(page).getByTestId('home-lane-head');
   const open = await page.evaluate(
     () => window.__kelta!.stores.projects.list.filter((p) => p.open && !p.builtin).length,
   );
-  await expect(rows).toHaveCount(open);
+  await expect(pane(page).getByTestId('home-lane')).toHaveCount(0);
+  await expect(pane(page).getByTestId('home-lane-head')).toHaveCount(0);
   await expect(pane(page).getByTestId('home-headline')).toHaveText(
     `Nothing needs you. ${open} projects, no work yet.`,
   );
-  const second = await rows.nth(1).getAttribute('data-project');
-  await page.keyboard.press('j');
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('capture')).toBeVisible();
-  await expect(page.locator('#capture-project')).toHaveValue(second!);
+  await expect(page.getByTestId('home-projects').getByTestId('home-project')).toHaveCount(open);
 });
 
 test('projects, nothing running: a New work button opens the capture sheet (#798)', async ({ page }) => {
   await nothingRunning(page);
   await expect(newWork(page)).toHaveCount(1);
-  const button = pane(page).getByRole('button', { name: 'New work' });
+  const button = newWork(page);
   await expect(button).toHaveClass(/primary/);
   await button.click();
   await expect(page.getByTestId('capture')).toBeVisible();
@@ -216,18 +210,18 @@ test('first run: a specimen lane without stations under the buttons, no New work
   await expect(footer(page)).not.toContainText('New work');
 });
 
-test('projects, nothing running: the specimen below the project headers with no station names, one New work, no N in the footer (#819)', async ({
+test('projects, nothing running: the specimen below the New work button with no station names, no Move, no N in the footer (#819)', async ({
   page,
 }) => {
   await nothingRunning(page);
   await expect(specimen(page)).toContainText('Your first piece of work');
   await expect(specimen(page)).toContainText(HINT);
   const sp = (await specimen(page).boundingBox())!;
-  const last = (await pane(page).getByTestId('home-lane-head').last().boundingBox())!;
-  expect(sp.y).toBeGreaterThanOrEqual(last.y + last.height);
+  const button = (await newWork(page).boundingBox())!;
+  expect(sp.y).toBeGreaterThanOrEqual(button.y + button.height);
   await expect(specimen(page).getByTestId('home-specimen-stations')).toHaveCount(0);
   await expect(newWork(page)).toHaveCount(1);
-  await expect(footer(page)).toContainText('Move');
+  await expect(footer(page)).not.toContainText('Move');
   await expect(footer(page)).not.toContainText('New work');
 });
 
@@ -243,14 +237,14 @@ test('projects, nothing running: the specimen title spans the track column at 68
 });
 
 for (const width of [1440, 1000]) {
-  test(`projects, nothing running: the specimen stands 32px or more under the last project head at ${width}px, in ink-3 (#879)`, async ({
+  test(`projects, nothing running: the specimen stands 32px or more under the New work button at ${width}px, in ink-3 (#879)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await nothingRunning(page);
     const sp = (await specimen(page).boundingBox())!;
-    const last = (await pane(page).getByTestId('home-lane-head').last().boundingBox())!;
-    expect(sp.y - (last.y + last.height)).toBeGreaterThanOrEqual(32);
+    const button = (await newWork(page).boundingBox())!;
+    expect(sp.y - (button.y + button.height)).toBeGreaterThanOrEqual(32);
     await expect(specimen(page).locator('.sample .title')).toHaveCSS(
       'color',
       await cssColor(page, 'var(--ink-3)'),
@@ -269,10 +263,7 @@ test('projects, nothing running: ⌘0 focuses New work, no listbox or status in 
   expect(await page.getByTestId('home-list').ariaSnapshot()).not.toMatch(/^\s*- (listbox|status)\b/m);
   await expect(listbox(page)).not.toHaveAttribute('tabindex');
   await expect(block(page)).toHaveCount(0);
-  const heads = pane(page).getByTestId('home-lane-head');
-  await expect(heads.nth(0)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('j');
-  await expect(heads.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(newWork(page)).toBeFocused();
 });
 

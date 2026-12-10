@@ -21,10 +21,11 @@ import {
   stateOfRun,
   type RunState,
 } from '$lib/state';
-import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/stores';
+import { layout, projects, sessions, toasts, tools, work, workflowRuns } from '$lib/stores';
 
 import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
+import { sessionTitle } from '../../shell/labels';
 import { closePaneAndStop, railProjects, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
 import { prOf, sessionWorkTitle } from '../work/live';
@@ -65,6 +66,8 @@ export interface HomeRow {
   tries?: SessionInfo[];
   /** Answered from the decision panel, not yet written to the session (#797). */
   sending?: boolean;
+  /** A terminal's row (#893): its kind word ("nvim", "Terminal"). It has no state of its own and never counts. */
+  terminal?: string;
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
@@ -85,6 +88,37 @@ export function listedSessions(
       isOpen(s.project_id) &&
       !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS),
   );
+}
+
+const kindWord = (s: SessionInfo): string => {
+  if (s.kind.type === 'editor') return s.kind.adapter;
+  if (s.kind.type === 'tool') {
+    const id = s.kind.tool_id;
+    return tools.list(s.project_id).find((x) => x.id === id)?.label ?? id;
+  }
+  return t('Terminal');
+};
+
+/** The live terminals (shells, editors, tools) of open projects Home lists beside the Claude rows (#893); `homeRows()` never has them. */
+export function terminalRows(): BaseRow[] {
+  return sessions.all
+    .filter(
+      (s) => s.kind.type !== 'claude' && s.lifecycle === 'live' && isOpen(s.project_id) && !dropped.has(s.id),
+    )
+    .map((s) => ({
+      id: s.id,
+      state: 'finished' as const,
+      title: sessionTitle(s),
+      key: ticketKeyOf(s),
+      project: projects.byId(s.project_id),
+      started: Date.parse(s.created_at),
+      since: Date.parse(s.created_at),
+      session: s,
+      outside: null,
+      run: null,
+      item: null,
+      terminal: kindWord(s),
+    }));
 }
 
 /** The open project whose repo holds `cwd`, else null. */

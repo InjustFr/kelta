@@ -31,7 +31,7 @@ import {
   wordOf,
   type Lane,
 } from './lanes';
-import { decisions, sectionOf, type HomeRow } from './rows';
+import { decisions, kindOf, sectionOf, type HomeRow } from './rows';
 
 const NOW = new Date(2026, 11, 9, 15).getTime();
 const MIDNIGHT = new Date(2026, 11, 9).getTime();
@@ -203,12 +203,31 @@ describe('lanes', () => {
     expect(done(lane('docs'))).toEqual([]);
   });
 
-  it('a project with nothing open keeps an empty lane; builtin only with rows; unknown project last', () => {
+  it('a project with nothing open has no lane, builtin or not; unknown project last', () => {
     const one = lanes([row({ state: 'working', project: null })], PROJECTS, NOW);
-    expect(one.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', '']);
-    expect(rowsOf(one[0]!)).toEqual([]);
+    expect(one.map((l) => l.key)).toEqual(['']);
+    expect(lanes([], PROJECTS, NOW)).toEqual([]);
     const home = lanes([row({ state: 'working', project: 'home' })], PROJECTS, NOW);
-    expect(home.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', 'home']);
+    expect(home.map((l) => l.key)).toEqual(['home']);
+  });
+
+  it('a terminal row is a plain row ordered with the others, never done, never counted', () => {
+    const t1 = row({ id: 't1', state: 'finished', terminal: 'nvim', started: NOW - 200 * MIN });
+    const t2 = row({ id: 't2', state: 'finished', terminal: 'Terminal', started: NOW - 50 * MIN });
+    const w = row({ id: 'w', state: 'working', started: NOW - 100 * MIN });
+    const need = row({ id: 'n', state: 'needs', started: NOW - 300 * MIN });
+    const [l] = lanes([t2, w, t1, need], PROJECTS, NOW);
+    expect(ids(l!.plain)).toEqual(['n', 't1', 'w', 't2']);
+    expect(l!.groups).toEqual([]);
+    expect(counts([t1, t2])).toEqual(counts([]));
+    expect(counts([{ ...t1, state: 'working' }, w]).working).toBe(1);
+  });
+
+  it('kindOf is null for a terminal row, so the decisions do not change', () => {
+    const t1 = row({ id: 't1', state: 'finished', terminal: 'Terminal' });
+    const need = row({ id: 'n', state: 'needs' });
+    expect(kindOf(t1)).toBeNull();
+    expect(ids(decisions([t1, need], PROJECTS))).toEqual(['n']);
   });
 
   it('held: a row entering Needs you keeps its place, a finished one stays open, a new row goes last; null releases', () => {
@@ -500,7 +519,7 @@ describe('workflow groups', () => {
 
   it('a finished plain row is in no fold, and stays only while held', () => {
     const p = row({ id: 'p', state: 'finished', at: MIDNIGHT + MIN });
-    expect(rowsOf(lanes([p], PROJECTS, NOW)[0]!)).toEqual([]);
+    expect(lanes([p], PROJECTS, NOW)).toEqual([]);
     expect(ids(lanes([p], PROJECTS, NOW, ['p'])[0]!.plain)).toEqual(['p']);
   });
 

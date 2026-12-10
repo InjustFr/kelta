@@ -3172,5 +3172,11 @@
   "Screen reader mode for terminals": "Mode lecteur d’écran pour les terminaux",
   "Lets screen readers such as VoiceOver or Orca read terminal output.": "Les lecteurs d’écran comme VoiceOver ou Orca peuvent lire la sortie du terminal.",
   "accessibility": "accessibilité",
-  "Stopped “{name}”": "« {name} » arrêté"
+  "Stopped “{name}”": "« {name} » arrêté",
+  "Claude, new worktree": "Claude, nouveau worktree",
+  "Claude, in the project folder": "Claude, dans le dossier du projet",
+  "Project follows the row you are on.": "Le projet suit la ligne où vous êtes.",
+  "New work in {project}": "Nouveau travail dans {project}",
+  "Claude in {project}": "Claude dans {project}",
+  "Terminal in {project}": "Terminal dans {project}"
 }
