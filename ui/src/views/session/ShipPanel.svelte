@@ -59,7 +59,8 @@
           onchange={(e) => (deploy = e.currentTarget.checked)}
           disabled={item.auto_finish}
         />
-        {t('Then deploy to production')}
+        <span class="full">{t('Then deploy to production')}</span>
+        <span class="short" aria-hidden="true">{t('Then deploy')}</span>
       </label>
     {/if}
   </section>
@@ -68,6 +69,7 @@
     <span class="label">{t('Request changes')}</span>
     <textarea
       data-testid="ship-request"
+      aria-label={t('Request changes')}
       rows="3"
       bind:this={field}
       bind:value={draft.text}
@@ -131,6 +133,10 @@
     color: var(--ink-1);
   }
 
+  .short {
+    display: none;
+  }
+
   .request {
     align-self: stretch;
     display: flex;
@@ -168,10 +174,11 @@
     }
 
     .decision {
-      flex: none;
+      flex: 0 1 auto;
       flex-direction: row;
       align-items: center;
       align-self: auto;
+      min-width: 0;
     }
 
     .meta,
@@ -184,8 +191,25 @@
       height: var(--k-h-control);
     }
 
+    .decision :global(.k-button) {
+      min-width: 0;
+    }
+
+    .decision :global(.k-button .label) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .deploy {
       white-space: nowrap;
+    }
+
+    .deploy .full {
+      display: none;
+    }
+
+    .deploy .short {
+      display: inline;
     }
 
     .request {
@@ -196,14 +220,16 @@
     }
 
     .label {
-      flex: none;
+      display: none;
     }
 
     textarea {
-      flex: 1;
-      min-width: 0;
+      flex: 1 1 120px;
+      min-width: 16ch;
       height: var(--k-h-control);
       resize: none;
+      white-space: pre;
+      text-overflow: ellipsis;
     }
 
     .ship > :global([data-testid='ship-send']:disabled) {

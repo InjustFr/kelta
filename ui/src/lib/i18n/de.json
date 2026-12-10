@@ -3074,6 +3074,7 @@
   "No change against the base branch.": "Keine Änderung gegenüber dem Basis-Branch.",
   "Approve and merge after CI": "Freigeben und nach der CI mergen",
   "Approve now and it merges as soon as CI passes.": "Jetzt freigeben: Der Merge erfolgt, sobald die CI durchläuft.",
+  "Then deploy": "Danach ausrollen",
   "Then deploy to production": "Danach in Produktion ausrollen",
   "What should change? It goes back to Claude on the same branch.": "Was soll sich ändern? Es geht auf demselben Branch an Claude zurück.",
   "Send back to Claude": "An Claude zurückschicken",

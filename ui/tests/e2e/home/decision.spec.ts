@@ -113,6 +113,50 @@ test('from the panel row, K lands on the last lane row and J on the first', asyn
   await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
 });
 
+test.describe('at 900x600', () => {
+  test.use({ viewport: { width: 900, height: 600 } });
+
+  test('the panel is at most 112px and 12 lanes still fit under it', async ({ page }) => {
+    await boot(page);
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+      for (let i = 0; i < 30; i++) {
+        const s = {
+          ...structuredClone(src),
+          id: `c-${i}`,
+          title: `Item ${i}`,
+          name: `Item ${i}`,
+          work_item_id: null,
+        };
+        mock.state.sessions.push(s);
+      }
+    });
+    await only(page, {
+      [SESSIONS.shopClaude]: { ask: { question: 'First?', options: ['Alpha', 'Beta'] } },
+    });
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      for (const s of mock.state.sessions.filter((x) => x.id.startsWith('c-')))
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    });
+    await expect(panel(page)).toBeVisible();
+    expect((await panel(page).boundingBox())!.height).toBeLessThanOrEqual(112);
+    const fit = await page.getByTestId('home-list').evaluate((list) => {
+      const top = Math.max(
+        list.getBoundingClientRect().top,
+        document.querySelector('[data-testid="decision-panel"]')!.getBoundingClientRect().bottom,
+      );
+      const bottom = list.getBoundingClientRect().bottom;
+      return [...list.querySelectorAll('[data-testid="home-lane"] [data-testid="home-row"]')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top >= top && r.bottom <= bottom;
+      }).length;
+    });
+    expect(fit).toBeGreaterThanOrEqual(12);
+  });
+});
+
 test('U within 10 s shows the question again', async ({ page }) => {
   await twoQuestions(page);
   await page.waitForTimeout(GUARD);

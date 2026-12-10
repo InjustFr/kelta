@@ -23,7 +23,10 @@ async function openSession(page: Page): Promise<void> {
   await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('claude-reply')).toBeFocused();
-  await expect(page.getByTestId('claude-reply')).toHaveAttribute('placeholder', 'Reply to Claude');
+  await expect(page.getByTestId('claude-reply')).toHaveAttribute(
+    'placeholder',
+    /Reply to Claude|Répondre à Claude|Claude antworten/,
+  );
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
   await expect(page.getByTestId('diff-row').first()).toBeVisible();
@@ -95,6 +98,43 @@ test.describe('at 900x600', () => {
     await page.keyboard.press('a');
     await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
     expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
+  });
+
+  for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      test('with a deploy step the bar keeps a typable Request changes field and its Send button', async ({
+        page,
+      }) => {
+        await boot(page);
+        await page.evaluate(() =>
+          window.__kelta!.stores.projects.list.forEach((p) => (p.deploy_after_merge = true)),
+        );
+        await page.evaluate((id) => {
+          const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
+          if (s) Object.assign(s, { status: 'done', attention: 'done' });
+        }, REVIEW);
+        await openSession(page);
+        await expect(page.getByTestId('ship-deploy')).toBeVisible();
+        await page.getByTestId('ship-request').fill('Please rename it');
+        const request = (await page.getByTestId('ship-request').boundingBox())!;
+        expect(request.width).toBeGreaterThanOrEqual(120);
+        await expect(page.getByTestId('ship-send')).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId('ship-approve')).toBeInViewport({ ratio: 1 });
+        expect(await clippedText(page, 'session-page')).toEqual([]);
+      });
+    });
+  }
+
+  test('keys act on the diff only while its tab is showing', async ({ page }) => {
+    await openReview(page);
+    await page.getByRole('tab', { name: 'Log', exact: true }).click();
+    await page.keyboard.press(']');
+    await page.keyboard.press('x');
+    await page.getByRole('tab', { name: 'Diff', exact: true }).click();
+    await expect(page.getByTestId('diff-file-at')).toHaveText('File 1 of 3');
+    await expect(page.getByRole('tablist', { name: 'Files' }).locator('svg')).toHaveCount(0);
   });
 });
 

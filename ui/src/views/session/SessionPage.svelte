@@ -128,6 +128,7 @@
       : []),
   ]);
   const side = $derived(sides.some((s) => s.id === pick) ? pick : 'centre');
+  const here = $derived(visible && focused && (!compact.current || side === 'centre'));
   const draftId = $derived(item?.id ?? content.id);
   const draft = $derived(draftFor(draftId));
   let ship = $state<ReturnType<typeof ShipPanel>>();
@@ -322,16 +323,16 @@
       </section>
       <section class="centre" data-testid="session-centre" hidden={compact.current && side !== 'centre'}>
         {#if compare && row}
-          <Compare {row} active={visible && focused} onleave={() => tabId === GLOBAL && back()} />
+          <Compare {row} active={here} onleave={() => tabId === GLOBAL && back()} />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
-            keys={visible && focused}
+            keys={here}
             onreply={(text) => void reply(text)}
             onleave={() => tabId === GLOBAL && back()}
           />
         {:else if review && item}
-          <DiffView {item} {draft} active={visible && focused} />
+          <DiffView {item} {draft} active={here} />
         {:else if !steer && said}
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
@@ -341,7 +342,7 @@
             {session}
             message={said}
             working={phase === 'working'}
-            focus={visible && focused && turn}
+            focus={here && turn}
             onleave={leaveReply}
           />
         {:else if replying && session}

@@ -358,8 +358,8 @@
   }
   @media (max-height: 699px), (max-width: 1099px) {
     .decision {
-      gap: var(--k-s1);
-      padding: var(--k-s1) var(--k-s4);
+      gap: 0;
+      padding: 0 var(--k-s4);
       margin-bottom: var(--k-s2);
     }
     .q {
