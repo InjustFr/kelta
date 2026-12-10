@@ -192,6 +192,16 @@ describe('Home rows (#658)', () => {
     repos: [{ ...projectInfo.repos[0]!, path: `/code/${id}` }],
   });
 
+  it('a session in a work item is titled by its task, not its terminal title', () => {
+    const item = work.all[0]!;
+    work.byId[item.id] = { ...item, ticket: null, title: 'Speed up search' };
+    sessions.byId['t'] = s({ id: 't', name: 'claude', title: 'claude', work_item_id: item.id });
+    expect(homeRows().find((r) => r.id === 't')!.title).toBe('Speed up search');
+    work.byId[item.id] = { ...item, ticket: null, title: null };
+    expect(homeRows().find((r) => r.id === 't')!.title).toBe('claude');
+    delete sessions.byId['t'];
+  });
+
   it('lists Claude sessions of open projects only', () => {
     const shell = s({ id: 'sh', kind: { type: 'shell' } });
     const closed = s({ id: 'cl', project_id: 'ops' });

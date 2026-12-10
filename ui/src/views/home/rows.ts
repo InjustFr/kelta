@@ -24,10 +24,9 @@ import { layout, projects, sessions, toasts, work, workflowRuns } from '$lib/sto
 
 import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
-import { sessionTitle } from '../../shell/labels';
 import { closePaneAndStop, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
-import { prOf } from '../work/live';
+import { prOf, taskTitle } from '../work/live';
 
 /** Group order: what needs you first. */
 export const GROUPS = [
@@ -199,7 +198,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   return [
     ...groups.map(({ id, s, state, attempts, tries }) => {
       const key = ticketKeyOf(s);
-      const name = sessionTitle(s);
+      const name = taskTitle(s);
       return {
         id,
         state,

@@ -38,6 +38,24 @@ test.describe('compare attempts', () => {
       expect(await contrast(page, fg!, bg!)).toBeGreaterThanOrEqual(4.5);
     });
 
+  test('Home and the Compare header name the work by its task (#799)', async ({ page }) => {
+    await threeAttempts(page);
+    await page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      const tried = new Set(mock.state.work.filter((w) => w.attempt).map((w) => w.id));
+      for (const s of mock.state.sessions.filter((x) => x.work_item_id && tried.has(x.work_item_id))) {
+        Object.assign(s, { name: 'claude', title: 'claude' });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    });
+    await expect(page.getByTestId('home-row').first()).toContainText('Speed up search');
+    await expect(page.getByTestId('home-row').first()).not.toContainText('claude');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('1');
+    await expect(page.getByTestId('compare')).toBeVisible();
+    await expect(page.getByTestId('session-title')).toHaveText('Speed up search');
+  });
+
   test('the decision panel lists the keep-one decision', async ({ page }) => {
     const group = await threeAttempts(page);
     const panel = page.getByTestId('decision-panel');
