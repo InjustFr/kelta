@@ -826,7 +826,7 @@ pub struct ClaudeSettings {
     #[schemars(extend("x-kelta-scope" = ["global"]))]
     pub mcp_offer: bool,
     /// At startup, offer to register Kelta's hook relay in Claude Code's user settings, so sessions
-    /// Kelta did not start show in the Queue (#345); false = never ask.
+    /// Kelta did not start show on Home (#345); false = never ask.
     #[schemars(extend("x-kelta-scope" = ["global"]))]
     pub hooks_offer: bool,
     /// Passed via `--allowedTools`.

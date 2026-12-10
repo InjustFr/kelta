@@ -10,7 +10,7 @@
     msg('Ticket sources moved out of your projects'),
     msg('A plugin screen stopped responding and was closed'),
     msg('Claude is working: it gets your message when it stops.'),
-    msg('Show the Claude sessions you start outside Kelta in the Queue?'),
+    msg('Show the Claude sessions you start outside Kelta on Home?'),
     msg('Install'),
     msg('Never'),
     msg('Review'),
