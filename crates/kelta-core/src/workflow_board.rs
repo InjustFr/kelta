@@ -30,7 +30,7 @@ use crate::claude_runs::{
 };
 use crate::projects::repo_path;
 use crate::run_facts::{Facts, collect, preview};
-use crate::workflows::{parse_meta, parse_phases, scan};
+use crate::workflows::{parse_meta, parse_phases, parse_steer, scan};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
 /// The phase of an agent the journal gives none (as `read_run`).
@@ -592,6 +592,9 @@ pub(crate) fn run_detail(
         run.ended_at_ms,
     );
     let declared = declared_steps(&sess, run_id, fin.as_ref());
+    let script = script_copy(&sess, run_id).map(|(_, path)| path);
+    let steerable =
+        script.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).is_some_and(|src| parse_steer(&src));
     let step_of = |a: &Agent| if a.phase.is_empty() { OTHER.to_owned() } else { a.phase.clone() };
     let failed_step = (run.outcome == RunOutcome::Failed)
         .then(|| {
@@ -634,6 +637,8 @@ pub(crate) fn run_detail(
         total_tool_calls: num("totalToolCalls"),
         duration_ms: num("durationMs"),
         changed: None,
+        script: script.map(|p| p.to_string_lossy().into_owned()),
+        steerable,
     })
 }
 
@@ -1591,5 +1596,31 @@ mod tests {
     fn an_unknown_run_has_no_detail() {
         let tmp = tempfile::tempdir().unwrap();
         assert!(detail(tmp.path(), &[], "wf_none").is_none());
+    }
+
+    #[test]
+    fn a_run_detail_names_its_script_copy_and_whether_it_takes_steering() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        script(home);
+        let sess = home.join(".claude/projects/-u-kelta/s1");
+        for (id, meta) in [
+            ("wf_s", "{ name: 'ticket-pass', kelta: { v: 1, steer: true } }"),
+            ("wf_n", "{ name: 'ticket-pass' }"),
+        ] {
+            put(
+                &sess.join(format!("workflows/scripts/ticket-pass-{id}.js")),
+                &format!("export const meta = {meta};"),
+            );
+            run(&sess, id, &started("a1", "x", "Triage"), None);
+        }
+        put(&sess.join("subagents/workflows/wf_x/journal.jsonl"), &started("a1", "x", "Triage"));
+        let got = |id: &str| {
+            let d = detail(home, &[], id).unwrap();
+            (d.script.map(|s| s.ends_with(&format!("ticket-pass-{id}.js"))), d.steerable)
+        };
+        assert_eq!(got("wf_s"), (Some(true), true));
+        assert_eq!(got("wf_n"), (Some(true), false));
+        assert_eq!(got("wf_x"), (None, false));
     }
 }

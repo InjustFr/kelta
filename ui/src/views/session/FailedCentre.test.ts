@@ -107,6 +107,8 @@ describe('FailedCentre', () => {
       total_tool_calls: null,
       duration_ms: null,
       changed: null,
+      script: null,
+      steerable: false,
     } satisfies WorkflowRunDetail;
     render(FailedCentre, { row, detail, keys: false, onreply: vi.fn(), onleave: vi.fn() });
     expect(screen.getByTestId('failed-step').textContent).toBe('At step Gate');

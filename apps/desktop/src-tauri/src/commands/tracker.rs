@@ -71,6 +71,11 @@ pub async fn tracker_comment(core: State<'_, Arc<Core>>, ticket: TicketRef, mark
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn tracker_append_body(core: State<'_, Arc<Core>>, ticket: TicketRef, markdown: String) -> Res<()> {
+    core.tracker_append_body(&ticket, &markdown).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn tracker_create(
     core: State<'_, Arc<Core>>,
     project_id: ProjectId,

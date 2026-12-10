@@ -246,6 +246,7 @@ describe('mock transport', () => {
       tracker_transition: { ticket, transition_id: 'to-in_review' },
       tracker_move: { ticket, column_id: 'done' },
       tracker_comment: { ticket, markdown: 'hi' },
+      tracker_append_body: { ticket, markdown: 'hi' },
       tracker_create: { project_id: 'shop', title: 'Add dark mode', body_md: '' },
       tracker_assign: { ticket, assignee: { kind: 'me' } },
       tracker_assignable_users: { ticket, query: 'gra' },

@@ -1146,6 +1146,18 @@ impl Core {
         Ok(())
     }
 
+    /// `tracker_append_body`: `markdown` after the ticket's current description.
+    pub async fn tracker_append_body(&self, t: &TicketRef, markdown: &str) -> Result<(), KeltaError> {
+        self.rt.capture();
+        let markdown = markdown.trim();
+        if markdown.is_empty() {
+            return Err(KeltaError::invalid("nothing to add to the description"));
+        }
+        let tracker = self.tracker_of(&t.account)?;
+        let body = tracker.get(t).await?.body_md;
+        tracker.set_body(t, &format!("{}\n\n{markdown}", body.trim_end())).await
+    }
+
     /// `tracker_create` (quick capture, #584): files a ticket in the first view of `project`'s tracker,
     /// like `work_create_ticket` without the link.
     pub async fn tracker_create(

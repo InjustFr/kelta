@@ -550,6 +550,62 @@ pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
     phases
 }
 
+/// Whether the `export const meta` literal declares `kelta: { …, steer: true }` at its top level.
+/// shortcut: same plain-text reading as [`parse_meta`]; a JS parser would lift this.
+pub fn parse_steer(src: &str) -> bool {
+    let Some(at) = src.find("export const meta") else { return false };
+    let body = &src[at..];
+    let Some(open) = body.find('{') else { return false };
+    let mut chars = body[open + 1..].chars();
+    let (mut depth, mut kelta_depth) = (0usize, None);
+    let (mut key, mut val) = (String::new(), String::new());
+    let mut want: Option<String> = None;
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' | '"' | '`' => {
+                let s = string(&mut chars, c);
+                if want.take().is_none() {
+                    key = s;
+                }
+            }
+            ':' => want = Some(std::mem::take(&mut key)),
+            c if c.is_whitespace() => {}
+            c if c.is_alphanumeric() || c == '_' || c == '$' => {
+                if want.is_some() {
+                    val.push(c);
+                } else {
+                    key.push(c);
+                }
+            }
+            _ => {
+                if want.as_deref() == Some("steer") && val == "true" && kelta_depth == Some(depth) {
+                    return true;
+                }
+                if c == '{' && depth == 0 && want.as_deref() == Some("kelta") {
+                    kelta_depth = Some(1);
+                }
+                match c {
+                    '{' | '[' | '(' => depth += 1,
+                    '}' | ']' | ')' => {
+                        if depth == 0 {
+                            break;
+                        }
+                        if kelta_depth == Some(depth) {
+                            kelta_depth = None;
+                        }
+                        depth -= 1;
+                    }
+                    _ => {}
+                }
+                key.clear();
+                val.clear();
+                want = None;
+            }
+        }
+    }
+    false
+}
+
 /// The rest of a string literal opened by `quote` (escapes keep the escaped character).
 fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
     let mut s = String::new();
@@ -565,7 +621,7 @@ fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_meta, parse_phases};
+    use super::{parse_meta, parse_phases, parse_steer};
 
     fn meta(body: &str) -> Option<(String, String)> {
         parse_meta(&format!(
@@ -632,5 +688,25 @@ mod tests {
     fn no_phases_is_none() {
         assert_eq!(phases("{ name: 'a' }"), None);
         assert_eq!(phases("{ name: 'a', phases: [] }"), Some(vec![]));
+    }
+
+    fn steer(body: &str) -> bool {
+        parse_steer(&format!("export const meta = {body};\nexport default async () => {{}};"))
+    }
+
+    #[test]
+    fn steer_is_true_only_for_kelta_steer_true_at_the_top_level() {
+        assert!(steer("{ name: 'a', kelta: { v: 1, steer: true } }"));
+        assert!(steer("{ name: 'a', phases: [{ title: 'P' }], kelta: {steer:true}, description: 'd' }"));
+        assert!(steer("{ 'kelta': { 'steer': true, v: 1 } }"));
+        assert!(!steer("{ name: 'a' }"));
+        assert!(!steer("{ name: 'a', kelta: { v: 1, steer: false } }"));
+        assert!(!steer("{ name: 'a', kelta: { v: 1 } }"));
+        assert!(!steer("{ name: 'a', steer: true }"));
+        assert!(!steer("{ name: 'a', kelta: { v: 1, deep: { steer: true } } }"));
+        assert!(!steer("{ name: 'a', phases: [{ kelta: { steer: true } }] }"));
+        assert!(!steer("{ name: 'a', description: 'kelta: { steer: true }' }"));
+        assert!(!steer("{ name: 'a', kelta: { v: 1, note: 'steer: true' } }"));
+        assert!(!parse_steer("export default { kelta: { steer: true } }"));
     }
 }

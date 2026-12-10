@@ -452,6 +452,20 @@ async fn who_override_view_account_and_sources() {
 }
 
 #[tokio::test]
+async fn tracker_append_body_adds_a_section_after_the_description() {
+    let tmp = tempfile::tempdir().unwrap();
+    let e = env(tmp.path(), vec![]);
+    let t = e.tracker.ticket("SHOP-142").unwrap().ticket.r#ref;
+    e.h.core.tracker_append_body(&t, "  ## Redirected\n\nnote \n").await.unwrap();
+    assert_eq!(e.tracker.ticket("SHOP-142").unwrap().body_md, "Body of SHOP-142\n\n## Redirected\n\nnote");
+    let err = e.h.core.tracker_append_body(&t, " \n").await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidArgument);
+    e.tracker.fail_next(kelta_proto::KeltaError::unsupported("no edits"));
+    e.h.core.tracker_append_body(&t, "x").await.unwrap_err();
+    assert_eq!(e.tracker.ticket("SHOP-142").unwrap().body_md, "Body of SHOP-142\n\n## Redirected\n\nnote");
+}
+
+#[tokio::test]
 async fn transitions_are_cached_until_a_move() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);

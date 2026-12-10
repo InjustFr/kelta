@@ -608,6 +608,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `tracker_transition` | `{ticket, transition_id, fields?: Value}` | `Ticket` (`NeedsFields` error carries `detail.fields`) | |
 | `tracker_move` | `{ticket, column_id, source_id?}` (no `source_id`: the board of the project bound to the ticket's account) | `Ticket` (resolves column → transition; `Conflict` + candidates if ambiguous) | |
 | `tracker_comment` | `{ticket, markdown}` | `()` | |
+| `tracker_append_body` | `{ticket, markdown}` | `()` | `markdown` after the current description (Redirect, #903); `unsupported` when the tracker cannot edit it |
 | `tracker_create` | `{project_id, title, body_md}` | `Ticket` (filed in the first view of the project's tracker, no work item; `invalid_argument` "<Project> has no tracker. Add one in Settings › Projects." without one; quick capture, #584) | |
 | `tracker_assign` | `{ticket, assignee: Assignee /*Me|User{id}|None*/}` | `Ticket` | |
 | `tracker_assignable_users` | `{ticket, query}` | `Vec<User>` (assignee picker; `Unsupported` if the provider cannot list) | |
