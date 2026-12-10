@@ -92,7 +92,7 @@ export function workTitle(item: WorkItem): string {
 }
 
 /** What a session's work is called: the item's ticket, PR or task title, else the session's own title (never the bare branch). */
-export function taskTitle(s: SessionInfo): string {
+export function sessionWorkTitle(s: SessionInfo): string {
   const item = s.work_item_id ? work.get(s.work_item_id) : null;
   const title = item ? workTitle(item) : null;
   return title && title !== item?.branch ? title : sessionTitle(s);

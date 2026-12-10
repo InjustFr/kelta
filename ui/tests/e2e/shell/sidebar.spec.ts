@@ -148,6 +148,20 @@ test.describe('sidebar', () => {
     await expect(status('billing-t1')).toHaveText('Needs you');
   });
 
+  test('a ticket-backed work item reads one title on the sidebar tab, the session header and the Home row', async ({
+    page,
+  }) => {
+    await boot(page);
+    const title = 'SHOP-142 Rate-limit login attempts';
+    await expect(page.getByTestId('view-header-title')).toContainText(title);
+    const tab = page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]');
+    await expect(tab).toHaveAttribute('aria-label', new RegExp(`^${title},`));
+    await page.getByTestId('header-home').click();
+    await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`)).toContainText(
+      'SHOP-142 Rate-limit login attempts',
+    );
+  });
+
   test('Needs you is amber, Failed red, Working neither: mark and word (#766)', async ({ page }) => {
     await boot(page);
     const [needs, failed, muted] = await Promise.all(
