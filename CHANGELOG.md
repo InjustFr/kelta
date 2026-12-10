@@ -2,6 +2,15 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.31.1](https://github.com/InjustFr/kelta/compare/v1.31.0...v1.31.1) (2026-12-10)
+
+### Bug Fixes
+
+* **ui:** opening work from Find work, ⌘J or the capture log lands on its session page, and one work is one palette row ([#886](https://github.com/InjustFr/kelta/issues/886)) ([b57e415](https://github.com/InjustFr/kelta/commit/b57e41533bfa2792695bfcaaa54362bc5a877204))
+* **ui:** Settings carries the Signal identity and says where you are ([#882](https://github.com/InjustFr/kelta/issues/882)) ([e67ab8c](https://github.com/InjustFr/kelta/commit/e67ab8ce3565f40400250d0ea5b240ec1f197527))
+* **ui:** the empty-Home ghost lane keeps its stations at any width and stands apart from real lanes ([#881](https://github.com/InjustFr/kelta/issues/881)) ([b6b06b9](https://github.com/InjustFr/kelta/commit/b6b06b9dc576b8d2e2620943d92f531779805ac5))
+* **ui:** the Terminals view title uses the Signal wide type ([#885](https://github.com/InjustFr/kelta/issues/885)) ([855230d](https://github.com/InjustFr/kelta/commit/855230dff72ee052938349db9da2c7a39a229f41)), closes [#644](https://github.com/InjustFr/kelta/issues/644) [#883](https://github.com/InjustFr/kelta/issues/883)
+
 ## [1.31.0](https://github.com/InjustFr/kelta/compare/v1.30.1...v1.31.0) (2026-12-10)
 
 ### Features
