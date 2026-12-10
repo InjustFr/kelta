@@ -200,7 +200,7 @@
     flex: 1;
     min-height: 260px;
     padding: var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);

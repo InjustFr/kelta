@@ -135,7 +135,7 @@
     min-width: 0;
     height: var(--k-h-control-sm);
     padding: 0 10px;
-    border: 1px solid var(--rule-2);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-r-button);
     background: var(--surface-2);
     color: var(--ink-3);

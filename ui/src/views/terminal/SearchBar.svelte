@@ -83,7 +83,7 @@
     width: 180px;
     height: var(--k-control-height-sm);
     padding: 0 var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius-sm);
     background: var(--k-bg);
     color: var(--k-fg);

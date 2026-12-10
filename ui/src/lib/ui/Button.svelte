@@ -56,7 +56,7 @@
     height: var(--k-control-height);
     padding: 0 var(--k-space-4);
     border-radius: var(--k-r-button);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     font-size: var(--k-font-size);
     font-weight: var(--k-weight-medium);
     background: var(--k-select);
@@ -96,7 +96,6 @@
   /* Transparent, but outlined so it reads as a control next to data and plain text (#384). */
   .k-button.ghost {
     background: transparent;
-    border-color: var(--k-border-strong);
   }
 
   .k-button.ghost:hover:not(:disabled) {

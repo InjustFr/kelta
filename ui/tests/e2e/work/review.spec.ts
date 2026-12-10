@@ -1,7 +1,7 @@
 // Review and ship on the session page (#669): the diff, request changes, approve and cancel the merge.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, dispatch } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, dispatch } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -332,4 +332,33 @@ test('] never carries a line comment to the next file', async ({ page }) => {
   await page.keyboard.type('other');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('diff-view')).not.toContainText('first draft note');
+});
+
+test('control boundaries wear --rule-control in light and dark: Request changes, Send back, a Settings select and number (#781)', async ({
+  page,
+}) => {
+  await openReview(page);
+  const same = async (controls: Locator[]) => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const token = await cssColor(page, 'var(--rule-control)');
+      expect(token).not.toBe('rgba(0, 0, 0, 0)');
+      for (const c of controls)
+        expect(await c.evaluate((e) => getComputedStyle(e).borderTopColor), colorScheme).toBe(token);
+    }
+  };
+  await same([page.getByTestId('ship-request'), page.getByTestId('ship-send')]);
+  await page.keyboard.press('c');
+  await same([page.getByTestId('diff-comment-input')]);
+  await page.keyboard.press('Escape');
+  await dispatch(page, 'settings.open', { section: 'general' });
+  const select = page.locator('[data-testid="field"][data-path="app.language"]').getByRole('combobox');
+  await expect(select).toBeVisible();
+  await dispatch(page, 'settings.open', { section: 'terminal' });
+  const num = page.locator('[data-testid="field"][data-path="terminal.font_size"] input.num');
+  await expect(num).toBeVisible();
+  await same([num]);
+  await dispatch(page, 'settings.open', { section: 'general' });
+  await expect(select).toBeVisible();
+  await same([select]);
 });

@@ -43,7 +43,8 @@ The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for 
 | `--surface-2` | `#e9ebe6` | `#1b2220` | raised layers, menus, cards |
 | `--surface-3` | `#dfe2dc` | `#232b28` | selected rows, wells |
 | `--rule-1` | `#dce0da` | `#26302c` | 1px rules between regions |
-| `--rule-2` | `#c3c9c3` | `#3a4641` | input borders, rings on floating layers |
+| `--rule-2` | `#c3c9c3` | `#3a4641` | rings on floating layers, tooltips, hover rules |
+| `--rule-control` | `#78817c` | `#6b746f` | control boundaries: bordered buttons, inputs, selects, textareas, toggle tracks |
 | `--ink-1` | `#121614` | `#eef1ea` | text, focus, primary button, links, toggles |
 | `--ink-2` | `#4a524e` | `#c3cac4` | muted text, "Passed" and done |
 | `--ink-3` | `#59625d` | `#939c96` | subtle text |
@@ -87,7 +88,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 | `--k-sunken` | `var(--surface-1)` | `var(--surface-1)` | pane label rows |
 | `--k-float` | `var(--surface-2)` | `var(--surface-2)` | palette, capture, menus, toasts, dialogs |
 | `--k-line` | `var(--rule-1)` | `var(--rule-1)` | 1px borders between regions |
-| `--k-line-strong` | `var(--rule-2)` | `var(--rule-2)` | input borders |
+| `--k-line-strong` | `var(--rule-2)` | `var(--rule-2)` | strong decorative rules (scrollbar, gutter, quote bar) |
 | `--k-ink` | `var(--ink-1)` | `var(--ink-1)` | text |
 | `--k-ink-2` | `var(--ink-2)` | `var(--ink-2)` | muted text |
 | `--k-ink-3` | `var(--ink-3)` | `var(--ink-3)` | subtle text, empty-state icons |
@@ -111,6 +112,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 - Text tokens (`--ink-1`, `--ink-2`, `--ink-3`, `--signal-text`, `--fail` and the two diff marks) at 4.5:1 or more on `--ground` and `--surface-2`; `--ink-1`, `--ink-2`, `--ink-3`, `--signal-text` and `--fail` also on `--surface-3` (bands, side panels, selected rows).
 - `--ink-4`, `--signal-mark` and the six line tokens at 3:1 or more on `--ground`.
+- `--rule-control` and `--ink-4` (the dashed way ahead) at 3:1 or more on `--ground`, `--surface-1` and `--surface-2`.
 - `--signal-ink` on `--signal`, and `--k-sign-ink-2` on `--k-sign`, at 4.5:1 or more.
 - The `@media` dark block and `:root[data-theme='dark']` hold the same values.
 
@@ -411,7 +413,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 ### 6.10 Line track
 
-`LineTrack.svelte` and `lineStage.ts` draw a work item on its project's line. A track is 280×28 (200×24 in compact density). The travelled part is 4px in the line colour, and a cased line adds a 1px ground stripe. The way ahead is dashed `--rule-2`. The five stations are Plan, Build, Review, Ship and Done; a workflow run's phases map onto them. `LineTrunk.svelte` draws the lane's trunk, and `StripMap.svelte` the larger track of the session page. Marks:
+`LineTrack.svelte` and `lineStage.ts` draw a work item on its project's line. A track is 280×28 (200×24 in compact density). The travelled part is 4px in the line colour, and a cased line adds a 1px ground stripe. The way ahead is dashed `--ink-4`. The five stations are Plan, Build, Review, Ship and Done; a workflow run's phases map onto them. `LineTrunk.svelte` draws the lane's trunk, and `StripMap.svelte` the larger track of the session page. Marks:
 
 - Working: an ink disc.
 - Needs you: an amber disc with one pulse.

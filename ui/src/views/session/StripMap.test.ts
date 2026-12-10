@@ -24,6 +24,7 @@ describe('StripMap states mirror LineTrack', () => {
   it('working: dashed way ahead and the disc', () => {
     const q = draw('working');
     expect(q('.ahead')).not.toBeNull();
+    expect(q('.ahead')!.getAttribute('style')).toContain('var(--ink-4)');
     expect(q('.disc')).not.toBeNull();
     expect(q('.pulse')).toBeNull();
   });

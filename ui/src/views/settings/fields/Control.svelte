@@ -482,7 +482,7 @@
     width: 140px;
     height: var(--k-control-height);
     padding: 0 var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);
@@ -522,7 +522,7 @@
     height: var(--k-control-height-sm);
     min-width: 90px;
     padding: 0 var(--k-space-3);
-    border: 1px dashed var(--k-border-strong);
+    border: 1px dashed var(--rule-control);
     border-radius: 11px;
     background: transparent;
     color: var(--k-fg);
@@ -543,7 +543,7 @@
   .rows input {
     height: var(--k-control-height);
     padding: 0 var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);
@@ -590,7 +590,7 @@
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-sm);
     padding: var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-bg);
     color: var(--k-fg);

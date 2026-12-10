@@ -94,7 +94,7 @@
     width: 80px;
     height: var(--k-control-height);
     padding: 0 var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-ground);
     font-size: var(--k-font-size-sm);

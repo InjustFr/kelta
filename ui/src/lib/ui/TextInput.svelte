@@ -65,7 +65,7 @@
   textarea {
     min-height: var(--k-control-height);
     padding: var(--k-space-2) var(--k-space-3);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius);
     background: var(--k-ground);
     color: var(--k-fg);

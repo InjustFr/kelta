@@ -205,7 +205,7 @@
     width: 100%;
     padding: var(--k-space-1) var(--k-space-2);
     min-height: 30px;
-    border: 1px solid var(--rule-1);
+    border: 1px solid var(--rule-control);
     border-radius: var(--k-radius-sm);
     background: var(--ground);
     color: var(--ink-1);
@@ -222,7 +222,7 @@
   }
 
   .btn:hover {
-    border-color: var(--rule-2);
+    border-color: var(--ink-3);
   }
 
   .btn:focus-visible {

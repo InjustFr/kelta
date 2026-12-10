@@ -114,6 +114,7 @@
   --surface-3: #dfe2dc;
   --rule-1: #dce0da;
   --rule-2: #c3c9c3;
+  --rule-control: #78817c;
   --ink-1: #121614;
   --ink-2: #4a524e;
   --ink-3: #59625d;
@@ -232,6 +233,7 @@
     --surface-3: #232b28;
     --rule-1: #26302c;
     --rule-2: #3a4641;
+    --rule-control: #6b746f;
     --ink-1: #eef1ea;
     --ink-2: #c3cac4;
     --ink-3: #939c96;
@@ -269,6 +271,7 @@
   --surface-3: #232b28;
   --rule-1: #26302c;
   --rule-2: #3a4641;
+  --rule-control: #6b746f;
   --ink-1: #eef1ea;
   --ink-2: #c3cac4;
   --ink-3: #939c96;

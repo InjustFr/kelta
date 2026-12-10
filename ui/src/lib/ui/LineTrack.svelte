@@ -93,7 +93,7 @@
       stroke-width="2"
       stroke-dasharray="2 4"
       stroke-linecap="round"
-      style:stroke="var(--rule-2)"
+      style:stroke="var(--ink-4)"
     />
   {/if}
   <g class="trail" bind:this={trail} style:transform-origin="{x0}px {cy}px">
