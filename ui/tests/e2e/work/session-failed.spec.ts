@@ -139,3 +139,14 @@ test('a failed Claude session lists 1 Retry, 2 Open terminal and ⌘⌫ Drop in 
   await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
   await expect(page.getByTestId('session-page')).toBeVisible();
 });
+
+test.describe('at 900x600', () => {
+  test.use({ viewport: { width: 900, height: 600 } });
+
+  test("1 from Claude's plan tab retries the run", async ({ page }) => {
+    await openFailed(page);
+    await page.getByRole('tab', { name: "Claude's plan" }).click();
+    await page.keyboard.press('1');
+    await expect.poll(async () => (await callsOf(page, 'workflow_run')).length).toBe(1);
+  });
+});

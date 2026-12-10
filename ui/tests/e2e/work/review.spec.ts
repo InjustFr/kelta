@@ -170,14 +170,34 @@ test.describe('at 900x600', () => {
     });
   }
 
-  test('keys act on the diff only while its tab is showing', async ({ page }) => {
+  test('from the Log tab ] selects the Diff tab and moves to the next file', async ({ page }) => {
     await openReview(page);
     await page.getByRole('tab', { name: 'Log', exact: true }).click();
     await page.keyboard.press(']');
-    await page.keyboard.press('x');
-    await page.getByRole('tab', { name: 'Diff', exact: true }).click();
-    await expect(page.getByTestId('diff-file-at')).toHaveText('File 1 of 3');
-    await expect(page.getByRole('tablist', { name: 'Files' }).locator('svg')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Diff', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('diff-file-at')).toHaveText('File 2 of 3');
+  });
+
+  test('the footer leads with the review keys and every shown item lies inside the window', async ({
+    page,
+  }) => {
+    await openReview(page);
+    const footer = page.getByTestId('key-footer');
+    await expect(footer.getByText('Comment on line')).toBeInViewport({ ratio: 1 });
+    await expect(footer.getByText('Approve merge')).toBeInViewport({ ratio: 1 });
+    const outside = await footer.evaluate((f) =>
+      [...f.querySelectorAll<HTMLElement>('.item')]
+        .filter((i) => i.checkVisibility())
+        .filter((i) => {
+          const r = i.getBoundingClientRect();
+          return r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth;
+        })
+        .map((i) => i.textContent),
+    );
+    expect(outside).toEqual([]);
   });
 });
 
