@@ -562,8 +562,18 @@ describe('palette sources', () => {
     const row = homeRows(Date.now(), true).find((r) => r.run?.run_id === base.run_id)!;
     const now = stations(row).find((s) => s.state === 'now' || s.state === 'failed')!.title;
     expect(now).toBe('Code');
-    expect(trackOf(row).station).toBe(now);
+    expect(trackOf(row)?.station).toBe(now);
     expect(workItems().find((i) => i.id === `work:${w.id}`)!.detail).toContain(now);
+  });
+
+  it('a run with no phases shows its phase word, a plain row no station', async () => {
+    await workflowRuns.load();
+    const base = workflowRuns.list.find((r) => r.ticket_key === 'SHOP-142')!;
+    const w = work.all.find((x) => x.ticket?.key === 'SHOP-142')!;
+    workflowRuns.list = workflowRuns.list.map((r) =>
+      r.run_id === base.run_id ? { ...r, phase: 'Code', phases: [] } : r,
+    );
+    expect(workItems().find((i) => i.id === `work:${w.id}`)!.detail).toContain('Code');
   });
 
   it('every row shows an object, state or command icon (#767)', async () => {

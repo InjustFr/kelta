@@ -19,6 +19,7 @@ beforeEach(async () => {
   mock = created.controls;
   setTransport(created.transport);
   work.byId = {};
+  workflowRuns.list = [];
   layout.byProject = {};
   await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
 });
@@ -54,6 +55,7 @@ describe('Session page (work_item pane)', () => {
   });
 
   it('a working Claude: its plan 3 of 5 done on the left, its activity and a steer box in the centre', async () => {
+    await workflowRuns.load();
     mount('0199a6b2-0000-7000-8000-000000000001');
     const list = await screen.findByTestId('session-task-list');
     expect(list.querySelectorAll('li')).toHaveLength(5);
@@ -66,6 +68,12 @@ describe('Session page (work_item pane)', () => {
     expect(screen.getByTestId('session-activity').textContent).toBe('Editing src/rate_limit.rs');
     expect(screen.getByPlaceholderText('Write to Claude while it works')).toBeTruthy();
     expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
+  });
+
+  it('a plain session has no strip map', async () => {
+    mount(item(1).id);
+    await screen.findByTestId('story-log');
+    expect(screen.queryByTestId('strip-map')).toBeNull();
   });
 
   it('after Stop the page keeps the run row Home lists: its status and phases (#722)', async () => {

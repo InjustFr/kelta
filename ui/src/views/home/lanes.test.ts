@@ -21,12 +21,15 @@ import {
   holdOrder,
   idlePhrase,
   lanes,
+  openOf,
   phrases,
+  rowsOf,
   shownState,
   stateTime,
   statusOf,
   trackOf,
   wordOf,
+  type Lane,
 } from './lanes';
 import { decisions, type HomeRow } from './rows';
 
@@ -65,7 +68,10 @@ function row(
     ...rest,
   };
 }
-const run = (phase: string): WorkflowRecentRun => ({ phase, phases: [] }) as unknown as WorkflowRecentRun;
+const STEPS = ['Triage', 'Code', 'Review', 'Deploy'];
+const run = (phase: string, workflow = 'ticket-pass', phases = STEPS): WorkflowRecentRun =>
+  ({ workflow, phase, phases }) as unknown as WorkflowRecentRun;
+const done = (l: Lane): HomeRow[] => l.groups.flatMap((g) => g.done);
 const merged = { state: { kind: 'merged', detail: null }, pr_url: 'x' } as WorkItem;
 
 // 30 items over 4 projects: 6 decisions, 3 failed, 10 working, 2 stalled, 6 finished today, 3 finished yesterday.
@@ -98,9 +104,9 @@ function fixture(): HomeRow[] {
   add(2, 'ops', { state: 'working', run: run('Review') });
   add(1, 'docs', { state: 'working', item: merged });
   add(2, 'ops', { state: 'stalled' });
-  add(3, 'shop', { state: 'finished', at: MIDNIGHT + 60 * MIN });
-  add(3, 'billing', { state: 'finished', at: MIDNIGHT + 90 * MIN });
-  add(3, 'docs', { state: 'finished', at: MIDNIGHT - 60 * MIN });
+  add(3, 'shop', { state: 'finished', at: MIDNIGHT + 60 * MIN, run: run('Deploy') });
+  add(3, 'billing', { state: 'finished', at: MIDNIGHT + 90 * MIN, run: run('Deploy') });
+  add(3, 'docs', { state: 'finished', at: MIDNIGHT - 60 * MIN, run: run('Deploy') });
   return out;
 }
 const ids = (rs: HomeRow[]) => rs.map((r) => r.id);
@@ -114,7 +120,7 @@ describe('lanes', () => {
 
   it('groups by project in rail order, pins Needs you, then Your turn, then Failed, each oldest first, the rest by start time', () => {
     expect(ls.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs']);
-    const open = (k: string) => lane(k).open;
+    const open = (k: string) => openOf(lane(k));
     const shop = open('shop');
     // the two Needs you (50 min) before the older turn one (80 min), then failed, then working by start
     expect(shop.slice(0, 3).map((r) => r.state)).toEqual(['needs', 'needs', 'turn']);
@@ -123,20 +129,20 @@ describe('lanes', () => {
     expect(working.every((r) => r.state === 'working')).toBe(true);
     expect(working.map((r) => r.started)).toEqual([...working.map((r) => r.started)].sort((a, b) => a - b));
     expect(open('ops')[0]!.state).toBe('turn');
-    expect(open('docs')[0]!.state).toBe('failed');
+    expect(lane('docs').groups[0]!.open[0]!.state).toBe('failed');
   });
 
   it('an older Your turn row sits below a newer Needs you row', () => {
     const turn = row({ id: 'turn', state: 'turn', since: 1 });
     const needs = row({ id: 'needs', state: 'needs', since: 2 });
     const failed = row({ id: 'failed', state: 'failed', since: 0 });
-    expect(ids(lanes([failed, turn, needs], PROJECTS, NOW)[0]!.open)).toEqual(['needs', 'turn', 'failed']);
+    expect(ids(openOf(lanes([failed, turn, needs], PROJECTS, NOW)[0]!))).toEqual(['needs', 'turn', 'failed']);
   });
 
   it('orders decisions by the core time, not by when this window saw the change', () => {
     const early = row({ id: 'early', state: 'turn', since: 1, at: 9 });
     const late = row({ id: 'late', state: 'turn', since: 2, at: 0 });
-    expect(ids(lanes([late, early], PROJECTS, NOW)[0]!.open)).toEqual(['early', 'late']);
+    expect(ids(openOf(lanes([late, early], PROJECTS, NOW)[0]!))).toEqual(['early', 'late']);
     expect(ids(decisions([late, early], PROJECTS))).toEqual(['early', 'late']);
   });
 
@@ -157,7 +163,7 @@ describe('lanes', () => {
       row({ id: 'shop-needs', state: 'needs', project: 'shop', since: 8, at: 8 }),
       row({ id: 'ops-working', state: 'working', project: 'ops' }),
     ];
-    const shown = lanes(mixed, PROJECTS, NOW).flatMap((l) => l.open.filter((r) => r.state !== 'working'));
+    const shown = lanes(mixed, PROJECTS, NOW).flatMap((l) => openOf(l).filter((r) => r.state !== 'working'));
     expect(ids(decisions(mixed, PROJECTS))).toEqual(ids(shown));
     expect(ids(shown)).toEqual([
       'shop-needs',
@@ -182,25 +188,25 @@ describe('lanes', () => {
       row({ id: 'y', title: 'b', state: 'working', started: 1 }),
       row({ id: 'x', title: 'a', state: 'working', started: 1 }),
     ];
-    expect(ids(lanes(tie, PROJECTS, NOW)[0]!.open)).toEqual(['x', 'y', 'z']);
+    expect(ids(openOf(lanes(tie, PROJECTS, NOW)[0]!))).toEqual(['x', 'y', 'z']);
   });
 
   it('done today goes to the fold newest first; finished before midnight leaves Home', () => {
-    expect(lane('shop').done).toHaveLength(3);
-    expect(lane('billing').done.map((r) => r.at)).toEqual(
-      lane('billing')
-        .done.map((r) => r.at)
+    expect(done(lane('shop'))).toHaveLength(3);
+    expect(done(lane('billing')).map((r) => r.at)).toEqual(
+      done(lane('billing'))
+        .map((r) => r.at)
         .sort((a, b) => b - a),
     );
-    expect(lane('shop').open.some((r) => r.state === 'finished')).toBe(false);
-    expect(ls.flatMap((l) => [...l.open, ...l.done]).filter((r) => r.state === 'finished')).toHaveLength(6);
-    expect(lane('docs').done).toEqual([]);
+    expect(openOf(lane('shop')).some((r) => r.state === 'finished')).toBe(false);
+    expect(ls.flatMap(rowsOf).filter((r) => r.state === 'finished')).toHaveLength(6);
+    expect(done(lane('docs'))).toEqual([]);
   });
 
   it('a project with nothing open keeps an empty lane; builtin only with rows; unknown project last', () => {
     const one = lanes([row({ state: 'working', project: null })], PROJECTS, NOW);
     expect(one.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', '']);
-    expect(one[0]!.open).toEqual([]);
+    expect(rowsOf(one[0]!)).toEqual([]);
     const home = lanes([row({ state: 'working', project: 'home' })], PROJECTS, NOW);
     expect(home.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs', 'home']);
   });
@@ -209,7 +215,7 @@ describe('lanes', () => {
     const a = row({ id: 'a', state: 'working', started: 1 });
     const b = row({ id: 'b', state: 'working', started: 2 });
     const c = row({ id: 'c', state: 'working', started: 3 });
-    const held = ids(lanes([a, b, c], PROJECTS, NOW)[0]!.open);
+    const held = ids(openOf(lanes([a, b, c], PROJECTS, NOW)[0]!));
     expect(held).toEqual(['a', 'b', 'c']);
     const changed = [
       a,
@@ -218,11 +224,10 @@ describe('lanes', () => {
       row({ id: 'd', state: 'working', started: 0 }),
     ];
     const kept = lanes(changed, PROJECTS, NOW, held)[0]!;
-    expect(ids(kept.open)).toEqual(['a', 'b', 'c', 'd']);
-    expect(kept.done).toEqual([]);
+    expect(ids(kept.plain)).toEqual(['a', 'b', 'c', 'd']);
     const free = lanes(changed, PROJECTS, NOW)[0]!;
-    expect(ids(free.open)).toEqual(['c', 'd', 'a']);
-    expect(ids(free.done)).toEqual(['b']);
+    expect(ids(free.plain)).toEqual(['c', 'd', 'a']);
+    expect(rowsOf(free).some((r) => r.id === 'b')).toBe(false);
   });
 
   it('holdOrder: held first in their order, the others after', () => {
@@ -243,7 +248,7 @@ describe.each<[string, () => HomeRow[]]>([
   ['only decisions', () => fixture().filter((r) => r.state === 'needs' || r.state === 'turn')],
 ])('the headline counts equal the rows: %s', (_name, make) => {
   it('sums to the shown rows, bucket by bucket', () => {
-    const shown = lanes(make(), PROJECTS, NOW).flatMap((l) => [...l.open, ...l.done]);
+    const shown = lanes(make(), PROJECTS, NOW).flatMap(rowsOf);
     const c = counts(shown);
     expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(shown.length);
     for (const b of Object.keys(c) as (keyof typeof c)[])
@@ -269,7 +274,7 @@ describe('phrases', () => {
   });
 
   it.each(BUCKETS)('the %s filter shows only rows whose status word matches its phrase', (bucket) => {
-    const shown = lanes(fixture(), PROJECTS, NOW).flatMap((l) => [...l.open, ...l.done]);
+    const shown = lanes(fixture(), PROJECTS, NOW).flatMap(rowsOf);
     const rows = shown.filter((r) => bucketOf(r) === bucket);
     const words = new Set(rows.map((r) => STATE_WORD[r.state]));
     expect(words.size).toBe(rows.length ? 1 : 0);
@@ -317,8 +322,8 @@ describe('a completed run that needs you (#707)', () => {
 
   it('sits in the open list, not the done fold, and counts as failed or your turn', () => {
     const l = lanes([blocked, undoable], PROJECTS, NOW)[0]!;
-    expect(ids(l.open).sort()).toEqual(['b', 'n']);
-    expect(l.done).toEqual([]);
+    expect(ids(openOf(l)).sort()).toEqual(['b', 'n']);
+    expect(done(l)).toEqual([]);
     expect(counts([blocked, undoable])).toMatchObject({ failed: 1, turn: 1, done: 0 });
     expect(shownState(undoable)).toBe('turn');
   });
@@ -331,7 +336,6 @@ describe('an armed merge', () => {
     const r = row({ state: 'turn', item: armed });
     expect(bucketOf(r)).toBe('working');
     expect(shownState(r)).toBe('working');
-    expect(trackOf(r).state).toBe('working');
     expect(counts([r])).toMatchObject({ turn: 0, working: 1 });
   });
 });
@@ -344,20 +348,25 @@ describe('stopped rows', () => {
 
   it('a killed run or a stopped session is not counted done', () => {
     const killed = row({ state: 'finished', run: { status: 'killed' } as WorkflowRecentRun });
-    const stopped = row({ state: 'finished', session: { stopped: true } as HomeRow['session'] });
-    expect(counts([killed, stopped, row({ state: 'finished' })]).done).toBe(1);
+    const stopped = row({
+      state: 'finished',
+      session: { stopped: true } as HomeRow['session'],
+    });
+    const completed = row({ state: 'finished', run: { status: 'completed' } as WorkflowRecentRun });
+    expect(counts([killed, stopped, completed]).done).toBe(1);
   });
 
   it('a killed run or a stopped session is not done today', () => {
     const at = MIDNIGHT + MIN;
     const rows = [
-      row({ id: 'ok', state: 'finished', at }),
+      row({ id: 'ok', state: 'finished', at, run: run('Deploy') }),
+      row({ id: 'plain', state: 'finished', at }),
       row({ id: 'k', state: 'finished', at, run: { status: 'killed' } as WorkflowRecentRun }),
       row({ id: 's', state: 'finished', at, session: { stopped: true } as HomeRow['session'] }),
     ];
     const l = lanes(rows, PROJECTS, NOW)[0]!;
-    expect(ids(l.done)).toEqual(['ok']);
-    expect(counts([...l.open, ...l.done]).done).toBe(1);
+    expect(ids(done(l))).toEqual(['ok']);
+    expect(counts(rowsOf(l)).done).toBe(1);
   });
 
   it('a completed run stays done when its launching session is stopped', () => {
@@ -369,7 +378,7 @@ describe('stopped rows', () => {
       run,
       session: { stopped: true } as HomeRow['session'],
     });
-    expect(ids(lanes([r], PROJECTS, NOW)[0]!.done)).toEqual(['r']);
+    expect(ids(done(lanes([r], PROJECTS, NOW)[0]!))).toEqual(['r']);
   });
 });
 
@@ -385,76 +394,131 @@ describe('stateTime', () => {
 });
 
 describe('trackOf', () => {
-  it('places the row on its line', () => {
-    expect(trackOf({ state: 'needs', run: null, item: null })).toEqual({
-      at: 'build',
-      state: 'needs',
-      station: 'Build',
-    });
-    expect(trackOf({ state: 'working', run: run('Review'), item: null })).toEqual({
-      at: 'review',
+  it('has no track for a plain row, whatever its state or work item', () => {
+    expect(trackOf({ state: 'needs', run: null, item: null })).toBeNull();
+    expect(trackOf({ state: 'working', run: null, item: merged })).toBeNull();
+    expect(trackOf({ state: 'finished', run: null, item: merged })).toBeNull();
+  });
+
+  it('has no track for a run that declares no phases', () => {
+    expect(trackOf({ state: 'working', run: run('Review', 'wf', []), item: null })).toBeNull();
+  });
+
+  it('places a run on its own steps, by index', () => {
+    expect(trackOf({ state: 'working', run: run('review'), item: null })).toEqual({
+      at: 2,
+      count: 4,
       state: 'working',
       station: 'Review',
     });
     expect(trackOf({ state: 'failed', run: run('Code'), item: null })).toEqual({
-      at: 'build',
+      at: 1,
+      count: 4,
       state: 'failed',
-      station: 'Build',
-    });
-    expect(trackOf({ state: 'working', run: null, item: merged })).toEqual({
-      at: 'done',
-      state: 'merged',
-      station: 'Done',
-    });
-    expect(trackOf({ state: 'stalled', run: null, item: null })).toEqual({
-      at: 'build',
-      state: 'paused',
-      station: 'Build',
-    });
-  });
-
-  it('a finished run ends where it stopped, with no ring; only merged work reaches Done with the ring', () => {
-    expect(trackOf({ state: 'finished', run: run('Review'), item: null })).toEqual({
-      at: 'review',
-      state: 'ended',
-      station: 'Review',
-    });
-    expect(trackOf({ state: 'finished', run: null, item: merged })).toEqual({
-      at: 'done',
-      state: 'merged',
-      station: 'Done',
-    });
-  });
-
-  it('a run that merged shows the ring at Done, one that did not does not', () => {
-    const done = { phase: 'Deploy', phases: [], result_status: 'merged' } as unknown as WorkflowRecentRun;
-    expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({
-      at: 'done',
-      state: 'merged',
-      station: 'Done',
-    });
-    const open = { phase: 'Review', phases: [], result_status: null } as unknown as WorkflowRecentRun;
-    expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({
-      at: 'review',
-      state: 'ended',
-      station: 'Review',
-    });
-  });
-
-  it('a run with declared phases is named by its own phase, on its five-slot place', () => {
-    const phases = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
-    const declared = (phase: string) => ({ phase, phases }) as unknown as WorkflowRecentRun;
-    expect(trackOf({ state: 'working', run: declared('code'), item: null })).toEqual({
-      at: 'build',
-      state: 'working',
       station: 'Code',
     });
-    expect(trackOf({ state: 'working', run: declared('Other'), item: null })).toMatchObject({
-      at: 'build',
+    expect(trackOf({ state: 'stalled', run: run('Triage'), item: null })).toMatchObject({
+      at: 0,
+      state: 'paused',
+    });
+  });
+
+  it('an unknown phase sits on the first step', () => {
+    expect(trackOf({ state: 'working', run: run('Other'), item: null })).toMatchObject({
+      at: 0,
       station: 'Triage',
     });
-    const short = { phase: 'Merge', phases: ['Triage', 'Code'] } as unknown as WorkflowRecentRun;
-    expect(trackOf({ state: 'working', run: short, item: null }).at).toBe('ship');
+  });
+
+  it('a finished run ends where it stopped; a merged one rings at the last step', () => {
+    expect(trackOf({ state: 'finished', run: run('Review'), item: null })).toMatchObject({
+      at: 2,
+      state: 'ended',
+    });
+    const done = { ...run('Triage'), result_status: 'merged' } as WorkflowRecentRun;
+    expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({
+      at: 3,
+      count: 4,
+      state: 'merged',
+      station: 'Deploy',
+    });
+    expect(trackOf({ state: 'working', run: run('Triage'), item: merged })).toMatchObject({
+      at: 3,
+      state: 'merged',
+    });
+  });
+});
+
+describe('workflow groups', () => {
+  const ticket = (id: string, over: Omit<Partial<HomeRow>, 'project'> = {}) =>
+    row({ id, state: 'working', run: run('Code'), ...over });
+  const other = run('Code', 'deploy-train', ['Build', 'Ship']);
+  const v2 = run('Code', 'ticket-pass', ['Triage', 'Code']);
+
+  it('puts plain rows first, then one group per workflow and phases, sorted by name then phases', () => {
+    const l = lanes(
+      [
+        ticket('t1'),
+        row({ id: 'p1', state: 'working' }),
+        ticket('d1', { run: other }),
+        ticket('t2', { run: v2 }),
+        ticket('t3'),
+        row({ id: 'p2', state: 'needs' }),
+      ],
+      PROJECTS,
+      NOW,
+    )[0]!;
+    expect(ids(l.plain)).toEqual(['p2', 'p1']);
+    expect(l.groups.map((g) => [g.workflow, g.phases])).toEqual([
+      ['deploy-train', ['Build', 'Ship']],
+      ['ticket-pass', ['Triage', 'Code']],
+      ['ticket-pass', STEPS],
+    ]);
+    expect(ids(l.groups[2]!.open)).toEqual(['t1', 't3']);
+    expect(new Set(l.groups.map((g) => g.key)).size).toBe(3);
+  });
+
+  it('keeps the in-lane order inside a group and folds the runs finished today per group', () => {
+    const at = MIDNIGHT + MIN;
+    const l = lanes(
+      [
+        ticket('w', { started: 5 }),
+        ticket('n', { state: 'needs', started: 9 }),
+        ticket('f1', { state: 'finished', at }),
+        ticket('f2', { state: 'finished', at: at + 1 }),
+        ticket('old', { state: 'finished', at: MIDNIGHT - MIN }),
+        ticket('x', { state: 'finished', at, run: other }),
+      ],
+      PROJECTS,
+      NOW,
+    )[0]!;
+    const g = l.groups.find((x) => x.workflow === 'ticket-pass')!;
+    expect(ids(g.open)).toEqual(['n', 'w']);
+    expect(ids(g.done)).toEqual(['f2', 'f1']);
+    expect(ids(l.groups.find((x) => x.workflow === 'deploy-train')!.done)).toEqual(['x']);
+  });
+
+  it('a finished plain row is in no fold, and stays only while held', () => {
+    const p = row({ id: 'p', state: 'finished', at: MIDNIGHT + MIN });
+    expect(rowsOf(lanes([p], PROJECTS, NOW)[0]!)).toEqual([]);
+    expect(ids(lanes([p], PROJECTS, NOW, ['p'])[0]!.plain)).toEqual(['p']);
+  });
+
+  it('counts a plain finished row as nothing and a finished run as done', () => {
+    const p = row({ state: 'finished' });
+    expect(counts([p]).done).toBe(0);
+    expect(counts([p, ticket('f', { state: 'finished' })]).done).toBe(1);
+  });
+
+  it('decisions() follows the same order: plain before groups, groups by name', () => {
+    const mixed = [
+      ticket('t', { state: 'needs', run: v2 }),
+      ticket('d', { state: 'needs', run: other }),
+      row({ id: 'p', state: 'needs', since: 99 }),
+    ];
+    const shown = lanes(mixed, PROJECTS, NOW).flatMap(openOf);
+    expect(ids(decisions(mixed, PROJECTS))).toEqual(ids(shown));
+    expect(ids(shown)).toEqual(['p', 'd', 't']);
   });
 });
 

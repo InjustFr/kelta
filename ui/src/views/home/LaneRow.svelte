@@ -42,6 +42,7 @@
 
   const shown = $derived(shownState(row));
   const detail = $derived(detailOf(row));
+  const track = $derived(trackOf(row));
 
   // The full title shows after 500 ms of hover: a one-shot, always cleared.
   let tip = $state(false);
@@ -79,12 +80,19 @@
   <LineTrunk color={row.project?.color} />
   <span
     class="title"
+    class:wide={!row.run}
     role="presentation"
     onpointerenter={() => hover(true)}
     onpointerleave={() => hover(false)}
-    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}</span
+    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}{#if track}<span
+        class="k-visually-hidden">, {row.run?.workflow}, {track.station}</span
+      >{/if}</span
   >
-  <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} {...trackOf(row)} />
+  {#if track}
+    <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} {...track} />
+  {:else if row.run}
+    <span class="phase">{row.run.phase}</span>
+  {/if}
   <span class="status">
     {#if confirm}<InlineConfirm
         question={confirm}
@@ -138,6 +146,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 var(--k-s3) 0 var(--k-s1);
+  }
+  .title.wide {
+    grid-column: 2 / 4;
+  }
+  .phase {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--type-station);
+    color: var(--ink-2);
   }
   .key {
     color: var(--ink-3);

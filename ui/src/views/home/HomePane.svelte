@@ -8,10 +8,10 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { isDecision } from '$lib/state';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
-  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrack, LineTrunk, morph } from '$lib/ui';
+  import { Button, DURATION, EmptyState, Icon, ICON_FOR, LineTrunk, morph } from '$lib/ui';
   import { compact } from '$lib/ui/density';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
-  import { LINE_STAGES } from '$lib/ui/lineStage';
+  import { stationPitch, stationX, trackBox } from '$lib/ui/lineStage';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
@@ -31,7 +31,19 @@
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
-  import { bucketOf, counts, idlePhrase, lanes, phrases, STATION_WORD, stateTime, type Lane } from './lanes';
+  import {
+    bucketOf,
+    counts,
+    idlePhrase,
+    lanes,
+    openOf,
+    phrases,
+    rowsOf,
+    shownState,
+    stateTime,
+    type Group,
+    type Lane,
+  } from './lanes';
   import {
     canDrop,
     decisions,
@@ -91,7 +103,7 @@
 
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));
-  const openIds = (ls: Lane[]) => ls.flatMap((l) => l.open.map((r) => r.id));
+  const openIds = (ls: Lane[]) => ls.flatMap((l) => openOf(l).map((r) => r.id));
   // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
   let over = $state(false);
@@ -131,24 +143,40 @@
   let since = $state<SinceYouLooked>();
   let decision = $state<DecisionPanel>();
   let panelId = $state<string | null>(null);
-  const foldLabel = (l: Lane) => tn('{n} done today', '{n} done today', l.done.length);
-  const doneShown = (l: Lane) => home.filter === 'done' || expanded.has(l.key);
-  const all = $derived(settled.flatMap((l) => [...l.open, ...l.done]));
+  const foldLabel = (g: Group) => tn('{n} done today', '{n} done today', g.done.length);
+  const doneShown = (g: Group) => home.filter === 'done' || expanded.has(g.key);
+  const all = $derived(settled.flatMap(rowsOf));
   const queued = $derived(decisions(rows).length);
   const headline = $derived(phrases(counts(all)));
   const view = $derived(
     settled
-      .map((l) => ({
-        ...l,
-        words: phrases(counts([...l.open, ...l.done]))
-          .map((p) => p.text)
-          .join(', '),
-        open: home.filter ? l.open.filter((r) => bucketOf(r) === home.filter) : l.open,
-        done: !home.filter || home.filter === 'done' ? l.done : [],
-      }))
-      .filter((l) => !home.filter || l.open.length || l.done.length),
+      .map((l) => {
+        const narrowed = (rs: HomeRow[]) =>
+          home.filter ? rs.filter((r) => bucketOf(r) === home.filter) : rs;
+        return {
+          ...l,
+          words: phrases(counts(rowsOf(l)))
+            .map((p) => p.text)
+            .join(', '),
+          plain: narrowed(l.plain),
+          groups: l.groups
+            .map((g) => ({
+              ...g,
+              running: g.open.filter((r) => ['working', 'needs', 'stalled'].includes(shownState(r))).length,
+              open: narrowed(g.open),
+              done: !home.filter || home.filter === 'done' ? g.done : [],
+            }))
+            .filter((g) => !home.filter || g.open.length || g.done.length),
+        };
+      })
+      .filter((l) => !home.filter || rowsOf(l).length),
   );
-  const visible = $derived(view.flatMap((l) => [...l.open, ...(doneShown(l) ? l.done : [])]));
+  const visible = $derived(
+    view.flatMap((l) => [
+      ...l.plain,
+      ...l.groups.flatMap((g) => [...g.open, ...(doneShown(g) ? g.done : [])]),
+    ]),
+  );
   // A filter whose phrase is gone (the last waiting session answered, midnight) clears itself instead of leaving a blank list.
   $effect(() => {
     if (home.filter && !headline.some((p) => p.bucket === home.filter)) home.filter = null;
@@ -195,8 +223,10 @@
     if (want?.view !== 'overview') return;
     home.selId = want.key;
     if (untrack(() => home.filter && !visible.some((r) => r.id === want.key))) home.filter = null;
-    const l = untrack(() => settled.find((x) => x.done.some((r) => r.id === want.key)));
-    if (l) expanded.add(l.key);
+    const g = untrack(() =>
+      settled.flatMap((l) => l.groups).find((x) => x.done.some((r) => r.id === want.key)),
+    );
+    if (g) expanded.add(g.key);
     ui.select = null;
   });
 
@@ -364,8 +394,8 @@
     touch();
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
     if (e.key !== 'ArrowRight' || !cur) return;
-    const l = view.find((x) => x.open.includes(cur) || x.done.includes(cur));
-    if (l?.done.length) expanded.add(l.key);
+    const g = view.flatMap((l) => l.groups).find((x) => x.open.includes(cur) || x.done.includes(cur));
+    if (g?.done.length) expanded.add(g.key);
     e.preventDefault();
   }
 
@@ -451,14 +481,6 @@
           onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
         >
       </div>
-    {:else}
-      <div class="stations" aria-hidden="true" data-testid="home-stations">
-        <span></span><span></span>
-        <span class="names"
-          >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
-        >
-        <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
-      </div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
@@ -487,52 +509,71 @@
               ? 'true'
               : undefined}
           >
-            <LineTrunk color={lane.project?.color} head end={!lane.open.length && !lane.done.length} />
+            <LineTrunk color={lane.project?.color} head end={!rowsOf(lane).length} />
             <span class="name">{lane.project?.name ?? t('No project')}</span>
             {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
             <span class="words">{lane.words}</span>
           </div>
-          {#each lane.open as row (row.id)}
+          {#each lane.plain as row (row.id)}
             {@render laneRow(row)}
           {/each}
-          {#if lane.done.length}
-            <button
-              type="button"
-              role="option"
-              tabindex="-1"
-              class="fold"
-              data-testid="home-fold"
-              aria-selected="false"
-              aria-label={doneShown(lane)
-                ? t('{label}, shown', { label: foldLabel(lane) })
-                : t('{label}, hidden', { label: foldLabel(lane) })}
-              onclick={() => {
-                if (home.filter === 'done') return; // already shown
-                if (!expanded.delete(lane.key)) expanded.add(lane.key);
-              }}
-            >
-              <LineTrunk color={lane.project?.color} />
-              {foldLabel(lane)}
-              <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
-            </button>
-            {#if doneShown(lane)}
-              {#each lane.done as row (row.id)}
+          {#each lane.groups as g (g.key)}
+            {@const pitch = stationPitch(g.phases.length, compact.current)}
+            {@const width = pitch || 2 * trackBox(compact.current).x0}
+            <div data-testid="home-group" data-workflow={g.workflow}>
+              <div class="group-head" data-testid="home-group-head" aria-hidden="true">
+                <LineTrunk color={lane.project?.color} />
+                <span class="workflow"
+                  >{g.workflow}{#if g.running}<span class="running">
+                      · {tn('{n} running', '{n} running', g.running)}</span
+                    >{/if}</span
+                >
+                <span class="steps"
+                  >{#each g.phases as step, k (k)}<span
+                      class="step"
+                      title={step}
+                      style:left="{stationX(k, g.phases.length, compact.current) - width / 2}px"
+                      style:width="{width}px">{step}</span
+                    >{/each}</span
+                >
+              </div>
+              {#each g.open as row (row.id)}
                 {@render laneRow(row)}
               {/each}
-            {/if}
-          {/if}
+              {#if g.done.length}
+                <button
+                  type="button"
+                  role="option"
+                  tabindex="-1"
+                  class="fold"
+                  data-testid="home-fold"
+                  aria-selected="false"
+                  aria-label={doneShown(g)
+                    ? t('{label}, shown', { label: foldLabel(g) })
+                    : t('{label}, hidden', { label: foldLabel(g) })}
+                  onclick={() => {
+                    if (home.filter === 'done') return; // already shown
+                    if (!expanded.delete(g.key)) expanded.add(g.key);
+                  }}
+                >
+                  <LineTrunk color={lane.project?.color} />
+                  {foldLabel(g)}
+                  <Icon name={doneShown(g) ? 'chevron-down' : 'chevron-right'} size={14} />
+                </button>
+                {#if doneShown(g)}
+                  {#each g.done as row (row.id)}
+                    {@render laneRow(row)}
+                  {/each}
+                {/if}
+              {/if}
+            </div>
+          {/each}
         </section>
       {/each}
     </div>
     {#if !all.length}
       <div class="specimen" data-testid="home-specimen">
         <div aria-hidden="true">
-          <div class="specimen-stations" data-testid="home-specimen-stations">
-            <span></span><span></span>
-            <span class="names"
-              >{#each LINE_STAGES as s (s)}<span>{t(STATION_WORD[s])}</span>{/each}</span
-            >
-          </div>
           <div class="head">
             <LineTrunk color={null} head />
             <span class="name">{t('Project')}</span>
@@ -540,7 +581,6 @@
           <div class="sample">
             <LineTrunk color={null} />
             <span class="title">{t('Your first piece of work')}</span>
-            <LineTrack color={null} at="plan" compact={compact.current} />
           </div>
         </div>
         <p class="hint">{t("Work you start shows up here, on its project's line.")}</p>
@@ -638,30 +678,42 @@
   .list.toasted {
     padding-right: calc(var(--k-w-toast) + var(--k-space-5) + var(--k-s3));
   }
-  .stations,
-  .specimen-stations {
+  .group-head {
     display: grid;
     grid-template-columns: var(--home-cols);
+    align-items: center;
+    height: var(--k-h-lane);
+    border-bottom: 1px solid var(--rule-1);
+  }
+  .workflow {
+    grid-column: 2;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 var(--k-s3) 0 var(--k-s1);
+    font: var(--type-meta);
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .running {
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .steps {
+    position: relative;
+    align-self: stretch;
     font: var(--type-station);
     color: var(--ink-3);
   }
-  .names {
-    display: grid;
-    grid-template-columns: repeat(5, var(--k-w-station-pitch));
-    padding-left: calc(var(--k-w-station-x0) - var(--k-w-station-pitch) / 2);
-  }
-  .names > span {
+  .step {
+    position: absolute;
+    top: 0;
     overflow: hidden;
+    line-height: calc(var(--k-h-lane) - 1px);
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .stations .state {
-    padding-left: var(--k-s4);
-  }
-  .stations .when {
-    text-align: right;
-    padding-right: var(--k-s2);
   }
   .lane {
     margin-bottom: 12px;
@@ -707,6 +759,7 @@
     height: var(--k-h-lane);
   }
   .sample .title {
+    grid-column: 2 / -1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -756,7 +809,7 @@
   .fold:hover {
     background: var(--k-bg-hover);
   }
-  /* A narrow pane keeps the status word: the track shrinks, the stations header goes. */
+  /* A narrow pane keeps the status word: the track shrinks, the group's step names go. */
   @container (max-width: 700px) {
     .list {
       --home-cols: 24px minmax(0, 1.5fr) 100px minmax(96px, 1fr) 64px;
@@ -764,7 +817,7 @@
     .specimen {
       --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track);
     }
-    .stations {
+    .steps {
       display: none;
     }
   }

@@ -191,7 +191,11 @@ export function workItems(
         group: 'Work' as const,
         label: w ? keyed(workKey(w), title) : r.key ? keyed(r.key, r.title) : r.title,
         detail:
-          [w && title !== w.branch ? w.branch : null, run?.run?.workflow, run && trackOf(run).station]
+          [
+            w && title !== w.branch ? w.branch : null,
+            run?.run?.workflow,
+            run && (trackOf(run)?.station ?? run.run?.phase),
+          ]
             .filter(Boolean)
             .join(SEP) || undefined,
         project: w ? projectName(w.project_id) : r.project?.name,

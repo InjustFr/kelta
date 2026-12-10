@@ -46,7 +46,7 @@ test.describe('compare attempts', () => {
     const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Working, 3 attempts, 1 finished');
-    await row.click();
+    await row.locator('.status').click();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('compare')).toBeVisible();
     await expect(page.getByTestId('session-page')).toBeFocused();
@@ -68,7 +68,7 @@ test.describe('compare attempts', () => {
   test('Keep reads why it waits until every attempt settles, then keeps (#852)', async ({ page }) => {
     await threeAttempts(page);
     await attemptStatus(page, { 2: 'working', 3: 'working' });
-    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).click();
+    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).locator('.status').click();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('session-page')).toBeFocused();
     const keep = page.getByTestId('compare-keep');
@@ -88,7 +88,7 @@ test.describe('compare attempts', () => {
   }) => {
     await threeAttempts(page);
     await attemptStatus(page, { 2: 'working', 3: 'working' });
-    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).click();
+    await page.getByTestId('home-row').filter({ hasText: 'Speed up search' }).locator('.status').click();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('compare')).toBeVisible();
     await page.keyboard.press('1');
@@ -336,11 +336,11 @@ test.describe('compare attempts', () => {
     await expect(page.getByTestId('session-page')).toHaveCount(0);
     await expect(page.getByTestId('toasts')).toContainText('Kept attempt 2');
     await expect(page.getByTestId('toasts')).toContainText('Undo');
-    const lane = page.locator(`[data-id="${group}"] [data-testid="line-track"] .attempt`);
-    await expect(lane).toHaveCount(0);
+    const lane = page.locator(`[data-testid="home-row"][data-id="${group}"]`);
+    await expect(lane).not.toContainText('attempts');
     await page.keyboard.press('u');
     await expect.poll(() => callsOf(page, 'work_attempts_undo')).toHaveLength(1);
     expect((await callsOf(page, 'work_attempts_undo'))[0]!.args).toEqual({ group });
-    await expect(lane).toHaveCount(3);
+    await expect(lane).toContainText('3 attempts');
   });
 });

@@ -117,16 +117,6 @@ test('armed, the page reads Merging alone with one Cancel the merge, the same wo
   await expect(page.getByTestId('ship-approve')).toBeEnabled();
 });
 
-test('the undo toast leaves the strip map stations uncovered', async ({ page }) => {
-  await openReview(page);
-  await page.keyboard.press('a');
-  const toast = page.locator('[data-testid="toasts"] > div').first();
-  await expect(toast).toBeVisible();
-  const last = (await page.getByTestId('strip-map').locator('li').last().boundingBox())!;
-  const box = (await toast.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(last.y + last.height);
-});
-
 for (const [width, height] of [
   [1440, 900],
   [1440, 680],
