@@ -4,8 +4,10 @@
 
   import type { PaneProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
-  import type { SessionInfo } from '$lib/gen';
+  import type { SessionInfo, WorkflowRunDetail } from '$lib/gen';
   import { formatDate, t } from '$lib/i18n/index.svelte';
+  import { workflowRunDetail } from '$lib/ipc/commands';
+  import { toIpcError } from '$lib/ipc/transport';
   import { isRunning, STATE_MARK, STATE_WORD, stateOf } from '$lib/state';
   import { GLOBAL, projects, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
@@ -30,6 +32,7 @@
     dropQuestion,
     dropRow,
     homeRows,
+    isRunRow,
     openRow,
     type BaseRow,
   } from '../home/rows';
@@ -47,6 +50,10 @@
   import FailedCentre from './FailedCentre.svelte';
   import { compareKeys, lastMessage, openPage, retryLabel, stations } from './page';
   import { draftFor, reviewing, reviewKeys, shipBlock } from './review.svelte';
+  import RunAside from './RunAside.svelte';
+  import RunCentre from './RunCentre.svelte';
+  import RunRail from './RunRail.svelte';
+  import { lastOf, openLink, startedAt, stepNotes } from './run';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
 
@@ -64,13 +71,40 @@
   const item = $derived(row?.item ?? work.get(content.id) ?? null);
   const session = $derived(row?.session ?? null);
   const run = $derived(row?.run ?? null);
+  const runOwn = $derived(row && run && isRunRow(row) ? run : null);
+  const runKey = $derived(
+    runOwn
+      ? [
+          runOwn.session_uuid,
+          runOwn.run_id,
+          runOwn.last_activity_ms,
+          runOwn.status ?? '',
+          runOwn.outcome,
+        ].join('|')
+      : null,
+  );
+  let fetched = $state<{ detail: WorkflowRunDetail } | { id: string; error: string } | null>(null);
+  const runDetail = $derived(
+    fetched && 'detail' in fetched && fetched.detail.run.run_id === runOwn?.run_id ? fetched.detail : null,
+  );
+  const runError = $derived(
+    fetched && 'error' in fetched && fetched.id === runOwn?.run_id ? fetched.error : null,
+  );
+  const worktree = $derived(runDetail ? (lastOf(runDetail.facts, 'worktree')?.fact ?? null) : null);
+  const subjectUrl = $derived(runDetail ? (lastOf(runDetail.facts, 'subject')?.fact.url ?? null) : null);
   const project = $derived(row?.project ?? (item ? projects.byId(item.project_id) : null));
   const title = $derived(
     row
       ? [row.key, row.title].filter(Boolean).join(' ')
       : (item?.title ?? item?.ticket?.key ?? item?.branch ?? ''),
   );
-  const branch = $derived(item?.branch ?? row?.outside?.branch ?? null);
+  const branch = $derived(
+    item?.branch ??
+      row?.outside?.branch ??
+      worktree?.branch ??
+      worktree?.path?.split('/').findLast(Boolean) ??
+      null,
+  );
   const phase = $derived(row ? shownState(row) : 'working');
   const group = $derived(!!row && (row.attempts ?? 1) > 1);
   const entered = $derived(group && row?.state !== 'needs' && row?.state !== 'stalled');
@@ -84,7 +118,11 @@
   const stopTarget = $derived(compare ? { session: live } : row);
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
-  const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
+  const detail = $derived(
+    row && phase !== 'failed'
+      ? (detailOf(row) ?? (runOwn && runOwn.phase !== 'Other' ? runOwn.phase : null) ?? null)
+      : null,
+  );
   const word = $derived(t(row ? wordOf(row) : STATE_WORD[phase]));
   const status = $derived(statusOf(word, detail, item));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
@@ -101,13 +139,14 @@
   const strip = $derived(row || item ? stations(shape) : []);
   const line = $derived(trackOf(shape)?.state ?? 'working');
   const hhmm = (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' });
+  const passed = $derived(stepNotes(strip, runDetail?.steps ?? []));
   const notes = $derived(
     strip.map((s, i) =>
       [
         (s.state === 'now' || s.state === 'failed') && row
           ? t('Since {time}', { time: hhmm(row.since) })
           : null,
-        s.state === 'passed' ? t('Passed') : s.state === 'ahead' ? t('Ahead') : status,
+        passed[i] ?? status,
         i === 0 && (run?.started_at_ms ?? row?.started)
           ? t('started {time}', { time: hhmm((run?.started_at_ms ?? row?.started)!) })
           : null,
@@ -129,10 +168,11 @@
   const answering = $derived(row?.state === 'needs' || row?.state === 'working');
   const toShip = $derived(review && row?.state !== 'needs');
   const shippable = $derived(!!item && !compare && !pr && !item.pr_url);
-  type Side = 'centre' | 'plan' | 'pr' | 'log';
+  type Side = 'centre' | 'plan' | 'pr' | 'log' | 'run';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
     { id: 'centre', label: review ? t('Diff') : compare ? t('Attempts') : t('Session') },
+    ...(runOwn ? [{ id: 'run' as const, label: t('Run') }] : []),
     ...(tasks.length && !compare ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
     ...(item && !compare
       ? [
@@ -166,6 +206,20 @@
   });
   $effect(() => {
     if (visible) return workflowRuns.watch();
+  });
+  $effect(() => {
+    if (!runKey) return;
+    const own = untrack(() => runOwn);
+    if (!own) return;
+    let current = true;
+    workflowRunDetail({ session_uuid: own.session_uuid, run_id: own.run_id })
+      .then((detail) => {
+        if (current && detail.run.run_id === own.run_id) fetched = { detail };
+      })
+      .catch((err: unknown) => {
+        if (current) fetched = { id: own.run_id, error: toIpcError('workflow_run_detail', err).message };
+      });
+    return () => (current = false);
   });
   $effect(() => {
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
@@ -313,12 +367,27 @@
   {#if row || item}
     <header class="head" data-testid="session-header">
       <div class="id">
-        <h1 class="title k-type-display" data-testid="session-title" {title}>{title}</h1>
+        <h1 class="title k-type-display" data-testid="session-title" {title}>
+          {#if subjectUrl && row?.key}<a
+              class="key"
+              href={subjectUrl}
+              title={subjectUrl}
+              onclick={(e) => openLink(e, subjectUrl)}>{row.key}</a
+            >{row.title}{:else}{title}{/if}
+        </h1>
         <p class="meta">
           <span class="status" data-testid="session-status" data-mark={STATE_MARK[phase]}>{status}</span>
           {#if inState}<span class="held k-num" data-testid="session-time">{inState}</span>{/if}
           {#if project}
             <span class="project"><LineSwatch color={project.color} />{project.name}</span>
+          {/if}
+          {#if runOwn}
+            <span class="held" data-testid="session-workflow"
+              >{t('{workflow}, started {time}', {
+                workflow: runOwn.workflow,
+                time: startedAt(runOwn.started_at_ms),
+              })}</span
+            >
           {/if}
           {#if item?.attempt && !compare}
             <span class="held" data-testid="session-attempt"
@@ -326,7 +395,7 @@
             >
           {/if}
           {#if branch && !compare}
-            <span class="branch" data-testid="session-branch" title={branch}>{branch}</span>
+            <span class="branch" data-testid="session-branch" title={worktree?.path ?? branch}>{branch}</span>
           {/if}
         </p>
       </div>
@@ -385,6 +454,12 @@
         data-testid="session-left"
         hidden={compare || (narrow.current && side === 'centre')}
       >
+        {#if runOwn && runDetail && (!narrow.current || side === 'run')}
+          <RunRail detail={runDetail} run={runOwn} />
+        {/if}
+        {#if runOwn && runDetail && narrow.current && side === 'run'}
+          <RunAside detail={runDetail} />
+        {/if}
         {#if tasks.length && !compare && (!narrow.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
@@ -421,15 +496,19 @@
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
+            detail={runDetail}
             keys={here}
             onreply={(text) => void reply(text)}
             onleave={() => tabId === GLOBAL && back()}
           />
         {:else if review && item}
           <DiffView {item} {draft} active={here} />
-        {:else if !steer && said}
+        {:else if !steer && said && !runOwn}
           <h2 class="label">{t("Claude's last message")}</h2>
           <p class="said" data-testid="session-said">{said}</p>
+        {/if}
+        {#if runOwn && !compare}
+          <RunCentre detail={runDetail} error={runError} run={runOwn} />
         {/if}
         {#key session?.id}
           {#if steer && session && (!review || answering)}
@@ -448,6 +527,10 @@
       {#if review && item}
         <aside class="right" data-testid="session-ship">
           <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
+        </aside>
+      {:else if runOwn && !narrow.current}
+        <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
+          {#if runDetail}<RunAside detail={runDetail} />{/if}
         </aside>
       {/if}
     </div>
@@ -653,6 +736,23 @@
       height: 56px;
       overflow: hidden;
     }
+  }
+
+  @media not all and (min-width: 1280px) and (min-height: 700px) {
+    .right.run {
+      height: auto;
+      max-height: 40vh;
+      overflow: auto;
+    }
+  }
+
+  .key {
+    margin-right: 0.3em;
+    color: inherit;
+  }
+
+  .key:hover {
+    text-decoration: underline;
   }
 
   @media (max-width: 1099px) {

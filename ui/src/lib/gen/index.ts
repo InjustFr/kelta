@@ -202,6 +202,7 @@ export type * from './ReviewsSettings';
 export type * from './RowDensity';
 export type * from './RunAgent';
 export type * from './RunAgentState';
+export type * from './RunChanges';
 export type * from './RunClaim';
 export type * from './RunCommand';
 export type * from './RunFact';

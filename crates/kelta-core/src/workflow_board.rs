@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use kelta_proto::codehost::ReviewRef;
 use kelta_proto::error::KeltaError;
 use kelta_proto::model::{
-    Fact, RunAgent, RunAgentState, RunCommand, RunOutcome, RunStep, RunStepState, WorkflowBoard,
+    Fact, RunAgent, RunAgentState, RunChanges, RunCommand, RunOutcome, RunStep, RunStepState, WorkflowBoard,
     WorkflowBoardPhase, WorkflowBoardRun, WorkflowInfo, WorkflowRecentRun, WorkflowRunDetail, WorkflowSource,
 };
 use kelta_proto::settings::ProjectConfig;
@@ -633,6 +633,7 @@ pub(crate) fn run_detail(
         total_tokens: num("totalTokens"),
         total_tool_calls: num("totalToolCalls"),
         duration_ms: num("durationMs"),
+        changed: None,
     })
 }
 
@@ -831,7 +832,34 @@ impl Core {
             .await;
         let mut detail = found.ok_or_else(|| KeltaError::not_found(format!("workflow run {run_id}")))?;
         self.link_tickets(std::iter::once(&mut detail.run.run)).await;
+        detail.changed = self.run_changes(&detail).await;
         Ok(detail)
+    }
+
+    async fn run_changes(&self, detail: &WorkflowRunDetail) -> Option<RunChanges> {
+        let path = detail.facts.iter().rev().find_map(|f| match &f.fact {
+            Fact::Worktree { path: Some(p), .. } => Some(PathBuf::from(p)),
+            _ => None,
+        })?;
+        if !path.is_dir() {
+            return None;
+        }
+        let repo = detail
+            .run
+            .run
+            .project_id
+            .as_ref()
+            .and_then(|id| self.cfg.project(id))
+            .and_then(|p| p.repos.iter().find(|r| r.primary).or_else(|| p.repos.first()).cloned());
+        let mut bases = repo.map(|r| vec![format!("{}/{}", r.remote, r.base), r.base]).unwrap_or_default();
+        bases.push("origin/HEAD".to_owned());
+        for base in bases {
+            if kelta_work::git::ref_exists(&path, &base).await.unwrap_or(false) {
+                let (files, insertions, deletions) = kelta_work::git::diffstat(&path, &base).await.ok()?;
+                return Some(RunChanges { files, insertions, deletions });
+            }
+        }
+        None
     }
 
     async fn ticket_is_done(&self, r: &WorkflowBoardRun) -> bool {

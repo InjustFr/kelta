@@ -624,9 +624,21 @@ describe('mock transport', () => {
     expect(withFacts.facts.at(-1)!.source).toEqual({ kind: 'result' });
     expect(withFacts.run).toMatchObject({ ticket_key: 'SHOP-153', pr: { state: 'open' } });
     expect(withFacts.steps.map((s) => s.state)).toContain('pending');
+    expect(withFacts.changed).toEqual({ files: 6, insertions: 214, deletions: 37 });
+    expect(withFacts.run.review).toEqual({ account: 'github-acme', repo: 'acme/shop-api', number: 311 });
+    await expect(call('review_get', { review: withFacts.run.review! })).resolves.toMatchObject({
+      checks: expect.any(Array),
+    });
+
+    const failed = await detailOf('wf_f6a7b8c9');
+    expect(failed.facts.map((f) => f.fact.kind)).toEqual(['check', 'failure']);
+    expect(failed.steps.find((s) => s.state === 'failed')?.title).toBe('Code');
+    expect(failed.logs.length).toBeGreaterThan(0);
+    expect(failed.changed).toBeNull();
 
     const generic = await detailOf('wf_d4e5f6a7');
     expect(generic.facts).toEqual([]);
+    expect(generic.changed).toBeNull();
     expect(generic.steps.flatMap((s) => s.agents).some((a) => a.commands.length > 0)).toBe(true);
     expect(generic.logs.length).toBeGreaterThan(0);
     expect(generic.result).toBeNull();
