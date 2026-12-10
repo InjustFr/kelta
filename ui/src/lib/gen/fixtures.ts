@@ -404,6 +404,7 @@ export const sessionInfo: SessionInfo = {
   "cwd": "/home/ada/.kelta-worktrees/shop/api/SHOP-142-rate-limit-login",
   "editor": null,
   "exit_code": null,
+  "hosts_run": false,
   "id": "01928f6e-2b4c-7a10-9c3d-5e6f70819203",
   "kind": {
     "type": "claude"
@@ -431,6 +432,7 @@ export const sessionInfoShellDormant: SessionInfo = {
   "cwd": "/home/ada/.kelta-worktrees/shop/api/SHOP-142-rate-limit-login",
   "editor": null,
   "exit_code": null,
+  "hosts_run": false,
   "id": "01928f6e-2b4c-7a10-9c3d-5e6f70819204",
   "kind": {
     "tool_id": "lazydocker",
@@ -3569,6 +3571,7 @@ export const uiEventSessionUpdated: UiEvent = {
     "cwd": "/home/ada/.kelta-worktrees/shop/api/SHOP-142-rate-limit-login",
     "editor": null,
     "exit_code": null,
+    "hosts_run": false,
     "id": "01928f6e-2b4c-7a10-9c3d-5e6f70819203",
     "kind": {
       "type": "claude"

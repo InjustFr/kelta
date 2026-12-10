@@ -18,7 +18,11 @@ last_output_ms?: number | null,
 /**
  * Stopped by the user (#654, Ctrl+C from `session_stop`): Finished/Stopped until the next typed input or a restart; in memory only.
  */
-stopped?: boolean, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
+stopped?: boolean, 
+/**
+ * Kelta spawned it to host one workflow run (#925): Home folds that run into this session's row.
+ */
+hosts_run?: boolean, work_item_id: WorkItemId | null, claude: ClaudeMeta | null, editor: EditorMeta | null, cols: number, rows: number, 
 /**
  * RFC 3339.
  */

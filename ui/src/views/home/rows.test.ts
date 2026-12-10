@@ -568,6 +568,28 @@ describe('a run folds into its session row (#696)', () => {
     expect(rows.find((r) => r.id === NEEDS)!.run?.run_id).toBe(live.run_id);
   });
 
+  it('a session that only launched its single live run stays itself, the run its own row (#925)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    workflowRuns.list = [{ ...live, ticket_key: null }];
+    sessions.byId[NEEDS] = { ...sessions.byId[NEEDS]!, hosts_run: false };
+    const rows = homeRows();
+    expect(rows.find((r) => r.id === NEEDS)!.run).toBeNull();
+    const own = rows.find((r) => r.id === live.run_id)!;
+    expect(isRunRow(own)).toBe(true);
+    expect(own.session).toBeNull();
+  });
+
+  it('a session Kelta spawned to host its run carries it (#925)', () => {
+    const NEEDS = '0199a6b2-0000-7000-8000-000000000005';
+    const live = workflowRuns.list.find((r) => r.session_uuid.endsWith('0005'))!;
+    workflowRuns.list = [{ ...live, ticket_key: null }];
+    expect(sessions.byId[NEEDS]!.hosts_run).toBe(true);
+    const rows = homeRows();
+    expect(rows.find((r) => r.id === NEEDS)!.run?.run_id).toBe(live.run_id);
+    expect(rows.some((r) => r.id === live.run_id)).toBe(false);
+  });
+
   it('the palette still lists every run as its own row', () => {
     expect(
       homeRows(Date.now(), true)

@@ -324,6 +324,10 @@ pub struct SessionInfo {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub stopped: bool,
+    /// Kelta spawned it to host one workflow run (#925): Home folds that run into this session's row.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub hosts_run: bool,
     pub work_item_id: Option<WorkItemId>,
     pub claude: Option<ClaudeMeta>,
     pub editor: Option<EditorMeta>,

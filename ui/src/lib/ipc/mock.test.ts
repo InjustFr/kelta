@@ -88,7 +88,7 @@ describe('mock fixtures', () => {
       expect(LIFECYCLE).toContain(s.lifecycle);
       expect(KINDS).toContain(s.kind.type);
       expect(projects.has(s.project_id)).toBe(true);
-      expect(Object.keys(s)).toHaveLength(19);
+      expect(Object.keys(s)).toHaveLength(20);
     }
   });
 

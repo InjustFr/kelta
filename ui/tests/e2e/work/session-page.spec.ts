@@ -479,3 +479,33 @@ test('while Claude works Ship is not the primary, and P opens the ship sheet (#8
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog', { name: /^Ship/ })).toBeVisible();
 });
+
+test('a session that launches a run stays itself: its page does not switch to the new run (#925)', async ({
+  page,
+}) => {
+  await boot(page);
+  const id = SESSIONS.billingClaude;
+  await page.evaluate((sid) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === sid)!;
+    s.hosts_run = false;
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id);
+  await openPage(page, id);
+  const title = await page.getByTestId('session-title').textContent();
+  await page.evaluate(async (sid) => {
+    const mock = window.__keltaMock!;
+    const uuid = mock.state.sessions.find((x) => x.id === sid)!.claude!.session_uuid;
+    const live = mock.state.workflowRuns.find((r) => r.session_uuid === uuid)!;
+    mock.state.workflowRuns.push({ ...live, run_id: 'wf_launched', ticket_key: null });
+    await window.__kelta!.stores.workflowRuns.load();
+  }, id);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__kelta!.stores.workflowRuns.list.some((r) => r.run_id === 'wf_launched')),
+    )
+    .toBe(true);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
+  await expect(page.getByTestId('session-title')).toHaveText(title!);
+  await expect(page.getByTestId('run-rail')).toHaveCount(0);
+});

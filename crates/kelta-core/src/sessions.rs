@@ -16,7 +16,7 @@ use kelta_proto::ids::{ProjectId, SessionId, WorkItemId};
 use kelta_proto::model::{
     AttachInfo, Attention, ClaudeMeta, ClaudeQuestion, ClaudeUsage, CloseOnExit, EditorMeta, Lifecycle,
     RestorePolicy, SessionInfo, SessionKind, SessionStatus, SpawnRequest, StatusChange, StatusSource,
-    WorkItem,
+    WorkItem, WorkState,
 };
 use kelta_proto::settings::{
     BellMode, ClaudeHost, HookTransport, Osc52, QuitSessions, RestoreMode, SessionHost, ShellIntegration,
@@ -382,6 +382,7 @@ impl Core {
                 last_output_ms: None,
                 status_at_ms: row.status_at_ms,
                 stopped: false,
+                hosts_run: spec.template_id.as_deref() == Some(crate::workflows::RUN_TEMPLATE),
                 work_item_id: row.work_item_id.clone(),
                 claude,
                 editor,
@@ -899,6 +900,7 @@ impl Core {
             last_output_ms: None,
             status_at_ms: None,
             stopped: false,
+            hosts_run: spec.template_id.as_deref() == Some(crate::workflows::RUN_TEMPLATE),
             work_item_id: spec.work_item_id.clone(),
             claude: is_claude.then(|| ClaudeMeta {
                 session_uuid: claude_uuid.clone().unwrap_or_default(),
@@ -1413,6 +1415,31 @@ impl Core {
                 e.ticket = ticket;
             }
         })
+    }
+
+    /// #925: a session still linked to a finished work item (left by an old adopting claim) is unlinked, and the item lets go of it.
+    pub async fn unlink_finished_work(&self) {
+        let items = match self.work.list(None).await {
+            Ok(items) => items,
+            Err(e) => return tracing::warn!(error = %e.message, "finished work not listed"),
+        };
+        for w in items.iter().filter(|w| w.state == WorkState::Finished) {
+            let linked: Vec<SessionId> = self
+                .sessions
+                .lock()
+                .values()
+                .filter(|e| e.info.work_item_id.as_ref() == Some(&w.id))
+                .map(|e| e.info.id.clone())
+                .collect();
+            for id in linked {
+                if let Err(e) = self.session_unlink(&id) {
+                    tracing::warn!(work = %w.id, error = %e.message, "finished item's Claude not unlinked");
+                }
+                if let Err(e) = self.work.detach_session(&w.id, &id).await {
+                    tracing::warn!(work = %w.id, error = %e.message, "finished item keeps its Claude");
+                }
+            }
+        }
     }
 
     pub fn session_unlink(&self, id: &SessionId) -> Result<SessionInfo, KeltaError> {

@@ -1933,6 +1933,7 @@ export function createMockTransport(options: MockOptions = {}): {
       const projectId = project_id ?? t.project_ids[0] ?? state.projects.find((p) => p.active)?.id ?? 'shop';
       const title = `${workflow} · ${ticket.key}`;
       const s = spawn(projectId, { type: 'claude' }, title, null);
+      s.hosts_run = true;
       // #491: the item adopts the run's Claude (Core: WorkService::adopt_run).
       const item = adoptedItem(s, ticket, s.cwd, {
         name: workflow,
@@ -1980,6 +1981,7 @@ export function createMockTransport(options: MockOptions = {}): {
       if (running) return { session: clone(running), running: true };
       const title = review ? `${def.label} · ${review.repo}#${review.number}` : def.label;
       const s = spawn(project_id, { type: 'claude' }, title, null);
+      s.hosts_run = true;
       if (key) state.prRuns[key] = s.id;
       const req = {
         content: { kind: 'terminal' as const, session_id: s.id },

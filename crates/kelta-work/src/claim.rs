@@ -203,6 +203,15 @@ impl WorkService {
         }
     }
 
+    pub async fn detach_session(&self, id: &WorkItemId, sid: &SessionId) -> Result<WorkItem, KeltaError> {
+        self.update_as(id, true, |w| {
+            let before = w.session_ids.len();
+            w.session_ids.retain(|s| s != sid);
+            w.claude_uuid.take().is_some() || before != w.session_ids.len()
+        })
+        .await
+    }
+
     /// #502: refuses `worktree` when it has the project's base branch checked out (Ship would push it).
     pub async fn ensure_off_base(&self, project: &ProjectId, worktree: &Path) -> Result<(), KeltaError> {
         let core = self.api()?;
