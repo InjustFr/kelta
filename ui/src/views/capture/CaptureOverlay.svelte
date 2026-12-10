@@ -370,6 +370,10 @@
     flex-direction: column;
   }
 
+  .capture > .k-link {
+    align-self: flex-start;
+  }
+
   .pick {
     position: relative;
     flex: 1;
