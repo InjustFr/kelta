@@ -21,6 +21,8 @@ const LONG = [
   LAST,
 ].join('\n\n');
 
+const WORDS = 150;
+
 const said = (page: Page, phrase: string, inside: 'box' | 'centre') =>
   page.getByTestId('session-said').evaluate(
     (box, [p, within]) => {
@@ -39,7 +41,7 @@ const said = (page: Page, phrase: string, inside: 'box' | 'centre') =>
     [phrase, inside],
   );
 
-async function ask(page: Page): Promise<void> {
+async function ask(page: Page, message = LONG): Promise<void> {
   await page.evaluate(
     ([id, long]) => {
       const mock = window.__keltaMock!;
@@ -53,7 +55,7 @@ async function ask(page: Page): Promise<void> {
       mock.state.workflowRuns = [];
       window.__kelta!.stores.workflowRuns.list = [];
     },
-    [SESSIONS.shopClaude, LONG],
+    [SESSIONS.shopClaude, message],
   );
   await dispatch(page, 'overview.open');
   await rowOf(page, SESSIONS.shopClaude).click();
@@ -80,6 +82,17 @@ for (const width of [900, 1100, 1440]) {
     expect(await said(page, LAST, 'box')).toBe(true);
   });
 }
+
+test('narrowing the window offers the full message once the text no longer fits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await boot(page);
+  await ask(page, `${'word '.repeat(WORDS)}${LAST}`);
+  const more = page.getByRole('button', { name: 'Show the full message' });
+  await expect(page.getByTestId('session-said')).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await page.setViewportSize({ width: 900, height: 720 });
+  await expect(more).toBeVisible();
+});
 
 test("a finished session page shows Claude's last message", async ({ page }) => {
   await boot(page);

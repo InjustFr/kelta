@@ -16,9 +16,11 @@
   let said = $state<HTMLElement>();
   let text = $state<HTMLElement>();
   let expanded = $state(false);
+  let width = $state(0);
   let overflows = $state(false);
   $effect(() => {
     void message;
+    void width;
     if (said && text && !expanded) overflows = text.offsetHeight > said.clientHeight + 1;
   });
 
@@ -34,7 +36,13 @@
   {/if}
   {#if message}
     <h2 class="label">{t("Claude's last message")}</h2>
-    <div class="said" class:clamped={!expanded} bind:this={said} data-testid="session-said">
+    <div
+      class="said"
+      class:clamped={!expanded}
+      bind:this={said}
+      bind:clientWidth={width}
+      data-testid="session-said"
+    >
       <p bind:this={text}>{message}</p>
     </div>
     {#if overflows || expanded}
