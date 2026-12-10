@@ -348,18 +348,18 @@
       oncurrent={(id) => (panelId = id)}
     />
     {#if firstRun}
-      <EmptyState
-        icon={ICON_FOR.project}
-        title={t('Add a project to start.')}
-        body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
-      >
-        {#snippet actions()}
-          <Button variant="primary" onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
-          <button type="button" class="k-link" onclick={() => void dispatch('claude.setup')}
-            >{t('Set up with Claude')}</button
-          >
-        {/snippet}
-      </EmptyState>
+      <div class="first-run">
+        <EmptyState
+          icon={ICON_FOR.project}
+          title={t('Add a project to start.')}
+          body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
+        >
+          {#snippet actions()}
+            <Button onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
+            <Button onclick={() => void dispatch('claude.setup')}>{t('Set up with Claude')}</Button>
+          {/snippet}
+        </EmptyState>
+      </div>
     {:else if all.length === 0}
       <EmptyState
         icon={ICON_FOR.overview}
@@ -503,7 +503,7 @@
   .lanes {
     outline: none;
   }
-  .home:has(.lanes:focus-visible) {
+  .home:has(.lanes:focus-visible .lane) {
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
   .list {
@@ -513,6 +513,15 @@
     overflow-x: hidden;
     scrollbar-gutter: stable; /* no width shift when 200 rows overflow */
     padding: 0 var(--k-s3);
+  }
+  .first-run {
+    display: grid;
+    place-items: center;
+    height: 100%;
+  }
+  .first-run :global(.k-empty) {
+    align-items: center;
+    text-align: center;
   }
   .stations {
     display: grid;

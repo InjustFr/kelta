@@ -145,6 +145,8 @@ export const SECTION_BLURB: Partial<Record<SettingsSectionId, string>> = {
   triggers: msg('Commands that run when something happens, such as a ticket starting. Plugins can add some.'),
   plugins: msg('Plugins add tools, triggers and screens. Each asks for the permissions it needs.'),
   projects: msg('Folders Kelta manages, with their repositories.'),
+  integrations: msg('Accounts, tools, plugins, triggers and editors Kelta works with.'),
+  advanced: msg('Memory use, problems Kelta found and workarounds you rarely need.'),
   sources: msg(
     'Boards you take tickets from, which projects they feed, how tickets route to a repository, and how often they refresh.',
   ),

@@ -3136,5 +3136,8 @@
   "The Queue lists its next step": "La file d'attente indique l'étape suivante",
   "{phase}. Next step in the Queue.": "{phase}. Étape suivante dans la file d'attente.",
   "{title}, {project}, {state}": "{title}, {project}, {state}",
-  "{title}, {project}": "{title}, {project}"
+  "{title}, {project}": "{title}, {project}",
+  "Accounts, tools, plugins, triggers and editors Kelta works with.": "Comptes, outils, plugins, déclencheurs et éditeurs avec lesquels Kelta travaille.",
+  "Memory use, problems Kelta found and workarounds you rarely need.": "Utilisation mémoire, problèmes détectés par Kelta et contournements rarement utiles.",
+  "The theme used in dark mode and the one used in light mode.": "Le thème utilisé en mode sombre et celui utilisé en mode clair."
 }

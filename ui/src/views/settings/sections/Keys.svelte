@@ -352,12 +352,14 @@
                         <Button size="sm" onclick={() => apply(a.id, [])} disabled={chords.length === 0}
                           >{t('Unbind')}</Button
                         >
-                        {#if custom}<IconButton
-                            icon="rotate-ccw-clock"
-                            size="sm"
-                            label={t('Reset {action} to default', { action: t(a.label) })}
-                            onclick={() => resetBinding(a.id)}
-                          />{/if}
+                        <span class="reset"
+                          >{#if custom}<IconButton
+                              icon="rotate-ccw-clock"
+                              size="sm"
+                              label={t('Reset {action} to default', { action: t(a.label) })}
+                              onclick={() => resetBinding(a.id)}
+                            />{/if}</span
+                        >
                       {/if}
                     </td>
                   </tr>
@@ -466,6 +468,12 @@
   .actions {
     white-space: nowrap;
     text-align: right;
+  }
+
+  .reset {
+    display: inline-block;
+    width: var(--k-control-height-sm);
+    vertical-align: middle;
   }
 
   .prefix {

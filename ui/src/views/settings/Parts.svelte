@@ -1,6 +1,7 @@
 <script lang="ts">
   // Several settings sections on one page (DIRECTION §9), each under its heading, anchored for deep links (data-subsection).
   import { settingsSections, type SettingsSectionId, type SettingsSectionProps } from '$app/registry';
+  import { t } from '$lib/i18n/index.svelte';
   import { ErrorState } from '$lib/ui';
   import { currentPlatform } from '$lib/ui/format';
   import Spinner from '$lib/ui/Spinner.svelte';
@@ -8,7 +9,8 @@
 
   import { sectionLabel } from './lib/sections';
 
-  let { ids, ...props }: SettingsSectionProps & { ids: readonly SettingsSectionId[] } = $props();
+  let { ids, blurb, ...props }: SettingsSectionProps & { ids: readonly SettingsSectionId[]; blurb?: string } =
+    $props();
   const platform = currentPlatform();
   const parts = $derived(
     ids.flatMap((id) =>
@@ -18,6 +20,7 @@
 </script>
 
 <!-- All parts load before any is drawn: no heading flash, and a deep link scrolls to a layout that stays put. -->
+{#if blurb}<p class="blurb">{t(blurb)}</p>{/if}
 {#await Promise.all(parts.map((s) => s.load()))}
   <Spinner size={16} />
 {:then mods}
@@ -39,10 +42,16 @@
     border-top: 1px solid var(--k-border);
   }
 
-  .part:first-child {
-    margin-top: 0;
+  .part:first-of-type {
+    margin-top: var(--k-space-6);
     padding-top: 0;
     border-top: 0;
+  }
+
+  .blurb {
+    margin: 0 0 var(--k-space-3);
+    max-width: var(--k-measure);
+    color: var(--k-fg-muted);
   }
 
   h2 {

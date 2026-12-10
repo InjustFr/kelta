@@ -107,7 +107,7 @@ export default {
     help: msg('Per kind of session. Older lines scroll off, or go to disk when saving is on.'),
     keywords: [msg('history'), msg('scrollback')],
     group: HISTORY,
-    order: 40,
+    order: 44,
   },
   'terminal.scrollback.shell': { label: msg('Shell'), order: 0 },
   'terminal.scrollback.claude': { label: msg('Claude'), order: 1 },

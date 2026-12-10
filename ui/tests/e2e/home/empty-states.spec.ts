@@ -58,6 +58,24 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   await expect.poll(async () => (await callsOf(page, 'claude_setup')).length).toBe(1);
 });
 
+test('first run: a centred block, Add project... and Set up with Claude as equal buttons, no ring on the pane (#768)', async ({
+  page,
+}) => {
+  await firstRun(page);
+  const add = block(page).getByRole('button', { name: 'Add project...' });
+  const claude = block(page).getByRole('button', { name: 'Set up with Claude' });
+  expect(await claude.getAttribute('class')).toBe(await add.getAttribute('class'));
+  expect((await claude.boundingBox())!.height).toBe((await add.boundingBox())!.height);
+  const b = (await block(page).boundingBox())!;
+  const list = (await page.getByTestId('home-list').boundingBox())!;
+  expect(Math.abs(b.x + b.width / 2 - (list.x + list.width / 2))).toBeLessThan(12);
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await claude.focus();
+  await expect(claude).toBeFocused();
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await expect(pane(page)).toHaveCSS('outline-style', 'none');
+});
+
 test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({
   page,
 }) => {
