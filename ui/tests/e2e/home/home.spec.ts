@@ -193,6 +193,42 @@ test('one click on a row title opens its page; the rest of the row only selects 
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
 });
 
+test('a double click on a row title opens once and never clicks inside the page (#818)', async ({ page }) => {
+  const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+  await open(page);
+  await page.evaluate((id) => {
+    const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
+    if (s) Object.assign(s, { status: 'done', attention: 'done' });
+    const w = window as unknown as { pageClicks: number };
+    w.pageClicks = 0;
+    document.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('[data-testid="session-page"]')) w.pageClicks++;
+    });
+  }, REVIEW);
+  const title = row(page, REVIEW).locator('.title');
+  await title.click();
+  const merge = (await page.getByRole('button', { name: /Merge when ready/ }).boundingBox())!;
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  const at = (await title.boundingBox())!;
+  await page.getByTestId('home-list').evaluate(
+    (l, dy) => {
+      l.style.paddingBottom = '900px';
+      l.scrollTop += dy;
+    },
+    at.y + at.height / 2 - (merge.y + merge.height / 2),
+  );
+  const aligned = (await title.boundingBox())!;
+  expect(aligned.y).toBeLessThan(merge.y + merge.height);
+  expect(aligned.y + aligned.height).toBeGreaterThan(merge.y);
+  await page.evaluate(() => ((window as unknown as { pageClicks: number }).pageClicks = 0));
+  await title.dblclick({ position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 } });
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  await expect(page.getByTestId('session-page')).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks)).toBe(0);
+  expect(await callsOf(page, 'work_arm_merge')).toEqual([]);
+});
+
 test('the listbox owns only options and groups, and an option reads its key, a space, then its title (#701)', async ({
   page,
 }) => {
