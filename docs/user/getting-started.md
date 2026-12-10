@@ -12,7 +12,7 @@ have a stable path.
 
 ## First launch
 
-On a fresh install Kelta opens on Overview with one step, **Add project...**, which opens the project sheet.
+On a fresh install Kelta opens on Home with one step, **Add project...**, which opens the project sheet.
 **Set up with Claude** under it lets Claude Code find your repositories and ask for the rest
 ([details](claude-code.md#set-up-with-claude)); the command palette has the same action later. Settings >
 Diagnostics checks `claude`, `nvim`, `git`, `gh`, `glab`, the keyring and the notification daemon. The steps below
@@ -84,7 +84,7 @@ locally in a worktree with Claude ([pull requests](reviews.md)).
 | `Cmd+.` | the actions of whatever is selected (a row, a detail, the work item on the desk), what can run now first |
 | `Cmd+K` | find anything: recent places, work items, sessions, tickets, pull requests, actions, settings. `#`, `!`, `>` and `,` narrow it to tickets, pull requests, commands or settings |
 | `Cmd+J` | the next thing that needs you (`Shift+Cmd+J` back) |
-| `Cmd+0` | Overview: every Claude session and workflow run by state |
+| `Cmd+0` | Home: every Claude session and workflow run by state |
 
 On Linux, `Ctrl+Shift` replaces `Cmd` (see Keyboard on Linux). The prefix key (`Ctrl+Shift+Space`, then one key) reaches every action; pause after
 it and a panel lists the keys that follow (`Esc` closes it, `?` opens the full list).
@@ -117,7 +117,7 @@ the marks, then goes back.
 The sidebar on the left is the only navigation. Top to bottom:
 
 - **New** (`Cmd+N`) opens quick capture over whatever you are doing.
-- **Overview** (`Cmd+0`), with the number of decisions waiting for you (a Claude asks a question or waits for your next prompt), and a red number when something failed, and
+- **Home** (`Cmd+0`), with the number of decisions waiting for you (a Claude asks a question or waits for your next prompt), and a red number when something failed, and
   **Workflows** (`Cmd+E`), with the number of runs in progress.
 - With **Tickets and pull requests** on, a TRACKER group: the **Queue**, **Tickets** and **Pull requests**.
 - **PROJECTS**: one group per open project, with its tabs in the order you opened them, so a row never moves under
@@ -136,15 +136,15 @@ The sidebar on the left is the only navigation. Top to bottom:
 ## The view header
 
 A 40 px strip across the top of the content, and the only bar in the window. It shows the view or tab name with its
-icon or state, the project and the branch, and at most two controls: the project filter on Overview, **Show all
+icon or state, the project and the branch, and at most two controls: the project filter on Home, **Show all
 projects** on a tracker view opened for one project, the session's context and cost ("ctx 43% · $1.20"), a **Live
 status off** badge with **Fix** when Claude's hooks are missing, and the **Info** button (`Cmd+I`).
 
 Back and forward are keys only (`Cmd+Ctrl+←` and `→`, `Ctrl+Alt+Shift+[` and `]` on Linux). `Cmd+K` opens the
 palette.
 
-Overview's badge in the sidebar, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
-does not send a desktop notification by default (it can wait on Overview), and a toast closes when you leave the view
+Home's badge in the sidebar, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
+does not send a desktop notification by default (it can wait on Home), and a toast closes when you leave the view
 it came from.
 
 ## Projects

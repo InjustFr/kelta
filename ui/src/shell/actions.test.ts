@@ -89,8 +89,11 @@ describe('shell actions', () => {
     expect(ui.captureProject).toBeNull();
     await dispatch('capture.open', { project: 'billing' });
     expect(ui.captureProject).toBe('billing');
+    await dispatch('capture.open', { text: 'fix the login' });
+    expect(ui.paletteQuery).toBe('fix the login');
     ui.closeOverlay();
     expect(ui.captureProject).toBeNull();
+    expect(ui.paletteQuery).toBe('');
   });
 
   it('page.undo runs the undo toast; page.new opens quick capture', async () => {

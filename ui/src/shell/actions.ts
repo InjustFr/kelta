@@ -169,7 +169,7 @@ registerAction('tab.prev', () => cycleTab(-1));
 registerAction('session.new', async () => void (await dispatch('capture.open'))); // ⌘T: an alias of New work (#659)
 registerAction('capture.open', (args) => {
   ui.captureProject = typeof args?.project === 'string' ? args.project : null;
-  ui.openOverlay('capture');
+  ui.openOverlay('capture', typeof args?.text === 'string' ? args.text : '');
 });
 registerAction('pane.split_right', () => splitFocused('row'));
 registerAction('pane.split_down', () => splitFocused('column'));

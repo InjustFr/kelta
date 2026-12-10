@@ -65,7 +65,7 @@
   const scopes: { value: ToolScope; label: string }[] = $derived([
     { value: 'work', label: t('Per work item') },
     { value: 'project', label: t('Per project') },
-    { value: 'user', label: t('For me (one, in Home)') },
+    { value: 'user', label: t('For me (one, on Home)') },
   ]);
   const icons = $derived([
     { value: '', label: t('None') },

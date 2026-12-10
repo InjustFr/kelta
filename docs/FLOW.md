@@ -113,7 +113,7 @@ Notes:
 - **Flow 2 ordering** (row 8 above row 11, and row 11's local-HEAD condition): after Claude fixes review feedback and stops, the PR head has not moved yet. The item must read To review, then Unpushed → Push, never "Changes requested" again. `phase.ts` tests cover: `changes_requested` + `review_due` + unpushed → To review; same after Mark reviewed → Unpushed (Push); after push with the decisive review on an older commit → In review.
 - "On the PR head" (row 11): a changes-requested review left on an older commit means Louis already pushed a fix; the item waits for re-review (row 17). Needs `Review.decision_head` (§8).
 - **Parked** (#142, `P` in the work menu, `claude.auto_park_after_mins`): Park stops the item's Claude and nvim and keeps the conversation; showing the item resumes it. A parked item keeps its phase, but a quiet lamp (none, activity, done) turns into a quiet hollow ring. Never offered while Claude works.
-- **Asking** (row 0, #356): Claude's MCP `ask` tool puts a question with one button per option on the item's row, in the Queue (numbered in its brief, §3.2) and in the Needs you strip of its session. The Tickets list shows the question on one line above the buttons, the ticket detail the question, its Markdown body and the buttons (#375). A button pastes the option and Enter into the session. Any typed input clears the question. The buttons are off while the session is `needs_input`, because an Enter would answer a permission prompt.
+- **Asking** (row 0, #356): Claude's MCP `ask` tool puts a question with one button per option on the item's row, on Home and in the Queue only with tickets on (numbered in its brief, §3.2), and in the Needs you strip of its session. The Tickets list shows the question on one line above the buttons, the ticket detail the question, its Markdown body and the buttons (#375). A button pastes the option and Enter into the session. Any typed input clears the question. The buttons are off while the session is `needs_input`, because an Enter would answer a permission prompt.
 - **GitLab** has no "changes requested" decision in today's adapter. Row 11 is derived from unresolved blocking discussions (`blocking_discussions_resolved = false` or `detailed_merge_status = discussions_not_resolved`) or a reviewer in GitLab 17 `requested_changes` state (§8).
 - `↓n` behind base is shown on every row and bar as meta, not as a phase. It only becomes a phase when the PR actually conflicts (row 12). Rebase stays one key away in the work menu.
 - Review-kind items use rows 1-5, then "Reviewing #n" (primary: Open review, the detail pane where Approve lives), then "Reviewed" once `my_state` is not pending (primary: Finish…), then "Updated since your review" when the head moved after my review (primary: Open review). `my_state` and head are refreshed per §3.6.
@@ -291,7 +291,7 @@ The Queue's other keys:
 | `S` / `J` / `K` | Next up rows: start the top ones / move the row down / up |
 | `1`–`9` | answer the selected row's Claude question (§3.2) |
 | `.` | show every action of the brief |
-| `N` | New (quick capture) |
+| `N` | New work |
 | `P` | Park the work row (same gate as the work menu's `P`) |
 | `/` | filter on id, title, project, branch |
 | `⌘R` | refresh |
@@ -480,7 +480,7 @@ A workflow is a prompt Claude runs in a background tab. Two kinds: saved `*.js` 
 
 The contract, adoption, fan-out, trigger recipes and an example, in one page: [Orchestrators](user/orchestrators.md).
 
-A running workflow can stop and ask: MCP `ask` (§2.2 row 0) shows its question with buttons on the ticket row, in the Queue and in the session's Needs you strip. Every run starts with its own `mcp.json` (`--mcp-config`), so its MCP calls carry its session and it has the session tools (`ask`, `notify`, ...).
+A running workflow can stop and ask: MCP `ask` (§2.2 row 0) shows its question with buttons on the ticket row, on Home (and in the Queue with tickets on) and in the session's Needs you strip. Every run starts with its own `mcp.json` (`--mcp-config`), so its MCP calls carry its session and it has the session tools (`ask`, `notify`, ...).
 
 ### 4.9 Ticket flow (#461, #565)
 

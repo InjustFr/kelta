@@ -424,6 +424,24 @@ describe('Settings → Claude', () => {
       expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     unmount();
   });
+
+  it('never sends the user to the hidden Queue, with the hooks installed or not', async () => {
+    const { transport } = createMockTransport();
+    setTransport(transport);
+    const { container, unmount } = render(Claude, { layer: 'global', projectId: null, repoId: null });
+    const row = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-testid="claude-hooks"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(row.textContent).toContain('on Home');
+    expect(container.textContent).not.toMatch(/\bQueue\b/);
+    await fireEvent.click(within(row).getByRole('button', { name: 'Install' }));
+    await within(row).findByRole('button', { name: 'Remove' });
+    expect(row.textContent).toContain('show on Home');
+    expect(container.textContent).not.toMatch(/\bQueue\b/);
+    unmount();
+  });
 });
 
 describe('I work alone (#551)', () => {
