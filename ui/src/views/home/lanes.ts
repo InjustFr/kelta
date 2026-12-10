@@ -34,7 +34,7 @@ export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
 export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'attempts'>): string =>
   kindOf(r) === 'review' ? DECISION_WORD.review : STATE_WORD[shownState(r)];
 
-const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.result_status === 'merged';
+const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.pr?.state === 'merged';
 
 /** The one list of stations an item names everywhere: a run's declared phases, else the five line stations. */
 export function stationsOf(r: Shape): { titles: string[]; at: number; slot: LineStage } {

@@ -306,13 +306,13 @@ describe('a completed run that needs you (#707)', () => {
     id: 'b',
     state: 'failed',
     at,
-    run: { status: 'completed', result_status: 'blocked' } as WorkflowRecentRun,
+    run: { status: 'completed', outcome: 'failed' } as WorkflowRecentRun,
   });
   const undoable = row({
     id: 'n',
     state: 'turn',
     at,
-    run: { status: 'completed', result_status: 'not-doable' } as WorkflowRecentRun,
+    run: { status: 'completed', outcome: 'needs_you' } as WorkflowRecentRun,
   });
 
   it('sits in the open list, not the done fold, and counts as failed or your turn', () => {
@@ -427,13 +427,17 @@ describe('trackOf', () => {
   });
 
   it('a run that merged shows the ring at Done, one that did not does not', () => {
-    const done = { phase: 'Deploy', phases: [], result_status: 'merged' } as unknown as WorkflowRecentRun;
+    const done = {
+      phase: 'Deploy',
+      phases: [],
+      pr: { url: 'https://github.com/a/b/pull/1', state: 'merged' },
+    } as unknown as WorkflowRecentRun;
     expect(trackOf({ state: 'finished', run: done, item: null })).toEqual({
       at: 'done',
       state: 'merged',
       station: 'Done',
     });
-    const open = { phase: 'Review', phases: [], result_status: null } as unknown as WorkflowRecentRun;
+    const open = { phase: 'Review', phases: [], pr: null } as unknown as WorkflowRecentRun;
     expect(trackOf({ state: 'finished', run: open, item: null })).toEqual({
       at: 'review',
       state: 'ended',

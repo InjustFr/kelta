@@ -41,11 +41,11 @@ const run = (over: Partial<WorkflowBoardRun>): WorkflowBoardRun => ({
   ended_at_ms: null,
   duration_ms: null,
   status: null,
-  result_status: null,
+  outcome: 'running',
   error: null,
   ticket_key: null,
-  ticket_number: null,
   title: null,
+  pr: null,
   project: null,
   project_id: null,
   ticket: null,
@@ -161,20 +161,12 @@ describe('stateOfRun', () => {
     expect(reasonOfRun(ended())).toBeNull();
   });
 
-  it.each([
-    ['merged', 'finished', null],
-    ['no-ticket', 'finished', null],
-    ['no-project', 'finished', null],
-    ['deploy-only', 'finished', null],
-    ['planned', 'finished', null],
-    [null, 'finished', null],
-    ['blocked', 'failed', 'blocked'],
-    ['merge-failed', 'failed', 'at merge'],
+  it.each<[WorkflowBoardRun['outcome'], RunState, string | null]>([
+    ['done', 'finished', null],
     ['failed', 'failed', 'at Code'],
-    ['not-doable', 'turn', null],
-    ['needs-decision', 'turn', null],
-  ])('a completed run with result %s is %s (#707)', (result, state, reason) => {
-    const r = ended({ result_status: result });
+    ['needs_you', 'turn', null],
+  ])('a completed run with outcome %s is %s (#707)', (outcome, state, reason) => {
+    const r = ended({ outcome });
     expect(stateOfRun(r, [], NOW)).toBe(state);
     expect(reasonOfRun(r)).toBe(reason);
   });
@@ -186,24 +178,23 @@ describe('stateOfRun', () => {
   });
 
   it('failed carries its phase and error line', () => {
-    const r = run({ status: 'failed', phase: 'Code', error: '2 tests failed' });
+    const r = run({ status: 'failed', outcome: 'failed', phase: 'Code', error: '2 tests failed' });
     expect(stateOfRun(r, [], NOW)).toBe('failed');
     expect(reasonOfRun(r)).toBe('Code: 2 tests failed');
-    expect(reasonOfRun(run({ status: 'failed', phase: 'Code' }))).toBe('at Code');
+    expect(reasonOfRun(run({ status: 'failed', outcome: 'failed', phase: 'Code' }))).toBe('at Code');
   });
 
-  it('a completed merge failure or block names its error', () => {
-    expect(reasonOfRun(ended({ result_status: 'merge-failed', error: 'conflict in a.rs' }))).toBe(
-      'at merge: conflict in a.rs',
+  it('a returned failure names its error', () => {
+    expect(reasonOfRun(ended({ outcome: 'failed', error: 'conflict in a.rs' }))).toBe(
+      'Code: conflict in a.rs',
     );
-    expect(reasonOfRun(ended({ result_status: 'blocked', error: 'CI' }))).toBe('blocked by CI');
   });
 
   it('no reason starts with its own state word (#754)', () => {
     for (const status of [null, 'completed', 'failed', 'killed'])
-      for (const result_status of ['merged', 'blocked', 'merge-failed', 'failed', 'not-doable', null])
+      for (const outcome of ['done', 'failed', 'needs_you', 'stopped', 'running'] as const)
         for (const error of [null, 'Failed to push']) {
-          const r = run({ status, result_status, error, phase: 'Code' });
+          const r = run({ status, outcome, error, phase: 'Code' });
           const word = STATE_WORD[stateOfRun(r, [], NOW)].toLowerCase();
           expect(reasonOfRun(r)?.toLowerCase().startsWith(word) ?? false).toBe(false);
         }

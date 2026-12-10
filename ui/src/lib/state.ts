@@ -99,10 +99,6 @@ export function isStalled(
   return run.status == null && now - run.last_activity_ms >= STALL_MS;
 }
 
-/** The `result_status` of a completed ticket-pass run that ended Failed (#707), with its reason; merged, no-ticket, no-project, deploy-only and planned stay Finished. */
-const FAILED_RESULT = new Set(['blocked', 'merge-failed', 'failed']);
-const TURN_RESULT = new Set(['not-doable', 'needs-decision']);
-
 export function stateOfRun(
   run: WorkflowBoardRun,
   sessions: readonly SessionInfo[],
@@ -113,8 +109,8 @@ export function stateOfRun(
   if (run.status == null && session && stateOf(session, now) === 'needs') return 'needs';
   if (run.status == null) return isStalled(run, now) ? 'stalled' : 'working';
   if (run.status !== 'completed') return run.status === 'killed' ? 'finished' : 'failed';
-  if (FAILED_RESULT.has(run.result_status ?? '')) return 'failed';
-  return TURN_RESULT.has(run.result_status ?? '') ? 'turn' : 'finished';
+  if (run.outcome === 'failed') return 'failed';
+  return run.outcome === 'needs_you' ? 'turn' : 'finished';
 }
 
 /** Why a session is Failed or Stopped: the user's stop, its exit code, else the error preview. */
@@ -127,15 +123,12 @@ export function reasonOf(s: Pick<SessionInfo, 'exit_code' | 'status' | 'claude' 
 
 export const sentence = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
-/** Why a run is Failed ("Code: error line", "at merge", "blocked by …") or Stopped, never its state word; `null` while running or completed without a Failed result. */
+/** Why a run is Failed ("Code: error line") or Stopped, never its state word; `null` while running or when it did not fail. */
 export function reasonOfRun(
-  run: Pick<WorkflowBoardRun, 'status' | 'result_status' | 'phase' | 'error'>,
+  run: Pick<WorkflowBoardRun, 'status' | 'outcome' | 'phase' | 'error'>,
 ): string | null {
   if (run.status === 'killed') return t('Stopped');
-  if (run.status == null) return null;
-  if (run.status === 'completed' && !FAILED_RESULT.has(run.result_status ?? '')) return null;
+  if (run.status == null || run.outcome !== 'failed') return null;
   const error = run.error ?? null;
-  if (run.result_status === 'merge-failed') return error ? t('at merge: {error}', { error }) : t('at merge');
-  if (run.result_status === 'blocked') return error ? t('blocked by {error}', { error }) : t('blocked');
   return error ? `${run.phase}: ${error}` : t('at {phase}', { phase: run.phase });
 }

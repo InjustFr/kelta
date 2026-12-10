@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::codehost::{CiState, ReviewKind, ReviewRef};
+use crate::codehost::{CiState, PrState, ReviewKind, ReviewRef};
 use crate::ids::{
     PaneId, PluginId, ProjectId, ScreenInstanceId, SessionId, TabId, ToolId, ToolInstanceId, WorkItemId,
 };
@@ -1220,21 +1220,165 @@ pub struct WorkflowBoardRun {
     pub duration_ms: Option<u64>,
     /// The final record's `status`; `None` = running.
     pub status: Option<String>,
-    /// `result.status` (`merged`, `not-doable`, ...).
-    pub result_status: Option<String>,
+    pub outcome: RunOutcome,
     /// The final record's `error`, its first line without `Error: ` (#651): why a failed run failed.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub error: Option<String>,
+    /// The last `subject` fact's `key`.
     pub ticket_key: Option<String>,
-    pub ticket_number: Option<u64>,
+    /// The last `subject` fact's `title`.
     pub title: Option<String>,
+    /// The last `pr` fact.
+    pub pr: Option<RunPr>,
     /// The badge text.
     pub project: Option<String>,
     pub project_id: Option<ProjectId>,
     /// Link targets, set only when they resolve.
     pub ticket: Option<TicketRef>,
     pub review: Option<ReviewRef>,
+}
+
+/// How a run stands, whatever its workflow (docs/workflow-contract.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RunOutcome {
+    #[default]
+    Running,
+    Stopped,
+    Failed,
+    NeedsYou,
+    Done,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RunPr {
+    pub url: String,
+    pub state: Option<PrState>,
+}
+
+/// `workflow_run_detail`: one run read on demand from Claude's files, whatever its workflow.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct WorkflowRunDetail {
+    pub run: WorkflowRecentRun,
+    /// The run's args, pretty JSON (a string arg as is), at most 4000 chars.
+    pub args: Option<String>,
+    pub steps: Vec<RunStep>,
+    pub facts: Vec<RunFact>,
+    /// Facts dropped as invalid, or over the cap of 500.
+    pub ignored_facts: u32,
+    /// The return value without its `kelta` key, at most 4000 chars.
+    pub result: Option<String>,
+    /// Final only.
+    pub logs: Vec<String>,
+    pub error: Option<String>,
+    pub total_tokens: Option<u64>,
+    pub total_tool_calls: Option<u64>,
+    pub duration_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStepState {
+    Pending,
+    Running,
+    Failed,
+    Stopped,
+    Done,
+}
+
+/// A declared phase, or an undeclared one its agents report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct RunStep {
+    pub title: String,
+    pub detail: String,
+    pub declared: bool,
+    pub state: RunStepState,
+    pub started_at_ms: Option<u64>,
+    pub ended_at_ms: Option<u64>,
+    pub agents: Vec<RunAgent>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RunAgentState {
+    Running,
+    Done,
+    Stopped,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct RunAgent {
+    pub id: String,
+    pub label: String,
+    pub step: String,
+    pub model: Option<String>,
+    pub state: RunAgentState,
+    pub started_at_ms: Option<u64>,
+    pub ended_at_ms: Option<u64>,
+    pub tokens: Option<u64>,
+    pub tool_calls: Option<u64>,
+    /// The last assistant text, at most 300 chars.
+    pub doing: Option<String>,
+    /// The last 20 Bash calls.
+    pub commands: Vec<RunCommand>,
+    /// The journal result without its `kelta` key, at most 2000 chars.
+    pub result: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RunCommand {
+    pub command: String,
+    /// `None` while the call has no result.
+    pub ok: Option<bool>,
+    pub at_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum FactSource {
+    Args,
+    Agent { id: String, label: String, step: String },
+    Result,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RunFact {
+    pub source: FactSource,
+    pub at_ms: Option<u64>,
+    pub fact: Fact,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FactCheckStatus {
+    Passed,
+    Failed,
+    Running,
+    Skipped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FindingSeverity {
+    High,
+    Medium,
+    Low,
+}
+
+/// One fact of the report channel, validated (docs/workflow-contract.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Fact {
+    Subject { key: String, url: Option<String>, title: Option<String>, project: Option<String> },
+    Pr { url: String, title: Option<String>, state: Option<PrState> },
+    Worktree { path: Option<String>, branch: Option<String> },
+    Check { name: String, status: FactCheckStatus, command: Option<String>, output: Option<String> },
+    Decision { what: String, why: Option<String> },
+    Finding { text: String, severity: Option<FindingSeverity>, resolved: bool },
+    Question { text: String, options: Vec<String> },
+    Failure { reason: String, step: Option<String>, details: Option<String> },
+    Note { text: String },
 }
 
 /// `workflow_runs_recent` (#598): one run of the last 24 h, of any workflow, with that workflow's phase titles.

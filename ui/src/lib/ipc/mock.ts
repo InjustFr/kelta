@@ -10,6 +10,11 @@ import type {
   ClaudeRun,
   WorkflowBoard,
   WorkflowRecentRun,
+  WorkflowRunDetail,
+  RunAgent,
+  RunFact,
+  RunPr,
+  RunStep,
   Column,
   DeltaFile,
   FileDiff,
@@ -195,7 +200,8 @@ function mockBoard(): WorkflowBoard {
     ended_at_ms: null,
     duration_ms: null,
     status: null,
-    result_status: null,
+    outcome: 'running' as const,
+    pr: null as RunPr | null,
     ticket_key: null,
     project: 'Shop',
     project_id: 'shop',
@@ -232,7 +238,6 @@ function mockBoard(): WorkflowBoard {
         started_at_ms: ago(4),
         last_activity_ms: ago(1),
         ticket_key: 'SHOP-142',
-        ticket_number: 142,
         title: 'Rate-limit login',
         ticket: clone(FIXTURES.tickets[0]!.ticket.ref),
       },
@@ -243,8 +248,8 @@ function mockBoard(): WorkflowBoard {
         agent: 'pr-shop#140',
         started_at_ms: ago(90),
         last_activity_ms: ago(3),
-        ticket_number: 140,
         title: 'Cache product images',
+        pr: { url: 'https://github.com/acme/shop-api/pull/311', state: 'open' as const },
         review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
       },
       {
@@ -257,35 +262,49 @@ function mockBoard(): WorkflowBoard {
         ended_at_ms: ago(120),
         duration_ms: 3_600_000,
         status: 'completed',
-        result_status: 'merged',
-        ticket_number: 139,
+        outcome: 'done' as const,
+        pr: { url: 'https://github.com/acme/shop-api/pull/309', state: 'merged' as const },
         title: 'Fix the cart total',
         review: { account: 'github-acme', repo: 'acme/shop-api', number: 309 },
       },
     ],
   };
 }
-/** The board's ticket-pass runs (working, stalled, finished 2 h ago), one completed run per non-merged result_status (#707), a failed one and two feature-build runs (finished, needs). */
+/** The board's ticket-pass runs (working, stalled, finished 2 h ago), one completed run per ended outcome (#707), a failed one and two feature-build runs (finished, needs). */
 function mockRecentRuns(): WorkflowRecentRun[] {
   const ago = (min: number) => Date.now() - min * 60_000;
   const pass = mockBoard().runs.map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
   pass[1]!.last_activity_ms = ago(40); // stalled
   const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
-  const ended = ['blocked', 'merge-failed', 'not-doable', 'needs-decision', 'no-ticket'].map((result, i) => ({
-    ...pass[2]!,
-    run_id: `wf_r${i}a7b8c9d`,
-    phase: 'Code',
-    agent: `code-shop#${150 + i}`,
-    started_at_ms: ago(100 + i),
-    last_activity_ms: ago(60 + i),
-    ended_at_ms: ago(60 + i),
-    result_status: result,
-    ticket_key: null,
-    ticket_number: 150 + i,
-    title: `Completed ${result}`,
-    ticket: null,
-    review: null,
-  }));
+  const outcomes = {
+    blocked: 'failed',
+    'merge-failed': 'failed',
+    'not-doable': 'needs_you',
+    'needs-decision': 'needs_you',
+    'no-ticket': 'done',
+  } as const;
+  const ended: WorkflowRecentRun[] = (Object.keys(outcomes) as (keyof typeof outcomes)[]).map(
+    (result, i) => ({
+      ...pass[2]!,
+      run_id: `wf_r${i}a7b8c9d`,
+      phase: 'Code',
+      agent: `code-shop#${150 + i}`,
+      started_at_ms: ago(100 + i),
+      last_activity_ms: ago(60 + i),
+      ended_at_ms: ago(60 + i),
+      outcome: outcomes[result],
+      pr: null,
+      ticket_key: null,
+      title: `Completed ${result}`,
+      ticket: null,
+      review: null,
+    }),
+  );
+  ended[3] = {
+    ...ended[3]!,
+    ticket_key: 'SHOP-153',
+    pr: { url: 'https://github.com/acme/shop-api/pull/312', state: 'open' },
+  };
   return [
     ...pass,
     ...ended,
@@ -301,9 +320,10 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       ended_at_ms: ago(30),
       duration_ms: 2_400_000,
       status: 'failed',
+      outcome: 'failed' as const,
+      pr: null,
       error: 'cargo nextest: 2 tests failed',
-      ticket_key: null,
-      ticket_number: 138,
+      ticket_key: '#138',
       title: 'Validate coupon codes',
       ticket: clone(FIXTURES.tickets[1]!.ticket.ref),
     },
@@ -318,8 +338,7 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       last_activity_ms: ago(15),
       ended_at_ms: ago(15),
       duration_ms: 2_100_000,
-      result_status: null,
-      ticket_number: 141,
+      pr: null,
       title: 'Export orders as CSV',
       review: null,
     },
@@ -334,11 +353,213 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       started_at_ms: ago(6),
       last_activity_ms: ago(2),
       ticket_key: null,
-      ticket_number: 143,
       title: 'Retry failed webhooks',
       ticket: null,
     },
   ];
+}
+const MOCK_RUN_ID_WITH_FACTS = 'wf_r3a7b8c9d';
+
+/** `workflow_run_detail` of a mock row: the run holding facts (`wf_r3a7b8c9d`, needs you) or a generic run that reports none. */
+function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
+  const t0 = row.started_at_ms;
+  const min = (n: number) => t0 + n * 60_000;
+  const withFacts = row.run_id === MOCK_RUN_ID_WITH_FACTS;
+  const agent = (a: Pick<RunAgent, 'id' | 'label' | 'step'> & Partial<RunAgent>): RunAgent => ({
+    model: 'claude-opus-5-5',
+    state: 'done',
+    started_at_ms: null,
+    ended_at_ms: null,
+    tokens: null,
+    tool_calls: null,
+    doing: null,
+    commands: [],
+    result: null,
+    ...a,
+  });
+  const agents: RunAgent[] = withFacts
+    ? [
+        agent({
+          id: 'a1',
+          label: 'triage-shop#153',
+          step: 'Triage',
+          started_at_ms: min(0),
+          ended_at_ms: min(2),
+          tokens: 21_400,
+          tool_calls: 6,
+        }),
+        agent({
+          id: 'a2',
+          label: 'code-shop#153',
+          step: 'Code',
+          started_at_ms: min(3),
+          ended_at_ms: min(31),
+          tokens: 182_000,
+          tool_calls: 74,
+          doing: 'Pushed the branch and opened the pull request.',
+          commands: [
+            { command: 'cargo nextest run -p kelta-core', ok: true, at_ms: min(24) },
+            { command: 'pnpm exec vitest run', ok: false, at_ms: min(27) },
+            { command: 'git push -u origin feat/ticket-153', ok: true, at_ms: min(30) },
+          ],
+          result: '{\n  "changed": true\n}',
+        }),
+        agent({
+          id: 'a3',
+          label: 'review-shop#153',
+          step: 'Review',
+          started_at_ms: min(32),
+          ended_at_ms: min(40),
+          tokens: 64_000,
+          tool_calls: 22,
+        }),
+      ]
+    : [
+        agent({
+          id: 'b1',
+          label: 'backend-shop#141',
+          step: 'Backend',
+          started_at_ms: min(0),
+          ended_at_ms: min(20),
+          tokens: 90_000,
+          tool_calls: 41,
+          commands: [{ command: 'cargo test -p shop-api', ok: true, at_ms: min(18) }],
+        }),
+        agent({
+          id: 'b2',
+          label: 'pages-shop#141',
+          step: 'Pages',
+          started_at_ms: min(21),
+          ended_at_ms: min(33),
+          tokens: 48_000,
+          tool_calls: 19,
+          commands: [{ command: 'pnpm build', ok: true, at_ms: min(30) }],
+        }),
+        agent({
+          id: 'b3',
+          label: 'review-shop#141',
+          step: 'Review',
+          started_at_ms: min(34),
+          ended_at_ms: min(35),
+          tokens: 12_000,
+          tool_calls: 4,
+        }),
+      ];
+  const steps: RunStep[] = row.phases.map((title) => {
+    const own = agents.filter((a) => a.step === title);
+    return {
+      title,
+      detail: '',
+      declared: true,
+      state: own.length ? 'done' : 'pending',
+      started_at_ms: own.length ? Math.min(...own.map((a) => a.started_at_ms!)) : null,
+      ended_at_ms: own.length ? Math.max(...own.map((a) => a.ended_at_ms!)) : null,
+      agents: own,
+    };
+  });
+  const agentSource = (id: string) => {
+    const a = agents.find((x) => x.id === id)!;
+    return { kind: 'agent' as const, id, label: a.label, step: a.step };
+  };
+  const facts: RunFact[] = withFacts
+    ? [
+        {
+          source: { kind: 'args' },
+          at_ms: t0,
+          fact: {
+            kind: 'subject',
+            key: 'SHOP-153',
+            url: 'https://acme.atlassian.net/browse/SHOP-153',
+            title: 'Retry failed webhooks',
+            project: 'shop',
+          },
+        },
+        {
+          source: agentSource('a2'),
+          at_ms: min(31),
+          fact: {
+            kind: 'worktree',
+            path: '/Users/ada/code/shop-api.worktrees/SHOP-153',
+            branch: 'feat/SHOP-153',
+          },
+        },
+        {
+          source: agentSource('a2'),
+          at_ms: min(31),
+          fact: {
+            kind: 'pr',
+            url: 'https://github.com/acme/shop-api/pull/312',
+            title: 'Retry failed webhooks',
+            state: 'open',
+          },
+        },
+        {
+          source: agentSource('a2'),
+          at_ms: min(31),
+          fact: {
+            kind: 'check',
+            name: 'Rust tests',
+            status: 'passed',
+            command: 'cargo nextest run -p kelta-core',
+            output: '212 tests run: 212 passed',
+          },
+        },
+        {
+          source: agentSource('a2'),
+          at_ms: min(31),
+          fact: {
+            kind: 'check',
+            name: 'UI tests',
+            status: 'failed',
+            command: 'pnpm exec vitest run',
+            output: 'FAIL src/webhooks.test.ts > retries with a backoff\nExpected 3 attempts, got 1',
+          },
+        },
+        {
+          source: agentSource('a2'),
+          at_ms: min(31),
+          fact: {
+            kind: 'decision',
+            what: 'Retry up to three times with an exponential backoff',
+            why: 'The webhook consumers dedupe by delivery id, so a retry is safe.',
+          },
+        },
+        {
+          source: agentSource('a3'),
+          at_ms: min(40),
+          fact: {
+            kind: 'finding',
+            text: 'The retry loop never stops when the consumer answers 410.',
+            severity: 'high',
+            resolved: false,
+          },
+        },
+        {
+          source: { kind: 'result' },
+          at_ms: row.ended_at_ms,
+          fact: {
+            kind: 'question',
+            text: 'Ship with the 410 case still open, or fix it first?',
+            options: ['Ship', 'Fix first'],
+          },
+        },
+      ]
+    : [];
+  return {
+    run: row,
+    args: withFacts
+      ? JSON.stringify({ kelta: { v: 1, facts: [facts[0]!.fact] } }, null, 2)
+      : JSON.stringify({ spec: 'docs/specs/export-orders.md' }, null, 2),
+    steps,
+    facts,
+    ignored_facts: 0,
+    result: withFacts ? '{\n  "status": "needs-decision"\n}' : null,
+    logs: withFacts ? [] : ['Backend done', 'Pages done', 'Reviewed: no findings'],
+    error: row.error ?? null,
+    total_tokens: agents.reduce((n, a) => n + (a.tokens ?? 0), 0),
+    total_tool_calls: agents.reduce((n, a) => n + (a.tool_calls ?? 0), 0),
+    duration_ms: row.duration_ms,
+  };
 }
 const MOCK_WORKFLOWS: WorkflowInfo[] = [
   {
@@ -1443,6 +1664,11 @@ export function createMockTransport(options: MockOptions = {}): {
         : b;
     },
     workflow_runs_recent: () => clone(state.workflowRuns),
+    workflow_run_detail: ({ session_uuid, run_id }) => {
+      const row = state.workflowRuns.find((r) => r.run_id === run_id && r.session_uuid === session_uuid);
+      if (!row) throw err('not_found', `workflow run ${run_id}`);
+      return mockRunDetail(clone(row));
+    },
     // Any run and agent: e2e specs emit runs the state does not hold.
     claude_run_tail: ({ agent_id }) => [
       { kind: 'text', text: `${agent_id}: reading the code` },

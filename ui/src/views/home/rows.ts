@@ -197,8 +197,9 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
 }
 
 const slotOf = (r: WorkflowRecentRun): string | null => {
-  const ticket = r.ticket_number ?? r.ticket_key;
-  return ticket == null ? null : `${r.workflow}/${(r.project_id ?? r.project ?? '').toLowerCase()}#${ticket}`;
+  return r.ticket_key == null
+    ? null
+    : `${r.workflow}/${(r.project_id ?? r.project ?? '').toLowerCase()}#${r.ticket_key}`;
 };
 
 /** One run per workflow, project and ticket, the newest start, as the board's one card per ticket (#891): a pass a resume replaced is not a row. */
@@ -269,7 +270,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         id: run.run_id, // `wf_…`: never a session id or uuid
         state: stateOfRun(run, sessions.all, now),
         title: run.title ?? run.workflow,
-        key: run.ticket_key ?? (run.ticket_number != null ? `#${run.ticket_number}` : null),
+        key: run.ticket_key,
         project: run.project_id ? projects.byId(run.project_id) : null,
         started: run.started_at_ms,
         since: run.ended_at_ms ?? run.started_at_ms,
