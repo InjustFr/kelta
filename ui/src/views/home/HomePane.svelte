@@ -242,7 +242,7 @@
 
   const curItem = $derived(cur?.item ?? null);
   const approveBlocked = $derived(!!curItem && !curItem.auto_finish && !!shipBlock(curItem));
-  const armed = $derived(!!curItem?.auto_finish);
+  const armed = $derived(!!curItem?.auto_finish && curItem.state.kind === 'pr_open');
   const panelDrop = $derived(
     panelRow && kindOf(panelRow) === 'failed' && canDrop(panelRow) ? panelRow : null,
   );

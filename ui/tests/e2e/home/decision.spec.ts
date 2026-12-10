@@ -562,6 +562,23 @@ test('an armed merge keeps its Cancel through a drop and U; then U on the armed 
   expect((await callsOf(page, 'work_disarm_merge'))[0]!.args?.id).toBe(A003);
 });
 
+test('an armed row whose merge already happened offers no Cancel the merge', async ({ page }) => {
+  await boot(page);
+  await setPr(page, { ci: 'none' });
+  await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
+  await rowOf(page).click();
+  await page.keyboard.press('a');
+  await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
+  await dismissToast(page);
+  await expect(page.getByTestId('key-footer')).toContainText('Cancel the merge');
+  await page.evaluate((id) => {
+    const w = window.__keltaMock!.state.work.find((x) => x.id === id)!;
+    w.state = { kind: 'merged', detail: null };
+    window.__keltaMock!.emit({ type: 'work.updated', work: structuredClone(w) });
+  }, A003);
+  await expect(page.getByTestId('key-footer')).not.toContainText('Cancel the merge');
+});
+
 const status = (p: Page, id: string) => p.locator(`[data-testid="home-row"][data-id="${id}"] .status`);
 const PASTE = (s: string) => `\x1b[200~${s}\x1b[201~`;
 
