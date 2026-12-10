@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
 
   import { dispatch } from '$lib/actions';
-  import { detectMenu, sendReply } from '$lib/claudeAnswer';
+  import { detectMenu, replySender } from '$lib/claudeAnswer';
   import type { SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { sessionTextTail, sessionWrite } from '$lib/ipc/commands';
@@ -147,7 +147,7 @@
     if (kind === 'turn') return [];
     const id = r.session.id;
     if (ask && !busy) {
-      return ask.options.map((o) => ({ label: o, run: () => settle(r, o, () => sendReply(id, o)) }));
+      return ask.options.map((o) => ({ label: o, run: () => settle(r, o, replySender(id, o)) }));
     }
     if (menu) {
       const labels = permission
@@ -234,7 +234,7 @@
     if (!text || !cur || !s) return;
     const id = s.id;
     draft = '';
-    settle(cur, text, () => sendReply(id, text));
+    settle(cur, text, replySender(id, text));
     onleave();
   }
 

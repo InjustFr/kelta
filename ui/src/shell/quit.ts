@@ -4,6 +4,7 @@
 
 import { t, tn } from '$lib/i18n/index.svelte';
 import { appQuit, settingsSet } from '$lib/ipc/commands';
+import { toasts } from '$lib/stores';
 
 import { confirms } from './confirm.svelte';
 
@@ -29,6 +30,7 @@ export async function askQuit({ live, busy }: { live: number; busy: string[] }):
     });
     if (id !== 'keep' && id !== 'stop') return;
     if (checked) await settingsSet({ layer: 'global', path: 'app.quit_sessions', value: id });
+    await Promise.race([toasts.flushUndo(), new Promise<void>((done) => setTimeout(done, 1000))]);
     await appQuit({ stop: id === 'stop' });
   } finally {
     asking = false;

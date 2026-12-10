@@ -63,7 +63,7 @@ async function start(): Promise<void> {
       pasteDroppedPaths(paths, x, y);
     });
   }
-  // shortcut: best effort on reload / Cmd+Q (app.exit does not wait for the page), upgrade by routing quit through the UI.
+  // shortcut: best effort on reload, and on Cmd+Q when app.quit_sessions is keep/stop (Rust exits without the page), upgrade by routing that quit through the UI.
   window.addEventListener('beforeunload', () => {
     void stores.toasts.flushUndo();
     void stores.layout.flush();
