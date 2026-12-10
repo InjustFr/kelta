@@ -47,13 +47,14 @@ describe('chrome', () => {
   it('paints amber only on Needs you and Your turn, the decision panel and the ship decision (#782)', () => {
     expect(
       files
-        .filter(([, s]) => /var\(--(signal|k-state-needs)/.test(s))
+        .filter(([, s]) => /var\(--(signal|k-state-needs|k-sign-needs)/.test(s))
         .map(([f]) => f)
         .sort(),
     ).toEqual([
       'lib/ui/LineTrack.svelte',
       'lib/ui/StateIcon.svelte',
       'shell/PaneHost.svelte',
+      'shell/Sidebar.svelte',
       'styles/tokens.css',
       'views/home/DecisionPanel.svelte',
       'views/home/HomePane.svelte',
@@ -63,6 +64,9 @@ describe('chrome', () => {
       'views/session/StripMap.svelte',
       'views/terminal/TerminalPane.svelte',
     ]);
+    expect(files.find(([f]) => f === 'shell/Sidebar.svelte')![1]).not.toMatch(
+      /\.note\.warn\s*\{[^}]*--k-sign-needs/,
+    );
     expect(files.find(([f]) => f === 'styles/tokens.css')![1]).not.toMatch(/--k-warn:\s*var\(--signal/);
   });
 
