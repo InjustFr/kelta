@@ -249,7 +249,7 @@ export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRu
   });
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). A live run of a listed Needs-you session is that session's decision: one row (#612, #651). Its ended runs stay their own rows (#814). */
+/** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of a listed Needs-you session is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const groups = byTask(listed, now);
@@ -298,7 +298,12 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
     })),
     ...newestRuns(workflowRuns.list)
       .filter(
-        (run) => !foldedIds.has(run.run_id) && (asked || run.status != null || !asking.has(run.session_uuid)),
+        (run) =>
+          !foldedIds.has(run.run_id) &&
+          (asked ||
+            run.status != null ||
+            !asking.has(run.session_uuid) ||
+            !ownSessionOf(run, workflowRuns.list, sessions.all)),
       )
       .map((run) => ({
         id: run.run_id, // `wf_…`: never a session id or uuid
