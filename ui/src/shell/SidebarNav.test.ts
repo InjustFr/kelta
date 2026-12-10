@@ -53,11 +53,25 @@ describe('Sidebar', () => {
 
   it('a row shows its title and status word; a shell row none', async () => {
     const r = await setup();
-    const status = (tab: string) => within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent;
+    const status = (tab: string) =>
+      within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent?.trim();
     expect(status('shop-t1')).toBe('Working');
     expect(status('billing-t1')).toBe('Needs you');
     expect(status('kt-t1')).toBe('Your turn');
     expect(status('shop-t2')).toBeUndefined();
+  });
+
+  it('same-named rows name their project; the aria-label names title, project and state', async () => {
+    const r = await setup();
+    const project = (tab: string) => within(row(r, tab)).queryByTestId('sidebar-tab-project')?.textContent;
+    expect(project('shop-t2')).toBe('Shop');
+    expect(project('kt-t2')).toBe('Kelta tools');
+    expect(project('home-t1')).toBe('Home');
+    expect(project('shop-t3')).toBeUndefined();
+    expect(project('shop-t1')).toBeUndefined();
+    expect(row(r, 'shop-t2').getAttribute('aria-label')).toBe('Shell, Shop');
+    expect(row(r, 'shop-t1').getAttribute('aria-label')).toMatch(/, Shop, Working$/);
+    expect(row(r, 'billing-t1').getAttribute('aria-label')).toMatch(/, Billing, Needs you$/);
   });
 
   it('arrows move focus between rows', async () => {

@@ -3136,5 +3136,7 @@
   "Wait for every attempt to finish": "Warte, bis alle Versuche fertig sind",
   "Only a Claude session Kelta started can be dropped": "Nur eine von Kelta gestartete Claude-Sitzung kann verworfen werden",
   "Answer": "Antworten",
-  "Write a reply": "Antwort schreiben"
+  "Write a reply": "Antwort schreiben",
+  "{title}, {project}, {state}": "{title}, {project}, {state}",
+  "{title}, {project}": "{title}, {project}"
 }

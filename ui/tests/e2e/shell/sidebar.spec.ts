@@ -1,7 +1,7 @@
 // The Terminals list (#573, #655): one row per open tab, its title and status word; ⌘B hides it. Also: Settings stays reachable and uncut at 1920×1080 and 640×400.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { activeProject, boot, cssColor, dispatch, waitForAttached, withTracker } from './helpers';
+import { activeProject, boot, cssColor, dispatch, SESSIONS, waitForAttached, withTracker } from './helpers';
 
 const width = async (page: Page): Promise<number> =>
   Math.round((await page.getByTestId('sidebar').boundingBox())!.width);
@@ -146,6 +146,88 @@ test.describe('sidebar', () => {
       page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`).getByTestId('sidebar-tab-status');
     await expect(status('shop-t1')).toHaveText('Working');
     await expect(status('billing-t1')).toHaveText('Needs you');
+  });
+
+  test('Needs you is amber, Failed red, Working neither: mark and word (#766)', async ({ page }) => {
+    await boot(page);
+    const [needs, failed, muted] = await Promise.all(
+      ['var(--k-sign-needs)', 'var(--k-sign-failed)', 'var(--k-sign-ink-2)'].map((v) => cssColor(page, v)),
+    );
+    const status = (tab: string) =>
+      page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`).getByTestId('sidebar-tab-status');
+    const colours = (tab: string) =>
+      status(tab).evaluate((e) => [
+        getComputedStyle(e).color,
+        getComputedStyle(e.querySelector('.k-icon')!).color,
+      ]);
+    await expect(status('billing-t1')).toHaveText('Needs you');
+    expect(await colours('billing-t1')).toEqual([needs, needs]);
+    await expect(status('shop-t1')).toHaveText('Working');
+    const working = await colours('shop-t1');
+    expect(working[0]).toBe(muted);
+    expect(working).not.toContain(needs);
+    expect(working).not.toContain(failed);
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      Object.assign(s, { status: 'error', lifecycle: 'live' });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }, SESSIONS.shopClaude);
+    await expect(status('shop-t1')).toHaveText('Failed');
+    expect(await colours('shop-t1')).toEqual([failed, failed]);
+  });
+
+  test('rows titled Shell in different projects name their project (#766)', async ({ page }) => {
+    await boot(page);
+    const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
+    for (const [tab, name] of [
+      ['shop-t2', 'Shop'],
+      ['kt-t2', 'Kelta tools'],
+      ['home-t1', 'Home'],
+    ] as const) {
+      await expect(row(tab).locator('.name')).toHaveText('Shell');
+      await expect(row(tab).getByTestId('sidebar-tab-project')).toHaveText(name);
+      await expect(row(tab)).toHaveAttribute('aria-label', `Shell, ${name}`);
+    }
+    await expect(row('shop-t3').getByTestId('sidebar-tab-project')).toHaveCount(0);
+    await expect(row('billing-t1')).toHaveAttribute('aria-label', /, Billing, Needs you$/);
+  });
+
+  test('a twin row that also has a state keeps its title readable at the minimum width (#766)', async ({
+    page,
+  }) => {
+    await boot(page);
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const tab = window.__kelta!.stores.layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
+      tab.work_item_id = null;
+      const s = mock.state.sessions.find((x) => x.id === id)!;
+      Object.assign(s, { title: 'Shell', status: 'needs_input', attention: 'needs_input', seen: false });
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+    }, SESSIONS.shopClaude);
+    const edge = page.getByTestId('sidebar-edge');
+    await edge.focus();
+    for (let i = 0; i < 10; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(() => width(page)).toBe(200);
+    const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]');
+    await expect(row.getByTestId('sidebar-tab-project')).toHaveText('Shop');
+    await expect(row.getByTestId('sidebar-tab-status')).toHaveText('Needs you');
+    const name = await row
+      .locator('.name')
+      .evaluate((e) => ({ w: e.clientWidth, cut: e.scrollWidth > e.clientWidth }));
+    expect(name.w).toBeGreaterThanOrEqual(40);
+    expect(name.cut).toBe(false);
+  });
+
+  test('no row is titled Overview; the tickets and pull requests tab is named after its view', async ({
+    page,
+  }) => {
+    await boot(page);
+    await expect(page.getByTestId('sidebar-tab').filter({ hasText: 'Overview' })).toHaveCount(0);
+    await dispatch(page, 'tickets.overview');
+    await expect(page.locator('[data-testid="sidebar-tab"][data-tab-id="overview"] .name')).toHaveText(
+      'Tickets and pull requests',
+    );
   });
 
   test('the controls on the boot screen: Settings and the tab rows', async ({ page }) => {
