@@ -137,7 +137,7 @@ test.describe('layout', () => {
     await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
   });
 
-  test('closed sessions stay in the palette and reopen in a new tab', async ({ page }) => {
+  test('closed sessions stay in the palette and open in place on their page', async ({ page }) => {
     await boot(page);
     const closing = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
@@ -151,8 +151,7 @@ test.describe('layout', () => {
       .first()
       .click();
     await expect(page.getByTestId('session-page')).toBeVisible();
-    await page.keyboard.press('t');
-    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(4);
+    await expect(page.getByTestId('session-centre').getByTestId('terminal-pane')).toBeVisible();
     await waitForAttached(page, 1);
   });
 

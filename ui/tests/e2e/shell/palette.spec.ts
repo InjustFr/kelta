@@ -346,6 +346,8 @@ test.describe('palette', () => {
     await page.keyboard.type('u');
     await expect(page.getByTestId('session-page')).toBeVisible();
     await dispatch(page, 'nav.back');
+    await expect(page.getByTestId('session-page')).toHaveCount(0);
+    await dispatch(page, 'nav.back');
     await backToNvim();
     await dispatch(page, 'nav.forward');
     await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
@@ -355,6 +357,8 @@ test.describe('palette', () => {
     await ctl({ cmd: 'next' });
     await expect(page.getByTestId('jump-hud')).toContainText(/, 2 of \d+$/);
     await expect(page.getByTestId('session-page')).toBeVisible();
+    await ctl({ cmd: 'back' });
+    await expect(page.getByTestId('session-page')).toHaveCount(0);
     await ctl({ cmd: 'back' });
     await backToNvim();
 

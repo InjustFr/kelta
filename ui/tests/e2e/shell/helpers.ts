@@ -90,6 +90,16 @@ export const SESSIONS = {
   billingExited: '0199a6b2-0000-7000-8000-000000000007',
 } as const;
 
+/** A Claude running in tmux: its page keeps the summary centre instead of the terminal in place (#915). */
+export async function hostClaude(page: Page, id: string = SESSIONS.shopClaude): Promise<void> {
+  await page.evaluate((sid) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === sid)!;
+    s.claude = { ...s.claude!, host: 'multiplexer' };
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id);
+}
+
 export async function dispatch(page: Page, id: string, args?: Record<string, unknown>): Promise<void> {
   await page.evaluate(([i, a]) => window.__kelta!.actions.dispatch(i as string, a as never), [
     id,

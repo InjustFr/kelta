@@ -1,7 +1,7 @@
 // The plain session page (#902): Write to Claude with Send note, Redirect and Pause, a right column, the idle panel.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, cssColor, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, cssColor, dispatch, hostClaude, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -12,7 +12,8 @@ const writes = (page: Page, id: string) =>
       .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
   );
 
-async function plainPage(page: Page): Promise<void> {
+async function plainPage(page: Page, inPlace = false): Promise<void> {
+  if (!inPlace) await hostClaude(page);
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     mock.state.workflowRuns = [];
@@ -83,4 +84,83 @@ test('a closed session shows no state word on its page', async ({ page }) => {
   }, SESSIONS.shopClaude);
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
   await expect(page.getByTestId('session-status')).not.toContainText(/Your turn|Finished/);
+});
+
+const attaches = (page: Page, id: string) =>
+  callsOf(page, 'session_attach').then((calls) => calls.filter((c) => c.args?.id === id));
+
+test('a live Claude in Kelta shows its terminal in place: T focuses it, page keys stay inert, Esc goes to Claude', async ({
+  page,
+}) => {
+  await boot(page);
+  await plainPage(page, true);
+  const root = page.getByTestId('session-page');
+  const pane = page.getByTestId('session-centre').getByTestId('terminal-pane');
+  await expect(pane).toHaveAttribute('data-session-id', SESSIONS.shopClaude);
+  await expect(pane.locator('.xterm-rows')).toContainText('kelta mock session');
+  await expect(page.getByTestId('session-turn')).toHaveCount(0);
+  await expect(page.getByTestId('session-terminal')).toHaveCount(0);
+  expect(await callsOf(page, 'session_spawn')).toHaveLength(0);
+  await expect(root).toBeFocused();
+
+  await page.keyboard.press('t');
+  const textarea = root.locator('.xterm-helper-textarea');
+  await expect(textarea).toBeFocused();
+  await page.keyboard.type('ax d');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toBe('ax d\r');
+  await page.keyboard.press('Shift+P');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toBe('ax d\rP\x1b');
+  await expect(root).toBeVisible();
+
+  await page.keyboard.press('Control+Shift+Escape');
+  await expect(root).toBeFocused();
+  expect((await writes(page, SESSIONS.shopClaude)).join('')).toBe('ax d\rP\x1b');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+});
+
+test('in place, nav.back and the Back button land on the Home row, also from the terminal', async ({
+  page,
+}) => {
+  await boot(page);
+  await plainPage(page, true);
+  const back = page.getByTestId('session-back');
+  await expect(back).toHaveText('Home');
+  await expect(back).toHaveAttribute('aria-label', 'Back to Home');
+  await expect(back).toHaveAttribute('title', /\(Esc\)$/);
+  await page.keyboard.press('t');
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
+  await page.keyboard.press('Control+Alt+Shift+[');
+  await expect(page.getByTestId('home-listbox')).toHaveAttribute(
+    'aria-activedescendant',
+    `home-row-${SESSIONS.shopClaude}`,
+  );
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('t');
+  await back.click();
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+});
+
+test('a parked Claude waits for Resume, and opening the page attaches nothing', async ({ page }) => {
+  await boot(page);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { lifecycle: 'dormant', status: 'unknown', status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await page.evaluate((id) => {
+    const { ui } = window.__kelta!.stores;
+    ui.view = 'overview';
+    ui.page = { id, title: 'Parked' };
+  }, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-resume')).toBeVisible();
+  await expect(page.getByTestId('terminal-pane')).toHaveCount(0);
+  expect(await attaches(page, SESSIONS.shopClaude)).toHaveLength(1);
+  await page.keyboard.press('t');
+  await expect(page.getByTestId('terminal-pane')).toBeVisible();
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
 });
