@@ -21,6 +21,8 @@ use crate::Core;
 use crate::projects::repo_path;
 use crate::templates::write_private;
 
+pub(crate) const RUN_TEMPLATE: &str = "workflow-run";
+
 impl Core {
     /// `workflows_list`: the workflows a run on `ticket` can use (its project as start work picks it).
     pub async fn workflows_list(&self, ticket: &TicketRef) -> Result<Vec<WorkflowInfo>, KeltaError> {
@@ -378,7 +380,7 @@ impl Core {
             work_item_id: None,
             restore: RestorePolicy::None,
             close_on_exit: Default::default(),
-            template_id: None,
+            template_id: Some(RUN_TEMPLATE.to_owned()),
         };
         self.spawn_claude(sid, base, s, None, prompt).await
     }

@@ -151,7 +151,7 @@ const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 const ticketKeyOf = (s: SessionInfo): string | null =>
   (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
 
-/** The live run each working or Needs-you listed session's row carries, by session id: the most recent run on its own ticket, else the only run of its Claude session. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
+/** The live run each working or Needs-you listed session's row carries, by session id: the most recent run on its own ticket, else the only run of the Claude session Kelta spawned to host it. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
 function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<string, WorkflowRecentRun> {
   const listed = sessionsListed.filter((s) => ['working', 'needs'].includes(stateOf(s, now)));
   const bySession = new Map<string, WorkflowRecentRun>();
@@ -176,7 +176,7 @@ function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<st
       );
   }
   for (const s of listed) {
-    if (bySession.has(s.id)) continue;
+    if (bySession.has(s.id) || !s.hosts_run) continue;
     const own = free().filter((r) => r.session_uuid === s.claude?.session_uuid);
     if (own.length === 1 && !(ticketKeyOf(s) && own[0]!.ticket_key)) claim(s, own[0]);
   }
@@ -202,7 +202,7 @@ export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRu
   });
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of a listed Needs-you session is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
+/** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of the listed Needs-you session Kelta spawned to host it is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const groups = listed.map((s) => ({ id: s.id, s, state: stateOf(s, now) }));

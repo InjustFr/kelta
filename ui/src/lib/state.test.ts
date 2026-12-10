@@ -129,7 +129,7 @@ describe('reasonOf', () => {
 
 describe('stateOfRun', () => {
   const uuid = claude.session_uuid;
-  const needing = s({ status: 'needs_input', claude: { ...claude, session_uuid: uuid } });
+  const needing = s({ hosts_run: true, status: 'needs_input', claude: { ...claude, session_uuid: uuid } });
   const ended = (over: Partial<WorkflowBoardRun> = {}) =>
     run({ status: 'completed', session_uuid: uuid, ended_at_ms: NOW - 1000, ...over });
 

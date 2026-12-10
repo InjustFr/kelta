@@ -495,6 +495,7 @@ impl Core {
             if let Err(e) = self.work.startup().await {
                 tracing::warn!(error = %e, "work startup hook failed");
             }
+            self.unlink_finished_work().await;
             // Merges and closes that happened while Kelta was closed (FLOW §3.6).
             let weak = self.me.clone();
             self.rt.spawn(async move {

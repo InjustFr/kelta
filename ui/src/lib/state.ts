@@ -99,7 +99,7 @@ export function isStalled(
   return run.status == null && now - run.last_activity_ms >= STALL_MS;
 }
 
-/** The Claude session a live run is, none when other live runs share its uuid: they are subagents of that session (an orchestrator's), whose messages are not theirs. */
+/** The Claude session Kelta spawned to host the run, none when other live runs share its uuid: they are subagents of that session, whose messages are not theirs. A session that merely launched the run is not it (#925). */
 export function ownSessionOf(
   run: Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'>,
   runs: readonly Pick<WorkflowBoardRun, 'run_id' | 'session_uuid' | 'status'>[],
@@ -111,7 +111,7 @@ export function ownSessionOf(
   ) {
     return null;
   }
-  return sessions.find((s) => s.claude?.session_uuid === run.session_uuid) ?? null;
+  return sessions.find((s) => s.hosts_run && s.claude?.session_uuid === run.session_uuid) ?? null;
 }
 
 export function stateOfRun(

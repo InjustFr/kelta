@@ -13,8 +13,8 @@ use kelta_proto::error::KeltaError;
 use kelta_proto::ext::{ActionDef, TriggerDef, WorkflowDef, WorkflowOn};
 use kelta_proto::ids::{AccountId, ProjectId, SessionId};
 use kelta_proto::model::{
-    Lifecycle, OpenPaneRequest, PaneContent, Placement, RunClaim, RunState, SessionKind, SpawnRequest,
-    StartWorkPlan, WorkKind, WorkSource, WorkflowSource,
+    FinishOpts, Lifecycle, OpenPaneRequest, PaneContent, Placement, RunClaim, RunState, SessionKind,
+    SpawnRequest, StartWorkPlan, WorkKind, WorkSource, WorkflowSource,
 };
 use kelta_proto::samples;
 use kelta_proto::settings::{AccountKind, CodeHostBinding, ProjectConfig, Settings};
@@ -818,4 +818,35 @@ async fn a_claim_does_not_end_a_scratch_item_that_tracks_its_own_branch() {
         .unwrap();
     let kept = h.core.work_for_session(&c).await.unwrap();
     assert_eq!((kept.id, kept.state), (own.id, WorkState::Active));
+}
+
+/// #925: a session still linked to a finished item (an old adopting claim) is unlinked at startup, and the item lets go of it.
+#[tokio::test]
+async fn startup_unlinks_a_session_from_a_finished_item() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, repo) = env(tmp.path());
+    let spike = tmp.path().join("runs/spike");
+    git(&repo, &["worktree", "add", "-q", "-b", "wip/spike", spike.to_str().unwrap()]);
+    let c = plain_tab(&h, SessionKind::Claude, Some(repo.clone())).await;
+    let w = h.core.session_claim(&c, None, spike).await.unwrap();
+    let opts = FinishOpts { remove_worktree: false, delete_branch: false, force: true, transition_to: None };
+    h.core.work().finish(&w.id, opts).await.unwrap();
+    h.core.session_link(&c, Some(w.id.clone()), None).unwrap();
+
+    h.core.unlink_finished_work().await;
+
+    assert_eq!(h.core.session_get(&c).unwrap().work_item_id, None);
+    let item = h.core.work_list(None).await.unwrap().into_iter().find(|i| i.id == w.id).unwrap();
+    assert!(item.session_ids.is_empty() && item.claude_uuid.is_none());
+}
+
+/// #925: only the session Kelta spawned for a run hosts it; a tab the user opened does not.
+#[tokio::test]
+async fn a_run_session_hosts_its_run_and_a_plain_claude_does_not() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, repo) = env(tmp.path());
+    let run = h.core.workflow_run_on(ProjectId::new("shop"), "daily", None).await.unwrap().session;
+    assert!(run.hosts_run);
+    let plain = plain_tab(&h, SessionKind::Claude, Some(repo)).await;
+    assert!(!h.core.session_get(&plain).unwrap().hosts_run);
 }
