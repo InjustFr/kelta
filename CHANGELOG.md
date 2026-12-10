@@ -2,6 +2,23 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.30.0](https://github.com/InjustFr/kelta/compare/v1.29.1...v1.30.0) (2026-12-10)
+
+### Features
+
+* **ui:** first run and empty Home show a specimen lane, one New work, no pane frame ([#839](https://github.com/InjustFr/kelta/issues/839)) ([25bc88e](https://github.com/InjustFr/kelta/commit/25bc88e3623bda7216644e46612940a77dea7fdd))
+* **ui:** the decision queue scrolls its target into view and previews what comes next ([#837](https://github.com/InjustFr/kelta/issues/837)) ([e667947](https://github.com/InjustFr/kelta/commit/e6679470cd974417034a7955b444777395f9e998))
+* **ui:** the K-junction mark lights when a decision waits, wide numerals, headline-form empty copy ([#843](https://github.com/InjustFr/kelta/issues/843)) ([061a7c8](https://github.com/InjustFr/kelta/commit/061a7c8c039bd6fa452d4cc588fea8dfe4769244))
+
+### Bug Fixes
+
+* **ui:** a cold first open never leaves Enter dead: capped wait for the morph, instant with reduced motion ([#848](https://github.com/InjustFr/kelta/issues/848)) ([9599ed3](https://github.com/InjustFr/kelta/commit/9599ed3a89e96d2bf4df19c59818742c725e7663)), closes [#847](https://github.com/InjustFr/kelta/issues/847)
+* **ui:** a failed run in the decision panel offers the same Retry as its page ([#842](https://github.com/InjustFr/kelta/issues/842)) ([63e541c](https://github.com/InjustFr/kelta/commit/63e541cd1aa09e757f704ce3c0d47e31a8e1a815))
+* **ui:** Home lane order puts Needs you before other decisions ([#836](https://github.com/InjustFr/kelta/issues/836)) ([10d0eb3](https://github.com/InjustFr/kelta/commit/10d0eb3f57d46afe96e1ee6cb82a56ecd7de1552))
+* **ui:** the decision queue steps in the same order as Home rows ([#846](https://github.com/InjustFr/kelta/issues/846)) ([3e81816](https://github.com/InjustFr/kelta/commit/3e81816581dd66f513ca1378e8cf9a7b41a8539a)), closes [#840](https://github.com/InjustFr/kelta/issues/840) [#840](https://github.com/InjustFr/kelta/issues/840) [#840](https://github.com/InjustFr/kelta/issues/840)
+* **ui:** the first lane open morphs: the session page is loaded before the transition ([#844](https://github.com/InjustFr/kelta/issues/844)) ([8eaca9b](https://github.com/InjustFr/kelta/commit/8eaca9bc97ade90831f492fba8c4e8713bfcc164)), closes [#841](https://github.com/InjustFr/kelta/issues/841)
+* **ui:** toasts never cover the decision, lane headers or the diff, and each shows its own key ([#845](https://github.com/InjustFr/kelta/issues/845)) ([0b9bf33](https://github.com/InjustFr/kelta/commit/0b9bf334b5d8ef5dc2d865799d4a4b884def6517)), closes [#816](https://github.com/InjustFr/kelta/issues/816) [#816](https://github.com/InjustFr/kelta/issues/816) [#816](https://github.com/InjustFr/kelta/issues/816)
+
 ## [1.29.1](https://github.com/InjustFr/kelta/compare/v1.29.0...v1.29.1) (2026-12-10)
 
 ### Bug Fixes
