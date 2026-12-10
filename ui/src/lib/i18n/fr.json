@@ -3219,5 +3219,11 @@
     "other": "+{insertions} −{deletions} dans {n} fichiers"
   },
   "{workflow}, started {time}": "{workflow}, démarré à {time}",
-  "Decisions and findings": "Décisions et constats"
+  "Decisions and findings": "Décisions et constats",
+  "Claude, new worktree": "Claude, nouveau worktree",
+  "Claude, in the project folder": "Claude, dans le dossier du projet",
+  "Project follows the row you are on.": "Le projet suit la ligne où vous êtes.",
+  "New work in {project}": "Nouveau travail dans {project}",
+  "Claude in {project}": "Claude dans {project}",
+  "Terminal in {project}": "Terminal dans {project}"
 }

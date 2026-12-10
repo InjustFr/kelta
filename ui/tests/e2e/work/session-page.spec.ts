@@ -77,7 +77,9 @@ test('the page header and strip of the shop Claude session', async ({ page }) =>
 test('a plain session page has no strip map: the header goes straight to the columns', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  const plain = page.locator('[data-testid="home-lane"] > [data-testid="home-row"]').first();
+  const plain = page
+    .locator('[data-testid="home-lane"] > [data-testid="home-row"]:not([data-terminal])')
+    .first();
   const id = (await plain.getAttribute('data-id'))!;
   await openPage(page, id);
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
