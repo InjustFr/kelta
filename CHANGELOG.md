@@ -2,6 +2,18 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.32.0](https://github.com/InjustFr/kelta/compare/v1.31.2...v1.32.0) (2026-12-10)
+
+### Features
+
+* **ui:** the lane track draws its five round stations, as in the approved mockup ([#897](https://github.com/InjustFr/kelta/issues/897)) ([477a4ca](https://github.com/InjustFr/kelta/commit/477a4cab6f77502b2ef3ce071fd7c1e6b3d54ddd)), closes [#894](https://github.com/InjustFr/kelta/issues/894)
+
+### Bug Fixes
+
+* **ui:** a ticket-pass run superseded by a newer run of the same ticket is not a Failed row ([#895](https://github.com/InjustFr/kelta/issues/895)) ([76ae0fe](https://github.com/InjustFr/kelta/commit/76ae0feaf9ef214d779e6bed839d4ce454b5e98c)), closes [#891](https://github.com/InjustFr/kelta/issues/891)
+* **ui:** Home keys mean what they mean elsewhere: ⌘↩ starts work, T opens the terminal, ⌘. says it stopped ([#888](https://github.com/InjustFr/kelta/issues/888)) ([bc04c99](https://github.com/InjustFr/kelta/commit/bc04c99635b955379dd34d685e88b2c3487d8da5)), closes [#877](https://github.com/InjustFr/kelta/issues/877)
+* **ui:** sessions restored at startup don't count as done today ([#896](https://github.com/InjustFr/kelta/issues/896)) ([863d905](https://github.com/InjustFr/kelta/commit/863d9053238e51815f04b0eaa4fd06df1dafb781))
+
 ## [1.31.2](https://github.com/InjustFr/kelta/compare/v1.31.1...v1.31.2) (2026-12-10)
 
 ### Bug Fixes
