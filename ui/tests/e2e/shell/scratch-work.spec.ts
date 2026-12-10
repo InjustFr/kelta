@@ -19,22 +19,22 @@ async function startScratch(page: Page, lines: readonly string[]): Promise<void>
   await page.keyboard.press('Meta+Enter');
 }
 
-async function newWorkItem(page: Page): Promise<void> {
+async function newWorkItem(page: Page): Promise<string> {
   await startScratch(page, TASK.split('\n'));
   await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
   await page.getByTestId('capture-log-line').getByRole('button').click();
   await expect(page.getByTestId('capture')).toBeHidden();
-  // The new tab's terminal takes the keyboard when it attaches (TerminalPane show().then): wait for it, or
-  // a sheet opened next loses its keys to Claude on a loaded machine (#487). A load, not an assertion.
-  await page
-    .locator(
-      '[data-testid="workspace"] [data-testid="pane"][data-focused="true"] [data-testid="terminal-pane"][data-attached="true"]',
-    )
-    .waitFor();
+  await expect(page.getByTestId('session-page')).toBeVisible();
+  return page.evaluate(
+    () => window.__kelta!.stores.work.all.find((w) => w.branch === 'wip/fix-the-login-flake')!.id,
+  );
 }
 
+const ticketOf = (page: Page, id: string) =>
+  page.evaluate((i) => window.__kelta!.stores.work.all.find((w) => w.id === i)?.ticket?.key ?? null, id);
+
 test.describe('scratch work items', () => {
-  test('⌘N, ⌘↩ starts a scratch work item; its log line opens the tab', async ({ page }) => {
+  test('⌘N, ⌘↩ starts a scratch work item; its log line opens the session page', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await boot(page, 'macos');
@@ -42,8 +42,6 @@ test.describe('scratch work items', () => {
 
     const [plan] = await callsOf(page, 'work_plan');
     expect(plan?.args?.source).toMatchObject({ kind: 'branch', name: '', task: TASK });
-    const active = page.locator('[data-testid="sidebar-tab"][aria-current="page"]');
-    await expect(active).toContainText('Fix the login flake');
     await expect(page.getByTestId('view-header-title')).toContainText('Fix the login flake');
     const claude = await page.evaluate(() => {
       const k = window.__kelta!.stores;
@@ -62,8 +60,8 @@ test.describe('scratch work items', () => {
 
   test('Link to ticket turns the item into a ticket item and keeps the branch', async ({ page }) => {
     await boot(page, 'macos');
-    await newWorkItem(page);
-    await dispatch(page, 'work.link');
+    const id = await newWorkItem(page);
+    await dispatch(page, 'work.link', { id });
     await page.getByTestId('ticket-picker-input').fill('SHOP-151');
     await expect(page.getByTestId('ticket-picker-item').first()).toContainText('SHOP-151');
     await page.keyboard.press('Enter');
@@ -72,21 +70,22 @@ test.describe('scratch work items', () => {
     await expect(page.getByTestId('toasts')).toContainText('Linked SHOP-151');
     const [link] = await callsOf(page, 'work_link');
     expect(link?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, apply_side_effects: true });
-    await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
-    await dispatch(page, 'info.toggle');
-    await expect(page.getByTestId('story-changes')).toContainText(/wip\/fix-the-login-flake/);
+    expect(await ticketOf(page, id)).toBe('SHOP-151');
+    expect(
+      await page.evaluate((i) => window.__kelta!.stores.work.all.find((w) => w.id === i)?.branch, id),
+    ).toBe('wip/fix-the-login-flake');
   });
 
   test('Create ticket files a prefilled ticket and links it', async ({ page }) => {
     await boot(page, 'macos');
-    await newWorkItem(page);
-    await dispatch(page, 'work.create_ticket');
+    const id = await newWorkItem(page);
+    await dispatch(page, 'work.create_ticket', { id });
     const sheet = page.getByTestId('create-ticket');
     await expect(sheet.getByLabel('Title')).toHaveValue('Fix the login flake');
     await page.getByTestId('create-ticket-submit').click();
     await expect(page.getByTestId('toasts')).toContainText('Created and linked SHOP-');
     const [create] = await callsOf(page, 'work_create_ticket');
     expect(create?.args).toMatchObject({ title: 'Fix the login flake', apply_side_effects: true });
-    await expect(page.getByTestId('view-header-title')).toContainText('SHOP-');
+    await expect.poll(() => ticketOf(page, id)).toMatch(/^SHOP-/);
   });
 });
