@@ -214,8 +214,6 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
     Object.assign(s, { status: 'error', lifecycle: 'live' });
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, id!);
-  await expect(panel(page)).toHaveCount(0);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
   await page.getByTestId('home-pane').focus();
   await page.keyboard.press(DROP);
@@ -280,4 +278,29 @@ test('U after answering the only decision while Home is focused brings the panel
   await page.keyboard.press('u');
   await expect(question(page)).toHaveText('First?');
   await expect(meta(page)).toContainText('1 of 1');
+});
+
+test('a decision arriving while Home is focused and nothing was asked opens the panel once and 1 answers it', async ({
+  page,
+}) => {
+  await boot(page);
+  await only(page, {});
+  await expect(panel(page)).toHaveCount(0);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status_at_ms: Date.now() });
+    if (s.claude) s.claude.question = { question: 'Arrived?', options: ['Alpha', 'Beta'], body_html: null };
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
+  await expect(question(page)).toHaveText('Arrived?', { timeout: 500 });
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+  await panel(page).evaluate((e) => ((e as HTMLElement & { seen?: boolean }).seen = true));
+  await page.waitForTimeout(GUARD);
+  await expect(panel(page)).toHaveCount(1);
+  expect(await panel(page).evaluate((e) => (e as HTMLElement & { seen?: boolean }).seen)).toBe(true);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Alpha');
+  await dismissToast(page);
+  await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Alpha');
 });
