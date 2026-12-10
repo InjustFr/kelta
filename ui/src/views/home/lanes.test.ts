@@ -155,7 +155,6 @@ describe('lanes', () => {
     const mixed = [
       row({ id: 'ops-failed', state: 'failed', project: 'ops', since: 1, at: 1 }),
       row({ id: 'shop-failed', state: 'failed', project: 'shop', since: 1, at: 1 }),
-      row({ id: 'shop-keep', state: 'turn', attempts: 3, project: 'shop', since: 2, at: 2 }),
       row({ id: 'ops-review', state: 'turn', item: pr, project: 'ops', since: 3, at: 3 }),
       row({ id: 'shop-turn', state: 'turn', project: 'shop', since: 4, at: 4 }),
       row({ id: 'ops-needs', state: 'needs', project: 'ops', since: 9, at: 9 }),
@@ -168,7 +167,6 @@ describe('lanes', () => {
     expect(ids(shown)).toEqual([
       'shop-needs',
       'shop-review',
-      'shop-keep',
       'shop-turn',
       'shop-failed',
       'ops-needs',
@@ -600,21 +598,7 @@ describe('workflow groups', () => {
 
 describe('detailOf', () => {
   const row = (over: Partial<HomeRow>) =>
-    ({ id: 'x', state: 'working', run: null, session: null, attempts: 1, ...over }) as HomeRow;
-
-  it('several attempts on a turn say keep one', () => {
-    expect(detailOf(row({ state: 'turn', attempts: 3 }))).toBe('3 attempts, keep one');
-  });
-
-  it('a working row of attempts counts the finished ones (#852)', () => {
-    const s = (status: string) =>
-      ({ kind: { type: 'claude' }, lifecycle: 'live', status, last_output_ms: null }) as SessionInfo;
-    expect(
-      detailOf(
-        row({ state: 'working', attempts: 3, tries: [s('waiting_user'), s('working'), s('working')] }),
-      ),
-    ).toBe('3 attempts, 1 finished');
-  });
+    ({ id: 'x', state: 'working', run: null, session: null, ...over }) as HomeRow;
 
   it('a working row adds what Claude does now, a turn row does not', () => {
     const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
@@ -643,9 +627,9 @@ describe('detailOf', () => {
     expect(statusOf('Finished', null, item)).toBe('Finished');
   });
 
-  it('one attempt, or another state, says nothing', () => {
+  it('a turn or a finished row says nothing', () => {
     expect(detailOf(row({ state: 'turn' }))).toBeNull();
-    expect(detailOf(row({ state: 'finished', attempts: 3 }))).toBeNull();
+    expect(detailOf(row({ state: 'finished' }))).toBeNull();
   });
 });
 

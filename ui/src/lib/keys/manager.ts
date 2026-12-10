@@ -371,7 +371,7 @@ export class KeyManager {
       const off =
         binding.context === 'page' && this.#opts.keys?.()?.list_keys === false && isListKey(event, ctx);
       if (!off && this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
-        // A held ⌘. must not walk through the stop confirm (#654), nor a held digit through the decisions (#656), nor a held ⌘↩ through the keep-one (#673).
+        // A held ⌘. must not walk through the stop confirm (#654), nor a held digit through the decisions (#656).
         if (
           event.repeat &&
           (binding.action === 'session.stop' ||

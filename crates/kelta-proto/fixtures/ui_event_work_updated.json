@@ -1,7 +1,6 @@
 {
   "type": "work.updated",
   "work": {
-    "attempt": null,
     "auto_finish": false,
     "base": "main",
     "branch": "feat/SHOP-142-rate-limit-login",

@@ -11,14 +11,13 @@
     sessionSpawnTemplate,
     trackerCreate,
     workPlan,
-    workAttemptsStart,
     workStart,
     workflowRun,
     workflowsIn,
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
-  import { Button, Icon, ICON_FOR, Select, Spinner, StateIcon, TextInput, Toggle } from '$lib/ui';
+  import { Button, Icon, ICON_FOR, Select, Spinner, StateIcon, TextInput } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
 
   import {
@@ -55,12 +54,10 @@
   });
   let text = $state(untrack(() => (panel ? '' : ui.paletteQuery)));
   let wrapper = $state<HTMLElement>();
-  let tries = $state(false); // Try 3 ways (#672): one start, then off again
   const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
-  const keyHint = t('{start} Start · {ticket} File ticket · {tries} Try 3 ways · {project} Project', {
+  const keyHint = t('{start} Start · {ticket} File ticket · {project} Project', {
     start: chord('mod+enter'),
     ticket: chord('mod+shift+enter'),
-    tries: chord('alt+t'),
     project: `${chord('alt+up')}/${chord('alt+down')}`,
   });
   let pending = $state(0);
@@ -87,9 +84,6 @@
   );
 
   const hasRepo = $derived((projects.byId(projectId)?.repos.length ?? 0) > 0);
-  $effect(() => {
-    if (!hasRepo) tries = false;
-  });
   const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
   const noTracker = $derived(
     projects.byId(projectId)?.tracker?.views.length
@@ -122,9 +116,7 @@
     failure = null;
     pending += 1;
     const id = projectId;
-    const ways = kind === 'claude' && tries;
-    if (ways) tries = false;
-    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id, ways)));
+    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
   }
 
   // First line is the title, the rest the body; then ticket-pass runs on the new ticket.
@@ -208,7 +200,7 @@
     );
   }
 
-  async function start(task: string, projectId: ProjectId, ways: boolean): Promise<void> {
+  async function start(task: string, projectId: ProjectId): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
@@ -220,20 +212,17 @@
         // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
         const pane = focusedPane(projectId);
-        const items = ways ? await workAttemptsStart({ plan, n: 3 }) : [await workStart({ plan })];
-        for (const i of items) work.upsert(i);
-        const failed = items.find((i) => i.state.kind === 'failed');
-        if (failed?.state.kind === 'failed') {
-          toasts.warn(
-            t('{branch}: start failed at {step}', { branch: failed.branch, step: failed.state.step }),
-          );
+        const item = await workStart({ plan });
+        work.upsert(item);
+        if (item.state.kind === 'failed') {
+          toasts.warn(t('{branch}: start failed at {step}', { branch: item.branch, step: item.state.step }));
           return;
         }
         if (before && pane && projects.activeId === projectId && ui.view === null) {
           await layout.load(projectId).catch(() => null);
           focusPaneById(projectId, before.id, pane.id);
         }
-        sessionId = items[0]?.session_ids[0] ?? null;
+        sessionId = item.session_ids[0] ?? null;
       } else {
         // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
@@ -290,9 +279,6 @@
       e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
       if (e.repeat) return; // a held chord must not start one worktree per repeat
       submit(e.shiftKey ? 'ticket' : 'claude');
-    } else if (e.altKey && e.code === 'KeyT' && !e.metaKey && !e.ctrlKey) {
-      e.preventDefault();
-      if (hasRepo) tries = !tries;
     } else if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       cycle(e.code === 'ArrowUp' ? -1 : 1);
@@ -305,7 +291,7 @@
 
   function open(id: SessionId): void {
     onclose();
-    const row = homeRows().find((r) => r.session?.id === id || !!r.tries?.some((s) => s.id === id));
+    const row = homeRows().find((r) => r.session?.id === id);
     void (row ? dispatch('decision.open', { id: row.id }) : revealSession(id));
   }
 </script>
@@ -336,13 +322,6 @@
         <span class="note">{hasRepo ? t('Claude, new worktree') : t('Claude, in the project folder')}</span>
       {/if}
     </div>
-    <Toggle
-      label={t('Try 3 ways')}
-      bind:checked={tries}
-      disabled={!hasRepo}
-      title={hasRepo ? undefined : t('Needs a project with a git repository')}
-      onchange={refocus}
-    />
     <div class="start">
       <Button
         variant="primary"
@@ -365,9 +344,6 @@
   <span class="k-visually-hidden" role="status" data-testid="{prefix}-project-live"
     >{t('Project: {project}', { project: projectName })}</span
   >
-  {#if tries}<p class="starting" data-testid="{prefix}-tries-hint">
-      {t('Start tries 3 ways once. {ticket} still files one ticket.', { ticket: chord('mod+shift+enter') })}
-    </p>{/if}
   {#if failure}
     <p class="fail" role="alert" data-testid="{prefix}-error">{failure}</p>
     {#if failure === noTracker}

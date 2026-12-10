@@ -77,41 +77,6 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line').locator('use[href="#i-bot"]')).toHaveCount(1);
   });
 
-  test('Try 3 ways: one start, one Home row that counts 3 attempts (#672)', async ({ page }) => {
-    await page.getByTestId('header-home').click();
-    await page.getByTestId('home-pane').waitFor();
-    const rows = page.locator('[data-testid="home-row"]:not([data-terminal])');
-    const before = await rows.count();
-    await page.keyboard.press('Meta+N');
-    await dialog(page).getByText('Try 3 ways', { exact: true }).click();
-    await submitTask(page, 'shop', 'Speed up search');
-    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
-    expect(await callsOf(page, 'work_attempts_start')).toHaveLength(1);
-    expect(await callsOf(page, 'work_start')).toHaveLength(0);
-    await page.keyboard.press('Escape');
-    await expect(rows).toHaveCount(before + 1);
-    const tried = rows.filter({ hasText: '3 attempts' });
-    await expect(tried).toHaveCount(1);
-    await expect(tried.getByTestId('line-track')).toHaveCount(0);
-  });
-
-  test('Try 3 ways: ⌥T toggles it from the field, and it is off again after one start (#672)', async ({
-    page,
-  }) => {
-    await page.keyboard.press('Meta+N');
-    const tries = dialog(page).getByRole('switch', { name: 'Try 3 ways' });
-    await text(page).focus();
-    await page.keyboard.press('Alt+KeyT');
-    await expect(tries).toBeChecked();
-    await expect(page.getByTestId('capture-tries-hint')).toBeVisible();
-    await submitTask(page, 'shop', 'Speed up search');
-    await expect(tries).not.toBeChecked();
-    await submitTask(page, 'shop', 'Fix the login flake');
-    await expect(page.getByTestId('capture-log-line')).toHaveCount(2);
-    expect(await callsOf(page, 'work_attempts_start')).toHaveLength(1);
-    expect(await callsOf(page, 'work_start')).toHaveLength(1);
-  });
-
   test('three tasks in two projects make three worktree starts and three log lines; the view does not move', async ({
     page,
   }) => {
@@ -231,23 +196,17 @@ test.describe('new work', () => {
     const keys = page.getByTestId('capture-keys');
     await expect(keys).toContainText('⌘↩ Start');
     await expect(keys).toContainText('⌘⇧↩ File ticket');
-    await expect(keys).toContainText('⌥T Try 3 ways');
     await expect(keys).toContainText('⌥↑/⌥↓ Project');
   });
 
-  test('Tab walks the field, the project, Try 3 ways and Start without changing the project', async ({
-    page,
-  }) => {
+  test('Tab walks the field, the project and Start without changing the project', async ({ page }) => {
     await page.keyboard.press('Meta+N');
     await expect(text(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('#capture-project')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(dialog(page).getByRole('switch', { name: 'Try 3 ways' })).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(page.getByTestId('capture-start')).toBeFocused();
     await expect(page.locator('#capture-project')).toHaveValue('shop');
-    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(text(page)).toBeFocused();
@@ -379,16 +338,6 @@ test.describe('new work', () => {
     await expect(dialog(page)).toBeHidden();
     await expect(page.getByTestId('settings-pane')).toBeVisible();
     expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
-  });
-
-  test('Try 3 ways is off in a project without a repository and says why (#798)', async ({ page }) => {
-    await page.keyboard.press('Meta+N');
-    const toggle = dialog(page).locator('label.k-toggle', { hasText: 'Try 3 ways' });
-    await page.locator('#capture-project').selectOption('home');
-    await expect(dialog(page).getByRole('switch', { name: 'Try 3 ways' })).toBeDisabled();
-    await expect(toggle).toHaveAttribute('title', 'Needs a project with a git repository');
-    await page.locator('#capture-project').selectOption('shop');
-    await expect(toggle).not.toHaveAttribute('title');
   });
 
   test('⌘⇧N no longer opens the New work item sheet', async ({ page }) => {

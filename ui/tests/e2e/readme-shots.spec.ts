@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, SESSIONS, threeAttempts } from './shell/helpers';
+import { boot, SESSIONS } from './shell/helpers';
 
 test.skip(!process.env.README_SHOTS, 'set README_SHOTS=1 to recapture the README screenshots');
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
@@ -76,16 +76,4 @@ test('review: a finished session with an open pull request, its diff and ship pa
   await expect(page.getByTestId('diff-row').first()).toBeVisible();
   await expect(page.getByTestId('session-ship')).toBeVisible();
   await shoot(page, 'review');
-});
-
-test('compare: three attempts side by side, attempt 2 selected', async ({ page }) => {
-  await boot(page, 'macos');
-  await threeAttempts(page);
-  await expect(page.getByTestId('decision-panel')).toHaveAttribute('data-kind', 'keep');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('1');
-  await expect(page.getByTestId('compare-attempt')).toHaveCount(3);
-  await page.keyboard.press('2');
-  await expect(page.getByTestId('compare-keep')).toContainText('Keep 2');
-  await shoot(page, 'compare');
 });

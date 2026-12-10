@@ -13,13 +13,11 @@ needs you or is done. nvim and a shell sit beside Claude, in one light desktop w
 |---|---|
 | ![SHOP-142's session page while Claude works: its plan, stations and reply field](docs/images/readme/running.webp) | ![A finished session in review: the diff and the ship panel](docs/images/readme/review.webp) |
 
-![Compare: three attempts side by side, one selected to keep](docs/images/readme/compare.webp)
-
 ## Why Kelta
 
 - **One list for every Claude.** Home groups every session and workflow run by project, each on its own line, and asks you one decision at a time: Needs you, Your turn, Review ready, Failed. Answer Claude's question from the list, without opening its terminal.
 - **Start many things fast.** `Cmd+N` opens New over whatever you are doing: pick a project, then start Claude in
-  a new worktree, file a ticket for a workflow (`Cmd+Shift+Enter`), or try 3 ways at once. It stays open for the next one.
+  a new worktree, or file a ticket for a workflow (`Cmd+Shift+Enter`). It stays open for the next one.
 - **Many projects, one light window.** Every project and session stays live when you switch. Memory budget: under
   220 MB on macOS (250 MB on Linux) for 3 projects and 10 live sessions, 60 MB with the window closed.
 

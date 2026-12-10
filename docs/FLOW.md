@@ -19,7 +19,7 @@ And the two questions behind them, asked many times a day with many things in fl
 
 ### 1.1 The map
 
-Kelta has Home, the session page with Compare, Terminals and the New overlay (DESIGN §1.1); the places below exist with `app.tracker_views` on:
+Kelta has Home, the session page, Terminals and the New overlay (DESIGN §1.1); the places below exist with `app.tracker_views` on:
 
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Yours**, **Working**, **Waiting on others**. It answers both questions on one screen.
 - **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions`) and the Info drawer, the item's story in stage order (§2.4).

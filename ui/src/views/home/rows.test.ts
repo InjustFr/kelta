@@ -20,7 +20,6 @@ import {
 import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { FINISHED_LIST_MS } from '$lib/state';
-import { workAttemptKeep, workAttemptsStart, workPlan } from '$lib/ipc/commands';
 import { prOf } from '../work/live';
 import { counts, trackOf } from './lanes';
 import {
@@ -263,41 +262,6 @@ describe('persisted dropped runs', () => {
     expect(await load('{')).toEqual([]);
     expect(await load('{"a":1}')).toEqual([]);
     expect(await load('[1,"a"]')).toEqual(['a']);
-  });
-});
-
-describe('attempts (#672)', () => {
-  it('3 attempts are one row that splits, reads keep one at their prompt, and is the kept one after keep', async () => {
-    const plan = await workPlan({
-      project_id: 'shop',
-      source: { kind: 'branch', name: '', task: 'Try caching', repo: null },
-    });
-    const items = await workAttemptsStart({ plan, n: 3 });
-    await Promise.all([sessions.load(), work.load()]);
-    const ids = items.map((i) => i.session_ids[0]!);
-    // The row's id is the group's (attempt 1's work item), so selection survives a change of busy attempt.
-    const mine = () => homeRows().filter((r) => r.id === items[0]!.id);
-    expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'working']]);
-    expect(canDrop(mine()[0]!)).toBe(false);
-
-    // A restarted Claude adds a session to attempt 2: still 3 attempts.
-    const again = { ...sessions.byId[ids[1]!]!, id: 'again', created_at: '2999-01-01T00:00:00Z' };
-    sessions.byId['again'] = again;
-    expect(mine().map((r) => r.attempts)).toEqual([3]);
-    delete sessions.byId['again'];
-
-    for (const id of ids) sessions.byId[id] = { ...sessions.byId[id]!, status: 'waiting_user' };
-    expect(mine().map((r) => [r.attempts, r.state])).toEqual([[3, 'turn']]);
-    expect(decisions(homeRows()).some((r) => r.id === mine()[0]!.id)).toBe(true);
-    expect(kindOf(mine()[0]!)).toBe('keep');
-    expect(mine()[0]!.tries?.map((s) => s.id)).toEqual(ids);
-    expect(
-      kindOf({ ...mine()[0]!, item: { ...mine()[0]!.item!, state: { kind: 'pr_open' } as never } }),
-    ).toBe('keep');
-
-    await workAttemptKeep({ id: items[1]!.id });
-    await work.load();
-    expect(mine().map((r) => [r.id, r.attempts])).toEqual([[items[0]!.id, 1]]);
   });
 });
 

@@ -1,7 +1,7 @@
 // Forced colors (#850): selection, focus and target markers stay drawn without box-shadows.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, dispatch, SESSIONS, threeAttempts } from './helpers';
+import { boot, dispatch, SESSIONS } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 }, forcedColors: 'active' });
 
@@ -51,28 +51,6 @@ test('Home: the selected row and the focused listbox keep an outline, the needs-
   await expect(plain).toHaveCSS('outline-style', 'none');
   expect(await before(plain, 'border-left-style')).toBe('none');
   await expect(page.getByTestId('home-pane')).toHaveCSS('outline-style', 'none');
-});
-
-test('Compare: the selected attempt keeps its outline, the focused column a wider left border (#850)', async ({
-  page,
-}) => {
-  await boot(page, 'macos');
-  const attempts = page.getByTestId('compare-attempt');
-  await threeAttempts(page);
-  await expect(page.getByTestId('decision-panel')).toHaveAttribute('data-kind', 'keep');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('1');
-  await expect(page.getByTestId('compare')).toBeVisible();
-  await expect(attempts).toHaveCount(3);
-  await page.keyboard.press('2');
-  await expect(attempts.nth(1)).toHaveAttribute('data-selected', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(attempts.nth(2)).toHaveClass(/\bfocus\b/);
-
-  await expect(attempts.nth(1)).toHaveCSS('outline-style', 'solid');
-  await expect(attempts.nth(2)).toHaveCSS('border-left-width', '3px');
-  await expect(attempts.nth(0)).toHaveCSS('outline-style', 'none');
-  await expect(attempts.nth(0)).toHaveCSS('border-left-width', '1px');
 });
 
 test('Review: the diff cursor line keeps an outline (#850)', async ({ page }: { page: Page }) => {

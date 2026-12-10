@@ -16,7 +16,6 @@ Four screens and one overlay. Settings, Find work (the palette) and the tracker 
 | --- | --- | --- |
 | Home | `⌘0` | `views/home/HomePane.svelte`, the home screen |
 | Session page | `↩` on a Home row | `views/session/SessionPage.svelte` (pane kind `work_item`); opens over Home, and `Esc` returns to the same row |
-| Compare | `1` on a keep-one decision | `views/session/Compare.svelte`, inside the session page |
 | Terminals | `⌘1`-`⌘9`, the Terminals tab | `shell/Sidebar.svelte` + `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
 | New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
@@ -103,7 +102,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 - A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex is painted as is.
 - The picker (`onboarding/LinePicker.svelte`) offers the six lines and presses the one the stored colour snaps to.
-- Project colour appears as the 4px line (the lane trunk, the line track, the strip map and Compare's map), as the line swatch (Home's lane header, Terminals rows, the session page header, the view header) and as the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`). The window never takes the project's hue.
+- Project colour appears as the 4px line (the lane trunk, the line track and the strip map), as the line swatch (Home's lane header, Terminals rows, the session page header, the view header) and as the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`). The window never takes the project's hue.
 - The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. `ProjectInfo.color` paints projects with them.
 
 ### 2.2 Contrast floor
@@ -376,7 +375,7 @@ Panes and the Info drawer belong to Terminals.
 
 ### 6.7 New, sheets, dialogs, menus, toasts
 
-- New (`CaptureOverlay.svelte`, whose body is the shared `NewWorkForm.svelte`) is a `Sheet` 560px wide at 20vh over the 30% overlay. It holds a project select, a primary Start button (`⌘↩` starts Claude in a new worktree), the field "What should get done?" and the "Try 3 ways" toggle (Start then starts three attempts once). `⌘⇧↩` files one ticket and runs the project's ticket-pass workflow. The sheet stays open and a log under the field lists what started, with a state icon for each session. `Esc` closes it and returns focus to where it was.
+- New (`CaptureOverlay.svelte`, whose body is the shared `NewWorkForm.svelte`) is a `Sheet` 560px wide at 20vh over the 30% overlay. It holds a project select, a primary Start button (`⌘↩` starts Claude in a new worktree), the field "What should get done?". `⌘⇧↩` files one ticket and runs the project's ticket-pass workflow. The sheet stays open and a log under the field lists what started, with a state icon for each session. `Esc` closes it and returns focus to where it was.
 - The same form is Home's New work panel (§6.8): `NewWorkForm.svelte` takes the id prefix (`capture` for the sheet, `home-capture` for the panel), so both can be on screen without an id or test id collision. Each surface has its own text, pending state and log; the panel is not autofocused, has no key hint line, `Esc` in its field returns focus to Home's list, and its project follows the row Home has selected until you pick one by hand.
 - Filing a ticket is disabled with a reason when the project has no tracker.
 - Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and New open at once (#660); see §8.
@@ -390,13 +389,12 @@ Home (`views/home/HomePane.svelte`, #658) lists every work item, grouped by proj
   - Question: Claude's own options, or for a permission prompt Allow once, "Always allow in {project}" and Deny, with the note that Always allow adds the command to the project's allowed commands.
   - Review ready: Approve and merge, Open the review.
   - Failed: Retry, Open, and Drop.
-  - Keep one of {n} attempts: Compare the attempts (§6.15).
   Digits always answer this panel. An answer waits 10 s behind an undo toast "Answered: …", and the panel ignores keys for 250 ms after the decision changes.
 - Since you looked (`SinceYouLooked.svelte`, `since.ts`) lists what changed since this window last looked: released, merged, failed, CI failing, one event per item. It is the top of the 332px right column when the container is 1280px wide or more, otherwise one line under the headline that expands. It shows 8 rows, then Show more, and marks an item seen after 3 s on screen. A click lands on the item's row or opens it.
-- The right column (`home-side`, 1280px and wider, absent on first run) holds, top to bottom and scrolling as one: Since you looked (only with events), the New work panel (the shared form of §6.7: field, project select with "Claude, new worktree", Try 3 ways, a full-width Start, "Project follows the row you are on.") and the Projects section. Projects lists every open project of your own in sidebar order, each with its line swatch, its name and three icon buttons: New work (puts the project in the panel), Claude and Terminal (start a plain session in a new tab of that project and show it), then an "Add project..." link. Below 1280px the panel is not shown (`⌘N` opens the sheet) and Projects sits at the end of the scrolling list, its New work button opening the sheet on that project.
+- The right column (`home-side`, 1280px and wider, absent on first run) holds, top to bottom and scrolling as one: Since you looked (only with events), the New work panel (the shared form of §6.7: field, project select with "Claude, new worktree", a full-width Start, "Project follows the row you are on.") and the Projects section. Projects lists every open project of your own in sidebar order, each with its line swatch, its name and three icon buttons: New work (puts the project in the panel), Claude and Terminal (start a plain session in a new tab of that project and show it), then an "Add project..." link. Below 1280px the panel is not shown (`⌘N` opens the sheet) and Projects sits at the end of the scrolling list, its New work button opening the sheet on that project.
 - A lane is a project: a 28px header (the line swatch, name, base branch, counts in words) and a 6px trunk in the project's colour down the left gutter. Each row is two lines and `--k-h-lane-row` high (52px, 44px compact). Line 1 is the name, ticket key then title, one line over the title and track columns (the full title after 500 ms of hover). Line 2 is the project's line: it branches off the trunk at 45° and runs unbroken to the right end of the row's graphic, never cut by the name. A workflow run's line crosses the title column and enters the track, reaching the first station without a gap; a plain session or a terminal has no track, its line crosses the title and track columns; a run whose workflow declares no steps ends at the title column and its phase word sits in the track column. The status word (Needs you in amber, Failed in red, the reason after it) and the time in state sit on line 2, centred on the line. A settled row dims its branch, lead and track together, never the trunk. Under the plain rows, each workflow gets a group: a header row (the workflow name, "· {n} running", and its step names centred over the stations, once for the whole group; plain labels, no branch and no line, only the trunk passing through, as in the "N done today" fold) then its rows, each with a track of N stations for the run's N steps. A workflow that declares no steps shows its name only, and its rows show the run's phase word in the track column. Groups are split by workflow and step list and sorted by name; the headline's "done today" counts workflow runs only, and a plain session that ends leaves Home (it stays in Find work). A project with nothing open has no lane: idle projects are in the Projects section, not in the list.
 - A live terminal (shell, editor, tool) of an open project is a row beside the Claude rows, in the lane's plain section and in its start-time order (`terminalRows()`, Home only: the palette, `⌘J`, the dock badge and the session page do not list it). It has no state: no track, no mark, no detail, its kind word ("nvim", the tool's label, "Terminal") in `--ink-3` in the status column, and it never counts in the headline or a lane header. `↩` reveals its pane, `⌘⌫` drops it like a Claude row; `⌘.`, Diff and Approve do not apply. A terminal that exits while Home holds focus keeps its place until focus and pointer leave.
-- Inside a lane, Needs you comes first, then Your turn, Review ready and keep-one, then Failed (each oldest first), the rest by start time, ties by title then id. The decision panel's "i of n", Space and ⌘J step through the decisions in that order, lane by lane, the plain rows before the workflow groups. Rows never reorder while Home holds focus or the pointer: a change applies on blur or after 2 s without a key or click. A click on a row selects it, a click on its title or `↩` opens its session page (a double click on the title opens once: the second click never reaches the page), and `→` unfolds the "N done today" fold at the end of the row's group; older finished work leaves Home and stays in Find work.
+- Inside a lane, Needs you comes first, then Your turn, and Review ready, then Failed (each oldest first), the rest by start time, ties by title then id. The decision panel's "i of n", Space and ⌘J step through the decisions in that order, lane by lane, the plain rows before the workflow groups. Rows never reorder while Home holds focus or the pointer: a change applies on blur or after 2 s without a key or click. A click on a row selects it, a click on its title or `↩` opens its session page (a double click on the title opens once: the second click never reaches the page), and `→` unfolds the "N done today" fold at the end of the row's group; older finished work leaves Home and stays in Find work.
 - Time in state reads `SessionInfo.status_at_ms` (core, in memory) and counts from when this window saw a later change: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". A selected row has the surface-1 fill and a 3px ink bar in the gutter. The amber ground belongs to the decision panel only (#656).
 - The 28px key footer (`shell/KeyFooter.svelte`) shows only the keys that apply: Move, Open, then the panel's `1`-`N` Answer and `R` Write a reply, Next decision, Diff, Approve and merge, Drop, Undo, New work and Find work. When the keys do not fit on one line it drops whole items from the end rather than wrapping a hint.
 
@@ -413,11 +411,10 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
   - Working, Needs you, Your turn: `ClaudeCentre.svelte`, with the reply field "Write to Claude while it works". On Your turn the reply field takes focus.
   - Failed: `FailedCentre.svelte` with "Why it failed", "Failing check: {name}", Retry (`1`), Open terminal (`2`) and Drop.
   - In review (a pull request is open and it is your turn, or the work finished): `DiffView.svelte` and, on the right, the 340px `ShipPanel.svelte` with "Approve and merge after CI", "Then deploy to production", Request changes and Cancel the merge.
-  - Keep one attempt: Compare (§6.15).
   - Finished or anything else: "Claude's last message".
-- Below 1100px of width, and only then, the page uses tabs (Session, Diff or Attempts, Claude's plan, Pull request, Log) and the ship panel is a 56px bar under the content; the strip names the current station and its neighbours (3 names). `Tabs` (`$lib/ui/Tabs.svelte`) move focus and selection with `←` and `→`.
+- Below 1100px of width, and only then, the page uses tabs (Session or Diff, Claude's plan, Pull request, Log) and the ship panel is a 56px bar under the content; the strip names the current station and its neighbours (3 names). `Tabs` (`$lib/ui/Tabs.svelte`) move focus and selection with `←` and `→`.
 - The centre's keys work from every tab: pressing one switches to the centre and acts there (Retry and Open terminal on a failed item; the file, line, hunk, comment and viewed keys in review). `A` and `U` act in the ship bar, which stays visible on every tab. The page's own keys (`T`, `R`, `Esc`, `⌘.`, `⌘⌫`) work on every tab too.
-- The key footer follows the state (§7). It lists the page's own keys first (answers, review or Compare keys, reply, Drop) and `Esc`, `T`, `⌘.` and `⌘K` last, and `KeyFooter` hides whole items that would wrap.
+- The key footer follows the state (§7). It lists the page's own keys first (answers, review keys, reply, Drop) and `Esc`, `T`, `⌘.` and `⌘K` last, and `KeyFooter` hides whole items that would wrap.
 
 ### 6.10 Line track
 
@@ -428,7 +425,6 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 - Failed: a red 3×16 bar.
 - Merged: a ring. Released: a capsule.
 - Paused: two ink bars. Ended: a small ink-3 dot.
-- Attempts: up to three thin parallel lines.
 - A branch leaves the trunk at 45°. Angles are only 0, 45 and 90°.
 
 ### 6.11 Chips and badges
@@ -471,16 +467,7 @@ French and German run longer than English. Design every label for the longest of
 - One message per sentence, with `{name}` placeholders and `tn()` for plurals. Never join fragments: word order moves between languages.
 - Chords, keys and ids stay as typed (mono).
 
-Check a change in German and French before it lands: switch the language, then look at the app header, the sidebar, Home, the session page, Compare, New and Settings.
-
-### 6.15 Compare
-
-`views/session/Compare.svelte` shows the attempts of a Try 3 ways side by side, inside the session page. It opens from the keep-one decision on Home ("Keep one of {n} attempts", `1` on the panel) and from the session page of any attempt.
-
-- The map: the trunk splits into one line per attempt. The selected line is 8px, a failed attempt ends in a red bar, and labels read "{n} {state}".
-- One column per attempt: an "Attempt N" select button, its status or "Attempt {n} failed at {check}: {reason}", the approach (Claude's message), "+a −d · Took X", the file count and list, and Tests (the CI label and the failing checks).
-- `↩` opens the focused attempt's diff at full width, with "Back to the attempts". `D` diffs against the selected attempt and reads "Attempt n against attempt m".
-- The primary button reads "Keep 2, drop 1 and 3" (`⌘↩`). It is disabled with "Wait for every attempt to finish" until every attempt has settled. Keeping shows a toast "Kept attempt N" with Undo (`U`).
+Check a change in German and French before it lands: switch the language, then look at the app header, the sidebar, Home, the session page, New and Settings.
 
 ## 7. Keyboard and focus
 
@@ -507,11 +494,10 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 
 `⌘E` (`workflows.open`) also opens Home. Split, focus, zoom, close, search, copy and paste keep their chords.
 
-In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*`, `compare.*` in `actions.rs`):
+In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*` in `actions.rs`):
 
 - Home: `J` `K` or the arrows move, `↩` opens, `→` unfolds the done row, `Space` goes to the next decision, `1`-`9` answer the panel, `R` replies in the panel, `D` diff, `A` approve merge, `⌘⌫` drop (the row asks "Drop #203? ⌘⌫ again, Esc to keep", then a 10 s undo toast; drops in a row share one, "Dropped 2", and U brings them all back), `U` undoes the latest undo toast (each keeps its own 10 s), with none it cancels the selected row's armed merge, `N` new work. `Esc` follows §6.8.
 - Session page: `Esc` goes back, `T` opens the terminal, `R` writes to Claude (Request changes in review), `⌘.` stops, `⌘⌫` drops, `Space` opens the next decision's page, on every tab. The centre's keys below (Retry, Open terminal, and the file, line, hunk, comment and viewed keys) also work from every tab: they switch to the centre and act; `A`/`U` act in the ship bar, which stays visible on every tab. Failed: `1` Retry, `2` Open terminal. In review: `A` approves and merges after CI (`U` cancels the merge), `[` `]` move between files, `J` `K` between lines, `,` `.` between hunks, `C` comments on the line, `V` marks it viewed.
-- Compare: `←` `→` focus an attempt, `1`-`9` select it, `↩` opens its diff (`Esc` goes back), `D` diffs against the selected attempt, `⌘↩` keeps the selected attempt.
 
 `Esc` leaves a text field with its draft kept, then the page. "Single-key shortcuts in lists and boards" off turns the plain keys off, not `⌘⌫`. Keys show only in the 28px footer of a page, in tooltips and in menus. When the footer runs out of room it hides whole keys from the end; Esc and the page's main key (`keep` on `FooterKey`) stay. Buttons carry theirs in the tooltip.
 
@@ -551,7 +537,7 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 - German addresses the reader as Sie (Sie, Ihnen, Ihr), never du; French as vous. A test scans de.json for du, dich, dir, dein and euch.
 - Home is a screen: "on Home" ("show on Home", "Nothing open on Home"), never "in Home". The built-in Home project keeps "in the Home project".
 - No metaphor words in the UI: floor, fold back, unfold, lit lane, lands in.
-- One status vocabulary (§6.1). The time column is always time in the current state. Attempts are numbered 1, 2, 3.
+- One status vocabulary (§6.1). The time column is always time in the current state.
 
 ## 10. Decisions
 
@@ -566,5 +552,5 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 ## 11. Checks
 
 - `cd ui && pnpm exec vitest run src/styles/tokens-doc.test.ts` diffs the tables above against `tokens.css` and `ICON_FOR`, and rejects the retired words.
-- Screenshots: `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` rewrites `docs/images/readme/{home,running,review,compare}.webp`.
+- Screenshots: `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` rewrites `docs/images/readme/{home,running,review}.webp`.
 - Switch to German and French and look at every screen you touched (§6.14).

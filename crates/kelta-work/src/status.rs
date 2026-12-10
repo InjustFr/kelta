@@ -124,35 +124,18 @@ impl WorkService {
         true
     }
 
-    /// Snapshots both working trees (uncommitted work included) for Compare: `(theirs, ours)` commits.
-    pub(crate) async fn compare_snapshots(
-        &self,
-        item: &WorkItem,
-        other: &WorkItemId,
-    ) -> Result<(String, String), KeltaError> {
-        let other = self.load(other).await?;
-        if !other.worktree.is_dir() {
-            return Err(KeltaError::not_found(format!("worktree missing at {}", other.worktree.display())));
-        }
-        let theirs = git::snapshot(&other.worktree, &crate::review::wi_ref(&other.id, "compare")).await?;
-        let ours = git::snapshot(&item.worktree, &crate::review::wi_ref(&item.id, "compare")).await?;
-        Ok((theirs, ours))
-    }
-
     /// `work_diff`: spawns the review diff of the item in its worktree. Full: merge base to working
     /// tree, so uncommitted work shows. `delta`: `reviewed..last` (what changed since the last look).
     /// `from`: a review item's reviewed PR head to HEAD, or `git range-diff` in a shell when the PR
     /// was force-pushed. The editor with `editor.review_args` (`{range}`) when set, else the git
     /// command typed into a shell. `path`: the same diff narrowed to that file (`-- <path>`).
-    /// `against`: another item's working tree to this one's, uncommitted work included (Compare, #673). The UI
-    /// places the pane.
+    /// The UI places the pane.
     pub(crate) async fn diff_impl(
         &self,
         id: &WorkItemId,
         delta: bool,
         from: Option<&str>,
         path: Option<&str>,
-        against: Option<&WorkItemId>,
     ) -> Result<SessionInfo, KeltaError> {
         let item = self.load(id).await?;
         if !item.worktree.is_dir() {
@@ -162,10 +145,7 @@ impl WorkService {
         let mut ctx = self.item_ctx(&env, &item, &self.load_journal(id));
         let wt = &item.worktree;
         // (range for the editor, shell line; None = the shell only).
-        let (range, line) = if let Some(other) = against {
-            let (theirs, ours) = self.compare_snapshots(&item, other).await?;
-            (Some(format!("{theirs}..{ours}")), format!("git diff {theirs} {ours}"))
-        } else if let Some(from) = from {
+        let (range, line) = if let Some(from) = from {
             if git::rev(wt, from).await?.is_none() {
                 return Err(KeltaError::not_found(format!("reviewed head {from} is not fetched here")));
             }

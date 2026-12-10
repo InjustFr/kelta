@@ -20,10 +20,6 @@ const SINCE_LIMIT: u32 = 200;
 
 /// The outcomes a write of `new` over `old` records.
 pub(crate) fn outcomes_of(old: Option<&WorkItem>, new: &WorkItem) -> Vec<WorkStatus> {
-    // A dropped attempt (#672) ends with no outcome of its own: keeping another attempt is the task's outcome.
-    if new.attempt.as_ref().is_some_and(|a| a.dropped) {
-        return Vec::new();
-    }
     let mut out = Vec::new();
     if let Some(url) = &new.pr_url
         && old.and_then(|o| o.pr_url.as_ref()) != Some(url)
@@ -180,7 +176,6 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kelta_proto::model::Attempt;
 
     fn item() -> WorkItem {
         WorkItem { state: WorkState::Active, ..WorkItem::default() }
@@ -209,14 +204,6 @@ mod tests {
         let merged =
             WorkItem { state: WorkState::Merged { detail: None }, pr_url: w.pr_url.clone(), ..item() };
         assert!(outcomes_of(Some(&merged), &w).is_empty());
-    }
-
-    #[test]
-    fn a_dropped_attempt_records_no_outcome() {
-        let mut w = item();
-        w.state = WorkState::Finished;
-        w.attempt = Some(Attempt { group: w.id.clone(), n: 3, of: 3, dropped: true });
-        assert!(outcomes_of(Some(&item()), &w).is_empty());
     }
 
     #[test]

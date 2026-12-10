@@ -15,8 +15,6 @@
     /** The number of stations: a workflow's steps on Home, five for the tracker's stages. */
     count?: number;
     state?: LineState;
-    /** More than one: the line splits into thin parallels (up to 3) before the current station. */
-    attempts?: number;
     /** 200×24 for 24px rows; default 280×28 for 28px rows. */
     compact?: boolean;
     /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
@@ -32,7 +30,6 @@
     at,
     count = 5,
     state = 'working',
-    attempts = 1,
     compact = false,
     branch = false,
     lane = false,
@@ -55,9 +52,6 @@
   const stations = $derived(
     Array.from({ length: count }, (_, k) => k).filter((k) => k !== i && (k < i || state !== 'failed')),
   );
-  const n = $derived(Math.min(attempts, 3));
-  const split = $derived(n > 1 && i > 0 ? X - step / 2 : X);
-  const offsets = $derived(Array.from({ length: n > 1 ? n : 0 }, (_, k) => (k - (n - 1) / 2) * 4));
 
   let trail: SVGGElement | undefined;
   let mark: SVGGElement | undefined;
@@ -117,38 +111,13 @@
     />
   {/if}
   <g class="trail" bind:this={trail} style:transform-origin="{x0}px {cy}px">
-    {#if split > x0}
-      <line
-        class="travelled"
-        x1={x0}
-        y1={cy}
-        x2={split}
-        y2={cy}
-        stroke-width={lw}
-        style:stroke={line.color}
-      />
+    {#if X > x0}
+      <line class="travelled" x1={x0} y1={cy} x2={X} y2={cy} stroke-width={lw} style:stroke={line.color} />
       {#if line.cased}
-        <line
-          class="cased"
-          x1={x0}
-          y1={cy}
-          x2={split}
-          y2={cy}
-          stroke-width="1"
-          style:stroke="var(--ground)"
-        />
+        <line class="cased" x1={x0} y1={cy} x2={X} y2={cy} stroke-width="1" style:stroke="var(--ground)" />
       {/if}
     {/if}
   </g>
-  {#each offsets as dy, k (k)}
-    <path
-      class="attempt"
-      d="M{split} {cy} l{Math.abs(dy)} {dy} H{X}"
-      fill="none"
-      stroke-width="1.5"
-      style:stroke={line.color}
-    />
-  {/each}
   {#each stations as k (k)}
     <circle
       class="station"

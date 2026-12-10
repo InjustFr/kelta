@@ -93,7 +93,7 @@
       >{/if}</span
   >
   {#if track}
-    <LineTrack color={row.project?.color} attempts={row.attempts} compact={compact.current} lane {...track} />
+    <LineTrack color={row.project?.color} compact={compact.current} lane {...track} />
   {:else if row.run}
     <span class="phase">{row.run.phase}</span>
   {/if}
