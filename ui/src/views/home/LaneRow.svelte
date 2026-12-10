@@ -25,7 +25,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf, wordOf } from './lanes';
-  import type { HomeRow } from './rows';
+  import { isIdle, type HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -70,6 +70,7 @@
   data-lane
   data-terminal={row.terminal != null || undefined}
   data-state={row.state}
+  data-dormant={((row.terminal != null || isIdle(row)) && row.session?.lifecycle === 'dormant') || undefined}
   data-target={target || undefined}
   data-project={row.project?.id}
   style:--trunk-end={track || row.run ? undefined : 4}
@@ -168,6 +169,9 @@
     white-space: nowrap;
     font: var(--type-station);
     color: var(--ink-2);
+  }
+  .row[data-dormant] {
+    color: var(--ink-3);
   }
   .key {
     color: var(--ink-3);

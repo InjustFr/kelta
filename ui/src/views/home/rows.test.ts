@@ -350,7 +350,7 @@ describe('Home rows (#658)', () => {
     expect(listed.map((x) => x.id)).toEqual(['recent', 'failed']);
   });
 
-  it('a restored session that never ran since has no activity time and is not listed as finished', () => {
+  it('a restored session is listed however long ago it last ran, or if it never ran since', () => {
     const NOW = 1_800_000_000_000;
     const restored = s({
       id: 'r',
@@ -360,10 +360,15 @@ describe('Home rows (#658)', () => {
       created_at: new Date(NOW).toISOString(),
     });
     const yesterday = s({ id: 'y', lifecycle: 'dormant', status_at_ms: NOW - 3_600_000 });
-    expect(listedSessions([restored, yesterday], () => true, NOW).map((x) => x.id)).toEqual(['y']);
+    const ancient = s({ id: 'a', lifecycle: 'dormant', status_at_ms: NOW - 3 * FINISHED_LIST_MS });
+    expect(listedSessions([restored, yesterday, ancient], () => true, NOW).map((x) => x.id)).toEqual([
+      'r',
+      'y',
+      'a',
+    ]);
   });
 
-  it('terminalRows lists the live non-Claude sessions of open projects, each with its kind word', () => {
+  it('terminalRows lists the open (live or restored) non-Claude sessions of open projects, each with its kind word', () => {
     const tool = toolInfos[0]!;
     tools.byProject = {
       other: {
@@ -392,6 +397,7 @@ describe('Home rows (#658)', () => {
       ['sh', 'Terminal'],
       ['vi', 'nvim'],
       ['tl', tool.label],
+      ['dorm', 'Terminal'],
     ]);
     expect(mine.every((r) => r.run === null && r.item === null)).toBe(true);
     expect(homeRows().some((r) => extra.some((x) => x.id === r.id && x.kind.type !== 'claude'))).toBe(false);

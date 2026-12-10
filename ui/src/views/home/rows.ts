@@ -72,12 +72,11 @@ export interface HomeRow {
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
-/** A session's last known activity; a restored one that never ran since has none (its `created_at` is the restart), so it reads as old. */
 function lastActiveMs(s: SessionInfo): number {
-  return s.status_at_ms ?? (s.lifecycle === 'dormant' ? 0 : (s.last_output_ms ?? Date.parse(s.created_at)));
+  return s.status_at_ms ?? s.last_output_ms ?? Date.parse(s.created_at);
 }
 
-/** Kelta's Claude sessions Home lists: those of open projects. */
+/** Kelta's Claude sessions Home lists: those of open projects, and every restored (dormant) one until it is closed. */
 export function listedSessions(
   all: readonly SessionInfo[],
   isOpen: (id: ProjectId) => boolean,
@@ -87,7 +86,8 @@ export function listedSessions(
     (s) =>
       s.kind.type === 'claude' &&
       isOpen(s.project_id) &&
-      !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS),
+      (s.lifecycle === 'dormant' ||
+        !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS)),
   );
 }
 
@@ -99,11 +99,12 @@ const kindWord = (s: SessionInfo): string => {
   return t('Terminal');
 };
 
-/** The live terminals (shells, editors, tools) of open projects Home lists beside the Claude rows (#893); `homeRows()` never has them. */
+/** The open terminals (shells, editors, tools) of open projects Home lists beside the Claude rows (#893); `homeRows()` never has them. */
 export function terminalRows(): BaseRow[] {
   return sessions.all
     .filter(
-      (s) => s.kind.type !== 'claude' && s.lifecycle === 'live' && isOpen(s.project_id) && !dropped.has(s.id),
+      (s) =>
+        s.kind.type !== 'claude' && s.lifecycle !== 'exited' && isOpen(s.project_id) && !dropped.has(s.id),
     )
     .map((s) => ({
       id: s.id,
@@ -435,7 +436,10 @@ export const isPlain = (r: Pick<BaseRow, 'session' | 'run' | 'terminal' | 'attem
 export const isIdle = (
   r: Pick<BaseRow, 'state' | 'item' | 'session' | 'run' | 'terminal' | 'attempts'>,
 ): boolean =>
-  isPlain(r) && (r.state === 'turn' || r.state === 'finished') && !kindOf(r) && !r.item?.auto_finish;
+  isPlain(r) &&
+  (r.state === 'turn' || r.state === 'finished') &&
+  !kindOf(r) &&
+  !(r.item?.auto_finish && r.session?.lifecycle !== 'dormant');
 
 export const PINNED_LAST = 2;
 

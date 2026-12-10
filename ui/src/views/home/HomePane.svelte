@@ -53,7 +53,6 @@
     rowsOf,
     shownState,
     stateTime,
-    type Group,
     type Lane,
   } from './lanes';
   import {
@@ -169,8 +168,8 @@
   let since = $state<SinceYouLooked>();
   let decision = $state<DecisionPanel>();
   let panelId = $state<string | null>(null);
-  const foldLabel = (g: Group) => tn('{n} done today', '{n} done today', g.done.length);
-  const doneShown = (g: Group) => home.filter === 'done' || expanded.has(g.key);
+  const foldLabel = (l: Pick<Lane, 'done'>) => tn('{n} done today', '{n} done today', l.done.length);
+  const doneShown = (l: Pick<Lane, 'key'>) => home.filter === 'done' || expanded.has(l.key);
   const all = $derived(settled.flatMap(rowsOf));
   const queued = $derived(decisions(rows).length);
   const headline = $derived(phrases(counts(all)));
@@ -192,18 +191,15 @@
               ...g,
               running: g.open.filter((r) => ['working', 'needs', 'stalled'].includes(shownState(r))).length,
               open: narrowed(g.open),
-              done: !home.filter || home.filter === 'done' ? g.done : [],
             }))
-            .filter((g) => !home.filter || g.open.length || g.done.length),
+            .filter((g) => !home.filter || g.open.length),
+          done: !home.filter || home.filter === 'done' ? l.done : [],
         };
       })
       .filter((l) => !home.filter || rowsOf(l).length),
   );
   const visible = $derived(
-    view.flatMap((l) => [
-      ...l.plain,
-      ...l.groups.flatMap((g) => [...g.open, ...(doneShown(g) ? g.done : [])]),
-    ]),
+    view.flatMap((l) => [...l.plain, ...l.groups.flatMap((g) => g.open), ...(doneShown(l) ? l.done : [])]),
   );
   // A filter whose phrase is gone (the last waiting session answered, midnight) clears itself instead of leaving a blank list.
   $effect(() => {
@@ -259,10 +255,8 @@
     if (want?.view !== 'overview') return;
     home.selId = want.key;
     if (untrack(() => home.filter && !visible.some((r) => r.id === want.key))) home.filter = null;
-    const g = untrack(() =>
-      settled.flatMap((l) => l.groups).find((x) => x.done.some((r) => r.id === want.key)),
-    );
-    if (g) expanded.add(g.key);
+    const l = untrack(() => settled.find((x) => x.done.some((r) => r.id === want.key)));
+    if (l) expanded.add(l.key);
     ui.select = null;
   });
 
@@ -421,8 +415,8 @@
     touch();
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.target !== listbox) return;
     if (e.key !== 'ArrowRight' || !cur) return;
-    const g = view.flatMap((l) => l.groups).find((x) => x.open.includes(cur) || x.done.includes(cur));
-    if (g?.done.length) expanded.add(g.key);
+    const l = view.find((x) => rowsOf(x).includes(cur));
+    if (l?.done.length) expanded.add(l.key);
     e.preventDefault();
   }
 
@@ -569,34 +563,34 @@
               {#each g.open as row (row.id)}
                 {@render laneRow(row)}
               {/each}
-              {#if g.done.length}
-                <button
-                  type="button"
-                  role="option"
-                  tabindex="-1"
-                  class="fold"
-                  data-testid="home-fold"
-                  aria-selected="false"
-                  aria-label={doneShown(g)
-                    ? t('{label}, shown', { label: foldLabel(g) })
-                    : t('{label}, hidden', { label: foldLabel(g) })}
-                  onclick={() => {
-                    if (home.filter === 'done') return; // already shown
-                    if (!expanded.delete(g.key)) expanded.add(g.key);
-                  }}
-                >
-                  <LineTrunk color={lane.project?.color} variant="through" />
-                  {foldLabel(g)}
-                  <Icon name={doneShown(g) ? 'chevron-down' : 'chevron-right'} size={14} />
-                </button>
-                {#if doneShown(g)}
-                  {#each g.done as row (row.id)}
-                    {@render laneRow(row)}
-                  {/each}
-                {/if}
-              {/if}
             </div>
           {/each}
+          {#if lane.done.length}
+            <button
+              type="button"
+              role="option"
+              tabindex="-1"
+              class="fold"
+              data-testid="home-fold"
+              aria-selected="false"
+              aria-label={doneShown(lane)
+                ? t('{label}, shown', { label: foldLabel(lane) })
+                : t('{label}, hidden', { label: foldLabel(lane) })}
+              onclick={() => {
+                if (home.filter === 'done') return; // already shown
+                if (!expanded.delete(lane.key)) expanded.add(lane.key);
+              }}
+            >
+              <LineTrunk color={lane.project?.color} variant="through" />
+              {foldLabel(lane)}
+              <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
+            </button>
+            {#if doneShown(lane)}
+              {#each lane.done as row (row.id)}
+                {@render laneRow(row)}
+              {/each}
+            {/if}
+          {/if}
         </section>
       {/each}
     </div>
