@@ -233,7 +233,7 @@ The type scale. Each token is a font shorthand; the `font:` shorthand resets `fo
 | Token | Value | Use |
 | --- | --- | --- |
 | `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em, utility `.k-type-display` |
-| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, wdth 112%, utility `.k-type-status` |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, and the Terminals view title, wdth 112%, utility `.k-type-status` |
 | `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
 | `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100%; the compact Home headline (short or narrow window) uses it at wdth 112% through `.k-type-status` (the component swaps the font the utility reads) |
 | `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
@@ -352,7 +352,7 @@ Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never 
 ### 6.3 App header and view header
 
 - The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`; the junction is the lamp: while decisions wait (`decisions().length > 0`) the upper branch is `--signal-mark` instead of `--line-teal`, with no transition, and the dock badge carries the same count where the platform has one), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
-- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title, the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
+- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title (`.k-type-status`, 20px/28px at wdth 112%, which the 40px strip absorbs so the terminal area does not move), the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
 With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
 
