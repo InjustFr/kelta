@@ -365,7 +365,7 @@ export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): Decisio
 
 export const PINNED_LAST = 2;
 
-export const pin = (r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): number => {
+const pin = (r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): number => {
   const k = kindOf(r);
   return !k ? PINNED_LAST + 1 : k === 'failed' ? PINNED_LAST : k === 'question' ? 0 : 1;
 };
