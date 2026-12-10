@@ -82,7 +82,7 @@ Every fact is an object with `kind`. Required fields are in bold.
 | kind | fields | notes |
 |---|---|---|
 | `subject` | **`key`**, `url`, `title`, `project` | what the run works on (a ticket). `project` is a Kelta project id or name. The last one reported wins. Gives the run its ticket key, title and project; Kelta links the ticket by `key` |
-| `pr` | **`url`**, `title`, `state` (`open`, `merged`, `closed`) | the last one wins. Kelta links the review when the url is `https://<host>/<owner>/<repo>/pull/<n>` (or GitLab `.../-/merge_requests/<n>`) and `<owner>/<repo>` is the code host repo of a configured project |
+| `pr` | **`url`**, `title`, `state` (`open`, `merged`, `closed`) | the last one wins. Kelta links the review when the url is `https://<host>/<owner>/<repo>/pull/<n>` (GitHub), `.../pulls/<n>` (Gitea), `.../pull-requests/<n>` (Bitbucket) or `.../-/merge_requests/<n>` (GitLab) and `<owner>/<repo>` is the code host repo of a configured project |
 | `worktree` | `path`, `branch` | at least one of the two; the last one wins |
 | `check` | **`name`**, **`status`** (`passed`, `failed`, `running`, `skipped`), `command`, `output` | tests, gate, lint, CI. `output` keeps its last 4000 characters |
 | `decision` | **`what`**, `why` | |

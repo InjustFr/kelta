@@ -360,12 +360,12 @@ fn scan_one(
     ((workflow, run), info)
 }
 
-/// `(owner/repo, number)` of `https://<host>/<owner>/<repo>/pull/<n>` or
-/// `https://<host>/<group>/<repo>/-/merge_requests/<n>`.
+/// `(owner/repo, number)` of a review web url: `/pull/<n>` (GitHub), `/pulls/<n>` (Gitea),
+/// `/pull-requests/<n>` (Bitbucket) or `/-/merge_requests/<n>` (GitLab).
 fn review_parts(url: &str) -> Option<(String, u64)> {
     let path = url.split_once("://")?.1.split(['?', '#']).next()?;
     let segs: Vec<&str> = path.split('/').skip(1).filter(|s| !s.is_empty()).collect();
-    let at = segs.iter().position(|s| matches!(*s, "pull" | "merge_requests"))?;
+    let at = segs.iter().position(|s| matches!(*s, "pull" | "pulls" | "pull-requests" | "merge_requests"))?;
     let number = segs.get(at + 1)?.parse().ok()?;
     let end = if segs[..at].last() == Some(&"-") { at - 1 } else { at };
     (end >= 2).then(|| (segs[..end].join("/"), number))
@@ -1248,7 +1248,7 @@ mod tests {
     }
 
     #[test]
-    fn review_urls_parse_for_github_and_gitlab() {
+    fn review_urls_parse_for_every_code_host() {
         assert_eq!(review_parts("https://github.com/acme/shop/pull/7"), Some(("acme/shop".into(), 7)));
         assert_eq!(
             review_parts("https://github.com/acme/shop/pull/7/files?x=1#a"),
@@ -1257,6 +1257,11 @@ mod tests {
         assert_eq!(
             review_parts("https://gitlab.com/grp/sub/app/-/merge_requests/12"),
             Some(("grp/sub/app".into(), 12))
+        );
+        assert_eq!(review_parts("https://git.example/acme/shop/pulls/12"), Some(("acme/shop".into(), 12)));
+        assert_eq!(
+            review_parts("https://bitbucket.org/ws/repo/pull-requests/3"),
+            Some(("ws/repo".into(), 3))
         );
         assert_eq!(review_parts("https://github.com/acme/shop/issues/7"), None);
         assert_eq!(review_parts("https://github.com/acme/shop/pull/x"), None);
