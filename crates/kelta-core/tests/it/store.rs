@@ -261,7 +261,7 @@ async fn v20_drops_ticket_steps_holding_rows() {
         // back to a v19 database holding a ticket step
         s.call(|c| {
             c.execute_batch(&format!(
-                "DELETE FROM schema_version WHERE v >= 20; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
+                "DELETE FROM schema_version WHERE v >= 20; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
                 migrations::MIGRATIONS[18]
             ))
             .map_err(kelta_core::store::db_err)
@@ -302,7 +302,7 @@ async fn v17_backfills_the_ticket_source_once_from_the_only_source_on_the_accoun
         // back to a v16 database holding items started before sources were stored
         s.call(|c| {
             c.execute_batch(
-                "DELETE FROM schema_version WHERE v >= 17; ALTER TABLE sessions DROP COLUMN tasks_json; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json",
+                "DELETE FROM schema_version WHERE v >= 17; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE sessions DROP COLUMN tasks_json; ALTER TABLE work_items DROP COLUMN deploy_after_merge; ALTER TABLE work_items DROP COLUMN attempt_json",
             )
             .map_err(kelta_core::store::db_err)
         })
