@@ -25,7 +25,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf, wordOf } from './lanes';
-  import { isIdle, type HomeRow } from './rows';
+  import type { HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -64,7 +64,6 @@
   class="row"
   class:selected
   class:target
-  class:closed={row.state === 'finished' && isIdle(row)}
   data-testid="home-row"
   data-id={row.id}
   data-lane
@@ -150,9 +149,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 var(--k-s3) 0 var(--k-s1);
-  }
-  .row.closed .title {
-    color: var(--ink-3);
   }
   .title.wide {
     grid-column: 2 / 4;

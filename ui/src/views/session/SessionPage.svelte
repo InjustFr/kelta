@@ -180,6 +180,7 @@
   const waiting = $derived(plain && (phase === 'turn' || phase === 'needs'));
   const isPaused = $derived(!!session && paused.has(session.id));
   const turnHeading = $derived(isPaused ? t('Paused') : word || t('Claude answered'));
+  const announced = $derived(word || (waiting ? t('Claude answered') : ''));
   const turnNext = $derived(
     nextDecision
       ? [
@@ -485,7 +486,7 @@
           >{confirming && row ? confirmSentence(dropQuestion(row), dropChord) : ''}</span
         >
         {#key content.id}
-          <span class="k-visually-hidden" aria-live="polite" data-testid="session-announce">{word}</span>
+          <span class="k-visually-hidden" aria-live="polite" data-testid="session-announce">{announced}</span>
           <span class="k-visually-hidden" aria-live="polite" data-testid="session-task-announce"
             >{doneTask && t('{label}: {why}', { label: doneTask, why: t('Completed') })}</span
           >
@@ -621,7 +622,7 @@
               heading={turnHeading}
               held={inState}
               {said}
-              focus={here}
+              focus={here && phase === 'turn'}
               paused={isPaused}
               asks={phase === 'needs'}
               changes={item ? changeText(item) : null}

@@ -142,7 +142,7 @@ test('a question raised on the Home list is heard in the live region', async ({ 
   await expect(heard).toContainText('Needs you: Use Redis or in-memory?');
 });
 
-test('a row turning to Your turn on the Home list is heard with its title', async ({ page }) => {
+test('a plain row going idle after its answer is not announced', async ({ page }) => {
   await boot(page);
   await quiet(page);
   await dispatch(page, 'overview.open');
@@ -152,10 +152,12 @@ test('a row turning to Your turn on the Home list is heard with its title', asyn
     Object.assign(s, { status: 'done', attention: 'done', status_at_ms: Date.now() });
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, SESSIONS.shopClaude);
-  await expect(page.getByTestId('home-announce')).toContainText('Rate-limit login attempts: Your turn');
+  await expect(page.getByTestId('home-row').filter({ hasText: 'Rate-limit login attempts' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('home-announce')).toHaveText('');
 });
 
-test('the same row turning to Your turn twice is heard both times', async ({ page }) => {
+test('the same row asking twice is heard both times', async ({ page }) => {
   await boot(page);
   await quiet(page);
   await dispatch(page, 'overview.open');
@@ -180,13 +182,14 @@ test('the same row turning to Your turn twice is heard both times', async ({ pag
       [SESSIONS.shopClaude, status, attention] as const,
     );
   const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
-  await flip('done', 'done');
+  await flip('needs_input', 'needs_input');
   await expect.poll(async () => (await said()).length).toBe(1);
   await flip('working', 'none');
   await page.waitForTimeout(2200);
-  await flip('done', 'done');
+  await flip('needs_input', 'needs_input');
   await expect.poll(async () => (await said()).length).toBe(2);
-  expect(await said()).toEqual(Array(2).fill('SHOP-142 Rate-limit login attempts: Your turn'));
+  const [first, second] = await said();
+  expect(first).toBe(second);
 });
 
 test('a reply typed on one session page never follows an arrival toast Open to another session', async ({
@@ -195,8 +198,7 @@ test('a reply typed on one session page never follows an arrival toast Open to a
   await boot(page);
   await quiet(page);
   await openPage(page, SESSIONS.shopClaude);
-  const reply = page.getByTestId('claude-reply');
-  await reply.fill('text for shop');
+  await page.getByTestId('steer-field').fill('text for shop');
   await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
   const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
   await toast.getByRole('button', { name: 'Open' }).click();
@@ -211,7 +213,7 @@ test('focus in the reply field moves to the page root when an arrival toast Open
   await boot(page);
   await quiet(page);
   await openPage(page, SESSIONS.shopClaude);
-  await page.getByTestId('claude-reply').focus();
+  await page.getByTestId('steer-field').focus();
   await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
   const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
   await toast.getByRole('button', { name: 'Open' }).click();

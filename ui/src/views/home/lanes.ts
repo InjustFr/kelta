@@ -176,8 +176,7 @@ export function lanes(
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
     const mine = rows.filter((r) => laneOf(r) === key);
-    const isOpen = (r: HomeRow) =>
-      r.state !== 'finished' || r.terminal != null || keep?.has(r.id) || (isPlain(r) && r.at >= midnight);
+    const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
     const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
     const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
     const plain = ordered(mine.filter((r) => !sectionIn(r) && isOpen(r)));

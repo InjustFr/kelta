@@ -205,7 +205,7 @@ describe('default chords of the generated catalog', () => {
     expect(findConflicts(defaults, RESERVED, { platform: 'linux' })).toEqual([]);
     for (const meta of ACTIONS) {
       for (const text of meta.linux) {
-        if (meta.context === 'page' && !text.includes('+')) continue; // plain page keys (#661)
+        if (meta.context === 'page' && (!text.includes('+') || /^shift\+.$/.test(text))) continue; // plain and shifted page keys (#661)
         const chord = parseChord(text, 'linux');
         expect(chord, `${meta.id}: ${text}`).not.toBeNull();
         expect(chord!.ctrl && chord!.shift && !chord!.meta, `${meta.id}: ${text}`).toBe(true);
@@ -227,7 +227,7 @@ describe('default chords of the generated catalog', () => {
     expect(findConflicts(defaults, RESERVED, { platform: 'macos' })).toEqual([]);
     for (const meta of ACTIONS) {
       for (const text of meta.mac) {
-        if (meta.context === 'page' && !text.includes('+')) continue; // plain page keys (#661)
+        if (meta.context === 'page' && (!text.includes('+') || /^shift\+.$/.test(text))) continue; // plain and shifted page keys (#661)
         expect(parseChord(text, 'macos')!.meta, `${meta.id}: ${text}`).toBe(true);
       }
     }

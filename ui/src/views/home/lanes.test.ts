@@ -659,12 +659,4 @@ describe('a plain Claude session has no status words (#902)', () => {
     expect(kindOf(r)).toBe('turn');
     expect(wordOf(row({ state: 'finished', session, run: run('Deploy') }))).toBe('Finished');
   });
-
-  it('a session closed today stays listed, muted, never done; one closed before today leaves', () => {
-    const today = plain('finished', MIDNIGHT + 60 * MIN);
-    const before = plain('finished', MIDNIGHT - 60 * MIN);
-    const [l] = lanes([today, before], PROJECTS, NOW);
-    expect(ids(openOf(l!))).toEqual([today.id]);
-    expect(counts(rowsOf(l!)).done).toBe(0);
-  });
 });

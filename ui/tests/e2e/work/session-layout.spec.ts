@@ -79,10 +79,10 @@ test('at 900x600 the steer box shows its whole placeholder', async ({ page }) =>
   await page.setViewportSize({ width: 900, height: 600 });
   await boot(page);
   await open(page, SESSIONS.shopClaude);
-  const reply = page.getByTestId('claude-reply');
+  const reply = page.getByTestId('steer-field');
   await expect(reply).toHaveAttribute('placeholder', 'Write to Claude while it works');
   expect(
-    await reply.evaluate((e: HTMLInputElement) => {
+    await reply.evaluate((e: HTMLTextAreaElement) => {
       const s = getComputedStyle(e);
       const c = document.createElement('canvas').getContext('2d')!;
       c.font = s.font;
@@ -102,7 +102,7 @@ for (const width of [1100, 1440]) {
       await setup(page);
       await open(page, id);
       await expect(page.getByTestId('session-ship')).toHaveCount(0);
-      const aside = page.getByTestId('run-aside');
+      const aside = page.getByTestId('run-aside').or(page.getByTestId('session-aside'));
       const last = (await aside.count()) ? aside : page.getByTestId('session-centre');
       const c = (await last.boundingBox())!;
       const p = (await page.getByTestId('session-page').boundingBox())!;
@@ -172,7 +172,7 @@ for (const [width, height] of [
     await expect(page.getByTestId('session-left')).toBeVisible();
     await expect(page.getByTestId('session-centre')).toBeHidden();
     await page.getByRole('tab', { name: 'Session' }).click();
-    await expect(page.getByTestId('claude-reply')).toBeVisible();
+    await expect(page.getByTestId('steer-field')).toBeVisible();
     expect(await clippedText(page, 'session-page')).toEqual([]);
   });
 }

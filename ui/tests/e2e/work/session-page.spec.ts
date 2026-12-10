@@ -186,7 +186,7 @@ test('the page announces a state change once and Claude activity at most once pe
   });
   await emit({ status: 'done', attention: 'done' });
   await emit({ status: 'done', attention: 'done' });
-  await expect.poll(async () => (await heard()).state).toEqual(['Your turn']);
+  await expect.poll(async () => (await heard()).state).toEqual(['Claude answered']);
   expect((await heard()).activity).toEqual(['Running tests']);
 });
 
@@ -224,7 +224,7 @@ test('R steers a working Claude: Esc keeps the draft, ↩ pastes it into its ter
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
   await expect(page.getByTestId('session-activity')).toHaveText('Editing src/rate_limit.rs');
-  const reply = page.getByTestId('claude-reply');
+  const reply = page.getByTestId('steer-field');
   await expect(reply).toHaveAttribute('placeholder', 'Write to Claude while it works');
   await page.keyboard.press('r');
   await expect(reply).toBeFocused();
@@ -249,7 +249,7 @@ test('after R on a working page, Esc leaves the field, R finds the draft, Esc Es
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
   await page.keyboard.press('r');
-  await expect(page.getByTestId('claude-reply')).toHaveValue('Keep the default');
+  await expect(page.getByTestId('steer-field')).toHaveValue('Keep the default');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('home-listbox')).toBeFocused();
@@ -297,7 +297,7 @@ test('a Your turn session opens with the reply box focused under its last messag
 test.describe('at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 
-  test('R from the Log tab selects the Session tab and focuses the reply', async ({ page }) => {
+  test('R from the Log tab selects the Session tab and focuses the steer field', async ({ page }) => {
     await boot(page);
     await openPage(page, SESSIONS.shopClaude);
     await page.getByRole('tab', { name: 'Log', exact: true }).click();
@@ -306,7 +306,7 @@ test.describe('at 900x600', () => {
       'aria-selected',
       'true',
     );
-    await expect(page.getByTestId('claude-reply')).toBeFocused();
+    await expect(page.getByTestId('steer-field')).toBeFocused();
   });
 
   test('no breadcrumb line: the page header sits under the app header and Esc returns Home on the row', async ({
@@ -357,7 +357,7 @@ test('a stalled attempt that prints output again keeps its own page and the half
   await expect(row).toContainText('Stalled');
   await row.locator('.title').click();
   await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
-  const reply = page.getByTestId('claude-reply');
+  const reply = page.getByTestId('steer-field');
   await reply.fill('half typed');
   await attemptStatus(page, { 2: 'working' });
   await expect(page.getByTestId('session-attempt')).toHaveText('Attempt 2 of 3');
@@ -365,7 +365,7 @@ test('a stalled attempt that prints output again keeps its own page and the half
   await expect(reply).toHaveValue('half typed');
 });
 
-test("a working page shows the activity's age and its last five steps, newest first", async ({ page }) => {
+test("a working page shows the activity's age and its last ten steps, newest first", async ({ page }) => {
   await page.clock.install();
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
@@ -378,7 +378,7 @@ test("a working page shows the activity's age and its last five steps, newest fi
     ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map((a) => ({ activity: `Reading src/${a}.rs` })),
   );
   await expect(page.getByTestId('session-activity')).toHaveText('Reading src/a6.rs');
-  await expect(page.getByRole('list', { name: 'Recent steps' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Activity, newest first' })).toBeVisible();
   const items = page.getByTestId('session-recent').locator('li .what');
   await expect(items).toHaveText([
     'Reading src/a5.rs',
@@ -386,10 +386,11 @@ test("a working page shows the activity's age and its last five steps, newest fi
     'Reading src/a3.rs',
     'Reading src/a2.rs',
     'Reading src/a1.rs',
+    'Editing src/rate_limit.rs',
   ]);
   await emitClaude(page, [{ done: ['4'] }]);
   await expect(items.first()).toHaveText('Done: Cover the burst case in rate_limit_test.rs');
-  await expect(items).toHaveCount(5);
+  await expect(items).toHaveCount(7);
   await page.clock.fastForward('01:30');
   await expect(line).toHaveText(/, \d+ min ago$/);
 });
