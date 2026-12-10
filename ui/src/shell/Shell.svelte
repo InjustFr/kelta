@@ -74,6 +74,7 @@
     tabTitle,
     viewHidden,
     VIEW_NAMES,
+    visibleSessions,
     workItemOfTab,
   } from './nav';
   import { ctxHot, itemCost, overBudget, usd } from './usage';
@@ -180,7 +181,9 @@
     const q = queue;
     const away = !(ui.view === 'overview' && !ui.page && !ui.settings);
     const page = ui.page?.id ?? null;
-    untrack(() => announce(q, away, page));
+    const id = projects.activeId;
+    const visible = !ui.view && !ui.settings && id ? visibleSessions(id) : [];
+    untrack(() => announce(q, away, page, visible));
   });
 
   // ---- layouts ---------------------------------------------------------------------------------

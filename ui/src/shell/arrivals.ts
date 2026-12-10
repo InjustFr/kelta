@@ -1,17 +1,24 @@
 import { t, tn } from '$lib/i18n/index.svelte';
 import { toasts } from '$lib/stores';
 
-import { answerKey, DECISION_WORD, kindOf, type BaseRow } from '../views/home/rows';
+import { DECISION_WORD, kindOf, type BaseRow, type DecisionKind } from '../views/home/rows';
 
 export function arrivals(
   start = Date.now(),
-): (queue: readonly BaseRow[], away: boolean, page: string | null) => void {
-  const seen = new Set<string>();
+): (queue: readonly BaseRow[], away: boolean, page: string | null, visible?: readonly string[]) => void {
+  const seen = new Map<string, DecisionKind | null>();
   let last: { id: number; n: number } | null = null;
-  return (queue, away, page) => {
-    const fresh = queue.filter((r) => r.since >= start && !seen.has(answerKey(r)));
-    for (const r of fresh) seen.add(answerKey(r));
-    const shown = away ? fresh.filter((r) => r.id !== page) : [];
+  return (queue, away, page, visible = []) => {
+    const ids = new Set(queue.map((r) => r.id));
+    for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id);
+    const fresh = queue.filter((r) => {
+      const changed = seen.get(r.id) !== kindOf(r);
+      seen.set(r.id, kindOf(r));
+      return changed && r.since >= start;
+    });
+    const shown = away
+      ? fresh.filter((r) => r.id !== page && !(r.session && visible.includes(r.session.id)))
+      : [];
     if (!shown.length) return;
     const lastId = last?.id;
     const up = last && toasts.list.some((e) => e.id === lastId) ? last : null;

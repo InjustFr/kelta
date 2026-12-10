@@ -57,4 +57,32 @@ describe('arrivals', () => {
     announce([row('t', START + 1, 'turn')], true, null);
     expect(toasts.list[0]!.toast.text).toBe('Your turn: t');
   });
+
+  it('toasts the same decision once while it stays in the queue, even when its since moves', () => {
+    const announce = arrivals(START);
+    announce([row('t', START + 1, 'turn')], true, null);
+    toasts.clear();
+    announce([row('t', START + 60_000, 'turn')], true, null);
+    expect(toasts.list).toEqual([]);
+  });
+
+  it('toasts again when the decision left the queue and came back, or its kind changed', () => {
+    const announce = arrivals(START);
+    announce([row('t', START + 1, 'turn')], true, null);
+    toasts.clear();
+    announce([row('t', START + 2, 'needs')], true, null);
+    expect(toasts.list).toHaveLength(1);
+    toasts.clear();
+    announce([], true, null);
+    announce([row('t', START + 3, 'needs')], true, null);
+    expect(toasts.list).toHaveLength(1);
+  });
+
+  it('stays quiet for the session of a pane in view, and still counts it as seen', () => {
+    const announce = arrivals(START);
+    const r = { ...row('p', START + 1, 'turn'), session: { id: 's1' } } as unknown as BaseRow;
+    announce([r], true, null, ['s1']);
+    announce([r], true, null);
+    expect(toasts.list).toEqual([]);
+  });
 });
