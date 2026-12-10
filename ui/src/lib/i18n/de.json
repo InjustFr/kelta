@@ -2903,7 +2903,7 @@
   "Starting…": "Wird gestartet…",
   "Finish worktree": "Worktree abschließen",
   "{i} of {n}": "{i} von {n}",
-  "{project} has no tracker. Add one in Settings › Projects.": "{project} hat keinen Tracker. Fügen Sie einen unter Einstellungen › Projekte hinzu.",
+  "{project} has no tracker. Add one in Settings › Sources.": "{project} hat keinen Tracker. Fügen Sie einen unter Einstellungen › Quellen hinzu.",
   "Filed {key} in {project}": "{key} in {project} angelegt",
   "Started {workflow} on {key}": "{workflow} auf {key} gestartet",
   "Could not file the ticket: {reason}": "Ticket konnte nicht angelegt werden: {reason}",
@@ -3148,5 +3148,8 @@
   "The theme used in dark mode and the one used in light mode.": "Das Theme für den dunklen Modus und das für den hellen Modus.",
   "Restart from {phase}": "Neu starten ab {phase}",
   "Restart from the start": "Von vorn neu starten",
-  "Stop the run first, then drop it": "Zuerst den Lauf beenden, dann verwerfen"
+  "Stop the run first, then drop it": "Zuerst den Lauf beenden, dann verwerfen",
+  "Offline": "Offline",
+  "Retry in {time}": "Erneut versuchen in {time}",
+  "Open sources": "Quellen öffnen"
 }

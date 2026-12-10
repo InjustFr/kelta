@@ -49,7 +49,7 @@
     if (!active) return;
     return pageKeys({
       'lane.approve': () => {
-        if (!item.auto_finish && !block) void armMerge(item, hasDeploy && deploy);
+        if (!item.auto_finish && !block) void armMerge(item, approve, hasDeploy && deploy);
       },
       ...(item.auto_finish ? { 'page.cancel': () => void disarmMerge(item) } : {}),
     });
@@ -91,7 +91,7 @@
         variant="primary"
         data-testid="ship-approve"
         title={tip(approve, 'lane.approve')}
-        onclick={() => void armMerge(item, hasDeploy && deploy)}>{approve}</Button
+        onclick={() => void armMerge(item, approve, hasDeploy && deploy)}>{approve}</Button
       >
     {/if}
     {#if hasDeploy}

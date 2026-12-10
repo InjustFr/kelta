@@ -258,6 +258,39 @@ test('sending changes back cancels an armed merge', async ({ page }) => {
   await expect(footer).not.toContainText('Cancel the merge');
 });
 
+test('a refused send names its button and Open accounts lands on Settings › Accounts (#796)', async ({
+  page,
+}) => {
+  await openReview(page);
+  await page.evaluate(() =>
+    window.__keltaMock!.failNext('work_send', { code: 'needs_auth', message: 'GitHub token expired' }),
+  );
+  await page.keyboard.press('r');
+  await page.keyboard.type('please add docs');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  const toasts = page.getByTestId('toasts');
+  await expect(toasts.getByText('Send back to Claude: GitHub token expired')).toBeVisible();
+  await toasts.getByRole('button', { name: /Open accounts/ }).click();
+  await expect(page.getByTestId('settings-pane').locator('[data-subsection="accounts"]')).toBeVisible();
+});
+
+test('a refused approve names the button it came from (#796)', async ({ page }) => {
+  await openReview(page);
+  await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge now');
+  await page.evaluate(() =>
+    window.__keltaMock!.failNext('work_arm_merge', {
+      code: 'upstream',
+      message: 'GitHub: Pull request is in clean status (422)',
+    }),
+  );
+  await page.keyboard.press('a');
+  await expect(
+    page
+      .getByTestId('toasts')
+      .getByText('Approve and merge now: GitHub: Pull request is in clean status (422)'),
+  ).toBeVisible();
+});
+
 test('after ⌘↩ the page keeps focus and Esc goes Home on the row', async ({ page }) => {
   await openReview(page);
   await page.keyboard.press('r');

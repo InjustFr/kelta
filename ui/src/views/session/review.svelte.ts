@@ -125,7 +125,14 @@ export class ReviewDraft {
     const w = work.get(this.id);
     const prompt = requestMessage(this.comments, this.text);
     if (!w || !prompt) return false;
-    const ok = await sendToClaude(w, prompt, [], t('Sent back to Claude.'));
+    const ok = await sendToClaude(
+      w,
+      prompt,
+      [],
+      t('Sent back to Claude.'),
+      t('Send back to Claude'),
+      () => void this.send(),
+    );
     if (ok) {
       this.comments = [];
       this.text = '';

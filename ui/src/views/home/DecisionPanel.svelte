@@ -130,7 +130,7 @@
     const item = r.item;
     if (kind === 'review' && item) {
       return [
-        { label: t('Approve and merge'), run: () => void armMerge(item) },
+        { label: t('Approve and merge'), run: () => void armMerge(item, t('Approve and merge')) },
         { label: t('Open the review'), run: () => void dispatch('work.review_diff', { id: item.id }) },
       ];
     }

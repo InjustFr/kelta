@@ -267,7 +267,7 @@
       },
       'lane.approve': () => {
         if (!curItem || approveBlocked) return;
-        if (cur && kindOf(cur) === 'review') void armMerge(curItem);
+        if (cur && kindOf(cur) === 'review') void armMerge(curItem, t('Approve and merge'));
         else void dispatch('work.merge', { id: curItem.id });
       },
       'lane.drop': () => {
