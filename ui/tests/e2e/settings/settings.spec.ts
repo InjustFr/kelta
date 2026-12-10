@@ -399,6 +399,34 @@ test.describe('settings over the window (#410)', () => {
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);
   });
 
+  test('Settings wears the wide H1, the header names it, the footer lists Esc and selects are Signal (#878)', async ({
+    page,
+  }) => {
+    await boot(page, 'macos');
+    await dispatch(page, 'settings.open', { key: 'terminal.bell' });
+    const pane = page.getByTestId('settings-pane');
+    await pane.waitFor();
+    const h1 = pane.locator('main > h1');
+    await expect(h1).toHaveCount(1);
+    expect(parseFloat(await h1.evaluate((e) => getComputedStyle(e).fontStretch))).toBeGreaterThan(100);
+    const here = page.getByTestId('app-header').locator('[aria-current="page"]');
+    await expect(here).toHaveCount(1);
+    await expect(here).toHaveText('Settings');
+    const footer = pane.getByTestId('key-footer');
+    await expect(footer).toContainText('Esc');
+    await expect(footer).toContainText('Back');
+
+    const select = page.locator('[data-testid="field"][data-path="terminal.bell"] select');
+    await expect(select).toBeVisible();
+    await expect(select).toHaveCSS('appearance', 'none');
+    await expect(select).toHaveCSS('border-top-color', await cssColor(page, 'var(--rule-control)'));
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-pane')).toHaveCount(0);
+    await expect(page.getByTestId('header-settings')).toHaveCount(0);
+  });
+
   test('The §0 audit: Settings › General shows at most 20 controls besides the section rows (#586)', async ({
     page,
   }) => {
