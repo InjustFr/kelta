@@ -221,6 +221,48 @@ test('a plain session and a terminal draw the line across the title and track co
   expect(Math.abs((await box(term.getByTestId('line-trunk'))).right - trackCol)).toBeLessThanOrEqual(1);
 });
 
+test('the trunk reaches the bottom of every row, so no rule breaks it between two rows (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  const pairs = await lane(page, 'shop')
+    .getByTestId('home-row')
+    .evaluateAll((l) =>
+      l.map((e) => ({
+        row: e.getBoundingClientRect().bottom,
+        trunk: e.querySelector('[data-testid="line-trunk"]')!.getBoundingClientRect().bottom,
+      })),
+    );
+  expect(pairs.length).toBeGreaterThan(1);
+  for (const p of pairs) expect(p.trunk).toBeGreaterThanOrEqual(p.row);
+});
+
+test('a run whose workflow declares no steps shows its phase on line 2 and its line ends at the title column (#912)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const r = mock.state.workflowRuns.find((x) => x.run_id === 'wf_b2c3d4e5')!;
+    r.phases = [];
+    mock.emit({ type: 'workflow.updated', run: structuredClone(r) } as never);
+  });
+  const stepless = row(page, 'wf_b2c3d4e5');
+  await expect(stepless.getByTestId('line-track')).toHaveCount(0);
+  const [title, phase, trunk, steps] = await Promise.all([
+    box(stepless.locator('.title')),
+    box(stepless.locator('.phase')),
+    box(stepless.getByTestId('line-trunk')),
+    page
+      .getByTestId('home-group-head')
+      .first()
+      .locator('.steps')
+      .evaluate((e) => e.getBoundingClientRect().left),
+  ]);
+  expect(phase.top).toBeGreaterThanOrEqual(title.bottom - 1);
+  expect(Math.abs(trunk.right - steps)).toBeLessThanOrEqual(1);
+});
+
 test('the group header and the fold are informational: the trunk passes, no branch (#912)', async ({
   page,
 }) => {

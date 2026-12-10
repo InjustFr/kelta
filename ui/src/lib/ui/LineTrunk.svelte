@@ -16,8 +16,8 @@
   }: { color: string | null | undefined; variant?: Variant; end?: boolean; dim?: boolean } = $props();
 
   const line = $derived(projectLine(color) ?? { color: 'var(--rule-2)', cased: false });
-  const h = $derived(variant === 'row' ? (compact.current ? 43 : 51) : 28);
-  const cy = $derived(variant === 'row' ? h - (compact.current ? 12 : 14) : 14);
+  const h = $derived(variant === 'row' ? (compact.current ? 44 : 52) : 28);
+  const cy = $derived(variant === 'row' ? h - (compact.current ? 13 : 15) : 14);
   const trunk = $derived(
     variant === 'head' ? `M2 14H14${end ? '' : 'M8 14V28'}` : variant === 'through' ? 'M8 0V28' : `M8 0V${h}`,
   );
@@ -73,6 +73,7 @@
   .row {
     grid-row: 1 / 3;
     grid-column: 1 / var(--trunk-end, 3);
+    align-self: start;
   }
   .lead.dim {
     opacity: 0.55;
