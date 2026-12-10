@@ -84,9 +84,9 @@ export function mergingWord(item: WorkItem): string {
 
 export const reviewKeys = (armed: boolean, approve = true): FooterKey[] => [
   ...(armed
-    ? [{ ids: ['page.undo'], label: t('Cancel the merge') }]
+    ? [{ ids: ['page.undo'], label: t('Cancel the merge'), keep: true }]
     : approve
-      ? [{ ids: ['lane.approve'] }]
+      ? [{ ids: ['lane.approve'], keep: true }]
       : []),
   { ids: ['diff.prev_file', 'diff.next_file'], label: t('File') },
   { ids: ['lane.prev', 'lane.next'], label: t('Line') },

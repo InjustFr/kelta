@@ -239,17 +239,17 @@
   const footer = $derived<FooterKey[]>([
     ...(phase === 'failed' && row
       ? [
-          { ids: ['decision.choose.1'], label: retryLabel(row) },
+          { ids: ['decision.choose.1'], label: retryLabel(row), keep: true },
           { ids: ['decision.choose.2'], label: t('Open terminal') },
         ]
       : []),
     ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
     ...(compare ? compareKeys(row?.attempts ?? 2) : []),
     ...((session && !compare) || toShip
-      ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined }]
+      ? [{ ids: ['lane.reply'], label: toShip ? t('Request changes') : undefined, keep: true }]
       : []),
     ...(droppable ? [{ ids: ['lane.drop'] }] : []),
-    { ids: ['page.leave'] },
+    { ids: ['page.leave'], keep: true },
     ...(phase !== 'failed' && row && !compare ? [{ ids: ['page.terminal'] }] : []),
     ...(stoppable ? [{ ids: ['session.stop'] }] : []),
     { ids: ['palette.open'] },
