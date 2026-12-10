@@ -57,6 +57,24 @@ expression: got
         "matcher": "*"
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "allowedEnvVars": [
+              "KELTA_HOOK_TOKEN"
+            ],
+            "headers": {
+              "Authorization": "Bearer ${KELTA_HOOK_TOKEN}"
+            },
+            "timeout": 2,
+            "type": "http",
+            "url": "http://127.0.0.1:51234/hook/0192f0c1-0000-7000-8000-000000000001"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
     "PreToolUse": [
       {
         "hooks": [

@@ -789,6 +789,47 @@ async fn pre_tool_use_sets_the_activity_and_stop_clears_it() {
     assert_eq!(activity(), None);
 }
 
+#[tokio::test]
+async fn bash_test_hooks_publish_the_test_runs_and_the_first_prompt() {
+    use kelta_proto::hooks::HookPayload;
+    use kelta_proto::model::ClaudeTestState;
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
+    let s = h.core.session_spawn(claude_req()).await.unwrap();
+    let bash = |event: &str| {
+        let mut p = HookPayload {
+            hook_event_name: event.into(),
+            tool_name: Some("Bash".into()),
+            tool_input: Some(serde_json::json!({ "command": "cargo test" })),
+            ..Default::default()
+        };
+        p.extra.insert("tool_use_id".into(), "t1".into());
+        p
+    };
+    h.core.session_claude_runs_hook(&s.id, &bash("PreToolUse"));
+    h.core.session_claude_runs_hook(&s.id, &bash("PostToolUse"));
+    h.core.session_claude_runs_hook(
+        &s.id,
+        &HookPayload {
+            hook_event_name: "UserPromptSubmit".into(),
+            prompt: Some("Fix the login".into()),
+            ..Default::default()
+        },
+    );
+    let claude =
+        h.ui.events()
+            .into_iter()
+            .filter_map(|e| match e {
+                UiEvent::SessionUpdated { session } => session.claude,
+                _ => None,
+            })
+            .next_back()
+            .unwrap();
+    assert_eq!(claude.tests[0].state, ClaudeTestState::Passed);
+    assert_eq!(claude.tests[0].command, "cargo test");
+    assert_eq!(claude.first_prompt.as_deref(), Some("Fix the login"));
+}
+
 fn first_toast(h: &H) -> Toast {
     h.ui.events()
         .into_iter()

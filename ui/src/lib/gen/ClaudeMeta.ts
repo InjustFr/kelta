@@ -2,6 +2,7 @@
 import type { ClaudeHost } from "./ClaudeHost";
 import type { ClaudeQuestion } from "./ClaudeQuestion";
 import type { ClaudeTask } from "./ClaudeTask";
+import type { ClaudeTestRun } from "./ClaudeTestRun";
 import type { ClaudeUsage } from "./ClaudeUsage";
 
 export type ClaudeMeta = { session_uuid: string, model: string | null, 
@@ -21,6 +22,14 @@ usage?: ClaudeUsage | null,
  * What Claude does now, in words (#670), in memory only; cleared when its turn ends.
  */
 activity?: string | null, 
+/**
+ * The test and check commands Claude ran, newest first (#902), in memory only.
+ */
+tests: Array<ClaudeTestRun>, 
+/**
+ * The session's first prompt (#902), in memory only.
+ */
+first_prompt?: string | null, 
 /**
  * The open MCP `ask` question (#356), in memory only; the next input to the session clears it.
  * Boxed: `UiEvent::SessionUpdated` stays under clippy's large-variant limit.

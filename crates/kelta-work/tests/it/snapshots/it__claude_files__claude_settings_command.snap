@@ -42,6 +42,19 @@ expression: got
         "matcher": "*"
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "'/Users/ada/Library/Application Support/dev.kelta.Kelta/bin/current/kelta-ctl' hook",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
     "PreToolUse": [
       {
         "hooks": [

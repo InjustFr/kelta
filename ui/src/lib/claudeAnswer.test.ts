@@ -100,4 +100,14 @@ describe('replySender', () => {
     await send();
     expect(writes).toEqual(['\x1b[200~Alpha\x1b[201~', '\r', '\r']);
   });
+
+  it('keeps newlines, turns CRLF and CR into newlines and drops ESC and other control bytes', async () => {
+    const writes: string[] = [];
+    vi.mocked(sessionWrite).mockImplementation((_id, data) => {
+      writes.push(String(data));
+      return Promise.resolve();
+    });
+    await replySender('s1' as SessionId, 'a\r\nb\rc\nd\x1b[201~e\x07\x7f\tf')();
+    expect(writes[0]).toBe('\x1b[200~a\nb\nc\nd[201~ef\x1b[201~');
+  });
 });

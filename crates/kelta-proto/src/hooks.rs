@@ -43,6 +43,8 @@ pub mod names {
     pub const NOTIFICATION: &str = "Notification";
     pub const PRE_TOOL_USE: &str = "PreToolUse";
     pub const POST_TOOL_USE: &str = "PostToolUse";
+    /// A tool call that failed, a `Bash` command with a non-zero exit included (#902).
+    pub const POST_TOOL_USE_FAILURE: &str = "PostToolUseFailure";
     pub const STOP: &str = "Stop";
     pub const STOP_FAILURE: &str = "StopFailure";
     pub const SESSION_END: &str = "SessionEnd";
@@ -59,6 +61,7 @@ pub mod names {
         NOTIFICATION,
         PRE_TOOL_USE,
         POST_TOOL_USE,
+        POST_TOOL_USE_FAILURE,
         STOP,
         STOP_FAILURE,
         SESSION_END,
@@ -109,7 +112,7 @@ pub fn claude_settings(
         };
         let group = match *event {
             names::NOTIFICATION => json!({ "matcher": names::NOTIFICATION_MATCHER, "hooks": [handler] }),
-            names::PRE_TOOL_USE | names::POST_TOOL_USE => {
+            names::PRE_TOOL_USE | names::POST_TOOL_USE | names::POST_TOOL_USE_FAILURE => {
                 json!({ "matcher": names::POST_TOOL_USE_MATCHER, "hooks": [handler] })
             }
             _ => json!({ "hooks": [handler] }),

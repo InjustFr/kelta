@@ -347,6 +347,7 @@ export const sessionInfo: SessionInfo = {
     "files_touched": [
       "src/login.rs"
     ],
+    "first_prompt": "Rate-limit the login endpoint: five attempts a minute per IP.",
     "hooks_active": true,
     "model": "opus",
     "preview": "I need permission to run `cargo test`.",
@@ -362,6 +363,24 @@ export const sessionInfo: SessionInfo = {
         "id": "2",
         "state": "in_progress",
         "title": "Run the tests"
+      }
+    ],
+    "tests": [
+      {
+        "command": "pnpm check",
+        "ended_ms": 1700000112000,
+        "exit_code": 2,
+        "started_ms": 1700000100000,
+        "state": "failed",
+        "tool_use_id": "toolu_2"
+      },
+      {
+        "command": "cargo test -p auth",
+        "ended_ms": 1700000030000,
+        "exit_code": 0,
+        "started_ms": 1700000000000,
+        "state": "passed",
+        "tool_use_id": "toolu_1"
       }
     ],
     "usage": {
@@ -3493,6 +3512,7 @@ export const uiEventSessionUpdated: UiEvent = {
       "files_touched": [
         "src/login.rs"
       ],
+      "first_prompt": "Rate-limit the login endpoint: five attempts a minute per IP.",
       "hooks_active": true,
       "model": "opus",
       "preview": "I need permission to run `cargo test`.",
@@ -3508,6 +3528,24 @@ export const uiEventSessionUpdated: UiEvent = {
           "id": "2",
           "state": "in_progress",
           "title": "Run the tests"
+        }
+      ],
+      "tests": [
+        {
+          "command": "pnpm check",
+          "ended_ms": 1700000112000,
+          "exit_code": 2,
+          "started_ms": 1700000100000,
+          "state": "failed",
+          "tool_use_id": "toolu_2"
+        },
+        {
+          "command": "cargo test -p auth",
+          "ended_ms": 1700000030000,
+          "exit_code": 0,
+          "started_ms": 1700000000000,
+          "state": "passed",
+          "tool_use_id": "toolu_1"
         }
       ],
       "usage": {

@@ -27,6 +27,7 @@ const EDIT_TOOLS: &[&str] = &["Edit", "Write", "MultiEdit"];
 /// | Stop | Done (preview = `last_assistant_message`, 200 chars) |
 /// | StopFailure | Error |
 /// | SessionEnd | Exited |
+/// | PreToolUse, PostToolUseFailure | none (`status.rs` folds them into Claude's activity and test runs) |
 /// | PostToolUse (any tool) | Unknown (NeedsInput → Working; main thread also Done/WaitingUser → Working; else unchanged) + `file_edited` for `Edit`/`Write`/`MultiEdit` |
 pub fn map(payload: &HookPayload) -> Option<StatusChange> {
     let event = payload.hook_event_name.as_str();
@@ -93,7 +94,10 @@ fn preview(msg: &str) -> Option<String> {
 fn matcher_value(p: &HookPayload) -> Option<String> {
     match p.hook_event_name.as_str() {
         names::NOTIFICATION => p.notification_type.clone(),
-        names::PERMISSION_REQUEST | names::PRE_TOOL_USE | names::POST_TOOL_USE => p.tool_name.clone(),
+        names::PERMISSION_REQUEST
+        | names::PRE_TOOL_USE
+        | names::POST_TOOL_USE
+        | names::POST_TOOL_USE_FAILURE => p.tool_name.clone(),
         names::SESSION_START => p.source.clone(),
         names::SESSION_END => p.reason.clone(),
         _ => None,

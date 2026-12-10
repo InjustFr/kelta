@@ -1678,6 +1678,21 @@ impl Core {
         self.persist_session(id);
     }
 
+    pub(crate) fn apply_tests(&self, id: &SessionId, p: &kelta_proto::hooks::HookPayload) {
+        let info = {
+            let mut s = self.sessions.lock();
+            let Some(e) = s.get_mut(id) else { return };
+            let Some(c) = e.info.claude.as_mut() else { return };
+            let now_ms = crate::workflow_board::ms(std::time::SystemTime::now());
+            let tests = status::apply_tests(&mut c.tests, p, now_ms);
+            if !(status::apply_first_prompt(&mut c.first_prompt, p) | tests) {
+                return;
+            }
+            e.info.clone()
+        };
+        self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
+    }
+
     pub(crate) fn apply_claude_activity(&self, id: &SessionId, p: &kelta_proto::hooks::HookPayload) {
         let (wait, info, timers) = {
             let mut s = self.sessions.lock();

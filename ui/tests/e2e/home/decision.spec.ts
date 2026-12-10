@@ -312,10 +312,12 @@ test('U within 10 s shows the question again', async ({ page }) => {
   expect(await writes(page, SESSIONS.shopClaude)).toEqual([]);
 });
 
-test('R, typed text and Enter reply to a Your turn decision', async ({ page }) => {
+test('R, typed text and Enter reply to a question decision', async ({ page }) => {
   await boot(page);
-  await only(page, { [SESSIONS.shopClaude]: { status: 'waiting_user' } });
-  await expect(panel(page)).toHaveAttribute('data-kind', 'turn');
+  await only(page, {
+    [SESSIONS.shopClaude]: { ask: { question: 'Which one?', options: ['Alpha', 'Beta'] } },
+  });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'question');
   await page.keyboard.press('r');
   await expect(page.getByTestId('decision-reply')).toBeFocused();
   await page.keyboard.type('ship it');
@@ -323,6 +325,37 @@ test('R, typed text and Enter reply to a Your turn decision', async ({ page }) =
   await expect(page.getByTestId('toasts')).toContainText('Answered: ship it');
   await dismissToast(page);
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('ship it');
+});
+
+test('an idle plain session is no decision: no panel, no Your turn word, no count', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'waiting_user' } });
+  await expect(panel(page)).toHaveCount(0);
+  const row = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
+  await expect(row).toBeVisible();
+  await expect(row.locator('.word')).toHaveCount(0);
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="turn"]')).toHaveCount(0);
+  await expect(page.getByText('Your turn')).toHaveCount(0);
+});
+
+test('an asking plain session reads Asks you', async ({ page }) => {
+  await boot(page);
+  await only(page, {
+    [SESSIONS.shopClaude]: { ask: { question: 'Which one?', options: ['Alpha', 'Beta'] } },
+  });
+  const row = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
+  await expect(row.locator('.word')).toHaveText('Asks you');
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="needs"]')).toBeVisible();
+});
+
+test('an exited plain session is not done today and shows no Finished word', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { lifecycle: 'exited', status: 'exited', exit_code: 0 } });
+  await expect(page.locator('[data-testid="home-headline"] [data-bucket="done"]')).toHaveCount(0);
+  await expect(page.getByText('Finished')).toHaveCount(0);
+  await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"] .word`)).toHaveCount(
+    0,
+  );
 });
 
 test('1 on review ready arms the merge and shows the cancel toast', async ({ page }) => {
@@ -407,7 +440,7 @@ test('Space steps through the decisions in the order Home shows their rows (#840
   const shown = await page
     .locator('[data-testid="home-lane"] [data-testid="home-row"]')
     .evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-  expect(visited).toHaveLength(8);
+  expect(visited).toHaveLength(5);
   expect(shown.filter((id) => visited.includes(id))).toEqual(visited);
 });
 
@@ -741,7 +774,7 @@ test('CI failed: Checks failed names the check, no Review ready on Home or the p
   await expect(page.getByText('Review ready')).toHaveCount(0);
   await rowOf(page).click(GUTTER);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('session-status')).toHaveText(/^Your turn, Checks failed/);
+  await expect(page.getByTestId('session-status')).toHaveText(/^Checks failed/);
   await expect(page.getByTestId('ship-title')).toHaveText('Checks failed');
   await expect(page.locator('[data-testid="ship-decision"] .say > span:not(.off)')).toHaveText(
     'Failing: test (ubuntu).',
@@ -762,7 +795,7 @@ test('conflict: Conflicts with main on Home and the page, the primary rebases (#
   await expect(rowOf(page).locator('.status')).toContainText('Conflicts with main');
   await rowOf(page).click(GUTTER);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('session-status')).toHaveText(/^Your turn, Conflicts with main/);
+  await expect(page.getByTestId('session-status')).toHaveText(/^Conflicts with main/);
   await expect(page.getByTestId('ship-title')).toHaveText('Conflicts with main');
   await page.keyboard.press('a');
   await page.getByTestId('ship-rebase').click();

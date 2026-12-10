@@ -15,6 +15,7 @@
     session: SessionInfo;
     /** After an answer or Esc: the caller takes the keys back (the answered block goes away). */
     onleave?: () => void;
+    onsent?: () => void;
     /** The session's last lines: Claude's own numbered prompt (needs_input) is read from them. */
     tail?: string;
     /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
@@ -22,7 +23,15 @@
     placeholder?: string;
     draft?: string;
   }
-  let { session, onleave, tail = '', numbered = true, placeholder, draft = $bindable('') }: Props = $props();
+  let {
+    session,
+    onleave,
+    onsent,
+    tail = '',
+    numbered = true,
+    placeholder,
+    draft = $bindable(''),
+  }: Props = $props();
 
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
   const busy = $derived(session.status === 'needs_input');
@@ -44,13 +53,15 @@
     if (!text || busy) return;
     // Emptied first so a second Enter cannot send it twice; put back if it failed.
     draft = '';
-    if (await answer(session.id, text)) onleave?.();
-    else if (!draft) draft = text;
+    if (await answer(session.id, text)) {
+      onsent?.();
+      onleave?.();
+    } else if (!draft) draft = text;
   }
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape') onleave?.();
-    else if (e.key === 'Enter' && !e.isComposing) void send();
+    else if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) void send();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -70,16 +81,16 @@
     </div>
   {/if}
   <div class="reply">
-    <input
+    <textarea
       bind:value={draft}
+      rows={draft.includes('\n') ? 2 : 1}
       class="k-filter"
       placeholder={placeholder ?? t('Reply to Claude')}
       aria-label={placeholder ?? t('Reply to Claude')}
       title={busy ? t('Answer the prompt open in this session first') : undefined}
       disabled={busy}
       data-testid="claude-reply"
-      {onkeydown}
-    />
+      {onkeydown}></textarea>
     <IconButton
       icon={ICON_FOR.send}
       label={t('Send')}
@@ -129,8 +140,11 @@
     align-items: center;
     gap: var(--k-s1);
   }
-  .reply input {
+  .reply textarea {
     flex: 1;
     min-width: 0;
+    resize: none;
+    font: var(--type-body);
+    box-sizing: border-box;
   }
 </style>

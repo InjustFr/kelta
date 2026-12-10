@@ -203,12 +203,13 @@ describe('recordRecent', () => {
   it('records a changed activity newest first, keeps RECENT_MAX', () => {
     let prev: SessionInfo | undefined;
     let list: ReturnType<typeof recordRecent> = [];
-    for (let i = 1; i <= 8; i++) {
+    for (let i = 1; i <= 12; i++) {
       const next = withClaude(`a${i}`, []);
       list = recordRecent(list, prev, next, i);
       prev = next;
     }
-    expect(list.map((r) => r.text)).toEqual(['a8', 'a7', 'a6', 'a5', 'a4', 'a3']);
+    expect(list.map((r) => r.text)).toEqual(['a12', 'a11', 'a10', 'a9', 'a8', 'a7', 'a6', 'a5', 'a4', 'a3']);
+    expect(RECENT_MAX).toBe(10);
     expect(list).toHaveLength(RECENT_MAX);
   });
 

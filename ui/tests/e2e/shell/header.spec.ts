@@ -56,7 +56,7 @@ test.describe('app header', () => {
     const status = (tab: string) => row(tab).getByTestId('sidebar-tab-status');
     await expect(status('shop-t1')).toHaveText('Working');
     await expect(status('billing-t1')).toHaveText('Needs you');
-    await expect(status('kt-t1')).toHaveText('Your turn');
+    await expect(status('kt-t1')).toHaveCount(0);
     await expect(status('shop-t2')).toHaveCount(0);
     expect((await row('shop-t1').boundingBox())!.height).toBe(32);
   });

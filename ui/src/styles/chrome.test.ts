@@ -64,6 +64,7 @@ describe('chrome', () => {
       'views/session/SessionPage.svelte',
       'views/session/ShipPanel.svelte',
       'views/session/StripMap.svelte',
+      'views/session/YourTurn.svelte',
       'views/terminal/TerminalPane.svelte',
     ]);
     expect(files.find(([f]) => f === 'shell/Sidebar.svelte')![1]).not.toMatch(

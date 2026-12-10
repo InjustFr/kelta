@@ -635,3 +635,28 @@ describe('wordOf', () => {
     expect(wordOf(row({ state: 'turn', item: item({ auto_finish: true }) }))).toBe('Working');
   });
 });
+
+describe('a plain Claude session has no status words (#902)', () => {
+  const session = {} as SessionInfo;
+  const plain = (state: RunState, at = NOW - 10 * MIN) => row({ state, session, at });
+
+  it('only Asks you remains: an idle open session has no word, no decision, no count', () => {
+    greenPr = false;
+    expect(wordOf(plain('needs'))).toBe('Asks you');
+    expect(wordOf(plain('turn'))).toBe('');
+    expect(wordOf(plain('finished'))).toBe('');
+    expect(wordOf(plain('working'))).toBe('Working');
+    expect(kindOf(plain('turn'))).toBeNull();
+    expect(kindOf(plain('needs'))).toBe('question');
+    const c = counts([plain('needs'), plain('turn'), plain('finished')]);
+    expect([c.needs, c.turn, c.done]).toEqual([1, 0, 0]);
+    expect(decisions([plain('needs'), plain('turn')], P)).toHaveLength(1);
+  });
+
+  it('a workflow run keeps Your turn and Finished', () => {
+    const r = row({ state: 'turn', session, run: run('Code') });
+    expect(wordOf(r)).toBe('Your turn');
+    expect(kindOf(r)).toBe('turn');
+    expect(wordOf(row({ state: 'finished', session, run: run('Deploy') }))).toBe('Finished');
+  });
+});

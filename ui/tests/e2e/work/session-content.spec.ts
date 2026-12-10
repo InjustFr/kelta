@@ -128,7 +128,7 @@ test("a finished session page shows Claude's last message", async ({ page }) => 
     },
     [SESSIONS.shopClaude, LONG],
   );
-  await expect(page.getByTestId('session-status')).toContainText('Finished');
+  await expect(page.getByTestId('session-status')).not.toContainText('Finished');
   await expect(page.getByTestId('session-said')).toContainText(LAST);
   await expect(page.getByTestId('claude-reply')).toHaveCount(0);
 });

@@ -36,7 +36,7 @@ import '../actions';
 import '../../views/tools/actions';
 import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views/settings/actions';
 import { trackOf } from '../../views/home/lanes';
-import { homeRows } from '../../views/home/rows';
+import { homeRows, isIdle } from '../../views/home/rows';
 import { stations } from '../../views/session/page';
 import { tabState } from '../nav';
 import { rank } from './fuzzy';
@@ -251,7 +251,9 @@ describe('palette sources', () => {
     expect(own.length).toBeGreaterThan(0);
     const items = new Map(workItems().map((i) => [i.id, i]));
     for (const r of own) {
-      expect(items.get(`work:${r.item?.id ?? r.session!.work_item_id ?? r.id}`)!.state, r.id).toBe(r.state);
+      expect(items.get(`work:${r.item?.id ?? r.session!.work_item_id ?? r.id}`)!.state, r.id).toBe(
+        isIdle(r) ? undefined : r.state,
+      );
     }
   });
 
@@ -291,7 +293,7 @@ describe('palette sources', () => {
       'SHOP-155 feat/SHOP-155-flaky-cart-test',
       projects.byId(w.project_id)!.name,
     ]);
-    expect(item.state).toBe('finished');
+    expect(item.state).toBeUndefined();
     work.upsert({ ...w, title: 'SHOP-155 Flaky cart test' });
     expect(find().label).toBe('SHOP-155 Flaky cart test');
   });
@@ -330,12 +332,20 @@ describe('palette sources', () => {
           root: { type: 'pane', id: 'p', content: { kind: 'terminal', session_id: s.id } },
         } as unknown as Tab,
         now,
-      )!;
-      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, want]);
+      );
+      const plain = want === 'turn' || want === 'finished';
+      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, plain ? null : want]);
       const row = screen
         .getAllByRole('option')
         .find((o) => o.querySelector('.label')?.textContent === s.name)!;
-      expect(row.querySelector('.state')!.textContent).toBe(STATE_WORD[sidebar]); // the word the sidebar prints
+      if (want === 'turn' || want === 'finished') {
+        expect(row.querySelector('.state')!.textContent).toBe('');
+        expect(row.querySelector('.k-state')).toBeNull();
+        continue;
+      }
+      expect(row.querySelector('.state')!.textContent).toBe(
+        want === 'needs' ? 'Asks you' : STATE_WORD[sidebar!],
+      );
       const { container } = render(StateIcon, { state: overview.get(s.id)! }); // the icon Overview's row draws
       expect(row.querySelector('.k-state')!.outerHTML).toBe(container.querySelector('.k-state')!.outerHTML);
     }

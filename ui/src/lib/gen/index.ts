@@ -41,6 +41,8 @@ export type * from './ClaudeRunPhase';
 export type * from './ClaudeSettings';
 export type * from './ClaudeTask';
 export type * from './ClaudeTaskState';
+export type * from './ClaudeTestRun';
+export type * from './ClaudeTestState';
 export type * from './ClaudeUsage';
 export type * from './Cleanup';
 export type * from './ClipboardKind';

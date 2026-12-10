@@ -410,13 +410,26 @@ function reviewReady(item: WorkItem | null): boolean {
 }
 
 /** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green or has no CI, merges cleanly and merges by hand; a row of attempts at its turn is the keep-one decision (#673). */
-export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): DecisionKind | null {
+export function kindOf(
+  r: Pick<BaseRow, 'state' | 'item' | 'attempts'> & Partial<Pick<BaseRow, 'session' | 'run' | 'terminal'>>,
+): DecisionKind | null {
   if (r.state === 'needs') return 'question';
   if (r.state === 'failed') return 'failed';
   if (r.state === 'turn' && (r.attempts ?? 1) > 1) return 'keep';
   if (r.state !== 'turn' || r.item?.auto_finish) return null;
-  return reviewReady(r.item) ? 'review' : 'turn';
+  if (reviewReady(r.item)) return 'review';
+  return r.session && !r.run && r.terminal == null ? null : 'turn';
 }
+
+/** A Claude session with no workflow run (#898): it has no status of its own, only "Asks you" when Claude is blocked. */
+export const isPlain = (r: Pick<BaseRow, 'session' | 'run' | 'terminal' | 'attempts'>): boolean =>
+  !!r.session && !r.run && r.terminal == null && (r.attempts ?? 1) === 1;
+
+/** A plain session that waits for nothing: open and idle, or closed. It is no decision and counts nowhere. */
+export const isIdle = (
+  r: Pick<BaseRow, 'state' | 'item' | 'session' | 'run' | 'terminal' | 'attempts'>,
+): boolean =>
+  isPlain(r) && (r.state === 'turn' || r.state === 'finished') && !kindOf(r) && !r.item?.auto_finish;
 
 export const PINNED_LAST = 2;
 

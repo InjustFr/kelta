@@ -37,7 +37,7 @@ test.describe('palette', () => {
     await page.getByTestId('palette-input').fill('billing claude');
     const first = page.getByTestId('palette-item').first();
     await expect(first).toContainText('Billing');
-    await expect(first).toContainText('Needs you');
+    await expect(first).toContainText('Asks you');
     await page.keyboard.press('Enter');
 
     await expect(page.getByTestId('palette')).toHaveCount(0);

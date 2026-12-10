@@ -41,6 +41,7 @@
   let { row, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
 
   const shown = $derived(shownState(row));
+  const word = $derived(wordOf(row));
   const detail = $derived(detailOf(row));
   const track = $derived(trackOf(row));
   const settled = $derived(track?.state === 'merged' || track?.state === 'released');
@@ -99,10 +100,10 @@
     {#if confirm}<InlineConfirm
         question={confirm}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
-      />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}<span
-        class="word"
-        data-mark={STATE_MARK[shown]}>{t(wordOf(row))}</span
-      >{#if detail}<span class="detail">, {detail}</span>{/if}{/if}
+      />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}{#if word}<span
+          class="word"
+          data-mark={STATE_MARK[shown]}>{t(word)}</span
+        >{/if}{#if detail}<span class="detail">{word ? ', ' : ''}{detail}</span>{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}

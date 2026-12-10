@@ -9,7 +9,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const confirm = (page: Page) => page.getByTestId('stop-confirm');
 const stops = (page: Page) => callsOf(page, 'session_stop');
 
-test('sidebar menu: Stop interrupts with no confirm and the tab reads Finished; Stop and close asks first', async ({
+test('sidebar menu: Stop interrupts with no confirm and the tab shows no state word; Stop and close asks first', async ({
   page,
 }) => {
   await boot(page);
@@ -22,7 +22,7 @@ test('sidebar menu: Stop interrupts with no confirm and the tab reads Finished; 
     .poll(async () => (await stops(page)).map((c) => c.args))
     .toEqual([{ id: SESSIONS.shopClaude }]);
   await expect(confirm(page)).toHaveCount(0);
-  await expect(tab).toHaveAttribute('data-state', 'finished');
+  await expect(tab).not.toHaveAttribute('data-state');
 
   await tab.click({ button: 'right' });
   await item(/^Stop and close$/).click();
