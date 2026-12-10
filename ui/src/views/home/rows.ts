@@ -1,5 +1,5 @@
 // Home's rows (#658) from the stores: which Claude sessions and runs it lists, how a row opens, and ⌘J / ⌘⇧J over them (§10). Their lanes: ./lanes.
-import { t } from '$lib/i18n/index.svelte';
+import { msg, t } from '$lib/i18n/index.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
 import type {
@@ -292,6 +292,14 @@ let lastJump: string | null = null;
 export const KINDS = ['question', 'turn', 'review', 'failed', 'keep'] as const;
 export type DecisionKind = (typeof KINDS)[number];
 
+export const DECISION_WORD: Record<DecisionKind, string> = {
+  question: STATE_WORD.needs,
+  turn: STATE_WORD.turn,
+  review: msg('Review ready'),
+  failed: STATE_WORD.failed,
+  keep: STATE_WORD.turn,
+};
+
 function reviewReady(item: WorkItem | null): boolean {
   if (!item || item.kind === 'review' || item.state.kind !== 'pr_open' || item.auto_finish) return false;
   const pr = prOf(item);
@@ -318,7 +326,7 @@ export function decisions<T extends BaseRow = BaseRow>(rows: readonly T[] = home
     );
 }
 
-/** `attention.next` / `attention.prev`: Needs you rows, then Your turn, each oldest first as Home orders them, cycling; HUD `2 of 5 · Needs you · SHOP-142`. */
+/** `attention.next` / `attention.prev`: Needs you rows, then Your turn, each oldest first as Home orders them, cycling; HUD `Needs you · SHOP-142, 2 of 5`. */
 export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   flushJump();
   const queue = decisions();
@@ -328,7 +336,7 @@ export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   const row = queue[i]!;
   lastJump = row.id;
   hud.show(
-    `${t('{i} of {n}', { i: i + 1, n: queue.length })} · ${t(STATE_WORD[row.state])} · ${row.key ?? row.title}`,
+    `${t(STATE_WORD[row.state])} · ${row.key ?? row.title}, ${t('{i} of {n}', { i: i + 1, n: queue.length })}`,
   );
   await openRow(row);
 }

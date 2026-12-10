@@ -62,7 +62,7 @@ const LIFTS = [
 ] as const;
 
 /** The note of a theme the floor could not fully fix (Settings › Health lists it). */
-export const BELOW_FLOOR = msg('Some text or borders stay below the contrast floor');
+export const BELOW_FLOOR = msg('Some text or borders stay below the minimum contrast');
 
 /** The English notes saying what `ui` needed to meet the floor and why. */
 export function floor(ui: FloorUi): { notes: string[] } {

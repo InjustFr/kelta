@@ -1,4 +1,4 @@
-// The jump HUD (ticket #136): `2/7 · needs input · SHOP-142`, or "nothing waiting".
+// The jump HUD (ticket #136): `Needs you · SHOP-142, 2 of 7`, or "nothing waiting".
 
 export const HUD_MS = 2500;
 

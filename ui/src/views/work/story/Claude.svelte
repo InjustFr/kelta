@@ -10,8 +10,8 @@
   import { sessions, settings } from '$lib/stores';
   import { Button, relativeTime } from '$lib/ui';
 
-  import { elapsed } from '../../../shell/labels';
   import { ctxHot, itemCost, overBudget, usd } from '../../../shell/usage';
+  import { stateTime } from '../../home/lanes';
   import { blockedReason, runWorkAction } from '../actions';
   import { claudeOf } from '../live';
   import { questionOf } from '../phase';
@@ -57,12 +57,12 @@
 
   const status = $derived.by(() => {
     if (!claude) return t('Not started');
-    if (questionOf(claude)) return t('Asks you');
+    if (questionOf(claude)) return t(STATE_WORD.needs);
     const label = t(STATE_WORD[stateOf(claude, now)]);
     if (claude.status === 'working') {
       const from = workingSince?.at;
       if (from == null) return label;
-      return `${label} ${elapsed(now - from)}`;
+      return `${label} ${stateTime(now - from)}`;
     }
     return [label, item.claude_at ? relativeTime(Date.parse(item.claude_at), now) : null]
       .filter(Boolean)
@@ -72,8 +72,12 @@
     claude
       ? [
           status,
-          tasks.length ? tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, { done }) : null,
-          spent > 0 ? usd(spent) : null,
+          [
+            tasks.length ? tn('{done} of {n} task', '{done} of {n} tasks', tasks.length, { done }) : null,
+            spent > 0 ? usd(spent) : null,
+          ]
+            .filter(Boolean)
+            .join(', '),
         ]
           .filter(Boolean)
           .join(' · ')

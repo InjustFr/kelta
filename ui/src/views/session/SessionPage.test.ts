@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkItem } from '$lib/gen';
+import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
+import { STATE_WORD } from '$lib/state';
 import { applyUiEvent, layout, projects, sessions, settings, work, workflowRuns } from '$lib/stores';
 
-import { stateTime } from '../home/lanes';
+import { shownState, stateTime } from '../home/lanes';
 import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
 
@@ -103,6 +105,18 @@ describe('Session page (work_item pane)', () => {
     const time = await screen.findByTestId('session-time');
     expect(time.textContent).toBe(stateTime(now - row.since));
     expect(time.textContent).toBe('1 h 3 min');
+  });
+
+  it("the header's state word is the Home row's", async () => {
+    const rows = homeRows();
+    const firstOfState = rows.filter((r, i) => rows.findIndex((o) => shownState(o) === shownState(r)) === i);
+    expect(firstOfState.length).toBeGreaterThanOrEqual(3);
+    for (const r of firstOfState) {
+      mount(r.id);
+      const status = await screen.findByTestId('session-status');
+      expect(status.textContent!.startsWith(t(STATE_WORD[shownState(r)]))).toBe(true);
+      cleanup();
+    }
   });
 
   it('a finished item without a row shows its full last message', async () => {
