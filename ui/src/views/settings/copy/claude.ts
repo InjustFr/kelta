@@ -32,13 +32,13 @@ export default {
   },
   'claude.profiles': {
     group: PROFILES,
-    order: 10,
+    order: 11,
     label: msg('Profile list'),
     help: msg('Model, effort and permission mode of each profile. Templates and workflows pick one by name.'),
   },
   'claude.allowed_tools': {
     group: PROFILES,
-    order: 11,
+    order: 10,
     label: msg('Tools Claude uses without asking'),
     help: msg('Patterns such as mcp__kelta__*.'),
   },

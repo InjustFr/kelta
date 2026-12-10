@@ -190,8 +190,15 @@
   let root = $state<HTMLElement>();
   let listbox = $state<HTMLElement>();
 
+  const emptyFirstRun = $derived(firstRun && view.length === 0);
+
+  function focusPane(): void {
+    const target = emptyFirstRun ? root?.querySelector<HTMLElement>('.first-run button') : null;
+    (target ?? listbox)?.focus({ preventScroll: true });
+  }
+
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) listbox?.focus({ preventScroll: true });
+    if (focused && root && !root.contains(document.activeElement)) focusPane();
   });
 
   function step(delta: number): void {
@@ -303,7 +310,7 @@
   bind:this={root}
   use:onStop={stopSelected}
   tabindex="-1"
-  onfocus={() => listbox?.focus({ preventScroll: true })}
+  onfocus={focusPane}
   {onkeydown}
   onfocusin={() => !mounting && hold()}
   onfocusout={(e) => {
@@ -348,18 +355,18 @@
       oncurrent={(id) => (panelId = id)}
     />
     {#if firstRun}
-      <EmptyState
-        icon={ICON_FOR.project}
-        title={t('Add a project to start.')}
-        body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
-      >
-        {#snippet actions()}
-          <Button variant="primary" onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
-          <button type="button" class="k-link" onclick={() => void dispatch('claude.setup')}
-            >{t('Set up with Claude')}</button
-          >
-        {/snippet}
-      </EmptyState>
+      <div class="first-run">
+        <EmptyState
+          icon={ICON_FOR.project}
+          title={t('Add a project to start.')}
+          body={t('Pick a folder with a git repository. Kelta finds its repos and remotes.')}
+        >
+          {#snippet actions()}
+            <Button onclick={() => ui.openSheet('project_new')}>{t('Add project...')}</Button>
+            <Button onclick={() => void dispatch('claude.setup')}>{t('Set up with Claude')}</Button>
+          {/snippet}
+        </EmptyState>
+      </div>
     {:else if all.length === 0}
       <EmptyState
         icon={ICON_FOR.overview}
@@ -382,7 +389,7 @@
     <div
       class="lanes"
       role="listbox"
-      tabindex="0"
+      tabindex={emptyFirstRun ? -1 : 0}
       data-page
       data-testid="home-listbox"
       bind:this={listbox}
@@ -503,7 +510,7 @@
   .lanes {
     outline: none;
   }
-  .home:has(.lanes:focus-visible) {
+  .home:has(.lanes:focus-visible .lane) {
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
   .list {
@@ -513,6 +520,17 @@
     overflow-x: hidden;
     scrollbar-gutter: stable; /* no width shift when 200 rows overflow */
     padding: 0 var(--k-s3);
+  }
+  .first-run {
+    display: grid;
+    place-items: center;
+  }
+  .list:not(:has(.lane)) .first-run {
+    height: 100%;
+  }
+  .first-run :global(.k-empty) {
+    align-items: center;
+    text-align: center;
   }
   .stations {
     display: grid;

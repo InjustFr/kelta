@@ -265,7 +265,9 @@ test.describe('settings pane', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Keys: prefix fields first, filter, press keys, inline clash, reset (#476)', async ({ page }) => {
+  test('Keys: prefix fields first, filter, press keys, inline clash, reset (#476, #768)', async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${HARNESS}?view=settings&section=keys`);
@@ -306,6 +308,10 @@ test.describe('settings pane', () => {
     await expect(split).toContainText('Unbound');
     await expect(split).toContainText('Changed');
     await expect(detach).toContainText('Changed');
+    const xs = await page
+      .getByTestId('record')
+      .evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().x)))]);
+    expect(xs).toHaveLength(1);
 
     await page.getByRole('button', { name: /^Conflicts/ }).click();
     await expect(detach).toHaveCount(0);
@@ -315,6 +321,41 @@ test.describe('settings pane', () => {
     await page.getByRole('button', { name: 'Reset Split right to default' }).click();
     await expect(split).not.toContainText('Unbound');
     expect(errors).toEqual([]);
+  });
+
+  test('every pane: a description under its title, never two headings in a row (#768)', async ({ page }) => {
+    await page.goto(`${HARNESS}?view=settings&section=general`);
+    const nav = page.getByRole('navigation', { name: 'Settings sections' });
+    const main = page.getByTestId('settings-pane').locator('main');
+    const ids = await nav
+      .locator('[data-section]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-section')!));
+    for (const id of ids) {
+      await nav.locator(`[data-section="${id}"]`).click();
+      await expect(main.getByTestId('settings-section').first()).toBeVisible();
+      await expect(main.getByText('Loading settings…')).toHaveCount(0);
+      await expect(main.locator('.k-spinner')).toHaveCount(0);
+      const shape = await main.evaluate((m) => {
+        const heading = (e?: Element) => !!e?.matches('h1, h2, h3, h4, h5, h6');
+        const seq: Element[] = [];
+        const walk = document.createTreeWalker(m, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const el = n instanceof Element ? n : n.parentElement!;
+          if (n instanceof Element ? !n.matches('input, select, textarea, table') : !n.textContent!.trim())
+            continue;
+          if (!el.checkVisibility()) continue;
+          const owner = el.closest('h1, h2, h3, h4, h5, h6') ?? el;
+          if (seq.at(-1) !== owner) seq.push(owner);
+        }
+        return {
+          blurb: seq[0]?.tagName === 'H1' && !!seq[1]?.closest('.blurb'),
+          pairs: seq.flatMap((e, i) =>
+            heading(e) && heading(seq[i + 1]) ? [`${e.textContent} → ${seq[i + 1]!.textContent}`] : [],
+          ),
+        };
+      });
+      expect(shape, id).toEqual({ blurb: true, pairs: [] });
+    }
   });
 });
 

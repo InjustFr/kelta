@@ -34,7 +34,12 @@
     {/if}
   {/snippet}
   {#snippet after()}
-    <SettingsGroup heading={t('Colours')} data-testid="terminal-colours" data-group="Colours">
+    <SettingsGroup
+      heading={t('Colours')}
+      description={t('The theme used in dark mode and the one used in light mode.')}
+      data-testid="terminal-colours"
+      data-group="Colours"
+    >
       {#if props.layer === 'global'}<ThemePicker />{:else}<p class="note" data-testid="theme-note">
           {t('Themes are chosen in global settings.')}
         </p>{/if}

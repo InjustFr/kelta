@@ -10,15 +10,19 @@ const listbox = (p: Page) => p.getByTestId('home-listbox');
 const block = (p: Page) => pane(p).locator('.k-empty');
 
 /** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
-async function firstRun(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+async function firstRun(page: Page, setupSession = false): Promise<void> {
+  await page.addInitScript((setup) => {
     window.__keltaMockInit = (s) => {
       s.projects = s.projects.filter((p) => p.builtin);
-      s.sessions = s.sessions.filter((x) => x.project_id === 'home' && x.kind.type !== 'claude');
+      const claude = s.sessions.find((x) => x.kind.type === 'claude');
+      if (setup && claude) claude.project_id = 'home';
+      s.sessions = s.sessions.filter(
+        (x) => x.project_id === 'home' && (x.kind.type !== 'claude' || x === claude),
+      );
       s.outside = [];
       s.workflowRuns = [];
     };
-  });
+  }, setupSession);
   await page.goto('/');
   await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
   await expect(pane(page)).toBeVisible();
@@ -56,6 +60,36 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   await page.keyboard.press('Escape');
   await block(page).getByRole('button', { name: 'Set up with Claude' }).click();
   await expect.poll(async () => (await callsOf(page, 'claude_setup')).length).toBe(1);
+});
+
+test('first run: a centred block, Add project... and Set up with Claude as equal buttons, no ring on the pane (#768)', async ({
+  page,
+}) => {
+  await firstRun(page);
+  const add = block(page).getByRole('button', { name: 'Add project...' });
+  const claude = block(page).getByRole('button', { name: 'Set up with Claude' });
+  expect(await claude.getAttribute('class')).toBe(await add.getAttribute('class'));
+  expect((await claude.boundingBox())!.height).toBe((await add.boundingBox())!.height);
+  const b = (await block(page).boundingBox())!;
+  const list = (await page.getByTestId('home-list').boundingBox())!;
+  expect(Math.abs(b.x + b.width / 2 - (list.x + list.width / 2))).toBeLessThan(12);
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await expect(listbox(page)).toHaveAttribute('tabindex', '-1');
+  await expect(add).toBeFocused();
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Tab');
+  await expect(claude).toBeFocused();
+  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  await expect(pane(page)).toHaveCSS('outline-style', 'none');
+});
+
+test('first run: the setup session row stays on screen under the block (#768)', async ({ page }) => {
+  await firstRun(page, true);
+  const row = pane(page).locator('[id^="home-row-"]').first();
+  await expect(row).toBeVisible();
+  const list = (await page.getByTestId('home-list').boundingBox())!;
+  const r = (await row.boundingBox())!;
+  expect(r.y).toBeLessThan(list.y + list.height);
 });
 
 test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({
