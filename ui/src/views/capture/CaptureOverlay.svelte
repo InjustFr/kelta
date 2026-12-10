@@ -34,7 +34,7 @@
   const rail = railProjects();
   const want = captureProject();
   let projectId = $state<ProjectId>(rail.find((p) => p.id === want)?.id ?? rail[0]?.id ?? 'home');
-  let text = $state('');
+  let text = $state(ui.paletteQuery);
   let tries = $state(false); // Try 3 ways (#672): one start, then off again
   const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
   const keyHint = t('{start} Start · {ticket} File ticket · {tries} Try 3 ways · {project} Project', {
@@ -371,6 +371,7 @@
     bottom: calc((var(--k-control-height) - 16px) / 2);
     left: var(--k-space-3);
     color: var(--k-fg-subtle);
+    pointer-events: none;
   }
 
   .capture :global(textarea) {

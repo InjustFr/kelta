@@ -38,7 +38,7 @@ export interface SheetEntry {
 
 export class UiStore {
   overlay = $state<OverlayKey | null>(null);
-  /** Initial query for the palette (e.g. "Move SHOP-142 to…"). */
+  /** Initial text of the palette (e.g. "Move SHOP-142 to…") or of the New sheet (capture.open's `text`). */
   paletteQuery = $state('');
   sheets = $state<SheetEntry[]>([]);
   /** pickProject's project picker (overlay 'switcher'): its placeholder and pending answer, while set. */

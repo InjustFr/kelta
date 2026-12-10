@@ -10,8 +10,11 @@
     buildItems,
     GROUP_ORDER,
     itemText,
+    newWorkItem,
     parseQuery,
     projectItems,
+    recentItems,
+    rememberRecent,
     ticketItems,
     type PaletteItem,
   } from './sources';
@@ -43,12 +46,16 @@
   const results = $derived.by((): PaletteItem[] => {
     const { groups, text: q } = parsed;
     const pool = groups ? base.filter((i) => groups.includes(i.group)) : base;
-    const local = rank(pool, q, itemText, 60);
+    const local = rank(pool, q, itemText, 60).sort(
+      (a, b) => Number(a.missing === true) - Number(b.missing === true),
+    );
     if (q === '') {
       // Section order; inside Work the most urgent state first (buildItems).
-      return [...local].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+      local.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+      return groups || projectsOnly ? local : [...recentItems(base), ...local];
     }
-    return [...local, ...(wantsTickets ? ticketItems(hits) : [])];
+    const found = [...local, ...(wantsTickets ? ticketItems(hits) : [])];
+    return found.length > 0 || groups || projectsOnly ? found : [newWorkItem(q)];
   });
 
   $effect(() => {
@@ -82,6 +89,8 @@
     const item = results.find((r) => r.id === id);
     // ui.pickProject's resolvePick closes the overlay itself: closing first would settle the pick with null.
     if (!projectsOnly) onclose();
+    const picked = id.replace(/^recent:/, '');
+    if (base.some((b) => b.id === picked && b.group === 'Actions')) rememberRecent(picked);
     if (item) void Promise.resolve((alt && item.open ? item.open : item.run)());
   }
 </script>

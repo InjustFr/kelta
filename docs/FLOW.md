@@ -291,7 +291,7 @@ The Queue's other keys:
 | `S` / `J` / `K` | Next up rows: start the top ones / move the row down / up |
 | `1`–`9` | answer the selected row's Claude question (§3.2) |
 | `.` | show every action of the brief |
-| `N` | New (quick capture) |
+| `N` | New work |
 | `P` | Park the work row (same gate as the work menu's `P`) |
 | `/` | filter on id, title, project, branch |
 | `⇧⌘R` | refresh |
