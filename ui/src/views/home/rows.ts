@@ -28,6 +28,7 @@ import { sessionTitle } from '../../shell/labels';
 import { closePaneAndStop, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
 import { prOf } from '../work/live';
+import { shipState } from '../work/phase';
 
 /** Group order: what needs you first. */
 export const GROUPS = [
@@ -326,10 +327,10 @@ export const DECISION_WORD: Record<DecisionKind, string> = {
 function reviewReady(item: WorkItem | null): boolean {
   if (!item || item.kind === 'review' || item.state.kind !== 'pr_open' || item.auto_finish) return false;
   const pr = prOf(item);
-  return !!pr && !pr.draft && pr.ci === 'success';
+  return !!pr && !pr.draft && shipState(pr) === 'ready_to_merge';
 }
 
-/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green and merges by hand; a row of attempts at its turn is the keep-one decision (#673). */
+/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green or has no CI, merges cleanly and merges by hand; a row of attempts at its turn is the keep-one decision (#673). */
 export function kindOf(r: Pick<BaseRow, 'state' | 'item' | 'attempts'>): DecisionKind | null {
   if (r.state === 'needs') return 'question';
   if (r.state === 'failed') return 'failed';
