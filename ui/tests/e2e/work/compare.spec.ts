@@ -109,7 +109,7 @@ test.describe('compare attempts', () => {
     await page.keyboard.press('t');
     await expect(page.getByTestId('compare')).toBeVisible();
     await expect(page.getByTestId('session-left')).toBeHidden();
-    await expect(page.getByTestId('story-pr-ship')).toBeHidden();
+    await expect(page.getByTestId('story-pr-ship')).toHaveCount(0);
   });
 
   test('Back from a diff refocuses the page and → moves the ring', async ({ page }) => {

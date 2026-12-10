@@ -318,7 +318,7 @@
         data-testid="session-left"
         hidden={compare || (compact.current && side === 'centre')}
       >
-        {#if tasks.length && (!compact.current || side === 'plan')}
+        {#if tasks.length && !compare && (!compact.current || side === 'plan')}
           <Section
             title={t("Claude's plan")}
             icon={ICON_FOR.tasks}
@@ -332,7 +332,7 @@
             <ClaudeTasks {tasks} testid="session-task-list" />
           </Section>
         {/if}
-        {#if item}
+        {#if item && !compare}
           {#if !compact.current || side === 'pr'}<PullRequest {item} open />{/if}
           {#if !compact.current || side === 'log'}<Log {item} />{/if}
         {/if}
