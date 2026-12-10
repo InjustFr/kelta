@@ -204,15 +204,24 @@
   let listbox = $state<HTMLElement>();
   let list = $state<HTMLElement>();
 
-  const emptyFirstRun = $derived(firstRun && view.length === 0);
+  const listed = $derived(all.length > 0);
 
   function focusPane(): void {
-    const target = emptyFirstRun ? root?.querySelector<HTMLElement>('.first-run button') : null;
-    (target ?? listbox)?.focus({ preventScroll: true });
+    const target = listed
+      ? listbox
+      : root?.querySelector<HTMLElement>('.first-run button, [data-testid="home-new-work"]');
+    target?.focus({ preventScroll: true });
   }
 
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) focusPane();
+    if (focused && root && !root.contains(document.activeElement)) untrack(focusPane);
+  });
+
+  $effect(() => {
+    void listed;
+    const active = document.activeElement;
+    if (untrack(() => focused) && (!active || active === document.body || active === listbox))
+      untrack(focusPane);
   });
 
   function step(delta: number): void {
@@ -375,7 +384,7 @@
 >
   <p class="k-visually-hidden" aria-live="polite">{announce}</p>
   {#if all.length || emptyProjects.length}
-    <p class="headline k-type-status" data-testid="home-headline">
+    <h1 class="headline k-type-status" data-testid="home-headline">
       {#if !queued}<span class="calm">{t('Nothing needs you.') + ' '}</span>{/if}
       {#if !all.length}<span>{idlePhrase(emptyProjects.length)}</span>{/if}
       {#each headline as p, i (p.bucket)}
@@ -384,10 +393,10 @@
           data-bucket={p.bucket}
           aria-pressed={home.filter === p.bucket}
           onclick={() => (home.filter = home.filter === p.bucket ? null : p.bucket)}
-          >{p.text}{i === headline.length - 1 ? '.' : ','}</button
+          >{p.text}<span aria-hidden="true">{i === headline.length - 1 ? '.' : ','}</span></button
         >
       {/each}
-    </p>
+    </h1>
   {/if}
   <SinceYouLooked bind:this={since} {shown} />
   <div class="list" class:toasted={toasts.list.length > 0} data-testid="home-list" bind:this={list}>
@@ -399,7 +408,7 @@
       {shown}
       onleave={() => {
         home.selId = null;
-        listbox?.focus({ preventScroll: true });
+        focusPane();
       }}
       oncurrent={(id) => {
         panelId = id;
@@ -438,14 +447,15 @@
         <span class="state">{t('Status')}</span><span class="when">{t('In state')}</span>
       </div>
     {/if}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="lanes"
-      role="listbox"
-      tabindex={emptyFirstRun ? -1 : 0}
+      role={listed ? 'listbox' : undefined}
+      tabindex={listed ? 0 : undefined}
       data-page
       data-testid="home-listbox"
       bind:this={listbox}
-      aria-label={t('Home')}
+      aria-label={listed ? t('Home') : undefined}
       aria-activedescendant={cur ? `home-row-${cur.id}` : undefined}
     >
       {#each view as lane (lane.key)}
@@ -586,10 +596,7 @@
   .home:focus-visible {
     box-shadow: none;
   }
-  .lanes:focus-visible .head[aria-current='true'] {
-    box-shadow: inset 0 0 0 2px var(--k-focus);
-  }
-  .lanes:focus-visible:not(:has(:global(.row.selected), .head[aria-current='true'])) {
+  .lanes:focus-visible:not(:has(:global(.row.selected))) {
     box-shadow: inset 0 0 0 2px var(--k-focus);
   }
   .lanes:focus-visible :global(.row.selected) {
@@ -599,7 +606,7 @@
   }
   @media (forced-colors: active) {
     .lanes:focus-visible,
-    .lanes:focus-visible .head[aria-current='true'] {
+    .home:focus-within .head[aria-current='true'] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

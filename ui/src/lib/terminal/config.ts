@@ -20,6 +20,7 @@ export interface TerminalConfig {
   confirmMultilinePaste: boolean;
   shiftEnter: Record<string, ShiftEnter>;
   minimumContrastRatio: number;
+  screenReaderMode: boolean;
   theme: ThemeMode | Colors;
 }
 
@@ -41,6 +42,7 @@ export const DEFAULT_CONFIG: TerminalConfig = {
   confirmMultilinePaste: true,
   shiftEnter: { claude: 'esc-cr', default: 'passthrough' },
   minimumContrastRatio: 1,
+  screenReaderMode: false,
   theme: 'dark',
 };
 
@@ -64,6 +66,7 @@ export function configFromSettings(
     confirmMultilinePaste: t.confirm_multiline_paste,
     shiftEnter: { ...t.shift_enter },
     minimumContrastRatio: t.minimum_contrast_ratio,
+    screenReaderMode: t.screen_reader_mode,
     theme,
   };
 }

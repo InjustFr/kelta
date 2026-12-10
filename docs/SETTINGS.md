@@ -103,6 +103,7 @@ Every sheet and dialog follows the same keys, which are not rebindable: `Tab` / 
 | `shell_integration` | enum(auto\|off) | `auto` | zsh, bash (not macOS `/bin/bash` 3.2) and fish load Kelta's scripts from `<data>/shell/`: folder (OSC 7) and command marks (OSC 133 A/C/D). Explicit programs are never touched; `off` = shells spawn as before |
 | `env` | map<str,str> | `{}` | added to every session |
 | `minimum_contrast_ratio` | float | `1` | xterm option |
+| `screen_reader_mode` | bool | `false` | xterm `screenReaderMode`: an accessibility tree screen readers (VoiceOver, Orca) read; applied live to open terminals |
 | `session_host` | enum(inprocess\|daemon) | `daemon` | restart; global. `daemon` = PTYs live in `keltad`: sessions survive quit and re-attach on the next start (falls back to `inprocess` when keltad cannot start) |
 
 ### [linux.graphics]  (x-kelta-scope global, x-kelta-restart; read by `platform::pre_init` with a minimal TOML parse)

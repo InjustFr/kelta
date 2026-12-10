@@ -33,9 +33,7 @@ async function firstRun(page: Page, setupSession = false): Promise<void> {
   await expect(pane(page)).toBeVisible();
 }
 
-/** Projects, every session, outside session and run gone: Home has nothing to list. */
-async function nothingRunning(page: Page, key = false): Promise<void> {
-  await boot(page, 'macos');
+async function emptyHome(page: Page): Promise<void> {
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
@@ -44,9 +42,15 @@ async function nothingRunning(page: Page, key = false): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
+}
+
+/** Projects, every session, outside session and run gone: Home has nothing to list. */
+async function nothingRunning(page: Page, key = false): Promise<void> {
+  await boot(page, 'macos');
+  await emptyHome(page);
   if (key) await page.keyboard.press('Meta+0');
   else await page.getByTestId('header-home').click();
-  await expect(listbox(page)).toBeFocused();
+  await expect(newWork(page)).toBeFocused();
 }
 
 test('first run: Home shows Add a project to start, Add project... opens the project sheet', async ({
@@ -105,7 +109,8 @@ test('first run: a top-left block, Add project... and Set up with Claude as equa
   const list = (await page.getByTestId('home-list').boundingBox())!;
   expect(b.x - list.x).toBeLessThan(24);
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
-  await expect(listbox(page)).toHaveAttribute('tabindex', '-1');
+  await expect(listbox(page)).not.toHaveAttribute('tabindex');
+  expect(await page.getByTestId('home-list').ariaSnapshot()).not.toMatch(/^\s*- (listbox|status)\b/m);
   await expect(add).toBeFocused();
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
@@ -123,6 +128,28 @@ test('first run: the setup session row stays on screen under the block (#768)', 
   const list = (await page.getByTestId('home-list').boundingBox())!;
   const r = (await row.boundingBox())!;
   expect(r.y).toBeLessThan(list.y + list.height);
+});
+
+test('the last row dropped under a focused listbox: focus moves to the first control, not body', async ({
+  page,
+}) => {
+  await boot(page, 'macos');
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
+    mock.state.sessions.length = 0;
+    mock.emit({ type: 'outside.removed', id: 'out-1' });
+    mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.run_id === 'wf_f6a7b8c9');
+    mock.emit({ type: 'workflow.updated', run: {} as never });
+  });
+  await page.getByTestId('header-home').click();
+  const failed = pane(page).locator('[id="home-row-wf_f6a7b8c9"]');
+  await failed.click();
+  await expect(listbox(page)).toBeFocused();
+  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press('Meta+Backspace');
+  await expect(listbox(page)).not.toHaveAttribute('role');
+  await expect(newWork(page)).toBeFocused();
 });
 
 test('projects, nothing running: the open projects as headers; j then Enter opens capture on that project', async ({
@@ -156,6 +183,20 @@ test('projects, nothing running: a New work button opens the capture sheet (#798
   await expect(button).toHaveClass(/primary/);
   await button.click();
   await expect(page.getByTestId('capture')).toBeVisible();
+});
+
+test('projects, nothing running: capture opened from New work keeps its field focused once work fills Home', async ({
+  page,
+}) => {
+  await nothingRunning(page);
+  await newWork(page).click();
+  const field = page.locator('#capture-text');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('do a thing');
+  await page.keyboard.press('Meta+Enter');
+  await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+  await expect(listbox(page)).toHaveAttribute('role', 'listbox');
+  await expect(field).toBeFocused();
 });
 
 test('first run: a specimen lane at Plan under the buttons, no New work and no Move (#819)', async ({
@@ -219,23 +260,22 @@ for (const width of [1440, 1000]) {
   });
 }
 
-test('projects, nothing running: ⌘0, Shift+Tab, Tab draw no frame on the pane, the ring on the focused control (#819)', async ({
+test('projects, nothing running: ⌘0 focuses New work, no listbox or status in the tree, the pane frameless (#819, #857)', async ({
   page,
 }) => {
   await nothingRunning(page, true);
+  await expect(newWork(page)).toBeFocused();
+  await expect(newWork(page)).toHaveCSS('outline-style', 'solid');
   await expect(pane(page)).toHaveCSS('box-shadow', 'none');
   await expect(pane(page)).toHaveCSS('outline-style', 'none');
-  await expect(pane(page).locator('[data-testid="home-lane-head"][aria-current="true"]')).not.toHaveCSS(
-    'box-shadow',
-    'none',
-  );
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByTestId('home-new-work')).toBeFocused();
-  await expect(page.getByTestId('home-new-work')).toHaveCSS('outline-style', 'solid');
-  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
-  await page.keyboard.press('Tab');
-  await expect(listbox(page)).toBeFocused();
-  await expect(pane(page)).toHaveCSS('box-shadow', 'none');
+  expect(await page.getByTestId('home-list').ariaSnapshot()).not.toMatch(/^\s*- (listbox|status)\b/m);
+  await expect(listbox(page)).not.toHaveAttribute('tabindex');
+  await expect(block(page)).toHaveCount(0);
+  const heads = pane(page).getByTestId('home-lane-head');
+  await expect(heads.nth(0)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('j');
+  await expect(heads.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(newWork(page)).toBeFocused();
 });
 
 test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stays frameless (#819)', async ({
