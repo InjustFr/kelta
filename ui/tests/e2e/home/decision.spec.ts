@@ -258,6 +258,19 @@ test('a failed decision offers Retry, Open and a keyboard Drop', async ({ page }
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
 
+test('a click landing on a panel that just appeared does nothing', async ({ page }) => {
+  await boot(page);
+  await only(page, { [SESSIONS.shopClaude]: { status: 'error', lifecycle: 'live' } });
+  await expect(panel(page)).toHaveAttribute('data-kind', 'failed');
+  const retry = page.getByTestId('decision-option').first();
+  await retry.dispatchEvent('click');
+  await panel(page).getByRole('button', { name: 'Drop' }).dispatchEvent('click');
+  await expect(page.getByTestId('toasts')).not.toContainText('Dropped');
+  await page.waitForTimeout(GUARD);
+  await panel(page).getByRole('button', { name: 'Drop' }).click();
+  await expect(page.getByTestId('toasts')).toContainText('Dropped');
+});
+
 test('Drop reaches a failed decision once the lane picked in the list has left it', async ({ page }) => {
   await boot(page);
   await only(page, {});
@@ -277,7 +290,7 @@ test('Drop reaches a failed decision once the lane picked in the list has left i
   await expect(page.getByTestId('toasts')).toContainText('Dropped');
 });
 
-test('answering the only decision while Home is focused, a new decision mounts no panel and moves no row until blur', async ({
+test('answering the only decision while Home is focused, a new decision opens in place and 1 answers it', async ({
   page,
 }) => {
   await boot(page);
@@ -292,30 +305,26 @@ test('answering the only decision while Home is focused, a new decision mounts n
   await page.keyboard.press('1');
   await expect(panel(page)).toHaveCount(0);
   const boxes = () =>
-    page.getByTestId('home-row').evaluateAll((l) =>
-      l.map((e) => {
-        const b = e.getBoundingClientRect();
-        return [(e as HTMLElement).dataset.id!, b.x, b.y, b.width, b.height];
-      }),
-    );
+    page
+      .locator('[data-testid="home-lane"] [data-testid="home-row"]')
+      .evaluateAll((l) =>
+        l.map((e) => [(e as HTMLElement).dataset.id!, e.getBoundingClientRect().y] as const),
+      );
   const before = await boxes();
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
     const s = mock.state.sessions.find((x) => x.id === id)!;
-    Object.assign(s, { status: 'needs_input', attention: 'needs_input', status_at_ms: Date.now() });
+    Object.assign(s, { status_at_ms: Date.now() });
     if (s.claude) s.claude.question = { question: 'Second?', options: ['Gamma', 'Delta'], body_html: null };
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
-  }, REVIEW);
-  await expect(page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`)).toHaveAttribute(
-    'data-state',
-    'needs',
-  );
-  await expect(panel(page)).toHaveCount(0);
-  expect(await boxes()).toEqual(before);
+  }, SESSIONS.shopClaude);
+  await expect(question(page)).toHaveText('Second?', { timeout: 500 });
+  const after = await boxes();
+  expect(after).toEqual(before);
   await dismissToast(page);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.mouse.move(0, 0);
-  await expect(panel(page)).toHaveCount(1);
+  await page.waitForTimeout(GUARD);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('toasts')).toContainText('Answered: Gamma');
 });
 
 test('U after answering the only decision while Home is focused brings the panel back', async ({ page }) => {
