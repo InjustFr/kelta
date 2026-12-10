@@ -233,7 +233,7 @@
     font: var(--type-meta);
   }
 
-  @media (max-height: 699px), (max-width: 1099px) {
+  @media not all and (min-width: 1280px) and (min-height: 700px) {
     .ship {
       flex-direction: row;
       align-items: center;

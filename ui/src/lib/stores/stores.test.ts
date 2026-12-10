@@ -790,6 +790,17 @@ describe('ToastsStore', () => {
     vi.useRealTimers();
   });
 
+  it('the run-last toast is the newest non-undo action, never the undo toast (#816)', () => {
+    const store = new ToastsStore();
+    const open = { label: 'Open', command: 'decision.open', args: { id: 'r1' } };
+    store.push({ level: 'info', text: 'Needs you: x', action: open });
+    store.undoable('Dropped #1', vi.fn());
+    expect(store.lastActionable?.toast.action).toEqual(open);
+    store.clear();
+    store.undoable('Dropped #2', vi.fn());
+    expect(store.lastActionable).toBeNull();
+  });
+
   it('an error naming a setting offers to open it (#477)', () => {
     const store = new ToastsStore();
     store.error(

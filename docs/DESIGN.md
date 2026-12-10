@@ -160,6 +160,7 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-w-lane-title` | `300px` | Home title column; 240px in compact density |
 | `--k-w-lane-track` | `280px` | Home track column; 200px in compact density |
 | `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
+| `--k-w-toast` | `360px` | Toast stack width, fixed bottom-right above the key footer |
 | `--k-h-strip` | `80px` | session strip map; 40px in compact density |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
 | `--k-gutter-hit` | `12px` | pane gutter hit area |

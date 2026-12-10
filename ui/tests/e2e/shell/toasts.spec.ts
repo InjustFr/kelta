@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { boot, dispatch } from './helpers';
+
+const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+
+async function threeToasts(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const t = window.__kelta!.stores.toasts;
+    t.push(
+      {
+        level: 'info',
+        text: 'Needs you: SHOP-142',
+        action: { label: 'Open', command: 'overview.open', args: null },
+      },
+      { view: null, timeoutMs: 0 },
+    );
+    t.undoable('Dropped #138', () => {});
+    t.push({ level: 'error', text: 'Merging: base branch moved', action: null }, { timeoutMs: 0 });
+  });
+  await expect(page.getByTestId('toasts').locator('.k-toast')).toHaveCount(3);
+}
+
+function covered(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const stack = [...document.querySelectorAll('[data-testid="toasts"] .k-toast')].map((e) =>
+      e.getBoundingClientRect(),
+    );
+    return [...document.querySelectorAll<HTMLElement>(sel)]
+      .filter((el) => {
+        const b = el.getBoundingClientRect();
+        return (
+          b.width > 0 &&
+          stack.some((t) => b.left < t.right && t.left < b.right && b.top < t.bottom && t.top < b.bottom)
+        );
+      })
+      .map((el) => el.textContent?.trim() || sel);
+  }, selector);
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1200, 800],
+  [1000, 700],
+] as const) {
+  test(`at ${width}x${height} three toasts on Home cover no decision, headline, lane header, station header or time`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      window.__keltaMockInit = (state) => {
+        const tpl = state.sessions.find((x) => x.id.endsWith('0001'))!;
+        const statuses = ['needs_input', 'waiting_user', 'error', 'working'] as const;
+        for (let i = 0; i < 36; i++) {
+          const clone = structuredClone(tpl);
+          clone.id = `0199a6b2-0000-7000-8000-0000000b${String(i).padStart(4, '0')}`;
+          clone.project_id = state.projects[i % state.projects.length]!.id;
+          clone.status = statuses[i % statuses.length]!;
+          clone.attention = clone.status === 'needs_input' ? 'needs_input' : 'none';
+          clone.work_item_id = null;
+          clone.claude!.session_uuid = `8d0f1c1e-5c43-4a43-9e57-0b7f3c1b${String(i).padStart(4, '0')}`;
+          state.sessions.push(clone);
+        }
+      };
+    });
+    await boot(page);
+    await dispatch(page, 'overview.open');
+    await expect(page.getByTestId('decision-panel')).toBeVisible();
+    await expect(page.getByTestId('home-row').nth(30)).toBeAttached();
+    await threeToasts(page);
+    expect(
+      await covered(
+        page,
+        '[data-testid="decision-panel"], [data-testid="home-headline"], [data-testid="home-stations"], [data-testid="home-lane-head"], [data-testid="home-row"] .time',
+      ),
+    ).toEqual([]);
+  });
+
+  test(`at ${width}x${height} three toasts on a review page cover no header, strip, diff header, tab bar or ship panel button`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await page.evaluate((id) => {
+      const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
+      if (s) Object.assign(s, { status: 'done', attention: 'done' });
+    }, REVIEW);
+    await dispatch(page, 'overview.open');
+    await page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`).click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('diff-row').first()).toBeVisible();
+    await threeToasts(page);
+    expect(
+      await covered(
+        page,
+        '[data-testid="session-header"], [data-testid="strip-map"], [data-testid="diff-view"] > .title, [data-testid="diff-summary"], [data-testid="diff-view"] .files, [data-testid="session-page"] [role="tablist"], [data-testid="session-ship"] button',
+      ),
+    ).toEqual([]);
+  });
+}

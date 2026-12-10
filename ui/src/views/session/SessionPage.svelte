@@ -602,6 +602,13 @@
     }
   }
 
+  @media not all and (min-width: 1280px) and (min-height: 700px) {
+    .right {
+      height: 56px;
+      overflow: hidden;
+    }
+  }
+
   @media (max-width: 1099px) {
     .cols,
     .cols:has(> .right) {
