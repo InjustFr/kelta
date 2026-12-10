@@ -595,10 +595,13 @@ pub(crate) fn run_detail(
     let step_of = |a: &Agent| if a.phase.is_empty() { OTHER.to_owned() } else { a.phase.clone() };
     let failed_step = (run.outcome == RunOutcome::Failed)
         .then(|| {
-            let named = facts.list.iter().rev().find_map(|f| match &f.fact {
-                Fact::Failure { step, .. } => step.clone(),
-                _ => None,
-            });
+            let named = facts
+                .returned()
+                .filter_map(|f| match f {
+                    Fact::Failure { step, .. } => step.clone(),
+                    _ => None,
+                })
+                .last();
             let known = |t: &String| {
                 declared.iter().any(|(d, _)| d == t) || info.agents.iter().any(|a| &step_of(a) == t)
             };
@@ -841,7 +844,7 @@ impl Core {
     /// Each run's tracker ticket, cached per run id in `self.board` (a miss too).
     async fn link_tickets(&self, runs: impl Iterator<Item = &mut WorkflowBoardRun>) {
         for r in runs {
-            if r.project_id.is_none() {
+            if r.project_id.is_none() || r.ticket_key.is_none() {
                 continue;
             }
             let cached = self.board.lock().tickets.get(&r.run_id).cloned();
@@ -1528,6 +1531,27 @@ mod tests {
         let d = detail(home, &[], "wf_e").unwrap();
         let states: Vec<_> = d.steps.iter().map(|s| (s.title.as_str(), s.state)).collect();
         assert_eq!(states, [("Code", RunStepState::Done), ("PR", RunStepState::Failed)]);
+    }
+
+    #[test]
+    fn an_agents_mid_run_failure_does_not_pick_the_failed_step() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        script(home);
+        let sess = home.join(".claude/projects/-u-kelta/s1");
+        let review = json!({"kelta":{"v":1,"facts":[{"kind":"failure","reason":"blocking","step":"Code"}]}});
+        let journal = started("a1", "code-x", "Code")
+            + &result("a1")
+            + &started("a2", "review-x", "Review")
+            + &result_of("a2", &review)
+            + &started("a3", "pr-x", "PR")
+            + &result("a3");
+        let fin = r#"{"workflowName":"ticket-pass","status":"error","error":"Error: boom"}"#;
+        run(&sess, "wf_m", &journal, Some(fin));
+        let d = detail(home, &[], "wf_m").unwrap();
+        let failed: Vec<_> =
+            d.steps.iter().filter(|s| s.state == RunStepState::Failed).map(|s| s.title.as_str()).collect();
+        assert_eq!(failed, ["PR"]);
     }
 
     #[test]

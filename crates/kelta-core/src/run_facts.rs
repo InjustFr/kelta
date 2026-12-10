@@ -149,7 +149,7 @@ impl Facts {
         }
     }
 
-    fn returned(&self) -> impl Iterator<Item = &Fact> {
+    pub(crate) fn returned(&self) -> impl Iterator<Item = &Fact> {
         self.list.iter().filter(|f| f.source == FactSource::Result).map(|f| &f.fact)
     }
 
