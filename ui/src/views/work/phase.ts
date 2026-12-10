@@ -169,7 +169,8 @@ const STEP_DOING: Record<string, string> = {
   tracker_side_effects: msg('updating the ticket'),
   persist: msg('saving the work item'),
 };
-const doing = (step: string): string => (STEP_DOING[step] ? t(STEP_DOING[step]) : step.replace(/_/g, ' '));
+export const doing = (step: string): string =>
+  STEP_DOING[step] ? t(STEP_DOING[step]) : step.replace(/_/g, ' ');
 
 /** The first matching row of FLOW §2.2 wins. `claude` is the item's Claude session (its `status`).
  *  A parked item (#142) keeps its phase; its quiet lamp (none, activity, done) turns `parked`. */

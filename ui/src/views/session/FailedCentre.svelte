@@ -14,7 +14,7 @@
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
-  import { openPage } from './page';
+  import { openPage, retryLabel } from './page';
 
   interface Props {
     row: BaseRow;
@@ -105,7 +105,7 @@
       data-testid="failed-retry"
       disabled={!!blocked}
       title={blocked ?? undefined}
-      onclick={retry}><span class="num">1</span>{t('Retry')}</Button
+      onclick={retry}><span class="num">1</span>{retryLabel(row)}</Button
     >
     <Button size="sm" data-testid="failed-terminal" onclick={() => void openRow(row)}
       ><span class="num">2</span>{t('Open terminal')}</Button
