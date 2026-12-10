@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sheetRegistry } from '$app/registry';
 
@@ -52,7 +52,6 @@ import {
   projectItems,
   recentItems,
   rememberRecent,
-  runItems,
   sessionItems,
   workItems,
   settingsItems,
@@ -234,13 +233,14 @@ describe('plugin subject actions in the palette', () => {
 });
 
 describe('palette sources', () => {
-  it('lists the sessions of every project with their status, needing-input first', () => {
+  it('lists shells and editors, not the Claude sessions a work row stands for (#872)', () => {
     const items = sessionItems();
-    expect(items).toHaveLength(12);
-    // Sessions of a work item are told apart by its key.
-    expect(items.map((i) => i.label)).toContain('SHOP-155 claude');
-    expect(items[0]!.state).toBe('needs');
-    expect(items[0]!.project).toBe('Billing');
+    const ids = items.map((i) => i.id);
+    expect(ids).toContain('session:0199a6b2-0000-7000-8000-000000000002');
+    expect(ids).toContain('session:0199a6b2-0000-7000-8000-000000000006');
+    expect(ids).not.toContain('session:0199a6b2-0000-7000-8000-000000000001');
+    expect(ids).not.toContain('session:0199a6b2-0000-7000-8000-000000000005');
+    expect(ids).not.toContain('session:0199a6b2-0000-7000-8000-000000000012');
     expect(items.every((i) => i.group === 'Work')).toBe(true);
   });
 
@@ -249,8 +249,36 @@ describe('palette sources', () => {
     const rows = homeRows(Date.now(), true);
     const own = rows.filter((r) => r.session && !r.run);
     expect(own.length).toBeGreaterThan(0);
-    const items = new Map(sessionItems().map((i) => [i.id, i]));
-    for (const r of own) expect(items.get(`session:${r.session!.id}`)!.state, r.id).toBe(r.state);
+    const items = new Map(workItems().map((i) => [i.id, i]));
+    for (const r of own) {
+      expect(items.get(`work:${r.item?.id ?? r.session!.work_item_id ?? r.id}`)!.state, r.id).toBe(r.state);
+    }
+  });
+
+  it('one work is one row: SHOP-142 item, Claude session and run (#872)', async () => {
+    await workflowRuns.load();
+    const w = work.all.find((x) => x.ticket?.key === 'SHOP-142')!;
+    const rows = workItems().filter((i) => i.label.startsWith('SHOP-142'));
+    expect(rows.map((i) => i.id)).toEqual([`work:${w.id}`]);
+    void rows[0]!.run();
+    await vi.waitFor(() => expect(ui.page?.id).toBe('0199a6b2-0000-7000-8000-000000000001'));
+    expect(ui.view).toBe('overview');
+  });
+
+  it('a run folded into a Home row joins its work (#872)', async () => {
+    await workflowRuns.load();
+    const bill = work.all.find((x) => x.ticket?.key === '4567')!;
+    const items = workItems();
+    expect(items.find((i) => i.keywords?.includes('Retry failed webhooks'))!.id).toBe(`work:${bill.id}`);
+    expect(items.some((i) => i.id === 'work:wf_e5f6a7b8')).toBe(false);
+  });
+
+  it('a run of no open work is its own row and opens its page (#872)', async () => {
+    await workflowRuns.load();
+    const item = workItems().find((i) => i.id === 'work:wf_f6a7b8c9')!;
+    expect([item.icon, item.state, item.label]).toEqual(['workflow', 'failed', '#138 Validate coupon codes']);
+    void item.run();
+    await vi.waitFor(() => expect(ui.page?.id).toBe('wf_f6a7b8c9'));
   });
 
   it('lists unfinished work items with project and state, the key once (#660)', () => {
@@ -526,7 +554,8 @@ describe('palette sources', () => {
 
   it('a run with 7 phases names the same current station on Home, its page and the palette (#754)', async () => {
     await workflowRuns.load();
-    const base = workflowRuns.list.find((r) => r.phases.length === 7)!;
+    const base = workflowRuns.list.find((r) => r.ticket_key === 'SHOP-142')!;
+    const w = work.all.find((x) => x.ticket?.key === 'SHOP-142')!;
     workflowRuns.list = workflowRuns.list.map((r) =>
       r.run_id === base.run_id ? { ...r, phase: 'Code' } : r,
     );
@@ -534,15 +563,14 @@ describe('palette sources', () => {
     const now = stations(row).find((s) => s.state === 'now' || s.state === 'failed')!.title;
     expect(now).toBe('Code');
     expect(trackOf(row).station).toBe(now);
-    expect(runItems().find((i) => i.id === `run:${row.id}`)!.detail).toContain(now);
+    expect(workItems().find((i) => i.id === `work:${w.id}`)!.detail).toContain(now);
   });
 
   it('every row shows an object, state or command icon (#767)', async () => {
     await workflowRuns.load();
     for (const i of buildItems()) expect(Boolean(i.icon || i.state), i.id).toBe(true);
-    const runs = buildItems().filter((i) => i.id.startsWith('run:'));
+    const runs = buildItems().filter((i) => i.id.startsWith('work:wf_'));
     expect(runs.length).toBeGreaterThan(0);
-    expect(runs.every((i) => i.id.startsWith('run:wf_'))).toBe(true);
     expect(runs.every((i) => i.icon === 'workflow' && i.state)).toBe(true);
   });
 

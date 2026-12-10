@@ -1,4 +1,5 @@
 // Home's rows (#658) from the stores: which Claude sessions and runs it lists, how a row opens, and ⌘J / ⌘⇧J over them (§10). Their lanes: ./lanes.
+import { dispatch } from '$lib/actions';
 import { msg, t } from '$lib/i18n/index.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
@@ -404,5 +405,5 @@ export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   hud.show(
     `${t(DECISION_WORD[kindOf(row)!])} · ${row.key ?? row.title}, ${t('{i} of {n}', { i: i + 1, n: queue.length })}`,
   );
-  await openRow(row);
+  await (row.outside ? openRow(row) : dispatch('decision.open', { id: row.id }));
 }

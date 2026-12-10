@@ -85,6 +85,7 @@ export async function activeProject(page: Page): Promise<string | null> {
 export const SESSIONS = {
   shopClaude: '0199a6b2-0000-7000-8000-000000000001',
   shopNvim: '0199a6b2-0000-7000-8000-000000000002',
+  billingNvim: '0199a6b2-0000-7000-8000-000000000006',
   billingClaude: '0199a6b2-0000-7000-8000-000000000005',
   billingExited: '0199a6b2-0000-7000-8000-000000000007',
 } as const;
