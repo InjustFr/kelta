@@ -82,9 +82,24 @@ test('two questions: 2 answers the first, then the second shows as 1 of 1', asyn
   await page.keyboard.press('2');
   await expect(meta(page)).toContainText('1 of 1');
   await expect(question(page)).toHaveText('Second?');
+  await expect(panel(page).getByTestId('decision-next')).toHaveCount(0);
   await expect(page.getByTestId('toasts')).toContainText('Answered: Beta');
   await dismissToast(page);
   await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.join(''))).toContain('Beta');
+});
+
+test('the next and previous buttons move between decisions (#798)', async ({ page }) => {
+  await twoQuestions(page);
+  await expect(meta(page)).toContainText('1 of 2');
+  await panel(page).getByTestId('decision-next').click();
+  await expect(meta(page)).toContainText('2 of 2');
+  await expect(question(page)).toHaveText('Second?');
+  await panel(page).getByTestId('decision-prev').click();
+  await expect(meta(page)).toContainText('1 of 2');
+  await expect(question(page)).toHaveText('First?');
+  await panel(page).getByTestId('decision-prev').click();
+  await expect(meta(page)).toContainText('2 of 2');
+  await expect(panel(page).getByTestId('decision-next')).toHaveAttribute('aria-label', 'Next decision');
 });
 
 test('the open decision stays in its lane: each lane counts its needs-you rows, J/K reach the row and a digit answers the panel', async ({

@@ -30,7 +30,7 @@ import {
   toggleFocusedPaneWindow,
   toggleZoomFocused,
 } from './nav';
-import { navStep, toggleNow } from './jumplist';
+import { flushJump, navStep, toggleNow } from './jumplist';
 import { listScope } from './scope.svelte'; // also wires the layout migration's scope (#409) before any layout loads
 import { sidebar } from './sidebar-state.svelte';
 import { stopAction } from './stop.svelte';
@@ -193,6 +193,16 @@ registerAction('session.stop', () => stopAction());
 // Mod+J / Mod+Shift+J: Needs you, then Failed, across sessions and runs (DIRECTION §10); loaded on first use.
 registerAction('attention.next', async () => (await import('../views/home/rows')).nextAttention(1));
 registerAction('attention.prev', async () => (await import('../views/home/rows')).nextAttention(-1));
+registerAction('decision.open', async (args) => {
+  const [{ homeRows }, { openPage }] = await Promise.all([
+    import('../views/home/rows'),
+    import('../views/session/page'),
+  ]);
+  flushJump();
+  const r = homeRows().find((x) => x.id === args?.id);
+  openView('overview');
+  if (r) openPage(r);
+});
 // The Open action of a started workflow run's toast (#233).
 registerAction('session.reveal', async (args) => {
   if (typeof args?.session_id === 'string') await revealSession(args.session_id);
