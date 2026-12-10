@@ -205,7 +205,24 @@ test('a double click on a row title opens once and never clicks inside the page 
       if ((e.target as Element).closest('[data-testid="session-page"]')) w.pageClicks++;
     });
   }, REVIEW);
-  await row(page, REVIEW).locator('.title').dblclick();
+  const title = row(page, REVIEW).locator('.title');
+  await title.click();
+  const merge = (await page.getByRole('button', { name: /Merge when ready/ }).boundingBox())!;
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  const at = (await title.boundingBox())!;
+  await page.getByTestId('home-list').evaluate(
+    (l, dy) => {
+      l.style.paddingBottom = '900px';
+      l.scrollTop += dy;
+    },
+    at.y + at.height / 2 - (merge.y + merge.height / 2),
+  );
+  const aligned = (await title.boundingBox())!;
+  expect(aligned.y).toBeLessThan(merge.y + merge.height);
+  expect(aligned.y + aligned.height).toBeGreaterThan(merge.y);
+  await page.evaluate(() => ((window as unknown as { pageClicks: number }).pageClicks = 0));
+  await title.dblclick({ position: { x: merge.x - aligned.x + 8, y: aligned.height / 2 } });
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
   await expect(page.getByTestId('session-page')).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { pageClicks: number }).pageClicks)).toBe(0);
