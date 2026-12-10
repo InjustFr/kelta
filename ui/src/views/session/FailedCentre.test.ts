@@ -89,6 +89,12 @@ describe('FailedCentre', () => {
     );
   });
 
+  it('Retry names where a run restarts from, and a failed run can be dropped', () => {
+    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Restart from Code');
+    expect(screen.getByTestId('failed-drop')).toBeTruthy();
+  });
+
   it('a live Claude session: Retry opens the reply with the failure quoted', async () => {
     const s = sessions.get('0199a6b2-0000-7000-8000-000000000001')!;
     const r: HomeRow = {
@@ -104,6 +110,7 @@ describe('FailedCentre', () => {
     };
     const onreply = vi.fn();
     render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn() });
+    expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Retry');
     await fireEvent.click(screen.getByTestId('failed-retry'));
     expect(onreply).toHaveBeenCalledWith('This failed: “Build broke”. Try again.');
   });

@@ -24,6 +24,7 @@
   import { detailOf, shownState, stateTime, trackOf, wordOf } from '../home/lanes';
   import {
     canDrop,
+    dropBlocked,
     dropQuestion,
     dropRow,
     homeRows,
@@ -43,7 +44,7 @@
   import Compare from './Compare.svelte';
   import DiffView from './DiffView.svelte';
   import FailedCentre from './FailedCentre.svelte';
-  import { compareKeys, lastMessage, stations } from './page';
+  import { compareKeys, lastMessage, retryLabel, stations } from './page';
   import { draftFor, reviewing, reviewKeys } from './review.svelte';
   import ShipPanel from './ShipPanel.svelte';
   import StripMap from './StripMap.svelte';
@@ -73,7 +74,7 @@
   const compare = $derived(!!row && kindOf(row) === 'keep');
   const turn = $derived(phase === 'turn');
   const steer = $derived(!!session?.claude && phase !== 'failed' && phase !== 'finished' && !compare);
-  const detail = $derived(row ? detailOf(row) : null);
+  const detail = $derived(row && phase !== 'failed' ? detailOf(row) : null);
   const status = $derived([t(row ? wordOf(row) : STATE_WORD[phase]), detail].filter(Boolean).join(', '));
   const clock = stateClock(() => (row ? [[row.id, row.state, row.since] as const] : []), undefined, 60_000);
   const inState = $derived(row ? stateTime(clock.now - row.since) : null);
@@ -187,12 +188,9 @@
     root?.focus();
   }
   function drop(): void {
-    if (!row || !droppable)
-      hud.show(
-        row && (row.attempts ?? 1) > 1
-          ? t('{n} attempts, keep one', { n: row.attempts ?? 1 })
-          : t('Only a Claude session Kelta started can be dropped'),
-      );
+    if (!row) return;
+    const why = dropBlocked(row);
+    if (why) hud.show(why);
     else if (inlineConfirm.press(row.id)) {
       dropRow(row);
       if (tabId === GLOBAL) back();
@@ -241,7 +239,7 @@
   const footer = $derived<FooterKey[]>([
     ...(phase === 'failed' && row
       ? [
-          { ids: ['decision.choose.1'], label: t('Retry') },
+          { ids: ['decision.choose.1'], label: retryLabel(row) },
           { ids: ['decision.choose.2'], label: t('Open terminal') },
         ]
       : []),
@@ -311,15 +309,17 @@
           onclick={() => (toShip ? ship?.request() : void reply())}
           >{toShip ? t('Request changes') : t('Write to Claude')}</Button
         >
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={ICON_FOR.stop}
-          title={tip(t('Stop'), 'session.stop')}
-          data-testid="session-stop"
-          disabled={!stoppable}
-          onclick={(e) => row && stopRow(row, anchorOf(e.currentTarget))}>{t('Stop')}</Button
-        >
+        {#if stoppable || phase !== 'failed'}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ICON_FOR.stop}
+            title={tip(t('Stop'), 'session.stop')}
+            data-testid="session-stop"
+            disabled={!stoppable}
+            onclick={(e) => row && stopRow(row, anchorOf(e.currentTarget))}>{t('Stop')}</Button
+          >
+        {/if}
       </div>
     </header>
     <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
