@@ -395,7 +395,16 @@
               chord: formatChord(captureChord).join(currentPlatform() === 'macos' ? '' : '+'),
             })
           : undefined}
-      />
+      >
+        {#snippet actions()}
+          <Button
+            variant="primary"
+            chord={captureChord ?? undefined}
+            data-testid="home-new-work"
+            onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
+          >
+        {/snippet}
+      </EmptyState>
     {:else}
       <div class="stations" aria-hidden="true" data-testid="home-stations">
         <span></span><span></span>

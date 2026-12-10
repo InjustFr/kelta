@@ -51,7 +51,10 @@
   data-target={target || undefined}
   data-project={row.project?.id}
   aria-selected={selected}
-  onclick={onselect}
+  onclick={(e) => {
+    onselect();
+    if ((e.target as Element).closest('.title')) onopen();
+  }}
   ondblclick={onopen}
 >
   <LineTrunk color={row.project?.color} />
@@ -89,6 +92,7 @@
     background: transparent;
     color: inherit;
     text-align: left;
+    cursor: pointer;
   }
   .row:hover:not(.selected) {
     background: var(--k-bg-hover);

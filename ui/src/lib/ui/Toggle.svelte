@@ -3,13 +3,14 @@
     checked?: boolean;
     label: string;
     disabled?: boolean;
+    title?: string;
     onchange?: (checked: boolean) => void;
   }
 
-  let { checked = $bindable(false), label, disabled = false, onchange }: Props = $props();
+  let { checked = $bindable(false), label, disabled = false, title, onchange }: Props = $props();
 </script>
 
-<label class="k-toggle" class:disabled>
+<label class="k-toggle" class:disabled {title}>
   <input type="checkbox" role="switch" bind:checked {disabled} onchange={() => onchange?.(checked)} />
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
   <span class="text">{label}</span>

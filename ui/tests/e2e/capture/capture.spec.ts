@@ -359,6 +359,16 @@ test.describe('new work', () => {
     expect(spawns[0]?.args).toMatchObject({ project_id: 'home' });
   });
 
+  test('Try 3 ways is off in a project without a repository and says why (#798)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    const toggle = dialog(page).locator('label.k-toggle', { hasText: 'Try 3 ways' });
+    await page.locator('#capture-project').selectOption('home');
+    await expect(dialog(page).getByRole('switch', { name: 'Try 3 ways' })).toBeDisabled();
+    await expect(toggle).toHaveAttribute('title', 'Needs a project with a git repository');
+    await page.locator('#capture-project').selectOption('shop');
+    await expect(toggle).not.toHaveAttribute('title');
+  });
+
   test('⌘⇧N no longer opens the New work item sheet', async ({ page }) => {
     await page.keyboard.press('Meta+Shift+N');
     await expect(page.getByRole('dialog', { name: 'New work item' })).toHaveCount(0);
