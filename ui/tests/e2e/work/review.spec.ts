@@ -425,3 +425,35 @@ test.describe('at 1440x600', () => {
     await expect(page.getByTestId('diff-comment-input')).toHaveValue('half a thought');
   });
 });
+
+for (const [locale, back, approve] of [
+  ['de-DE', 'Zurück', 'Merge freigeben'],
+  ['fr-FR', 'Retour', 'Approuver la fusion'],
+] as const) {
+  test.describe(`${locale} at 1000x700`, () => {
+    test.use({ locale, viewport: { width: 1000, height: 700 } });
+
+    test('the review footer keeps Esc and the approve key', async ({ page }) => {
+      await openReview(page);
+      const footer = page.getByTestId('key-footer');
+      await expect(footer.getByText(back, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(footer.getByText(approve, { exact: true })).toBeInViewport({ ratio: 1 });
+    });
+
+    test('the Home time column stays inside the list', async ({ page }) => {
+      await boot(page);
+      await dispatch(page, 'overview.open');
+      const out = await page.getByTestId('home-listbox').evaluate((list) => {
+        const edge = Math.min(list.getBoundingClientRect().right, innerWidth);
+        return [...list.querySelectorAll('[data-testid="home-row"] .time')]
+          .filter((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            return r.getBoundingClientRect().right > edge;
+          })
+          .map((e) => e.textContent);
+      });
+      expect(out).toEqual([]);
+    });
+  });
+}

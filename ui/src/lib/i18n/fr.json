@@ -3009,7 +3009,7 @@
   "Describe the work first.": "Décrivez d'abord le travail.",
   "Project: {project}": "Projet : {project}",
   "Decision": "Décision",
-  "{what} · {i} of {n}, waiting {time}": "{what} · {i} sur {n}, attend depuis {time}",
+  "{what} · {i} of {n}, waiting {time}": "{what} · {i} sur {n}, depuis {time}",
   "Review ready": "Revue prête",
   "at merge": "à la fusion",
   "at merge: {error}": "à la fusion : {error}",
