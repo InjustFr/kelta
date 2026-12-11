@@ -346,6 +346,7 @@ impl WorkService {
         owner: &RunClaim,
         sha: Option<String>,
     ) -> Result<WorkItem, KeltaError> {
+        let ended = RunClaim { state: RunState::Done, ..owner.clone() };
         let w = self
             .update(id, |w| {
                 let Some(r) = w.run.as_mut().filter(|r| same_run(r, owner)) else { return false };
@@ -354,16 +355,16 @@ impl WorkService {
                 true
             })
             .await?;
-        if !w.run.as_ref().is_some_and(|r| same_run(r, owner)) {
+        if !w.run.as_ref().is_some_and(|r| same_run(r, &ended)) {
             return Ok(w);
         }
         let opts =
             FinishOpts { remove_worktree: false, delete_branch: false, force: false, transition_to: None };
         let adopted = self.load_journal(id).run_session;
-        let finished = self.finish_impl(id, opts, Some(owner)).await?;
+        let finished = self.finish_impl(id, opts, Some(&ended)).await?;
         let Some(sid) = adopted.filter(|sid| finished.session_ids.contains(sid)) else { return Ok(finished) };
         self.update(id, |w| {
-            if !w.run.as_ref().is_some_and(|r| same_run(r, owner)) {
+            if !w.run.as_ref().is_some_and(|r| same_run(r, &ended)) {
                 return false;
             }
             w.session_ids.retain(|s| s != &sid);
@@ -480,7 +481,7 @@ impl WorkService {
 const TASK_ID_PREFIX: &str = "task-";
 
 pub(crate) fn same_run(a: &RunClaim, b: &RunClaim) -> bool {
-    a.run_id == b.run_id && a.session_id == b.session_id
+    a.run_id == b.run_id && a.session_id == b.session_id && a.state == b.state
 }
 
 pub fn is_task_scratch(w: &WorkItem) -> bool {

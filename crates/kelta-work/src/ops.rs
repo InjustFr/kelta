@@ -933,6 +933,9 @@ impl WorkService {
         let _ = std::fs::remove_file(self.journal_path(id));
         let item = self
             .update(id, |w| {
+                if owner.is_some_and(|o| !w.run.as_ref().is_some_and(|r| crate::claim::same_run(r, o))) {
+                    return false;
+                }
                 w.state = WorkState::Finished;
                 w.port_base = None;
                 w.review_due = false;
@@ -940,6 +943,9 @@ impl WorkService {
                 true
             })
             .await?;
+        if item.state != WorkState::Finished {
+            return Ok(item);
+        }
         env.core.publish(
             BusEvent::new(bus::WORK_FINISHED, serde_json::json!({ "work_item_id": item.id, "opts": opts }))
                 .with_project(item.project_id.clone())
