@@ -112,7 +112,7 @@ impl Conn {
                 }
                 Out::Frame { id, token } => self.frame(&id, token, raw),
                 Out::Event { id, ev } => {
-                    let h = if matches!(ev, TerminalEvent::Exited { .. } | TerminalEvent::Lost) {
+                    let h = if matches!(ev, TerminalEvent::Exited { .. }) {
                         self.events.lock().remove(&id)
                     } else {
                         self.events.lock().get(&id).cloned()

@@ -726,7 +726,7 @@ impl ConfigService {
         for (stem, path) in paths {
             let old = prev.projects.get(&stem);
             let mut file = self.load_file(&path, FileKind::Project, Some(&stem), old.map(|e| &e.file), ov);
-            if !file.exists {
+            if !file.exists && file.valid {
                 continue;
             }
             let Some(mut cfg) =

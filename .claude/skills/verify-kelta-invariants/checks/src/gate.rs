@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kelta_proto::error::KeltaError;
 use kelta_proto::api::Tracker;
+use kelta_proto::error::KeltaError;
 use kelta_proto::events::BusEvent;
 use kelta_proto::ext::BlockingOutcome;
 use kelta_proto::settings::{TrackerBinding, TrackerView};

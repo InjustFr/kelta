@@ -28,7 +28,6 @@ struct Idle {
     st: Mutex<(usize, usize)>,
     cv: Condvar,
     stop: AtomicBool,
-    closing: AtomicBool,
 }
 
 impl Idle {
@@ -76,12 +75,9 @@ impl Drop for Route {
 }
 
 impl TerminalEvents for Route {
-    fn on_event(&self, id: &SessionId, mut ev: TerminalEvent) {
+    fn on_event(&self, id: &SessionId, ev: TerminalEvent) {
         if matches!(ev, TerminalEvent::Exited { .. }) {
             self.exited();
-            if self.idle.closing.load(Ordering::SeqCst) {
-                ev = TerminalEvent::Lost;
-            }
         }
         let mut out = self.out.lock();
         let Some(tx) = out.as_ref() else { return };
@@ -314,7 +310,6 @@ impl Daemon {
             }
             Req::Stats => Ok(serde_json::to_value(h.stats())?),
             Req::Shutdown => {
-                self.idle.closing.store(true, Ordering::SeqCst);
                 for s in h.stats().sessions {
                     let _ = h.kill(&s.id, KillSignal::Kill);
                 }
