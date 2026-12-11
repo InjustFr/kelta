@@ -1,0 +1,36 @@
+# New work
+
+New work turns a sentence into a Claude session in a new worktree. The same form is an overlay and a panel in Home's right column.
+
+## Sub-features
+
+- `new-open` the overlay opens with focus in **What should get done?**; Esc closes and gives focus and view back.
+- `new-project` **Project** select; it follows the row you are on (Home) or the active project; Alt+Up and Alt+Down change it.
+- `new-start` **Start** (Meta+Enter): Claude in a new worktree in that project.
+- `new-ticket` Meta+Shift+Enter files a ticket and hands it to a workflow (needs a ticket source; tracker views).
+- `new-log` after Start the log lists what started: "Started Claude in Shop" with its state, or "Waiting for a Claude slot in Shop" with **Start now**, or a start failure.
+- `new-queue` text typed while a start is running is queued, not lost; the field empties and keeps focus.
+- `new-error` an error line with **Open sources** when no ticket source is set up for the ticket path.
+
+## How to get to it (user POV)
+
+- Meta+N (Meta+T is an alias), the **New work** button in the header, the palette action `New work`, the palette line `New work: {text}`, or N on Home or a session page.
+- Home's right column **New work** panel (same form, ids `home-capture-*`).
+- Per project: the + in Home's **Projects** list.
+- From a terminal: `kelta-ctl start --task <text>` (see Outside the window).
+
+## Driving it with verify
+
+Preconditions: `verify up`. Runnable: `steps/new-work.mjs`; tour part `new-work`.
+
+- **Open.** Press `Meta+N` or click `header-new`: `capture` visible, `#capture-text` focused, placeholder `What should get done?`.
+- **Fill.** `#capture-project` `selectOption('shop')`, type in `#capture-text`.
+- **Start.** `Meta+Enter`: one `capture-log-line` reading `Started Claude in Shop` and `Working`; `calls()` holds one `work_plan` with `source` `{kind: 'branch', task}` and one `work_start`. Handles: `capture-start`, `capture-log-line`.
+- **Home panel.** `home-new-work-panel`, ids `#home-capture-text`, `#home-capture-project`.
+
+## Gotchas
+
+- `#capture-*` is the overlay, `#home-capture-*` the Home panel; use the one on screen.
+- The mock answers `work_start` at once; a real worktree and Claude process are not proven (see SKILL.md for `verify rust`).
+- With every Claude slot used the log reads `Waiting for a Claude slot in {project}`.
+- Platform: Meta on macos; Control+Shift on linux.

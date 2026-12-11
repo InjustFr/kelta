@@ -45,10 +45,6 @@
       "why": "removed feature (#924): attempts do not come back"
     }
   ],
-  "map": {
-    "file": "APP-MAP.md",
-    "in": "ui/src/*.svelte"
-  },
   "ignore": [
     "ui/src/lib/gen/*"
   ],

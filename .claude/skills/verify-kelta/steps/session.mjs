@@ -1,0 +1,23 @@
+// Feature: session-page. Run: verify run .claude/skills/verify-kelta/steps/session.mjs
+const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
+export default async ({ page, shot, calls, expect }) => {
+  await page.getByTestId('header-home').click();
+  await page.locator(`[data-testid="home-row"][data-id="${SHOP_CLAUDE}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await expect(page.getByTestId('session-status')).toContainText('Working');
+  await shot('1-session');
+  await page.getByTestId('steer-field').fill('use the ledger');
+  await page.getByTestId('steer-note').click();
+  const sent = async () =>
+    (await calls())
+      .filter((c) => c.cmd === 'session_write' && c.args.id === SHOP_CLAUDE)
+      .map((c) => String.fromCharCode(...Object.values(c.args.data)))
+      .join('');
+  await expect.poll(sent).toContain('use the ledger');
+  await page.getByTestId('session-stop').click();
+  await expect.poll(async () => (await calls()).filter((c) => c.cmd === 'session_stop').length).toBe(1);
+  await shot('2-stopped');
+  await page.getByTestId('session-back').click();
+  await expect(page.getByTestId('home-pane')).toBeVisible();
+};

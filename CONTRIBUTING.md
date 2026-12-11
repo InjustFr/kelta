@@ -49,7 +49,7 @@ Performance rules (ARCHITECTURE section 13) are part of the contract: no idle ti
 loops, no ad hoc threads outside the allowlisted modules (`clippy.toml`, `scripts/check-no-timers.sh`).
 
 `scripts/rules.py` checks the house rules on every PR (icons and colours from the library, accent-proof search, no comment added,
-no workflow known by name, `APP-MAP.md` complete, no unused crate); `rules.json` holds the exceptions.
+no workflow known by name, no unused crate); `rules.json` holds the exceptions.
 
 ## Secrets in development
 

@@ -1,0 +1,50 @@
+# Session page
+
+The page of one Claude session or workflow run: status, project, branch, what Claude is doing, its plan, the changes and the buttons to steer, review or stop. It opens over Home and also as the first pane of a work tab.
+
+## Sub-features
+
+- `session-header` **Home** back button, title with ticket key, status word with time in state, project, workflow and start time, branch.
+- `session-actions` header buttons: **Continue**, **Looks done, open review**, **Open terminal**, **Write to Claude** / **Request changes**, **Stop**.
+- `session-strip` the strip of phases with the dot (workflow runs: Triage, Spec, Code, Review, PR, Merge, Deploy).
+- `session-steer` while Claude works: **Write to Claude while it works** with **Send note**, **Redirect**, **Pause**.
+- `session-left` left column: **Claude's plan** (3 of 5 done), **Tests Claude ran**, **Changed so far**, run **Subject**, **Pull request** with its checks, **Checks the run reported**, work item **Log** with **Retry** and **Skip step**.
+- `session-centre-working` **What Claude is doing**, **Claude's last message** with **Show the full message**, **Activity, newest first**.
+- `session-centre-turn` your turn or Claude asks: heading, message, reply box with option buttons, **Continue**, **Looks done, open review**, **What changed** with **Full diff**.
+- `session-centre-run` workflow run: **Now: {step}**, **Activity** timeline by step, **The run asks**, **What the run returned**, **Log**.
+- `session-centre-failed` **Why it failed**, **Retry**, **Open terminal**, **Drop**, **Failing checks**, **Log**; failed pages answer with 1 and 2.
+- `session-centre-waiting` **Waiting for a Claude slot**, "{live} of {max} Claude sessions are running", **Start now**, **Finish...**.
+- `session-centre-parked` **Parked.** with **Resume**; **Work item not found** when it is gone.
+- `session-right` right column: **What you asked for**, **How to steer**; for a run **Steer this run** (**Pause**, **Continue**, **Fix**, **Redirect** with its form), **Decisions on this run**, **Findings**.
+- `session-review` ready for review: **The change** diff with Claude's summary, file tabs (`12 files`, **File 2 of 12**), line comments (**Comment on this line**), keys [ ] , . C V.
+- `session-ship` the ship panel: **Approve and merge**, **Cancel the merge**, **Send failures to Claude**, **Rebase**, **Then deploy to production**, **Request changes** text with **Send back to Claude**.
+- `session-narrow` on a narrow window the side columns become tabs: Run, Claude's plan, Tests and changes, Pull request, Log.
+- `session-terminal` a live terminal shown in place.
+
+## How to get to it (user POV)
+
+- Home: click a row then Enter (or just Enter on the focused row); Esc, the **Home** button or `session-back` returns.
+- Find work: Enter on a session or work row.
+- The decision panel's Open, a "needs you" toast, a desktop notification click.
+- The `Open` button of a failed decision.
+- Keys on the page: R write to Claude, T open terminal, D diff, A approve, P ship, Shift+P pause, U undo, Meta+Backspace drop, Esc back.
+
+## Driving it with verify
+
+Preconditions: `verify up`. Runnable: `steps/session.mjs`; tour part `session-pages`.
+
+- **Open.** `header-home`, click `[data-testid="home-row"][data-id=<id>]`, Enter: `session-page` focused with `data-id`. Ids: plain Claude `0199a6b2-0000-7000-8000-000000000001`, run needing a decision `wf_r3a7b8c9d`, failed run `wf_f6a7b8c9`, review ready `0199a6b2-0000-7000-8000-000000000008`.
+- **Status.** `session-status`, `session-time`, `session-branch`, `session-title`.
+- **Steer.** Fill `steer-field`, click `steer-note`: `session_write` with the text in a bracketed paste, then Enter (byte 13). Also `steer-pause`, `steer-redirect`.
+- **Stop.** `session-stop` once: one `session_stop`; a second click within 3 seconds opens `stop-confirm`.
+- **Run.** `run-centre`, `run-rail`, `run-steer`, `run-decisions`, `run-findings`, `run-timeline`.
+- **Failed.** `failed-centre`, `failed-retry`, `failed-terminal`, `failed-drop`.
+- **Review and ship.** `diff-view`, `diff-files`, `diff-row`, `ship-approve`, `ship-request`.
+- **Back.** `session-back`: `home-pane` visible.
+
+## Gotchas
+
+- The layout depends on the item kind and state; a ticketless branch has no ticket panel, a run has `run-*` ids, a failed item `failed-*`.
+- `session_write` data is an object of byte values.
+- Status here comes from the mock's session state; the real value comes from Claude hooks.
+- Waiting and Parked centres are not in the fixtures: set `work.state` and emit `work.updated` to see them.
