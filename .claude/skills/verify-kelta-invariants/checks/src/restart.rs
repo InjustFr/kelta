@@ -298,7 +298,7 @@ async fn a_claude(root: &Path) -> (App, SessionId, JoinHandle<()>) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn finding_a_broken_project_file_at_start_keeps_the_sessions() {
+async fn a_broken_project_file_at_start_keeps_the_sessions() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let (app, id, keltad) = a_claude(root).await;
@@ -322,7 +322,7 @@ async fn finding_a_broken_project_file_at_start_keeps_the_sessions() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn finding_the_daemon_dying_keeps_the_sessions() {
+async fn the_daemon_dying_keeps_the_sessions() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let (app, id, keltad) = a_claude(root).await;
@@ -336,4 +336,17 @@ async fn finding_the_daemon_dying_keeps_the_sessions() {
     let after = app.lifecycle(&id);
     app.quit_stopping_sessions(keltad).await;
     assert_eq!(after, Some(Lifecycle::Dormant), "the Claude session is not offered again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_project_loses_its_sessions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (app, id, keltad) = a_claude(root).await;
+    app.quit_keeping_sessions().await;
+    std::fs::remove_file(project_file(root, "shop")).unwrap();
+    let app = open_app(root);
+    let after = app.lifecycle(&id);
+    app.quit_stopping_sessions(keltad).await;
+    assert_eq!(after, None, "the project is gone, its session is still offered");
 }

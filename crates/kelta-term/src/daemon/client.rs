@@ -112,7 +112,7 @@ impl Conn {
                 }
                 Out::Frame { id, token } => self.frame(&id, token, raw),
                 Out::Event { id, ev } => {
-                    let h = if matches!(ev, TerminalEvent::Exited { .. }) {
+                    let h = if matches!(ev, TerminalEvent::Exited { .. } | TerminalEvent::Lost) {
                         self.events.lock().remove(&id)
                     } else {
                         self.events.lock().get(&id).cloned()
@@ -130,7 +130,7 @@ impl Conn {
         if !self.closing.load(Ordering::SeqCst) {
             tracing::warn!(sessions = lost.len(), "keltad connection lost");
             for (id, h) in lost {
-                let _ = ev_tx.send((h, id, TerminalEvent::Exited { code: None, signal: None }));
+                let _ = ev_tx.send((h, id, TerminalEvent::Lost));
             }
         }
     }

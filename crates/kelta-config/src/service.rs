@@ -909,4 +909,8 @@ impl SettingsSource for ConfigService {
     fn projects(&self) -> Vec<Arc<ProjectConfig>> {
         self.inner.read().projects.values().map(|e| e.config.clone()).collect()
     }
+
+    fn project_unreadable(&self, id: &ProjectId) -> bool {
+        self.inner.read().rejected.keys().any(|p| p.file_stem().and_then(|s| s.to_str()) == Some(id.as_str()))
+    }
 }

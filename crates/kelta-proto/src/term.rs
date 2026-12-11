@@ -152,6 +152,7 @@ pub enum TerminalEvent {
     MemoryCapReached {
         cap_mb: u32,
     },
+    Lost,
 }
 
 /// Colours used to answer OSC 4/10/11/12 queries (`#rrggbb`).
