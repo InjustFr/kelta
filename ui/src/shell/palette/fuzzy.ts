@@ -1,3 +1,5 @@
+import { fold } from '$lib/text';
+
 function tokenScore(token: string, text: string): number | null {
   const sub = text.indexOf(token);
   if (sub >= 0) {
@@ -19,9 +21,9 @@ function tokenScore(token: string, text: string): number | null {
 }
 
 export function fuzzyScore(query: string, text: string): number | null {
-  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = fold(query).split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return 0;
-  const hay = text.toLowerCase();
+  const hay = fold(text);
   let total = 0;
   for (const token of tokens) {
     const s = tokenScore(token, hay);

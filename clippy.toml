@@ -8,6 +8,8 @@ disallowed-methods = [
   { path = "std::thread::sleep", reason = "no sleeping threads; use event-armed one-shots" },
   { path = "std::thread::spawn", reason = "threads only in kelta-term::reader / kelta-core::store" },
   { path = "std::process::exit", reason = "libraries must not exit the process; return errors (binaries return ExitCode)" },
+  { path = "tauri::async_runtime::block_on", reason = "never block the main thread: spawn, or make the command async" },
+  { path = "futures::executor::block_on", reason = "never block the main thread: spawn, or make the caller async" },
   # reqwest is built without a TLS provider (#191): these panic until one is installed.
   { path = "reqwest::Client::new", reason = "use kelta_http::client_builder (installs the TLS provider)" },
   { path = "reqwest::Client::builder", reason = "use kelta_http::client_builder (installs the TLS provider)" },

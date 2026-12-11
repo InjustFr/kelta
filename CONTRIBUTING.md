@@ -48,6 +48,9 @@ Toolchain: Rust 1.99 (`rust-toolchain.toml`), Node 22, pnpm 9. Generated files (
 Performance rules (ARCHITECTURE section 13) are part of the contract: no idle timers, intervals or polling
 loops, no ad hoc threads outside the allowlisted modules (`clippy.toml`, `scripts/check-no-timers.sh`).
 
+`scripts/rules.py` checks the house rules on every PR (icons and colours from the library, accent-proof search, no comment added,
+no workflow known by name, `APP-MAP.md` complete, no unused crate); `rules.json` holds the exceptions.
+
 ## Secrets in development
 
 Use `env:` references for tokens while developing, for example in `config.toml`:

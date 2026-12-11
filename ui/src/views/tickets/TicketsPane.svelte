@@ -19,6 +19,7 @@
   import { GLOBAL, projects, sessions, settings, tags, tickets, toasts, ui, work } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { ticketKey } from '$lib/stores/tickets.svelte';
+  import { fold } from '$lib/text';
   import {
     Badge,
     Button,
@@ -195,7 +196,7 @@
   let filter = $state('');
   let tagFilter = $state<string | null>(null);
   const shown = $derived.by(() => {
-    const needle = filter.trim().toLowerCase();
+    const needle = fold(filter.trim());
     const tag = tags.live(tagFilter);
     return items.filter((i) => {
       const t = i.ticket;
@@ -204,9 +205,9 @@
       if (tag && !tags.has('tickets', keyOf(i), tag)) return false;
       return (
         needle === '' ||
-        `${t.ref.key} ${t.title} ${t.status.name} ${t.kind ?? ''} ${t.labels.join(' ')} ${t.assignee?.name ?? ''}`
-          .toLowerCase()
-          .includes(needle)
+        fold(
+          `${t.ref.key} ${t.title} ${t.status.name} ${t.kind ?? ''} ${t.labels.join(' ')} ${t.assignee?.name ?? ''}`,
+        ).includes(needle)
       );
     });
   });

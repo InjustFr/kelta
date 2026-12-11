@@ -30,7 +30,7 @@ use crate::claude_runs::{
 };
 use crate::projects::repo_path;
 use crate::run_facts::{Facts, collect, preview};
-use crate::workflows::{parse_meta, parse_phases, parse_steer, scan};
+use crate::workflows::{parse_flag, parse_meta, parse_phases, scan};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
 pub(crate) const OTHER: &str = "Other";
@@ -574,8 +574,10 @@ pub(crate) fn run_detail(
     );
     let declared = declared_steps(&sess, run_id, fin.as_ref());
     let script = script_copy(&sess, run_id).map(|(_, path)| path);
-    let steerable =
-        script.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).is_some_and(|src| parse_steer(&src));
+    let steerable = script
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .is_some_and(|src| parse_flag(&src, "steer"));
     let step_of = |a: &Agent| if a.phase.is_empty() { OTHER.to_owned() } else { a.phase.clone() };
     let failed_step = (run.outcome == RunOutcome::Failed)
         .then(|| {

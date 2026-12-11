@@ -156,6 +156,10 @@ Fix with Claude sends, as `feedback`, the failure, the failed checks, the open f
 
 Limits: `feedback` is capped at 6000 characters; Pause cancels the agents still working, so they start over on Continue; a resume has to happen in the Claude session that ran the workflow; the steer is a request to Claude, and Kelta only sees that it worked when a new run of the same workflow appears in that session.
 
+## Taking a ticket
+
+`⌘⇧↩` in New work files a ticket and runs the first workflow of the project that takes one: a script that declares `kelta: { v: 1, ticket: true }` in its `meta` literal, or a `[[workflows]]` entry with `on = "ticket"`. Kelta knows no workflow by name.
+
 ## Minimal example
 
 ```js

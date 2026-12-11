@@ -159,9 +159,9 @@
         },
       ];
       const all = await workflowsIn({ project_id: projectId }).catch(() => [] as WorkflowInfo[]);
-      const wf = all.find((w) => w.name === 'ticket-pass') ?? all.find((w) => w.name.endsWith('ticket-pass'));
+      const wf = all.find((w) => w.takes_ticket);
       if (!wf) {
-        failure = t('No ticket-pass workflow in {project}.', { project: name });
+        failure = t('No workflow in {project} takes a ticket.', { project: name });
         return;
       }
       try {

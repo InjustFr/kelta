@@ -9,6 +9,7 @@
   import { GLOBAL, projects, reviews, settings, tags, toasts, ui, work } from '$lib/stores';
   import { inflight } from '$lib/stores/inflight.svelte';
   import { reviewKey } from '$lib/stores/reducers';
+  import { fold } from '$lib/text';
   import {
     Badge,
     Button,
@@ -134,11 +135,11 @@
     if (repo !== '' && r.ref.repo !== repo) return false;
     const tag = tags.live(tagFilter);
     if (tag && !tags.has('prs', reviewKey(r.ref), tag)) return false;
-    const needle = filter.trim().toLowerCase();
+    const needle = fold(filter.trim());
     if (needle === '') return true;
-    return `${r.title} ${r.ref.repo}#${r.ref.number} ${r.author.name} ${r.source_branch} ${r.linked_tickets.join(' ')}`
-      .toLowerCase()
-      .includes(needle);
+    return fold(
+      `${r.title} ${r.ref.repo}#${r.ref.number} ${r.author.name} ${r.source_branch} ${r.linked_tickets.join(' ')}`,
+    ).includes(needle);
   }
 
   type Line =

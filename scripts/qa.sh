@@ -92,6 +92,11 @@ fi
 section "bash scripts/check-no-timers.sh"
 step bash scripts/check-no-timers.sh
 step bash scripts/check-no-timers.test.sh
+if want ui; then
+  step python3 scripts/rules.py
+  section "pnpm run dead-code"
+  step pnpm run dead-code
+fi
 step bash scripts/update-manifest.test.sh
 step python3 scripts/affected_test.py
 step python3 scripts/set-version_test.py

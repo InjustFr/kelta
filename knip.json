@@ -1,0 +1,51 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignoreBinaries": [
+    "cwebp"
+  ],
+  "ignoreDependencies": [
+    "conventional-changelog-conventionalcommits"
+  ],
+  "ignoreIssues": {
+    "ui/src/lib/*/index.ts": [
+      "exports",
+      "types"
+    ],
+    "ui/src/lib/ipc/commands.ts": [
+      "exports",
+      "types"
+    ],
+    "ui/src/lib/theme/import/terminal.ts": [
+      "exports"
+    ]
+  },
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.mjs"
+      ],
+      "project": [
+        "scripts/**/*.mjs"
+      ]
+    },
+    "ui": {
+      "entry": [
+        "src/main.ts",
+        "tests/e2e/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,js,svelte}",
+        "tests/**/*.ts"
+      ],
+      "ignore": [
+        "src/lib/gen/**"
+      ]
+    },
+    "packages/plugin-sdk": {
+      "entry": [
+        "src/index.ts"
+      ]
+    }
+  }
+}

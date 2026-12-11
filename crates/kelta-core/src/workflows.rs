@@ -47,6 +47,7 @@ impl Core {
                     description,
                     path: None,
                     source: WorkflowSource::Config,
+                    takes_ticket: true,
                 });
             }
         }
@@ -375,12 +376,18 @@ pub(crate) fn scan(dir: &Path, source: WorkflowSource, out: &mut Vec<WorkflowInf
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "js")).collect();
     paths.sort();
     for path in paths {
-        let Some((name, description)) = std::fs::read_to_string(&path).ok().as_deref().and_then(parse_meta)
-        else {
-            continue;
-        };
+        let Ok(src) = std::fs::read_to_string(&path) else { continue };
+        let Some((name, description)) = parse_meta(&src) else { continue };
+        let takes_ticket = parse_flag(&src, "ticket");
         if !out.iter().any(|w| w.name == name) {
-            out.push(WorkflowInfo { label: name.clone(), name, description, path: Some(path), source });
+            out.push(WorkflowInfo {
+                label: name.clone(),
+                name,
+                description,
+                path: Some(path),
+                source,
+                takes_ticket,
+            });
         }
     }
 }
@@ -507,7 +514,7 @@ pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
     phases
 }
 
-pub fn parse_steer(src: &str) -> bool {
+pub fn parse_flag(src: &str, flag: &str) -> bool {
     let Some(at) = src.find("export const meta") else { return false };
     let body = &src[at..];
     let Some(open) = body.find('{') else { return false };
@@ -533,7 +540,7 @@ pub fn parse_steer(src: &str) -> bool {
                 }
             }
             _ => {
-                if want.as_deref() == Some("steer") && val == "true" && kelta_depth == Some(depth) {
+                if want.as_deref() == Some(flag) && val == "true" && kelta_depth == Some(depth) {
                     return true;
                 }
                 if c == '{' && depth == 0 && want.as_deref() == Some("kelta") {
@@ -575,7 +582,7 @@ fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_meta, parse_phases, parse_steer};
+    use super::{parse_flag, parse_meta, parse_phases};
 
     fn meta(body: &str) -> Option<(String, String)> {
         parse_meta(&format!(
@@ -644,7 +651,7 @@ mod tests {
     }
 
     fn steer(body: &str) -> bool {
-        parse_steer(&format!("export const meta = {body};\nexport default async () => {{}};"))
+        parse_flag(&format!("export const meta = {body};\nexport default async () => {{}};"), "steer")
     }
 
     #[test]
@@ -660,6 +667,6 @@ mod tests {
         assert!(!steer("{ name: 'a', phases: [{ kelta: { steer: true } }] }"));
         assert!(!steer("{ name: 'a', description: 'kelta: { steer: true }' }"));
         assert!(!steer("{ name: 'a', kelta: { v: 1, note: 'steer: true' } }"));
-        assert!(!parse_steer("export default { kelta: { steer: true } }"));
+        assert!(!parse_flag("export default { kelta: { steer: true } }", "steer"));
     }
 }

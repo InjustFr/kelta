@@ -2,7 +2,6 @@ import { t, tn } from '$lib/i18n/index.svelte';
 import type {
   Layout,
   OpenPaneRequest,
-  PaneContent,
   PaneId,
   ProjectId,
   ProjectInfo,
@@ -559,5 +558,3 @@ export function layoutSessionsOfTab(tab: Tab): SessionId[] {
 export function workItemOfTab(tab: Tab) {
   return tab.work_item_id ? work.get(tab.work_item_id) : null;
 }
-
-export type { PaneContent };

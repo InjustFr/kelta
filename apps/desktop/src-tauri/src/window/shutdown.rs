@@ -56,6 +56,7 @@ pub fn begin(app: &AppHandle, core: Arc<Core>, end: End) {
     );
 }
 
+#[allow(clippy::disallowed_methods, reason = "the app is exiting, under a watchdog")]
 pub fn block_on_shutdown(core: Arc<Core>) {
     if !claim() {
         return;

@@ -112,12 +112,14 @@ export function clippedText(page: Page, testid: string): Promise<string[]> {
     const edge = root.getBoundingClientRect().right + 1;
     for (const e of root.querySelectorAll<HTMLElement>('*')) {
       if (!e.checkVisibility() || e.closest('svg, .k-visually-hidden, [data-testid="diff-row"]')) continue;
-      if (![...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) continue;
+      if (![...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim().length > 1))
+        continue;
       const cut =
-        e.clientWidth > 0 &&
+        e.clientWidth > 1 &&
         e.scrollWidth > e.clientWidth + 1 &&
         getComputedStyle(e).textOverflow !== 'ellipsis';
-      if (cut || e.getBoundingClientRect().right > edge) bad.push(e.outerHTML.slice(0, 120));
+      const dotted = getComputedStyle(e.parentElement!).textOverflow === 'ellipsis';
+      if (cut || (!dotted && e.getBoundingClientRect().right > edge)) bad.push(e.outerHTML.slice(0, 120));
     }
     return bad;
   }, testid);

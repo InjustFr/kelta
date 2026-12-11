@@ -233,19 +233,6 @@ export function initials(name: string): string {
 
 export type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'info';
 
-export function statusTone(category: string): Tone {
-  switch (category) {
-    case 'in_progress':
-      return 'info';
-    case 'in_review':
-      return 'accent';
-    case 'done':
-      return 'ok';
-    default:
-      return 'neutral';
-  }
-}
-
 export function columnFor<C extends { id: string; name: string; category: string; match_names: string[] }>(
   columns: readonly C[],
   status: { name: string; category: string },

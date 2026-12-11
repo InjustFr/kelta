@@ -5,6 +5,7 @@
   import type { ToolCheck, ToolInfo } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
   import { projects, tools, ui } from '$lib/stores';
+  import { fold } from '$lib/text';
   import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
   import EmptyState from '$lib/ui/EmptyState.svelte';
@@ -28,7 +29,7 @@
 
   const shown = $derived(
     (slot?.data ?? []).filter((t) =>
-      `${t.label} ${t.id} ${t.description ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()),
+      fold(`${t.label} ${t.id} ${t.description ?? ''}`).includes(fold(query.trim())),
     ),
   );
 

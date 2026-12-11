@@ -1081,6 +1081,7 @@ pub struct WorkflowInfo {
     /// The `*.js` file; `None` for a config workflow.
     pub path: Option<PathBuf>,
     pub source: WorkflowSource,
+    pub takes_ticket: bool,
 }
 
 /// Where a workflow lives: the project's primary repo (`.claude/workflows/`), `~/.claude/workflows/`

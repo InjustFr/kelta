@@ -1,0 +1,61 @@
+{
+  "roots": [
+    "ui/src",
+    "ui/tests",
+    "crates",
+    "apps",
+    "packages",
+    "xtask",
+    "scripts",
+    "bench",
+    "fixtures"
+  ],
+  "allow": {
+    "icons": [
+      "ui/src/lib/ui/LineSwatch.svelte",
+      "ui/src/lib/ui/Icon.svelte",
+      "ui/src/lib/ui/LineTrunk.svelte",
+      "ui/src/lib/ui/LineTrack.svelte",
+      "ui/src/lib/ui/icons.ts",
+      "ui/src/lib/ui/Mark.svelte",
+      "ui/src/views/session/StripMap.svelte"
+    ],
+    "banned": [
+      "crates/kelta-proto/src/samples.rs"
+    ],
+    "colours": [
+      "ui/src/views/web-tool/WebToolPane.svelte"
+    ]
+  },
+  "banned": [
+    {
+      "pattern": "ticket-pass|ticket_pass|board-run",
+      "in": [
+        "ui/src/*",
+        "crates/*"
+      ],
+      "why": "Kelta knows no workflow by name: read a flag of the workflow's meta instead"
+    },
+    {
+      "pattern": "[Tt]ry (3|three) ways|[Cc]ompare attempts",
+      "in": [
+        "ui/src/*",
+        "crates/*"
+      ],
+      "why": "removed feature (#924): attempts do not come back"
+    }
+  ],
+  "map": {
+    "file": "APP-MAP.md",
+    "in": "ui/src/*.svelte"
+  },
+  "ignore": [
+    "ui/src/lib/gen/*"
+  ],
+  "comments": {
+    ".rs": 1745,
+    ".ts": 188,
+    ".svelte": 67,
+    ".css": 3
+  }
+}

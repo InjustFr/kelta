@@ -17,4 +17,4 @@ label: string, description: string,
 /**
  * The `*.js` file; `None` for a config workflow.
  */
-path: string | null, source: WorkflowSource, };
+path: string | null, source: WorkflowSource, takes_ticket: boolean, };
