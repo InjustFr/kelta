@@ -1,7 +1,3 @@
-//! Tools registry (config layers + plugins, by id, plugin tools namespaced `<plugin>/<id>`),
-//! `tool_check`, PTY tools (sessions via `CoreApi::session_spawn`) and web tools (server process,
-//! embed decision, proxy registration, lifecycle).
-
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,17 +25,11 @@ use crate::template::Vars;
 use crate::util::{ByteRing, is_loopback_host, signal_group, truncate};
 use crate::web::{self, Launch, ServerProc};
 
-/// UI event name carrying a web tool handle to the pane (`plugin.event` with the tool instance id).
 pub const TOOL_HANDLE_EVENT: &str = "kelta.tool_handle";
-/// UI event name for a web tool that exited (`{code, log}`).
 pub const TOOL_EXITED_EVENT: &str = "kelta.tool_exited";
 
-/// A launcher failing later than this is not a failed launch: the app ran, then quit or crashed.
 const LAUNCH_WINDOW: Duration = Duration::from_secs(10);
 
-/// Detached launch: own process group (no terminal signals from Kelta), stdin/stdout null, stderr
-/// piped for `launch_failure`.
-// shortcut: no setsid (needs unsafe pre_exec); a GUI-launched Kelta has no controlling tty anyway.
 pub(crate) fn external_command(
     program: &str,
     args: &[String],
@@ -84,7 +74,6 @@ pub(crate) struct State {
 }
 
 impl State {
-    /// SIGKILL every web tool group (host drop / app exit).
     pub fn kill_all(&self) {
         for (id, inst) in self.web.lock().drain() {
             crate::proxy::unregister(&id);
@@ -101,7 +90,6 @@ impl State {
     }
 }
 
-/// A template field uses `{project.*}` or `{repo.*}`, which Home cannot fill.
 fn needs_project(def: &ToolDef) -> bool {
     let start = def.start.as_ref();
     let start_fields = start
@@ -127,7 +115,6 @@ fn plugin_tool_id(plugin: &PluginId, id: &str) -> String {
 }
 
 impl PluginHost {
-    /// Global config tools (tools are personal: no project or repo layer) + enabled plugin tools.
     pub(crate) fn resolve_tools(&self) -> Vec<Resolved> {
         let mut out: Vec<Resolved> = Vec::new();
         for t in self.settings(None).tools.iter().filter(|t| t.enabled && !t.id.is_empty()) {
@@ -188,7 +175,6 @@ impl PluginHost {
         }
     }
 
-    /// Plugin tools need `sessions.spawn` plus `exec:<program>` for what they run.
     async fn check_tool_permission(&self, r: &Resolved, program: Option<&str>) -> Result<(), KeltaError> {
         let Some(entry) = &r.plugin else { return Ok(()) };
         let granted = self.granted(entry).await?;
@@ -203,14 +189,12 @@ impl PluginHost {
         let r = self.find_tool(tool)?;
         let vars = self.build_vars(CtxSpec { plugin: r.plugin.as_deref(), ..Default::default() }).await;
         let hint = r.def.install_hint.clone();
-        // Same PATH the tool will launch with (see `launch_env`).
         let path = self.core().and_then(|c| c.login_path()).or_else(|| std::env::var("PATH").ok());
         let result = match &r.def.check {
             Some(argv) => {
                 let mut argv: Vec<String> =
                     argv.iter().map(|a| vars.expand(a).unwrap_or_else(|_| a.clone())).collect();
                 self.check_tool_permission(&r, argv.first().map(String::as_str)).await?;
-                // A relative program is the plugin's own file, as at launch: never Kelta's cwd.
                 match argv.first().map(|p| Self::tool_command(&r, p.clone())).transpose() {
                     Ok(program) => {
                         if let Some(p) = program {
@@ -263,7 +247,6 @@ impl PluginHost {
         }
     }
 
-    /// ctx.cwd, else the work item's worktree, else the project root.
     fn default_cwd(&self, project: &ProjectId, ctx: &TemplateCtx, vars: &Vars) -> PathBuf {
         ctx.cwd
             .clone()
@@ -316,7 +299,6 @@ impl PluginHost {
         Ok(env)
     }
 
-    /// `command` as the tool runs it: a plugin's relative path is its file (see `plugin_command`).
     fn tool_command(r: &Resolved, command: String) -> Result<String, KeltaError> {
         match &r.plugin {
             Some(e) => crate::util::plugin_command(&e.dir, &command),
@@ -383,8 +365,6 @@ impl PluginHost {
         Ok(ToolHandle::Pty { session_id: session.id })
     }
 
-    /// Launches the tool detached: Kelta keeps no handle, so closing or crashing Kelta leaves it
-    /// running. Project env first, the tool's own env on top.
     async fn open_external(
         &self,
         project: &ProjectId,
@@ -407,7 +387,6 @@ impl PluginHost {
                 _ => KeltaError::internal(format!("cannot start `{command}`: {e}")),
             },
         )?;
-        // Reap (no zombie from a quick-exiting launcher like `open`) and toast failed launches.
         let id = r.id.clone();
         let label = if def.label.is_empty() { r.id.to_string() } else { def.label.clone() };
         let core = self.core.clone();
@@ -490,7 +469,6 @@ impl PluginHost {
                 let port = web::free_port()?;
                 vars.set("port", json!(port));
                 let cwd = self.expand_cwd(start.cwd.as_deref(), &vars, project, ctx)?;
-                // Expanded and checked before the spawn: nothing below may fail with a live server.
                 let url_tpl = def.url.as_deref().map(|u| vars.expand(u)).transpose()?;
                 let env = self.launch_env(project, r, &vars, &start.env)?;
                 let mut stop_argv = match &start.stop {
@@ -526,7 +504,6 @@ impl PluginHost {
                 (None, url, None)
             }
         };
-        // Registered before any fallible step so a failed open stops it via `close_tool` (stop spec included).
         let inst = Arc::new(WebInstance {
             tool_id: r.id.clone(),
             project_id: project.clone(),
@@ -545,8 +522,6 @@ impl PluginHost {
             let log_url = if secret { kelta_proto::redact::redact_url(&url) } else { url.clone() };
             tracing::info!(tool = %r.id, url = %log_url, "web tool ready");
 
-            // A plugin web tool reaches (and the `auto` probe sends HEAD to) only `net:`-granted hosts;
-            // loopback, where its own server runs, stays free.
             if let Some(e) = &r.plugin
                 && !is_loopback_host(&url_host(&url))
             {
@@ -650,7 +625,6 @@ impl PluginHost {
         Ok(())
     }
 
-    /// `project.closed`: stop web tools bound to the project (`on_close` and `on_project_close`).
     pub(crate) async fn close_project_tools(&self, project: &ProjectId) {
         let ids: Vec<String> = self
             .tools
@@ -679,12 +653,10 @@ impl PluginHost {
         }
     }
 
-    /// Process ids of running web tool servers (perf reporting of children, tests).
     pub fn web_tool_pids(&self) -> Vec<u32> {
         self.tools.web.lock().values().filter_map(|i| i.proc_.as_ref().map(|p| p.pid)).collect()
     }
 
-    /// Number of running web tool instances (tests, perf).
     pub fn web_tools_running(&self) -> usize {
         self.tools.running()
     }
@@ -692,8 +664,6 @@ impl PluginHost {
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Run a `check` argv (5 s cap): exit 0 = installed; first output line = version.
-/// A timeout says so in the `install_hint`: a slow check is not a missing tool.
 async fn run_check(argv: &[String], path: Option<&str>, hint: Option<String>) -> ToolCheck {
     let Some((program, args)) = argv.split_first() else {
         return ToolCheck { installed: false, version: None, install_hint: hint };
@@ -704,7 +674,6 @@ async fn run_check(argv: &[String], path: Option<&str>, hint: Option<String>) ->
     if let Some(p) = path {
         cmd.env("PATH", p);
     }
-    // one-shot: tool_check deadline
     let out = tokio::time::timeout(CHECK_TIMEOUT, cmd.output()).await;
     match out {
         Ok(Ok(o)) if o.status.success() => {
@@ -722,8 +691,6 @@ async fn run_check(argv: &[String], path: Option<&str>, hint: Option<String>) ->
     }
 }
 
-/// Waits for a launcher, draining its stderr into a 4 KiB tail meanwhile. Returns why it failed
-/// (last non-empty stderr line, else its status) when it exits non-zero within `window`.
 async fn launch_failure(id: &ToolId, mut child: tokio::process::Child, window: Duration) -> Option<String> {
     let started = std::time::Instant::now();
     let log = Arc::new(Mutex::new(ByteRing::new(4096)));
@@ -805,7 +772,6 @@ mod external_tests {
         );
         assert_eq!(failure_of("exit 3", LAUNCH_WINDOW).await.as_deref(), Some("exited with status 3"));
         assert_eq!(failure_of("echo boom >&2; exit 0", LAUNCH_WINDOW).await, None);
-        // Failed after the window: the app ran, not a failed launch.
         assert_eq!(failure_of("sleep 0.3; echo boom >&2; exit 3", Duration::from_millis(50)).await, None);
     }
 

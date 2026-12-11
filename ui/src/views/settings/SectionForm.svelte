@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Every section's body: blurb, the section's own content, the top-level schema keys of the section
-  // with no per-key code, the rarely changed keys in a collapsed Advanced block, and a link to Edit
-  // TOML for the keys no form edits.
   import { t, tn } from '$lib/i18n/index.svelte';
   import type { SettingsSectionId, SettingsSectionProps } from '$app/registry';
   import Button from '$lib/ui/Button.svelte';
@@ -20,15 +17,10 @@
 
   interface Props extends Partial<SettingsSectionProps> {
     sectionId: SettingsSectionId;
-    /** Rendered before the generated form. */
     before?: Snippet;
-    /** Rendered after the generated form. */
     after?: Snippet;
-    /** Rendered at the end of each copy group, given its heading (the msg id), for a section's own rows. */
     inGroup?: Snippet<[string]>;
-    /** Paths (or whole roots) left out of the generated form (owned by a custom control). */
     skip?: readonly string[];
-    /** Paths shown but not editable: another setting makes them do nothing (still rendered, so search hits land). */
     disabled?: readonly string[];
   }
 
@@ -51,13 +43,10 @@
   const blurb = $derived(t(SECTION_BLURB[sectionId] ?? ''));
   const tomlRoots = $derived(TOML_ROOTS[sectionId] ?? []);
 
-  /** What the form renders: the children of a lone root group, the leaves of a finished multi-root section, else each root. */
   const entries = $derived.by((): [string, SchemaNode][] => {
     const schema = editor.schema;
     if (!schema) return [];
     const all = SECTION_ROOTS[sectionId] ?? [];
-    // A finished section (every key labelled, COPY_DONE) with several roots: its copy groups span roots,
-    // so it shows leaves in the copy order rather than one group per root.
     if (all.length > 1 && COPY_DONE.includes(sectionId))
       return leafFields(schema, roots)
         .map((f): [string, SchemaNode] => [f.path, f.node])

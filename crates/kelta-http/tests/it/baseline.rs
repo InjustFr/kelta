@@ -1,5 +1,3 @@
-//! Baseline behaviour of `HttpCtx` against a local wiremock server (no real network).
-
 use kelta_http::{HttpClient, HttpCtx, HttpPolicy, HttpRequest};
 use kelta_proto::error::ErrorCode;
 use kelta_proto::ids::AccountId;

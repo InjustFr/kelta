@@ -1,6 +1,3 @@
-//! TypeScript export (ts-rs) used by `xtask codegen`. Generated in memory so `codegen --check`
-//! can compare without touching the tree. Large integers (`u64`/`i64`) map to `number`.
-
 use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
@@ -59,15 +56,12 @@ macro_rules! roots {
     };
 }
 
-/// Every exported type as `relative path → file contents`.
 pub fn export_all() -> Result<BTreeMap<String, String>, String> {
     let cfg = config();
     let mut v = Collector { cfg: &cfg, out: BTreeMap::new(), error: None };
     roots!(v;
-        // errors / ids
         KeltaError, ErrorCode, ProjectId, SessionId, WorkItemId, AccountId, TabId, PaneId,
         ToolInstanceId, ScreenInstanceId, PluginId, ToolId,
-        // model
         ProjectInfo, RepoInfo, AttentionSummary, ProjectDraft, RepoDraft, CodeHostHint, TrackerHint,
         ProjectPatch, SessionKind, SessionStatus, Attention, Lifecycle, StatusSource, RestorePolicy,
         CloseOnExit, SpawnRequest, SessionInfo, ClaudeMeta, EditorMeta, AttachInfo, StatusChange,
@@ -80,13 +74,11 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         WorkStatus, WorkEvent, SinceYouLooked, TranscriptLine, WorkflowBoardRun, WorkflowRecentRun,
         RunOutcome, RunPr, WorkflowRunDetail, RunChanges, RunStepState, RunStep, RunAgentState, RunAgent, RunCommand, FactSource, RunFact,
         FactCheckStatus, FindingSeverity, Fact,
-        // tracker / codehost
         TrackerKind, TrackerCaps, User, TicketRef, StatusCategory, Status, Ticket, BodyFormat,
         Comment, TicketDetail, Transition, Column, Cursor, Page<Ticket>, Assignee, AccountError,
         TicketItem, TicketPage, Person, PersonId, WaitWhy, Waiting, Who, TicketGroupBy, TicketSort, Sprint, TicketParent, SourceHit, CodeHostKind, ReviewRef, CiState, ReviewDecision, MyReviewState,
         ReviewKind, Review, ReviewQuery, Reviewer, CiCheck, FileChange, ReviewDetail, PrState, PrSource, PrLink, PrCreate,
         PrDraft, MergeMethod, ReviewItem, ReviewPage, Feedback, FeedbackThread, FeedbackReview, FailedCheck,
-        // ext
         ToolKind, EmbedMode, WebLifecycle, Ready, StopSpec, WebStart, ToolDef, ToolSource,
         ToolInfo, ToolCheck, ToolHandle, Matcher, TriggerDef, Urgency, RunStdin, RunShow,
         ActionDef, SecretHeader, CommandWhen, CommandDef, WorkflowOn, WorkflowDef, TriggerOrigin, TriggerInfo, TriggerRun,
@@ -94,22 +86,16 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         ActionButtonDef, SettingsContribution, Contributes, PluginManifest, Permission,
         PluginMethod, PluginInfo, PermissionInfo, PluginInstallPreview, ScreenOpenResult,
         CallOrigin, ProxiedRequest, ProxiedResponse, PluginGrant,
-        // settings
         Layer, Settings, ProjectConfig, RepoConfig, CodeHostBinding, TrackerBinding, TrackerView,
         ColumnSpec, StatusMap, RepoRule, RepoMatch, ProjectV2Ref, TransitionTarget, AccountConfig, OAuthSettings,
         SessionTemplate, TemplateNode, EditorPreset, ClaudeProfile, LinuxGraphics,
         EffectiveSettings, LayerDoc, ValidationIssue, Severity, TrustInfo, SettingsDiff,
-        // secrets
         SecretRef, SecretBackendStatus, OAuthDevicePrompt,
-        // events
         ToastLevel, ToastAction, Toast, Notification, AccountStatus, UiEvent, TriggerChain,
         BusEvent,
-        // ctl / hooks
         CtlCommand, CtlRequest, CtlResponse, HookPayload,
-        // terminal
         KillSignal, ClipboardKind, TerminalPalette, TerminalLimits, SessionTermStats,
         TerminalStats, LoginEnvSource, LoginEnv,
-        // ipc
         ToolVersion, AppInfo, UpdateChannel, UpdateState, UpdateStatus, ProcRole, ProcMem, SessionMem, PerfSnapshot, CheckStatus, Check,
         Diagnostics, WindowState, SubscribeResult, LayoutSaveResult, AccountTestResult,
     );

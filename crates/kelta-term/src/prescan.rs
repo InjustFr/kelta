@@ -15,11 +15,9 @@ const ESC: u8 = 0x1b;
 const BEL: u8 = 0x07;
 const CAN: u8 = 0x18;
 const SUB: u8 = 0x1a;
-/// Longest captured OSC body; longer bodies are skipped.
 const MAX_OSC: usize = 8 * 1024;
 /// Longest OSC the model's parser may swallow: vte (`std`) buffers an OSC body without a cap.
 pub const MAX_OSC_TOTAL: usize = 4 * 1024 * 1024;
-/// Longest pending tail kept for snapshots.
 const MAX_TAIL: usize = 4 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +32,6 @@ enum Capture {
 enum State {
     Ground,
     Esc,
-    /// Reading the OSC number.
     OscNum(u32, u8),
     Capture(Capture),
     Skip,
@@ -42,14 +39,11 @@ enum State {
     OscEsc(Option<Capture>),
 }
 
-/// Streaming OSC 7/9/777/133 scanner.
 #[derive(Debug, Clone)]
 pub struct OscScanner {
     state: State,
     buf: Vec<u8>,
-    /// Bytes of the current OSC seen so far (Capture and Skip).
     osc_len: usize,
-    /// Raw OSC 7 payload last seen (re-emitted by snapshots).
     cwd_uri: Option<String>,
 }
 
@@ -64,14 +58,10 @@ impl OscScanner {
         Self::default()
     }
 
-    /// Last OSC 7 URI.
     pub fn cwd_uri(&self) -> Option<&str> {
         self.cwd_uri.as_deref()
     }
 
-    /// Scan a chunk, pushing events for completed OSC 7/9/777/133 sequences. Returns the offset where
-    /// an OSC passed [`MAX_OSC_TOTAL`] (bytes after it are not scanned): the caller must reset its
-    /// parser there and scan the rest again.
     pub fn scan(&mut self, bytes: &[u8], out: &mut Vec<TerminalEvent>) -> Option<usize> {
         let mut i = 0;
         while i < bytes.len() {
@@ -159,7 +149,6 @@ impl OscScanner {
                         self.state = State::Ground;
                         i += 1;
                     } else {
-                        // Re-process this byte as the start of a new escape.
                         self.state = State::Esc;
                     }
                 }
@@ -168,7 +157,6 @@ impl OscScanner {
         None
     }
 
-    /// Counts `seg` more OSC bytes. Past the cap: back to Ground, and how many of them fit.
     fn over_cap(&mut self, seg: usize) -> Option<usize> {
         if self.osc_len + seg <= MAX_OSC_TOTAL {
             self.osc_len += seg;
@@ -231,7 +219,6 @@ impl OscScanner {
     }
 }
 
-/// `file://host/path` (or any `scheme://host/path`, or a bare absolute path) → decoded path.
 pub fn parse_cwd(uri: &str) -> Option<PathBuf> {
     let path = if let Some(idx) = uri.find("://") {
         let rest = &uri[idx + 3..];
@@ -265,7 +252,6 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Incomplete trailing sequence of the output stream.
 #[derive(Debug, Clone, Default)]
 pub struct Tail {
     pending: Vec<u8>,
@@ -276,12 +262,10 @@ impl Tail {
         Self::default()
     }
 
-    /// Bytes to append to a snapshot (an unfinished escape sequence or UTF-8 character).
     pub fn pending(&self) -> &[u8] {
         &self.pending
     }
 
-    /// Account for a chunk of output.
     pub fn update(&mut self, chunk: &[u8]) {
         if chunk.is_empty() {
             return;
@@ -296,9 +280,7 @@ impl Tail {
             return;
         }
         if self.pending.first() == Some(&ESC) {
-            // An unterminated escape continues in this chunk.
             if self.pending.len() + chunk.len() > MAX_TAIL {
-                // Very long string sequence (e.g. image data): give up on exact repair.
                 self.pending.clear();
                 return;
             }
@@ -314,7 +296,6 @@ impl Tail {
         if chunk.len() >= 3 || self.pending.is_empty() {
             self.utf8_tail(chunk);
         } else {
-            // A pending partial UTF-8 character followed by a short chunk.
             let mut cand = std::mem::take(&mut self.pending);
             cand.extend_from_slice(chunk);
             self.utf8_tail(&cand);
@@ -335,7 +316,6 @@ impl Tail {
     }
 }
 
-/// Is `s` (starting with ESC) an unterminated escape sequence?
 fn incomplete_escape(s: &[u8]) -> bool {
     debug_assert_eq!(s.first(), Some(&ESC));
     let Some(&kind) = s.get(1) else { return true };
@@ -364,13 +344,12 @@ fn incomplete_escape(s: &[u8]) -> bool {
     }
 }
 
-/// Length of an incomplete UTF-8 sequence at the end of `s` (0..=3).
 fn incomplete_utf8_suffix(s: &[u8]) -> usize {
     let n = s.len();
     for back in 1..=3.min(n) {
         let b = s[n - back];
         if b & 0b1100_0000 == 0b1000_0000 {
-            continue; // continuation byte
+            continue;
         }
         let need = match b {
             0xc0..=0xdf => 2,

@@ -1,5 +1,3 @@
-// Overlays and sheets (palette, switcher, sheet stack) and ctl.command routing.
-
 import type { CtlCommand, ProjectId, UiEvent } from '$lib/gen';
 
 export type SheetKey =
@@ -25,10 +23,7 @@ export type SheetKey =
   | 'workflow_run'
   | 'groom';
 export type OverlayKey = 'palette' | 'switcher' | 'capture';
-/** The cross-project views (SPEC §1), shown outside any project. */
 export type GlobalView = 'tickets' | 'now' | 'reviews' | 'overview';
-/** The global views' built-in layout (a tab per view) and `projectId` of their panes: never a real
- *  project, never opened into. */
 export const GLOBAL = 'global';
 
 export interface SheetEntry {
@@ -38,23 +33,15 @@ export interface SheetEntry {
 
 export class UiStore {
   overlay = $state<OverlayKey | null>(null);
-  /** Initial text of the palette (e.g. "Move SHOP-142 to…") or of the New sheet (capture.open's `text`). */
   paletteQuery = $state('');
   sheets = $state<SheetEntry[]>([]);
-  /** pickProject's project picker (overlay 'switcher'): its placeholder and pending answer, while set. */
   pick = $state<{ placeholder: string; resolve: (id: string | null) => void } | null>(null);
-  /** Window visibility/focus as seen by the webview. */
   focused = $state(true);
-  /** Global view shown instead of the active project (`null` = the project). */
   view = $state<GlobalView | null>(null);
-  /** Settings shown over the window (#410), above the view or project; a new object retargets its section. */
   settings = $state<{ section: string | null } | null>(null);
-  /** A cross link's target in a global view (row key), read once by that view's pane on mount, then cleared. */
   select = $state<{ view: GlobalView; key: string } | null>(null);
   page = $state<{ id: string; title: string } | null>(null);
-  /** The terminal inside `page` has focus, so a reloaded page can give it back. */
   pageTerm = $state(false);
-  /** Quick capture's project, read once when the overlay mounts (Overview's project rows, #587); null = the active project. */
   captureProject = $state<ProjectId | null>(null);
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive listener list
@@ -77,13 +64,11 @@ export class UiStore {
     this.captureProject = null;
   }
 
-  /** The switcher as a project picker (no Home): the picked project id, or null when closed. */
   pickProject(placeholder: string): Promise<string | null> {
     this.openOverlay('switcher');
     return new Promise((resolve) => (this.pick = { placeholder, resolve }));
   }
 
-  /** Answer of the open `pickProject` picker. */
   resolvePick(id: string): void {
     this.#settlePick(id);
     this.closeOverlay();
@@ -113,7 +98,6 @@ export class UiStore {
     if (i >= 0) this.sheets = this.sheets.filter((_, j) => j !== i);
   }
 
-  /** Listens to ctl.command events (kelta-ctl, second instance). Returns an unsubscribe fn. */
   onCtl(listener: (cmd: CtlCommand) => void): () => void {
     this.#ctlListeners.add(listener);
     return () => this.#ctlListeners.delete(listener);

@@ -1,6 +1,3 @@
-//! Process (KPP) provider runtime: crash/restart with backoff, per-call timeout, malformed output,
-//! error mapping, per-call secret, account ownership, grants and uninstall.
-
 use crate::common;
 
 use std::path::{Path, PathBuf};
@@ -73,17 +70,14 @@ async fn crash_restarts_with_backoff_and_keeps_stderr() {
 
     let e = crash.me().await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Upstream, "{e:?}");
-    // the first crash restarts at once
     let second = ok.me().await.unwrap().id;
     assert_ne!(first, second);
     assert_eq!(p.spawns(), 2);
     assert!(p.log_tail(10).contains("fake provider started"), "stderr captured");
 
-    // two crashes in a row: the next restart waits
     crash.me().await.unwrap_err();
     ok.me().await.unwrap();
     crash.me().await.unwrap_err();
-    // crash count was reset by the success above: restart at once, then crash again
     crash.me().await.unwrap_err();
     let e = ok.me().await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Upstream);
@@ -117,7 +111,6 @@ async fn a_silent_timeout_kills_the_hung_process() {
         return;
     }
     let s = FakeSecrets::with(&[("env:TOK", "t")]);
-    // The timeout also bounds the spawning calls (node's boot): 2 s covers a slow start on a loaded machine.
     let p = process(2000);
     let pid = tracker(&p, "ok", &s).me().await.unwrap().id;
     let e = tracker(&p, "hang", &s).me().await.unwrap_err();
@@ -136,7 +129,6 @@ async fn the_code_host_adapter_passes_the_contract() {
     let p = Arc::new(KppProcess::new(&def, &fixtures(), "sha", None));
     let secrets: Arc<dyn SecretResolver> = FakeSecrets::with(&[("env:TOK", "t")]);
     let h = KppCodeHost::new(Source::Direct(p), def, AccountId::new("acc"), account("ok"), secrets);
-    // the fake claims another account and sends a <script>: the adapter owns refs and sanitizes
     let case = CodeHostCase {
         kind: CodeHostKind::Plugin,
         account_id: "acc".into(),
@@ -145,7 +137,6 @@ async fn the_code_host_adapter_passes_the_contract() {
     };
     code_host_contract(&h, &case).await.unwrap();
     assert!(h.changed_since_last().await.unwrap(), "unsupported = assume a change");
-    // a plugin without `codehost.list_open`: an account error, never its `list_reviews` (my PRs)
     let e = h.list_open(&["acme/shop".into()], true).await.unwrap_err();
     assert_eq!((e.code, e.message.as_str()), (ErrorCode::Unsupported, "can't list team PRs"));
 }

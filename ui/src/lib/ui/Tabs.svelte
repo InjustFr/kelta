@@ -6,7 +6,6 @@
     label: string;
     icon?: string;
     disabled?: boolean;
-    /** Tooltip: what the tab holds. */
     title?: string;
   }
 
@@ -19,7 +18,6 @@
 
   let { items, value = $bindable(), label, onchange }: Props = $props();
 
-  /** The tab Tab lands on: the selected one, else the first enabled (nothing selected yet). */
   const focusId = $derived(
     items.find((i) => i.id === value && !i.disabled)?.id ?? items.find((i) => !i.disabled)?.id,
   );

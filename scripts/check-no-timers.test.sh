@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Self-test for check-no-timers.sh: the fixture's `// BAD` lines, and only those, are reported.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 fixture=fixtures/check-no-timers

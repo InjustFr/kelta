@@ -6,11 +6,7 @@ export type HookPayload = {
  * `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `Notification`, `PostToolUse`,
  * `Stop`, `StopFailure`, `SessionEnd`, ...
  */
-hook_event_name: string, 
-/**
- * Claude's session uuid.
- */
-session_id: string | null, transcript_path: string | null, cwd: string | null, 
+hook_event_name: string, session_id: string | null, transcript_path: string | null, cwd: string | null, 
 /**
  * Notification: `permission_prompt` | `idle_prompt` | `elicitation_dialog` | `agent_needs_input`.
  */

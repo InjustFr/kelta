@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Settings › Terminal › Colours (global layer): one card grid per mode for `app.dark_theme` / `app.light_theme`.
-  // Arrows only move focus; Enter, Space or a click writes the slot (no write per focused card).
-  // Import theme... converts a VS Code (#231) or terminal (#232) theme file and makes it the theme of its base slot.
   import { t } from '$lib/i18n/index.svelte';
   import { tick } from 'svelte';
 
@@ -32,7 +29,6 @@
       return { mode, current, cards, missing: !cards.some((c) => c.id === current) };
     }),
   );
-  /** The card that holds tabindex=0 in each grid (roving tabindex). */
   let focused = $state<Record<ThemeMode, string | null>>({ dark: null, light: null });
 
   function preview(id: string, mode: ThemeMode) {

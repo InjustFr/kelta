@@ -1,6 +1,4 @@
 <script lang="ts">
-  // SecretRef editor: source picker + "Set token…" + "Test". The token value is only ever held in
-  // a local password input, sent through `secret_set`, and cleared; it is never rendered back.
   import { t } from '$lib/i18n/index.svelte';
   import type { AccountTestResult } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
@@ -11,16 +9,11 @@
   import TextInput from '$lib/ui/TextInput.svelte';
 
   interface Props {
-    /** Current SecretRef string (`keyring:jira-acme`, `gh-cli`, …) or empty. */
     value: string;
-    /** Called with the new SecretRef (or null to clear). */
     onchange: (ref: string | null) => void;
-    /** Account being edited (enables Test and proposes a keyring name). */
     accountId?: string | null;
-    /** Account kind: restricts the CLI sources (`gh-cli` for github, `glab-cli` for gitlab). */
     accountKind?: string | null;
     readonly?: boolean;
-    /** Test hook: runs before Test (the account must be saved first). */
     onbeforetest?: () => Promise<void> | void;
   }
 
@@ -34,7 +27,6 @@
   }: Props = $props();
 
   type Kind = 'none' | 'keyring' | 'file' | 'gh-cli' | 'glab-cli' | 'command' | 'env';
-  /** Sources whose token Kelta stores itself ("Set token…"). */
   const stored = (k: Kind): k is 'keyring' | 'file' => k === 'keyring' || k === 'file';
 
   function parse(ref: string): { kind: Kind; arg: string } {
@@ -84,7 +76,6 @@
   }
 
   function pick(k: Kind): void {
-    // the old argument belongs to the old source: never carry it over
     if (k !== kind) arg = stored(k) ? (accountId ?? '') : '';
     kind = k;
     const ref = build(k, arg);

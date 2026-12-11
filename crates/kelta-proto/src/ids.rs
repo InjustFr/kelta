@@ -1,5 +1,3 @@
-//! Identifier newtypes (ARCHITECTURE §5). All serialize as plain strings.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

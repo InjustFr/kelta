@@ -1,7 +1,4 @@
 <script lang="ts">
-  // The Info drawer (#582, DIRECTION §5.2): 320px on the right of a session tab, open state per tab. A Claude
-  // session's tasks, files, runs, worktree, model and spend; with `app.tracker_views`, also the stage track
-  // and the ticket's Ticket, Changes and Pull request sections.
   import { t, tn } from '$lib/i18n/index.svelte';
 
   import type { Tab } from '$lib/gen';

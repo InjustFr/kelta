@@ -5,10 +5,8 @@
 
   interface Props {
     gutter: Gutter;
-    /** Pixel size of the pane area (for converting drags into ratio deltas). */
     areaWidth: number;
     areaHeight: number;
-    /** Ratio of the first neighbour (aria-valuenow). */
     value: number;
     onresize: (delta: number) => void;
   }
@@ -44,7 +42,6 @@
     const pos = row ? e.clientX : e.clientY;
     pendingPx += pos - last;
     last = pos;
-    // Coalesce pointer moves to one layout update per frame.
     frames.schedule(key, flush);
   }
 
@@ -96,7 +93,6 @@
     touch-action: none;
   }
 
-  /* Hit area centred on the hairline between panes. */
   .gutter.row {
     width: var(--k-gutter-hit);
     margin-left: calc(var(--k-gutter-hit) / -2);
@@ -109,7 +105,6 @@
     cursor: row-resize;
   }
 
-  /* Always-visible grip: says "this edge moves" without hovering. */
   .gutter::after {
     content: '';
     position: absolute;

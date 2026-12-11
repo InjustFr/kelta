@@ -1,4 +1,3 @@
-// One Stop for sessions and runs (#654), on the IPC mock: Ctrl+C first (no confirm), a kill only after an inline confirm.
 import { expect, test, type Page } from '@playwright/test';
 
 import { SESSIONS, boot, callsOf, dispatch, selectRow, withTracker } from './helpers';
@@ -81,7 +80,6 @@ test('Home: a second ⌘. right after the first asks to kill the same session, n
 test('Home: the default selection does not take the second ⌘. from the stopped row', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  // The "working" filter puts a stoppable row first; no row is clicked, so the default one is selected.
   await page.locator('[data-testid="home-headline"] [data-bucket="working"]').click();
   await expect(page.locator('[data-testid="home-lane"] [data-testid="home-row"]').first()).toHaveAttribute(
     'data-id',

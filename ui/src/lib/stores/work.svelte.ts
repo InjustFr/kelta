@@ -1,5 +1,3 @@
-// Work items. Fed by work.updated UiEvents (start-work progress, PR, finish).
-
 import type { GitStatus, KeltaError, ProjectId, TicketRef, UiEvent, WorkItem, WorkItemId } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -11,7 +9,6 @@ export class WorkStore {
   byId = $state<WorkMap>({});
   loaded = $state(false);
   error = $state<KeltaError | null>(null);
-  /** Git status of every unfinished item (`work_status_all`), with the time it was read. */
   git = $state<Record<WorkItemId, GitStatus>>({});
   gitAt = $state<number | null>(null);
   gitError = $state(false);
@@ -30,7 +27,6 @@ export class WorkStore {
     return this.all.filter((w) => w.project_id === projectId);
   }
 
-  /** Unfinished work item for a ticket, if any. */
   forTicket(ref: TicketRef): WorkItem | null {
     return (
       this.all.find(
@@ -43,10 +39,6 @@ export class WorkStore {
     );
   }
 
-  /**
-   * `work_status_all` (startup, window focus, Now open, a signal or state change in `apply`). A request made while one is
-   * in flight runs once more after it, so the result is never older than the request.
-   */
   refreshStatus(): Promise<void> {
     if (this.#gitPending) {
       this.#gitAgain = true;
@@ -74,12 +66,9 @@ export class WorkStore {
 
   apply(ev: UiEvent): void {
     const prev = ev.type === 'work.updated' ? this.byId[ev.work.id] : undefined;
-    // Before reduceWork drops a finished item: a first PR opened is what ends the first-run loop (#422).
     if (ev.type === 'work.updated' && ev.work.kind !== 'review' && ev.work.pr_url) rememberShipped();
     const next = reduceWork(this.byId, ev);
     if (next !== this.byId) this.byId = next;
-    // A Claude stop/prompt or a state change moves git (commits, diffstat): re-read it for Now and
-    // the work bar even when no header of that item is mounted.
     if (ev.type === 'work.updated' && ev.work.state.kind !== 'finished') {
       const w = ev.work;
       if (

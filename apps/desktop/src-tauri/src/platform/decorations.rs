@@ -1,21 +1,13 @@
-//! Window decoration decision (SPEC §8, SETTINGS `[window]`): a pure function over the setting and
-//! the compositor environment so it is unit-tested without a display.
-
 use kelta_proto::settings::{CloseBehavior, Decorations};
 
-/// What the window is actually built with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effective {
-    /// System title bar.
     Native,
-    /// No decorations, no app-drawn chrome (tiling compositors).
     None,
-    /// No system decorations; the app provides a drag region and resize handles.
     Custom,
 }
 
 impl Effective {
-    /// True when the system title bar is not drawn.
     pub fn undecorated(self) -> bool {
         self != Self::Native
     }
@@ -33,12 +25,10 @@ fn non_empty(v: Option<String>) -> bool {
     v.is_some_and(|s| !s.is_empty())
 }
 
-/// True on a tiling compositor known to ignore client-side title bars.
 pub fn tiling_compositor(env: &impl Fn(&str) -> Option<String>) -> bool {
     non_empty(env("HYPRLAND_INSTANCE_SIGNATURE")) || non_empty(env("SWAYSOCK"))
 }
 
-/// `auto` = none on Hyprland/Sway (Linux only), native elsewhere.
 pub fn decide(setting: Decorations, is_linux: bool, env: &impl Fn(&str) -> Option<String>) -> Effective {
     match setting {
         Decorations::Native => Effective::Native,
@@ -49,7 +39,6 @@ pub fn decide(setting: Decorations, is_linux: bool, env: &impl Fn(&str) -> Optio
     }
 }
 
-/// `window.close_behavior`: auto = background on macOS, quit on Linux.
 pub fn closes_to_background(setting: CloseBehavior, is_macos: bool) -> bool {
     match setting {
         CloseBehavior::Background => true,

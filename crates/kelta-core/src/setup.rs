@@ -1,6 +1,3 @@
-//! "Set up with Claude" (#343): a Claude session in Home that configures Kelta through the MCP setup
-//! tools (`get_setup`, `add_project`, `set_setting`, `test_account`, `request_token`).
-
 use std::collections::BTreeMap;
 
 use kelta_proto::api::CoreApi;
@@ -14,7 +11,6 @@ use kelta_proto::redact::redact_text;
 
 use crate::Core;
 
-/// The guided script: the order of the steps, what to detect, what to ask, and the secret rule.
 pub const PROMPT: &str = "Set up Kelta for me with the kelta MCP tools. Work through these steps in order, \
 one at a time, and keep each question short.
 
@@ -44,8 +40,6 @@ until I say it is done before testing the account. set_setting runs Kelta's own 
 refused, fix the value from the message instead of retrying it.";
 
 impl Core {
-    /// `claude_setup`: registers Kelta's MCP in Claude Code when it is not yet, then starts Claude in
-    /// Home with [`PROMPT`] in a new focused tab.
     pub async fn claude_setup(&self) -> Result<SessionInfo, KeltaError> {
         self.rt.capture();
         if self.claude_mcp_status().await != Some(true) {
@@ -81,8 +75,6 @@ impl Core {
         Ok(info)
     }
 
-    /// Resolve the account's provider (so the cached provider / secret chain is exercised as in normal
-    /// use) and call `me()`.
     pub(crate) async fn test_account(&self, account_id: &AccountId) -> AccountTestResult {
         let settings = self.cfg.effective(None);
         let Some(account) = settings.accounts.get(account_id) else {
@@ -92,7 +84,6 @@ impl Core {
                 error: Some(KeltaError::not_found(format!("unknown account `{account_id}`"))),
             };
         };
-        // a token typed seconds ago must win over a cached failure
         if let Some(secret) = account.effective_secret() {
             self.secret_resolver().invalidate(&secret);
         }

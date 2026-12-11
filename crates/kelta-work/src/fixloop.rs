@@ -1,6 +1,3 @@
-//! Feedback loop (FLOW §4.2): send a prompt (and brief files) into the item's previous Claude
-//! conversation, read the PR's review feedback, re-request review, resolve sent threads.
-
 use std::sync::Arc;
 
 use kelta_proto::api::{CodeHost, CoreApi};
@@ -17,10 +14,8 @@ use crate::saga::{Env, Journal};
 use crate::template::{Mode, render};
 use crate::{WorkService, files};
 
-/// Files Kelta itself writes into the run dir; a brief must not replace them.
 const RESERVED: &[&str] = &[crate::claude::CONTEXT_FILE, crate::claude::TICKET_FILE];
 
-/// The item's Claude session unless it exited.
 pub(crate) fn claude_of(core: &Arc<dyn CoreApi>, item: &WorkItem, j: &Journal) -> Option<SessionInfo> {
     j.claude_session
         .as_ref()
@@ -37,7 +32,6 @@ pub(crate) fn busy(s: &SessionInfo) -> bool {
     s.lifecycle == Lifecycle::Live && matches!(s.status, SessionStatus::Working | SessionStatus::NeedsInput)
 }
 
-/// Ship / push / rebase wait for Claude's turn to end (FLOW §4.5): never act on a half-done turn.
 pub(crate) fn refuse_if_busy(
     env: &Env,
     item: &WorkItem,
@@ -71,7 +65,6 @@ fn check_idle(s: &SessionInfo) -> Result<(), KeltaError> {
         .with_detail(serde_json::json!({ "reason": reason })))
 }
 
-/// Bracketed paste of `prompt` into a live, idle Claude, then submit.
 pub(crate) async fn paste_prompt(
     core: &Arc<dyn CoreApi>,
     s: &SessionInfo,
@@ -81,12 +74,9 @@ pub(crate) async fn paste_prompt(
     // No control bytes: an ESC could close the bracket and run keys in Claude's TUI.
     let clean: String = prompt.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect();
     core.session_write(&s.id, format!("\x1b[200~{clean}\x1b[201~").as_bytes()).await?;
-    // shortcut: Enter is a separate write right after the paste; if Claude ever folds it into the
-    // paste, add a write barrier (wait for the echo) here.
     core.session_write(&s.id, b"\r").await
 }
 
-/// A send to this live Claude goes to the clipboard: Kelta cannot tell when it is idle.
 fn copies(s: &SessionInfo) -> bool {
     (s.lifecycle == Lifecycle::Live && s.hosted())
         || (route(Some(s)) == Route::Paste && check_idle(s).is_err())
@@ -98,8 +88,6 @@ fn valid_name(name: &str) -> bool {
     }) && !RESERVED.contains(&name)
 }
 
-/// Remove the `name-N.md` copies held sends wrote into `run` (`send_impl`): once the turn that read
-/// them ended with nothing held, no prompt names them any more (#319).
 pub(crate) fn clear_held_copies(run: &std::path::Path) {
     let copy = |n: &str| {
         valid_name(n)
@@ -115,10 +103,6 @@ pub(crate) fn clear_held_copies(run: &std::path::Path) {
 }
 
 impl WorkService {
-    /// `work_send`: brief files into the private run dir, then the prompt into the previous
-    /// conversation through [`WorkService::deliver_prompt`] (pasted, held until `Stop`, or resumed),
-    /// or onto the clipboard when Kelta cannot tell when Claude is idle. With `cancel_merge`, an armed
-    /// merge is cancelled first (a host refusal sends nothing); the failed-checks automation keeps it.
     pub(crate) async fn send_impl(
         &self,
         id: &WorkItemId,
@@ -146,14 +130,11 @@ impl WorkService {
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
         let mut j = self.load_journal(id);
-        // Never refused: a live Claude Kelta cannot paste into (hooks inactive, so no `Stop` to hold
-        // the message for) gets the prompt on the clipboard instead.
         let copy = claude_of(&env.core, &item, &j).is_some_and(|s| copies(&s));
         let run = self.ensure_claude_run(&item, &mut j)?;
         self.save_journal(id, &j)?;
         let mut first = None;
         for f in &sent {
-            // A held prompt may still need an existing brief: this send writes its own (`name-2.md`, ...).
             let path = (1..)
                 .map(|i| match i {
                     1 => f.name.clone(),
@@ -194,14 +175,12 @@ impl WorkService {
             if let Some(t) = threads {
                 w.sent_threads = t;
             }
-            // The watermark never moves back: an older sheet sent late keeps the newer one.
             w.feedback_at = kelta_proto::later_rfc3339(w.feedback_at.take(), feedback_at);
             true
         })
         .await
     }
 
-    /// Code host + PR of a work item (its review ref, or its bound repo + `pr_url`).
     async fn pr_of(&self, item: &WorkItem) -> Result<(Arc<dyn CodeHost>, ReviewRef), KeltaError> {
         let env = self.env(&item.project_id, &item.repo_id)?;
         if let Some(r) = &item.review {
@@ -225,9 +204,6 @@ impl WorkService {
         host.feedback(&r).await
     }
 
-    /// The `fix_checks` trigger action (#252): the failed checks of `review` to its work item's Claude,
-    /// as Enter on Checks failed sends them, once per head SHA and failed-check set. `Ok(reason)`
-    /// when nothing is sent.
     pub(crate) async fn fix_checks_impl(&self, review: &Review) -> Result<String, KeltaError> {
         let skip = |why: &str| {
             tracing::debug!(pr = %review.url, "fix_checks skipped: {why}");
@@ -279,7 +255,6 @@ impl WorkService {
         let prompt = env.settings.claude.prompt_templates.get("checks").cloned().unwrap_or_default();
         let file = SendFile { name: "feedback.md".into(), content: brief };
         self.send_impl(&item.id, &prompt, vec![file], None, None, false).await?;
-        // send_impl saved the journal: reload, so its run dir / held prompt are kept.
         let mut j = self.load_journal(&item.id);
         j.checks_sent = Some(sent);
         self.save_journal(&item.id, &j)?;
@@ -297,8 +272,6 @@ impl WorkService {
         host.rerequest_review(&r, &[]).await
     }
 
-    /// `work_arm_merge` (`Some(method)`) / `work_disarm_merge` (`None`): the host's native auto-merge;
-    /// a refusal carries the host's message and leaves `auto_finish` as it was.
     pub(crate) async fn arm_merge_impl(
         &self,
         id: &WorkItemId,
@@ -384,9 +357,9 @@ mod tests {
         s.claude.get_or_insert_with(Default::default).host =
             Some(kelta_proto::settings::ClaudeHost::Terminal);
         assert!(check_idle(&s).is_err() && copies(&s));
-        s.status = SessionStatus::Working; // busy: route is AtStop, still a copy
+        s.status = SessionStatus::Working;
         assert!(copies(&s));
-        s.lifecycle = Lifecycle::Dormant; // a dormant hosted Claude resumes, never copies
+        s.lifecycle = Lifecycle::Dormant;
         assert!(!copies(&s));
     }
 }

@@ -1,5 +1,3 @@
-// Interface language (#344): the OS language by default, Settings → General → Language switches it
-// without a reload, and `system` goes back to the OS language.
 import { expect, test } from '@playwright/test';
 
 import { boot, dispatch } from './helpers';

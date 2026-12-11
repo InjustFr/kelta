@@ -1,4 +1,3 @@
-// Home's rows (#658) from the stores: which Claude sessions and runs it lists, how a row opens, and ⌘J / ⌘⇧J over them (§10). Their lanes: ./lanes.
 import { dispatch } from '$lib/actions';
 import { msg, t } from '$lib/i18n/index.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -32,7 +31,6 @@ import { openContent } from '../work/nav';
 import { prOf, sessionWorkTitle, workTitle } from '../work/live';
 import { shipState } from '../work/phase';
 
-/** Group order: what needs you first. */
 export const GROUPS = [
   'needs',
   'turn',
@@ -43,27 +41,19 @@ export const GROUPS = [
 ] as const satisfies readonly RunState[];
 
 export interface HomeRow {
-  /** SessionId, or the Claude session uuid of an outside-Kelta one; `wf_…` for a run. */
   id: string;
   state: RunState;
   title: string;
-  /** Ticket key, in mono before the title. */
   key: string | null;
   project: ProjectInfo | null;
-  /** Start time (ms): session created_at, run started_at_ms, outside updated_at. Orders the unpinned rows. */
   started: number;
-  /** When the row entered its state (ms), from the core: the stateClock's first-sight time. */
   since: number;
-  /** When this window saw it enter its state, else `since`. */
   at: number;
-  session: SessionInfo | null; // null: outside Kelta
+  session: SessionInfo | null;
   outside: OutsideSession | null;
-  /** A workflow run's row (#579); its session is the Kelta one whose claude.session_uuid matches, else null. */
   run: WorkflowRecentRun | null;
   item: WorkItem | null;
-  /** Answered from the decision panel, not yet written to the session (#797). */
   sending?: boolean;
-  /** A terminal's row (#893): its kind word ("nvim", "Terminal"). It has no state of its own and never counts. */
   terminal?: string;
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
@@ -77,7 +67,6 @@ const inTab = (s: SessionInfo): boolean => {
   return l !== null && findSession(l, s.id) !== null;
 };
 
-/** Kelta's Claude sessions Home lists: those of open projects, and a restored (dormant) one only while a tab still holds it. */
 export function listedSessions(
   all: readonly SessionInfo[],
   isOpen: (id: ProjectId) => boolean,
@@ -101,7 +90,6 @@ const kindWord = (s: SessionInfo): string => {
   return t('Terminal');
 };
 
-/** The open terminals (shells, editors, tools) of open projects Home lists beside the Claude rows (#893); `homeRows()` never has them. */
 export function terminalRows(): BaseRow[] {
   return sessions.all
     .filter(
@@ -128,7 +116,6 @@ export function terminalRows(): BaseRow[] {
     }));
 }
 
-/** The open project whose repo holds `cwd`, else null. */
 export function projectOfCwd(list: readonly ProjectInfo[], cwd: string | null): ProjectInfo | null {
   if (!cwd) return null;
   return (
@@ -140,7 +127,6 @@ export function projectOfCwd(list: readonly ProjectInfo[], cwd: string | null): 
   );
 }
 
-/** Rows dropped with ⌘⌫ whose undo toast still shows (#661). */
 const DROPPED_RUNS = 'kelta.droppedRuns.v1';
 const droppedRuns = (): string[] => {
   try {
@@ -152,7 +138,6 @@ const droppedRuns = (): string[] => {
 };
 export const dropped = new SvelteSet<string>(droppedRuns());
 
-/** Answers sent from the decision panel (#656), by `answerKey`: `sending` until the write lands (#797). */
 export const answered = new SvelteMap<string, 'sending' | 'sent'>();
 export const answerKey = (r: Pick<BaseRow, 'id' | 'state' | 'since' | 'session'>): string =>
   [r.id, r.state, r.since, r.session?.claude?.question?.question ?? ''].join('\n');
@@ -162,7 +147,6 @@ const isOpen = (id: ProjectId) => projects.byId(id)?.open === true;
 const ticketKeyOf = (s: SessionInfo): string | null =>
   (s.work_item_id && work.get(s.work_item_id)?.ticket?.key) || null;
 
-/** The live run each working or Needs-you listed session's row carries, by session id: the most recent run on its own ticket, else the only run of the Claude session Kelta spawned to host it. Ended or stalled runs and runs of the parent session for other work stay their own rows. */
 function foldedRuns(sessionsListed: readonly SessionInfo[], now: number): Map<string, WorkflowRecentRun> {
   const listed = sessionsListed.filter((s) => ['working', 'needs'].includes(stateOf(s, now)));
   const bySession = new Map<string, WorkflowRecentRun>();
@@ -200,7 +184,6 @@ const slotOf = (r: WorkflowRecentRun): string | null => {
     : `${r.workflow}/${(r.project_id ?? r.project ?? '').toLowerCase()}#${r.ticket_key}`;
 };
 
-/** One run per workflow, project and ticket, the newest start, as the board's one card per ticket (#891): a pass a resume replaced is not a row. */
 export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRun[] {
   const newest = new Map<string, number>();
   for (const r of runs) {
@@ -255,7 +238,6 @@ function workRows(listed: readonly SessionInfo[]): BaseRow[] {
     });
 }
 
-/** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of the listed Needs-you session Kelta spawned to host it is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
   const groups = listed.map((s) => ({ id: s.id, s, state: stateOf(s, now) }));
@@ -311,7 +293,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
             !ownSessionOf(run, workflowRuns.list, sessions.all)),
       )
       .map((run) => ({
-        id: run.run_id, // `wf_…`: never a session id or uuid
+        id: run.run_id,
         state: stateOfRun(run, sessions.all, now, workflowRuns.list),
         title: run.title ?? run.workflow,
         key: run.ticket_key,
@@ -331,14 +313,12 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
     });
 }
 
-/** A run's own row: a session row may carry the run it launched, its id stays the session's. */
 export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boolean =>
   r.id === r.run?.run_id;
 
 export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
   t('Drop {what}?', { what: r.key ?? r.title });
 
-/** Why ⌘⌫ can't drop the row, null when it can: a Kelta Claude session row, or a run row once it ended (dismissed, a run can't be deleted); */
 export function dropBlocked(r: {
   id: string;
   session: SessionInfo | null;
@@ -355,7 +335,6 @@ export const canDrop = (r: Parameters<typeof dropBlocked>[0]): boolean => !dropB
 
 let dropBatch: { toast: number; rows: (BaseRow | HomeRow)[] } | null = null;
 
-/** ⌘⌫ confirmed: the row hides now. Drops in a row share one undo toast ("Dropped 2"), each restarting its 10 s; U brings the whole batch back; their sessions close only when it ends (a run stays hidden, its session untouched). */
 export function dropRow(r: BaseRow | HomeRow): void {
   if (!canDrop(r)) return;
   dropped.add(r.id);
@@ -384,9 +363,7 @@ function commitDrop(r: BaseRow | HomeRow): void {
 function keepDropped(id: string): void {
   try {
     localStorage.setItem(DROPPED_RUNS, JSON.stringify([...droppedRuns(), id].slice(-200)));
-  } catch {
-    // storage unavailable: the run stays hidden until the window closes
-  }
+  } catch {}
 }
 
 async function closeSession(s: SessionInfo): Promise<void> {
@@ -396,7 +373,6 @@ async function closeSession(s: SessionInfo): Promise<void> {
   await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
-// revealSession leaves the view (activateProject) and focuses the session's pane.
 export async function openRow(r: HomeRow | BaseRow): Promise<void> {
   if (r.session) await revealSession(r.session.id);
   else if (r.item && !r.run && !r.outside)
@@ -422,7 +398,6 @@ function reviewReady(item: WorkItem | null): boolean {
   return !!pr && !pr.draft && shipState(pr) === 'ready_to_merge';
 }
 
-/** What the row asks of you (#656), null when nothing: review ready is a Your turn whose PR is green or has no CI, merges cleanly and merges by hand*/
 export function kindOf(
   r: Pick<BaseRow, 'state' | 'item'> & Partial<Pick<BaseRow, 'session' | 'run' | 'terminal'>>,
 ): DecisionKind | null {
@@ -433,11 +408,9 @@ export function kindOf(
   return r.session && !r.run && r.terminal == null ? null : 'turn';
 }
 
-/** A Claude session with no workflow run (#898): it has no status of its own, only "Asks you" when Claude is blocked. */
 export const isPlain = (r: Pick<BaseRow, 'session' | 'run' | 'terminal'>): boolean =>
   !!r.session && !r.run && r.terminal == null;
 
-/** A plain session that waits for nothing: open and idle, or closed. It is no decision and counts nowhere. */
 export const isIdle = (r: Pick<BaseRow, 'state' | 'item' | 'session' | 'run' | 'terminal'>): boolean =>
   isPlain(r) &&
   (r.state === 'turn' || r.state === 'finished') &&
@@ -451,7 +424,6 @@ const pin = (r: Pick<BaseRow, 'state' | 'item'>): number => {
   return !k ? PINNED_LAST + 1 : k === 'failed' ? PINNED_LAST : k === 'question' ? 0 : 1;
 };
 
-/** The order of open rows inside a lane: Needs you, the other decisions, Failed (each oldest first), then the rest by start time; ties by title, id. */
 export function inLane<T extends BaseRow>(a: T, b: T): number {
   return (
     pin(a) - pin(b) ||
@@ -461,7 +433,6 @@ export function inLane<T extends BaseRow>(a: T, b: T): number {
   );
 }
 
-/** A row's section in its lane: the plain rows first (''), then one per workflow and phase list, led by a newline so a run is never ''. */
 export const sectionOf = (r: Pick<BaseRow, 'run'>): string =>
   r.run ? ['', r.run.workflow, ...(r.run.phases ?? [])].join('\n') : '';
 
@@ -472,7 +443,6 @@ export const bySection = (a: Pick<BaseRow, 'run'>, b: Pick<BaseRow, 'run'>): num
   return x < y ? -1 : x > y ? 1 : 0;
 };
 
-/** The decisions waiting (#651, #656), in the order Home shows them: lane by lane in `rail` order, inside a lane the plain rows then each workflow group, in a section Needs you, then Your turn, Review ready, then Failed, each oldest first. The dock badge, the headline, the panel's queue and ⌘J all count this. */
 export function decisions<T extends BaseRow = BaseRow>(
   rows: readonly T[] = homeRows() as T[],
   rail: readonly ProjectInfo[] = railProjects(),
@@ -484,7 +454,6 @@ export function decisions<T extends BaseRow = BaseRow>(
   return rows.filter((r) => kindOf(r)).sort((a, b) => lane(a) - lane(b) || bySection(a, b) || inLane(a, b));
 }
 
-/** `attention.next` / `attention.prev`: the decisions in `decisions()` order, cycling; HUD `Needs you · SHOP-142, 2 of 5`. */
 export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {
   flushJump();
   const queue = decisions();

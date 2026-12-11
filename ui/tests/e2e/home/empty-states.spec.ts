@@ -1,4 +1,3 @@
-// Empty and first-run states (DIRECTION #570 §11, #587) on the IPC mock.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, selectRow } from '../shell/helpers';
@@ -13,7 +12,6 @@ const footer = (p: Page) => p.getByTestId('key-footer');
 const newWork = (p: Page) => pane(p).getByRole('button', { name: 'New work', exact: true });
 const HINT = "Work you start shows up here, on its project's line.";
 
-/** A fresh install: Home only, no session, no run. Not `boot()`: it waits for terminals. */
 async function firstRun(page: Page, setupSession = false): Promise<void> {
   await page.addInitScript((setup) => {
     window.__keltaMockInit = (s) => {
@@ -43,7 +41,6 @@ async function emptyHome(page: Page): Promise<void> {
   });
 }
 
-/** Projects, every session, outside session and run gone: Home has nothing to list. */
 async function nothingRunning(page: Page, key = false): Promise<void> {
   await boot(page, 'macos');
   await emptyHome(page);
@@ -64,7 +61,7 @@ test('first run: Home shows Add a project to start, Add project... opens the pro
   await expect(block(page).locator('use[href="#i-folder-git-2"]')).toHaveCount(1);
   await expect(block(page).locator('svg.k-icon').first()).toHaveAttribute('aria-hidden', 'true');
   await expect(block(page).locator('.title')).toHaveCSS('font-stretch', '112%');
-  await expect(page.getByRole('dialog')).toHaveCount(0); // no onboarding sheet any more
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(pane(page).getByTestId('home-headline')).toHaveCount(0);
   await block(page).getByRole('button', { name: 'Add project...' }).click();
   await expect(page.getByTestId('project-path')).toBeVisible();

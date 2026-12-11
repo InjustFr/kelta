@@ -1,5 +1,3 @@
-// Terminal panes: exit banner, clipboard, search, attach errors, hooks badge, theme push
-// and the per-pane error boundary.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, waitForAttached } from './helpers';
@@ -25,7 +23,6 @@ test.describe('terminal pane', () => {
     const { cols, rows } = attach.args as { cols: number; rows: number };
     expect(cols).toBeGreaterThan(20);
     expect(rows).toBeGreaterThan(5);
-    // Output after the snapshot streams in and is acked once per frame (batched).
     await page.evaluate(
       (id) => window.__keltaMock!.output(id, 'line one\r\nline two\r\n'),
       SESSIONS.shopClaude,
@@ -51,7 +48,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: Enter restarts the session and re-attaches', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab
+    await dispatch(page, 'project.goto.4');
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
     await expect(pane.getByTestId('exit-banner')).toContainText('Failed with exit code 1');
     await page.locator(`[data-pane-id="billing-p3"]`).click();
@@ -136,7 +133,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: x closes the pane and removes its exited session', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab
+    await dispatch(page, 'project.goto.4');
     await expect(
       page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner'),
     ).toBeVisible();
@@ -166,7 +163,6 @@ test.describe('terminal pane', () => {
     await dispatch(page, 'terminal.paste');
     await expect.poll(async () => (await callsOf(page, 'clipboard_read')).length).toBe(1);
     expect((await callsOf(page, 'clipboard_read'))[0]!.args).toMatchObject({ kind: 'clipboard' });
-    // The mock clipboard text is a single line: pasted without confirmation.
     await expect
       .poll(async () =>
         (await callsOf(page, 'session_write')).some((c) => {
@@ -193,12 +189,11 @@ test.describe('terminal pane', () => {
     });
     await page.keyboard.type('ab');
     await expect.poll(async () => (await writes()).length).toBe(before + 1);
-    await page.waitForTimeout(100); // the second keystroke must stay queued behind the held call
+    await page.waitForTimeout(100);
     expect((await writes()).slice(before)).toEqual(['a']);
     await page.evaluate(() => (window as unknown as { releaseWrite: () => void }).releaseWrite());
     await expect.poll(async () => (await writes()).slice(before)).toEqual(['a', 'b']);
 
-    // A failed write is reported and the next one still goes out.
     await page.evaluate(() =>
       window.__keltaMock!.failNext('session_write', { code: 'network', message: 'daemon went away' }),
     );
@@ -272,7 +267,6 @@ test.describe('terminal pane', () => {
           .map((c) => String.fromCharCode(...Object.values(c.args?.data as Record<string, number>))),
       )
       .toEqual(['ab ']);
-    // Multi-line without bracketed paste still asks first.
     await paste(textarea, 'echo one\necho two');
     await expect(page.getByTestId('confirm-dialog')).toContainText('2 lines');
   });
@@ -312,7 +306,7 @@ test.describe('terminal pane', () => {
         message: '`claude` not found in your login PATH',
       }),
     );
-    await dispatch(page, 'project.goto.6'); // kelta-tools' first tab: its Claude pane attaches for the first time
+    await dispatch(page, 'project.goto.6');
     const error = page.getByTestId('terminal-error');
     await expect(error).toContainText('not found in your login PATH');
     await expect(error.getByRole('button', { name: 'Open diagnostics' })).toBeVisible();
@@ -333,7 +327,6 @@ test.describe('terminal pane', () => {
     }, SESSIONS.shopClaude);
     const badge = page.getByTestId('view-header').getByTestId('hooks-badge');
     await expect(badge).toContainText('Live status off');
-    // Once, in the view header: the status bar no longer repeats it (#248).
     await expect(page.getByText('Live status off')).toHaveCount(1);
     const tabs = await page.getByTestId('sidebar-tab').count();
     await badge.getByRole('button', { name: 'Fix' }).click();
@@ -411,14 +404,14 @@ test.describe('terminal pane', () => {
     await set('app.dark_theme', 'x');
     await expect.poll(lastPalette).toBe('#002b36');
     expect(await css('--k-term-bg')).toBe('#002b36');
-    expect(await css('--k-ground')).toBe(ground); // UI tokens stay light / dark (#586)
+    expect(await css('--k-ground')).toBe(ground);
     expect(await css('--k-fg')).toBe(fg);
     expect(await css('--k-sunken')).toBe(sunken);
     await expect.poll(viewBg).toBe('#002b36');
 
     await set('app.dark_theme', 'bezel-dark');
     await expect.poll(lastPalette).toBe('#18191c');
-    expect(await inline()).toBe(before); // every inline var the theme set is gone
+    expect(await inline()).toBe(before);
     expect(await css('--k-ground')).toBe('#0f1312');
     await expect.poll(viewBg).toBe('#18191c');
   });
@@ -460,7 +453,6 @@ test.describe('terminal pane', () => {
     await openPane(page, { kind: 'diagnostics' });
     await expect(page.getByText('This pane crashed')).toBeVisible();
     await expect(page.getByText('boom from diagnostics')).toBeVisible();
-    // The app (and the terminals of other tabs) are unaffected.
     await expect(page.getByTestId('view-header')).toBeVisible();
     await page.getByRole('button', { name: 'Close pane' }).last().click();
     await page.getByTestId('sidebar-tab').first().click();
@@ -473,7 +465,6 @@ test('a killed session leaves a closable placeholder instead of a dead terminal'
   await page.evaluate((id) => window.__keltaMock!.emit({ type: 'session.removed', id }), SESSIONS.shopNvim);
   const gone = page.getByTestId('terminal-missing');
   await expect(gone).toContainText('This session is gone');
-  // No attach is attempted for a session that does not exist.
   expect(
     (await callsOf(page, 'session_attach')).filter((c) => c.args?.id === SESSIONS.shopNvim),
   ).toHaveLength(1);

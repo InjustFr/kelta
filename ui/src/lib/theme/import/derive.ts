@@ -1,12 +1,8 @@
-// Turns the colours found in a foreign theme into a full Kelta theme: every stored value is
-// `#rrggbb`, alpha is composited, and every missing token is derived (a half-Bezel chrome looks broken).
-
 import type { ThemeBase, ThemeDef, ThemeTerminal, ThemeUi } from '$lib/gen';
 import { colors } from '$lib/terminal/theme';
 
 import { linear, parseHex } from '../hex';
 
-/** Raw colours (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`) as the source gives them; any may be absent. */
 export interface PartialTheme {
   name: string;
   base?: ThemeBase;
@@ -14,32 +10,27 @@ export interface PartialTheme {
   terminal: Partial<Record<Exclude<keyof ThemeTerminal, 'ansi'>, string>> & { ansi?: (string | undefined)[] };
 }
 
-// Bezel's ui fg from tokens.css (its well is the terminal background in lib/terminal/theme.ts).
 const BEZEL_FG: Record<ThemeBase, string> = { dark: '#e1e6ec', light: '#161b21' };
 
 const toHex = (c: readonly number[]) =>
   `#${c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
 const rgb = (h: string) => parseHex(h)!.slice(0, 3);
 
-/** Plain sRGB lerp from `a` to `b` (`#rrggbb`). */
 export function mix(a: string, b: string, p: number): string {
   const x = rgb(a);
   const y = rgb(b);
   return toHex(x.map((v, i) => v + (y[i]! - v) * p));
 }
 
-/** Chrome surface steps from the well toward fg, for a theme that gives none or collapses them. */
 export function surfaces(well: string, fg: string): { bezel: string; bezel_raised: string } {
   return { bezel: mix(well, fg, 0.06), bezel_raised: mix(well, fg, 0.1) };
 }
 
-/** `v` as `#rrggbb`, its alpha composited over `under`; null when unparsable. */
 function over(v: string | undefined, under: string): string | null {
   const c = parseHex(v);
   return c && mix(under, toHex(c.slice(0, 3)), c[3]);
 }
 
-/** WCAG relative luminance. */
 export function luminance(hex: string): number {
   const [r, g, b] = rgb(hex).map(linear);
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;

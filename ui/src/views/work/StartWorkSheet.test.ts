@@ -33,7 +33,6 @@ async function mountSheet(
     setTransport(created.transport);
   }
   const plan = await workPlan({ project_id: 'shop', source: { kind: 'ticket', ticket } });
-  // An earlier test's late start can land here: the sheet lists unfinished work (#354).
   work.byId = {};
   mutate(plan);
   const onclose = vi.fn();
@@ -102,7 +101,6 @@ describe('StartWorkSheet plan', () => {
     expect(prompt.value).toBe('/pass SHOP-151 --auto --mode=skip');
     await fireEvent.click(auto);
     expect(prompt.value).toBe('/pass SHOP-151 --mode=skip');
-    // a hand edit keeps the options in place
     await fireEvent.input(prompt, { target: { value: 'Now /pass SHOP-151 --mode=skip' } });
     await fireEvent.change(screen.getByLabelText('Mode'), { target: { value: '--mode=quick' } });
     expect(prompt.value).toBe('Now /pass SHOP-151 --mode=quick');
@@ -318,7 +316,6 @@ describe('StartWorkSheet project', () => {
     delete refines[`${ticket.account}:${ticket.key}`];
   });
 
-  /** The mock's source of a ticket is its account: feed `billing` from jira-acme too, no last pick. */
   function twoProjectSource(): void {
     mock.state.work = [];
     const billing = mock.state.projects.find((p) => p.id === 'billing')!;
@@ -364,7 +361,6 @@ describe('StartWorkSheet project', () => {
 });
 
 describe('StartWorkSheet finish first (#354)', () => {
-  /** Two work items in review (an open PR each) and one in progress, none of them SHOP-151. */
   function unfinishedWork(): void {
     const items = mock.state.work as WorkItem[];
     const byId = (id: string) => structuredClone(items.find((w) => w.id.endsWith(id))!);
@@ -382,7 +378,7 @@ describe('StartWorkSheet finish first (#354)', () => {
     const rows = within(finish()!).getAllByRole('button');
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringMatching(/^#12.*In review/),
-      expect.stringMatching(/^SHOP-155/), // review_due: To review
+      expect.stringMatching(/^SHOP-155/),
       expect.stringMatching(/^SHOP-142/),
     ]);
     expect(screen.queryByLabelText('Branch')).toBeNull();

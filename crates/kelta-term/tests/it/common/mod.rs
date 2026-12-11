@@ -1,4 +1,3 @@
-//! Shared helpers for kelta-term integration tests.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -21,7 +20,6 @@ pub fn recordings_dir() -> PathBuf {
     workspace_root().join("fixtures/recordings")
 }
 
-/// A recording: `<name>.<cols>x<rows>.ansi`.
 pub struct Recording {
     pub name: String,
     pub cols: u16,
@@ -65,7 +63,7 @@ pub fn tui_sim() -> PathBuf {
         let dir = target.join("kelta-term-fixtures");
         std::fs::create_dir_all(&dir).unwrap();
         let lock = std::fs::File::create(dir.join("build.lock")).unwrap();
-        lock.lock().unwrap(); // released when `lock` drops
+        lock.lock().unwrap();
         let src = found.unwrap_or_else(|| {
             let status = Command::new(env!("CARGO"))
                 .args(["build", "-p", "tui-sim", "--locked", "--target-dir"])
@@ -93,7 +91,6 @@ pub fn tui_sim() -> PathBuf {
     .clone()
 }
 
-/// Minimal environment for test children.
 pub fn test_env() -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     env.insert("PATH".into(), "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin".into());
@@ -103,7 +100,6 @@ pub fn test_env() -> BTreeMap<String, String> {
     env
 }
 
-/// `TerminalEvents` that records events and lets tests wait for them.
 #[derive(Default)]
 pub struct Events {
     pub list: StdMutex<Vec<TerminalEvent>>,
@@ -154,7 +150,6 @@ pub fn spec(
     }
 }
 
-/// Poll `f` until it returns Some (tests only).
 pub fn wait_until<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T> {
     let deadline = Instant::now() + timeout;
     loop {
@@ -169,9 +164,6 @@ pub fn wait_until<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Opt
     }
 }
 
-/// Aborts the test binary when it is not dropped within `limit`: a call that blocks forever
-/// (no deadline of its own) fails the run fast, with every thread's stack on macOS, instead of
-/// hanging CI.
 pub struct Watchdog(std::sync::mpsc::Sender<()>);
 
 impl Watchdog {
@@ -195,7 +187,6 @@ impl Watchdog {
     }
 }
 
-/// A sink pushing frames into a shared vector.
 #[derive(Clone, Default)]
 pub struct Frames {
     pub frames: Arc<StdMutex<Vec<Vec<u8>>>>,
@@ -214,14 +205,12 @@ impl Frames {
     }
 }
 
-/// Feed `bytes` to a fresh model in one go.
 pub fn model_from(bytes: &[u8], cols: u16, rows: u16, history: usize) -> TermModel {
     let mut m = TermModel::new(cols, rows, history);
     m.feed(bytes);
     m
 }
 
-/// Human-readable escaping for snapshot goldens (one line per CR LF).
 pub fn escape(bytes: &[u8]) -> String {
     let s = String::from_utf8_lossy(bytes);
     let mut out = String::with_capacity(s.len());

@@ -1,14 +1,3 @@
-//! `cargo run -p xtask -- codegen [--check]` | `kpp-check <plugin dir>` (see `kpp_check`)
-//!
-//! Generates (all in memory first, then written or compared):
-//! - `ui/src/lib/gen/**`: ts-rs types (+ `index.ts` barrel), `terminal_queries.ts`, `actions.ts`,
-//!   `constants.ts`, `fixtures.ts` (typed fixture constants) and `fixtures.test.ts` (vitest)
-//! - `schema/*.schema.json` (settings, project, tool, trigger, plugin-manifest)
-//! - `crates/kelta-proto/fixtures/*.json` (one per DTO/event, from `kelta_proto::samples`)
-//!
-//! `--check` fails if any generated file differs, is missing, or is stale (a generated file that
-//! would no longer be produced). Hand-written files in those directories are ignored.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeMap;
@@ -53,11 +42,9 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(Path::to_path_buf).unwrap_or_default()
 }
 
-/// A set of generated files owned by one directory.
 struct Output {
     dir: &'static str,
     files: BTreeMap<String, String>,
-    /// Is an existing file in `dir` one we generate (so it may be reported/removed as stale)?
     is_generated: fn(&Path, &str) -> bool,
 }
 
@@ -157,10 +144,6 @@ fn existing_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(out)
 }
 
-// =============================================================================================
-// JSON helpers
-// =============================================================================================
-
 /// Recursively sort object keys so output does not depend on serde_json's `preserve_order`.
 fn canonical(v: &Value) -> Value {
     match v {
@@ -177,7 +160,6 @@ fn pretty(v: &Value) -> Result<String> {
     Ok(format!("{}\n", serde_json::to_string_pretty(&canonical(v))?))
 }
 
-/// Indent every line after the first by `n` spaces (embedding pretty JSON in TS).
 fn indent(s: &str, n: usize) -> String {
     let pad = " ".repeat(n);
     s.trim_end().lines().enumerate().fold(String::new(), |mut acc, (i, l)| {
@@ -193,10 +175,6 @@ fn indent(s: &str, n: usize) -> String {
 fn js(v: &impl serde::Serialize) -> Result<String> {
     Ok(serde_json::to_string(v)?)
 }
-
-// =============================================================================================
-// Schemas and fixtures
-// =============================================================================================
 
 fn gen_schemas() -> Result<BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
@@ -219,13 +197,8 @@ fn gen_fixtures() -> Result<BTreeMap<String, String>> {
     Ok(out)
 }
 
-// =============================================================================================
-// TypeScript
-// =============================================================================================
-
 fn gen_ts() -> Result<BTreeMap<String, String>> {
     let mut out = kelta_proto::typescript::export_all().map_err(|e| anyhow::anyhow!("ts-rs: {e}"))?;
-    // Barrel.
     let mut index = String::from(GEN_HEADER);
     index.push_str("// Barrel of every ts-rs type exported from kelta-proto.\n");
     for path in out.keys() {
@@ -368,7 +341,6 @@ fn gen_constants() -> Result<String> {
     Ok(s)
 }
 
-/// Rust type name of a fixture → TypeScript type.
 fn ts_type(rust: &str) -> String {
     match rust.strip_prefix("Vec<").and_then(|r| r.strip_suffix('>')) {
         Some(inner) => format!("{}[]", ts_type(inner)),
@@ -441,7 +413,6 @@ fn gen_ts_fixtures() -> Result<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    /// `codegen --check` inside the workspace test run, so the gate checks it without a separate `cargo run`.
     #[test]
     fn generated_files_are_up_to_date() {
         super::codegen(true).unwrap();

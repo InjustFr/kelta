@@ -11,25 +11,17 @@
   import { blockedReason, MORE_CHORD, TICKET_ACTIONS, type TicketAction } from './caps';
   import { workflows } from './workflow.svelte';
 
-  // Ticket detail action bar (TICKETS.md T3): Start (Resume) is always the primary, then Move and Comment
-  // (and Open PR once the ticket has one), and More for the rest. Keys show in tooltips and in the menu; every key works without the bar.
-  // An action the tracker (or the ticket) cannot do stays visible in the row, off, with the reason as its
-  // tooltip; in More it goes under "Not available now", its key flashing the reason (#405).
   interface Props {
     item: TicketItem;
     branch: string | null;
-    /** A work item exists: Start reads Resume. */
     resume: boolean;
-    /** Assigned to me: no Assign to me (#400). */
     mine?: boolean;
     onrun: (action: TicketAction) => void;
-    /** The detail's project; `null` in a global view. */
     projectId?: ProjectId | null;
   }
 
   let { item, branch, resume, mine = false, onrun, projectId = null }: Props = $props();
 
-  /** Plugin actions run where the ticket's work runs, else in the ticket's (or the pane's) project. */
   const pluginCtx = $derived(ticketCtx(item.ticket.ref, item.work_item_id, item.project_ids, projectId));
 
   const LABELS: Record<TicketAction, string> = $derived({
@@ -47,7 +39,6 @@
     tag: t('Tags…'),
     another: t('Start another PR'),
   });
-  /** The row; the rest of TICKET_ACTIONS goes under More. Open PR only joins it when the ticket has a PR. */
   const ROW: readonly TicketAction[] = ['start', 'move', 'pr', 'comment'];
   const mac = currentPlatform() === 'macos';
   const chordText = (c: string): string => formatChord(c).join(mac ? '' : '+');
@@ -75,7 +66,6 @@
   let moreBtn = $state<HTMLElement>();
   let menu = $state<{ x: number; y: number } | null>(null);
 
-  /** Opens the More menu under its button (also from the detail's Mod+. key). */
   export function openMore(): void {
     const r = moreBtn?.getBoundingClientRect();
     menu = { x: r?.left ?? 0, y: (r?.bottom ?? 0) + 2 };
@@ -143,7 +133,6 @@
     gap: var(--k-space-1) var(--k-space-2);
   }
 
-  /* The primary action stands apart from the quiet row. */
   .bar :global(.k-button.primary) {
     margin-right: var(--k-space-3);
   }
@@ -152,7 +141,6 @@
     display: inline-flex;
   }
 
-  /* Off, not disabled: it keeps its tooltip (the reason) and stays reachable with Tab. */
   .bar :global(.k-button.off) {
     opacity: 0.55;
     cursor: default;

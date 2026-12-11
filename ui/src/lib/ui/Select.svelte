@@ -6,7 +6,6 @@
     label: string;
     disabled?: boolean;
     title?: string;
-    /** Shown muted but still selectable (its title says why). */
     dim?: boolean;
   }
 

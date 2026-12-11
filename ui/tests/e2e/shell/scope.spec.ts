@@ -1,5 +1,3 @@
-// One project scope for the global lists (#409): the per-project actions set it, `scope.clear` resets it (#574),
-// Tickets, Reviews and Now follow it, keep it when switching view, and it survives a reload.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, dispatch, withTracker } from './helpers';

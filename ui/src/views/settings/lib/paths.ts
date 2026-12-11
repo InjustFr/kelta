@@ -1,6 +1,3 @@
-// Dotted settings paths, matching kelta-config's `join_path` / `split_path`: a segment with
-// anything but `[A-Za-z0-9_-]` is double-quoted (`keys.bindings."palette.open"`).
-
 import type { JsonValue } from '$lib/gen';
 
 const BARE = /^[A-Za-z0-9_-]+$/;

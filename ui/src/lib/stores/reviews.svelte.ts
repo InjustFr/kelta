@@ -1,6 +1,3 @@
-// Review lists (per scope + kind) and details. `reviews.changed` refetches the affected lists and
-// records the newly requested review keys (badges).
-
 import type { ReviewDetail, ReviewItem, ReviewKind, ReviewPage, ReviewRef, Scope, UiEvent } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -19,7 +16,6 @@ export function reviewListKey(scope: Scope, kind: ReviewKind): string {
 export class ReviewsStore {
   lists = $state<Record<string, ReviewList>>({});
   details = $state<Record<string, Loadable<ReviewDetail>>>({});
-  /** Keys announced as new by `reviews.changed` and not yet seen. */
   newKeys = $state<string[]>([]);
 
   list(scope: Scope, kind: ReviewKind): ReviewList {
@@ -46,7 +42,6 @@ export class ReviewsStore {
     const next = await settle(prev, () => ipc.reviewList({ scope, kind, refresh }), {
       stale: (p) => p.stale,
     });
-    // `apply` flags a list that is loading and `refreshInvalidated` skips it: reload here.
     const again = this.lists[key]?.invalidated ?? false;
     const entry: ReviewList = { ...next, scope, kind, invalidated: again };
     this.lists = { ...this.lists, [key]: entry };

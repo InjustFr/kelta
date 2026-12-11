@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The decision panel (#656): the one decision Home asks of you, pinned under the headline; digits always answer it.
   import { tick } from 'svelte';
 
   import { dispatch } from '$lib/actions';

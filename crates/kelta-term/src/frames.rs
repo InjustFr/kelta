@@ -1,12 +1,5 @@
-//! Terminal channel frame codec (ARCHITECTURE §6.1).
-//!
-//! First byte = tag, little-endian payloads:
-//! `0x01` Data (raw PTY bytes), `0x02` Snapshot (ANSI repaint), `0x03` Exit (`i32`, `-1` = signal),
-//! `0x04` Keyboard (`u8` kitty keyboard flags).
-
 use kelta_proto::term::{FRAME_DATA, FRAME_EXIT, FRAME_KEYBOARD, FRAME_SNAPSHOT};
 
-/// A decoded frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Frame<'a> {
     Data(&'a [u8]),
@@ -15,7 +8,6 @@ pub enum Frame<'a> {
     Keyboard(u8),
 }
 
-/// `0x01` + raw bytes.
 pub fn data(bytes: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(bytes.len() + 1);
     v.push(FRAME_DATA);
@@ -23,15 +15,12 @@ pub fn data(bytes: &[u8]) -> Vec<u8> {
     v
 }
 
-/// A buffer that already starts with the Snapshot tag; the encoder appends the repaint to it,
-/// so the frame is built without copying the payload.
 pub fn snapshot_buffer(capacity: usize) -> Vec<u8> {
     let mut v = Vec::with_capacity(capacity + 1);
     v.push(FRAME_SNAPSHOT);
     v
 }
 
-/// `0x03` + `i32` LE (`-1` = killed by a signal).
 pub fn exit(code: i32) -> Vec<u8> {
     let mut v = Vec::with_capacity(5);
     v.push(FRAME_EXIT);
@@ -39,12 +28,10 @@ pub fn exit(code: i32) -> Vec<u8> {
     v
 }
 
-/// `0x04` + kitty keyboard flags.
 pub fn keyboard(flags: u8) -> Vec<u8> {
     vec![FRAME_KEYBOARD, flags]
 }
 
-/// The payload length a view acknowledges for this frame (Data and Snapshot only).
 pub fn ack_len(frame: &[u8]) -> u32 {
     match frame.first() {
         Some(&FRAME_DATA) | Some(&FRAME_SNAPSHOT) => u32::try_from(frame.len() - 1).unwrap_or(u32::MAX),
@@ -52,7 +39,6 @@ pub fn ack_len(frame: &[u8]) -> u32 {
     }
 }
 
-/// Decode a frame; `None` for an empty buffer, an unknown tag or a malformed Exit payload.
 pub fn decode(frame: &[u8]) -> Option<Frame<'_>> {
     let (tag, payload) = frame.split_first()?;
     match *tag {
@@ -96,7 +82,6 @@ mod tests {
         assert_eq!(snapshot(b"x"), vec![0x02, b'x']);
         assert_eq!(exit(3), vec![0x03, 3, 0, 0, 0]);
         assert_eq!(exit(-1), vec![0x03, 0xff, 0xff, 0xff, 0xff]);
-        // Identical to the kelta-proto helper.
         assert_eq!(data(b"zz"), kelta_proto::term::encode_frame(FRAME_DATA, b"zz"));
     }
 

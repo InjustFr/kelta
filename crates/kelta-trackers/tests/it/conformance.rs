@@ -1,6 +1,3 @@
-//! One conformance harness, run against every tracker provider (Jira Cloud, Jira DC, Redmine,
-//! GitHub Issues, GitLab Issues, Gitea Issues, Linear). Each provider only supplies its mocks and expectations.
-
 use std::sync::Arc;
 
 use crate::support::*;
@@ -24,7 +21,6 @@ struct Case {
     ticket: TicketRef,
     view: TrackerView,
     binding: TrackerBinding,
-    /// Pattern of the branch key (`SHOP-142`, `4567`, `gh-12`, `gl-12`).
     branch_key: &'static str,
     build: fn(&str) -> Arc<dyn Tracker>,
     mock_ok: for<'a> fn(&'a MockServer) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + 'a>>,
@@ -93,7 +89,6 @@ mocks!(github_mocks, |s| {
     mount(s, "GET", "/repos/acme/shop/issues/12/comments", 200, "github/comments_last.json").await;
     ok_status(s, "POST", "/repos/acme/shop/issues/12/comments", 201).await;
     mount(s, "PATCH", "/repos/acme/shop/issues/12", 200, "github/issue_closed.json").await;
-    // the list's board enrichment (one `nodes(ids:)` query per page), before the catch-all below
     Mock::given(method("POST"))
         .and(path("/graphql"))
         .and(body_string_contains("nodes(ids"))
@@ -270,7 +265,6 @@ async fn every_tracker_maps_401_to_needs_auth_and_404_to_not_found() {
 
 #[tokio::test]
 async fn every_tracker_survives_garbage_payloads() {
-    // Truncated / foreign JSON must surface as an error or an empty result, never a panic.
     for case in cases() {
         let server = MockServer::start().await;
         Mock::given(any())

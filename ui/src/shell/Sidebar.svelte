@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The Terminals view's list (#655): one 32px row per open tab across projects, its title and status word; ⌘1-9 follow this order.
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import type { ProjectId, SessionInfo, Tab } from '$lib/gen';
@@ -33,7 +32,6 @@
   const rows = $derived(sidebarRows());
   const titles = $derived(rows.map((r) => tabTitle(r.tab)));
 
-  // The footer line (DIRECTION §4.7): `Claude 3/4 · 5h 41%`.
   const slots = $derived(claudeSlots());
   const five = $derived(latestWindow(sessions.all, 'five_hour'));
   const usage = $derived(
@@ -53,10 +51,8 @@
     x: number;
     y: number;
   } | null>(null);
-  // A row dragged out of the window moves to its own window; rows keep their order (#430).
   let rowDrag = $state<{ project: ProjectId; tab: string } | null>(null);
   let rowOver = $state<string | null>(null);
-  // A pane dragged over the list but not over one of its rows: dropping opens it in a new tab.
   let listOver = $state(false);
 
   function fallbackActive(): void {
@@ -106,15 +102,11 @@
     else if (id === 'close_project') void closeProject(project);
   }
 
-  // ---- rows ----
-
   function isFront(project: ProjectId, tabId: string): boolean {
     return (
       !ui.view && !ui.settings && projects.activeId === project && layout.get(project)?.active_tab === tabId
     );
   }
-
-  // ---- width: drag or arrow keys on the right edge (#362) ----
 
   let nav = $state<HTMLElement>();
   let dragging = $state(false);
@@ -125,14 +117,13 @@
     if (e.button !== 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragX = sidebar.width; // a click without movement must not reuse a stale drag position
+    dragX = sidebar.width;
     dragging = true;
   }
 
   function onEdgeMove(e: PointerEvent): void {
     if (!dragging || !nav) return;
     dragX = e.clientX - nav.getBoundingClientRect().left;
-    // One resize per frame: the terminals refit on every width change.
     frames.schedule(dragKey, () => sidebar.resize(dragX, false));
   }
 
@@ -150,7 +141,6 @@
     sidebar.resize(sidebar.width + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 64 : 16));
   }
 
-  /** Arrows move between entries; Enter is the button's native click. */
   function onNavKey(e: KeyboardEvent): void {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const items = [...nav!.querySelectorAll<HTMLElement>('[data-nav]')];
@@ -170,9 +160,7 @@
   bind:this={nav}
   onkeydown={onNavKey}
 >
-  <!-- The body scrolls as a whole when the rows do not fit; the edge stays outside it, full height. -->
   <div class="body">
-    <!-- A pane dropped here, off a row, opens in a new tab of its own project. -->
     <ul
       class="scroll"
       class:pane-target={listOver && paneDrag.current}
@@ -343,7 +331,6 @@
 {/if}
 
 <style>
-  /* The sign panel: dark in both themes (§6.2), so the state marks and the chrome take the dark values here. */
   .sidebar {
     --k-state-working: var(--k-sign-working);
     --k-state-needs: var(--k-sign-needs);
@@ -353,17 +340,14 @@
     --k-fg-chrome: var(--k-sign-ink-2);
     --k-bg-hover: var(--k-sign-hover);
     --k-fg: var(--k-sign-ink);
-    /* Focus and accent are ink-1, near-black on the light theme, so the dark panel re-points them. */
     --k-focus: var(--k-sign-ink);
     --k-accent: var(--k-sign-ink);
-    /* Between consecutive rows; below the 4px scale on purpose (#626). Bigger gaps subtract it from their margin. */
     --row-gap: 2px;
     position: relative;
     flex: none;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    /* never wider than 30% of the window; the saved width is kept */
     width: min(var(--w), 30vw);
     background: var(--k-sign);
     color: var(--k-sign-ink);
@@ -382,7 +366,6 @@
     overflow-y: auto;
   }
 
-  /* Rows keep their 32px when the window is short: only .scroll shrinks, then .body scrolls. */
   .body > :not(.scroll) {
     flex-shrink: 0;
   }
@@ -420,7 +403,6 @@
     outline-offset: 1px;
   }
 
-  /* The scroller would clip the ring of a full-width row. */
   .item:focus-visible {
     outline-offset: -2px;
   }
@@ -455,7 +437,6 @@
     color: var(--k-sign-ink-2);
   }
 
-  /* In a window too short for everything, the list keeps two rows and .body scrolls. */
   .scroll {
     flex: 1;
     min-height: calc(2 * var(--k-h-sidebar-row));
@@ -471,7 +452,6 @@
     list-style: none;
   }
 
-  /* A dragged pane lands in this tab, or in a new tab of its project. */
   li.pane-over,
   .scroll.pane-target {
     border-radius: var(--k-r-control);
@@ -493,8 +473,6 @@
     padding-top: var(--k-s3);
   }
 
-  /* The gear's icon lines up with the row icons: the row's 12px padding, not a centred 32px box.
-     The extra class lifts this above IconButton's own rule so it wins whatever the CSS chunk order. */
   .footer :global(.k-icon-button.footer-gear) {
     width: auto;
     padding: 0 var(--k-s3);
@@ -515,7 +493,6 @@
     color: var(--k-sign-ink);
   }
 
-  /* The right edge: drag it, or ←/→ (Shift: bigger steps). */
   .edge {
     position: absolute;
     top: 0;

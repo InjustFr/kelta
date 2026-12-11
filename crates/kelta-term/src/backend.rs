@@ -1,11 +1,3 @@
-//! PTY backends (ARCHITECTURE §7.2): open a PTY pair and exec the program directly (no shell
-//! wrapper) with the complete environment, as a new session (`setsid`) whose controlling terminal
-//! is the PTY. The child is its own process group leader, so `kill(-pid)` reaches the group.
-//!
-//! - [`PortablePty`]: `portable-pty` (default).
-//! - [`RustixPty`]: `openpty` via rustix + `fork`/`execve` (feature `rustix-pty` makes it the
-//!   default; always compiled and tested).
-
 use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
@@ -14,34 +6,27 @@ use std::path::PathBuf;
 
 use kelta_proto::error::KeltaError;
 
-/// What a backend needs to start a program.
 #[derive(Debug, Clone)]
 pub struct SpawnRequest {
-    /// Absolute path.
     pub program: PathBuf,
-    /// Arguments (without argv\[0\]).
     pub args: Vec<String>,
     pub cwd: PathBuf,
-    /// Complete environment (nothing is inherited).
     pub env: BTreeMap<String, String>,
     pub cols: u16,
     pub rows: u16,
 }
 
-/// A started child: the PTY master and the child pid (session + process group leader).
 #[derive(Debug)]
 pub struct PtyChild {
     pub master: OwnedFd,
     pub pid: i32,
 }
 
-/// Opens a PTY and starts a program in it.
 pub trait PtyBackend: Send + Sync {
     fn name(&self) -> &'static str;
     fn spawn(&self, req: &SpawnRequest) -> Result<PtyChild, KeltaError>;
 }
 
-/// The backend selected at build time.
 pub fn default_backend() -> std::sync::Arc<dyn PtyBackend> {
     if cfg!(feature = "rustix-pty") {
         std::sync::Arc::new(RustixPty)
@@ -64,7 +49,6 @@ fn check_program(req: &SpawnRequest) -> Result<(), KeltaError> {
     }
 }
 
-/// Duplicate a raw fd as an owned, close-on-exec descriptor.
 fn dup_cloexec(fd: RawFd) -> Result<OwnedFd, KeltaError> {
     // SAFETY: `fd` is a valid open descriptor owned by the caller for the duration of the call.
     let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
@@ -72,14 +56,12 @@ fn dup_cloexec(fd: RawFd) -> Result<OwnedFd, KeltaError> {
         .map_err(|e| KeltaError::internal(format!("dup pty master: {e}")))
 }
 
-/// Master side: non-blocking (reads drained until EAGAIN, writes queued on EAGAIN).
 pub(crate) fn set_nonblocking(fd: &OwnedFd) -> Result<(), KeltaError> {
     let flags = rustix::fs::fcntl_getfl(fd).map_err(|e| KeltaError::internal(format!("fcntl: {e}")))?;
     rustix::fs::fcntl_setfl(fd, flags | rustix::fs::OFlags::NONBLOCK)
         .map_err(|e| KeltaError::internal(format!("fcntl: {e}")))
 }
 
-/// portable-pty backend.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PortablePty;
 
@@ -123,7 +105,6 @@ impl PtyBackend for PortablePty {
     }
 }
 
-/// rustix `openpty` + `fork`/`execve` backend.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RustixPty;
 

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // which-key panel (#416): shown after `keys.prefix_hint_ms` without a second key; the prefix stays
-  // armed until a key or Esc. Built when it mounts, so a rebind (which disarms) shows on the next prefix.
   import { t } from '$lib/i18n/index.svelte';
   import { keyManager, type HintGroup, type PrefixHint } from '$lib/keys';
   import { projects, tools } from '$lib/stores';
@@ -13,7 +11,6 @@
 
   const item = focusedWorkItem();
   const { prefix, groups } = keyManager.prefixHints(item !== null);
-  // The tools with a key of their own, before Settings; the group stays within 6 lines.
   const toolHints: PrefixHint[] = tools
     .list(projects.activeId ?? '')
     .filter((x) => x.keybinding)
@@ -24,7 +21,6 @@
     return group === 'tools' ? [...toolHints, ...hints] : hints;
   }
 
-  /** The next step names itself; the other labels are the table's. */
   function label(h: PrefixHint): string {
     return h.action === 'work.next' && item ? phaseNow(item).primaryLabel || t('Go to work tab') : t(h.label);
   }

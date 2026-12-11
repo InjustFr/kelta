@@ -11,7 +11,6 @@ import { openFileLink } from './actions';
 import { confirms } from './confirm.svelte';
 import { stopUi } from './stop.svelte';
 
-// Handlers owned by L2 (BUILD_PLAN §2.4).
 const OWNED = ACTIONS.map((a) => a.id).filter(
   (id) =>
     id.startsWith('palette.') ||
@@ -122,7 +121,7 @@ describe('shell actions', () => {
   it('project.goto.N (sidebar tab N), project.next and inbox.open navigate', async () => {
     await layout.ensure('billing');
     await layout.ensure('shop');
-    await dispatch('project.goto.4'); // sidebar rows: shop's 3 tabs, then billing's
+    await dispatch('project.goto.4');
     expect(projects.activeId).toBe('billing');
     await dispatch('project.next');
     expect(projects.activeId).toBe('kelta-tools');
@@ -130,9 +129,9 @@ describe('shell actions', () => {
     expect(projects.activeId).toBe('billing');
     await dispatch('inbox.open');
     expect(ui.view).toBe('now');
-    await dispatch('inbox.open'); // the palette and the HUD only open it (#415)
+    await dispatch('inbox.open');
     expect(ui.view).toBe('now');
-    await dispatch('workflows.open'); // the board is gone (#658)
+    await dispatch('workflows.open');
     expect(ui.view).toBe('overview');
     await dispatch('overview.open');
     expect(ui.view).toBe('overview');
@@ -171,9 +170,9 @@ describe('shell actions', () => {
   });
 
   it('editor.send_selection needs an editor pane and a Claude session in the tab', async () => {
-    await dispatch('editor.send_selection'); // focused pane is the Claude session
+    await dispatch('editor.send_selection');
     expect(toasts.list.at(-1)?.toast.text).toContain('editor pane');
-    await dispatch('pane.focus_right'); // nvim
+    await dispatch('pane.focus_right');
     await dispatch('editor.send_selection');
     const call = mock.calls.find((c) => c.cmd === 'editor_send_selection');
     expect(call?.args).toEqual({
@@ -189,7 +188,6 @@ describe('shell actions', () => {
       path: '/w/src/a.rs',
       line: 42,
     });
-    // Another work item's nvim (same project) and a nvim in another project are never picked.
     const claude = sessions.get(CLAUDE)!;
     sessions.upsert({ ...claude, work_item_id: 'w-1' });
     sessions.upsert({ ...sessions.get(NVIM)!, id: 'other-item', work_item_id: 'w-2' });

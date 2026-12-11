@@ -1,6 +1,3 @@
-//! Tickets T10: refine a ticket with a one-shot `claude -p` (acceptance criteria, open questions,
-//! optional sub-tasks). The proposal is returned as Markdown; nothing is written to the tracker.
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -17,11 +14,9 @@ your answer, but do not change anything. Reply with Markdown only, exactly these
 ## Open questions\n(a list, or `None`)\n\n\
 ## Sub-tasks\n(an optional split into a few sub-tasks as a list, or `None` when the ticket is small)";
 
-/// One-shot: a refine that has not answered by then is killed.
 const TIMEOUT: Duration = Duration::from_secs(300);
 
 impl Core {
-    /// `tracker_refine`: runs Claude in the project's primary repo with its Claude settings.
     pub async fn tracker_refine(
         &self,
         t: &TicketRef,
@@ -42,10 +37,8 @@ impl Core {
         args.extend(["--effort".to_owned(), kelta_work::claude::enum_str(&profile.effort)]);
         args.extend(["--disallowedTools", "Edit,Write,NotebookEdit"].map(str::to_owned));
 
-        // MCP `get_ticket` for this run: a throwaway sid the MCP route resolves to the ticket.
         let sid = SessionId::new(format!("refine-{}", spawn_env::token()));
         let port = if claude.mcp { self.server.ensure_http().await.ok() } else { None };
-        // KELTA_SESSION_ID: the user-scope relay (`kelta-ctl hook --outside`) skips this Kelta-run Claude.
         let mut run_env = BTreeMap::from([("KELTA_SESSION_ID".to_owned(), sid.as_str().to_owned())]);
         if let Some(port) = port {
             let token = spawn_env::token();

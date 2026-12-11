@@ -19,7 +19,6 @@
 
   interface Props {
     projectId: ProjectId;
-    /** A detached window's tab (#342); the main window shows the active tab. */
     tabId?: TabId;
   }
 
@@ -49,7 +48,6 @@
 
   const dragging = $derived(paneDrag.current?.projectId === projectId ? paneDrag.current : null);
 
-  /** Drop indicator under the pointer; none over the dragged pane itself. */
   function dragOver(e: DragEvent): void {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const shown = geometry.panes.filter((p) => !tab?.zoomed_pane || p.pane.id === tab.zoomed_pane);
@@ -150,7 +148,6 @@
       {/snippet}
     </EmptyState>
   {:else}
-    <!-- Outside the panes: it stays over a zoomed pane (#428). -->
     {#if tab.work_item_id && HeaderComponent}
       <HeaderComponent {projectId} workItemId={tab.work_item_id} />
     {/if}
@@ -179,7 +176,6 @@
           />
         {/each}
         {#if dragging}
-          <!-- Catches the drag over every pane (web views included) while a pane header is dragged. -->
           <div
             class="drop-layer"
             role="presentation"
@@ -237,7 +233,7 @@
   .drop-layer {
     position: absolute;
     inset: 0;
-    z-index: 3; /* above the gutters */
+    z-index: 3;
   }
 
   .drop-indicator {

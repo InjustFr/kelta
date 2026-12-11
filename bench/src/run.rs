@@ -1,5 +1,3 @@
-//! Real runs: launch the app against the reference fixture and measure.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -13,9 +11,7 @@ use crate::Opts;
 use crate::budget::Metrics;
 use crate::sample::{Probe, median};
 
-/// How long the app gets to write its first marks.
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
-/// How long background mode waits for the WebKit helpers to exit before sampling anyway.
 const HELPERS_EXIT: Duration = Duration::from_secs(180);
 
 struct App {
@@ -27,7 +23,6 @@ struct App {
 
 impl Drop for App {
     fn drop(&mut self) {
-        // SAFETY: our own child; waitpid reaps it so the next launch does not forward to it.
         unsafe {
             libc::kill(self.pid, libc::SIGKILL);
             libc::waitpid(self.pid, std::ptr::null_mut(), 0);
@@ -43,7 +38,6 @@ fn root(o: &Opts) -> PathBuf {
     o.fixtures.join("../..")
 }
 
-/// Substitutes `@FIXTURES@` / `@ROOT@` in a fixture text file.
 fn fill(text: &str, o: &Opts) -> String {
     text.replace("@FIXTURES@", &o.fixtures.to_string_lossy()).replace("@ROOT@", &root(o).to_string_lossy())
 }
@@ -55,7 +49,6 @@ async fn launch(o: &Opts) -> Result<App> {
     std::fs::create_dir_all(&config)?;
     let cfg = std::fs::read_to_string(o.fixtures.join("3p10s/config/config.toml"))?;
     std::fs::write(config.join("config.toml"), fill(&cfg, o))?;
-    // Kelta opens git repositories only: copy the fixture projects out of the source tree and init each.
     for p in ["a", "b", "c"] {
         let dir = tmp.join("projects").join(p);
         std::fs::create_dir_all(&dir)?;
@@ -79,11 +72,9 @@ async fn launch(o: &Opts) -> Result<App> {
     std::fs::create_dir_all(tmp.join("run"))?;
     let dirs = Dirs::resolve(&env, &DirsOverrides { config: Some(config.clone()), ..Default::default() })?;
 
-    // tui-sim sits next to the bench binary.
     let bin_dir = std::env::current_exe()?.parent().map(Path::to_path_buf).unwrap_or_default();
     let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
 
-    // Drop inherited KELTA_*/XDG_* (the bench may run inside a Kelta session): they point at the user's instance.
     let mut full: BTreeMap<String, String> =
         std::env::vars().filter(|(k, _)| !k.starts_with("KELTA_") && !k.starts_with("XDG_")).collect();
     full.extend(env);
@@ -146,7 +137,6 @@ fn read_marks(path: &Path) -> Metrics {
     std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// Waits until the marks file holds `key`.
 async fn wait_mark(app: &App, key: &str) -> Result<Metrics> {
     let start = Instant::now();
     loop {
@@ -157,12 +147,10 @@ async fn wait_mark(app: &App, key: &str) -> Result<Metrics> {
         if start.elapsed() > READY_TIMEOUT {
             bail!("the app did not report `{key}` within {READY_TIMEOUT:?}");
         }
-        // one-shot: bench harness poll, outside the app
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
 
-/// Connects to the app's control socket, waiting until core has bound it.
 async fn connect_ctl(app: &App) -> Result<UnixStream> {
     let start = Instant::now();
     loop {
@@ -171,13 +159,11 @@ async fn connect_ctl(app: &App) -> Result<UnixStream> {
             Err(e) if start.elapsed() > READY_TIMEOUT => {
                 return Err(e).with_context(|| app.ctl.display().to_string());
             }
-            // one-shot: bench harness poll, outside the app
             Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
         }
     }
 }
 
-/// Sends the fixture setup (3 projects, 10 sessions) over the control socket.
 async fn setup(app: &App, o: &Opts) -> Result<()> {
     let text = std::fs::read_to_string(o.fixtures.join("3p10s/setup.jsonl"))?;
     let lines =
@@ -196,7 +182,6 @@ async fn setup(app: &App, o: &Opts) -> Result<()> {
     Ok(())
 }
 
-/// Sends a `custom.bench.*` event over the control socket.
 async fn emit(app: &App, name: &str, payload: serde_json::Value) -> Result<()> {
     let stream = UnixStream::connect(&app.ctl).await?;
     let (rd, mut wr) = stream.into_split();
@@ -218,7 +203,6 @@ fn probe(app: &App) -> Result<Box<dyn Probe>> {
 }
 
 async fn settle(o: &Opts) {
-    // one-shot: let the reference workload go idle before sampling
     tokio::time::sleep(Duration::from_secs(o.settle_secs)).await;
 }
 
@@ -235,7 +219,6 @@ pub async fn measure(o: &Opts) -> Result<Metrics> {
             let app = launch(o).await?;
             setup(&app, o).await?;
             settle(o).await;
-            // Bench hook (window::bridge): closes the window as the user would; sessions stay alive.
             emit(&app, "custom.bench.close_window", serde_json::Value::Null).await?;
             wait_mark(&app, "window_closed").await?;
             settle(o).await;
@@ -244,7 +227,6 @@ pub async fn measure(o: &Opts) -> Result<Metrics> {
             let (p, start) = (probe(&app)?, Instant::now());
             let mut m = p.memory()?;
             while m.total_mb > m.core_mb && start.elapsed() < HELPERS_EXIT {
-                // one-shot: bench harness poll, outside the app
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 m = p.memory()?;
             }
@@ -256,7 +238,6 @@ pub async fn measure(o: &Opts) -> Result<Metrics> {
             settle(o).await;
             let p = probe(&app)?;
             let (a, t0) = (p.cpu()?, Instant::now());
-            // one-shot: the measurement window itself
             tokio::time::sleep(Duration::from_secs(o.duration_secs)).await;
             let (b, secs) = (p.cpu()?, t0.elapsed().as_secs_f64());
             Ok([
@@ -272,19 +253,15 @@ pub async fn measure(o: &Opts) -> Result<Metrics> {
                 for (k, v) in wait_mark(&app, "app_ready_ms").await? {
                     runs.entry(k).or_default().push(v);
                 }
-                // Wait for the exit: the next launch would otherwise forward to this instance.
                 drop(app);
             }
             let ready = runs.remove("app_ready_ms").unwrap_or_default();
             Ok([("cold_start_ms".to_owned(), median(&mut ready.clone()))].into())
         }
-        // The app measures these itself (UI timestamps vs Rust timestamps) and reports them when
-        // the scenario's last metric appears.
         name @ ("switch" | "echo-latency" | "ink-redraw" | "flood") => {
             let app = launch(o).await?;
             wait_mark(&app, "app_ready_ms").await?;
             setup(&app, o).await?;
-            // The UI runs the scenario in a pane of its own (ui/src/lib/terminal/bench.ts).
             emit(&app, "custom.bench.run", serde_json::json!({ "scenario": name })).await?;
             let done = match name {
                 "switch" => "switch_cold_ms",

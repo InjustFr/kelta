@@ -12,21 +12,14 @@ import shlex
 import subprocess
 import sys
 
-# A change here can affect every crate (or the gate itself): full run.
 FULL_ALL = ("scripts/", ".github/workflows/ci.yml")
 FULL_RUST = ("Cargo.lock", "Cargo.toml", ".cargo/", "rust-toolchain", "rustfmt.toml", "clippy.toml", "deny.toml",
-             "ui/src/lib/gen/")  # gen/ is codegen output: `codegen --check` must see it
-# Outside the workspace members and known to have no Rust effect. Any other path outside a member (schema/,
-# examples/, fixtures/ files read by tests, ...) runs every crate: an unknown path costs time, never coverage.
+             "ui/src/lib/gen/")
 NO_RUST = ("docs/", "ui/", "packages/", "packaging/", "docker/", ".github/", "LICENSE", "package.json",
            "pnpm-lock.yaml", "pnpm-workspace.yaml", "eslint.config.js", ".gitignore")
 UI = ("ui/", "packages/", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "eslint.config.js")
 DENY = ("Cargo.lock", "deny.toml")
-# Tests that run another workspace package's binary, which is not a cargo dependency.
-# shortcut: kept by hand; a new test spawning a sibling binary must be added here.
 RUNTIME_DEPS = {"kelta-server": {"kelta-ctl"}, "kelta-term": {"tui-sim"}, "kelta-bench": {"tui-sim"}}
-# Files outside a package that its tests read (they would otherwise fall under NO_RUST).
-# shortcut: kept by hand; a new test reading a file outside its crate must be added here.
 FILE_DEPS = {"docs/contracts/": "kelta-term", "ui/tests/e2e/plugins/": "kelta-plugins"}
 
 
@@ -43,7 +36,7 @@ def plan(files, dirs, deps):
         changed.update(n for prefix, n in FILE_DEPS.items() if f.startswith(prefix))
         owners = [n for n, d in dirs.items() if f.startswith(d + "/")]
         if owners:
-            changed.add(max(owners, key=lambda n: len(dirs[n])))  # nested members: the innermost owns it
+            changed.add(max(owners, key=lambda n: len(dirs[n])))
         elif not (f.startswith(NO_RUST) or f.endswith(".md")):
             full_rust = True
     rdeps = {n: set() for n in dirs}

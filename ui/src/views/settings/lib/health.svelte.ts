@@ -1,6 +1,3 @@
-// Settings › Health (#411): what is broken right now, one row per problem with the action that fixes
-// it or opens the setting that does. Banners and pane headers still show each problem where it happens.
-
 import { t } from '$lib/i18n/index.svelte';
 import * as ipc from '$lib/ipc/commands';
 import { settings, tickets, type AccountState } from '$lib/stores';
@@ -11,28 +8,22 @@ export interface Problem {
   id: string;
   what: string;
   where: string;
-  /** `Date.now()` the problem started (or the data was last good), when known. */
   since: number | null;
   fix: { label: string; action: string; args?: Record<string, unknown> };
 }
 
 export interface HealthInput {
-  /** `claude_hooks_status` / `claude_mcp_status`: null = Claude Code not found, undefined = not read yet. */
   hooks: boolean | null | undefined;
   mcp: boolean | null | undefined;
-  /** `claude.hooks_offer` / `claude.mcp_offer`: false = the user said Never. */
   hooksOffer: boolean;
   mcpOffer: boolean;
   accounts: Record<string, AccountState>;
-  /** Ticket sources whose last load failed or served cached tickets. */
   sources: { id: string; label: string; error: string | null; since: number | null }[];
   restart: string[];
   restartSince: number | null;
-  /** Version installed and waiting for a restart. */
   update: string | null;
 }
 
-// Id of the row for ticket lists loaded across every source (no source id).
 const ALL = 'all';
 
 const open = (section: string, more: Record<string, unknown> = {}) => ({
@@ -62,7 +53,6 @@ export function healthProblems(h: HealthInput): Problem[] {
       fix: { label: t('Install MCP'), action: 'claude.mcp_install' },
     });
   }
-  // rate_limited clears by itself; ok is not a problem.
   for (const [id, a] of Object.entries(h.accounts)) {
     if (a.status === 'ok' || a.status === 'rate_limited') continue;
     const auth = a.status === 'needs_auth';
@@ -113,7 +103,6 @@ class Health {
   hooks = $state<boolean | null | undefined>(undefined);
   mcp = $state<boolean | null | undefined>(undefined);
 
-  /** Reads what no UiEvent reports: Claude Code's install states and the update status. */
   async refresh(): Promise<void> {
     const [hooks, mcp] = await Promise.all([
       ipc.claudeHooksStatus().catch(() => null),
@@ -126,7 +115,6 @@ class Health {
 
   get problems(): Problem[] {
     const v = settings.value();
-    // One row per source, whichever of its lists (scope, view) failed.
     const sources: Record<string, HealthInput['sources'][number]> = {};
     for (const l of Object.values(tickets.lists)) {
       if (!l.error && !l.stale) continue;
@@ -141,7 +129,6 @@ class Health {
       hooksOffer: v?.claude.hooks_offer ?? true,
       mcpOffer: v?.claude.mcp_offer ?? true,
       accounts: settings.accounts,
-      // Sources are a hidden section while tracker views are off: no row to open.
       sources: settings.trackerViews ? Object.values(sources) : [],
       restart: settings.pendingRestart,
       restartSince: settings.restartSince,

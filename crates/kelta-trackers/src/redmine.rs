@@ -27,7 +27,6 @@ pub struct RedmineTracker {
     web: String,
     auth: Authed,
     format: TextFormat,
-    /// `/issue_statuses.json`: id → (name, is_closed); fetched once, used for categories.
     statuses: Mutex<Option<Vec<(String, String, bool)>>>,
     /// `/enumerations/issue_priorities.json` ids, lowest priority first (the server's position order).
     priorities: Mutex<Option<Vec<String>>>,
@@ -65,8 +64,6 @@ impl RedmineTracker {
         Ok(self.auth.send_json::<Value>(req).await?.body)
     }
 
-    /// `/{what}.json` rows: the first 100, or every page when `all`.
-    /// shortcut: at most 10 pages (1000 rows), raise when a site has more.
     async fn listing(&self, what: &str, all: bool) -> Result<Vec<Value>, KeltaError> {
         let mut out = Vec::new();
         for page in 0..10 {
@@ -87,7 +84,6 @@ impl RedmineTracker {
         Ok(out)
     }
 
-    /// Load `/issue_statuses.json` once (failures are ignored: names are used instead).
     async fn ensure_statuses(&self) {
         if self.statuses.lock().is_some() {
             return;
@@ -112,7 +108,6 @@ impl RedmineTracker {
         }
     }
 
-    /// Load the priority order once (failures are ignored: no rank).
     async fn ensure_priorities(&self) {
         if self.priorities.lock().is_some() {
             return;
@@ -259,7 +254,6 @@ impl RedmineTracker {
         v.get("issue").cloned().ok_or_else(|| KeltaError::upstream("redmine response without `issue`"))
     }
 
-    /// The issue as a full ticket (rank and sprint resolved) after a change.
     async fn refetch(&self, id: &str) -> Result<Ticket, KeltaError> {
         self.ensure_priorities().await;
         let mut ticket = [self.ticket_from(&self.fetch_issue(id, None).await?)?];
@@ -290,7 +284,6 @@ impl RedmineTracker {
         }
     }
 
-    /// `list`, narrowed to the tickets matching `text` when set.
     async fn issues(
         &self,
         view: &TrackerView,
@@ -346,7 +339,6 @@ impl RedmineTracker {
             }
         }
         let v = self.json(req).await?;
-        // Paging follows what Redmine returned, not what is left after the `who` filter below.
         let raw = v.get("issues").and_then(Value::as_array).map_or(0, Vec::len) as u64;
         let mut items: Vec<Ticket> = v
             .get("issues")
@@ -384,8 +376,6 @@ impl RedmineTracker {
     }
 }
 
-/// The project's current version: the open one with the earliest `due_date >= today`, else an open undated one.
-/// ISO dates compare as strings.
 fn current_version(versions: &Value, today: &str) -> Option<String> {
     let open: Vec<&Value> = versions
         .get("versions")
@@ -435,7 +425,6 @@ impl Tracker for RedmineTracker {
             comment: true,
             transitions_need_fetch: true,
             projects_v2: false,
-            // core-filled per source
             block: false,
         }
     }
@@ -485,7 +474,6 @@ impl Tracker for RedmineTracker {
                     .collect()
             })
             .unwrap_or_default();
-        // Children are extra: a failed call still shows the ticket.
         let req = HttpRequest::get(format!("{}/issues.json", self.base))
             .query("parent_id", t.id.clone())
             .query("status_id", "*")
@@ -612,7 +600,6 @@ impl Tracker for RedmineTracker {
             .pointer("/project/id")
             .and_then(idstr)
             .ok_or_else(|| KeltaError::upstream("redmine issue without project"))?;
-        // shortcut: the first 100 members (groups left out), page on when a project has more.
         let url = format!("{}/projects/{project}/memberships.json", self.base);
         let v = self.json(HttpRequest::get(url).query("limit", "100")).await?;
         let rows = v.get("memberships").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
@@ -659,7 +646,6 @@ impl Tracker for RedmineTracker {
             SourceHit { kind: kind.to_owned(), label: label.to_owned(), detail: Some(detail), view }
         };
         let mut out = Vec::new();
-        // Filtered client-side: a typed query pages on so a big site's later projects are found too.
         for p in &self.listing("projects", !q.is_empty()).await? {
             let (Some(name), Some(ident)) = (s(p, "name"), s(p, "identifier")) else { continue };
             if q.is_empty() || name.to_lowercase().contains(&q) || ident.to_lowercase().contains(&q) {

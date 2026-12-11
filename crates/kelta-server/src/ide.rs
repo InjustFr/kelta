@@ -32,7 +32,6 @@ use crate::mcp::{self, PROTOCOL_VERSIONS};
 pub(crate) const IDE_NAME: &str = "Kelta";
 const AUTH_HEADER: &str = "x-claude-code-ide-authorization";
 
-/// A running bridge; dropping it stops the listener and removes the lock file.
 pub(crate) struct Bridge {
     lock: PathBuf,
     task: AbortHandle,
@@ -50,7 +49,6 @@ struct Cx {
     sid: SessionId,
     token: String,
     folders: Vec<PathBuf>,
-    /// `<runtime>/ide`: proposed contents shown by `openDiff`.
     scratch: PathBuf,
 }
 
@@ -93,7 +91,6 @@ pub(crate) fn open(
     Ok((Bridge { lock, task }, port))
 }
 
-/// Write via a fresh 0600 temp file (never follows an existing file or symlink), then rename.
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("lock.tmp");
     let _ = std::fs::remove_file(&tmp);
@@ -102,8 +99,6 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-/// Remove Kelta lock files whose process is gone (a crash or a kill skipped `Drop`). Lock files of
-/// other IDEs, of live Kelta processes and anything unparsable are left alone.
 pub(crate) fn remove_stale(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
@@ -138,8 +133,6 @@ async fn upgrade(State(cx): State<Arc<Cx>>, headers: HeaderMap, ws: WebSocketUpg
     ws.on_upgrade(move |s| serve(cx, s))
 }
 
-/// Pending `openDiff` calls of one connection by `tab_name`; dropping a sender resolves it.
-/// Pending `openDiff`s by tab; `None` once the connection closed (a late `openDiff` must not park).
 type Diffs = Arc<Mutex<Option<HashMap<String, oneshot::Sender<()>>>>>;
 
 async fn serve(cx: Arc<Cx>, socket: WebSocket) {
@@ -159,7 +152,6 @@ async fn serve(cx: Arc<Cx>, socket: WebSocket) {
             Message::Close(_) => break,
             _ => continue,
         };
-        // One task per request: a pending `openDiff` must not block `close_tab`.
         let (cx, tx, diffs) = (cx.clone(), tx.clone(), diffs.clone());
         tokio::spawn(async move {
             if let Some(reply) = handle(&cx, &diffs, text.as_str()).await {
@@ -167,7 +159,6 @@ async fn serve(cx: Arc<Cx>, socket: WebSocket) {
             }
         });
     }
-    // Disconnect: pending diffs resolve as rejected, later ones are rejected at once.
     *diffs.lock() = None;
 }
 
@@ -241,7 +232,6 @@ fn tool_defs() -> Value {
 
 type ToolOut = Result<Vec<String>, String>;
 
-/// `None` for an unknown tool.
 async fn call(cx: &Cx, core: &Arc<dyn CoreApi>, diffs: &Diffs, name: &str, args: &Value) -> Option<ToolOut> {
     let arg = |k: &str| {
         args.get(k)
@@ -289,7 +279,6 @@ async fn call(cx: &Cx, core: &Arc<dyn CoreApi>, diffs: &Diffs, name: &str, args:
             ])
         }
         "getCurrentSelection" | "getLatestSelection" => no_selection(),
-        // shortcut: Kelta does not track nvim buffers or LSP diagnostics; answer through nvim RPC if Claude needs them.
         "getOpenEditors" => Ok(vec![json!({ "tabs": [] }).to_string()]),
         "getDiagnostics" => Ok(vec!["[]".into()]),
         _ => return None,
@@ -320,8 +309,6 @@ async fn open_file(cx: &Cx, core: &Arc<dyn CoreApi>, raw: &str, start: Option<&s
 
 /// Blocks until Claude closes the diff (`close_tab` / `closeAllDiffTabs`) or disconnects; the edit
 /// is accepted or rejected in Claude's own prompt, so the answer is always `DIFF_REJECTED`.
-// shortcut: saving the proposed buffer in nvim does not answer FILE_SAVED (no nvim → Kelta events);
-// add a BufWritePost rpcnotify if accepting from the editor is wanted.
 async fn open_diff(
     cx: &Cx,
     core: &Arc<dyn CoreApi>,
@@ -344,7 +331,6 @@ async fn open_diff(
         let _ = std::fs::remove_dir_all(&dir);
         return Err(format!("cannot stage the proposed file: {e}"));
     }
-    // Registered first: a `close_tab` racing the editor call still resolves this diff.
     let (tx, rx) = oneshot::channel();
     let parked = diffs.lock().as_mut().map(|m| m.insert(tab.to_owned(), tx)).is_some();
     if !parked {

@@ -1,7 +1,3 @@
-// E2E harness for the L9 views. The real shell belongs to L2, so this page mounts a tiny host
-// (active tab → panes via the registries, sheet host, toast host) on the in-memory IPC mock.
-// It mirrors src/main.ts: same stores, same action modules, same debug handles.
-
 import '../../../../src/styles/tokens.css';
 import '../../../../src/styles/base.css';
 

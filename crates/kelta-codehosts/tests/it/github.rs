@@ -1,5 +1,3 @@
-//! GitHub code host: aliased GraphQL search, notifications gate, REST review actions, GHE.
-
 use std::time::Duration;
 
 use crate::support::*;
@@ -190,7 +188,6 @@ async fn authored_list() {
     assert!(reqs[0]["query"].as_str().unwrap().contains("...Threads"));
     assert_eq!(reqs[1]["variables"]["ids"], json!(["PR_55"]), "last comments of the PR with open threads");
 
-    // Threads unchanged (same updatedAt and count): the last comments come from the cache.
     let again = h.list_reviews(&query(ReviewKind::Authored, true, false)).await.unwrap();
     assert_eq!(again[0].last_comment_at.as_deref(), Some("2026-10-01T09:00:00Z"));
     assert_eq!(count(&server, "POST", "/graphql").await, 3, "one list query, no thread query");
@@ -225,7 +222,7 @@ async fn ghe_uses_its_own_graphql_endpoint() {
     let server = MockServer::start().await;
     Mock::given(path("/api/graphql"))
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture_text("github/gql_list.json")))
-        .expect(2) // the list, then its threads' last comments
+        .expect(2)
         .mount(&server)
         .await;
     Mock::given(path("/api/v3/user"))
@@ -241,7 +238,6 @@ async fn ghe_uses_its_own_graphql_endpoint() {
 #[tokio::test(start_paused = true)]
 async fn notifications_gate_uses_etag_and_honours_poll_interval_for_classic_tokens() {
     let server = MockServer::start().await;
-    // 3rd request: unchanged → 304. 4th request: changed.
     Mock::given(path("/notifications"))
         .and(query_param("participating", "true"))
         .and(header("if-none-match", "\"n2\""))
@@ -277,11 +273,8 @@ async fn notifications_gate_uses_etag_and_honours_poll_interval_for_classic_toke
     assert!(h.changed_since_last().await.unwrap(), "first poll: nothing cached, so changed");
     assert_eq!(count(&server, "GET", "/notifications").await, 1);
 
-    // the follow-up list has not succeeded yet: the change stays pending, still no request
     assert!(h.changed_since_last().await.unwrap());
     assert_eq!(count(&server, "GET", "/notifications").await, 1);
-    // no /graphql mock yet: the review-requested list fails, then an authored success must not
-    // swallow the change
     assert!(h.list_reviews(&query(ReviewKind::ReviewRequested, true, false)).await.is_err());
     mount(&server, "POST", "/graphql", 200, "github/gql_list.json").await;
     h.list_reviews(&query(ReviewKind::Authored, true, false)).await.unwrap();
@@ -289,12 +282,10 @@ async fn notifications_gate_uses_etag_and_honours_poll_interval_for_classic_toke
     assert_eq!(count(&server, "GET", "/notifications").await, 1);
     h.list_reviews(&query(ReviewKind::ReviewRequested, true, false)).await.unwrap();
 
-    // within X-Poll-Interval: no request at all
     tokio::time::advance(Duration::from_secs(30)).await;
     assert!(!h.changed_since_last().await.unwrap());
     assert_eq!(count(&server, "GET", "/notifications").await, 1);
 
-    // after the interval: conditional request, 304 → unchanged
     tokio::time::advance(Duration::from_secs(31)).await;
     assert!(!h.changed_since_last().await.unwrap());
     assert_eq!(count(&server, "GET", "/notifications").await, 2);
@@ -404,7 +395,6 @@ async fn detail_of_my_approved_and_failing_pull_requests() {
     assert_eq!(d.state, PrState::Merged, "merged_at set");
 }
 
-/// #379: a suite cancelled and superseded on the same head, one approval of the two required.
 #[tokio::test]
 async fn list_and_detail_follow_githubs_rollup_and_review_decision() {
     let server = MockServer::start().await;
@@ -426,7 +416,6 @@ async fn list_and_detail_follow_githubs_rollup_and_review_decision() {
     }
     assert_eq!(d.checks.len(), 7, "every run still shows, plus the legacy status");
 
-    // Without GitHub's verdict, the detail falls back to the REST lists.
     let server = MockServer::start().await;
     mount_detail(
         &server,
@@ -733,16 +722,13 @@ async fn reviewed_by_me_search_brings_back_only_prs_pushed_after_my_review() {
         reqs[0]["variables"]["r"],
         "is:pr is:open reviewed-by:@me -author:@me archived:false draft:false sort:updated-desc"
     );
-    // 202 and the 101 duplicate were reviewed on their current head: not requests any more
     let numbers: Vec<_> = list.iter().map(|r| r.r#ref.number).collect();
-    // 301 matches both searches (re-requested): listed once; 302 was only commented on
     assert_eq!(numbers, vec![101, 301, 201, 302]);
     assert_eq!(list[3].my_state, Some(MyReviewState::Pending));
     assert_eq!(list[3].reviewed_head.as_deref(), Some("old302"));
     let updated = &list[2];
     assert_eq!(updated.my_state, Some(MyReviewState::Approved));
     assert_eq!((updated.reviewed_head.as_deref(), updated.head_sha.as_str()), (Some("old201"), "new201"));
-    // authored lists never carry the second search
     let authored = MockServer::start().await;
     mount(&authored, "POST", "/graphql", 200, "github/gql_list.json").await;
     gh(&authored).list_reviews(&query(ReviewKind::Authored, false, false)).await.unwrap();
@@ -767,8 +753,6 @@ async fn detail_reports_my_last_reviewed_head_and_pending_comments() {
     assert_eq!(d.pending_comments, 2);
 }
 
-/// `/reviews` split over two pages: erin's change request on page 1, her approval and my pending
-/// review on page 2.
 async fn mount_paged_reviews(server: &MockServer) {
     let reviews = "/repos/acme/shop/pulls/101/reviews";
     let review = |id: u64, login: &str, state: &str| json!({ "id": id, "node_id": format!("PRR_{id}"), "user": { "login": login }, "state": state, "commit_id": "abc123" });
@@ -794,7 +778,6 @@ async fn mount_paged_reviews(server: &MockServer) {
         .await;
 }
 
-/// `p` split over two pages linked by `Link: rel="next"`.
 async fn mount_two_pages(server: &MockServer, p: &str, page1: Value, page2: Value) {
     Mock::given(method("GET"))
         .and(path(p))
@@ -863,7 +846,6 @@ async fn reviews_follow_the_link_header() {
         0,
         "no second pending review"
     );
-    // The detail's verdict query came first.
     assert_eq!(bodies(&server, "POST", "/graphql").await.last().unwrap()["variables"]["id"], "PRR_9");
 }
 
@@ -880,7 +862,6 @@ async fn pending_comment_creates_the_review_once_and_adds_a_thread() {
     let q = &bodies(&server, "POST", "/graphql").await[0];
     assert_eq!(q["variables"], json!({"id": "PRR_9", "path": "src/a.rs", "line": 12, "body": "nit"}));
 
-    // an existing pending review is reused, not recreated
     let again = MockServer::start().await;
     mount(&again, "GET", "/repos/acme/shop/pulls/101/reviews", 200, "github/reviews_pending.json").await;
     mount(&again, "POST", "/graphql", 200, "github/gql_thread.json").await;
@@ -910,7 +891,6 @@ async fn decisions_publish_the_pending_review_with_its_comments() {
         ]
     );
     assert_eq!(count(&server, "POST", "/repos/acme/shop/issues/101/comments").await, 0);
-    // a nudge ping is a plain comment: the pending review stays a draft
     mount(&server, "POST", "/repos/acme/shop/issues/101/comments", 201, "github/review_posted.json").await;
     h.post_note(&r, "ping").await.unwrap();
     assert_eq!(count(&server, "POST", "/repos/acme/shop/pulls/101/reviews/9/events").await, 3);
@@ -918,7 +898,6 @@ async fn decisions_publish_the_pending_review_with_its_comments() {
         bodies(&server, "POST", "/repos/acme/shop/issues/101/comments").await,
         vec![json!({"body": "ping"})]
     );
-    // the pending review began on abc123: approving another head would approve unseen code
     let e = h.approve(&r, "newer").await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument);
 }

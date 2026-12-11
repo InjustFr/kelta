@@ -1,10 +1,3 @@
-//! `file:<name>` refs: tokens in one encrypted file in the data dir, for machines without a usable
-//! keyring (SETTINGS §5). Layout: `MAGIC | salt (16) | nonce (24) | ciphertext`. The ciphertext is
-//! XChaCha20-Poly1305 over a JSON `{name: token}` object with the 48-byte header as associated data,
-//! under a key derived from the passphrase with Argon2id (19 MiB, t=2, p=1, pinned by `MAGIC`).
-//! The key stays in memory (zeroized on drop) from unlock until the process exits; the passphrase
-//! itself is wiped right after derivation.
-
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -17,7 +10,6 @@ use kelta_proto::secret::{Secret, SecretBackendStatus};
 use parking_lot::Mutex;
 use zeroize::{Zeroize, Zeroizing};
 
-/// File format version: changing the layout or the KDF parameters needs a new magic.
 const MAGIC: &[u8; 8] = b"KELTASF1";
 const SALT: usize = 16;
 const HEADER: usize = MAGIC.len() + SALT + 24;
@@ -30,11 +22,9 @@ struct Key {
 pub struct SecretFile {
     path: PathBuf,
     key: Mutex<Option<Key>>,
-    /// Serializes read-modify-write cycles (lock order: `write` then `key`).
     write: Mutex<()>,
 }
 
-/// A decrypted `{name: token}` map, wiped on drop.
 #[derive(Default)]
 struct Plain(BTreeMap<String, String>);
 
@@ -123,8 +113,6 @@ impl SecretFile {
         }
     }
 
-    /// Derive the key and check it against the file; with `create`, a missing file is created
-    /// (empty) under this passphrase. Blocking: Argon2 takes ~19 MiB and tens of milliseconds.
     pub fn unlock(&self, passphrase: &[u8], create: bool) -> Result<(), KeltaError> {
         let _w = self.write.lock();
         let key = match self.read()? {
@@ -163,7 +151,6 @@ impl SecretFile {
             .ok_or_else(|| KeltaError::needs_auth(format!("no token stored for file:{name}")))
     }
 
-    /// Store (`Some`) or remove (`None`) one token, atomically replacing the file.
     pub fn update(&self, name: &str, value: Option<&str>) -> Result<(), KeltaError> {
         let _w = self.write.lock();
         let key = self.key.lock();

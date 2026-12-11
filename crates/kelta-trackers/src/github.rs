@@ -33,10 +33,8 @@ use crate::common::{
 const PER_PAGE: u32 = 50;
 const DEFAULT_STATUS_FIELD: &str = "Status";
 const PRIORITY_FIELD: &str = "Priority";
-/// Sets a single-select field of a Projects v2 item.
 const SET_OPTION: &str = "mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){ updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){ projectV2Item{ id } } }";
 
-/// Single-select field of a Projects v2 project.
 #[derive(Debug, Clone)]
 struct FieldMeta {
     field_id: String,
@@ -49,7 +47,6 @@ impl FieldMeta {
     }
 }
 
-/// Field-value selections shared by the list and per-issue project queries.
 macro_rules! field_value_fragments {
     () => {
         "... on ProjectV2ItemFieldSingleSelectValue { name field{ ... on ProjectV2SingleSelectField{ name options{ name } } } } ... on ProjectV2ItemFieldIterationValue { iterationId title startDate duration field{ ... on ProjectV2IterationField{ name } } } ... on ProjectV2ItemFieldNumberValue { number field{ ... on ProjectV2Field{ name } } } ... on ProjectV2ItemFieldTextValue { text field{ ... on ProjectV2Field{ name } } } ... on ProjectV2ItemFieldDateValue { date field{ ... on ProjectV2Field{ name } } }"
@@ -68,7 +65,6 @@ macro_rules! project_items {
     };
 }
 
-// GraphQL queries live at module level so a test can check each one is well formed.
 const LIST_PROJECT_ITEMS_Q: &str = concat!(
     "query($owner:String!,$number:Int!,$after:String,$query:String){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ items(first:50, after:$after, query:$query, orderBy:{field:POSITION, direction:ASC}){ pageInfo{hasNextPage endCursor} nodes{ fieldValues(first:30){ nodes{ ",
     field_value_fragments!(),
@@ -102,7 +98,6 @@ const SELECT_FIELD_Q: &str = "query($id:ID!){ node(id:$id){ ... on ProjectV2 { f
 const PROJECT_COLUMNS_Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ id fields(first:50){ nodes{ ... on ProjectV2SingleSelectField { id name options{ id name } } } } } } } }";
 const PROJECT_FIELD_NAMES_Q: &str = "query($owner:String!,$number:Int!){ repositoryOwner(login:$owner){ ... on ProjectV2Owner { projectV2(number:$number){ fields(first:50){ nodes{ ... on ProjectV2FieldCommon { name } } } } } } }";
 
-/// An issue's parent (sub-issues), from `parent{ number title url repository{ nameWithOwner } }`.
 fn parent_from(issue: &Value) -> Option<TicketParent> {
     let p = issue.get("parent").filter(|p| !p.is_null())?;
     Some(TicketParent {
@@ -112,7 +107,6 @@ fn parent_from(issue: &Value) -> Option<TicketParent> {
     })
 }
 
-/// One Projects v2 item of an issue.
 #[derive(Debug, Clone)]
 struct ItemInfo {
     item_id: String,
@@ -136,16 +130,11 @@ pub struct GithubIssues {
     web: String,
     auth: Authed,
     me: Mutex<Option<User>>,
-    /// project node id → Status field (cached for the provider's lifetime).
     fields: Mutex<HashMap<String, FieldMeta>>,
-    /// repo (lower-case) → the board (owner, number) its listed issues were seen on.
     boards: Mutex<HashMap<String, (String, u32)>>,
-    /// (owner lower-case, project number) → configured status field name.
     status_fields: Mutex<HashMap<(String, u32), String>>,
 }
 
-/// Rank (0 = highest) of a priority label: `P0`..`P9`, or `priority` + `critical|high|medium|low`
-/// after any of `: / - _` or a space. A bare word like `high` is not a priority (too generic).
 pub(crate) fn label_rank(label: &str) -> Option<u8> {
     let l = label.trim().to_ascii_lowercase();
     let (v, prefixed) = match l.strip_prefix("priority") {
@@ -165,12 +154,10 @@ pub(crate) fn label_rank(label: &str) -> Option<u8> {
     }
 }
 
-/// Highest-priority rank among a ticket's labels.
 pub(crate) fn labels_rank<'a>(labels: impl IntoIterator<Item = &'a String>) -> Option<u8> {
     labels.into_iter().filter_map(|l| label_rank(l)).min()
 }
 
-/// `YYYY-MM-DD` plus `days`; `None` on a malformed date.
 fn add_days(date: &str, days: i64) -> Option<String> {
     let mut p = date.get(..10)?.split('-');
     let (y, m, d) = (p.next()?.parse().ok()?, p.next()?.parse::<u8>().ok()?, p.next()?.parse().ok()?);
@@ -178,12 +165,10 @@ fn add_days(date: &str, days: i64) -> Option<String> {
     Some(d.checked_add(time::Duration::days(days))?.to_string())
 }
 
-/// Date part of an RFC 3339 timestamp (`due_on`, `due_date`).
 pub(crate) fn date_of(ts: &str) -> Option<String> {
     Some(ts.get(..10)?.to_owned())
 }
 
-/// Iteration value of a Projects v2 item → sprint; active while `today` is inside the window.
 fn iteration_sprint(v: &Value, today: &str) -> Option<Sprint> {
     let start = s(v, "startDate")?;
     let end = add_days(start, v.get("duration").and_then(Value::as_i64)? - 1)?;
@@ -195,8 +180,6 @@ fn iteration_sprint(v: &Value, today: &str) -> Option<Sprint> {
     })
 }
 
-/// Priority (option order), sprint and estimate from the field values of a Projects v2 item.
-/// shortcut: first iteration field wins and number fields are matched by name (Estimate, Points, Story points).
 fn apply_project_fields(t: &mut Ticket, vals: &[Value], today: &str) {
     for fv in vals {
         if let Some(opt) = s(fv, "name") {
@@ -223,7 +206,6 @@ fn apply_project_fields(t: &mut Ticket, vals: &[Value], today: &str) {
     }
 }
 
-/// The chosen Projects v2 fields (by name, any case) that have a value, in the source's order (#351).
 fn project_fields(vals: &[Value], chosen: &[SourceField]) -> Vec<TicketField> {
     let value = |fv: &Value| {
         let v = ["name", "text", "title", "date"].iter().find_map(|k| s(fv, k).map(str::to_owned));
@@ -341,7 +323,6 @@ impl GithubIssues {
         }
     }
 
-    /// REST issue → ticket; `None` for pull requests and unrecognisable items.
     fn ticket_from_rest(&self, v: &Value, project_status: Option<&str>) -> Option<Ticket> {
         if v.get("pull_request").is_some() {
             return None;
@@ -378,7 +359,6 @@ impl GithubIssues {
             priority_rank: labels_rank(&labels),
             labels,
             priority: None,
-            // A closed issue entered its status when it closed.
             status_since: Some(
                 s(v, "closed_at")
                     .filter(|_| s(v, "state") == Some("closed"))
@@ -398,8 +378,6 @@ impl GithubIssues {
     async fn fetch_issue(&self, repo: &str, number: u64) -> Result<Value, KeltaError> {
         Ok(self.rest(HttpRequest::get(format!("{}/repos/{repo}/issues/{number}", self.api))).await?.body)
     }
-
-    // ---- Projects v2 -------------------------------------------------------------------
 
     async fn list_project_items(
         &self,
@@ -481,7 +459,6 @@ impl GithubIssues {
         Ok(Page { items: out, next })
     }
 
-    /// Projects v2 items of an issue (ids and current Status value; no field metadata).
     async fn issue_projects(&self, repo: &str, number: u64) -> Result<IssueProjects, KeltaError> {
         let (owner, name) =
             repo.split_once('/').ok_or_else(|| KeltaError::invalid(format!("bad repo: {repo}")))?;
@@ -498,7 +475,6 @@ impl GithubIssues {
         })
     }
 
-    /// The Projects v2 items of an issue node (selected with `project_items!`).
     fn items_of(&self, issue: &Value) -> Vec<ItemInfo> {
         issue
             .pointer("/projectItems/nodes")
@@ -538,8 +514,6 @@ impl GithubIssues {
             .collect()
     }
 
-    /// The board item that gives an issue its Status: a configured `project_v2` source's board,
-    /// else the first. shortcut: "configured" = any project_v2 view seen by this account, not only this project's.
     fn pick_item(&self, items: Vec<ItemInfo>) -> Option<ItemInfo> {
         let known = self.status_fields.lock();
         let at = items.iter().position(|i| known.contains_key(&(i.owner.to_ascii_lowercase(), i.number)));
@@ -594,7 +568,6 @@ impl GithubIssues {
             .collect()
     }
 
-    /// Status field of a project, resolved by name once and cached.
     async fn status_field(&self, item: &ItemInfo, refresh: bool) -> Result<Option<FieldMeta>, KeltaError> {
         if !refresh && let Some(f) = self.fields.lock().get(&item.project_id).cloned() {
             return Ok(Some(f));
@@ -607,7 +580,6 @@ impl GithubIssues {
         Ok(meta)
     }
 
-    /// The single-select field named `wanted` of a project (any case), uncached.
     async fn select_field(&self, project_id: &str, wanted: &str) -> Result<Option<FieldMeta>, KeltaError> {
         let data = self.gql(SELECT_FIELD_Q, json!({"id": project_id})).await?;
         Ok(data
@@ -630,7 +602,6 @@ impl GithubIssues {
             }))
     }
 
-    /// The issue's first Projects v2 item whose project has a Priority field, with that field.
     async fn priority_field(&self, repo: &str, number: u64) -> Result<(ItemInfo, FieldMeta), KeltaError> {
         for item in self.issue_projects(repo, number).await?.items {
             if let Some(f) = self.select_field(&item.project_id, PRIORITY_FIELD).await? {
@@ -654,8 +625,6 @@ impl GithubIssues {
         }
         let mut last_err = None;
         for item in &info.items {
-            // First try with the cached field; if the option is unknown or the mutation fails
-            // (stale ids), resolve the field again and retry once.
             for refresh in [false, true] {
                 let Some(meta) = self.status_field(item, refresh).await? else { break };
                 let Some((opt_id, opt_name)) = meta.option(option_name).cloned() else { continue };
@@ -671,7 +640,6 @@ impl GithubIssues {
                         let mut t = self
                             .ticket_from_rest(&issue, Some(&opt_name))
                             .ok_or_else(|| KeltaError::upstream("issue response without repository"))?;
-                        // a move changes Status only; keep the board fields read before it
                         apply_project_fields(&mut t, &item.vals, &common::today());
                         t.parent = info.parent.clone();
                         return Ok(t);
@@ -688,10 +656,7 @@ impl GithubIssues {
         }))
     }
 
-    /// A REST issue as a ticket with its first Projects v2 item's Status and board fields (sprint,
-    /// priority, estimate), so assign / open / close / get never strip them. `None` = a pull request.
     async fn ticket_with_board(&self, repo: &str, number: u64, v: &Value) -> Option<Ticket> {
-        // No project, or a token without project scope: the plain issue.
         let (item, parent) = match self.issue_projects(repo, number).await {
             Ok(p) => (self.pick_item(p.items), p.parent),
             Err(_) => (None, None),
@@ -704,7 +669,6 @@ impl GithubIssues {
         Some(t)
     }
 
-    /// The options of a board's status field, in board order.
     async fn board_columns(
         &self,
         owner: &str,
@@ -753,7 +717,6 @@ impl GithubIssues {
 
 /// Project filter syntax (not issue search): `assignee:@me`, `no:assignee`, `iteration:@current`.
 fn project_filter(view: &TrackerView) -> String {
-    // shortcut: assumes the iteration field is named "Iteration", read the field name from ProjectV2.fields when a board differs.
     [
         match state_param(view) {
             "open" => Some("is:open"),
@@ -794,7 +757,6 @@ impl Tracker for GithubIssues {
             comment: true,
             transitions_need_fetch: true,
             projects_v2: true,
-            // core-filled per source
             block: false,
         }
     }
@@ -880,7 +842,6 @@ impl Tracker for GithubIssues {
         Ok(Page { items, next: has_next.then_some(Cursor::Page(page + 1)) })
     }
 
-    /// A Projects v2 view's fields, by name; other views have no fields of their own.
     async fn fields(&self, view: &TrackerView) -> Result<Vec<SourceField>, KeltaError> {
         let p = view
             .project_v2
@@ -905,7 +866,6 @@ impl Tracker for GithubIssues {
                 .await?
                 .items);
         }
-        // The view as an issue search (`list` adds `is:issue` and `who`), plus the text.
         let state = match state_param(view) {
             "all" => String::new(),
             s => format!(" is:{s}"),
@@ -921,8 +881,6 @@ impl Tracker for GithubIssues {
 
     async fn sources(&self, query: &str) -> Result<Vec<SourceHit>, KeltaError> {
         let q = query.trim().to_ascii_lowercase();
-        // Repos are filtered client-side: a typed query pages on so older repos are found too.
-        // shortcut: at most 10 pages (1000 repos), raise when an account has more.
         let mut repos: Vec<Value> = Vec::new();
         for page in 1..=10 {
             let r = self
@@ -957,8 +915,6 @@ impl Tracker for GithubIssues {
                 })
             })
             .collect();
-        // The viewer's own projects, then their organisations' (the usual team board).
-        // shortcut: 20 orgs x 20 projects, raise when a user sits in more.
         let vars = json!({"q": Some(query.trim()).filter(|q| !q.is_empty())});
         let mut nodes: Vec<Value> = Vec::new();
         // Projects v2 need extra token scopes (read:org for orgs): a failure there must not hide the repos.
@@ -1003,7 +959,6 @@ impl Tracker for GithubIssues {
         Ok(hits)
     }
 
-    // shortcut: the first page of 100 assignees, filtered here; page on when a repo has more.
     async fn assignable_users(&self, t: &TicketRef, query: &str) -> Result<Vec<User>, KeltaError> {
         let (repo, _) = split_repo_number(&t.key)?;
         let req = HttpRequest::get(format!("{}/repos/{repo}/assignees", self.api)).query("per_page", "100");
@@ -1012,7 +967,6 @@ impl Tracker for GithubIssues {
         Ok(common::users_matching(users.unwrap_or_else(Vec::new), query))
     }
 
-    /// The options of the Priority field of the issue's Projects v2 board (plain issues have none).
     async fn priorities(&self, t: &TicketRef) -> Result<Vec<String>, KeltaError> {
         let (repo, number) = split_repo_number(&t.key)?;
         let (_, field) = self.priority_field(&repo, number).await?;
@@ -1158,14 +1112,12 @@ impl Tracker for GithubIssues {
         if let Some(p) = b.views.iter().find_map(|v| v.project_v2.as_ref()) {
             return self.board_columns(&p.owner, p.number, &p.status_field).await;
         }
-        // A repo source: the board its issues sit on (learnt by listing it once), else Open/Closed.
         let repo_view = b.views.iter().find(|v| {
             v.repo.as_deref().is_some_and(|r| !r.is_empty())
                 && v.account.as_ref().is_none_or(|a| a == self.account())
         });
         if let Some(v) = repo_view {
             let repo = v.repo.as_deref().unwrap_or("").to_ascii_lowercase();
-            // No board seen yet (or none at all): list once more; a no-board repo pays this per pane open.
             if !self.boards.lock().contains_key(&repo) {
                 let _ = self.list(v, None).await;
             }
@@ -1280,7 +1232,6 @@ impl Tracker for GithubIssues {
         Ok(())
     }
 
-    /// Issue state, apart from the board's Status (which a close leaves as it was).
     async fn close(&self, t: &TicketRef) -> Result<Ticket, KeltaError> {
         self.transition(t, "closed", None).await
     }

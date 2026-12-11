@@ -23,18 +23,14 @@ use crate::status::NotifyKind;
 
 pub(crate) const RUNNING: &str = "running";
 const RESULT_CHARS: usize = 4000;
-/// Bytes read from the end of an agent transcript, and lines kept.
 pub(crate) const TAIL_BYTES: u64 = 256 * 1024;
 const TAIL_LINES: usize = 40;
 
-/// The runs Kelta saw in one session (`SessionEntry::claude_runs`).
 #[derive(Default)]
 pub struct Runs(BTreeMap<String, Tracked>);
 
 struct Tracked {
-    /// `~/.claude/projects/<slug>/<claude session uuid>` (the hook's `transcript_path` minus `.jsonl`).
     dir: PathBuf,
-    /// Agents a `SubagentStop` reported: done before the journal says so.
     stopped: BTreeSet<String>,
     last: Option<ClaudeRun>,
 }
@@ -62,7 +58,6 @@ impl Core {
                 .iter_mut()
                 .filter(|(_, t)| t.last.as_ref().is_none_or(|r| r.status == RUNNING))
             {
-                // Agent ids are unique: marking it in every unfinished run is harmless.
                 t.stopped.extend(stop.map(str::to_owned));
                 todo.push((id.clone(), t.dir.clone(), t.stopped.clone()));
             }
@@ -79,7 +74,6 @@ impl Core {
             };
             if changed {
                 self.run_work(&run);
-                // `todo` holds unfinished runs only: a run's end notifies once.
                 if run.status != RUNNING {
                     self.notify_run_end(&run);
                 }
@@ -88,7 +82,6 @@ impl Core {
         }
     }
 
-    /// `claude_runs_list`: the session's runs, as last read.
     pub fn claude_runs_list(&self, sid: &SessionId) -> Vec<ClaudeRun> {
         let s = self.sessions.lock();
         s.get(sid)
@@ -96,7 +89,6 @@ impl Core {
             .unwrap_or_default()
     }
 
-    /// `claude_run_tail`: the last lines of one agent's transcript.
     pub fn claude_run_tail(
         &self,
         sid: &SessionId,
@@ -115,8 +107,6 @@ impl Core {
         Ok(transcript_tail(&read_tail(&path)?))
     }
 
-    /// A run ended (#647): completed notifies as Claude done, killed (stopped on purpose) never, any other
-    /// end as blocked; the click opens its card on the Workflows board.
     fn notify_run_end(&self, run: &ClaudeRun) {
         let (kind, en) = match run.status.as_str() {
             "completed" => (NotifyKind::ClaudeDone, "{} finished"),
@@ -146,7 +136,6 @@ impl Core {
     }
 }
 
-/// The run a hook names, if any.
 fn run_of(dir: &Path, p: &HookPayload) -> Option<String> {
     match p.hook_event_name.as_str() {
         names::POST_TOOL_USE if p.tool_name.as_deref() == Some("Workflow") => {
@@ -175,7 +164,6 @@ fn str_field<'a>(p: &'a HookPayload, key: &str) -> Option<&'a str> {
     p.extra.get(key).and_then(Value::as_str)
 }
 
-/// The first `wf_<id>` in `text`.
 pub(crate) fn find_run_id(text: &str) -> Option<String> {
     let start = text.find("wf_")?;
     let id: String =
@@ -183,12 +171,10 @@ pub(crate) fn find_run_id(text: &str) -> Option<String> {
     (id.len() > 3).then_some(id)
 }
 
-/// A path component Claude generated (`wf_0bce8ca-123`, `a46a2c3f2853`): no separators, no dots.
 pub(crate) fn safe_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// A final record's `error`: its first line without `Error: `.
 pub(crate) fn error_line(v: Option<&Value>) -> Option<String> {
     v.and_then(Value::as_str)
         .and_then(|e| e.lines().next().map(|l| l.trim_start_matches("Error: ").trim().to_owned()))
@@ -199,20 +185,15 @@ pub(crate) fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
-/// One agent of a run, from its journal and `*.meta.json`.
 pub(crate) struct Agent {
     pub id: String,
     pub label: String,
     pub phase: String,
     pub done: bool,
-    /// The journal has its `started` entry (a result-only or meta-only agent has none).
     pub started: bool,
-    /// The journal's `result` entry: (its line, its value).
     pub result: Option<(usize, Value)>,
 }
 
-/// The agents of a run dir (`subagents/workflows/<run>`) in spawn order: the journal's entries,
-/// then the metas it lacks.
 pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
     let mut agents: Vec<Agent> = Vec::new();
     let journal = std::fs::read_to_string(run_dir.join("journal.jsonl")).unwrap_or_default();
@@ -284,7 +265,6 @@ pub(crate) fn read_agents(run_dir: &Path) -> Vec<Agent> {
     agents
 }
 
-/// The script copy of a run, `workflows/scripts/<name>-<run>.js`: (name, path).
 pub(crate) fn script_copy(dir: &Path, run_id: &str) -> Option<(String, PathBuf)> {
     let suffix = format!("-{run_id}.js");
     std::fs::read_dir(dir.join("workflows/scripts")).ok()?.flatten().find_map(|d| {
@@ -293,13 +273,10 @@ pub(crate) fn script_copy(dir: &Path, run_id: &str) -> Option<(String, PathBuf)>
     })
 }
 
-/// The workflow name of a run without a final record.
 pub(crate) fn script_name(dir: &Path, run_id: &str) -> Option<String> {
     script_copy(dir, run_id).map(|(name, _)| name)
 }
 
-/// Build the run from its final record (`workflows/<id>.json`, written when it ends), its journal
-/// (`started` / `result` per agent) and the agents' `*.meta.json` the journal lacks.
 fn read_run(dir: &Path, run_id: &str, sid: &SessionId, stopped: &BTreeSet<String>) -> ClaudeRun {
     let fin = read_json(&dir.join("workflows").join(format!("{run_id}.json"))).filter(Value::is_object);
     let fin = fin.as_ref();
@@ -369,7 +346,6 @@ pub(crate) fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-/// The last [`TAIL_BYTES`] of a file, from its first whole line.
 pub(crate) fn read_tail(path: &Path) -> Result<String, KeltaError> {
     let mut f = std::fs::File::open(path)?;
     let from = f.metadata()?.len().saturating_sub(TAIL_BYTES);
@@ -381,7 +357,6 @@ pub(crate) fn read_tail(path: &Path) -> Result<String, KeltaError> {
     Ok(text.to_owned())
 }
 
-/// Assistant prose, tool calls and tool results of a transcript, the last [`TAIL_LINES`].
 fn transcript_tail(text: &str) -> Vec<TranscriptLine> {
     let line = |kind: &str, text: String| TranscriptLine { kind: kind.to_owned(), text };
     let mut out = Vec::new();
@@ -465,9 +440,7 @@ mod tests {
             summary(&run),
             vec![
                 ("Implement".to_owned(), vec![s("implement-#202", true)]),
-                // a2: SubagentStop came before its journal result; a3: no label → its id.
                 ("Review".to_owned(), vec![s("review-#202-r1", true), s("a3", false)]),
-                // a8: broken meta; a9: only a meta, unknown fields ignored.
                 ("Other".to_owned(), vec![s("a8", false)]),
                 ("Gate".to_owned(), vec![s("gate-#202", false)]),
             ]
@@ -539,7 +512,6 @@ mod tests {
             "/c/sess/subagents/workflows/wf_cc-1/agent-z.jsonl".into(),
         );
         assert_eq!(run_of(&sess(), &p).as_deref(), Some("wf_cc-1"));
-        // A plain Task subagent is not a run.
         p.extra.insert("agent_transcript_path".into(), "/c/sess/subagents/agent-z.jsonl".into());
         assert_eq!(run_of(&sess(), &p), None);
     }

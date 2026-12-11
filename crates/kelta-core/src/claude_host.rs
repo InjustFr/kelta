@@ -1,8 +1,3 @@
-//! A template's Claude in an external terminal or tmux (#347). Its Kelta pane runs a small wrapper: it
-//! opens the host on a script that exports the session's Kelta variables (hooks, MCP) and runs `claude`,
-//! then waits on a FIFO for Claude's exit code. The Kelta session so stays live exactly as long as that
-//! Claude, and status, Resume and Finish work as in a built-in pane.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -10,32 +5,24 @@ use kelta_proto::error::KeltaError;
 use kelta_proto::settings::{ClaudeHost, SessionTemplate};
 use kelta_work::template::shell_quote;
 
-/// Holds the PID of the host's shell (the parent of Claude): what the focus button walks up from.
 pub(crate) const PID_FILE: &str = "host.pid";
 const SCRIPT_FILE: &str = "claude.command";
-/// Set by the terminal the host opens, not by Kelta's pane.
 const TERMINAL_VARS: &[&str] = &["TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"];
 
-/// The host of the template a session was started from (a missing template: built-in).
 pub(crate) fn host_of(templates: &[SessionTemplate], template_id: Option<&str>) -> ClaudeHost {
     template_id
         .and_then(|id| templates.iter().find(|t| t.id == id))
         .map_or(ClaudeHost::Builtin, |t| t.claude_host)
 }
 
-/// The host's shell PID, written by the script of session dir `dir`.
 pub(crate) fn pid(dir: &Path) -> Option<u32> {
     std::fs::read_to_string(dir.join(PID_FILE)).ok()?.trim().parse().ok()
 }
 
-/// What the wrapper needs.
 pub(crate) struct HostLaunch<'a> {
     pub host: ClaudeHost,
-    /// `claude.terminal_command`.
     pub terminal_command: &'a [String],
-    /// tmux session name for `multiplexer` (sanitized here).
     pub name: &'a str,
-    /// Session runtime dir (private): script, PID file, FIFO.
     pub dir: &'a Path,
     pub cwd: &'a Path,
     pub shell: &'a Path,
@@ -54,15 +41,12 @@ fn is_name(k: &str) -> bool {
         && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Writes the script the host runs and returns the wrapper (`/bin/sh -c`) for the Kelta pane.
 pub(crate) fn prepare(l: &HostLaunch<'_>) -> Result<String, KeltaError> {
     let fifo = l.dir.join(format!("host-{}.fifo", &crate::spawn_env::token()[..8]));
     let (pid, script) = (l.dir.join(PID_FILE), l.dir.join(SCRIPT_FILE));
     let q = |p: &PathBuf| shell_quote(&p.to_string_lossy());
     let (fq, pq, script_q, cwd) = (q(&fifo), q(&pid), q(&script), shell_quote(&l.cwd.to_string_lossy()));
 
-    // The host starts from its own environment: export what Kelta adds (session id, tokens, project env)
-    // and PATH, never the terminal's own variables.
     let exports: String = l
         .env
         .iter()
@@ -75,7 +59,6 @@ pub(crate) fn prepare(l: &HostLaunch<'_>) -> Result<String, KeltaError> {
         .collect();
     let mut argv = vec![l.program.to_string_lossy().into_owned()];
     argv.extend(l.args.iter().cloned());
-    // EXIT trap: the code reaches the pane; a pane already gone removed the FIFO, nothing is written.
     let body = format!(
         "#!/bin/sh\ncd {cwd} || exit 1\necho $$ > {pq}\ntrap 'exit 129' HUP TERM\n\
          trap 's=$?; [ -p {fq} ] && echo $s > {fq}' EXIT\n{exports}{}\n",
@@ -90,7 +73,6 @@ pub(crate) fn prepare(l: &HostLaunch<'_>) -> Result<String, KeltaError> {
             let s = format!("kelta-{name}");
             // tmux runs the command through `sh -c`: the path is quoted once more for it.
             let cmd = shell_quote(&script_q);
-            // shortcut: tmux only (default server); zellij would need its own launcher.
             format!(
                 "if tmux has-session -t {} 2>/dev/null; then tmux new-window -t {} -c {cwd} {cmd}; \
                  else tmux new-session -d -s {} -c {cwd} {cmd}; fi",
@@ -119,8 +101,6 @@ pub(crate) fn prepare(l: &HostLaunch<'_>) -> Result<String, KeltaError> {
         }
     };
     let what = if l.host == ClaudeHost::Multiplexer { "tmux" } else { "an external terminal" };
-    // The launcher runs in the background: a terminal that stays in the foreground until its window
-    // closes would otherwise keep the FIFO without a reader. Its failure ends the wait with 127.
     Ok(format!(
         "f={fq}; p={pq}\nrm -f \"$f\"; mkfifo -m 600 \"$f\" || exit 1\n\
          stop() {{ rm -f \"$f\"; kill $r 2>/dev/null; [ -s \"$p\" ] && pkill -HUP -P \"$(cat \"$p\")\"; exit 129; }}\n\
@@ -173,12 +153,10 @@ mod tests {
     fn the_pane_ends_with_the_external_claude() {
         let tmp = tempfile::tempdir().unwrap();
         let log = tmp.path().join("ran");
-        // A "terminal" that runs the script in the background, like a new window would.
         let term = vec!["/bin/sh".to_owned(), "-c".to_owned(), "\"$0\" &".to_owned(), "{command}".to_owned()];
         let cmd = format!("echo \"$KELTA_SESSION_ID\" > '{}'; exit 3", log.display());
         let (out, script) = run(tmp.path(), &term, &["-c", &cmd]);
         assert_eq!(out.status.code(), Some(3), "{}", String::from_utf8_lossy(&out.stderr));
-        // Kelta's variables reach Claude, the pane's TERM does not.
         assert!(script.contains("export KELTA_SESSION_ID='s1'"));
         assert!(!script.contains("TERM=") && !script.contains("HOME="));
         assert_eq!(std::fs::read_to_string(&log).unwrap().trim(), "s1");
@@ -218,8 +196,6 @@ mod tests {
             login: &env,
         })
         .unwrap();
-        // Start the pane, wait for the host's PID, close the pane (SIGHUP like a closed PTY), then
-        // the host's `sleep` (Claude) must be gone.
         let pid = tmp.path().join(PID_FILE);
         let check = format!(
             "/bin/sh -c \"$0\" & w=$!; while [ ! -s '{p}' ]; do sleep 0.05; done; h=$(cat '{p}'); \
@@ -248,7 +224,6 @@ mod tests {
         let env = BTreeMap::new();
         let tmux =
             |args: &[&str]| kelta_proto::term::command("tmux").envs(&tmux_env).args(args).output().unwrap();
-        // First no session (new-session), then a running one (new-window in it).
         for (create, code) in [(false, 4), (true, 5)] {
             if create {
                 assert!(tmux(&["new-session", "-d", "-s", "kelta-my-repo"]).status.success());

@@ -1,4 +1,3 @@
-// Flat ESLint config for the JS/TS workspace (ui, packages/*). Generated code is ignored.
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import svelte from 'eslint-plugin-svelte';
@@ -46,6 +45,7 @@ export default defineConfig(
       ...noTimers,
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      'no-empty': ['error', { allowEmptyCatch: true }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
@@ -62,6 +62,10 @@ export default defineConfig(
     // Global declarations need `import()` types.
     files: ['**/*.d.ts'],
     rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
+  {
+    files: ['**/lib/ui/HtmlContent.svelte'],
+    rules: { 'svelte/no-at-html-tags': 'off' },
   },
   {
     files: ['**/*.test.ts', '**/tests/**/*.ts'],

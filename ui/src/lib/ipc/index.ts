@@ -1,5 +1,3 @@
-// IPC entry point: typed commands, the UiEvent channel and the transport switch.
-
 export * from './commands';
 export * from './events';
 export { IpcError, getTransport, isIpcError, setTransport, toIpcError } from './transport';

@@ -1,14 +1,12 @@
 import { t, tn } from '$lib/i18n/index.svelte';
 import { tags } from '$lib/stores';
 
-/** One filter narrowing a list (#370): its chip label and how to turn it off. */
 export interface ActiveFilter {
   id: string;
   label: string;
   clear: () => void;
 }
 
-/** One toggle chip (CountChips): what it keeps, how many items it matches, a colour dot or an avatar. */
 export interface CountChip {
   id: string;
   label: string;
@@ -18,7 +16,6 @@ export interface CountChip {
   avatar?: boolean;
 }
 
-/** The `/` text and the toolbar tag chip, the filters the views share; `null` tag = the view has none. */
 export function commonFilters(
   text: string,
   clearText: () => void,
@@ -33,7 +30,6 @@ export function commonFilters(
   ];
 }
 
-/** The filtered-empty title, naming every filter on. */
 export function noMatch(active: readonly ActiveFilter[]): string {
   return tn('No match: {n} filter on ({list}).', 'No match: {n} filters on ({list}).', active.length, {
     list: active.map((f) => f.label).join(', '),

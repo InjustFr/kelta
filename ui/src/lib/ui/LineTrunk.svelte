@@ -1,7 +1,4 @@
 <script lang="ts">
-  // The project trunk in Home's 24px left gutter (#658): the project's line, 6px, as a stroke only.
-  // `head`: the lane header's 12×6 swatch, the trunk running down from it. `through`: the trunk only, passing a
-  // group header or a fold. `row`: the trunk, the 45° branch and the horizontal lead across the box (#912).
   import { projectLine } from '$lib/theme/projectColor';
 
   import { compact } from './density';

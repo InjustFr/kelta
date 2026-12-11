@@ -1,4 +1,3 @@
-// Settings › Health (#411): one row per problem with a button that fixes it or opens its setting.
 import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -13,7 +12,6 @@ test('Health lists what is broken and each button fixes it or opens its setting'
   await boot(page);
   await page.evaluate(async () => {
     const mock = window.__keltaMock!;
-    // an account rejected, an update waiting, a restart-only key changed
     mock.emit({ type: 'account.status', account_id: 'jira-acme', status: 'needs_auth', detail: '401' });
     mock.state.update = { ...mock.state.update, state: { type: 'ready', version: '9.9.9' } };
     mock.emit({
@@ -22,15 +20,12 @@ test('Health lists what is broken and each button fixes it or opens its setting'
       paths: ['window'],
       requires_restart: ['window.decorations'],
     });
-    // a source whose tickets fail to load
     mock.failNext('tracker_list', { code: 'network', message: 'connection refused' });
     await window.__kelta!.stores.tickets.load({ kind: 'all' }, null, false, null, 'board').catch(() => {});
-    // the default load, across every source
     mock.failNext('tracker_list', { code: 'network', message: 'connection refused' });
     await window.__kelta!.stores.tickets.load({ kind: 'all' }, null, false, null, null).catch(() => {});
   });
   await dispatch(page, 'settings.open', { section: 'health' });
-  // SettingsPane and its Health section are lazy chunks: wait for them before the 5 s assertions (#485).
   await page.getByTestId('health').waitFor();
 
   const nav = page.getByRole('navigation', { name: 'Settings sections' });

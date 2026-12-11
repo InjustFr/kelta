@@ -1,5 +1,3 @@
-// Pure helpers of the Diagnostics pane.
-
 import type { AppInfo, Check, CheckStatus, Diagnostics } from '$lib/gen';
 
 export const STATUS_ICON: Record<CheckStatus, string> = {
@@ -16,7 +14,6 @@ export const STATUS_TONE: Record<CheckStatus, 'ok' | 'warn' | 'danger'> = {
 
 const RANK: Record<CheckStatus, number> = { fail: 0, warn: 1, ok: 2 };
 
-/** Failing checks first, then warnings, then the rest in their original order. */
 export function sortChecks(checks: readonly Check[]): Check[] {
   return checks
     .map((c, i) => ({ c, i }))
@@ -30,7 +27,6 @@ export function counts(checks: readonly Check[]): Record<CheckStatus, number> {
   return out;
 }
 
-/** Plain-text report for bug reports. Contains no secrets: only versions, paths and check output. */
 export function reportText(info: AppInfo | null, diag: Diagnostics | null): string {
   const lines: string[] = [];
   if (info) {

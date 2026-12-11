@@ -1,4 +1,3 @@
-// Settings → General updates block (#74).
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -48,7 +47,7 @@ describe('Updates block', () => {
     render(Updates);
     await waitFor(() => expect(screen.getByTestId('updates').textContent).toContain('(nightly)'));
     expect(screen.getByTestId('updates').textContent).toContain('Kelta 0.1.0-nightly.202610101230');
-    expect(screen.queryByTestId('update-check')).toBeNull(); // unsupported: nothing to check
+    expect(screen.queryByTestId('update-check')).toBeNull();
   });
 
   it('Check now calls app_update_check and shows its result', async () => {

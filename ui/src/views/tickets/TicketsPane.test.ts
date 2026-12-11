@@ -80,7 +80,6 @@ async function ready(c: HTMLElement, key = 'SHOP-151'): Promise<HTMLElement> {
   await waitFor(() => expect(card(c, key)).not.toBeNull());
   const el = card(c, key) as HTMLElement;
   await fireEvent.click(el);
-  // A transitions reload from the previous test's move can land after beforeEach.
   tickets.transitions = {};
   return el;
 }
@@ -109,7 +108,7 @@ describe('TicketsPane board', () => {
     await waitFor(() => expect(container.querySelectorAll('[data-column]').length).toBe(4));
     await shiftRight();
     await tick();
-    expect(laneOf(container, 'SHOP-151')).toBe('in_progress'); // before the backend answered
+    expect(laneOf(container, 'SHOP-151')).toBe('in_progress');
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'tracker_move')).toBe(true));
     await new Promise((r) => setTimeout(r, 60));
     expect(laneOf(container, 'SHOP-151')).toBe('in_progress');
@@ -153,7 +152,7 @@ describe('TicketsPane board', () => {
     await shiftRight();
     const dialog = await screen.findByRole('dialog', { name: /Move SHOP-151 to In progress/ });
     expect(dialog).toBeTruthy();
-    expect(laneOf(container, 'SHOP-151')).toBe('todo'); // rolled back while the user decides
+    expect(laneOf(container, 'SHOP-151')).toBe('todo');
     await fireEvent.click(screen.getByRole('button', { name: 'Start progress' }));
     await waitFor(() => expect(laneOf(container, 'SHOP-151')).toBe('in_progress'));
     expect(mock.calls.filter((c) => c.cmd === 'tracker_transition').at(-1)?.args).toMatchObject({
@@ -216,7 +215,7 @@ describe('TicketsPane board', () => {
     await waitFor(() => expect(container.querySelectorAll('[data-column]').length).toBe(4));
     await fireEvent.keyDown(screen.getByTestId('tickets-pane'), { key: 'm' });
     const menu = await screen.findByRole('menu', { name: 'Move SHOP-151' });
-    await screen.findAllByRole('menuitem'); // the menu opens before its moves load
+    await screen.findAllByRole('menuitem');
     await fireEvent.keyDown(menu, { key: 'Enter' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'tracker_transition')).toBe(true));
     await waitFor(() => expect(laneOf(container, 'SHOP-151')).toBe('in_progress'));
@@ -226,10 +225,9 @@ describe('TicketsPane board', () => {
     batch.clear();
     const { container } = mountBoard();
     await ready(container, 'SHOP-151');
-    // a ticket whose source maps to no project, as the backend lists them
     for (const l of Object.values(tickets.lists))
       for (const i of l.data?.items ?? []) if (i.ticket.ref.key === 'SHOP-151') i.project_ids = [];
-    await press(' '); // #440: Space is the side panel's, `b` marks
+    await press(' ');
     expect(batch.list).toEqual([]);
     await press('b');
     expect(batch.list.map((m) => [m.ref.key, m.projectId])).toEqual([['SHOP-151', null]]);
@@ -376,7 +374,7 @@ describe('TicketsPane states', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Show team' }));
     mock.state.tickets = [];
     pane().focus();
-    expect(askFocused(REFRESH_EVENT)).toBe(true); // ⌘R (#763)
+    expect(askFocused(REFRESH_EVENT)).toBe(true);
     expect(await screen.findByText('No open tickets on Shop board.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(2);
   });
@@ -398,13 +396,11 @@ describe('TicketsPane states', () => {
 });
 
 const pane = () => screen.getByTestId('tickets-pane');
-/** Person, sprint, grouping and sort live in the toolbar's View menu. */
 const openView = async () => {
   if (!screen.queryByRole('dialog', { name: 'View' }))
     await fireEvent.click(screen.getByRole('button', { name: /^View/ }));
 };
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(pane(), { key, ...init });
-/** Group headers without their one-line hint. */
 const groupNames = (c: HTMLElement) =>
   [...c.querySelectorAll<HTMLElement>('[data-group]')].map((g) => {
     const head = g.cloneNode(true) as HTMLElement;
@@ -438,7 +434,6 @@ describe('TicketsPane workbench', () => {
     onTestFinished(() => void delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight);
     const { container } = mountBoard('list');
     await waitFor(() => expect(card(container, 'SHOP-151')).not.toBeNull());
-    // in the order of the source's board columns once they load
     await waitFor(() =>
       expect(groupNames(container)).toEqual(['To Do 2', 'In Progress 1', 'In Review 1', 'Blocked 1']),
     );
@@ -450,17 +445,16 @@ describe('TicketsPane workbench', () => {
     await waitFor(() =>
       expect(groupNames(container)).toEqual(['Ada Lovelace 3', 'Bob Martin 1', 'Unassigned 1']),
     );
-    await press('G'); // source
+    await press('G');
     await press('G');
     await waitFor(() =>
       expect(groupNames(container)).toEqual(['SHOP-142 · Rate-limit login 1', 'No parent 4']),
     );
-    await press('G'); // none
+    await press('G');
     await waitFor(() => expect(groupNames(container)).toEqual([]));
     expect(card(container, 'SHOP-151')).not.toBeNull();
     await press('G');
     expect(groupNames(container)).toEqual(['Doing 1', 'Waiting 2', 'Ready 2']);
-    // Each flow header says what it holds (#397).
     expect(container.querySelector('[data-group="ready"] .k-group-hint')?.textContent).toBe(
       'To do, ready to start',
     );
@@ -599,7 +593,6 @@ describe('TicketsPane workbench', () => {
       ),
     );
     expect(card(container, 'SHOP-151')?.querySelector('[data-pr]')?.textContent).toBe('No PR found');
-    // the epic by its name, not its key
     expect(card(container, 'SHOP-160')?.querySelector('[data-epic]')?.textContent).toBe('Rate-limit login');
   });
 });
@@ -615,7 +608,6 @@ const savedContent = () => {
   return root?.type === 'pane' && root.content.kind === 'tickets' ? root.content : null;
 };
 
-/** The pane inside a real layout, so persisted fields can be read back. */
 function inLayout(): void {
   layout.byProject = {
     shop: {
@@ -701,7 +693,7 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     expect(age('SHOP-142').textContent).toBe('3d');
     expect(age('SHOP-151').textContent).toBe('10d');
     expect(age('SHOP-151').classList.contains('stale')).toBe(false);
-    expect(age('SHOP-155').classList.contains('stale')).toBe(true); // 25 days
+    expect(age('SHOP-155').classList.contains('stale')).toBe(true);
     expect(age('SHOP-155').title).toBe('25 days in To Do');
   });
 
@@ -710,7 +702,7 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     await waitFor(() => expect(row(container, 'SHOP-142')).not.toBeNull());
     const doing = () => container.querySelector<HTMLElement>('[data-group="doing"]');
     await waitFor(() => expect(settings.value()).not.toBeNull());
-    expect(doing()?.textContent).not.toContain('Above your limit'); // 1 in Doing, default limit 3
+    expect(doing()?.textContent).not.toContain('Above your limit');
     const global = settings.effective[''];
     const value = settings.value()!;
     settings.effective = {
@@ -737,9 +729,9 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^Current sprint/ }));
     await waitFor(() => expect(row(container, 'SHOP-155')).not.toBeNull());
     await press('f');
-    await press('j'); // not a chord: j moves on
+    await press('j');
     expect(row(container, 'SHOP-155')).not.toBeNull();
-    for (let i = 0; i < 2; i++) await press('G'); // sprint
+    for (let i = 0; i < 2; i++) await press('G');
     await waitFor(() => expect(container.querySelector('[data-group="SHOP Sprint 12"]')).toBeNull());
     expect(row(container, 'SHOP-142').title).not.toContain('Sprint:');
   });
@@ -756,7 +748,7 @@ describe('TicketsPane list: group, sort, age, sprint, person', () => {
     expect(row(container, 'SHOP-151')).toBeNull();
     expect(screen.getByRole('tab', { name: /^Team/ }).getAttribute('aria-selected')).toBe('true');
     expect(savedContent()).toMatchObject({ person: 'jira-acme:u-bob', who: 'anyone' });
-    await press('1'); // a who tab clears the person
+    await press('1');
     expect(savedContent()).toMatchObject({ person: null, who: 'mine' });
   });
 
@@ -822,7 +814,7 @@ describe('TicketsPane list: PRs, status chip, selection, row actions', () => {
     const { container } = mountBoard('list');
     await ready(container, 'SHOP-151');
     await press('x');
-    await press('J', { shiftKey: true }); // extends to SHOP-155
+    await press('J', { shiftKey: true });
     expect(row(container, 'SHOP-151').classList.contains('picked')).toBe(true);
     expect(row(container, 'SHOP-155').classList.contains('picked')).toBe(true);
     await press('m');
@@ -862,7 +854,7 @@ describe('TicketsPane list: PRs, status chip, selection, row actions', () => {
     await press('x');
     await fireEvent.click(row(container, 'SHOP-142'), { ctrlKey: true });
     expect(container.querySelectorAll('.picked').length).toBe(2);
-    await press('x'); // the cursor is on SHOP-142 now
+    await press('x');
     expect(container.querySelectorAll('.picked').length).toBe(1);
     await press('Escape');
     expect(container.querySelectorAll('.picked').length).toBe(0);
@@ -927,7 +919,7 @@ describe('TicketsPane split view', () => {
     expect(detail()).not.toBeNull();
     await press('g');
     await waitFor(() => expect(document.activeElement).toBe(detail()));
-    await fireEvent.keyDown(detail()!, { key: 'j' }); // the detail's keys stay in the detail
+    await fireEvent.keyDown(detail()!, { key: 'j' });
     expect(detail()?.getAttribute('aria-label')).toBe('Ticket SHOP-155');
     await fireEvent.keyDown(detail()!, { key: 'Escape' });
     expect(document.activeElement).toBe(pane());
@@ -940,7 +932,7 @@ describe('TicketsPane split view', () => {
     await waitFor(() => expect(detail()).not.toBeNull());
     for (const k of ['j', 'j', 'j', 'j', 'j', 'k', 'k', 'k', 'k', 'k']) await press(k);
     expect(mock.calls.filter((c) => c.cmd === 'workflows_list')).toHaveLength(0);
-    await ready(container, 'SHOP-151'); // back on a ticket row (k can stop on a group header)
+    await ready(container, 'SHOP-151');
     await press('w');
     await waitFor(() => expect(ui.sheet?.key).toBe('workflow_run'));
     expect(mock.calls.filter((c) => c.cmd === 'workflows_list')).toHaveLength(1);
@@ -977,7 +969,6 @@ describe('TicketsPane split view', () => {
     work.upsert({ ...w, review_due: true });
     const { container } = mountBoard('list');
     await ready(container, 'SHOP-142');
-    // The line track (#650): a diff to review sits in Build, my move; a ticket without work in Plan
     const track = row(container, 'SHOP-142').querySelector('[data-testid="line-track"]')!;
     expect(track.getAttribute('data-state')).toBe('needs');
     expect(track.getAttribute('data-at')).toBe('build');
@@ -985,17 +976,16 @@ describe('TicketsPane split view', () => {
       row(container, 'SHOP-151').querySelector('[data-testid="line-track"]')?.getAttribute('data-at'),
     ).toBe('plan');
     await press('?');
-    expect(screen.getByTestId('list-keys').textContent).toContain('Review changes'); // named before Enter
+    expect(screen.getByTestId('list-keys').textContent).toContain('Review changes');
     await press('Escape');
     vi.mocked(runPrimary).mockClear();
-    await press('Enter', { metaKey: true }); // #141's batch start, not the phase action
+    await press('Enter', { metaKey: true });
     expect(vi.mocked(runPrimary)).not.toHaveBeenCalled();
-    await press('Enter'); // the detail shown or not: Enter is the next step, as in the Queue
+    await press('Enter');
     expect(vi.mocked(runPrimary)).toHaveBeenCalledWith(expect.objectContaining({ id: w.id }));
     await press('g');
     await waitFor(() => expect(document.activeElement).toBe(detail()));
     await fireEvent.keyDown(detail()!, { key: 'Escape' });
-    // No work: Enter starts it, through the start sheet.
     await ready(container, 'SHOP-151');
     await press('?');
     expect(screen.getByTestId('list-keys').textContent).toContain('Start work');
@@ -1011,7 +1001,7 @@ describe('TicketsPane split view', () => {
     vi.mocked(runPrimary).mockClear();
     const { container } = mountBoard();
     await ready(container, 'SHOP-142');
-    await press('l'); // SHOP-142 sits in the next lane
+    await press('l');
     await press('?');
     expect(screen.getByTestId('list-keys').textContent).toContain('Review changes');
     await press('Escape');
@@ -1036,7 +1026,6 @@ describe('TicketsPane in the rail Tickets view', () => {
   beforeEach(() => localStorage.removeItem('kelta.view.tickets'));
 
   it('remembers who across restarts and opens a ticket in its own project, leaving the view', async () => {
-    // Pre-#270 state seeds the GLOBAL layout once.
     localStorage.setItem('kelta.view.tickets', JSON.stringify({ who: 'anyone' }));
     await loadGlobalLayout();
     expect(globalContent('tickets')).toMatchObject({ who: 'anyone', mode: 'list' });
@@ -1078,9 +1067,8 @@ describe('TicketsPane in the rail Tickets view', () => {
         focused: true,
       },
     });
-    // the source feeding no project is listed too
     await waitFor(() => expect(row(container, '#88', 'gitlab-corp')).not.toBeNull());
-    expect(screen.queryByRole('tab', { name: 'Display mode' })).toBeNull(); // several sources: no board
+    expect(screen.queryByRole('tab', { name: 'Display mode' })).toBeNull();
     expect(screen.getByRole('tab', { name: /^Team/ })).toBeTruthy();
     await openView();
     await fireEvent.change(screen.getByLabelText('Group (Shift+G)'), { target: { value: 'source' } });
@@ -1093,7 +1081,7 @@ describe('TicketsPane in the rail Tickets view', () => {
     expect(items).toEqual([
       'All sources',
       'Shop board',
-      'My open', // indented under its source
+      'My open',
       'Current sprint',
       'Billing board',
       'Kelta tools board',
@@ -1102,7 +1090,6 @@ describe('TicketsPane in the rail Tickets view', () => {
     ]);
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Ops board' }));
     await waitFor(() =>
-      // the pane's raw pick: the core resolves it
       expect(mock.calls.filter((c) => c.cmd === 'tracker_list').at(-1)?.args).toMatchObject({
         scope: { kind: 'all' },
         source_id: 'ops',
@@ -1111,7 +1098,6 @@ describe('TicketsPane in the rail Tickets view', () => {
     );
     expect(savedContent()).toMatchObject({ source_id: 'ops', view_id: null });
     await waitFor(() => expect(row(container, 'SHOP-151')).toBeNull());
-    // one source in effect (once the core's page says so): the board is offered, on its columns
     expect(await screen.findByRole('tab', { name: /Board/ })).toBeTruthy();
     await press('f');
     await press('v');
@@ -1121,7 +1107,6 @@ describe('TicketsPane in the rail Tickets view', () => {
   });
 
   it('renders the scope and view the core resolved, not its own reading of the pane (#264)', async () => {
-    // the core narrows the pane to the Shop board's sprint view although the pane asked for none
     const created = createMockTransport({ latencyMs: 15 });
     mock = created.controls;
     setTransport({

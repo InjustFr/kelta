@@ -1,4 +1,3 @@
-// The Terminals view title carries the Signal wide type (#883) without taking terminal space.
 import { expect, test } from '@playwright/test';
 
 import { boot } from './helpers';

@@ -9,10 +9,8 @@
 
   interface Props {
     title: string;
-    /** Side panel on the right (default) or a centered top sheet (palette-like). */
     side?: 'right' | 'top';
     width?: number;
-    /** Distance from the window top of a `top` sheet (CSS length; default 14vh). */
     top?: string;
     onclose: () => void;
     children: Snippet;
@@ -48,7 +46,6 @@
   out:leave|global={{ x: 24 }}
 >
   {#if side === 'top'}
-    <!-- Palette-like: the input is the top edge; Esc and the backdrop close it. -->
     <h2 id={titleId} class="k-visually-hidden">{title}</h2>
   {:else}
     <header>
@@ -77,7 +74,6 @@
     box-shadow: var(--k-shadow);
   }
 
-  /* The container only receives focus as a landing spot; its content carries the focus ring. */
   .k-sheet:focus-visible {
     outline: none;
   }

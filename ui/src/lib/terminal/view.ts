@@ -1,8 +1,3 @@
-// TerminalView: one xterm instance bound to one session (ARCHITECTURE §9). Created lazily by the
-// pool; owns the DOM host element (re-parented on show/hide), the channel attachment, frame
-// decoding with batched acks, resize coalescing, renderer selection, clipboard, search and the
-// terminal-specific key handling.
-
 import { t } from '$lib/i18n/index.svelte';
 import { macKeymap } from '$lib/ui/keymap.svelte';
 import { FitAddon } from '@xterm/addon-fit';
@@ -53,15 +48,10 @@ import type { PoolView } from './index';
 export interface TerminalViewDeps {
   config: () => TerminalConfig;
   platform: 'macos' | 'linux';
-  /** Session kind name (`claude`, `shell`, `editor`, `tool`, …): selects the Shift+Enter mapping. */
   kindOf: (sessionId: SessionId) => string;
-  /** Routes a keydown through the key manager; true = consumed (xterm must not see it). */
   onKey: (event: KeyboardEvent) => boolean;
-  /** Reports failures the user should see (clipboard, links). */
   onError?: (err: unknown, context: string) => void;
-  /** Directories a relative `path:line` link resolves against (session cwd, then worktree root). */
   fileRoots?: (sessionId: SessionId) => string[];
-  /** Opens a `path:line` link in the session's nvim; `focusEditor` when Shift is held. */
   openFile?: (sessionId: SessionId, path: string, line: number, focusEditor: boolean) => void;
 }
 
@@ -70,11 +60,9 @@ export interface ViewState {
   attached: boolean;
   exited: boolean;
   exitCode: number | null;
-  /** The attach failed (spawn error, missing binary…). */
   error: { code: string; message: string } | null;
 }
 
-/** Requests a view makes to the pane that shows it. */
 export type ViewRequest = 'restart' | 'close';
 
 const SEARCH_DECORATIONS = {
@@ -89,11 +77,8 @@ export class TerminalView implements PoolView {
   readonly host: HTMLDivElement;
   readonly term: Terminal;
 
-  /** Confirms a multi-line paste into a prompt without bracketed paste. */
   confirmPaste: ((text: string) => Promise<boolean>) | null = null;
-  /** Receives restart/close requests from the exit banner keys. */
   onRequest: ((request: ViewRequest) => void) | null = null;
-  /** Bytes received and not acked yet (kelta-bench flood scenario). */
   inflight = 0;
 
   #deps: TerminalViewDeps;
@@ -118,11 +103,8 @@ export class TerminalView implements PoolView {
   #focused = false;
   #cfg: TerminalConfig;
   #disposers: (() => void)[] = [];
-  /** Kitty keyboard flags of the session (Keyboard frames; 0 = legacy encoding). */
   #kittyFlags = 0;
-  /** Keys whose keydown a Kelta shortcut took: their keyup is not reported either. */
   #consumed = new Set<string>();
-  /** Tail of the write chain: one `session_write` in flight at a time, so bytes reach the PTY in order. */
   #out: Promise<void> = Promise.resolve();
 
   constructor(id: SessionId, deps: TerminalViewDeps) {
@@ -130,7 +112,7 @@ export class TerminalView implements PoolView {
     this.#deps = deps;
     this.#cfg = deps.config();
     this.#acks = new AckBatcher((generation, bytes) => {
-      this.inflight = Math.max(0, this.inflight - bytes); // snapshots are acked but not counted
+      this.inflight = Math.max(0, this.inflight - bytes);
       void sessionAck({ id: this.id, generation, bytes }).catch(() => {});
     });
 
@@ -201,8 +183,6 @@ export class TerminalView implements PoolView {
     this.#listen(this.host, 'focusout', () => this.#setFocusState(false));
   }
 
-  // ---- state ---------------------------------------------------------------------------------
-
   get state(): ViewState {
     return this.#state;
   }
@@ -216,8 +196,6 @@ export class TerminalView implements PoolView {
     this.#state = { ...this.#state, ...patch };
     for (const l of [...this.#listeners]) l(this.#state);
   }
-
-  // ---- mounting ------------------------------------------------------------------------------
 
   mount(container: HTMLElement): void {
     if (this.#disposed) return;
@@ -255,8 +233,6 @@ export class TerminalView implements PoolView {
     this.term.blur();
   }
 
-  // ---- attach / detach -----------------------------------------------------------------------
-
   attach(): Promise<void> {
     if (this.#disposed) return Promise.resolve();
     if (this.#state.attached) return Promise.resolve();
@@ -292,7 +268,6 @@ export class TerminalView implements PoolView {
         if (this.#attachSeq === seq && !this.#disposed) handler.handle(frame);
       });
       if (this.#disposed || this.#attachSeq !== seq) {
-        // Superseded while attaching: release the attachment that was just created.
         void sessionDetach({ id: this.id, generation: info.generation }).catch(() => {});
         return;
       }
@@ -315,7 +290,6 @@ export class TerminalView implements PoolView {
     }
   }
 
-  /** Detaches from the session (the process keeps running). */
   detach(): void {
     this.#attachSeq += 1;
     this.#attachPromise = null;
@@ -328,13 +302,11 @@ export class TerminalView implements PoolView {
     if (generation !== null) void sessionDetach({ id: this.id, generation }).catch(() => {});
   }
 
-  /** The core dropped this view (its acks stopped): a shown view attaches again, a hidden one on its next show. */
   async dropped(): Promise<void> {
     if (this.#container) await this.reattach();
     else this.detach();
   }
 
-  /** Detach + attach again (after a restart): the backend replies with a fresh snapshot. */
   async reattach(): Promise<void> {
     this.detach();
     this.#setState({ exited: false, exitCode: null });
@@ -355,11 +327,8 @@ export class TerminalView implements PoolView {
     this.#listeners.clear();
   }
 
-  // ---- sizing --------------------------------------------------------------------------------
-
   readonly #fitKey = {};
 
-  /** Coalesces fit + resize IPC to one per animation frame. */
   requestFit(): void {
     if (this.#disposed || !this.#container) return;
     frames.schedule(this.#fitKey, () => this.#fitNow());
@@ -386,8 +355,6 @@ export class TerminalView implements PoolView {
     }
   }
 
-  // ---- configuration -------------------------------------------------------------------------
-
   #termOptions(cfg: TerminalConfig) {
     return {
       fontFamily: fontStack(cfg.fontFamily),
@@ -403,7 +370,6 @@ export class TerminalView implements PoolView {
     };
   }
 
-  /** Applies new settings / theme to a live view (font changes re-fit visible views). */
   applyConfig(cfg: TerminalConfig): void {
     if (this.#disposed) return;
     const fontChanged =
@@ -429,13 +395,10 @@ export class TerminalView implements PoolView {
     if (fontChanged) this.requestFit();
   }
 
-  /** Cursor blink only on the focused pane and only when enabled. */
   #setFocusState(focused: boolean): void {
     this.#focused = focused;
     this.term.options.cursorBlink = focused && this.#cfg.cursorBlink;
   }
-
-  // ---- renderer ------------------------------------------------------------------------------
 
   async #loadRenderer(): Promise<void> {
     const choice = chooseRenderer(
@@ -453,7 +416,6 @@ export class TerminalView implements PoolView {
       }
       const addon = new WebglAddon();
       addon.onContextLoss(() => {
-        // Context lost (GPU reset, too many contexts): fall back to the DOM renderer.
         this.#releaseWebgl();
       });
       this.term.loadAddon(addon);
@@ -471,18 +433,13 @@ export class TerminalView implements PoolView {
     this.#webgl = null;
     try {
       addon.dispose();
-    } catch {
-      // already disposed by the context loss path
-    }
+    } catch {}
     releaseWebglContext();
   }
 
-  /** Renderer in use (`webgl` or `dom`), for the perf HUD and tests. */
   get renderer(): 'webgl' | 'dom' {
     return this.#webgl ? 'webgl' : 'dom';
   }
-
-  // ---- input ---------------------------------------------------------------------------------
 
   #write(data: string): void {
     if (this.#state.exited) return;
@@ -500,7 +457,6 @@ export class TerminalView implements PoolView {
       .catch((err) => this.#deps.onError?.(err, t('Writing to the terminal')));
   }
 
-  /** Sends text as if typed (used for Shift+Enter and by tests). */
   send(text: string): void {
     this.#write(text);
   }
@@ -533,7 +489,6 @@ export class TerminalView implements PoolView {
       }
     }
 
-    // Shift+Insert pastes PRIMARY like other Linux terminals; not an action (a Linux-only chord has no macOS twin).
     if (
       this.#deps.platform === 'linux' &&
       event.key === 'Insert' &&
@@ -561,7 +516,6 @@ export class TerminalView implements PoolView {
     }
 
     const macKeys = macKeymap(this.#deps.platform);
-    // Not during input-method composition: Option+letter and the text-edit keys belong to the IME (same guard as #sendKitty).
     if (macKeys && !event.isComposing && event.keyCode !== 229) {
       if (this.#deps.platform === 'macos') {
         const meta = optionMetaSequence(event, this.#cfg.optionAsMeta, this.#leftOption, this.#rightOption);
@@ -579,7 +533,6 @@ export class TerminalView implements PoolView {
         return false;
       }
     }
-    // Linux with Super as Kelta's key (#541): an unbound Super chord never reaches the program, like Cmd on macOS.
     if (macKeys && this.#deps.platform === 'linux' && event.metaKey) {
       event.preventDefault();
       return false;
@@ -587,12 +540,10 @@ export class TerminalView implements PoolView {
     return true;
   }
 
-  /** Encodes the key with the kitty keyboard protocol when the session enabled it; true = sent. */
   #sendKitty(event: KeyboardEvent): boolean {
     if (this.#kittyFlags === 0 || this.#state.exited || event.isComposing || event.keyCode === 229)
       return false;
     const macos = this.#deps.platform === 'macos';
-    // shortcut: Cmd (Super with keys.linux_modifier = "super") stays the app layer (copy, paste, …), never reported as super.
     if (macKeymap(this.#deps.platform) && event.metaKey) return false;
     const mode = this.#cfg.optionAsMeta;
     const optionIsAlt =
@@ -625,9 +576,6 @@ export class TerminalView implements PoolView {
     return true;
   }
 
-  // ---- clipboard -----------------------------------------------------------------------------
-
-  /** Copies the selection to the clipboard. Returns false when nothing is selected. */
   async copy(): Promise<boolean> {
     const text = this.term.getSelection();
     if (!text) return false;
@@ -640,7 +588,6 @@ export class TerminalView implements PoolView {
     }
   }
 
-  /** Pastes the clipboard (or Linux PRIMARY) honouring bracketed paste and the multi-line confirm. */
   async paste(kind: 'clipboard' | 'primary' = 'clipboard'): Promise<void> {
     let text: string;
     try {
@@ -665,7 +612,6 @@ export class TerminalView implements PoolView {
   }
 
   #onMouseDown(e: MouseEvent): void {
-    // Middle click pastes PRIMARY on Linux (unless the application tracks the mouse).
     if (e.button === 1 && this.#middleClickPastes()) {
       e.preventDefault();
       e.stopPropagation();
@@ -696,7 +642,6 @@ export class TerminalView implements PoolView {
     );
   }
 
-  /** Links open with Cmd (macOS) / Ctrl (Linux) so a stray click in an application does not navigate. */
   #linkModifier(event: MouseEvent): boolean {
     return this.#deps.platform === 'macos' ? event.metaKey : event.ctrlKey;
   }
@@ -705,8 +650,6 @@ export class TerminalView implements PoolView {
     if (!this.#linkModifier(event)) return;
     openExternal({ url: uri }).catch((err) => this.#deps.onError?.(err, t('Opening link failed')));
   }
-
-  // ---- search --------------------------------------------------------------------------------
 
   async #searchAddon(): Promise<SearchAddon> {
     if (this.#search) return this.#search;
@@ -719,7 +662,6 @@ export class TerminalView implements PoolView {
     return this.#searchLoading;
   }
 
-  /** Lazy-loads the search addon on first use. Returns whether the query matched. */
   async find(
     query: string,
     opts: { backwards?: boolean; caseSensitive?: boolean; regex?: boolean } = {},
@@ -742,8 +684,6 @@ export class TerminalView implements PoolView {
     this.#search?.clearDecorations();
     this.term.clearSelection();
   }
-
-  // ---- misc ----------------------------------------------------------------------------------
 
   #listen(target: EventTarget, type: string, handler: (e: Event) => void, capture = false): void {
     target.addEventListener(type, handler, capture);

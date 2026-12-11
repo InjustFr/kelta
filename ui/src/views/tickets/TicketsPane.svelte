@@ -80,7 +80,6 @@
   import { chordFor } from '../../shell/labels';
 
   let { projectId, paneId, content, focused }: PaneProps<'tickets'> = $props();
-  /** The pane's project; `null` in the rail's Tickets view, where each ticket uses its own project. */
   const home = $derived(projectId === GLOBAL ? null : projectId);
 
   const WHOS: readonly Who[] = ['mine', 'unassigned', 'anyone'];
@@ -96,10 +95,8 @@
   });
   const move = new MoveController();
 
-  // ---- scope, source, who and mode ----------------------------------------------------------
   const scope = $derived(content.scope);
   const project = $derived(scope.kind === 'project' ? projects.byId(scope.id) : null);
-  /** The `[[sources]]` of the scope: all of them, or those feeding the project. */
   const sources = $derived(
     (settings.value()?.sources ?? []).filter(
       (s) =>
@@ -111,32 +108,24 @@
   let sourceOverride = $state<string | null | undefined>(undefined);
   let viewOverride = $state<string | null | undefined>(undefined);
   let whoOverride = $state<Who | null | undefined>(undefined);
-  /** The pane's picks as saved; the core resolves them (`TicketPage.scope` / `view_id`). */
   const sourcePick = $derived(sourceOverride !== undefined ? sourceOverride : (content.source_id ?? null));
   const viewPick = $derived(viewOverride !== undefined ? viewOverride : (content.view_id ?? null));
-  /** The persisted who the list loads with (`null` = each view decides). */
   const who = $derived(whoOverride !== undefined ? whoOverride : content.who);
   const list = $derived(tickets.list(scope, viewPick, who, sourcePick));
-  /** The source the list narrows to, as the core resolved it (a removed one, or one no longer
-   * feeding the project, falls back to all sources). */
   const source = $derived.by(() => {
     const s = list.data?.scope;
     return s?.kind === 'source' ? (sources.find((x) => x.id === s.id) ?? null) : null;
   });
-  /** `null` = all views of the source (or of every source), as the core resolved it. */
   const viewId = $derived(list.data?.view_id ?? null);
-  /** The one source in effect (board mode and its columns need one). */
   const single = $derived(source ?? (sources.length === 1 ? sources[0]! : null));
   const views = $derived(sources.flatMap((s) => s.tracker.views));
   const sourceLabel = $derived(
     source?.label ??
       (project ? t("{name}'s ticket sources", { name: project.name }) : t('your ticket sources')),
   );
-  /** The source button and `v` only when the menu offers more than one choice. */
   const menuChoices = $derived(sources.length > 1 || (sources[0]?.tracker.views.length ?? 0) > 1);
   const noSource = $derived(settings.hasSources() !== null && sources.length === 0);
 
-  /** The tab shown: the pane's who, else the who every queried view agrees on. */
   const whoTab = $derived.by<Who | null>(() => {
     if (who) return who;
     const shown = source ? source.tracker.views.filter((v) => !viewId || v.id === viewId) : views;
@@ -147,7 +136,6 @@
   let modeOverride = $state<TicketsMode | undefined>(undefined);
   const wantedMode = $derived(modeOverride ?? content.mode);
   const savedMode = $derived(content.mode);
-  // `tickets.board` sets the saved mode of a pane already on screen: it wins over the last click.
   $effect(() => {
     void savedMode;
     untrack(() => (modeOverride = undefined));
@@ -157,9 +145,7 @@
   let sortOverride = $state<TicketSort | undefined>(undefined);
   const sort = $derived<TicketSort>(sortOverride ?? content.sort ?? 'priority');
   let personOverride = $state<string | null | undefined>(undefined);
-  /** Person key (or a tracker user id saved before team people) the list narrows to; client-side. */
   const person = $derived(personOverride !== undefined ? personOverride : (content.person ?? null));
-  /** "Current sprint" quick filter (`f s`), client-side on `sprint.active`. */
   let currentSprint = $state(false);
 
   function persist(patch: Partial<Omit<typeof content, 'kind' | 'scope'>>): void {
@@ -178,7 +164,6 @@
     persist({ who: w, person: null });
   }
 
-  /** A person loads Anyone and keeps that assignee's tickets; `null` = everyone in the who. */
   function setPerson(id: string | null): void {
     personOverride = id;
     if (id) whoOverride = 'anyone';
@@ -200,17 +185,14 @@
     persist({ mode: m });
   }
 
-  /** The source picker in source mode: a new source, feeding this project when the pane has one. */
   function addSource(): void {
     ui.openSheet('tracker.source_picker', {
       projectId: project && !project.builtin ? project.id : undefined,
     });
   }
 
-  // ---- data ---------------------------------------------------------------------------------
   const items = $derived(list.data?.items ?? []);
   let filter = $state('');
-  /** The toolbar's tag chip (#349). shortcut: per mount, not persisted. */
   let tagFilter = $state<string | null>(null);
   const shown = $derived.by(() => {
     const needle = filter.trim().toLowerCase();
@@ -229,14 +211,11 @@
     });
   });
 
-  // Team people with a tracker identity (the core merges them across trackers and code hosts): any
-  // tab's page names the scope's cached Team list; the Anyone page, once loaded, is the freshest.
   const people = $derived(
     ((tickets.list(scope, viewPick, 'anyone', sourcePick).data ?? list.data)?.people ?? [])
       .filter((p) => p.ids.some((i) => !i.code_host))
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
-  /** The picked person's entry, by key or by a user id saved before team people. */
   const personEntry = $derived(
     person
       ? people.find(
@@ -275,7 +254,6 @@
     if (noSource) return;
     untrack(() => {
       void tickets.load(s, v, false, w, src);
-      // Counts for the other tabs (served from the core's cache); Anyone can be large, so only on demand.
       for (const o of ['mine', 'unassigned'] as const) {
         const l = tickets.list(s, v, o, src);
         if (o !== whoTab && !l.data && !l.loading) void tickets.load(s, v, false, o, src);
@@ -300,7 +278,6 @@
     id: string;
     name: string;
     cards: TicketItem[];
-    /** Status board: the column a drop moves to. */
     column?: Column;
   }
   const lanes = $derived.by<Lane[]>(() => {
@@ -321,22 +298,17 @@
     return out;
   });
 
-  // ---- grouped rows (list) ------------------------------------------------------------------
   type Row =
     | { kind: 'group'; key: string; group: TicketGroup; open: boolean }
     | { kind: 'ticket'; key: string; item: TicketItem }
-    /** A workflow's question (#356) under its ticket: the question line, then the option buttons. */
     | { kind: 'ask'; key: string; session: SessionInfo; line: 'question' | 'options' };
 
   const keyOf = (i: TicketItem): string => ticketKey(i.ticket.ref);
-  /** Groups the user opened or closed (`groupBy:id`); Done groups start closed. */
   let toggled = $state<Record<string, boolean>>({});
   const groupBy = $derived.by<GroupBy>(() => {
-    // Mine opens on what to start next (#418); the other tabs by tracker status (#400), as the team sees it.
     const g = groupOverride ?? content.group ?? (whoTab === 'mine' ? 'to_start' : 'status');
     return GROUP_BYS.includes(g) ? g : 'status';
   });
-  // Up next is my Next up order: the Queue loads it, a Tickets pane opened first loads it too.
   $effect(() => {
     if (groupBy === 'to_start' && !nextUp.loaded) untrack(() => void nextUp.load());
   });
@@ -353,7 +325,6 @@
       sources,
       (item) => {
         const w = workOf(item);
-        // Durable Claude state (FLOW §2.3): a reply waiting on me counts, not only a live prompt.
         return flowOf(item, { work: w, needsYou: phaseFor(item)?.section === 'needs_you' }, Date.now());
       },
       columns,
@@ -382,7 +353,6 @@
     return out;
   });
 
-  /** What each group holds, in one line under its header. */
   const groupHints = $derived(
     groupBy === 'flow' ? FLOW_HINTS : groupBy === 'to_start' ? TO_START_HINTS : null,
   );
@@ -392,7 +362,6 @@
     toggled = { ...toggled, [`${groupBy}:${row.group.id}`]: !row.open };
   }
 
-  /** The key column fits the longest key in view, capped so a long key cannot take the title's room. */
   const keyChars = $derived(Math.min(12, Math.max(4, ...shown.map((i) => i.ticket.ref.key.length))));
   const showSource = $derived(groupBy !== 'source' && !source && sources.length > 1);
   const sourceOf = (item: TicketItem): string =>
@@ -404,24 +373,20 @@
     const w = workOf(item);
     return w?.state.kind === 'finished' ? null : w;
   };
-  /** The work item's phase (FLOW §2.2), as Now shows it. */
   const phaseFor = (item: TicketItem) => {
     const w = liveWork(item);
     return w ? phaseNow(w) : null;
   };
-  /** The work item's next step, as Enter runs it on a list row (`runPrimary`); null without work. */
   const nextLabel = (item: TicketItem): string | null => {
     const ph = phaseFor(item);
     return ph ? (ph.primary ? ph.primaryLabel : t('Go to work tab')) : null;
   };
-  /** Shown: the work item's phase, else a Claude session Kelta did not start on the ticket (#345). */
   const shownPhase = (item: TicketItem) => {
     const key = ticketKey(item.ticket.ref);
     const s = sessions.elsewhere.find((o) => o.ticket && ticketKey(o.ticket) === key);
     return phaseFor(item) ?? (s ? outsidePhase(s) : null);
   };
 
-  // ---- selection ----------------------------------------------------------------------------
   let selKey = $state<string | null>(null);
   const selRow = $derived(mode === 'list' ? (rows.find((r) => r.key === selKey) ?? null) : null);
   const cur = $derived(
@@ -431,14 +396,11 @@
         : null
       : (shown.find((i) => keyOf(i) === selKey) ?? null),
   );
-  /** What Enter will do on the selected row, named before it is pressed (mirrors `next` below). */
   const enterLabel = $derived.by(() =>
     cur ? (nextLabel(cur) ?? (hasWork(cur) ? t('Resume work') : t('Start work'))) : t('Open'),
   );
 
-  /** The selected row's last index: a row that leaves the list (moved to Done) hands over to its neighbour. */
   let lastIndex: number | null = null;
-  /** The filters the last selection was made under: a filter that hides it selects the first match (#400). */
   let lastFilters = '';
   $effect(() => {
     const filters = JSON.stringify([filter, tagFilter, person, currentSprint]);
@@ -456,7 +418,6 @@
     if (first) selKey = 'key' in first ? first.key : keyOf(first);
   });
 
-  // A PR's linked ticket from Reviews (`ui.select`) lands on that ticket here.
   $effect(() => {
     const want = ui.select;
     if (want?.view !== 'tickets' || projectId !== GLOBAL) return;
@@ -483,7 +444,6 @@
     );
   }
 
-  /** Keys of the rows j/k walk: the grouped rows, or the current lane's cards. */
   function sequence(): string[] {
     if (mode === 'list') return rows.filter((r) => r.kind !== 'ask').map((r) => r.key);
     return (lanes.find((l) => cur && l.cards.includes(cur))?.cards ?? []).map(keyOf);
@@ -515,24 +475,19 @@
     }
   }
 
-  // ---- actions ------------------------------------------------------------------------------
   let root = $state<HTMLDivElement>();
   let filterInput = $state<HTMLInputElement>();
   let sourceBtn = $state<HTMLElement>();
-  /** The status picker: one ticket, or a selection (moves shared by target status name). */
   let picker = $state.raw<{ tickets: Ticket[]; anchor: HTMLElement | null } | null>(null);
   let prMenu = $state<{ x: number; y: number; prs: PrLink[]; projectId: string; browser: boolean } | null>(
     null,
   );
-  /** Multi-selection (`x`, Shift+j/k), as row keys. */
   let picked = $state<string[]>([]);
   const pickedItems = $derived(shown.filter((i) => picked.includes(keyOf(i))));
-  /** First key of a two-key chord (`f s`). */
   let chord: string | null = null;
   let sourceMenu = $state<{ x: number; y: number } | null>(null);
   let commenting = $state<TicketItem | null>(null);
   let tagMenu = $state<{ x: number; y: number; key: string } | null>(null);
-  /** `?` opens the key panel, `?` again or its button the full key list (#437). */
   let keysPanel = $state(false);
   let keysOpen = $state(false);
   function allKeys(): void {
@@ -541,16 +496,12 @@
   }
   const hints = $derived(ticketsKeys(enterLabel));
 
-  // ---- split view (T3): the selected ticket's detail in a column on the right ---------------
-  // shortcut: on/off is per mount, not persisted; add `PaneContent::Tickets.split` if it should stick.
   let split = $state(true);
   let paneWidth = $state(0);
   let side = $state<HTMLElement>();
-  /** Below ~720px the list would be too narrow: the detail opens as its own pane instead. */
   const wide = $derived(paneWidth >= 720);
   const splitShown = $derived(split && wide && mode === 'list');
 
-  /** Enter: the detail column takes the keyboard (narrow pane: the standalone pane). */
   async function focusDetail(item: TicketItem): Promise<void> {
     if (!wide || mode !== 'list') return openDetail(item);
     split = true;
@@ -587,14 +538,12 @@
     );
   }
 
-  /** Enter (#417): the next step, as in the Queue: the work's phase action, else start work. */
   function next(item: TicketItem): void {
     const w = liveWork(item);
     if (w) void runPrimary(w);
     else start(item);
   }
 
-  /** Opens the status picker under the first ticket's status chip (its card on the board). */
   function openPicker(list: TicketItem[]): void {
     const [item] = list;
     if (!item) return;
@@ -609,15 +558,12 @@
     const was = picker;
     picker = null;
     root?.focus();
-    // A selection that moved is done with; one dismissed (Esc) stays for another try.
     const now = (t: Ticket) => items.find((i) => keyOf(i) === ticketKey(t.ref))?.ticket.status.name;
     if (was && was.tickets.length > 1 && was.tickets.some((t) => now(t) !== t.status.name)) picked = [];
   }
 
-  /** `p` / `P`: the only PR at once, else a picker. */
   function openPrOf(item: TicketItem, browser: boolean): void {
     const pid = item.project_ids[0] ?? home ?? projects.activeId;
-    // No project to open Kelta's review detail in: the browser.
     if (!openPrs(item.ticket.ref.key, item.prs, pid ?? '', browser || !pid)) return;
     const r = (rowEl(keyOf(item)) ?? root)?.getBoundingClientRect();
     prMenu = {
@@ -629,7 +575,6 @@
     };
   }
 
-  /** The tracker can do it, else a toast that says so and the way out. */
   function can(item: TicketItem, cap: 'assign' | 'comment'): boolean {
     if (item.caps[cap]) return true;
     const vars = { account: item.ticket.ref.account, key: item.ticket.ref.key };
@@ -645,7 +590,6 @@
     picked = picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key];
   }
 
-  /** Shift+j/k: adds the current row and the next one to the selection. */
   function extend(delta: number): void {
     const from = selKey;
     step(delta);
@@ -657,7 +601,6 @@
     openPicker(picked.length > 0 && picked.includes(keyOf(item)) ? pickedItems : [item]);
   }
 
-  /** `t`: my local tags on the ticket, under its row. */
   function openTags(item: TicketItem): void {
     const r = (rowEl(keyOf(item)) ?? root)?.getBoundingClientRect();
     tagMenu = { x: (r?.left ?? 0) + 24, y: (r?.bottom ?? 0) + 2, key: keyOf(item) };
@@ -679,7 +622,6 @@
       const multiAccount = new Set(vs.map((v) => v.account ?? s.tracker.account)).size > 1;
       return [
         { id: `s:${s.id}`, label: s.label, icon: source?.id === s.id && !viewId ? 'check' : undefined },
-        // a source's views, indented under it, when there is a choice
         ...(vs.length > 1
           ? vs.map((v) => ({
               id: `v:${s.id}:${v.id}`,
@@ -699,7 +641,6 @@
     setSource(sid, kind === 'v' ? rest.join(':') : null);
   }
 
-  // ---- the row's `⋯` menu (#397): every key of a ticket, with the key on the right ------------
   let more = $state.raw<{ x: number; y: number; actions: RowAction[]; lit?: boolean } | null>(null);
 
   function rowActions(item: TicketItem): RowAction[] {
@@ -708,7 +649,6 @@
     const marked = batch.has(item.ticket.ref);
     const w = liveWork(item);
     const acts: (RowAction | false)[] = [
-      // Work under way: its next step first, as the Queue's (#404); Enter runs it.
       !!w && { id: 'next', label: nextLabel(item)!, key: 'enter', run: () => runPrimary(w) },
       {
         id: 'start',
@@ -785,7 +725,6 @@
     more = { ...below(e), actions: rowActions(item) };
   }
 
-  /** `⌘.` (#404): the selected row's menu, under the row (a card's `⋯`). */
   function menuKey(): boolean {
     if (!cur) return false;
     const at = root?.querySelector('.card.selected .card-more, .tk.selected');
@@ -804,7 +743,6 @@
   function onkeydown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
     if (target.closest('input, textarea, select, [role="dialog"], [role="menu"]')) return;
-    // `?`'s key panel goes with the next key (#437); Esc only closes it.
     if (keysPanel && e.key !== '?' && e.key !== 'Shift') {
       keysPanel = false;
       if (e.key === 'Escape') {
@@ -812,14 +750,12 @@
         return;
       }
     }
-    // #141: Mod+Enter starts the marked tickets; `b` marks in either mode (#440: Space shows or hides the detail).
     const mark = cur ? { ref: cur.ticket.ref, projectId: cur.project_ids[0] ?? null } : null;
     if (!side?.contains(target) && batchKey(e, mark)) {
       e.preventDefault();
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // The detail column runs its own keys; Esc hands the keyboard back to the list.
     if (side?.contains(target)) {
       if (e.key === 'Escape') {
         root?.focus();
@@ -966,7 +902,6 @@
     if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
 
-  // ---- drag and drop (board) ----------------------------------------------------------------
   let dragKey = $state<string | null>(null);
   let overLane = $state<string | null>(null);
 
@@ -1089,24 +1024,27 @@
       onretry={refresh}
     />
     {#if items.length === 0}
-      {#if list.data?.errors.length}
-        <!-- the banner above says what failed; "no tickets" would be a false claim -->
-      {:else if whoTab === 'mine'}
-        <EmptyState icon="ticket" title={t('Nothing assigned to you on {source}.', { source: sourceLabel })}>
-          {#snippet actions()}<Button onclick={() => setWho('unassigned')}>{t('Show unassigned')}</Button
-            ><Button onclick={() => setWho('anyone')}>{t('Show team')}</Button>{/snippet}
-        </EmptyState>
-      {:else if whoTab === 'unassigned'}
-        <EmptyState
-          icon="ticket"
-          title={t('Every ticket on {source} has an owner.', { source: sourceLabel })}
-        >
-          {#snippet actions()}<Button onclick={() => setWho('anyone')}>{t('Show team')}</Button>{/snippet}
-        </EmptyState>
-      {:else}
-        <EmptyState icon="ticket" title={t('No open tickets on {source}.', { source: sourceLabel })}>
-          {#snippet actions()}<Button onclick={refresh}>{t('Refresh')}</Button>{/snippet}
-        </EmptyState>
+      {#if !list.data?.errors.length}
+        {#if whoTab === 'mine'}
+          <EmptyState
+            icon="ticket"
+            title={t('Nothing assigned to you on {source}.', { source: sourceLabel })}
+          >
+            {#snippet actions()}<Button onclick={() => setWho('unassigned')}>{t('Show unassigned')}</Button
+              ><Button onclick={() => setWho('anyone')}>{t('Show team')}</Button>{/snippet}
+          </EmptyState>
+        {:else if whoTab === 'unassigned'}
+          <EmptyState
+            icon="ticket"
+            title={t('Every ticket on {source} has an owner.', { source: sourceLabel })}
+          >
+            {#snippet actions()}<Button onclick={() => setWho('anyone')}>{t('Show team')}</Button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState icon="ticket" title={t('No open tickets on {source}.', { source: sourceLabel })}>
+            {#snippet actions()}<Button onclick={refresh}>{t('Refresh')}</Button>{/snippet}
+          </EmptyState>
+        {/if}
       {/if}
     {:else if shown.length === 0}
       <EmptyState icon="search" title={noMatch(activeFilters)}>
@@ -1319,7 +1257,7 @@
 </div>
 
 {#if picker}
-  <StatusPicker tickets={picker.tickets} projectId={home} anchor={picker.anchor} onclose={closePicker} />
+  <StatusPicker tickets={picker.tickets} anchor={picker.anchor} onclose={closePicker} />
 {/if}
 {#if prMenu}
   {@const m = prMenu}
@@ -1393,16 +1331,14 @@
 {/if}
 
 <style>
-  /* The split view's column paints the surface (base.css .k-split-side). */
   .k-split-side > :global(.detail) {
     background: none;
   }
 
-  /* The rows' last two tracks (TicketRow): the stage track and the days in status, under one header. */
   .list {
     display: flex;
     flex-direction: column;
-    --tk-stage: 184px; /* the 200px track scales down into it, past the cell's 16px padding */
+    --tk-stage: 184px;
     --tk-age: 64px;
   }
 
@@ -1432,7 +1368,6 @@
     text-align: right;
   }
 
-  /* Narrow lists: the track goes under the title (TicketRow), the header with it. */
   @container (width < 560px) {
     .cols {
       display: none;
@@ -1451,7 +1386,6 @@
     box-shadow: inset 0 -1px 0 var(--rule-1);
   }
 
-  /* Under the title column: past the lamp and key columns. */
   .ask-line {
     display: flex;
     align-items: center;
@@ -1487,7 +1421,6 @@
     align-items: center;
   }
 
-  /* Lanes are trays on the ground, so each lane (and an empty drop target) has an edge. */
   .board {
     flex: 1;
     min-height: 0;
@@ -1555,7 +1488,6 @@
     gap: var(--k-space-2);
   }
 
-  /* Fixed to chip height on every card so titles line up across lanes. */
   .card-row.first {
     height: 20px;
   }

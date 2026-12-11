@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)] // test helpers outside #[test] fns
+#![allow(clippy::unwrap_used)]
 
 mod baseline;
 mod ctx;

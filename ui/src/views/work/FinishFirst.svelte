@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Finish before starting (#354): the start sheet's first step when other work is unfinished.
   import { t } from '$lib/i18n/index.svelte';
   import { projects } from '$lib/stores';
   import { Badge } from '$lib/ui';
@@ -9,7 +8,6 @@
 
   interface Props {
     rows: Unfinished[];
-    /** Called once a row's item is shown: the sheet closes. */
     ongo: () => void;
   }
 

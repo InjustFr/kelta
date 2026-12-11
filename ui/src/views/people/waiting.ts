@@ -1,17 +1,11 @@
-// "Waiting on X" chips (#240): the core's `Waiting[]` as a label, a hover and a lateness flag.
-// One formatter for Tickets, Reviews and Now.
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { Waiting } from '$lib/gen';
 
 const HOUR = 3600_000;
 
 export interface WaitChip {
-  /** `waiting on Anna · 26h`, `waiting on Anna +2`, `waiting on Bob (author)`. */
   label: string;
-  /** One line per person with the reason. */
   title: string;
-  /** Waited past `slaHours` (only when one is given). */
   late: boolean;
 }
 
@@ -30,10 +24,6 @@ function reason(w: Waiting, now: number): string {
   return w.since ? t('review requested {n}h ago', { n: hours(w.since, now) }) : t('review requested');
 }
 
-/**
- * `waits` is the core's list, `null` when nobody is waited on. `since` falls back to `fallbackSince` for
- * waits without a time. `withWhy` names the reason in the label (Now); an author wait always does.
- */
 export function waitChip(
   waits: readonly Waiting[],
   opts: { slaHours?: number; fallbackSince?: string; withWhy?: boolean; now?: number } = {},
@@ -41,7 +31,6 @@ export function waitChip(
   const [first, ...rest] = waits;
   if (!first) return null;
   const now = opts.now ?? Date.now();
-  // The fallback and lateness belong to review waits: an author wait is not a slow reviewer.
   const oldestOf = (ws: readonly Waiting[], fallback?: string): number | null => {
     const ts = ws.map((w) => w.since ?? fallback).filter((s): s is string => !!s);
     return ts.length > 0 ? Math.min(...ts.map((s) => Date.parse(s))) : null;

@@ -1,12 +1,3 @@
-//! # kelta-trackers (L5)
-//!
-//! Tracker providers (ARCHITECTURE §8.1): Jira Cloud + Data Center (flavor detection, ADF walker),
-//! Redmine, GitHub Issues (+ Projects v2), GitLab Issues, Gitea/Forgejo Issues, Linear.
-//!
-//! Every provider resolves its secret per request through [`kelta_http::Authed`] (the resolver
-//! caches), talks only through the per-account [`kelta_http::HttpCtx`], and never hard-codes
-//! workflow ids: moves are resolved at runtime from `transitions()`.
-
 use std::sync::Arc;
 
 use kelta_http::{HttpCtx, ProviderFactory};
@@ -30,7 +21,6 @@ pub use jira::JiraTracker;
 pub use linear::LinearTracker;
 pub use redmine::RedmineTracker;
 
-/// Builds `Tracker`s for `jira`, `redmine`, `github`, `gitlab`, `gitea`, `linear` accounts.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TrackerFactory;
 

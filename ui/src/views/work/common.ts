@@ -1,5 +1,3 @@
-// Pure helpers shared by the work views (tickets, reviews, inbox, start-work sheet, work header).
-
 import { formatDate, msg, t } from '$lib/i18n/index.svelte';
 import type {
   AccountError,
@@ -12,9 +10,6 @@ import type {
 } from '$lib/gen';
 import type { LampLevel } from '$lib/stores/reducers';
 
-// ---- plan validation ------------------------------------------------------------------------
-
-/** Approximation of `git check-ref-format --branch`. Returns an error message or null. */
 export function validateBranch(name: string): string | null {
   const n = name;
   if (n.trim() === '') return t('Branch name is required');
@@ -38,7 +33,6 @@ export function validateBranch(name: string): string | null {
   return null;
 }
 
-/** Create ticket body: the task (Ship's scratch description), then the branch diffstat. */
 export function ticketBody(task: string, branch: string, git: GitStatus | null): string {
   const stat = git?.files
     ? `Branch \`${branch}\`: ${git.files} file${git.files === 1 ? '' : 's'} changed, +${git.insertions} −${git.deletions}.`
@@ -46,14 +40,10 @@ export function ticketBody(task: string, branch: string, git: GitStatus | null):
   return [task.trim(), stat].filter(Boolean).join('\n\n');
 }
 
-// ---- start options (#357, kelta-work `apply_options`) ------------------------------------------
-
-/** The picked values, at most one per option, in the declared order, joined by spaces. */
 export function optionsText(declared: readonly StartOption[], picked: readonly string[]): string {
   return declared.flatMap((o) => o.values.find((v) => picked.includes(v)) ?? []).join(' ');
 }
 
-/** `prompt` with the picked values in its `{options}`, else after it. */
 export function applyOptions(
   prompt: string,
   declared: readonly StartOption[],
@@ -64,11 +54,6 @@ export function applyOptions(
   return text ? `${prompt.trimEnd()} ${text}` : prompt;
 }
 
-/**
- * The prompt the user edited, back to its `{options}` form: the last `text` (the applied values)
- * becomes `{options}`. shortcut: with nothing picked the spot is unknown, so later picks go at the
- * end; fine while the edited prompt is rare.
- */
 export function unapplyOptions(prompt: string, text: string): string {
   const i = text ? prompt.lastIndexOf(text) : -1;
   return i < 0 ? prompt : `${prompt.slice(0, i)}{options}${prompt.slice(i + text.length)}`;
@@ -123,8 +108,6 @@ export function stepLabel(step: string): string {
   return STEP_LABELS[step] ? t(STEP_LABELS[step]) : step.replace(/_/g, ' ');
 }
 
-// ---- error detail parsing -------------------------------------------------------------------
-
 function obj(v: JsonValue | null | undefined): Record<string, JsonValue> | null {
   return v !== null && v !== undefined && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, JsonValue>)
@@ -138,7 +121,6 @@ export interface FieldSpec {
   options: { value: string; label: string }[];
 }
 
-/** Parses the `detail.fields` of a `NeedsFields` error (strings or `{id,name,required,allowed_values}`). */
 export function parseFields(detail: JsonValue | null | undefined): FieldSpec[] {
   const raw = obj(detail)?.fields;
   if (!Array.isArray(raw)) return [];
@@ -165,7 +147,6 @@ export function parseFields(detail: JsonValue | null | undefined): FieldSpec[] {
   return out;
 }
 
-/** Parses `detail.candidates` of an ambiguous `tracker_move` (full transitions or `{id,name}`). */
 export function parseCandidates(detail: JsonValue | null | undefined): Transition[] {
   const raw = obj(detail)?.candidates;
   if (!Array.isArray(raw)) return [];
@@ -190,18 +171,14 @@ export function parseCandidates(detail: JsonValue | null | undefined): Transitio
   return out;
 }
 
-/** `detail.files` of a `Dirty` error. */
 export function parseDirtyFiles(detail: JsonValue | null | undefined): string[] {
   const raw = obj(detail)?.files;
   return Array.isArray(raw) ? raw.filter((f): f is string => typeof f === 'string') : [];
 }
 
-// ---- stale / account error banners ----------------------------------------------------------
-
 export interface BannerInfo {
   tone: 'warn' | 'danger' | 'info';
   text: string;
-  /** Offers the "Re-authenticate" action (opens the account settings). */
   reauth: boolean;
 }
 
@@ -209,7 +186,6 @@ function hhmm(ms: number): string {
   return formatDate(ms, { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Message for one failed account next to aggregated data (SPEC §5). */
 export function accountErrorBanner(e: AccountError, now: number = Date.now()): BannerInfo {
   const err = e.error;
   switch (err.code) {
@@ -242,7 +218,6 @@ export function accountErrorBanner(e: AccountError, now: number = Date.now()): B
   }
 }
 
-/** Banner for a failed load that kept stale data (or no data at all). */
 export function loadErrorBanner(err: KeltaError, now: number = Date.now()): BannerInfo {
   return accountErrorBanner({ account_id: 'tracker', error: err }, now);
 }
@@ -271,7 +246,6 @@ export function statusTone(category: string): Tone {
   }
 }
 
-/** Column a ticket status belongs to: by name first, then by category. */
 export function columnFor<C extends { id: string; name: string; category: string; match_names: string[] }>(
   columns: readonly C[],
   status: { name: string; category: string },
@@ -286,7 +260,6 @@ export function columnFor<C extends { id: string; name: string; category: string
   );
 }
 
-/** CI state as a lamp: passed = done dot, failed = error diamond, running = working ring. */
 export function ciGlyph(state: string): { lamp: LampLevel; label: string } {
   switch (state) {
     case 'success':
@@ -329,14 +302,8 @@ export function myStateInfo(state: string | null): { label: string; tone: Tone }
   }
 }
 
-// ---- review-kind items (FLOW §2.2, §4.7) -----------------------------------------------------
-
 export type ReviewPhase = 'pending' | 'updated' | 'reviewed';
 
-/**
- * Where a PR I review stands: `pending` (Review requests), `updated` (the head moved after my
- * review: back in Review requests as "Updated since your review"), `reviewed` (Ship and clean up).
- */
 export function reviewPhase(r: {
   my_state: string | null;
   head_sha: string;
@@ -346,7 +313,6 @@ export function reviewPhase(r: {
   return r.my_state === null || r.my_state === 'pending' ? 'pending' : 'reviewed';
 }
 
-/** Why a work action is unavailable on a review-kind item (a `kelta/pr-<n>` checkout is never pushed). */
 export const REVIEW_READONLY = msg('Review checkout: read-only');
 const READONLY_KEYS = ['p', 'r', 'f', 'l', 'T', 'M'];
 export function workActionDisabled(item: { kind: string }, key: string): string | null {

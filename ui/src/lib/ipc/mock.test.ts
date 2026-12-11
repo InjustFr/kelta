@@ -155,7 +155,7 @@ describe('mock transport', () => {
     const session = s.sessions[0]!;
     const work = s.work[0]!;
     const run = s.workflowRuns[0]!;
-    const withPr = s.work[2]!; // PR open, Claude idle with hook status
+    const withPr = s.work[2]!;
     const queued = { ...structuredClone(work), id: 'queued-1', state: { kind: 'queued' as const, pos: 0 } };
     s.work.push(queued);
     const ctx = {
@@ -320,7 +320,6 @@ describe('mock transport', () => {
       trigger_list: {},
       trigger_test: { trigger_id: 't', payload: {} },
       trigger_log: { limit: 5 },
-      // last: destructive ones
       work_finish: {
         id: work.id,
         opts: { remove_worktree: true, delete_branch: false, force: true, transition_to: null },
@@ -373,7 +372,6 @@ describe('mock transport', () => {
     ).rejects.toMatchObject({
       code: 'conflict',
     });
-    // Scratch item: wip/ branch from the task, title, no adoption, then linked to a ticket.
     const task = { kind: 'branch' as const, name: '', task: 'Speed up search\nKeep ranking', repo: null };
     const scratch = await call('work_plan', { project_id: 'shop', source: task });
     expect(scratch.branch).toBe('wip/speed-up-search');
@@ -472,15 +470,14 @@ describe('mock transport', () => {
     expect(await keys()).toEqual(anyone);
     expect(await keys('unassigned')).toEqual(['SHOP-155']);
     expect(await keys('mine')).not.toContain('SHOP-155');
-    expect(await keys('mine')).not.toContain('SHOP-120'); // Bob's
+    expect(await keys('mine')).not.toContain('SHOP-120');
     expect(anyone).toEqual(expect.arrayContaining(['SHOP-120', 'SHOP-155']));
-    // the view's own who applies when the call passes none; items name their view
     const sources = (controls.state.settings.value as unknown as Settings).sources;
     sources.find((s) => s.id === 'shop')!.tracker.views[0]!.who = 'unassigned';
     expect(await keys()).toEqual(['SHOP-155']);
     const billing = await call('tracker_list', { scope: { kind: 'project', id: 'billing' }, refresh: false });
     expect(billing.items.map((i) => i.view_ids)).toEqual([['mine'], ['mine'], ['mine'], ['mine']]);
-    expect(billing.items.map((i) => i.ticket.ref.key)).toContain('4602'); // done kept when view_id is null
+    expect(billing.items.map((i) => i.ticket.ref.key)).toContain('4602');
   });
 
   it('tracker_get carries the PRs; caps gate assign and comment; ages follow the clock', async () => {
@@ -555,7 +552,6 @@ describe('mock transport', () => {
       const s = controls.state.sessions.find((x) => x.id === id)!;
       expect([s.cwd, s.work_item_id]).toEqual([plan.worktree_path, item.id]);
     }
-    // Planning again shows the existing item's branch, not a fresh one.
     controls.state.work.find((w) => w.id === item.id)!.branch = 'feat/custom';
     const again = await call('work_plan', { project_id: 'shop', source: { kind: 'ticket', ticket } });
     expect([again.existing, again.branch]).toEqual([item.id, 'feat/custom']);

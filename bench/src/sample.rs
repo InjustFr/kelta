@@ -1,22 +1,16 @@
-//! Memory and CPU samplers. The `/proc` parsers are pure and run against fixture trees in
-//! `--dry-run` (on any OS); the macOS sampler uses `proc_pid_rusage`.
-
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mem {
-    /// The kelta process alone.
     pub core_mb: f64,
-    /// kelta + its WebKit helpers (children such as claude or nvim are excluded).
     pub total_mb: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cpu {
     pub cpu_secs: f64,
-    /// Context switches (Linux) / package-idle + interrupt wakeups (macOS).
     pub wakeups: f64,
 }
 
@@ -25,13 +19,11 @@ pub trait Probe {
     fn cpu(&self) -> Result<Cpu>;
 }
 
-/// `Pss: 1234 kB` from `/proc/<pid>/smaps_rollup`.
 pub fn parse_pss_kb(text: &str) -> Option<u64> {
     let line = text.lines().find(|l| l.starts_with("Pss:"))?;
     line.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// Voluntary + involuntary context switches from `/proc/<pid>/task/<tid>/status`.
 pub fn parse_ctxt(text: &str) -> u64 {
     text.lines()
         .filter(|l| l.starts_with("voluntary_ctxt_switches:") || l.starts_with("nonvoluntary_ctxt_switches:"))
@@ -43,7 +35,6 @@ pub fn parse_ctxt(text: &str) -> u64 {
 pub struct Stat {
     pub comm: String,
     pub ppid: u32,
-    /// utime + stime in clock ticks.
     pub ticks: u64,
 }
 
@@ -72,7 +63,6 @@ pub fn median(values: &mut [f64]) -> f64 {
 pub struct ProcFs {
     pub root: PathBuf,
     pub pid: u32,
-    /// Clock ticks per second (`sysconf(_SC_CLK_TCK)`, 100 in the fixtures).
     pub hz: f64,
 }
 
@@ -142,7 +132,6 @@ mod mac {
         fn responsibility_get_pid_responsible_for_pid(pid: i32) -> i32;
     }
 
-    /// `phys_footprint` of kelta + the `com.apple.WebKit.*` processes it is responsible for.
     pub struct Mach {
         pub pid: u32,
     }
@@ -174,7 +163,6 @@ mod mac {
         pids
     }
 
-    /// WebKit helpers of `app` (other WebKit apps, the user's own Kelta included, are excluded).
     fn webkit_pids(app: i32) -> Vec<i32> {
         all_pids()
             .into_iter()
@@ -193,7 +181,6 @@ mod mac {
             Ok(Mem { core_mb, total_mb: core_mb + helpers })
         }
 
-        // shortcut: libc marks mach_timebase_info deprecated (mach2 is not a dependency); upgrade if it is removed.
         #[allow(deprecated)]
         fn cpu(&self) -> Result<Cpu> {
             let ri = usage(i32::try_from(self.pid)?)?;
@@ -207,7 +194,6 @@ mod mac {
     }
 }
 
-/// Fixture `/proc` for dry runs.
 pub fn fixture_proc(fixtures: &Path) -> ProcFs {
     ProcFs { root: fixtures.join("proc"), pid: 4000, hz: 100.0 }
 }
@@ -234,7 +220,6 @@ mod tests {
     fn fixture_tree_counts_kelta_and_webkit_only() {
         let m = fixture_proc(&fixtures()).memory().unwrap();
         assert!((m.core_mb - 41000.0 / 1024.0).abs() < 1e-9);
-        // 41000 + 110000 + 18000 kB; the nvim child (25000 kB) is excluded.
         assert!((m.total_mb - 169000.0 / 1024.0).abs() < 1e-9);
         let c = fixture_proc(&fixtures()).cpu().unwrap();
         assert_eq!((c.cpu_secs, c.wakeups), (7.0, 124.0));

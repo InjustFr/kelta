@@ -1,6 +1,3 @@
-// The stage track (#399): where an item stands on the way from ticket to deploy, and whose move it is.
-// Pure; Now draws it on every row, Tickets and Reviews reuse it (#400, #401).
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { Review, WorkItem } from '$lib/gen';
 import type { RunState } from '$lib/state';
@@ -25,20 +22,15 @@ export const REVIEW = 3;
 export const MERGE = 4;
 export const DEPLOY = 5;
 
-/** Whose move: `you` a question for you (Needs you), `turn` Claude's turn ended (Your turn), both amber; a ring while it waits on others, a diamond when something broke, a dot once done. */
 export type Mark = 'you' | 'turn' | 'wait' | 'broken' | 'done';
 
 export interface Stage {
-  /** Where the item is now (an index of STAGES). */
   at: number;
-  /** The furthest stage it reached: an item sent back to Claude after review keeps the line to Review. */
   reached: number;
   mark: Mark;
-  /** Only the tracker's word for it (#400): no branch or PR seen, so the line is dotted. */
   unconfirmed?: boolean;
 }
 
-/** Phases past Claude; every other phase sits with Claude (asking, working, to review, failed start). */
 const AT: Partial<Record<PhaseId, number>> = {
   unpushed: PR,
   ready: PR,
@@ -66,10 +58,8 @@ export const stage = (at: number, mark: Mark, reached = at): Stage => ({
   mark,
 });
 
-/** The name of the stage the item is at, translated. */
 export const stageName = (s: Stage): string => t(STAGES[s.at]!);
 
-/** The line track's place for a six-stage Stage (#650): Ticket → Plan, Claude → Build, PR and Review → Review, Merge and Deploy → Ship; a done mark → Done. */
 export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
   at: s.mark === 'done' ? 'done' : (['plan', 'build', 'review', 'review', 'ship', 'ship'] as const)[s.at]!,
   state: ({ you: 'needs', turn: 'needs', wait: 'working', broken: 'failed', done: 'merged' } as const)[
@@ -80,7 +70,6 @@ export const lineOf = (s: Stage): { at: LineStage; state: LineState } => ({
 export const stateOfStage = (s: Stage): RunState | null =>
   (({ you: 'needs', turn: 'turn', wait: null, broken: 'failed', done: 'finished' }) as const)[s.mark];
 
-/** The decision a row waits on (#762): Claude asking is Needs you, Claude's reply or a diff to review is Your turn; anything else waits, in ink. */
 export const decisionMark = (phase: Pick<Phase, 'id' | 'section'>): Mark =>
   phase.id === 'replied' || phase.section === 'to_review'
     ? 'turn'
@@ -88,7 +77,6 @@ export const decisionMark = (phase: Pick<Phase, 'id' | 'section'>): Mark =>
       ? 'you'
       : 'wait';
 
-/** A work item's stage. `mine`: its row is in the Queue's Yours zone. `deploying`: its ticket waits for a deploy. */
 export function workStage(
   item: Pick<WorkItem, 'pr_url' | 'review' | 'feedback_at'>,
   phase: Pick<Phase, 'id' | 'lamp' | 'section'>,
@@ -114,7 +102,6 @@ export function workStage(
   return s;
 }
 
-/** The work tab header (#428): the item's stage, its mark by Now's zone, and why in one sentence. */
 export function workHeader(
   item: Pick<WorkItem, 'pr_url' | 'review' | 'feedback_at'>,
   phase: Pick<Phase, 'id' | 'lamp' | 'label' | 'detail' | 'section'>,

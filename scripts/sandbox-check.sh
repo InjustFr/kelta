@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Security gate S1 (BUILD_PLAN §6, ARCHITECTURE §11.3) on Linux/WebKitGTK, from the dev machine:
-# builds the real app in ubuntu:24.04 (Docker) and runs fixtures/sandbox/run.mjs under tauri-driver +
-# WebKitWebDriver + Xvfb. The macOS (WKWebView) half is manual: see docs/BUILD_PLAN.md §6.
-# The target dir lives in the kelta-sandbox-target volume so reruns are incremental.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

@@ -1,6 +1,3 @@
-//! Feedback loop (work_send, feedback, re-request, resolve), own-PR resume/adoption (B2), rebase and
-//! push on real temp git repos: never type into a busy Claude, never drop someone else's commits.
-
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -53,7 +50,6 @@ fn set_status(fx: &Fx, sid: &SessionId, status: SessionStatus, source: StatusSou
     fx.core.insert_session(s);
 }
 
-/// The item's private Claude run dir: the parent of the `--settings` file Claude was spawned with.
 fn run_dir(fx: &Fx) -> std::path::PathBuf {
     let call = fx
         .core
@@ -75,7 +71,6 @@ fn commit(dir: &Path, file: &str, text: &str, msg: &str) {
     git(dir, &["commit", "-q", "-m", msg]);
 }
 
-/// A teammate's clone of the remote.
 fn teammate(fx: &Fx) -> std::path::PathBuf {
     let dir = fx.tmp.path().join("teammate");
     if !dir.exists() {
@@ -85,7 +80,6 @@ fn teammate(fx: &Fx) -> std::path::PathBuf {
     dir
 }
 
-/// Run the transient push pane the way the terminal would, then report its exit.
 async fn run_push_pane(fx: &Fx, wt: &Path) -> Vec<String> {
     let sid = fx.wait_session(|s| s.name == "git push" && s.lifecycle == Lifecycle::Live).await;
     let call = fx
@@ -120,8 +114,6 @@ fn reason(e: &kelta_proto::error::KeltaError) -> &str {
     e.detail.as_ref().and_then(|d| d["reason"].as_str()).unwrap_or("")
 }
 
-// ---- work_send ---------------------------------------------------------------------------------
-
 #[tokio::test]
 async fn send_pastes_into_an_idle_claude_and_keeps_the_brief_out_of_the_worktree() {
     need_git!();
@@ -140,7 +132,6 @@ async fn send_pastes_into_an_idle_claude_and_keeps_the_brief_out_of_the_worktree
     assert_eq!(fx.core.written_text(&sid), format!("\x1b[200~Read {}[201~ now\x1b[201~\r", file.display()));
     assert_eq!(git(&item.worktree, &["status", "--porcelain"]), "", "worktree untouched");
 
-    // WaitingUser (idle_prompt) is idle too.
     set_status(&fx, &sid, SessionStatus::WaitingUser, StatusSource::Hook);
     w.send(&item.id, "again", vec![], None, None).await.unwrap();
     assert!(fx.core.written_text(&sid).ends_with("\x1b[200~again\x1b[201~\r"));
@@ -165,7 +156,6 @@ async fn send_holds_for_a_busy_claude_until_its_stop() {
     let held =
         fx.core.toasts().iter().filter(|t| t.text.contains("it gets your message when it stops")).count();
     assert_eq!(held, 2);
-    // Each held send owns its brief: the later one never touches the file the first prompt names.
     let (file, file2) = (run_dir(&fx).join("feedback.md"), run_dir(&fx).join("feedback-2.md"));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "# Checks failed\n", "the held brief survives");
     assert_eq!(std::fs::read_to_string(&file2).unwrap(), "# Threads\n");
@@ -185,7 +175,6 @@ async fn send_holds_for_a_busy_claude_until_its_stop() {
     assert_eq!(fx.core.written_text(&sid), format!("\x1b[200~{one}\n\n{two}\x1b[201~\r"), "both sends, once");
     assert!(file2.exists(), "the delivered turn still reads it");
 
-    // That turn ends with nothing held: the held copies are spent (#319).
     fx.core.publish(
         BusEvent::new(bus::CLAUDE_HOOK, json!({ "event": "Stop", "payload": { "hook_event_name": "Stop" } }))
             .with_session(sid.clone()),
@@ -210,7 +199,6 @@ async fn send_moves_the_feedback_watermark_forward_only() {
     let at = |v: &str| Some(v.to_owned());
     let out = w.send(&item.id, "fix", vec![], None, at("2026-10-10T09:00:00.500Z")).await.unwrap();
     assert_eq!(out.feedback_at, at("2026-10-10T09:00:00.500Z"));
-    // Earlier as an instant (later as a string): an old sheet sent late keeps the newer watermark.
     let out = w.send(&item.id, "fix", vec![], None, at("2026-10-10T10:30:00+02:00")).await.unwrap();
     assert_eq!(out.feedback_at, at("2026-10-10T09:00:00.500Z"));
     let out = w.send(&item.id, "fix", vec![], None, None).await.unwrap();
@@ -235,7 +223,6 @@ async fn send_writes_a_fresh_brief_while_any_prompt_is_held() {
     w.send(&item.id, "Fix {file}", new.clone(), None, None).await.unwrap();
     let file = run_dir(&fx).join("feedback-2.md");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "# Checks failed\n", "no stale feedback");
-    // Nothing held any more: the plain name is overwritten.
     set_status(&fx, &sid, SessionStatus::Done, StatusSource::Hook);
     fx.core.publish(
         BusEvent::new(bus::CLAUDE_HOOK, json!({ "event": "Stop", "payload": { "hook_event_name": "Stop" } }))
@@ -303,7 +290,6 @@ async fn send_resumes_a_dead_claude_with_the_prompt_and_the_fallback_keeps_it() 
     assert_eq!(spawns[1][..2], ["--resume".to_owned(), item.claude_uuid.clone().unwrap()]);
     assert_eq!(spawns[1][spawns[1].len() - 2..], ["--".to_owned(), "-Fix the review".to_owned()]);
 
-    // `--resume` refused: the fresh-Claude fallback carries the same prompt, with the §6 toast.
     fx.core.exit_session(&claude(&fx), 1);
     for _ in 0..300 {
         if claude_args(&fx).len() == 3 {
@@ -316,8 +302,6 @@ async fn send_resumes_a_dead_claude_with_the_prompt_and_the_fallback_keeps_it() 
     assert_eq!(spawns[2].last().map(String::as_str), Some("-Fix the review"));
     assert!(fx.core.toasts().iter().any(|t| t.text.contains("started a new Claude")));
 }
-
-// ---- feedback, re-request, resolve -----------------------------------------------------------
 
 #[tokio::test]
 async fn feedback_rerequest_and_resolve_go_to_the_items_pr() {
@@ -340,8 +324,6 @@ async fn feedback_rerequest_and_resolve_go_to_the_items_pr() {
     assert_eq!(w.resolve_sent_threads(&item.id).await.unwrap_err().code, ErrorCode::InvalidArgument);
 }
 
-// ---- fix_checks trigger action (#252) ---------------------------------------------------------
-
 #[tokio::test]
 async fn fix_checks_sends_each_failing_head_once_and_never_over_budget_or_without_hooks() {
     need_git!();
@@ -362,7 +344,6 @@ async fn fix_checks_sends_each_failing_head_once_and_never_over_budget_or_withou
     let brief = std::fs::read_to_string(run_dir(&fx).join("feedback.md")).unwrap();
     assert!(brief.contains("### ci / test") && !brief.contains("Unresolved threads"), "{brief}");
     assert!(fx.core.written_text(&sid).contains(&format!("Checks failed on {}", pr.url)));
-    // The next poll, same head and failures: nothing more.
     let typed = fx.core.writes().len();
     assert_eq!(w.fix_checks(&pr).await.unwrap(), "skipped: already sent for this head");
     assert_eq!(fx.core.writes().len(), typed);
@@ -401,7 +382,6 @@ async fn a_resume_in_flight_keeps_an_armed_merge_and_the_checks_sent_meanwhile()
     it.state = WorkState::PrOpen;
     fx.store.put_item(&it).await.unwrap();
 
-    // A send resumes the item (item lock held) and blocks typing into Claude...
     let gate = fx.core.hold_writes();
     let send = tokio::spawn({
         let (w, id) = (w.clone(), item.id.clone());
@@ -415,7 +395,6 @@ async fn a_resume_in_flight_keeps_an_armed_merge_and_the_checks_sent_meanwhile()
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert_eq!(writes(), 1);
-    // ...meanwhile the user arms the merge, and Claude's next turn gets the failing checks held.
     assert!(w.arm_merge(&item.id, MergeMethod::Squash, false).await.unwrap().auto_finish);
     set_status(&fx, &sid, SessionStatus::Working, StatusSource::Hook);
     assert_eq!(w.fix_checks(&pr).await.unwrap(), "sent 1 failed check");
@@ -429,15 +408,13 @@ async fn a_resume_in_flight_keeps_an_armed_merge_and_the_checks_sent_meanwhile()
     assert_eq!(w.fix_checks(&pr).await.unwrap(), "skipped: already sent for this head");
 }
 
-// ---- B2: own PRs -----------------------------------------------------------------------------
-
 #[tokio::test]
 async fn review_locally_on_my_own_pr_resumes_its_work_item() {
     need_git!();
     let fx = Fx::new();
     let (w, item) = started(&fx, "SHOP-142").await;
     let mut pr = samples::review_ref();
-    pr.number = 90; // FakeCodeHost: authored, head feat/SHOP-142-rate-limit-login
+    pr.number = 90;
     let plan = w.plan(&project(), WorkSource::Review { review: pr }).await.unwrap();
     assert_eq!(plan.existing.as_ref(), Some(&item.id));
     let before = fx.worktree_count();
@@ -493,9 +470,6 @@ async fn my_pr_made_outside_kelta_is_adopted_on_its_head_branch() {
     assert_eq!(git(&item.worktree, &["rev-parse", "--abbrev-ref", "HEAD"]), "feat/outside");
 }
 
-// ---- rebase ----------------------------------------------------------------------------------
-
-/// Item with one own commit, `main` advanced on the remote; `pushed` pushes the branch first.
 async fn diverging(fx: &Fx, pushed: bool) -> (Arc<WorkService>, WorkItem) {
     let (w, item) = started(fx, "SHOP-141").await;
     commit(&item.worktree, "mine.txt", "mine\n", "my work");
@@ -556,7 +530,6 @@ async fn own_rewrite_force_pushes_with_a_lease_on_the_recorded_tip() {
     let status = w.status(&item.id).await.unwrap();
     assert!(status.diverged && status.remote_new == 0, "{status:?}");
 
-    // A second rebase before pushing keeps the HEAD that still holds the remote tip.
     let out = w.rebase(&item.id, start(RebaseOnto::Base)).await.unwrap();
     assert_eq!(out.rebase.unwrap().pre_head, tip);
 
@@ -619,7 +592,6 @@ async fn an_aborted_rebase_onto_a_teammates_tip_is_not_an_own_rewrite() {
     commit(&mate, "mine.txt", "theirs, on the branch\n", "teammate pushed");
     git(&mate, &["push", "-q", "origin", &item.branch]);
 
-    // The rebase detaches HEAD onto the teammate's tip, conflicts, and is aborted.
     let out = w.rebase(&item.id, start(RebaseOnto::RemoteBranch)).await.unwrap();
     assert!(out.rebase.is_some_and(|r| r.total > 0), "conflicts expected");
     w.rebase(&item.id, RebaseOp::Abort).await.unwrap();
@@ -676,7 +648,6 @@ async fn a_moved_remote_rejects_the_lease_and_never_falls_back_to_force() {
     assert_eq!(git(&fx.remote, &["rev-parse", &item.branch]), theirs, "their commit survives");
     let pushes = fx.core.sessions().into_iter().filter(|s| s.name == "git push").count();
     assert_eq!(pushes, 1, "no retry");
-    // After the fetch the item shows Remote has new commits, not Force push.
     let st = w.status(&item.id).await.unwrap();
     assert!(!st.diverged && st.remote_new == 1, "{st:?}");
     let e = w.push(&item.id, true).await.unwrap_err();
@@ -690,8 +661,8 @@ async fn suggestion_commits_and_update_branch_are_remote_new_never_force_pushed(
     let (w, item) = diverging(&fx, true).await;
     let mate = teammate(&fx);
     git(&mate, &["checkout", "-q", &item.branch]);
-    git(&mate, &["merge", "-q", "--no-edit", "origin/main"]); // Update branch
-    commit(&mate, "mine.txt", "mine, as suggested\n", "Apply suggestion"); // Commit suggestion
+    git(&mate, &["merge", "-q", "--no-edit", "origin/main"]);
+    commit(&mate, "mine.txt", "mine, as suggested\n", "Apply suggestion");
     git(&mate, &["push", "-q", "origin", &item.branch]);
     git(&fx.repo, &["fetch", "-q", "origin"]);
 
@@ -712,7 +683,6 @@ async fn rebase_onto_remote_after_a_rebase_onto_base_never_copies_base_commits()
     let fx = Fx::new();
     let (w, item) = diverging(&fx, true).await;
     w.rebase(&item.id, start(RebaseOnto::Base)).await.unwrap();
-    // The force push is not done yet: a reviewer commits a suggestion on the remote branch.
     let mate = teammate(&fx);
     git(&mate, &["checkout", "-q", &item.branch]);
     commit(&mate, "mine.txt", "mine, as suggested\n", "Apply suggestion");
@@ -761,13 +731,10 @@ async fn conflicts_stop_the_rebase_then_continue_or_abort() {
     assert_eq!(st.conflicts, vec![std::path::PathBuf::from("README.md")]);
     assert_eq!((st.step, st.total, st.pre_head.as_str()), (1, 1, pre.as_str()));
     assert_eq!(reason(&w.push(&item.id, false).await.unwrap_err()), "");
-    // Continue without resolving: still stopped.
     assert_eq!(w.rebase(&item.id, RebaseOp::Continue).await.unwrap().rebase.unwrap().conflicts.len(), 1);
-    // Abort: back to the pre-rebase HEAD, no state.
     assert!(w.rebase(&item.id, RebaseOp::Abort).await.unwrap().rebase.is_none());
     assert_eq!(git(&item.worktree, &["rev-parse", "HEAD"]), pre);
 
-    // Again, resolved by hand (or by Claude): Continue finishes; never pushed → no state.
     w.rebase(&item.id, start(RebaseOnto::Base)).await.unwrap();
     std::fs::write(item.worktree.join("README.md"), "both\n").unwrap();
     git(&item.worktree, &["add", "README.md"]);
@@ -786,7 +753,6 @@ async fn a_rebase_finished_outside_kelta_is_reread_on_status() {
     commit(&mate, "README.md", "theirs\n", "their readme");
     git(&mate, &["push", "-q", "origin", "main"]);
     w.rebase(&item.id, start(RebaseOnto::Base)).await.unwrap();
-    // Claude resolves and continues in its terminal.
     std::fs::write(item.worktree.join("README.md"), "both\n").unwrap();
     git(&item.worktree, &["add", "README.md"]);
     git(&item.worktree, &["-c", "core.editor=true", "rebase", "--continue"]);
@@ -809,9 +775,6 @@ async fn a_failed_fetch_offers_the_last_fetched_base() {
     git(&item.worktree, &["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
 }
 
-// ---- PRs made before their ticket (#453) -----------------------------------------------------
-
-/// My open PR #96 on `feat/outside`, made outside Kelta.
 fn outside_pr(fx: &Fx) -> kelta_proto::codehost::Review {
     let mut r = samples::review();
     r.r#ref.number = 96;
@@ -824,14 +787,12 @@ fn outside_pr(fx: &Fx) -> kelta_proto::codehost::Review {
     r
 }
 
-/// Commits on `feat/outside` checked out in `dir` and pushes it; its head.
 fn push_outside(dir: &Path) -> String {
     commit(dir, "outside.txt", "x\n", "outside work");
     git(dir, &["push", "-q", "origin", "feat/outside"]);
     git(dir, &["rev-parse", "HEAD"])
 }
 
-/// Core's ticket detail lists `r` as a PR naming the ticket (`ticket_prs`).
 async fn named_by(fx: &Fx, t: &kelta_proto::tracker::TicketRef, r: &kelta_proto::codehost::Review) {
     use kelta_proto::api::Tracker;
     use kelta_proto::codehost::{CiState, PrLink, PrSource, PrState};
@@ -877,7 +838,6 @@ async fn start_work_on_a_ticket_my_pr_names_plans_on_the_pr_head_branch() {
     assert_eq!(plan.adopt_pr.as_deref(), Some(r.url.as_str()));
     assert_eq!((plan.base.as_str(), plan.branch_exists.as_ref()), (r.target_branch.as_str(), None));
     assert_eq!(plan.pr_choices.len(), 1);
-    // The review feed's copy of the PR goes into context.md.
     let mut cached = r.clone();
     cached.draft = true;
     cached.ci = kelta_proto::codehost::CiState::Failure;
@@ -932,7 +892,6 @@ async fn link_pr_repoints_a_scratch_item_whose_pr_url_names_another_pr() {
     let scratch = w.start(plan).await.unwrap();
     assert_eq!((scratch.kind, scratch.ticket.clone()), (WorkKind::Branch, None));
 
-    // Found by branch with no ticket, its url names PR #1 (#546): the ticket is attached and the url follows.
     let mut stale = scratch.clone();
     stale.pr_url = Some("https://github.com/acme/shop-api/pull/1".into());
     fx.store.put_item(&stale).await.unwrap();
@@ -959,7 +918,6 @@ async fn link_pr_links_once_without_claude_and_adds_an_item_to_a_held_ticket() {
     let (w, held) = started(&fx, "SHOP-142").await;
     let claudes = fx.spawned_of(|k| *k == SessionKind::Claude).len();
 
-    // The PR does not name the ticket: linked after the fact.
     let t = ticket("SHOP-141");
     let (item, linked) = w.link_ticket_pr(&project(), t.clone(), &r).await.unwrap();
     assert!(linked);
@@ -974,12 +932,10 @@ async fn link_pr_links_once_without_claude_and_adds_an_item_to_a_held_ticket() {
     assert_eq!(again.id, item.id);
     assert_eq!(w.list(None).await.unwrap().len(), 2);
 
-    // The PR is SHOP-141's: another ticket cannot take it.
     let e = w.link_ticket_pr(&project(), ticket("SHOP-142"), &r).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict);
     assert!(e.message.contains(item.id.as_str()), "{}", e.message);
 
-    // SHOP-142 is held by `held`: a second PR of it becomes a second item (#456), once.
     git(&fx.repo, &["checkout", "-q", "-b", "feat/outside-2"]);
     commit(&fx.repo, "two.txt", "x\n", "second part");
     git(&fx.repo, &["push", "-q", "origin", "feat/outside-2"]);
@@ -998,7 +954,6 @@ async fn link_pr_links_once_without_claude_and_adds_an_item_to_a_held_ticket() {
     assert_eq!(again.id, second.id, "the same PR again is a no-op");
     assert_eq!(w.list(None).await.unwrap().len(), 3);
 
-    // The item found by branch carries another PR's url: linking repoints it (#543).
     let mut stale = second.clone();
     stale.pr_url = Some("https://github.com/acme/shop-api/pull/1".into());
     fx.store.put_item(&stale).await.unwrap();
@@ -1006,12 +961,10 @@ async fn link_pr_links_once_without_claude_and_adds_an_item_to_a_held_ticket() {
     assert!(linked);
     assert_eq!((fixed.id, fixed.pr_url.as_deref()), (second.id.clone(), Some(r2.url.as_str())));
 
-    // The ticket reads Resume work: Resume runs the rest of the start, Claude included.
     let resumed = w.resume(&item.id).await.unwrap();
     assert_eq!(resumed.state, WorkState::PrOpen, "{:?}", resumed.steps);
     assert_eq!(fx.spawned_of(|k| *k == SessionKind::Claude).len(), claudes + 1);
 
-    // #548: an item that already ended with another PR is not repointed, it would keep reading finished.
     let mut ended = fx.store.get_item(&second.id).await.unwrap().unwrap();
     ended.pr_url = Some("https://github.com/acme/shop-api/pull/1".into());
     ended.state = WorkState::Merged { detail: None };

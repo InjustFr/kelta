@@ -1,4 +1,3 @@
-// Home's lanes (#658): rows grouped by project, pinned and ordered, the headline counts, a row's place on its track. Pure, no timers.
 import type { ProjectInfo, WorkItem } from '$lib/gen';
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
@@ -33,7 +32,6 @@ type Shape = Pick<HomeRow, 'state' | 'run' | 'item'>;
 export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
   r.state === 'turn' && r.item?.auto_finish ? 'working' : r.state;
 
-/** A plain session says "Asks you" or nothing; a run keeps the six words. An idle or closed one has none, so ''. */
 export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'session' | 'run' | 'terminal'>): string => {
   if (kindOf(r) === 'review') return DECISION_WORD.review;
   if (isIdle(r)) return '';
@@ -44,7 +42,6 @@ export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'session' | 'run' | '
 
 const isMerged = (r: Shape): boolean => r.item?.state.kind === 'merged' || r.run?.pr?.state === 'merged';
 
-/** A run's declared phases are its stations; a row with none has no track. */
 export function stationsOf(r: Shape): { titles: string[]; at: number } {
   const phases = r.run?.phases ?? [];
   const phase = r.run?.phase.trim().toLowerCase() ?? '';
@@ -52,7 +49,6 @@ export function stationsOf(r: Shape): { titles: string[]; at: number } {
   return { titles: phases, at: isMerged(r) ? phases.length - 1 : Math.max(0, found) };
 }
 
-/** Where a workflow row sits on its LineTrack (#650), and the station's name; null for a row without steps. */
 export function trackOf(r: Shape): { at: number; count: number; state: LineState; station: string } | null {
   const { titles, at } = stationsOf(r);
   if (!titles.length) return null;
@@ -86,7 +82,6 @@ export function detailOf(
   return r.session ? reasonOf(r.session) : null;
 }
 
-/** The headline's phrases, in this order: one per status word a row shows. */
 export const BUCKETS = ['needs', 'failed', 'turn', 'review', 'stalled', 'working', 'done'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
@@ -99,7 +94,6 @@ export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
 export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
   r.run ? r.run.status === 'killed' : !!r.session?.stopped;
 
-/** The one count behind the headline and every lane header: they cannot disagree with the rows. */
 export function counts(
   rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session' | 'terminal'>[],
 ): Record<Bucket, number> {
@@ -129,7 +123,6 @@ export const idlePhrase = (projects: number): string =>
   tn('{n} project, no work yet.', '{n} projects, no work yet.', projects);
 
 export interface Group {
-  /** Unique across lanes: expanded folds are keyed by it. */
   key: string;
   workflow: string;
   phases: string[];
@@ -137,14 +130,10 @@ export interface Group {
 }
 
 export interface Lane {
-  /** Project id; '' is the lane of rows with no known project. */
   key: string;
   project: ProjectInfo | null;
-  /** Rows with no run: they have no state of their own and never count as done. */
   plain: HomeRow[];
-  /** Only groups with an open run: a workflow with nothing running has no header. */
   groups: Group[];
-  /** Runs finished today, of every workflow: the project's one fold. */
   done: HomeRow[];
 }
 
@@ -158,7 +147,6 @@ export const rowsOf = (l: Pick<Lane, 'plain' | 'groups' | 'done'>): HomeRow[] =>
   ...l.done,
 ];
 
-/** Rows already in `held` keep that order; the others follow in their incoming order. */
 export function holdOrder<T extends { id: string }>(rows: readonly T[], held: readonly string[]): T[] {
   const at = new Map(held.map((id, i) => [id, i]));
   return rows
@@ -167,11 +155,6 @@ export function holdOrder<T extends { id: string }>(rows: readonly T[], held: re
     .map((x) => x.r);
 }
 
-/**
- * Lanes in `projects` order. Open rows: Needs you, then the other decisions (Your turn, Review ready), then Failed, each oldest first, then the rest by start time; ties by title, id.
- * `held`: the order of the open rows while the list has focus, and the rows that finished since stay open.
- * `heldIn`: the section each held row had when the hold began, so a row whose run came or went keeps its place.
- */
 export function lanes(
   rows: readonly HomeRow[],
   projects: readonly ProjectInfo[],
@@ -212,7 +195,6 @@ export function lanes(
   return all.filter((l) => rowsOf(l).length);
 }
 
-/** A row's time in its state: "<1 min", "4 min", "6 h 40 min", "2 d 1 h". Always with units. */
 export function stateTime(ms: number): string {
   const m = Math.max(0, Math.floor(ms / 60_000));
   const h = Math.floor(m / 60);

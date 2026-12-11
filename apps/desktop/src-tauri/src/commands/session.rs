@@ -1,5 +1,3 @@
-//! `session` commands — sessions and terminal channel (owner: L3, ARCHITECTURE §6).
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -10,7 +8,6 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 
 use super::{Res, parse_session_write};
 
-/// Frames of one attached view → the `session_attach` channel (raw bytes, first byte = tag).
 struct ChannelSink(Channel<InvokeResponseBody>);
 
 impl FrameSink for ChannelSink {
@@ -35,7 +32,6 @@ pub async fn session_spawn_template(
     core.session_spawn_template(&project_id, &template_id, ctx, placement).await
 }
 
-/// Dormant sessions spawn here (lazy restore).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_attach(
     core: State<'_, Arc<Core>>,
@@ -62,8 +58,6 @@ pub async fn session_detach(core: State<'_, Arc<Core>>, id: SessionId, generatio
     Ok(())
 }
 
-/// Binary input: raw body + `x-kelta-session-id` header, or JSON `{id, data}` (see
-/// `commands::parse_session_write`). Fire-and-forget from the UI.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_write(core: State<'_, Arc<Core>>, request: tauri::ipc::Request<'_>) -> Res<()> {
     let (id, data) = parse_session_write(&request)?;
@@ -114,7 +108,6 @@ pub async fn session_mark_seen(core: State<'_, Arc<Core>>, id: SessionId) -> Res
     core.session_mark_seen(&id)
 }
 
-/// #502 Make this a work item.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_claim(
     core: State<'_, Arc<Core>>,
@@ -130,13 +123,11 @@ pub async fn session_text_tail(core: State<'_, Arc<Core>>, id: SessionId, max_li
     core.session_text_tail(&id, max_lines)
 }
 
-/// The session's Claude `Workflow` runs (#272).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn claude_runs_list(core: State<'_, Arc<Core>>, id: SessionId) -> Res<Vec<ClaudeRun>> {
     Ok(core.claude_runs_list(&id))
 }
 
-/// The tail of one workflow agent's transcript.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn claude_run_tail(
     core: State<'_, Arc<Core>>,
@@ -147,13 +138,11 @@ pub async fn claude_run_tail(
     core.claude_run_tail(&id, &run_id, &agent_id)
 }
 
-/// The runs of the last 24 h of every Claude Code workflow, each with its phase titles (#598).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn workflow_runs_recent(core: State<'_, Arc<Core>>) -> Res<Vec<WorkflowRecentRun>> {
     core.workflow_runs_recent().await
 }
 
-/// One workflow run read on demand from Claude's files: steps, agents, facts, result (#900).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn workflow_run_detail(
     core: State<'_, Arc<Core>>,
@@ -163,7 +152,6 @@ pub async fn workflow_run_detail(
     core.workflow_run_detail(session_uuid, run_id).await
 }
 
-/// Pushed on theme change (OSC 4/10/11/12 replies).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn terminal_set_palette(core: State<'_, Arc<Core>>, palette: TerminalPalette) -> Res<()> {
     core.terminal().set_palette(palette);

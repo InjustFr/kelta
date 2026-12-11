@@ -33,14 +33,12 @@ use crate::common::{linked_tickets, repo_path, s, user};
 
 const STALE_AFTER_DAYS: i64 = 90;
 const PAGELEN: &str = "50";
-/// shortcut: at most this many pages per list, upgrade when a workspace has more.
 const MAX_PAGES: u32 = 5;
 
 pub struct BitbucketHost {
     api: String,
     auth: Authed,
     me: Mutex<Option<User>>,
-    /// Source branch of the reviews seen so far (fetch refspec of "review locally").
     branches: Mutex<HashMap<ReviewRef, String>>,
 }
 
@@ -76,7 +74,6 @@ impl BitbucketHost {
         Ok(format!("{}/repositories/{}/pullrequests{tail}", self.api, repo_path(repo)?))
     }
 
-    /// `values` of a paged list, following `next` up to [`MAX_PAGES`].
     async fn paged(&self, req: HttpRequest) -> Result<Vec<Value>, KeltaError> {
         let mut out = Vec::new();
         let mut next = Some(req);
@@ -84,7 +81,6 @@ impl BitbucketHost {
             let Some(req) = next.take() else { break };
             let body = self.json(req).await?.body;
             out.extend(body.get("values").and_then(Value::as_array).cloned().unwrap_or_default());
-            // The token rides on every page: never follow a `next` that leaves the API origin.
             next =
                 s(&body, "next").filter(|u| u.starts_with(&format!("{}/", self.api))).map(HttpRequest::get);
         }
@@ -152,7 +148,6 @@ impl BitbucketHost {
         })
     }
 
-    /// Workspace slugs of the current user.
     async fn workspaces(&self) -> Result<Vec<String>, KeltaError> {
         let rows = self
             .paged(HttpRequest::get(format!("{}/user/workspaces", self.api)).query("pagelen", PAGELEN))
@@ -212,7 +207,6 @@ fn ci_from(state: Option<&str>) -> CiState {
     }
 }
 
-/// Worst state wins (failure > error > pending > success).
 fn rollup(checks: &[CiCheck]) -> CiState {
     [CiState::Failure, CiState::Error, CiState::Pending, CiState::Success]
         .into_iter()
@@ -220,7 +214,6 @@ fn rollup(checks: &[CiCheck]) -> CiState {
         .unwrap_or(CiState::None)
 }
 
-/// Escape a value placed inside a double-quoted `q` filter string.
 fn q_str(v: &str) -> String {
     v.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -301,7 +294,6 @@ impl CodeHost for BitbucketHost {
             self.paged(HttpRequest::get(pr("/diffstat")?).query("pagelen", PAGELEN)),
             self.paged(HttpRequest::get(pr("/comments")?).query("pagelen", PAGELEN)),
         );
-        // My pending (draft) comments; best effort like statuses and diffstat.
         let pending_comments = comments
             .unwrap_or_default()
             .iter()
@@ -317,7 +309,6 @@ impl CodeHost for BitbucketHost {
             .ok_or_else(|| KeltaError::upstream("bitbucket pull request response without id"))?;
         review.r#ref = r.clone();
 
-        // Statuses and diffstat are best effort (no CI configured, huge diffs).
         let checks: Vec<CiCheck> = statuses
             .unwrap_or_default()
             .iter()
@@ -449,7 +440,6 @@ impl CodeHost for BitbucketHost {
     fn fetch_refspec(&self, r: &ReviewRef, local_branch: &str) -> String {
         match self.branches.lock().get(r) {
             Some(b) => format!("{b}:{local_branch}"),
-            // Never listed in this process: the ref does not exist, the fetch reports it.
             None => format!("pull-requests/{}/from:{local_branch}", r.number),
         }
     }

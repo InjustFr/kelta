@@ -10,8 +10,6 @@ const checkoutPort =
     800);
 const PORT = Number(process.env.E2E_PORT ?? checkoutPort);
 
-// UI e2e against the Vite dev server with the in-memory IPC mock (VITE_IPC=mock).
-// Lanes add specs under tests/e2e/<lane>/.
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -22,7 +20,6 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',
-    // Motion off (#398): assertions never race a transition. idle.spec turns it back on.
     reducedMotion: 'reduce',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

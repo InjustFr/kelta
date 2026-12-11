@@ -25,13 +25,12 @@ describe('Jumplist', () => {
     const j = new Jumplist();
     j.record(loc(1));
     j.record(loc(2));
-    expect(j.record(loc(2))).toBe(false); // same place twice is one entry
+    expect(j.record(loc(2))).toBe(false);
     j.record(loc(3));
     expect(j.step(-1)).toEqual(loc(2));
     expect(j.step(-1)).toEqual(loc(1));
     expect(j.step(-1)).toBeNull();
     expect(j.step(1)).toEqual(loc(2));
-    // landing on the entry `back` chose records nothing
     expect(j.record(loc(2))).toBe(false);
     j.record(loc(4));
     expect(j.list).toEqual([loc(1), loc(2), loc(4)]);
@@ -52,11 +51,11 @@ describe('Jumplist', () => {
       const before = jumplist.list.length;
       noteFocus(loc(1));
       vi.advanceTimersByTime(SETTLE_MS);
-      noteFocus(loc(2)); // the target project's old tab, passed through mid-jump
+      noteFocus(loc(2));
       noteFocus(loc(3));
       vi.advanceTimersByTime(SETTLE_MS);
       noteFocus(loc(4));
-      flushJump(); // Mod+J or nav.back right away still keeps where focus was
+      flushJump();
       expect(jumplist.list.slice(before)).toEqual([loc(1), loc(3), loc(4)]);
     } finally {
       vi.useRealTimers();
@@ -65,7 +64,7 @@ describe('Jumplist', () => {
 
   it('leaves the cursor in place when no live place exists that way', () => {
     jumplist.list = [loc(1), loc(2), loc(3)];
-    jumplist.at = 1; // after one nav.back; project 'p' is not open, so every entry is dead
+    jumplist.at = 1;
     navStep(1);
     expect(jumplist.at).toBe(1);
     navStep(-1);
@@ -120,7 +119,7 @@ describe('toggleNow (#415)', () => {
     noteFocus(here);
     toggleNow();
     expect(ui.view).toBe('now');
-    noteFocus(view('now')); // the shell notes the Queue at once; ⌘0 again before it settles
+    noteFocus(view('now'));
     toggleNow();
     expect(ui.view).toBeNull();
     expect(projects.activeId).toBe('shop');

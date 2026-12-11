@@ -6,7 +6,6 @@
   const label = $derived(given ?? t('Loading'));
 </script>
 
-<!-- Appears only after --k-delay-show (CSS delay, no timer): quick loads never flash a spinner. -->
 <div class="loading" role="status" aria-label={label}>
   <Spinner {label} />
   <span>{label}…</span>

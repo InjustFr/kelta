@@ -88,9 +88,9 @@ describe('plugin ticket/review actions', () => {
   it('shows the target project before a pane-opening action, never for a toast', async () => {
     withPlugins({ id: 'qa', ticket: [toast, screenAction] });
     ui.view = 'now';
-    bar(item('4567'), null); // billing, not the active project
+    bar(item('4567'), null);
     const open = async (name: string) => {
-      const btn = await waitFor(() => screen.getByRole('button', { name: 'Plugins ▾' })); // not busy
+      const btn = await waitFor(() => screen.getByRole('button', { name: 'Plugins ▾' }));
       await fireEvent.click(btn);
       await fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(name) }));
     };

@@ -30,7 +30,6 @@ use tokio::time::Instant;
 
 use crate::common::{MAX_LOGS, clean_log_line, feedback_error, linked_tickets, log_tail, repo_path, s, user};
 
-/// shortcut: at most this many REST pages per list, upgrade when PRs carry more reviews or files.
 const MAX_PAGES: u32 = 5;
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(60);
 
@@ -48,11 +47,9 @@ timelineItems(last:20, itemTypes:[REVIEW_REQUESTED_EVENT]){ nodes{ ... on Review
 const THREADS_FRAGMENT: &str =
     "fragment Threads on PullRequest { id reviewThreads(first:100){ nodes{ isResolved } } }";
 
-/// The last comment of each review thread, for the PRs whose threads moved (#263).
 const LAST_COMMENTS: &str = "query($ids:[ID!]!){ nodes(ids:$ids){ ... on PullRequest { reviewThreads(first:100){ nodes{ isResolved \
 comments(last:1){ nodes{ createdAt author{ login } } } } } } } }";
 
-/// My PR `(repo, number)` → `((updatedAt, unresolved threads), last comment at)`.
 type ThreadCache = HashMap<(String, u64), ((String, u32), Option<String>)>;
 
 /// Unresolved threads (filtered client side: the connection has no `isResolved` argument), the
@@ -87,11 +84,9 @@ const TO_DRAFT: &str =
 
 #[derive(Default)]
 struct Gate {
-    /// The token cannot read notifications (or the endpoint is unavailable): never gate again.
     disabled: bool,
     last_poll: Option<Instant>,
     interval: Option<Duration>,
-    /// A poll reported a change that no successful `list_reviews` has consumed yet.
     pending: bool,
 }
 
@@ -136,12 +131,10 @@ impl GithubHost {
         self.auth.send_json::<Value>(req).await
     }
 
-    /// Rows of a paged REST list, following `Link: rel="next"` up to [`MAX_PAGES`].
     async fn paged(&self, req: HttpRequest) -> Result<Vec<Value>, KeltaError> {
         self.paged_at(req, "").await
     }
 
-    /// [`Self::paged`] for a list wrapped in an object: the rows sit at JSON `pointer` of each page.
     async fn paged_at(&self, req: HttpRequest, pointer: &str) -> Result<Vec<Value>, KeltaError> {
         let mut out = Vec::new();
         let mut next = Some(req);
@@ -149,7 +142,6 @@ impl GithubHost {
             let Some(req) = next.take() else { break };
             let resp = self.rest(req).await?;
             out.extend(resp.body.pointer(pointer).and_then(Value::as_array).cloned().unwrap_or_default());
-            // The token rides on every page: never follow a `next` that leaves the API origin.
             next = link_rel(&resp.headers, "next")
                 .filter(|u| u.starts_with(&format!("{}/", self.api)))
                 .map(HttpRequest::get);
@@ -287,8 +279,6 @@ impl GithubHost {
         })
     }
 
-    /// My PRs' newest last comment on an open thread not by me: [`LAST_COMMENTS`] for the PRs with
-    /// open threads whose `(updatedAt, unresolved threads)` moved since the last poll. Best effort.
     async fn last_comments(&self, reviews: &mut [Review], nodes: &[Value], me: &str) {
         let key = |r: &Review| (r.r#ref.repo.clone(), r.r#ref.number);
         let stamp = |r: &Review| (r.updated_at.clone(), r.unresolved_threads.unwrap_or(0));
@@ -331,7 +321,6 @@ impl GithubHost {
         }
     }
 
-    /// REST pull request → review (no CI / decision: callers enrich).
     fn rest_pr(&self, v: &Value, repo_hint: &str, kind: ReviewKind) -> Option<Review> {
         let number = v.get("number").and_then(Value::as_u64)?;
         let repo = v.pointer("/base/repo/full_name").and_then(Value::as_str).unwrap_or(repo_hint).to_owned();
@@ -363,13 +352,11 @@ impl GithubHost {
         })
     }
 
-    /// Check runs of `sha` (REST), shared by `get` and `feedback`.
     async fn check_runs(&self, repo: &str, sha: &str) -> Result<Vec<Value>, KeltaError> {
         let url = self.repo_url(repo, &format!("/commits/{sha}/check-runs"))?;
         self.paged_at(HttpRequest::get(url).query("per_page", "100"), "/check_runs").await
     }
 
-    /// Last lines of a GitHub Actions job log (`None` for other apps or when unreadable).
     async fn job_log_tail(&self, repo: &str, run: &Value) -> Option<String> {
         if run.pointer("/app/slug").and_then(Value::as_str) != Some("github-actions") {
             return None;
@@ -459,14 +446,10 @@ fn decision_from(state: Option<&str>) -> Option<ReviewDecision> {
     }
 }
 
-/// When my review was last requested, and whether I am the last required reviewer: the review is
-/// required and every other user asked has reviewed since their latest request.
-// shortcut: team requests and removed requests are ignored (no extra GraphQL field); add
-// `reviewRequests` if a pending team request must keep a PR out of the blocking band.
 fn request_state(n: &Value, me: &str, decision: Option<ReviewDecision>) -> (Option<String>, bool) {
     let nodes = |p: &str| n.pointer(p).and_then(Value::as_array).cloned().unwrap_or_default();
     let login = |v: &Value, p: &str| v.pointer(p).and_then(Value::as_str).map(str::to_owned);
-    let mut asked: Vec<(String, String)> = Vec::new(); // (login, latest request)
+    let mut asked: Vec<(String, String)> = Vec::new();
     for e in nodes("/timelineItems/nodes") {
         let (Some(who), Some(at)) = (login(&e, "/requestedReviewer/login"), s(&e, "createdAt")) else {
             continue;
@@ -488,10 +471,6 @@ fn request_state(n: &Value, me: &str, decision: Option<ReviewDecision>) -> (Opti
     (requested_at, decision == Some(ReviewDecision::ReviewRequired) && !others_pending)
 }
 
-/// Who my PR waits on and since when: users still asked (since their latest request) and those
-/// who requested changes on an older head (since the head commit, i.e. my last push).
-// shortcut: the push time is the head's `committedDate` (a rebase keeps the old date) and team
-// requests have no request time; read `HeadRefForcePushedEvent` if that misleads.
 /// Unresolved review threads and the newest last comment among them that is not `me`'s (answered
 /// threads wait on the reviewer); `(None, None)` without the `Threads` fragment.
 /// `is:pr is:open … repo:a/b repo:c/d` searches, each within GitHub's 256-character query limit.
@@ -590,11 +569,10 @@ fn review_state(state: &str) -> Option<MyReviewState> {
         "APPROVED" => Some(MyReviewState::Approved),
         "CHANGES_REQUESTED" => Some(MyReviewState::ChangesRequested),
         "COMMENTED" => Some(MyReviewState::Commented),
-        _ => None, // PENDING / DISMISSED carry no opinion
+        _ => None,
     }
 }
 
-/// Latest opinionated state per reviewer, oldest review first in `reviews`.
 fn latest_by_reviewer(reviews: &[Value]) -> Vec<(String, MyReviewState)> {
     let mut out: Vec<(String, MyReviewState)> = Vec::new();
     for r in reviews {
@@ -603,7 +581,6 @@ fn latest_by_reviewer(reviews: &[Value]) -> Vec<(String, MyReviewState)> {
         else {
             continue;
         };
-        // A plain comment does not override an approval / change request.
         if st == MyReviewState::Commented && out.iter().any(|(l, _)| l == login) {
             continue;
         }
@@ -763,7 +740,6 @@ impl CodeHost for GithubHost {
         // request finds the PRs I reviewed; they only come back when the head moved since (below).
         let reviewed =
             format!("is:pr is:open reviewed-by:@me -author:@me archived:false{draft} sort:updated-desc");
-        // Mine also lists the PRs assigned to me (#374), from a second search in the same request.
         let assigned = format!("is:pr is:open assignee:@me -author:@me archived:false{draft}");
         let (decl, extra, vars) = match kind {
             ReviewKind::ReviewRequested => (
@@ -783,7 +759,6 @@ impl CodeHost for GithubHost {
             "query($s:String!{decl}){{ viewer{{ login }} {alias}: search(query:$s, type:ISSUE, first:50){{ nodes{{ ...Pr{spread} }} }}{extra} }} {PR_FRAGMENT} {threads}"
         );
         let data = graphql(&self.auth, &self.graphql, &query, vars).await?;
-        // Only the review-requested list answers what the gate saw change.
         if q.kind == ReviewKind::ReviewRequested {
             self.gate.lock().pending = false;
         }
@@ -801,10 +776,8 @@ impl CodeHost for GithubHost {
         let mut requested: Vec<_> = requested.collect();
         if kind == ReviewKind::Authored {
             self.last_comments(&mut requested, &listed, &me).await;
-            // The authored search only returns my own PRs: the others came from `assigned`.
             requested.iter_mut().for_each(|r| r.assigned = r.author.login.as_deref() != Some(me.as_str()));
         }
-        // A re-requested PR matches both searches.
         let updated: Vec<_> = updated.filter(|u| !requested.iter().any(|r| r.r#ref == u.r#ref)).collect();
         Ok(requested.into_iter().chain(updated).filter(|r| q.include_drafts || !r.draft).collect())
     }
@@ -814,7 +787,6 @@ impl CodeHost for GithubHost {
         if chunks.is_empty() {
             return Ok(Vec::new());
         }
-        // shortcut: 50 PRs per chunk, page when a source's repos hold more open PRs
         let decl: Vec<String> = (0..chunks.len()).map(|i| format!("$c{i}:String!")).collect();
         let fields: String = (0..chunks.len())
             .map(|i| format!(" c{i}: search(query:$c{i}, type:ISSUE, first:50){{ nodes{{ ...Pr }} }}"))
@@ -842,7 +814,6 @@ impl CodeHost for GithubHost {
             self.paged(HttpRequest::get(format!("{pull_url}/files")).query("per_page", "100")),
             graphql(&self.auth, &self.graphql, PR_VERDICT, json!({ "o": owner, "n": name, "num": r.number })),
         );
-        // Best effort: without the verdict, CI and decision are recomputed from the REST lists.
         let verdict = verdict.ok().and_then(|d| d.pointer("/repository/pullRequest").cloned());
         let pull = pull?.body;
         let (reviews, files) = (reviews?, files?);
@@ -856,7 +827,6 @@ impl CodeHost for GithubHost {
             .ok_or_else(|| KeltaError::upstream("pull request response without number"))?;
         review.r#ref = r.clone();
 
-        // CI: check runs + legacy commit statuses of the head commit.
         let sha = review.head_sha.clone();
         let (runs, statuses) = tokio::join!(
             self.check_runs(&r.repo, &sha),
@@ -886,7 +856,6 @@ impl CodeHost for GithubHost {
                 });
             }
         }
-        // The checks stay for display; the rollup of the head (not an older commit) decides.
         let head = verdict
             .as_ref()
             .and_then(|v| v.pointer("/commits/nodes/0/commit"))
@@ -1202,7 +1171,6 @@ impl CodeHost for GithubHost {
             // A still-pending request is not notified again: drop it first. Best effort, the POST re-adds it.
             let _ = self.auth.send_text(HttpRequest::delete(url.clone()).json(body.clone())).await;
             let post = || self.auth.send_text(HttpRequest::post(url.clone()).json(body.clone()));
-            // The DELETE may have dropped every request: one retry, then say who was lost.
             if post().await.is_err() {
                 post().await.map_err(|e| {
                     KeltaError::upstream(format!(
@@ -1262,7 +1230,6 @@ impl CodeHost for GithubHost {
 }
 
 impl GithubHost {
-    /// Node id and `mergeStateStatus` of a pull request.
     async fn pr_node(&self, r: &ReviewRef) -> Result<(String, Option<String>), KeltaError> {
         let (owner, name) = r.repo.split_once('/').unwrap_or((r.repo.as_str(), ""));
         let vars = json!({ "o": owner, "n": name, "num": r.number });

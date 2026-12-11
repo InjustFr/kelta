@@ -1,7 +1,3 @@
-// Which top-level settings keys each section of the pane edits, how the sections are grouped in the
-// nav, and which keys start collapsed. The Rust structs are the source of truth for what exists; a
-// vitest walks the schema and checks every key is reachable (a field, an advanced field or TOML).
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import { settings } from '$lib/stores';
 import type { SettingsSectionId } from '$app/registry';
@@ -25,14 +21,12 @@ export const SECTION_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>
   tools: ['tools'],
 };
 
-/** Top-level keys no form edits (or only through a custom picker): the section links to Edit TOML. */
 export const TOML_ROOTS: Partial<Record<SettingsSectionId, readonly string[]>> = {
   terminal: ['themes'],
   triggers: ['triggers', 'commands', 'workflows'],
   plugins: ['plugins'],
 };
 
-/** Nav pages, in order (DIRECTION §9). A group without a label has no heading; a page missing here is not shown. */
 export const SECTION_GROUPS: readonly { label: string | null; ids: readonly SettingsSectionId[] }[] = [
   {
     label: null,
@@ -41,25 +35,20 @@ export const SECTION_GROUPS: readonly { label: string | null; ids: readonly Sett
   { label: msg('Tickets and pull requests'), ids: ['sources', 'reviews', 'tags'] },
 ];
 
-/** Sections drawn on another section's page (DIRECTION §9), each under its heading: a deep link to one opens that page there. */
 export const PAGE_PARTS: Partial<Record<SettingsSectionId, readonly SettingsSectionId[]>> = {
   projects: ['worktree'],
   integrations: ['accounts', 'tools', 'plugins', 'triggers', 'editors'],
   advanced: ['performance', 'health', 'linux-graphics'],
 };
-/** The nav page that shows section `id`: the page it is a part of, else itself. */
 export const pageOf = (id: SettingsSectionId): SettingsSectionId =>
   (Object.keys(PAGE_PARTS) as SettingsSectionId[]).find((p) => PAGE_PARTS[p]!.includes(id)) ?? id;
 
-/** Sections of the ticket/PR lifecycle, hidden while `app.tracker_views` is off (DIRECTION §3). */
 const TRACKER_SECTIONS: readonly SettingsSectionId[] = ['sources', 'reviews', 'tags'];
 export const sectionShown = (id: SettingsSectionId): boolean =>
   settings.trackerViews || !TRACKER_SECTIONS.includes(id);
 
-/** A key with a row to show: ticket and PR keys have none while `app.tracker_views` is off. */
 export const keyShown = (path: string): boolean => settings.trackerViews || !TRACKER_KEYS.includes(path);
 
-/** Rarely changed keys: rendered under the section's collapsed "Advanced" block, still searchable. */
 export const ADVANCED: readonly string[] = [
   'app.log_level',
   'keys.list_keys',
@@ -111,8 +100,6 @@ export const ADVANCED: readonly string[] = [
 
 const advanced = new Set(ADVANCED);
 export const isAdvanced = (path: string): boolean => advanced.has(path);
-/** The key or one of its parents is in ADVANCED (the form and the search). Field.svelte keeps the exact
- *  `isAdvanced`: inside an advanced group (web, oauth) its children must still show. */
 export const underAdvanced = (path: string): boolean =>
   ADVANCED.some((a) => path === a || path.startsWith(`${a}.`));
 
@@ -152,7 +139,6 @@ export const SECTION_BLURB: Partial<Record<SettingsSectionId, string>> = {
   ),
 };
 
-/** Words the settings search matches on a section's name. */
 export const SECTION_KEYWORDS: Partial<Record<SettingsSectionId, readonly string[]>> = {
   keys: [msg('shortcut'), msg('keyboard shortcuts'), msg('keybinding'), msg('hotkey')],
   worktree: [msg('worktree')],
@@ -163,15 +149,10 @@ export const SECTION_KEYWORDS: Partial<Record<SettingsSectionId, readonly string
 export interface SectionRow {
   label: string;
   keywords?: readonly string[];
-  /** Heading shown in the breadcrumb (Section › group). */
   group?: string;
-  /** data-testid of the row in its section; none: the hit opens the section at the top. */
   anchor?: string;
 }
 
-/** Rows a section draws itself (not schema keys), for the settings search. Kept here, not in the
- *  sections: they load lazily and the search must not load them all. At most one row per section
- *  without an anchor. */
 export const SECTION_ROWS: Partial<Record<SettingsSectionId, readonly SectionRow[]>> = {
   claude: [
     {
@@ -217,5 +198,4 @@ export const SECTION_ROWS: Partial<Record<SettingsSectionId, readonly SectionRow
   tools: [{ label: msg('Add tool'), keywords: [msg('lazygit')] }],
 };
 
-/** Visible section title. */
 export const sectionLabel = (s: { id: string; label: string }): string => t(s.label);

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The work tab's ⌘. work menu host (#404, #576), and the ticket detail its title comes from; the stage
-  // strip moved into the Info drawer (#582).
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -22,13 +20,11 @@
   const item = $derived(work.get(workItemId));
   const ticketRef = $derived(item?.ticket ?? null);
   const phase = $derived(item ? phaseNow(item) : null);
-  // The title (here and in the breadcrumb) comes from the ticket's detail.
   $effect(() => {
     const ref = ticketRef;
     if (ref) untrack(() => void tickets.loadDetail(ref));
   });
 
-  // On a work tab shown in the focused window (the drawer may be closed) = Claude's reply is read (#489): Go to Claude and its pane land on this tab.
   $effect(() => {
     const w = item;
     if (w?.claude_replied && ui.focused)
@@ -38,7 +34,6 @@
       );
   });
 
-  // Enabled plugins' work actions (PLUGINS §4): after the built-ins, no letters.
   const plugin = $derived(pluginActions('work'));
 
   async function runPlugin(commandId: string): Promise<void> {
@@ -68,7 +63,6 @@
     else void runWorkAction(id as WorkAction['id'], item);
   }
 
-  /** ⌘. is used from inside Claude or nvim: closing the menu gives the keyboard back. */
   function closeMenu(): void {
     workUi.menu = null;
     const sid = focusedSessionId();
@@ -76,7 +70,6 @@
   }
 </script>
 
-<!-- Mounted on every work tab, drawer open or not: it stamps `left_at` when the tab is left (FLOW §137). -->
 <ReturnBrief {projectId} {workItemId} />
 
 {#if menuPos}

@@ -1,5 +1,3 @@
-// A Claude pane whose session needs you (#581): a strip above the terminal with the question and its answers.
-// The terminal fits to the rows left; an answer writes to the session and the strip goes.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
@@ -8,7 +6,6 @@ test.beforeEach(({ page }) => withTracker(page));
 
 const SID = SESSIONS.shopClaude;
 
-// Status `working` plus a question is still Needs you; the options are only off over Claude's own prompt.
 async function ask(page: Page): Promise<void> {
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;
@@ -51,7 +48,6 @@ test('a question shows a strip above the terminal, which loses rows; an option a
   await expect(strip(page).getByTestId('claude-answer')).toBeVisible();
   await expect(strip(page).locator('use[href="#i-message-circle-question-mark"]')).toHaveCount(1);
   await expect(strip(page).getByRole('button', { name: 'Send', exact: true })).toBeVisible();
-  // The xterm owns the digits: the options advertise none.
   await expect(strip(page).getByRole('button', { name: 'Beta' })).not.toContainText('2');
 
   await expect.poll(() => rows(page)).toBeLessThan(before);

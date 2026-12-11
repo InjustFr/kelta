@@ -1,6 +1,3 @@
-//! The answered query set (ARCHITECTURE §7.4) against `docs/contracts/terminal-queries.md`:
-//! exact replies from the model, `SWALLOWED_QUERIES` consistency, and exactly-once over a PTY.
-
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -77,7 +74,6 @@ fn model_replies(query: &[u8]) -> Vec<Vec<u8>> {
     let mut m = TermModel::new(80, 24, 100);
     let mut out = Vec::new();
     m.advance(query, &Palette::default(), &mut out);
-    // A reply never depends on a later flush.
     m.flush_sync(&Palette::default(), &mut out);
     out.into_iter()
         .filter_map(|o| match o {
@@ -110,24 +106,20 @@ fn swallowed_queries_match_the_contract() {
         rows.iter().filter(|r| r.swallowed).map(|r| r.name.as_str()).collect();
     let proto: BTreeSet<&str> = SWALLOWED_QUERIES.iter().map(|q| q.name).collect();
     assert_eq!(doc_swallowed, proto, "docs/contracts/terminal-queries.md vs SWALLOWED_QUERIES");
-    // Every swallowed query is answered by the model (otherwise nobody would answer it).
     for r in rows.iter().filter(|r| r.swallowed) {
         assert!(r.reply.is_some(), "{} is swallowed but unanswered", r.name);
     }
-    // Every query the model answers is swallowed (the swallowed list is the exact answered set).
     let extra: Vec<&str> =
         rows.iter().filter(|r| r.reply.is_some() && !r.swallowed).map(|r| r.name.as_str()).collect();
     assert!(extra.is_empty(), "answered but not swallowed: {extra:?}");
 }
 
-/// All queries go through a real PTY: the child reads back every reply exactly once, in order.
 #[test]
 fn pty_child_reads_each_reply_exactly_once() {
     let rows = rows();
     let queries: Vec<u8> = rows.iter().flat_map(|r| r.query.clone()).collect();
     let expected: Vec<u8> = rows.iter().filter_map(|r| r.reply.clone()).flatten().collect();
     let backends: Vec<Arc<dyn PtyBackend>> = vec![Arc::new(PortablePty), Arc::new(RustixPty)];
-    // Backends side by side: each waits out the 1 s read timeout.
     std::thread::scope(|s| {
         for b in backends {
             let (queries, expected) = (&queries, &expected);

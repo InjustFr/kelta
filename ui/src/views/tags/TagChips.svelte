@@ -4,7 +4,6 @@
   import type { TagKind } from '$lib/stores/tags.svelte';
   import { resolveProjectColor } from '$lib/theme';
 
-  // An item's local tags (#349), as small chips in the tag's colour.
   let { kind, itemKey }: { kind: TagKind; itemKey: string } = $props();
 </script>
 

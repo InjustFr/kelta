@@ -11,10 +11,8 @@ autotests = false
 
 [features]
 default = []
-# openpty/fork fallback backend instead of portable-pty.
 rustix-pty = []
 
-# Session daemon (ARCHITECTURE D3): owns the PTYs so sessions survive quitting the app.
 [[bin]]
 name = "keltad"
 path = "src/bin/keltad.rs"
@@ -30,7 +28,6 @@ tracing = { workspace = true }
 base64 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-# keltad binary only (log to the file the app hands it as stderr).
 tracing-subscriber = { workspace = true }
 kelta-workspace-hack.workspace = true
 
@@ -52,7 +49,6 @@ workspace = true
 name = "it"
 path = "tests/it/main.rs"
 
-# Measure whole-process RSS/threads: they must run alone, not beside the other tests.
 [[test]]
 name = "history"
 

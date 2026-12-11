@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Make this a work item (#502, FLOW §4.3): a running Claude session becomes a ticket item (the item
-  // its MCP `claim_ticket` would make) or a scratch item on a worktree. It keeps its conversation and cwd.
   import { t } from '$lib/i18n/index.svelte';
   import type { SheetProps } from '$app/registry';
   import type { SessionId, TicketItem } from '$lib/gen';
@@ -26,8 +24,6 @@
   let busy = $state(false);
   let failure = $state<string | null>(null);
 
-  // shortcut: offers the session's folder and the repo checkouts only (no `git worktree list` command);
-  // another worktree is typed and Core refuses a path that is not one. Upgrade with a worktree-list command.
   const options = $derived.by(() => {
     const out: { value: string; label: string }[] = s
       ? [{ value: s.cwd, label: t('Session folder: {path}', { path: s.cwd }) }]
@@ -52,7 +48,7 @@
       work.upsert(item);
       toasts.info(t('{branch} is now a work item', { branch: item.branch }));
       onclose();
-      await goToWork(item); // opening the item moves the session beside the editor
+      await goToWork(item);
     } catch (err) {
       failure = toIpcError('session_claim', err).message;
     } finally {

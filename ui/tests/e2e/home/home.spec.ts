@@ -1,4 +1,3 @@
-// Home (#658): every work item grouped by project, each on its own line track, with the keys.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS } from '../shell/helpers';
@@ -105,7 +104,6 @@ async function phase(page: Page, id: string, to: string): Promise<void> {
   );
 }
 
-/** Boots, adds a Failed session and an outside-Kelta one (the mock has neither), and opens Home. */
 async function open(page: Page): Promise<void> {
   await boot(page);
   await page.evaluate(
@@ -133,7 +131,6 @@ async function open(page: Page): Promise<void> {
         preview: 'Reading files',
         updated_at: '2026-10-09T08:00:00Z',
       };
-      // The stalled run and the one that just ended lose their session: the ended one stays Finished.
       for (const id of ['wf_b2c3d4e5', 'wf_d4e5f6a7'])
         mock.state.workflowRuns.find((r) => r.run_id === id)!.session_uuid =
           '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a00ff';
@@ -328,7 +325,6 @@ test('a session enters Needs you; its row moves to the top of its project only a
   expect(before.indexOf(quiet)).toBeGreaterThan(0);
   await needs(page, quiet);
   await expect(row(page, quiet)).toHaveAttribute('data-state', 'needs');
-  // The list has focus: nothing moves.
   const held = await laneIds(page, 'shop');
   expect(held.filter((id) => before.includes(id))).toEqual(before.filter((id) => held.includes(id)));
   expect(held.indexOf(quiet)).toBeGreaterThan(0);

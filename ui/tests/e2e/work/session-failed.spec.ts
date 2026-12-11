@@ -1,4 +1,3 @@
-// The failed landing (#671): the page of a failed run opens on why, the red station and the log; 1 retries, 2 opens the terminal.
 import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';

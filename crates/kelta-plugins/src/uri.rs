@@ -1,14 +1,9 @@
-//! `kelta-plugin://<plugin-id>/<path>` scheme handler (ARCHITECTURE §11.3): serves only
-//! canonicalized files inside an enabled plugin's directory (no `..`, no encoded traversal, no
-//! symlink escape), with a MIME type and the per-plugin CSP on **every** response.
-
 use std::path::{Component, Path, PathBuf};
 
 use axum::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
 use crate::PluginHost;
 
-/// Content-Security-Policy for plugin screens (ARCHITECTURE §11.3).
 pub fn csp(plugin_id: &str) -> String {
     format!(
         "default-src 'self' kelta-plugin://{plugin_id}; script-src kelta-plugin://{plugin_id}; \
@@ -17,7 +12,6 @@ pub fn csp(plugin_id: &str) -> String {
     )
 }
 
-/// Percent-decode; `None` on malformed escapes or a decoded NUL.
 fn percent_decode(s: &str) -> Option<String> {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -52,7 +46,6 @@ pub fn split_uri(uri: &axum::http::Uri) -> Option<(String, String)> {
     Some((host.to_owned(), path.trim_start_matches('/').to_owned()))
 }
 
-/// Resolve a request path inside `root` (canonical). `None` = refused.
 pub fn resolve_path(root: &Path, raw: &str) -> Option<PathBuf> {
     let decoded = percent_decode(raw)?;
     if decoded.contains('\\') {
@@ -108,7 +101,6 @@ fn text(plugin_id: &str, status: StatusCode, msg: &str) -> Response<Vec<u8>> {
     respond(plugin_id, status, msg.as_bytes().to_vec(), "text/plain; charset=utf-8")
 }
 
-/// Serve a request.
 pub fn handle(host: &PluginHost, req: Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((id, rel)) = split_uri(req.uri()) else {
         return text("", StatusCode::BAD_REQUEST, "bad request");

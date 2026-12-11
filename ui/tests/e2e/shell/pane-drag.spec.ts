@@ -1,4 +1,3 @@
-// Drag a pane by its header to reorganise the layout (ticket #341).
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf } from './helpers';
@@ -12,10 +11,8 @@ const paneIds = (page: Page) =>
       e.getAttribute('data-pane-id'),
     ),
   );
-/** Pane ids of the saved layout's tabs (what a restart loads). */
 async function savedTabs(page: Page): Promise<string[][]> {
   const saves = await callsOf(page, 'layout_save');
-  // The save is debounced: before the first one there are no tabs yet, so polls retry.
   const layout = (saves.at(-1)?.args as { layout: { tabs: { root: unknown }[] } } | undefined)?.layout;
   if (!layout) return [];
   const ids = (n: unknown): string[] => {
@@ -25,7 +22,6 @@ async function savedTabs(page: Page): Promise<string[][]> {
   return layout.tabs.map((t) => ids(t.root));
 }
 
-/** Drags pane `from` by its header onto pane `to` at the fraction (`fx`, `fy`) of its box. */
 async function dragOver(page: Page, from: number, to: number, fx: number, fy: number): Promise<void> {
   const h = (await header(page, from).boundingBox())!;
   const box = (await panes(page).nth(to).boundingBox())!;
@@ -48,7 +44,6 @@ test.describe('pane drag and drop', () => {
     const [a, b] = await paneIds(page);
     const attaches = (await callsOf(page, 'session_attach')).length;
     await dragOnto(page, 1, 0, 0.5, 0.95);
-    // b now sits below a: same x, stacked; it keeps the focus.
     await expect
       .poll(async () => (await panes(page).nth(0).boundingBox())!.height)
       .toBeLessThan((await page.getByTestId('panes').boundingBox())!.height * 0.7);
@@ -59,7 +54,6 @@ test.describe('pane drag and drop', () => {
     expect(Math.round(boxA.x)).toBe(Math.round(boxB.x));
     expect(boxA.y).toBeLessThan(boxB.y);
     await expect(page.locator(`[data-pane-id="${b}"]`)).toHaveAttribute('data-focused', 'true');
-    // Same sessions, same views: nothing spawned, killed or re-attached.
     expect((await callsOf(page, 'session_attach')).length).toBe(attaches);
     expect((await callsOf(page, 'session_spawn')).length).toBe(0);
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
@@ -70,7 +64,6 @@ test.describe('pane drag and drop', () => {
     await boot(page);
     const [a, b] = await paneIds(page);
     await dragOnto(page, 0, 1, 0.5, 0.5);
-    // One poll for both boxes: reading b's x before the swap made the bound stale.
     await expect
       .poll(async () => {
         const [boxA, boxB] = await Promise.all(
@@ -90,7 +83,6 @@ test.describe('pane drag and drop', () => {
     await expect(page.locator(`[data-pane-id="${a}"]`)).toHaveAttribute('data-focused', 'true');
     await expect.poll(async () => (await savedTabs(page))[0]).toEqual([b]);
 
-    // The free space below the rows: a new tab.
     await expect(panes(page)).toHaveCount(2);
     const list = (await page.getByTestId('sidebar-list').boundingBox())!;
     await page
@@ -113,7 +105,6 @@ test.describe('pane drag and drop', () => {
     await expect(page.getByTestId('pane-drop-layer')).toHaveCount(0);
     await page.mouse.up();
     expect(await paneIds(page)).toEqual(before);
-    // The press may save its focus change (debounced), never a move.
     await page.waitForTimeout(700);
     if ((await callsOf(page, 'layout_save')).length > 0) expect((await savedTabs(page))[0]).toEqual(before);
   });

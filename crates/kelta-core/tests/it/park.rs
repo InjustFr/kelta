@@ -1,7 +1,3 @@
-//! Park (#142): the item's Claude goes Dormant (process killed, conversation kept) and resumes on
-//! the next attach; an nvim that cannot be checked for unsaved buffers keeps running; auto-park
-//! fires only on a done + seen Claude and input cancels it.
-
 use std::time::Duration;
 
 use crate::common::*;
@@ -38,7 +34,6 @@ fn ch(status: S) -> StatusChange {
     StatusChange { status, preview: None, file_edited: None, raw_event: "t".into(), session_uuid: None }
 }
 
-/// The sample item (sessions SID = Claude, SID2 = nvim) in the store, its Claude spawned.
 async fn seed(h: &H, root: &std::path::Path) -> WorkItem {
     let mut item = kelta_proto::samples::work_item();
     item.repo_id = "main".into();
@@ -69,7 +64,6 @@ async fn park_frees_claude_and_reopen_resumes_the_conversation() {
     let tmp = tempfile::tempdir().unwrap();
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
     let item = seed(&h, tmp.path()).await;
-    // An nvim whose socket does not answer cannot be checked for unsaved buffers: it is kept.
     let sock = tmp.path().join("gone.sock");
     let nvim = req(
         SID2,
@@ -99,7 +93,6 @@ async fn park_frees_claude_and_reopen_resumes_the_conversation() {
         .count();
     assert_eq!(live_claude, 0, "the Claude slot is free");
 
-    // Showing it again: the same conversation, resumed.
     h.core.session_attach(&sid, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     let args = h.term.with_session(&sid, |s| s.spec.args.clone()).unwrap();
     let at = args.iter().position(|a| a == "--resume").expect("--resume");
@@ -131,7 +124,6 @@ async fn a_closed_dormant_claude_frees_its_id_but_live_sessions_keep_theirs() {
     h.core.session_spawn(spawn()).await.expect("the closed session's id is free again");
     assert_eq!(lifecycle(&h, SID), Lifecycle::Live);
 
-    // Two live sessions never share an id, nor a sid8 (same last 8 hex chars).
     let e = h.core.session_spawn(spawn()).await.unwrap_err();
     assert!(e.message.contains("already in use"), "{}", e.message);
     let same_sid8 =
@@ -174,11 +166,9 @@ async fn auto_park_only_after_done_and_seen_and_input_restarts_it() {
     settle().await;
     assert_eq!(lifecycle(&h, SID), Lifecycle::Live, "input cancels the first clock");
 
-    // Showing the pane sends a focus report: not input.
     h.core.session_write(&sid, b"\x1b[I").await.unwrap();
     // idle_prompt ~60 s after Stop: still parkable.
     h.core.session_apply_hook(&sid, ch(S::WaitingUser)).await.unwrap();
-    // Input re-armed the clock: it fires 60 s after the keystroke.
     tokio::time::sleep(Duration::from_secs(20)).await;
     settle().await;
     for _ in 0..50 {

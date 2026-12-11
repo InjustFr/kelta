@@ -13,9 +13,6 @@
 </script>
 
 <script lang="ts">
-  // The selected item's brief in a side panel (#399): what it is and where it stands, the primary action
-  // filled, the two likely next ones, the rest behind "N more actions" (`.`), then Claude's last message
-  // and the facts. Now uses it; Tickets and Reviews reuse it (#400, #401).
   import type { Snippet } from 'svelte';
 
   import { t, tn } from '$lib/i18n/index.svelte';
@@ -25,33 +22,21 @@
 
   interface Props {
     id?: string;
-    /** Next to the id. */
     project?: string | null;
     title: string;
-    /** The line track under the title. */
     stage?: Stage;
-    /** The project's stored colour, for the track. */
     color?: string | null;
-    /** Where it stands, in a sentence. */
     where?: string;
-    /** Filled, first. */
     primary?: BriefAction | null;
-    /** The primary outlined, not filled: its step is taken elsewhere (my PRs in Pull requests: the Queue). */
     quiet?: boolean;
-    /** In likely order: the first two show, the rest wait behind "N more actions". */
     actions?: BriefAction[];
-    /** The rest are shown (`.` toggles it). */
     more?: boolean;
     message?: string;
     facts?: Fact[];
-    /** A run under way: its button spins. */
     busy?: boolean;
     testid?: string;
-    /** Under `where`, before the actions (Reviews: the branch; the Queue: Claude's question). */
     sub?: Snippet;
-    /** Under Claude's message (the Queue: the reply field, #414). */
     reply?: Snippet;
-    /** After the facts (Reviews: review status, change map, description). */
     children?: Snippet;
   }
 
@@ -78,11 +63,9 @@
   const SHOWN = 2;
   const rest = $derived(actions.length - SHOWN);
 
-  // The message folds after 6 lines (#414); unfolded only for the message it was opened on.
   let openFor = $state<string | null>(null);
   const expanded = $derived(openFor === message);
   let overflows = $state(false);
-  /** `e` in the Queue (#417): folds or unfolds Claude's message, as its Show more button. */
   export function toggleMessage(): void {
     openFor = expanded ? null : message;
   }
@@ -242,7 +225,6 @@
     filter: brightness(1.1);
   }
 
-  /* The key cap follows the text colour, at full strength (#399: dimmed caps fell under 3:1). */
   .btn :global(.k-kbd) {
     flex: none;
     color: inherit;

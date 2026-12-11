@@ -1,6 +1,3 @@
-// Reviews (#401): one list in sections by what I can do, stacks in merge order, and the review state in
-// words. Pure.
-
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import type { Review, ReviewItem } from '$lib/gen';
 import { reviewKey } from '$lib/stores/reducers';
@@ -20,16 +17,13 @@ export const SECTIONS: {
   { id: 'mine', label: msg('Yours, as reviewers see them'), quiet: true },
 ];
 
-/** Where a PR sits in its stack: `depth` 0 is a base; `parent` is the PR it merges into. */
 export interface Stacked {
   item: ReviewItem;
   depth: number;
   parent: ReviewItem | null;
-  /** PRs stacked on this one, itself included (1: no stack). */
   size: number;
 }
 
-/** PRs in merge order: a PR whose base is another listed PR's head follows it, one step deeper. */
 export function stackOrder(items: readonly ReviewItem[]): Stacked[] {
   const head = (i: ReviewItem) => `${i.review.ref.account}|${i.review.ref.repo}|${i.review.source_branch}`;
   const base = (i: ReviewItem) => `${i.review.ref.account}|${i.review.ref.repo}|${i.review.target_branch}`;
@@ -48,7 +42,7 @@ export function stackOrder(items: readonly ReviewItem[]): Stacked[] {
   const out: Stacked[] = [];
   const seen = new Set<ReviewItem>();
   const walk = (i: ReviewItem, depth: number, parent: ReviewItem | null) => {
-    if (seen.has(i)) return; // a cycle of bases: each PR once
+    if (seen.has(i)) return;
     seen.add(i);
     out.push({ item: i, depth, parent, size: size(i, new Set()) });
     for (const c of children.get(i) ?? []) walk(c, depth + 1, i);
@@ -58,7 +52,6 @@ export function stackOrder(items: readonly ReviewItem[]): Stacked[] {
   return out;
 }
 
-/** The sections' PRs: asked of me, the team's (not mine) by draft, then mine; each PR once. */
 export function sectionItems(
   asked: readonly ReviewItem[],
   team: readonly ReviewItem[],
@@ -74,7 +67,6 @@ export function sectionItems(
   };
 }
 
-/** "No review yet, nobody requested", "1 approval, 2 reviewers still requested". */
 export function reviewState(rv: Pick<Review, 'reviewers' | 'waiting_on' | 'decision'>): string {
   const n = (s: string) => rv.reviewers.filter((r) => r.state === s).length;
   const [approvals, changes, comments] = [n('approved'), n('changes_requested'), n('commented')];
@@ -83,7 +75,6 @@ export function reviewState(rv: Pick<Review, 'reviewers' | 'waiting_on' | 'decis
     approvals > 0 ? tn('{n} approval', '{n} approvals', approvals) : '',
     comments > 0 ? tn('{n} comment', '{n} comments', comments) : '',
   ].filter(Boolean);
-  // A host that lists no reviewers still says approved / changes requested.
   if (done.length === 0 && rv.decision === 'approved') done.push(t('Approved'));
   if (done.length === 0 && rv.decision === 'changes_requested') done.push(t('Changes requested'));
   const asked = rv.waiting_on.length;
@@ -98,7 +89,6 @@ export function reviewState(rv: Pick<Review, 'reviewers' | 'waiting_on' | 'decis
   return [...done, rest].join(', ');
 }
 
-/** The row's state: draft or the review state, then where it sits in its stack. */
 export function rowState(s: Stacked): string {
   const rv = s.item.review;
   const stack = s.parent
@@ -109,16 +99,13 @@ export function rowState(s: Stacked): string {
   return [rv.draft ? t('Draft') : reviewState(rv), stack].filter(Boolean).join(', ');
 }
 
-/** Days since the PR opened (its last update when the host gives no open date). */
 export function openDays(rv: Pick<Review, 'created_at' | 'updated_at'>, now = Date.now()): number {
   const at = Date.parse(rv.created_at ?? rv.updated_at);
   return Number.isNaN(at) ? 0 : Math.max(0, Math.floor((now - at) / 86_400_000));
 }
 
-/** Team PRs open longer than this are highlighted. */
 export const STALE_DAYS = 14;
 
-/** My PR's next step as the Queue words it (Fix with Claude, Nudge Bob); '' when it waits on nobody. */
 export function ownStep(rv: Pick<Review, 'decision' | 'ci' | 'waiting_on'>): string {
   if (rv.decision === 'changes_requested') return t('Fix with Claude');
   if (rv.ci === 'failure' || rv.ci === 'error') return t('Send failures to Claude');

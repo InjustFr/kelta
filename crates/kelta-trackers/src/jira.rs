@@ -28,7 +28,6 @@ use crate::common::{
     self, COMMENT_LIMIT, category_from_name, columns_from_binding, columns_from_statuses, idstr, s,
 };
 
-/// Cloud `search/jql` is cut after this many pages even if the server keeps returning tokens.
 pub const MAX_CLOUD_PAGES: u32 = 20;
 const PAGE_SIZE: u32 = 50;
 const LIST_FIELDS: &[&str] = &[
@@ -55,12 +54,10 @@ struct Lookups {
     points: Vec<String>,
     flagged: Option<String>,
     priorities: Vec<String>,
-    /// Every field (id, name), for `Source.fields` (#351).
     all: Vec<SourceField>,
 }
 
 impl Lookups {
-    /// `LIST_FIELDS` plus the discovered custom fields.
     fn fields(&self) -> Vec<&str> {
         let mut f = LIST_FIELDS.to_vec();
         f.extend(self.sprint.as_deref().into_iter().chain(self.points.iter().map(String::as_str)));
@@ -68,7 +65,6 @@ impl Lookups {
         f
     }
 
-    /// [`Self::fields`] plus the chosen ones this Jira has: an unknown id is left out, not a list error.
     fn with_chosen<'a>(&'a self, chosen: &'a [SourceField]) -> Vec<&'a str> {
         let mut f = self.fields();
         f.extend(chosen.iter().filter(|c| self.all.iter().any(|a| a.id == c.id)).map(|c| c.id.as_str()));
@@ -89,8 +85,6 @@ fn field_text(v: &Value) -> Option<String> {
     Some(t).filter(|t| !t.trim().is_empty())
 }
 
-/// The chosen fields of an issue's `fields` that have a value, in the source's order. Fields Kelta
-/// already reads into the ticket (assignee, status, sprint, ...) are left out: they show already (#373).
 fn chosen_fields(f: &Value, chosen: &[SourceField], lk: &Lookups) -> Vec<TicketField> {
     let built_in = lk.fields();
     chosen
@@ -118,7 +112,6 @@ pub struct JiraTracker {
     me: Mutex<Option<User>>,
 }
 
-/// Flavor-specific request context.
 struct Api {
     flavor: Flavor,
     auth: Authed,
@@ -156,7 +149,6 @@ impl JiraTracker {
         })
     }
 
-    /// Resolved flavor (detects once when `flavor = auto`).
     pub async fn flavor(&self) -> Result<Flavor, KeltaError> {
         self.flavor
             .get_or_try_init(|| async {
@@ -179,7 +171,6 @@ impl JiraTracker {
                 Some(_) => Flavor::Dc,
                 None => self.guess_from_host(),
             }),
-            // Offline stays an error (and is not cached); anything else falls back to the host name.
             Err(e) if matches!(e.code, ErrorCode::Network | ErrorCode::Timeout | ErrorCode::RateLimited) => {
                 Err(e)
             }
@@ -248,11 +239,9 @@ impl JiraTracker {
         Status { id: v.get("id").and_then(idstr).unwrap_or_default(), name, category }
     }
 
-    /// Custom field ids and priority ranks; only an unreachable server is an error, a refusal just means "none".
     async fn lookups(&self, api: &Api) -> Result<&Lookups, KeltaError> {
         self.lookups
             .get_or_try_init(|| async {
-                // Only a refusal means "none"; anything else (5xx, 401, network) is retried on the next call.
                 let soft = |r: Result<Value, KeltaError>| match r {
                     Err(e) if matches!(e.code, ErrorCode::PermissionDenied | ErrorCode::NotFound) => {
                         Ok(Value::Null)
@@ -363,7 +352,6 @@ impl JiraTracker {
         self.ticket_from(self.account(), &v, lk)
     }
 
-    /// Cloud cursor: `"<pages fetched>:<nextPageToken>"` so the 20-page cap survives across calls.
     fn decode_cloud_cursor(c: Option<Cursor>) -> Result<(u32, Option<String>), KeltaError> {
         match c {
             None => Ok((0, None)),
@@ -375,7 +363,6 @@ impl JiraTracker {
         }
     }
 
-    /// Comments of an issue, oldest first, last [`COMMENT_LIMIT`].
     fn comments_from(&self, flavor: Flavor, issue: &Value) -> Vec<Comment> {
         let list =
             issue.pointer("/fields/comment/comments").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -422,7 +409,6 @@ impl JiraTracker {
         if errors.is_empty() {
             return err;
         }
-        // Best effort: enrich with field names and allowed values from the transition metadata.
         let meta = api
             .json(
                 HttpRequest::get(api.url(&format!("/issue/{}/transitions", percent_encode(key))))
@@ -476,7 +462,6 @@ pub(crate) fn normalize_time(t: &str) -> String {
     t.to_owned()
 }
 
-/// `2h`, `2h 30m`, `45m`.
 fn duration(secs: u64) -> String {
     let (h, m) = (secs / 3600, secs % 3600 / 60);
     match (h, m) {
@@ -527,7 +512,6 @@ impl Tracker for JiraTracker {
             comment: true,
             transitions_need_fetch: true,
             projects_v2: false,
-            // core-filled per source
             block: false,
         }
     }
@@ -671,7 +655,6 @@ impl Tracker for JiraTracker {
                     .map(|a| a.iter().filter_map(|x| x.get("id").and_then(idstr)).collect())
                     .unwrap_or_default();
                 let members: Vec<&Status> = statuses.iter().filter(|st| ids.contains(&st.id)).collect();
-                // The board column takes the category of its first known status, else its own name.
                 let category =
                     members.first().map(|m| m.category).unwrap_or_else(|| category_from_name(&name));
                 out.push(Column {
@@ -856,7 +839,6 @@ impl Tracker for JiraTracker {
             who: None,
             current_iteration: false,
             status: None,
-            // already in `jql`
             board_id: None,
             statuses: None,
             ..view.clone()
@@ -872,7 +854,6 @@ impl Tracker for JiraTracker {
             Flavor::Cloud => adf::markdown_to_adf(body_md),
             Flavor::Dc => json!(body_md),
         };
-        // shortcut: always a `Task` (the default type of Jira Software projects), add a type picker if a project lacks it.
         let fields = json!({
             "project": {"key": key},
             "summary": title,
@@ -986,13 +967,10 @@ impl Tracker for JiraTracker {
 }
 
 impl JiraTracker {
-    /// The view's own JQL, else a default built from its board / project (newest first), narrowed to the
-    /// view's board and statuses.
     async fn base_jql(&self, view: &TrackerView) -> Result<String, KeltaError> {
         let closed = view.status.as_deref() == Some("closed");
         let board = match view.board_id {
             Some(board) => {
-                // shortcut: the board's filter only; a kanban board's `subQuery` is ignored.
                 let conf = self
                     .api()
                     .await?
@@ -1011,7 +989,6 @@ impl JiraTracker {
         let mut extra = Vec::new();
         let base = if let Some(j) = view.jql.as_deref().filter(|j| !j.trim().is_empty()) {
             extra.extend(board);
-            // `closed` (the core's recently-done fetch) flips the view's own open clause; other JQL is kept.
             if closed { j.replace(OPEN, DONE) } else { j.to_owned() }
         } else {
             let cond = board.unwrap_or_else(|| {
@@ -1021,7 +998,6 @@ impl JiraTracker {
                     None => String::new(),
                 }
             });
-            // open tickets only, like the other providers; `status = "*"` lists every state
             let cond = if cond.is_empty() || view.status.as_deref() == Some("*") {
                 cond
             } else if closed {
@@ -1031,7 +1007,6 @@ impl JiraTracker {
             };
             format!("{cond} ORDER BY updated DESC")
         };
-        // The recently-done fetch ignores the statuses: they pick among the open ones.
         if let Some(st) = view.statuses.as_ref().filter(|s| !s.is_empty() && !closed) {
             let names: Vec<String> =
                 st.iter().map(|s| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))).collect();
@@ -1057,7 +1032,6 @@ impl JiraTracker {
             .unwrap_or_default())
     }
 
-    /// Statuses relevant to the binding: the project's (JQL `project = KEY`) or all of them.
     async fn statuses(&self, api: &Api, b: &TrackerBinding) -> Result<Vec<Status>, KeltaError> {
         let project = b.views.iter().filter_map(|v| v.jql.as_deref()).find_map(project_key_from_jql);
         let mut out: Vec<Status> = Vec::new();
@@ -1084,8 +1058,6 @@ impl JiraTracker {
     }
 }
 
-/// `project = SHOP`, `project in (SHOP, OPS)`, `project = "SHOP"` → first key.
-/// The JQL clause that keeps a list to open tickets.
 const OPEN: &str = "statusCategory != Done";
 const DONE: &str = "statusCategory = Done";
 
@@ -1099,11 +1071,9 @@ pub(crate) fn project_key_from_jql(jql: &str) -> Option<String> {
     re.captures(jql).map(|c| c[1].to_owned())
 }
 
-/// Split a trailing `ORDER BY ...` off a JQL string: (conditions, order clause).
 fn split_order_by(jql: &str) -> (&str, &str) {
     static RE: std::sync::OnceLock<Option<regex::Regex>> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"(?i)\border\s+by\b").ok()).as_ref();
-    // The last match outside a quoted string (one open quote char at a time, `\` escapes).
     let (mut open, mut esc) = (None::<char>, false);
     let mut quoted = Vec::with_capacity(jql.len());
     for c in jql.chars() {
@@ -1123,7 +1093,6 @@ fn split_order_by(jql: &str) -> (&str, &str) {
     }
 }
 
-/// AND `clauses` onto `base`, keeping its `ORDER BY` last.
 fn and_jql(base: &str, clauses: &[String]) -> String {
     if clauses.is_empty() {
         return base.to_owned();
@@ -1134,8 +1103,6 @@ fn and_jql(base: &str, clauses: &[String]) -> String {
     format!("{} {order}", parts.join(" AND ")).trim_end().to_owned()
 }
 
-/// AND the `who` / current-sprint clauses onto `base`, keeping its `ORDER BY` last. Untouched when there is
-/// nothing to add (`who` None keeps the legacy JQL as written).
 fn compose_jql(base: &str, who: Option<Who>, iteration: bool) -> String {
     let extra: Vec<&str> = [
         match who {
@@ -1152,7 +1119,6 @@ fn compose_jql(base: &str, who: Option<Who>, iteration: bool) -> String {
         return base.to_owned();
     }
     let (cond, order) = split_order_by(base);
-    // A pane-level who overrides the view's own `assignee = currentUser()` (onboarding writes one).
     static ME: std::sync::OnceLock<Option<regex::Regex>> = std::sync::OnceLock::new();
     let me = ME.get_or_init(|| {
         regex::Regex::new(
@@ -1162,7 +1128,6 @@ fn compose_jql(base: &str, who: Option<Who>, iteration: bool) -> String {
     });
     let stripped;
     let cond = match me {
-        // shortcut: only a plain AND chain is rewritten (an OR may bind differently), grow it if views need more.
         Some(re) if who.is_some() && !cond.to_lowercase().contains(" or ") => {
             stripped = re.replace_all(cond, "").trim().to_owned();
             stripped.as_str()
@@ -1184,33 +1149,27 @@ mod tests {
     #[test]
     fn jql_composition() {
         let c = compose_jql;
-        // No who, no iteration: as written.
         assert_eq!(c("project = A ORDER BY rank", None, false), "project = A ORDER BY rank");
         assert_eq!(c("project = A", Some(Who::Anyone), false), "project = A");
-        // Each who, with and without ORDER BY (any case), and the OR-safe parentheses.
         assert_eq!(
             c("project = A OR project = B order  by updated DESC", Some(Who::Mine), false),
             "(project = A OR project = B) AND assignee = currentUser() order  by updated DESC"
         );
         assert_eq!(c("project = A", Some(Who::Unassigned), false), "(project = A) AND assignee is EMPTY");
-        // Iteration alone and combined; an ORDER BY-only base drops the empty condition.
         assert_eq!(c("project = A", None, true), "(project = A) AND sprint in openSprints()");
         assert_eq!(
             c(" ORDER BY updated DESC", Some(Who::Mine), true),
             "assignee = currentUser() AND sprint in openSprints() ORDER BY updated DESC"
         );
-        // An `order by` inside a quoted string is not the clause.
         assert_eq!(
             c("summary ~ \"order by\" ORDER BY key", Some(Who::Mine), false),
             "(summary ~ \"order by\") AND assignee = currentUser() ORDER BY key"
         );
         assert_eq!(split_order_by("a = 1").1, "");
-        // An apostrophe inside a double-quoted string does not hide the real ORDER BY.
         assert_eq!(
             c("text ~ \"can't login\" ORDER BY created", Some(Who::Mine), false),
             "(text ~ \"can't login\") AND assignee = currentUser() ORDER BY created"
         );
-        // Onboarding's own `assignee = currentUser()` yields to the pane-level who.
         let ob = "project = X AND assignee = currentUser() AND statusCategory != Done";
         assert_eq!(
             c(ob, Some(Who::Mine), false),

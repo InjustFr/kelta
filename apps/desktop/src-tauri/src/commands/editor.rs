@@ -1,7 +1,3 @@
-//! `editor` commands — editor integration (owner: L6, ARCHITECTURE §6).
-//!
-//! Thin delegation to `kelta_work::WorkService` (through `Core::work()`).
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -39,7 +35,6 @@ pub async fn editor_quickfix(
     core.work().editor_quickfix(target, &files).await
 }
 
-/// Terminal file links: which of these absolute paths exist (one call per hovered line).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn fs_exists(paths: Vec<PathBuf>) -> Res<Vec<bool>> {
     Ok(paths.iter().map(|p| p.is_absolute() && p.exists()).collect())

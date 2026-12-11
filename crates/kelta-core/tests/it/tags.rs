@@ -1,5 +1,3 @@
-//! Local tags (#349): stored by core, cleaned on the way in, kept across a restart.
-
 use crate::common::*;
 use kelta_proto::model::{LocalTag, LocalTags};
 use kelta_proto::settings::Settings;

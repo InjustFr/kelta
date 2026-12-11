@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Tool picker sheet (SPEC §3.5): filter, Enter/click opens. An open that fails on a missing
-  // binary shows its install hint and "Check again" (tool_check).
   import { t } from '$lib/i18n/index.svelte';
   import { dispatch } from '$lib/actions';
   import type { SheetProps } from '$app/registry';
@@ -19,7 +17,6 @@
   import { focusedWorkItem } from '../work/fixloop.svelte';
   import { openTool } from './actions';
 
-  // `query`/`checks` seed the sheet when `tools.open` found the requested tool missing.
   let { onclose, projectId: given, query: q0, checks: c0 }: SheetProps = $props();
 
   const projectId = $derived((typeof given === 'string' ? given : null) ?? projects.activeId);
@@ -54,8 +51,6 @@
 
   async function open(t: ToolInfo): Promise<void> {
     if (!projectId) return;
-    // Home or a global view has no project to open in: `tools.open` asks, falls back to Home and activates.
-    // A `project` tool also needs a real project.
     if (
       ui.view !== null ||
       ((t.needs_project || t.scope === 'project') && projectId === (projects.home?.id ?? 'home'))
@@ -64,7 +59,6 @@
       void dispatch('tools.open', { tool_id: t.id });
       return;
     }
-    // The active tab's work item, as `tools.open` sends: only meaningful in the shown project.
     const workItemId = projectId === projects.activeId ? focusedWorkItem() : null;
     const r = await openTool(projectId, t, { work_item_id: workItemId });
     if (r === true) onclose();

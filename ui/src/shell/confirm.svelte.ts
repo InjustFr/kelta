@@ -1,6 +1,3 @@
-// Confirmation dialogs (destructive actions only, ARCHITECTURE §12.2). `confirms.ask()` resolves
-// with the id of the chosen action, or null when dismissed. The shell renders the current request.
-
 export interface ConfirmAction {
   id: string;
   label: string;
@@ -10,11 +7,9 @@ export interface ConfirmAction {
 export interface ConfirmRequest {
   title: string;
   body: string;
-  /** Extra lines (file names, session names…). */
   details?: string[];
   actions: ConfirmAction[];
   tone?: 'default' | 'danger';
-  /** Label of a checkbox under the body ("Don't ask again"); read it with `askChecked`. */
   checkbox?: string;
 }
 
@@ -29,7 +24,6 @@ interface Pending extends ConfirmRequest {
 
 export class ConfirmStore {
   current = $state<Pending | null>(null);
-  /** The current request's checkbox; every request starts unchecked. */
   checked = $state(false);
   #queue: Pending[] = [];
 
@@ -62,7 +56,6 @@ export interface PromptRequest {
   label: string;
   value?: string;
   confirmLabel?: string;
-  /** `password` masks the input (passphrases). */
   type?: 'text' | 'password';
 }
 
@@ -91,11 +84,9 @@ export class PromptStore {
 
 export const prompts = new PromptStore();
 
-/** Inline confirm (#661), no modal: a destructive key arms the row or button `id`, which shows its question in place; the same key again confirms, Esc keeps. */
 export class InlineConfirmStore {
   pending = $state<string | null>(null);
 
-  /** True on the second press for the same id; the first press (or one on another id) arms it. */
   press(id: string): boolean {
     const again = this.pending === id;
     this.pending = again ? null : id;

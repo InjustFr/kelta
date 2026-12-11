@@ -1,4 +1,3 @@
-// Session page layout (#721): no empty right column, the 1280 breakpoint, toasts under the header.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, clippedText, dispatch, SESSIONS } from '../shell/helpers';

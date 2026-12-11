@@ -1,4 +1,3 @@
-// The one palette (⌘K, ⌘P too: Work, Actions, Settings), the Home chords, ⌘J (attention.next) and the jumplist across projects.
 import { expect, test } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
@@ -9,7 +8,6 @@ test.describe('palette', () => {
   test('jumps to an editor of another project and focuses its pane', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+K');
-    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
     await page.getByTestId('palette-input').fill('billing nvim');
     await page
@@ -61,7 +59,7 @@ test.describe('palette', () => {
   test('⌘K shows the first row selected in the first frame, with no open animation (#660)', async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' }); // the config reduces motion (#398); measure the real CSS
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await boot(page);
     await page.evaluate(() => {
       const w = window as unknown as { __firstFrame?: unknown };
@@ -296,7 +294,6 @@ test.describe('palette', () => {
   test('⌘P opens the one palette; a project row switches to it (#660)', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Control+Shift+P');
-    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
     await expect(page.getByTestId('palette').locator('.group').first()).toHaveText('Work');
     await page.getByTestId('palette-input').fill('kelta tools');
@@ -330,7 +327,6 @@ test.describe('palette', () => {
   }) => {
     await boot(page);
     const focused = page.locator('[data-testid="pane"][data-focused="true"] [data-testid="terminal-pane"]');
-    // Focus nvim (not the default pane) so "exact pane" is tested.
     await page.locator(`[data-testid="terminal-pane"][data-session-id="${SESSIONS.shopNvim}"]`).click();
     await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopNvim);
 
@@ -341,7 +337,6 @@ test.describe('palette', () => {
       await expect(focused).toHaveAttribute('data-session-id', SESSIONS.shopNvim);
     };
 
-    // The terminal has focus and keeps Ctrl+J: the prefix reaches attention.next.
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('u');
     await expect(page.getByTestId('session-page')).toBeVisible();

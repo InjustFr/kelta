@@ -1,9 +1,3 @@
-//! Trigger engine (PLUGINS §3): bus events → `on` glob → matchers → actions, with the guards of
-//! ARCHITECTURE §11.3: chain depth ≤ 4, a trigger never fires twice within one chain, 10 runs / 60 s
-//! per trigger, `send_keys` gate. Debounce is an event-armed one-shot per trigger (the previous one
-//! is aborted). Blocking pre-events (`*.before_*`) run `blocking` triggers inline (30 s cap) and can
-//! veto or patch the operation.
-
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -25,23 +19,16 @@ use crate::matcher::{self, Compiled};
 use crate::registry::Entry;
 use crate::template::Vars;
 
-/// Max chain depth at which a trigger may still run.
 pub const MAX_CHAIN_DEPTH: u8 = 4;
-/// Runs per trigger per [`RATE_WINDOW`].
 pub const RATE_LIMIT: usize = 10;
 pub const RATE_WINDOW: Duration = Duration::from_secs(60);
-/// `send_keys`: one per session per interval.
 pub const SEND_KEYS_INTERVAL: Duration = Duration::from_secs(2);
-/// `trigger_log` capacity.
 pub const LOG_CAP: usize = 1000;
-/// Blocking triggers cap.
 pub const BLOCKING_CAP: Duration = Duration::from_secs(30);
 const SEEN_CAP: usize = 512;
 
-/// A trigger with its origin (config or plugin).
 #[derive(Clone)]
 pub(crate) struct Resolved {
-    /// Config id, or `<plugin>/<id>`.
     pub key: String,
     pub def: TriggerDef,
     pub origin: TriggerOrigin,
@@ -66,7 +53,6 @@ struct Seen {
     set: HashSet<u64>,
 }
 
-/// Mutable engine state.
 #[derive(Default)]
 pub struct Engine {
     log: Mutex<VecDeque<TriggerRun>>,
@@ -103,7 +89,6 @@ impl ChainHash for TriggerChain {
 }
 
 impl Engine {
-    /// False when this exact event was already handled (host subscription + external fan-in).
     fn first_seen(&self, ev: &BusEvent) -> bool {
         let k = event_key(ev);
         let mut s = self.seen.lock();
@@ -132,7 +117,6 @@ impl Engine {
         }
     }
 
-    /// Newest first.
     pub fn log(&self, limit: usize) -> Vec<TriggerRun> {
         self.log.lock().iter().rev().take(limit.max(1)).cloned().collect()
     }
@@ -151,7 +135,6 @@ impl Engine {
         true
     }
 
-    /// `send_keys` limiter: 1 per [`SEND_KEYS_INTERVAL`] per session.
     pub(crate) fn send_keys_ok(&self, session: &str) -> bool {
         let now = Instant::now();
         let mut m = self.send_keys.lock();
@@ -190,13 +173,11 @@ fn compile_matchers(def: &TriggerDef) -> Result<Vec<(String, Compiled)>, KeltaEr
     def.r#match.iter().map(|(k, m)| Ok((k.clone(), matcher::compile(m)?))).collect()
 }
 
-/// Turn an `on` glob into a concrete sample event name (`pr.*` → `pr.test`).
 fn sample_name(on: &str) -> String {
     on.replace('*', "test").replace('?', "x")
 }
 
 impl PluginHost {
-    /// Config triggers (effective for the project) + triggers of enabled plugins.
     pub(crate) fn resolve_triggers(&self, project: Option<&ProjectId>) -> Vec<Resolved> {
         let effective = self.settings(project);
         let global = self.settings(None);
@@ -224,7 +205,6 @@ impl PluginHost {
         out
     }
 
-    /// `activation` (PLUGINS §4): plugin triggers subscribe only once activated.
     fn plugin_listens(&self, entry: &Entry, event: &str) -> bool {
         let Some(m) = entry.manifest() else { return false };
         if m.activation.is_empty() || self.is_activated(&entry.id) {
@@ -264,7 +244,7 @@ impl PluginHost {
                 continue;
             }
             if t.def.blocking && ev.is_blocking() {
-                continue; // handled by run_blocking
+                continue;
             }
             if let Some(e) = &t.plugin
                 && !self.plugin_listens(e, &ev.name)
@@ -307,7 +287,6 @@ impl PluginHost {
         let me = self.me.clone();
         let task_key = key.clone();
         let h = tokio::spawn(async move {
-            // one-shot: trigger debounce, re-armed (previous aborted) by each matching event
             tokio::time::sleep(delay).await;
             let Some(host) = me.upgrade() else { return };
             let current = {
@@ -331,7 +310,6 @@ impl PluginHost {
         self.engine.track(h);
     }
 
-    /// Guards + sequential actions + log. Returns the run record.
     pub(crate) async fn run_trigger(
         &self,
         t: &Resolved,
@@ -411,7 +389,6 @@ impl PluginHost {
                 continue;
             }
             let mut state = BlockState::default();
-            // one-shot: 30 s cap of a blocking trigger (armed by the pre-event)
             let res = tokio::time::timeout(BLOCKING_CAP, self.run_trigger(&t, ev, Some(&mut state))).await;
             if res.is_err() {
                 let reason =
@@ -463,7 +440,6 @@ impl PluginHost {
         Ok(run)
     }
 
-    /// Wait for every trigger run spawned so far (tests and orderly shutdown).
     pub async fn settle(&self) {
         loop {
             let handles: Vec<_> = std::mem::take(&mut *self.engine.inflight.lock());

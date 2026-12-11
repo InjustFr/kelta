@@ -1,9 +1,3 @@
-//! EventBus (ARCHITECTURE §6.3): a `tokio::sync::broadcast` (capacity 1024). The trigger engine
-//! has its own subscription (`PluginHost::start`, called by core at startup). Some events are also
-//! handled by core, synchronously on publish: window focus changes (scheduler intervals),
-//! `work.updated` (relayed to the UI as `UiEvent::WorkUpdated`), and ticket writes (ticket lists
-//! refresh now).
-
 use kelta_proto::events::{BusEvent, UiEvent, bus};
 use kelta_proto::model::WorkItem;
 

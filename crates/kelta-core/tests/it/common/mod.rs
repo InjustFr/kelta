@@ -1,5 +1,4 @@
-//! Shared test harness: a `Core` wired with the `kelta_proto_testing` fakes.
-#![allow(dead_code, clippy::unwrap_used, clippy::type_complexity)] // test helpers, not #[test] fns
+#![allow(dead_code, clippy::unwrap_used, clippy::type_complexity)]
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -25,7 +24,6 @@ use kelta_proto::tracker::User;
 use kelta_proto_testing::{FakeSecrets, FakeTerminalHost, FakeUiBridge};
 use parking_lot::{Mutex, RwLock};
 
-/// In-memory settings + project CRUD.
 #[derive(Default)]
 pub struct MemConfig {
     pub global: RwLock<Settings>,
@@ -53,7 +51,6 @@ impl MemConfig {
 }
 
 impl SettingsSource for MemConfig {
-    /// Like `ConfigService`: the projects' deprecated `[project.tracker]` blocks read as sources.
     fn effective(&self, project: Option<&ProjectId>) -> Arc<Settings> {
         let mut s = self.global.read().clone();
         let legacy: Vec<ProjectConfig> =
@@ -129,7 +126,6 @@ impl ConfigBackend for MemConfig {
     }
 }
 
-/// Providers by account id.
 #[derive(Default)]
 pub struct Factory {
     pub trackers: Mutex<HashMap<AccountId, Arc<dyn Tracker>>>,
@@ -165,13 +161,10 @@ impl ProviderFactory for Factory {
     }
 }
 
-/// A code host whose review list the test mutates.
 pub struct ListHost {
     pub reviews: Mutex<Vec<Review>>,
     pub calls: Mutex<u32>,
-    /// `changed_since_last` answer (the notifications-ETag gate).
     pub changed: Mutex<bool>,
-    /// PRs no longer open (`get` answers their state; `list_reviews` omits them).
     pub ended: Mutex<Vec<(Review, PrState)>>,
 }
 
@@ -267,7 +260,6 @@ pub struct H {
     pub root: PathBuf,
 }
 
-/// Executable stubs on the test PATH (`claude`, `nvim`, `lazygit`).
 pub fn bin_dir(root: &Path) -> PathBuf {
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
@@ -328,7 +320,6 @@ pub fn account(kind: AccountKind) -> AccountConfig {
     }
 }
 
-/// Build a core in `root` (file database `root/data/kelta.db`).
 pub fn start_in(root: &Path, cfg: Arc<MemConfig>, term: Arc<FakeTerminalHost>, factory: Arc<Factory>) -> H {
     let ui = FakeUiBridge::new();
     let clip = Arc::new(MemClipboard::default());
@@ -351,8 +342,6 @@ pub fn start(root: &Path, settings: Settings, projects: Vec<ProjectConfig>) -> H
     start_in(root, MemConfig::new(settings, projects), FakeTerminalHost::new(), Arc::new(Factory::default()))
 }
 
-/// Shows `content` as the rail's global view (`None` = a project), as the UI does: through the
-/// `global` layout's active tab, its tabs kept.
 pub fn show_global(core: &Core, content: Option<PaneContent>) {
     let mut l = core.layout_get(&ProjectId::new(ProjectId::GLOBAL)).unwrap();
     l.active_tab = content.as_ref().map(|_| "view".into());
@@ -371,14 +360,12 @@ pub fn show_global(core: &Core, content: Option<PaneContent>) {
     core.layout_save(l).unwrap();
 }
 
-/// Let spawned tasks run.
 pub async fn settle() {
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }
 }
 
-/// One request over the ctl socket (the path `kelta-ctl` takes in production).
 pub async fn ctl_send(sock: &Path, req: serde_json::Value) -> serde_json::Value {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
     let mut s = tokio::net::UnixStream::connect(sock).await.unwrap();
@@ -388,7 +375,6 @@ pub async fn ctl_send(sock: &Path, req: serde_json::Value) -> serde_json::Value 
     serde_json::from_str(&line).unwrap()
 }
 
-/// `git <args>` in `dir`, unsigned, as a test identity; panics on failure.
 pub fn git(dir: &Path, args: &[&str]) {
     let out = std::process::Command::new("git")
         .args(["-c", "commit.gpgsign=false", "-c", "user.name=Kelta Test", "-c", "user.email=test@kelta.dev"])

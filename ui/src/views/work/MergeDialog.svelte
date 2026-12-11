@@ -21,7 +21,6 @@
     untrack(() => settings.value(item.project_id)?.work.pr.merge_method ?? 'squash'),
   );
   let busy = $state(false);
-  /** The host's refusal (auto-merge off for the repo, missing permission…). */
   let refused = $state<string | null>(null);
   const url = $derived(item.pr_url ?? prOf(item)?.url ?? null);
 

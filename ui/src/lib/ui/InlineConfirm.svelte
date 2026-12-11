@@ -5,7 +5,6 @@
 
   const keysOf = (chord: string) => formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+');
 
-  /** The whole sentence, for a live region (the visual span sits inside a button, which a screen reader skips). */
   export function confirmSentence(question: string, chord: string): string {
     return `${question} ${t('{keys} again, Esc to keep', { keys: keysOf(chord) })}`;
   }
@@ -14,7 +13,6 @@
 <script lang="ts">
   interface Props {
     question: string;
-    /** The chord that confirms (pressed again). */
     chord: string;
   }
 
@@ -22,7 +20,6 @@
   const keys = $derived(keysOf(chord));
 </script>
 
-<!-- The question shrinks with an ellipsis; the way out never does. -->
 <span class="k-inline-confirm" aria-hidden="true" data-testid="inline-confirm"
   ><span class="q">{question}</span><span class="tail">{t('{keys} again, Esc to keep', { keys })}</span></span
 >

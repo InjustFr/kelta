@@ -1,13 +1,3 @@
-//! Header-stripping reverse proxy for web tools (PLUGINS §2, ARCHITECTURE D14/§11.1).
-//!
-//! `/proxy/<128-bit instance>/…` → the tool's own loopback origin. Strips `X-Frame-Options` and the
-//! CSP `frame-ancestors` directive, passes WebSocket upgrades through (raw byte copy after the 101),
-//! rewrites `Location` to the proxy prefix and only ever talks to loopback upstreams.
-//!
-//! Each proxied instance is served from its own loopback listener ([`ensure_listener`]), so web
-//! tools work without knowing kelta-server's port and every tool gets a distinct origin (its iframe keeps
-//! `allow-same-origin`, so a shared origin would let one tool read another's frames and storage).
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
@@ -27,17 +17,13 @@ use tokio::net::TcpListener;
 
 use crate::util::is_loopback_host;
 
-/// Upstream of one proxied instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Upstream {
-    /// `127.0.0.1:4312`.
     pub authority: String,
-    /// `http://127.0.0.1:4312`.
     pub origin: String,
 }
 
 impl Upstream {
-    /// Parse a loopback `http://` URL. Anything else is refused.
     pub fn from_url(url: &str) -> Result<Self, KeltaError> {
         let uri: Uri =
             url.parse().map_err(|_| KeltaError::invalid(format!("invalid upstream URL `{url}`")))?;
@@ -63,11 +49,9 @@ static REGISTRY: LazyLock<RwLock<HashMap<String, Upstream>>> = LazyLock::new(|| 
 static CLIENT: LazyLock<Client<HttpConnector, Body>> =
     LazyLock::new(|| Client::builder(TokioExecutor::new()).build_http());
 
-/// Own listeners, one per instance: `instance → (port, accept task)`.
 static LISTENERS: LazyLock<Mutex<HashMap<String, (u16, tokio::task::AbortHandle)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Register `instance` → `upstream_url` (loopback only).
 pub fn register(instance: &str, upstream_url: &str) -> Result<Upstream, KeltaError> {
     if !is_instance_id(instance) {
         return Err(KeltaError::invalid("proxy instance ids are 32 hex characters"));
@@ -77,7 +61,6 @@ pub fn register(instance: &str, upstream_url: &str) -> Result<Upstream, KeltaErr
     Ok(up)
 }
 
-/// Forget `instance` and stop its own listener.
 pub fn unregister(instance: &str) {
     REGISTRY.write().remove(instance);
     if let Some((_, task)) = LISTENERS.lock().remove(instance) {
@@ -89,7 +72,6 @@ pub fn is_registered(instance: &str) -> bool {
     REGISTRY.read().contains_key(instance)
 }
 
-/// `/proxy/<instance>` + the path and query of `upstream_url`.
 pub fn proxy_path(instance: &str, upstream_url: &str) -> String {
     let rest = upstream_url
         .parse::<Uri>()
@@ -100,7 +82,6 @@ pub fn proxy_path(instance: &str, upstream_url: &str) -> String {
     format!("/proxy/{instance}{rest}")
 }
 
-/// Port of `instance`'s own loopback listener (its own origin), started on demand.
 pub async fn ensure_listener(instance: &str) -> Result<u16, KeltaError> {
     if !is_registered(instance) {
         return Err(KeltaError::not_found("unknown web tool instance"));
@@ -121,7 +102,6 @@ pub async fn ensure_listener(instance: &str) -> Result<u16, KeltaError> {
     });
     let mut all = LISTENERS.lock();
     if let Some((existing, _)) = all.get(instance) {
-        // Lost a race: keep the first listener.
         task.abort();
         return Ok(*existing);
     }
@@ -131,9 +111,7 @@ pub async fn ensure_listener(instance: &str) -> Result<u16, KeltaError> {
 
 #[derive(Debug, Clone)]
 struct Cfg {
-    /// The `Host` header must be `127.0.0.1:<port>`/`localhost:<port>` (DNS rebinding).
     port: u16,
-    /// The only instance this listener serves.
     instance: Arc<str>,
 }
 
@@ -145,7 +123,6 @@ fn is_instance_id(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Split `/proxy/<id>/rest` or `/<id>/rest` into `(id, /rest)`.
 fn split_instance(path: &str) -> Option<(String, String)> {
     let p = path.strip_prefix("/proxy").filter(|r| r.starts_with('/')).unwrap_or(path);
     let p = p.strip_prefix('/')?;
@@ -160,8 +137,6 @@ fn error(status: StatusCode, msg: &str) -> Response {
     (status, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], msg.to_owned()).into_response()
 }
 
-/// Resolve which instance a request targets. Falls back to the `Referer` (path-absolute subresource
-/// URLs of the proxied page) or a same-origin request: one origin per instance.
 fn resolve(cfg: &Cfg, req: &Request) -> Option<(String, Upstream, String)> {
     let path = req.uri().path();
     let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
@@ -172,8 +147,6 @@ fn resolve(cfg: &Cfg, req: &Request) -> Option<(String, Upstream, String)> {
     {
         return Some((id, up.clone(), format!("{rest}{query}")));
     }
-    // Unprefixed requests (path-absolute subresources, WebSockets) only from the proxied page
-    // itself: a foreign page must never reach a tool without knowing the 128-bit instance id.
     let host = req.headers().get(header::HOST).and_then(|v| v.to_str().ok());
     let origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok());
     let same_origin = matches!((host, origin), (Some(h), Some(o)) if o == format!("http://{h}"));
@@ -256,7 +229,6 @@ fn request_headers(src: &HeaderMap, upstream: &Upstream, keep_upgrade: bool) -> 
     out
 }
 
-/// Remove `frame-ancestors` from a CSP value; `None` when nothing is left.
 pub fn strip_frame_ancestors(csp: &str) -> Option<String> {
     let kept: Vec<&str> = csp
         .split(';')
@@ -283,7 +255,6 @@ fn rewrite_location(loc: &str, id: &str, upstream: &Upstream) -> String {
     loc.to_owned()
 }
 
-/// Response header filter: drops hop-by-hop, `X-Frame-Options`, CSP `frame-ancestors`; rewrites `Location`.
 pub fn response_headers(src: &HeaderMap, id: &str, upstream: &Upstream, keep_upgrade: bool) -> HeaderMap {
     let mut out = HeaderMap::new();
     for (k, v) in src {
@@ -382,7 +353,6 @@ async fn websocket(
     Ok(response)
 }
 
-/// Header names a HEAD probe looks at (embed `auto`).
 pub fn blocks_framing(headers: &HeaderMap) -> bool {
     headers.contains_key(HeaderName::from_static("x-frame-options"))
         || headers
@@ -392,7 +362,6 @@ pub fn blocks_framing(headers: &HeaderMap) -> bool {
             .any(|v| v.to_ascii_lowercase().contains("frame-ancestors"))
 }
 
-/// HEAD probe of a loopback/plain-http URL (2 s cap). `Ok(true)` = framing is blocked.
 pub async fn probe_http(url: &str) -> Result<bool, KeltaError> {
     let uri: Uri = url.parse().map_err(|_| KeltaError::invalid(format!("invalid URL `{url}`")))?;
     let req = axum::http::Request::builder()
@@ -400,7 +369,6 @@ pub async fn probe_http(url: &str) -> Result<bool, KeltaError> {
         .uri(uri)
         .body(Body::empty())
         .map_err(|e| KeltaError::internal(e.to_string()))?;
-    // one-shot: probe deadline armed by tool_open
     let resp = tokio::time::timeout(std::time::Duration::from_secs(2), CLIENT.request(req))
         .await
         .map_err(|_| KeltaError::timeout("HEAD probe timed out"))?

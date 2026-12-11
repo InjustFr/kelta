@@ -1,5 +1,3 @@
-//! GitLab Issues: encoded project paths, scoped-label moves, close/reopen.
-
 use crate::support::*;
 use kelta_proto::error::ErrorCode;
 use kelta_proto::settings::TrackerBinding;
@@ -140,7 +138,6 @@ async fn detail_pages_past_system_notes_to_find_comments() {
     let server = MockServer::start().await;
     issue_with(&server, "gitlab/issue.json").await;
     let system = |i: u32| json!({ "id": 100 + i, "system": true, "body": "added ~bug label", "author": { "username": "zed" } });
-    // 25 label moves after the one comment, newest first: the comment lands on page 2.
     Mock::given(method("GET"))
         .and(path(format!("{ISSUE}/notes")))
         .and(query_param("page", "2"))
@@ -226,7 +223,6 @@ async fn done_labels_close_and_other_labels_reopen_a_closed_issue() {
     assert_eq!(t.status.category, StatusCategory::Done);
     assert_eq!(bodies(&server, "PUT", ISSUE).await[0]["state_event"], "close");
 
-    // closed issue moved to an open workflow state is reopened
     let server2 = MockServer::start().await;
     mount(&server2, "GET", ISSUE, 200, "gitlab/issue_closed.json").await;
     Mock::given(method("PUT"))
@@ -365,7 +361,6 @@ async fn columns_from_scoped_labels_or_the_binding() {
     );
     assert_eq!(cols.last().unwrap().category, StatusCategory::Done);
     assert_eq!(cols.iter().map(|c| c.order).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
-    // no project: open / closed
     let plain = gl(&server).columns(&TrackerBinding::default()).await.unwrap();
     assert_eq!(plain.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), vec!["opened", "closed"]);
 }
@@ -394,7 +389,6 @@ async fn unauthorized_and_keys() {
     assert_eq!(t.me().await.unwrap_err().code, ErrorCode::NeedsAuth);
     assert_eq!(t.branch_key(&r()), "gl-12");
     assert_eq!(t.browser_url(&r()), format!("{}/grp/sub/proj/-/issues/12", server.uri()));
-    // a base_url that already ends in /api/v4 works too
     let t2 = tracker("gitlab-acme", "gitlab", &format!("{}/api/v4", server.uri()), json!({}));
     assert_eq!(t2.me().await.unwrap_err().code, ErrorCode::NeedsAuth);
 }
@@ -451,7 +445,6 @@ async fn current_iteration_filters_on_the_current_milestone() {
     v.who = Some(Who::Anyone);
     v.current_iteration = true;
     gl(&server).list(&v, None).await.unwrap();
-    // and without the flag no milestone filter is sent
     v.current_iteration = false;
     Mock::given(path("/api/v4/projects/grp%2Fsub%2Fproj/issues"))
         .respond_with(ResponseTemplate::new(200).set_body_string("[]"))
@@ -491,9 +484,7 @@ async fn planning_fields_come_from_iteration_milestone_labels_and_time_stats() {
     mount(&server, "GET", "/api/v4/issues", 200, "gitlab/issues_planning.json").await;
     let items = gl(&server).list(&view("mine"), None).await.unwrap().items;
     let [a, b, c, d, e] = &items[..] else { panic!("five issues") };
-    // priority_rank: bare P1, scoped name, scoped number, scoped name (a bare `high` label is not a priority), none
     assert_eq!([a, b, c, d, e].map(|t| t.priority_rank), [Some(1), Some(3), Some(0), Some(0), None]);
-    // sprint: iteration wins over milestone; open milestone inside its dates is active; expired and closed are not
     let sp = a.sprint.as_ref().unwrap();
     assert_eq!((sp.id.as_str(), sp.name.as_str(), sp.active), ("5", "Sprint 7", true));
     assert_eq!(sp.ends_at.as_deref(), Some("2026-10-19"));
@@ -507,13 +498,11 @@ async fn planning_fields_come_from_iteration_milestone_labels_and_time_stats() {
         "closed untitled iteration named by dates"
     );
     assert!(!e.sprint.as_ref().unwrap().active, "undated open milestone is not the current sprint");
-    // estimate: time estimate wins over weight, weight is the fallback
     assert_eq!(
         [a, b, c, d, e].map(|t| t.estimate.as_deref()),
         [Some("1h 30m"), Some("5"), Some("2h"), None, None]
     );
     assert_eq!([a, b, c, d, e].map(|t| t.due.as_deref()), [Some("2026-10-14"), None, None, None, None]);
-    // status_since: closing date for closed issues, else updated_at
     assert_eq!(c.status_since.as_deref(), Some("2026-10-02T10:00:00.000Z"));
     assert_eq!(a.status_since.as_deref(), Some(a.updated_at.as_str()));
 }

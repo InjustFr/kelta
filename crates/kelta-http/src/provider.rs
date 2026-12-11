@@ -1,7 +1,3 @@
-//! `ProviderFactory` (ARCHITECTURE §4). Lives here rather than in `kelta-proto::api` because its
-//! signature takes [`HttpCtx`]; implemented by `kelta_trackers::TrackerFactory` and
-//! `kelta_codehosts::CodeHostFactory` (core picks the factory by account kind).
-
 use std::sync::Arc;
 
 use kelta_proto::api::{CodeHost, SecretResolver, Tracker};

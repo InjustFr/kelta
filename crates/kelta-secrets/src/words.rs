@@ -1,7 +1,3 @@
-//! POSIX-style word splitting for `command:<argv>` refs (no shell is ever involved).
-
-/// Split into argv: whitespace separates words, `'…'` is literal, `"…"` honours `\" \\ \$ \``,
-/// a backslash outside quotes escapes the next character.
 pub fn split(input: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     let mut cur = String::new();

@@ -8,13 +8,10 @@
     icon?: string;
     kbd?: string;
     group?: string;
-    /** Project name, its own column. */
     project?: string;
     state?: RunState;
-    /** The row's word when it is not the state's (Review ready). */
     word?: string;
     value?: string;
-    /** An on/off setting: a switch, ↵ flips it, ⌘↵ opens it in Settings. */
     checked?: boolean;
   }
 </script>
@@ -51,13 +48,11 @@
   }: Props = $props();
   const uid = $props.id();
 
-  // One header per group: groups keep the order of their best hit, items keep score order inside.
   const shown = $derived.by(() => {
     const order = [...new Set(items.map((i) => i.group))];
     return [...items].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   });
 
-  // Meta grid (#660): a column no item uses collapses, so plain pickers keep the full title width.
   const columns = $derived(
     [
       '16px minmax(0, 1fr)',
@@ -74,7 +69,6 @@
   const current = $derived(shown[selected]);
 
   $effect(() => {
-    // New results: select the first one.
     void shown;
     selected = 0;
   });
@@ -216,7 +210,6 @@
     font-size: var(--k-font-size-lg);
   }
 
-  /* The ring moves to the input row: an accent underline while the field has focus. */
   input:focus-visible {
     outline: none;
   }
@@ -247,7 +240,6 @@
 
   .row {
     display: grid;
-    /* Meta grid (#660): mark, title, project, state 96px, key 120px. */
     grid-template-columns: var(--columns);
     align-items: center;
     column-gap: var(--k-space-3);
@@ -320,7 +312,6 @@
     justify-content: flex-end;
   }
 
-  /* Toggle's track, drawn only: ↵ flips it. */
   .switch {
     position: relative;
     flex: none;

@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The run's phases as named stations on the project's line (#657): LineTrack's geometry at page scale.
   import { t } from '$lib/i18n/index.svelte';
   import { projectLine } from '$lib/theme/projectColor';
   import { compact, narrow } from '$lib/ui/density';

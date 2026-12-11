@@ -1,18 +1,12 @@
 <script lang="ts">
-  // The one list-editor card (sources, accounts, projects, tools, triggers, plugins, keyed lists and
-  // maps): a head line with the entry's name, its meta and its actions, then an optional body of rows.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
   interface Props extends HTMLAttributes<HTMLElement> {
     heading?: string;
-    /** The name is an id you could paste in a config file. */
     mono?: boolean;
-    /** A disabled entry. */
     dim?: boolean;
-    /** After the name: badges, muted meta, or the whole head when there is no heading. */
     head?: Snippet;
-    /** Right-aligned buttons. */
     actions?: Snippet;
     children?: Snippet;
   }
@@ -69,7 +63,6 @@
     border-top: 1px solid var(--k-border);
   }
 
-  /* A body whose blocks rendered nothing (an entry not being edited) takes no space. */
   .body:empty {
     display: none;
   }

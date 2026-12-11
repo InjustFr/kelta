@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Writes <dist>/latest.json, the Tauri updater manifest (ARCHITECTURE §2 "Bundling"), for the signed
-# updater bundles in <dist>: the macOS `*.app.tar.gz` (required, Apple silicon) and the Linux AppImages (when built).
-# Every bundle needs its `.sig`: a manifest without one would strand the installed copies.
-# Usage: update-manifest.sh <dist> <version> <notes-file> <base-url>
 set -euo pipefail
 [[ $# -eq 4 ]] || { echo "usage: update-manifest.sh <dist> <version> <notes-file> <base-url>" >&2; exit 2; }
 dist=$1 version=$2 notes=$3 base=${4%/}
 die() { echo "update-manifest: $*" >&2; exit 1; }
 
 entries=()
-add() { # <target> <bundle>
+add() {
   [[ -f "$2.sig" ]] || die "$(basename "$2").sig is missing (build with TAURI_SIGNING_PRIVATE_KEY)"
   entries+=("$1" "$base/$(basename "$2")" "$2.sig")
 }
@@ -17,7 +13,6 @@ add() { # <target> <bundle>
 shopt -s nullglob
 macs=("$dist"/*.app.tar.gz)
 [[ ${#macs[@]} -eq 1 ]] || die "want one .app.tar.gz in $dist, found ${#macs[@]}"
-# Apple silicon only: no Intel Mac build (packaging/build.sh builds the host arch).
 add darwin-aarch64 "${macs[0]}"
 for f in "$dist"/*.AppImage; do
   case "$f" in

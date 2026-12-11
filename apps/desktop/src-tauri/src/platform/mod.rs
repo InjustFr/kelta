@@ -1,7 +1,3 @@
-//! Platform glue before any GTK/WebKit init (owner: L10, ARCHITECTURE §14, SPEC §8):
-//! `--safe-graphics`, early `[linux.graphics]` read, NVIDIA detection, WebKit env vars, launch crash
-//! guard, `mallopt(M_ARENA_MAX, 2)` on glibc.
-
 #[cfg(target_os = "linux")]
 pub mod clipboard;
 pub mod decorations;
@@ -17,32 +13,26 @@ pub mod webview;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-/// Result of [`pre_init`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PreInit {
-    /// Start with the safe graphics profile (flag, or crash guard tripped).
     pub safe_graphics: bool,
 }
 
-/// What `pre_init` decided, kept for diagnostics.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppliedGraphics {
     pub safe: bool,
     pub nvidia: bool,
     pub guard_tripped: bool,
-    /// Variables this process exported (user-provided ones are not listed).
     pub vars: Vec<(String, String)>,
 }
 
 static APPLIED: OnceLock<AppliedGraphics> = OnceLock::new();
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
-/// Graphics decisions taken by `pre_init` (None before it ran).
 pub fn applied_graphics() -> Option<&'static AppliedGraphics> {
     APPLIED.get()
 }
 
-/// Called on `app_ready` (and by `commands::app`): the launch succeeded, drop the crash guard.
 pub fn launch_succeeded() {
     if let Some(dir) = DATA_DIR.get() {
         guard::clear(dir);
@@ -53,7 +43,6 @@ fn has_safe_flag(args: &[String]) -> bool {
     args.iter().any(|a| a == "--safe-graphics")
 }
 
-/// Runs first in `main`, single-threaded. `args` excludes argv[0].
 pub fn pre_init(args: &[String]) -> PreInit {
     let safe_flag = has_safe_flag(args);
     #[cfg(target_os = "linux")]

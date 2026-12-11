@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Settings → Tools: tools are personal, so the Add tool form and the `[[tools]]` editor live at the
-  // Global layer only (other layers show a note and Go to Global). Then the merged list (global +
-  // plugins) with an install check and key-conflict warnings.
   import { msg, t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import type { Layer, ToolCheck } from '$lib/gen';
@@ -46,7 +43,6 @@
     return effectiveBindings(isRecord(v) ? (v as Record<string, string[]>) : {}, platform);
   });
   const canAdd = $derived(editor.layer === 'global');
-  // Nothing to dedupe against (no project, or tool_list failed) must not block Add; only a pending load does.
   const dedupeAgainst = $derived(!pid || (slot?.error && !slot.data) ? [] : (slot?.data ?? undefined));
 
   $effect(() => {

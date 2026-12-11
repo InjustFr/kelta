@@ -1,5 +1,3 @@
-//! Gitea Issues: assigned search, project filter, Link pagination, close/reopen, assignment.
-
 use crate::support::*;
 use kelta_proto::api::Tracker;
 use kelta_proto::error::ErrorCode;
@@ -51,7 +49,6 @@ async fn list_assigned_pages_and_filters_by_project() {
         (StatusCategory::Todo, Some("high"), Some("louis"))
     );
 
-    // workbench fields: priority label, milestone as sprint (open + undated/future = active), dates
     assert_eq!((t.priority_rank, t.status_since.as_deref()), (Some(1), Some("2026-10-08T09:12:44Z")));
     let sp = t.sprint.as_ref().unwrap();
     assert_eq!((sp.id.as_str(), sp.name.as_str(), sp.active), ("7", "Sprint 4", true));
@@ -164,7 +161,7 @@ async fn who_picks_assigned_all_or_client_side_unassigned() {
     let h = gt(&server);
     let mut v = view("v");
     v.project = Some("acme/shop".into());
-    v.scope = Some("all".into()); // ignored once `who` is set
+    v.scope = Some("all".into());
     v.who = Some(Who::Mine);
     assert_eq!(h.list(&v, None).await.unwrap().items.len(), 1);
     v.who = Some(Who::Anyone);

@@ -7,7 +7,6 @@ import { csiMatches, installQueryHandlers, isOscQuery } from './queries';
 
 const ESC = '\x1b';
 
-/** A concrete query sequence for each generated entry. */
 function csiSamples(q: CsiQuery): string[] {
   const params = q.params.length > 0 ? q.params.map(String) : [''];
   return params.map((p) => `${ESC}[${q.prefix ?? ''}${p}${q.intermediates ?? ''}${q.final}`);
@@ -81,7 +80,7 @@ describe('query swallowing', () => {
     await feed(term, `${ESC}]11;#112233${ESC}\\`);
     await feed(term, `${ESC}]0;title${ESC}\\`);
     await feed(term, `${ESC}]8;;https://example.com${ESC}\\`);
-    await feed(term, `${ESC}]10;?${ESC}\\`); // query: swallowed, never reaches the probe
+    await feed(term, `${ESC}]10;?${ESC}\\`);
     expect(seen).toEqual(['4;1;rgb:ff/00/00', '11;#112233', '0;title', '8;;https://example.com']);
   });
 

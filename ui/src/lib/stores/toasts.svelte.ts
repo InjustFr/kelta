@@ -1,6 +1,3 @@
-// Toast queue (ARCH §12.2). Fed by `toast` UiEvents and by UI code (`toasts.error(err)`).
-// Auto-dismiss uses one one-shot timer per toast, armed when it is pushed and re-armed with the time left after a pause.
-
 import { t } from '$lib/i18n/index.svelte';
 import { dispatch } from '$lib/actions';
 import type { Toast, ToastAction, UiEvent } from '$lib/gen';
@@ -10,7 +7,6 @@ export interface ToastEntry {
   id: number;
   toast: Toast;
   createdAt: number;
-  /** The view it was raised in (`viewKey()`); `null` = background work, tied to no view. */
   view: string | null;
 }
 
@@ -22,12 +18,10 @@ const UNDO_MS = 10_000;
 
 export class ToastsStore {
   list = $state<ToastEntry[]>([]);
-  /** The latest pending undo toast (#661, #813): U undoes it, older ones keep their button and their own 10 s. */
   undoId = $state<number | null>(null);
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
   #undos = new Map<number, { undo: () => void; commit?: () => unknown }>();
   #nextId = 1;
-  /** The view on screen, stamped on each toast (wired by ToastHost: the stores know no layout). */
   where: () => string | null = () => null;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
   #timers = new Map<number, { timer: ReturnType<typeof setTimeout> | null; ms: number; at: number }>();
@@ -45,10 +39,6 @@ export class ToastsStore {
     return u;
   }
 
-  /**
-   * Shows a toast. `timeoutMs: 0` keeps it until dismissed. `view` overrides the view it is tied to
-   * (`null`: none, for background work). Returns its id.
-   */
   push(toast: Toast, opts: PushOpts = {}): number {
     const view = opts.view === undefined ? this.where() : opts.view;
     const id = this.#nextId++;
@@ -72,7 +62,6 @@ export class ToastsStore {
     return this.push({ level: 'warn', text, action: null });
   }
 
-  /** Toast for a failed operation (any thrown value; IPC errors keep their message). It offers the way forward: the setting it names (#477), Accounts for auth errors, Retry (when given) for network, timeout and rate limits; with one it stays until dismissed. */
   error(err: unknown, context?: string, retry?: () => void): number {
     const e = typeof err === 'string' ? null : toIpcError(context ?? 'ui', err);
     const message = e ? e.message : (err as string);
@@ -105,7 +94,6 @@ export class ToastsStore {
     return id;
   }
 
-  /** `text · U <label>` (Undo by default) for 10 s: U or its button runs `undo`; when its own 10 s end or it is dismissed, `commit` runs. `replaces`: a pending undo toast this one takes over, gone without its commit. */
   undoable(
     text: string,
     undo: () => void,
@@ -123,7 +111,6 @@ export class ToastsStore {
     return id;
   }
 
-  /** Runs the undo of a pending toast, the latest by default; false when none is pending. */
   undo(id = this.undoId): boolean {
     if (id === null) return false;
     const u = this.#take(id);
@@ -133,7 +120,6 @@ export class ToastsStore {
     return true;
   }
 
-  /** Ends every pending undo toast now and awaits their commits (quit, reload): each runs once. */
   async flushUndo(): Promise<void> {
     await Promise.all(
       [...this.#undos.keys()].map((id) => {
@@ -144,12 +130,10 @@ export class ToastsStore {
     );
   }
 
-  /** The most recent toast still shown with an action other than Undo (`toast.run_last`, ⇧⌘O); U runs the undo toasts. */
   get lastActionable(): ToastEntry | null {
     return this.list.findLast((e) => e.toast.action && e.toast.action.command !== 'page.undo') ?? null;
   }
 
-  /** Dismisses a toast and runs its action (or its `secondary` one). */
   async run(id: number, secondary = false): Promise<void> {
     if (!secondary && this.#undos.has(id)) {
       this.undo(id);
@@ -177,7 +161,6 @@ export class ToastsStore {
     }
   }
 
-  /** Holds a toast's auto-dismiss while it is hovered or focused; `resume` re-arms what is left. */
   pause(id: number): void {
     const t = this.#timers.get(id);
     if (!t?.timer) return;
@@ -199,7 +182,6 @@ export class ToastsStore {
     if (this.#undos.has(id)) this.#take(id)?.commit?.();
   }
 
-  /** `view` is now on screen: closes the info toasts raised elsewhere. Errors, warnings and toasts with an action stay. */
   leave(view: string): void {
     for (const e of this.list)
       if (e.view !== null && e.view !== view && e.toast.level === 'info' && !e.toast.action)
@@ -216,7 +198,6 @@ export class ToastsStore {
   }
 
   apply(ev: UiEvent): void {
-    // A toast asking a choice stays until answered.
     if (ev.type === 'toast')
       this.push(ev.toast, { view: null, ...(ev.toast.action && ev.toast.secondary && { timeoutMs: 0 }) });
   }

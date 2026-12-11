@@ -30,7 +30,6 @@ describe('TagsStore', () => {
     const again = new TagsStore();
     await again.load();
     expect(again.has('prs', 'gh:acme/shop#1', 'ping')).toBe(true);
-    // Only tags_get / tags_set: nothing goes to a tracker or code host.
     expect(new Set(mock.calls.map((c) => c.cmd))).toEqual(new Set(['tags_get', 'tags_set']));
   });
 
@@ -48,10 +47,10 @@ describe('TagsStore', () => {
   it('an edit from a stale list hits the tag by name, not by position', async () => {
     const other = new TagsStore();
     await other.load();
-    await other.remove('retest'); // another window deletes retest; `tags` still shows [retest, ping]
+    await other.remove('retest');
     await tags.put('ping', { name: 'ping PO', color: null });
     expect(tags.value.tags.map((t) => t.name)).toEqual(['ping PO']);
-    await tags.put('retest', { name: 'x', color: null }); // deleted elsewhere: no-op
+    await tags.put('retest', { name: 'x', color: null });
     expect(tags.value.tags.map((t) => t.name)).toEqual(['ping PO']);
   });
 

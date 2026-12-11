@@ -1,10 +1,3 @@
-//! `cargo run -p xtask -- kpp-check <plugin dir> [--account <json>] [--secret <value>]`
-//!
-//! Runs the provider conformance contract (`kelta_proto_testing::conformance`, the one every
-//! built-in tracker and code host passes) against a process (KPP) plugin. `--account` adds account
-//! fields (`base_url`, `user`, …); `--secret` is handed to the plugin as the account secret.
-//! The contract writes (transition, comment, assign, create): point the plugin at test data.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -111,7 +104,6 @@ mod tests {
             std::fs::copy(src.join(f), tmp.path().join(f)).unwrap();
         }
         super::check(tmp.path(), serde_json::json!({}), None).unwrap();
-        // the writes landed in the copy
         let db = std::fs::read_to_string(tmp.path().join("tickets.json")).unwrap();
         assert!(db.contains("hello\\nworld"));
     }

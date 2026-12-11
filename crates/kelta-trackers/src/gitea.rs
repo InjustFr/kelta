@@ -63,7 +63,6 @@ impl GiteaIssues {
         self.auth.send_json::<Value>(req).await
     }
 
-    /// `/repos/<owner>/<name>/issues/<n><tail>` of a ticket key (`owner/name#n`, validated).
     fn issue_url(&self, t: &TicketRef, tail: &str) -> Result<String, KeltaError> {
         let (repo, n) = split_repo_number(&t.key)?;
         let (owner, name) = repo
@@ -96,7 +95,6 @@ impl GiteaIssues {
             .map(|a| a.iter().filter_map(|l| s(l, "name").map(str::to_owned)).collect())
             .unwrap_or_default();
         let updated_at = s(v, "updated_at").unwrap_or("").to_owned();
-        // A milestone is the sprint: active while open and not past its due date (or undated).
         let milestone_due = v.pointer("/milestone/due_on").and_then(Value::as_str).and_then(date_of);
         let sprint = v.get("milestone").filter(|m| !m.is_null()).and_then(|m| {
             Some(Sprint {
@@ -128,7 +126,6 @@ impl GiteaIssues {
             priority: labels.iter().find_map(|l| l.strip_prefix("priority/").map(str::to_owned)),
             priority_rank: labels_rank(&labels),
             labels,
-            // A closed issue entered its status when it closed.
             status_since: Some(
                 s(v, "closed_at")
                     .filter(|_| s(v, "state") == Some("closed"))
@@ -147,7 +144,6 @@ impl GiteaIssues {
         self.ticket_from(&v).ok_or_else(|| KeltaError::upstream("gitea issue response without number"))
     }
 
-    /// `list`, narrowed to the tickets matching `text` when set.
     async fn issues(
         &self,
         view: &TrackerView,
@@ -160,7 +156,6 @@ impl GiteaIssues {
             Some(_) => return Err(KeltaError::invalid("gitea issues expect a page cursor")),
         };
         let project = view.project.as_deref().filter(|p| !p.is_empty());
-        // `who` wins over the legacy `scope`.
         let all = view.who.map_or(view.scope.as_deref() == Some("all"), |w| w != Who::Mine);
         if matches!(view.who, Some(Who::Unassigned | Who::Anyone)) && project.is_none() {
             return Err(KeltaError::invalid("gitea needs a repository to list unassigned or all tickets"));
@@ -196,7 +191,6 @@ impl GiteaIssues {
             .map(|a| {
                 a.iter()
                     .filter_map(|i| self.ticket_from(i))
-                    // shortcut: short pages, page-refill later (project and unassigned filters trim a page)
                     .filter(|t| view.who != Some(Who::Unassigned) || t.assignee.is_none())
                     .filter(|t| project.is_none_or(|p| t.project_hint.as_deref() == Some(p)))
                     .collect()
@@ -227,7 +221,6 @@ impl Tracker for GiteaIssues {
             comment: true,
             transitions_need_fetch: false,
             projects_v2: false,
-            // core-filled per source
             block: false,
         }
     }
@@ -420,7 +413,6 @@ impl Tracker for GiteaIssues {
     }
 
     async fn assignable_users(&self, t: &TicketRef, query: &str) -> Result<Vec<User>, KeltaError> {
-        // The repo URL is the validated issue URL without its `/issues/<n>` tail.
         let issue = self.issue_url(t, "")?;
         let repo = issue.rsplit_once("/issues/").map_or(issue.as_str(), |(r, _)| r);
         let v = self.json(HttpRequest::get(format!("{repo}/assignees"))).await?.body;

@@ -15,10 +15,8 @@ export interface MenuOption {
 
 // Box borders, the selection cursor, then `N.` or `N)` and the label.
 const OPTION = /^[\s│┃|]*(?:[❯›>▶]\s*)?([1-9])[.)]\s+(.+?)[\s│┃|]*$/;
-/** The menu must end this close to the bottom (footer hint, box border) or it is text Claude wrote. */
 const FOOTER_LINES = 4;
 
-/** The menu options at the bottom of `tail`, or null when there is no menu there. */
 export function detectMenu(tail: string): MenuOption[] | null {
   const lines = tail.split('\n');
   while (lines.length && !lines[lines.length - 1]!.trim()) lines.pop();
@@ -29,7 +27,6 @@ export function detectMenu(tail: string): MenuOption[] | null {
   });
   const last = found[found.length - 1];
   if (!last || lines.length - 1 - last.at > FOOTER_LINES) return null;
-  // Walk back n, n-1, ..., 1: the last run is the menu, an older numbered list above it is not.
   const run = [last];
   for (let i = found.length - 2; i >= 0 && run[0]!.n > 1; i--)
     if (found[i]!.n === run[0]!.n - 1) run.unshift(found[i]!);
@@ -37,7 +34,6 @@ export function detectMenu(tail: string): MenuOption[] | null {
   return run.map((o) => ({ key: String(o.n), label: o.label }));
 }
 
-/** A typed reply: bracketed paste, then Enter as its own write (like `work_send`). A retry of the returned send resumes at the write that failed. */
 export function replySender(id: SessionId, text: string): () => Promise<void> {
   // Newlines stay, every other control byte goes: an ESC could close the bracket and run keys in Claude's TUI.
   const clean = [...text.replace(/\r\n?/g, '\n')]
@@ -53,7 +49,6 @@ export function replySender(id: SessionId, text: string): () => Promise<void> {
   };
 }
 
-/** An `ask` option or a typed answer (AskBar, the Queue's brief); a failure becomes a toast. */
 export async function answer(id: SessionId, text: string): Promise<boolean> {
   try {
     await replySender(id, text)();

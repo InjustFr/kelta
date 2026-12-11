@@ -63,7 +63,7 @@ describe('TerminalViewPool', () => {
     const c2 = el();
     await pool.show('a', c2);
     expect(created).toHaveLength(1);
-    expect(created[0]!.attaches).toBe(1); // attach() is idempotent: no new session_attach
+    expect(created[0]!.attaches).toBe(1);
     expect(created[0]!.mounted).toBe(c2);
     expect(pool.hiddenOrder).toEqual([]);
   });
@@ -72,7 +72,6 @@ describe('TerminalViewPool', () => {
     const { pool, el, viewOf } = setup(2);
     for (const id of ['a', 'b', 'c', 'd']) await pool.show(id, el());
     const views = ['a', 'b', 'c', 'd'].map(viewOf);
-    // Visible views never count against the capacity.
     pool.evictNow();
     expect(pool.liveCount).toBe(4);
     for (const id of ['a', 'b', 'c', 'd']) pool.hide(id);
@@ -92,14 +91,14 @@ describe('TerminalViewPool', () => {
     pool.hide('b');
     pool.evictNow();
     expect(pool.hiddenOrder).toEqual(['b']);
-    expect(pool.liveCount).toBe(2); // b (hidden, within capacity) + c (visible)
+    expect(pool.liveCount).toBe(2);
   });
 
   it('a re-shown view moves to the end of the eviction order when hidden again', async () => {
     const { pool, el } = setup(2);
     for (const id of ['a', 'b', 'c']) await pool.show(id, el());
     for (const id of ['a', 'b', 'c']) pool.hide(id);
-    await pool.show('a', el()); // a leaves the hidden list
+    await pool.show('a', el());
     pool.hide('a');
     expect(pool.hiddenOrder).toEqual(['b', 'c', 'a']);
     pool.evictNow();
@@ -108,17 +107,15 @@ describe('TerminalViewPool', () => {
 
   it('evicts after the current task, so a project switch can show its views first', async () => {
     const { pool, el, created } = setup(2);
-    // Project A (s1, s2) was parked, project B (b1, b2) is visible.
     for (const id of ['s1', 's2', 'b1', 'b2']) await pool.show(id, el());
     pool.hide('s1');
     pool.hide('s2');
     pool.evictNow();
-    // Switch back to A inside one synchronous flush: B is hidden first, then A is shown.
     pool.hide('b1');
     pool.hide('b2');
     void pool.show('s1', el());
     void pool.show('s2', el());
-    await Promise.resolve(); // the queued eviction runs here
+    await Promise.resolve();
     await Promise.resolve();
     expect(created.filter((v) => v.disposed)).toEqual([]);
     expect(pool.hiddenOrder).toEqual(['b1', 'b2']);
@@ -135,7 +132,6 @@ describe('TerminalViewPool', () => {
     expect(a.disposed).toBe(false);
     expect(pool.hiddenOrder).toEqual(['a']);
     expect(pool.liveCount).toBe(1);
-    // Showing a protected view clears its protection.
     await pool.show('a', el());
     pool.hide('a');
     pool.evictNow();

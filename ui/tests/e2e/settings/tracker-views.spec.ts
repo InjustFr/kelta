@@ -1,5 +1,3 @@
-// `app.tracker_views` (#572): off by default, Queue, Tickets and Pull requests leave the rail, the
-// palette and the keys; the toggle in Settings › General brings them back without a reload.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, dispatch, withTracker } from '../shell/helpers';
@@ -81,7 +79,6 @@ test('Settings lists 8 sections with their icons, 11 with the tracker setting on
   await boot(page, 'macos');
   await dispatch(page, 'settings.open', { section: 'general' });
   const rows = page.locator('[data-testid="settings-pane"] nav button[data-section]');
-  // Advanced carries the Health problem count, so match the words as prefixes
   await expect(rows).toContainText([
     'General',
     'Projects',

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Settings → Plugins: install, enable/disable, re-grant after a manifest update added
-  // permissions, uninstall. Plugin settings (`plugins.<id>`) render in the schema form.
   import { t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import type { PluginInfo } from '$lib/gen';

@@ -1,5 +1,3 @@
-// Projects (rail order = list order). Fed by project.* and attention.changed UiEvents.
-
 import type { KeltaError, ProjectId, ProjectInfo, UiEvent } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -20,7 +18,6 @@ export class ProjectsStore {
     return this.active?.id ?? null;
   }
 
-  /** Projects shown on the rail (open), in order. */
   get openProjects(): ProjectInfo[] {
     return this.list.filter((p) => p.open);
   }
@@ -57,14 +54,12 @@ export class ProjectsStore {
     return p;
   }
 
-  /** Optimistically marks `id` active, then confirms with the backend (undoes this switch on error). */
   async activate(id: ProjectId): Promise<ProjectInfo> {
     const was = { active: this.activeId, open: this.byId(id)?.open };
     this.list = this.list.map((p) => ({ ...p, active: p.id === id, open: p.id === id ? true : p.open }));
     try {
       return this.#upsert(await ipc.projectActivate({ id }));
     } catch (err) {
-      // Undo only this switch: a later one that landed (or events applied meanwhile) must survive.
       if (this.activeId === id)
         this.list = this.list.map((p) =>
           p.id === id
@@ -90,7 +85,6 @@ export class ProjectsStore {
     this.apply({ type: 'project.removed', id });
   }
 
-  /** Reorders locally, then persists. Rolls back on error. */
   async reorder(ids: ProjectId[]): Promise<void> {
     const before = this.list;
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup table

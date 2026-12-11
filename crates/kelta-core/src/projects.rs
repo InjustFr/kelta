@@ -1,7 +1,3 @@
-//! ProjectRegistry (SPEC §2): the built-in Home project + configured projects; open set, order and
-//! active project persisted in `projects_open`. Closing or switching never touches processes
-//! unless `kill_sessions` is requested.
-
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +14,6 @@ use crate::store::q;
 
 #[derive(Debug, Default, Clone)]
 pub struct ProjectsState {
-    /// Open projects in rail order.
     pub open: Vec<ProjectId>,
     pub active: Option<ProjectId>,
 }
@@ -102,7 +97,6 @@ impl Core {
         home_dir(&self.login_env)
     }
 
-    /// Default working directory of a project: primary repo, first repo, else `$HOME`.
     pub(crate) fn project_cwd(&self, id: &ProjectId, repo_id: Option<&str>) -> PathBuf {
         let home = self.home_dir();
         let Some(cfg) = self.cfg.project(id) else { return home };
@@ -162,7 +156,6 @@ impl Core {
         }
     }
 
-    /// `CoreApi::project`.
     pub fn project_info(&self, id: &ProjectId) -> Option<ProjectInfo> {
         if id.as_str() == ProjectId::HOME {
             return Some(self.info_from(None, id));
@@ -174,7 +167,6 @@ impl Core {
         self.attention.lock().last.get(id).copied().unwrap_or_default()
     }
 
-    /// `project_list`: open projects in rail order, then Home if closed, then the closed ones by name.
     pub fn project_list(&self) -> Vec<ProjectInfo> {
         let open = self.open_projects();
         let mut out: Vec<ProjectInfo> = open.iter().filter_map(|id| self.project_info(id)).collect();
@@ -206,7 +198,6 @@ impl Core {
         if self.project_exists(id) { Ok(()) } else { Err(KeltaError::not_found(format!("project {id}"))) }
     }
 
-    /// `project_detect`.
     pub fn project_detect(&self, path: &Path) -> Result<ProjectDraft, KeltaError> {
         let home = self.home_dir();
         let path = repo_path(&path.to_string_lossy(), &home);
@@ -217,7 +208,6 @@ impl Core {
         Ok(crate::detect::detect(&path, &accounts, &self.known_project_ids()))
     }
 
-    /// `project_create`: write `projects/<id>.toml`, open and activate it.
     pub fn project_create(&self, draft: &ProjectDraft) -> Result<ProjectInfo, KeltaError> {
         if !ProjectId::is_valid_slug(draft.suggested_id.as_str())
             || draft.suggested_id.as_str() == ProjectId::HOME
@@ -236,14 +226,10 @@ impl Core {
         self.project_activate(&id)
     }
 
-    /// Load the stored trust of repos a project write just added.
-    /// shortcut: projects added by hand-editing TOML pick up their trust at the next start, refresh on
-    /// the config watcher if that shows up in practice.
     fn refresh_trust(&self) {
         futures::executor::block_on(self.config.refresh_trust());
     }
 
-    /// `project_update`.
     pub fn project_update(&self, id: &ProjectId, patch: &ProjectPatch) -> Result<ProjectInfo, KeltaError> {
         if id.as_str() == ProjectId::HOME {
             return Err(KeltaError::invalid("the Home project cannot be edited"));
@@ -257,7 +243,6 @@ impl Core {
         Ok(info)
     }
 
-    /// `project_remove`: config moved to `projects/.trash/`; sessions kept unless `kill_sessions`.
     pub fn project_remove(&self, id: &ProjectId, kill_sessions: bool) -> Result<(), KeltaError> {
         if id.as_str() == ProjectId::HOME {
             return Err(KeltaError::invalid("the Home project cannot be removed"));
@@ -294,7 +279,6 @@ impl Core {
         }
     }
 
-    /// `project_open` (rail): never touches sessions.
     pub fn project_open(&self, id: &ProjectId) -> Result<ProjectInfo, KeltaError> {
         self.require(id)?;
         let opened = {
@@ -316,7 +300,6 @@ impl Core {
         Ok(info)
     }
 
-    /// `project_close`: sessions keep running unless `kill_sessions`.
     pub fn project_close(&self, id: &ProjectId, kill_sessions: bool) -> Result<ProjectInfo, KeltaError> {
         self.require(id)?;
         if kill_sessions {
@@ -335,7 +318,6 @@ impl Core {
         Ok(info)
     }
 
-    /// `project_activate` (opens it if needed). Never touches processes.
     pub fn project_activate(&self, id: &ProjectId) -> Result<ProjectInfo, KeltaError> {
         self.require(id)?;
         let (prev, opened) = {
@@ -365,7 +347,6 @@ impl Core {
         Ok(info)
     }
 
-    /// `project_reorder`: the given ids first (in order), other open projects keep their order.
     pub fn project_reorder(&self, ids: &[ProjectId]) -> Result<(), KeltaError> {
         {
             let mut st = self.projects.lock();
@@ -398,7 +379,6 @@ impl Core {
         }
     }
 
-    /// Project ids whose repos contain `path` (longest repo path first).
     pub fn projects_for_path(&self, path: &Path) -> Vec<ProjectId> {
         let home = self.home_dir();
         let mut hits: Vec<(usize, ProjectId)> = Vec::new();

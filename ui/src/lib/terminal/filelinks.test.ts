@@ -5,13 +5,10 @@ import type { ILink, Terminal } from '@xterm/xterm';
 import { candidates, fileLinkProvider, parseFileRefs } from './filelinks';
 
 const FIXTURES: [string, { text: string; path: string; line: number }[]][] = [
-  // rustc / cargo
   ['  --> src/limiter.rs:42:5', [{ text: 'src/limiter.rs:42:5', path: 'src/limiter.rs', line: 42 }]],
   ['error at a.rs:42:5.', [{ text: 'a.rs:42:5', path: 'a.rs', line: 42 }]],
-  // tsc
   ['src/a.ts(42,5): error TS2322', [{ text: 'src/a.ts(42,5)', path: 'src/a.ts', line: 42 }]],
   ['ui/b.tsx(7)', [{ text: 'ui/b.tsx(7)', path: 'ui/b.tsx', line: 7 }]],
-  // plain, Claude prose, absolute and relative prefixes
   ['see a.py:42', [{ text: 'a.py:42', path: 'a.py', line: 42 }]],
   [
     'Edited (crates/kelta-work/src/ops.rs:908) and `x.svelte:3`',
@@ -29,7 +26,6 @@ const FIXTURES: [string, { text: string; path: string; line: number }[]][] = [
     ],
   ],
   ['@scope/pkg/index.js:3', [{ text: '@scope/pkg/index.js:3', path: '@scope/pkg/index.js', line: 3 }]],
-  // no link: no line, no extension, ports, times, URLs
   ['src/limiter.rs', []],
   ['Makefile:12', []],
   ['localhost:8080 at 12:30:45', []],
@@ -75,6 +71,6 @@ describe('fileLinkProvider', () => {
     found[0]!.activate(new MouseEvent('click'), found[0]!.text);
     expect(open).toHaveBeenCalledWith(expect.any(MouseEvent), '/w/src/a.rs', 4);
     await links(provider);
-    expect(exists).toHaveBeenCalledTimes(1); // cached until new output
+    expect(exists).toHaveBeenCalledTimes(1);
   });
 });

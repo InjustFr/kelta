@@ -1,7 +1,3 @@
-// Opening panes from the work views: reuses an existing pane showing the same thing, else opens
-// one per the requested placement. Every action that leaves a global view (Tickets, Now, Reviews)
-// closes it and focuses the target in its project (FLOW §3.3, bug B1).
-
 import { t } from '$lib/i18n/index.svelte';
 import type {
   Layout,
@@ -35,16 +31,10 @@ export interface OpenOptions {
   placement?: Placement;
   title?: string | null;
   workItemId?: WorkItemId | null;
-  /** Reuse any pane matching this predicate instead of strict content equality. */
   match?: (content: PaneContent) => boolean;
-  /** With `match`: show `content` in the reused pane (one Reviews tab per project). */
   replace?: boolean;
 }
 
-/**
- * Focuses the existing pane for `content` or opens a new one. Resolves false when no layout. From a
- * global view the project comes to the front first, in a new tab: never a hidden pane.
- */
 export async function openContent(
   projectId: ProjectId,
   content: PaneContent,
@@ -53,7 +43,7 @@ export async function openContent(
   ui.settings = null;
   if (ui.view !== null) {
     await activateProject(projectId);
-    if (ui.view !== null) return false; // unknown project: stay in the view
+    if (ui.view !== null) return false;
     opts = { placement: 'new_tab', ...opts };
   }
   try {
@@ -84,10 +74,6 @@ export async function openContent(
   return true;
 }
 
-/**
- * Opens `content` from a pane of `projectId`. A global view's pane (`GLOBAL`) opens it in the item's
- * first project, else the active one, never in the sentinel.
- */
 export async function openFrom(
   projectId: ProjectId,
   itemProjects: readonly ProjectId[],
@@ -102,7 +88,6 @@ export const GLOBAL_VIEWS: readonly GlobalView[] = ['tickets', 'now', 'reviews',
 type TicketsContent = Extract<PaneContent, { kind: 'tickets' }>;
 type TicketsState = Partial<Omit<TicketsContent, 'kind' | 'scope' | 'mode'>>;
 
-/** Pre-#270 localStorage state (views' state, the place shown), read only to seed the `GLOBAL` layout. */
 function stored(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -130,7 +115,6 @@ const ticketsContent = (s: TicketsState | null): PaneContent => ({
 
 const reviewsContent = (tab: ReviewKind | null): PaneContent => ({ kind: 'reviews', scope: ALL, tab });
 
-/** A view's first pane; the pre-#270 state only on the layout's first fill (`fresh`), never later. */
 function seedContent(view: GlobalView, fresh: boolean): PaneContent {
   if (view === 'overview') return { kind: 'overview' };
   if (view === 'now') return { kind: 'inbox' };
@@ -139,17 +123,12 @@ function seedContent(view: GlobalView, fresh: boolean): PaneContent {
   return ticketsContent(fresh ? legacy<TicketsState>('kelta.view.tickets') : null);
 }
 
-/** The pane a global view shows: its pane in the `GLOBAL` layout. */
 export function globalContent(view: GlobalView): PaneContent {
   const global = layout.get(GLOBAL);
   const root = global?.tabs.find((t) => t.id === view)?.root;
   return root?.type === 'pane' ? root.content : seedContent(view, (global?.rev ?? 0) === 0);
 }
 
-/**
- * The `GLOBAL` layout with one tab per view (tab id = pane id = view); a never-saved one takes the
- * pre-#270 place as its active tab. Unchanged when complete.
- */
 export function seedGlobalLayout(l: Layout): Layout {
   const missing = GLOBAL_VIEWS.filter((v) => !l.tabs.some((t) => t.id === v));
   if (missing.length === 0) return l;
@@ -163,22 +142,16 @@ export function seedGlobalLayout(l: Layout): Layout {
     detached: false,
   }));
   const place = stored('kelta.place');
-  // A first start (never saved) opens on Overview (#573); a saved layout keeps its place.
   const active =
     l.rev === 0 ? (GLOBAL_VIEWS.includes(place as GlobalView) ? place : 'overview') : l.active_tab;
   return { ...l, tabs: [...l.tabs, ...tabs], active_tab: active };
 }
 
-/** Loads the `GLOBAL` layout (seeded when incomplete). */
 export async function loadGlobalLayout(): Promise<Layout | null> {
   await layout.ensure(GLOBAL);
   return layout.update(GLOBAL, seedGlobalLayout);
 }
 
-/**
- * Persists `patch` into pane `paneId`'s content in `projectId`'s layout (`GLOBAL` for a global
- * view). Merged onto the stored content: two changes in one tick must not drop the first.
- */
 export function persistPaneContent(projectId: ProjectId, paneId: PaneId, patch: object): void {
   const current = layout.get(projectId);
   if (!current || !current.tabs.some((t) => findPane(t.root, paneId))) return;
@@ -193,7 +166,6 @@ export function persistPaneContent(projectId: ProjectId, paneId: PaneId, patch: 
   }));
 }
 
-/** Leaves Now and opens `content` in its project, in a new tab or the one already showing it. */
 export async function openFromNow(
   projectId: ProjectId,
   content: PaneContent,
@@ -203,7 +175,6 @@ export async function openFromNow(
   await openContent(projectId, content, { placement: 'new_tab', ...opts });
 }
 
-/** A review in the project's one Pull requests tab (reused, never a split in the active tab). */
 export function openReview(
   projectId: ProjectId,
   content: Extract<PaneContent, { kind: 'review_detail' }>,
@@ -215,7 +186,6 @@ export function openReview(
   });
 }
 
-/** Leaves Now and focuses the item's work tab; a closed tab is recreated by `work_resume`. */
 export async function goToWork(item: WorkItem): Promise<boolean> {
   await activateProject(item.project_id);
   try {
@@ -233,10 +203,6 @@ export async function goToWork(item: WorkItem): Promise<boolean> {
   }
 }
 
-/**
- * Shows a session of a work item in its work tab, split down from the focused pane, focused and
- * zoomed (the review diff). Falls back to a new tab when the work tab is not there yet.
- */
 export function showZoomedInWorkTab(item: WorkItem, session: SessionInfo): void {
   const pid = item.project_id;
   const tab = layout.get(pid)?.tabs.find((t) => t.work_item_id === item.id);

@@ -1,6 +1,3 @@
-// Batch start (#141): Space marks ticket rows in Tickets, Board and the Queue; Mod+Enter opens the batch
-// sheet. Also the Claude slot count the sidebar footer and the sheet show.
-
 import type { ProjectId, TicketRef } from '$lib/gen';
 import { sessions, settings, ui, work } from '$lib/stores';
 import { ticketKey } from '$lib/stores/tickets.svelte';
@@ -34,7 +31,6 @@ class Batch {
 
 export const batch = new Batch();
 
-/** `b` marks the row's ticket (#440), Mod+Enter opens the batch sheet; true when the key was handled. */
 export function batchKey(
   e: KeyboardEvent,
   ticket: { ref: TicketRef; projectId: ProjectId | null } | null,
@@ -48,7 +44,6 @@ export function batchKey(
   return true;
 }
 
-/** Live Claude processes (Dormant ones do not count), the cap (0 = none) and queued items. */
 export function claudeSlots(): { live: number; max: number; queued: number } {
   return {
     live: sessions.all.filter((s) => s.kind.type === 'claude' && s.lifecycle === 'live').length,
@@ -57,7 +52,6 @@ export function claudeSlots(): { live: number; max: number; queued: number } {
   };
 }
 
-/** How many of `n` new starts get a slot now; the rest queue. */
 export function startsNow(n: number, live: number, max: number): number {
   return max === 0 ? n : Math.max(0, Math.min(n, max - live));
 }

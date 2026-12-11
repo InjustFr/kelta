@@ -1,5 +1,3 @@
-//! One PTY session: model + flow state behind a mutex, PTY fds, input queue, child process.
-
 use std::collections::{HashMap, VecDeque};
 use std::os::fd::OwnedFd;
 use std::sync::Arc;
@@ -19,16 +17,11 @@ use crate::history::{self, HistoryLog};
 use crate::model::{Output, TermModel};
 use crate::palette::Palette;
 
-/// Scrollback lines sent with a snapshot when `TerminalLimits::view_scrollback` is 0.
 pub const VIEW_SCROLLBACK: usize = 1000;
-/// History floor when the global memory cap shrinks sessions (ARCHITECTURE §9.5).
 pub const SHRINK_FLOOR: usize = 500;
-/// Default `terminal.memory_cap_mb` (used when limits carry 0).
 pub const DEFAULT_MEMORY_CAP_MB: u32 = 160;
-/// Pending input cap (a child that never reads its input).
 const MAX_INPUT_QUEUE: usize = 16 * 1024 * 1024;
 
-/// State shared by the host and every reader thread.
 pub(crate) struct Shared {
     pub sessions: RwLock<HashMap<SessionId, Arc<Session>>>,
     pub palette: RwLock<Palette>,
@@ -36,7 +29,6 @@ pub(crate) struct Shared {
     pub total_memory: AtomicU64,
     pub reader_threads: AtomicU32,
     pub view_tick: AtomicU64,
-    /// On-disk history log writer (ARCHITECTURE §9.6); None when the host has no history dir.
     pub history: Option<HistoryLog>,
     shrink_lock: Mutex<()>,
     cap_warned: AtomicBool,
@@ -57,7 +49,6 @@ impl Shared {
         }
     }
 
-    /// History lines sent with a snapshot (`terminal.view_scrollback`, 0 = [`VIEW_SCROLLBACK`]).
     pub fn view_scrollback(&self) -> usize {
         match self.limits.lock().view_scrollback {
             0 => VIEW_SCROLLBACK,
@@ -65,7 +56,6 @@ impl Shared {
         }
     }
 
-    /// The history log when `terminal.history_log` is on.
     pub fn history_on(&self) -> Option<&HistoryLog> {
         self.history.as_ref().filter(|_| self.limits.lock().history_log)
     }
@@ -90,8 +80,6 @@ impl Shared {
         }
     }
 
-    /// Global scrollback cap (§9.5): shrink the history of the least-recently-viewed sessions to
-    /// [`SHRINK_FLOOR`] lines, oldest first, until the estimate fits.
     pub fn enforce_budget(&self) {
         let cap = self.cap_bytes();
         if self.total_memory.load(Ordering::Relaxed) <= cap {
@@ -135,24 +123,18 @@ impl Shared {
     }
 }
 
-/// Mutable per-session state (one lock: model, flow, sink).
 pub(crate) struct State {
     pub model: TermModel,
     pub flow: Flow,
     pub sink: Option<Box<dyn FrameSink>>,
     pub bytes_in: u64,
-    /// Emit `Activity` on the next output (set at spawn and when the view goes away).
     pub activity_pending: bool,
-    /// When `TerminalEvent::Output` last went out (#651).
     pub last_output_event: Option<Instant>,
-    /// `(code, signal)` once the child exited.
     pub exit: Option<(Option<i32>, Option<i32>)>,
     pub last_viewed: u64,
-    /// History size when the grid cache was last released.
     pub released_at: Option<usize>,
     pub history: usize,
     pub memory: u64,
-    /// Kitty keyboard flags the view knows (0 after a Snapshot).
     pub keyboard: u8,
 }
 
@@ -174,7 +156,6 @@ impl State {
         }
     }
 
-    /// Update the memory estimate after the history changed.
     pub fn refresh_memory(&mut self, shared: &Shared) {
         let h = self.model.history_size();
         let mem = self.model.memory_bytes();
@@ -183,7 +164,6 @@ impl State {
         self.memory = mem;
     }
 
-    /// Tell the view when the model's kitty keyboard flags changed (after parsing or a config change).
     pub fn sync_keyboard(&mut self, shared: &Shared) {
         let flags = self.model.keyboard_flags();
         if flags != self.keyboard {
@@ -192,14 +172,12 @@ impl State {
         }
     }
 
-    /// Hand captured history lines to the log writer once there are `min` bytes (0 = any).
     pub fn flush_log(&mut self, id: &SessionId, shared: &Shared, min: usize) {
         if let (Some(h), Some(buf)) = (shared.history.as_ref(), self.model.log_buf()) {
             history::flush(h, id, buf, min);
         }
     }
 
-    /// Send a frame to the view; a closed channel detaches it.
     pub fn send(&mut self, frame: Vec<u8>, shared: &Shared) -> bool {
         let Some(sink) = self.sink.as_mut() else { return false };
         if sink.send(frame) {
@@ -216,17 +194,14 @@ impl State {
         self.last_viewed = shared.tick();
     }
 
-    /// Send a snapshot (attach / catch-up) and, after it, a pending exit frame.
     pub fn send_snapshot(&mut self, palette: &Palette, shared: &Shared, now: Instant) -> Vec<Output> {
         let mut frame = frames::snapshot_buffer(64 * 1024);
         let outs = self.model.snapshot_into(shared.view_scrollback(), palette, &mut frame);
         let len = frame.len() - 1;
         if self.send(frame, shared) {
             self.flow.snapshot_sent(len, now);
-            // The Snapshot reset the view's flags to 0.
             self.keyboard = 0;
             self.sync_keyboard(shared);
-            // After an exit the view also needs the exit banner (re-attach, or deferred while paused).
             if let Some((code, _)) = self.exit {
                 self.send(frames::exit(code.unwrap_or(-1)), shared);
             }
@@ -235,7 +210,6 @@ impl State {
     }
 }
 
-/// Child process bookkeeping; `kill` never signals a reaped pid.
 pub(crate) struct Proc {
     pub pid: i32,
     pub reaped: bool,
@@ -247,9 +221,7 @@ pub(crate) struct Session {
     pub events: Arc<dyn TerminalEvents>,
     pub state: Mutex<State>,
     pub proc: Mutex<Proc>,
-    /// PTY master; taken (and closed once the last writer drops it) when the reader exits.
     master: Mutex<Option<Arc<OwnedFd>>>,
-    /// Write end of the reader's wake-up pipe.
     wake: Mutex<Option<OwnedFd>>,
     pub input: Mutex<VecDeque<u8>>,
     pub exited: AtomicBool,
@@ -282,21 +254,18 @@ impl Session {
         self.master.lock().clone()
     }
 
-    /// Close our references to the PTY (reader exit).
     pub fn close_io(&self) {
         self.master.lock().take();
         self.wake.lock().take();
         self.input.lock().clear();
     }
 
-    /// Wake the reader thread (input queued, watchdog armed).
     pub fn wake(&self) {
         if let Some(w) = self.wake.lock().as_ref() {
             let _ = rustix::io::write(w, &[1]);
         }
     }
 
-    /// Write input to the PTY: directly when possible, otherwise queued for the reader (EAGAIN).
     pub fn write_input(&self, bytes: &[u8]) -> Result<(), KeltaError> {
         if bytes.is_empty() {
             return Ok(());
@@ -331,7 +300,6 @@ impl Session {
         Ok(())
     }
 
-    /// Drain queued input (reader thread, on POLLOUT).
     pub fn drain_input(&self, master: &OwnedFd) {
         let mut q = self.input.lock();
         while !q.is_empty() {
@@ -354,7 +322,6 @@ impl Session {
         !self.input.lock().is_empty()
     }
 
-    /// Deliver model outputs: replies to the PTY, events to core (no lock held).
     pub fn deliver(&self, outs: Vec<Output>) {
         for o in outs {
             match o {
@@ -366,7 +333,6 @@ impl Session {
         }
     }
 
-    /// Ack from the view.
     pub fn ack(&self, shared: &Shared, generation: u32, bytes: u32) {
         let palette = *shared.palette.read();
         let now = Instant::now();

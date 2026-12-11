@@ -47,7 +47,6 @@ describe('readSpec (#400)', () => {
     expect(paras).toBe(
       '<dl class="gwt"><dt>Given</dt><dd>a</dd><dt>When</dt><dd>b</dd><dt>Then</dt><dd>c</dd></dl><p>Notes</p>',
     );
-    // A lone "Given" is prose, not a criterion.
     expect(readSpec('<p>Given the load, we cache.</p>').sections[0]!.html).toBe(
       '<p>Given the load, we cache.</p>',
     );

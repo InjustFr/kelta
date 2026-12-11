@@ -10,7 +10,6 @@ const TEXT = ['fg', 'fg_muted', 'fg_chrome', 'fg_subtle'] as const;
 const SURFACES = ['well', 'bezel', 'bezel_raised', 'bg_float'] as const;
 const STATUS = ['danger', 'warn', 'ok', 'info'] as const;
 
-/** Every DESIGN §2.2 text pair below 4.5:1, as `token on surface`. */
 function failures(ui: ThemeUi): string[] {
   const pairs = [
     ...TEXT.flatMap((t) => SURFACES.map((s) => [t, s] as const)),

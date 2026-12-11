@@ -72,9 +72,9 @@ describe('groupTickets', () => {
     });
     const columns = [
       col('Backlog', 'todo', 0),
-      col('qa', 'in_review', 1), // matched by name, case-insensitively
+      col('qa', 'in_review', 1),
       col('Done', 'done', 2),
-      col('Todo', 'todo', 3), // empty column: no group
+      col('Todo', 'todo', 3),
     ];
     const withOpen = [...items, item('G', ['Open', 'todo'])];
     expect(summary(groupTickets(withOpen, 'status', [], undefined, columns))).toEqual([
@@ -83,7 +83,7 @@ describe('groupTickets', () => {
       ['Done', ['B']],
       ['In Progress', ['D']],
       ['Code review', ['F']],
-      ['Open', ['G']], // not slotted into the Todo column by category
+      ['Open', ['G']],
       ['Blocked', ['E']],
     ]);
   });
@@ -167,7 +167,6 @@ describe('flowOf', () => {
     const active = { work: workIn('active'), needsYou: true };
     expect(at(item('A', ['In Progress', 'in_progress']), active)).toBe('waiting');
     expect(at(item('A', ['Blocked', 'in_progress']))).toBe('waiting');
-    // The source's marker (a Jira flag, a label), whatever the status.
     expect(at(item('A', ['To Do', 'todo'], null, [], { blocked: true }))).toBe('waiting');
     expect(at(item('A', ['In Progress', 'in_progress'], null, [], {}, [pr({ ci: 'failure' })]))).toBe(
       'waiting',
@@ -176,7 +175,6 @@ describe('flowOf', () => {
     expect(at(item('A', ['To Do', 'todo'], null, [], {}, [pr({ review: 'review_required' })]))).toBe(
       'waiting',
     );
-    // A draft is not a review request; a merged PR's red CI no longer matters.
     expect(
       at(item('A', ['To Do', 'todo'], null, [], {}, [pr({ review: 'review_required', draft: true })])),
     ).toBe('ready');
@@ -215,7 +213,6 @@ describe('toStartOf', () => {
   it('sorts a ticket into Up next, Ready, Started, Blocked, Backlog or Done', () => {
     expect(at(item('A', ['To Do', 'todo']), null, 1)).toBe('up_next');
     expect(at(item('A', ['To Do', 'todo']))).toBe('ready');
-    // In progress on the tracker but no work in Kelta: still to start.
     expect(at(item('A', ['In Progress', 'in_progress']))).toBe('ready');
     expect(at(item('A', ['To Do', 'todo']), workIn('pr_open'), 1)).toBe('queue');
     expect(at(item('A', ['To Do', 'todo']), { state: { kind: 'finished' } } as WorkItem)).toBe('ready');
@@ -287,7 +284,7 @@ describe('priority, sprint, sort and age', () => {
     expect(summary(groupTickets(s, 'sprint'))).toEqual([
       ['Sprint 12', ['C']],
       ['Sprint 13', ['A']],
-      ['Sprint 13', ['D']], // same id on another account stays apart
+      ['Sprint 13', ['D']],
       ['No sprint', ['B']],
     ]);
   });
@@ -303,7 +300,6 @@ describe('priority, sprint, sort and age', () => {
     expect(keys('updated')).toEqual(['X-9', 'X-2', 'X-10']);
     expect(keys('age')).toEqual(['X-9', 'X-10', 'X-2']);
     expect(keys('key')).toEqual(['X-2', 'X-9', 'X-10']);
-    // Blocked last, whatever the sort.
     const blocked = [p('X-1', 1, 'High', { blocked: true }), ...list];
     expect(sortTickets(blocked, 'key').map((i) => i.ticket.ref.key)).toEqual(['X-2', 'X-9', 'X-10', 'X-1']);
   });

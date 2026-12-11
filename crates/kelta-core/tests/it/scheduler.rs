@@ -1,6 +1,3 @@
-//! Scheduler with paused tokio time: no subscription → no wakeups; intervals follow focus;
-//! NeedsAuth pauses; manual refresh resumes; an idle core arms 0 timers.
-
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -53,7 +50,7 @@ fn setup() -> (Arc<Counter>, Rt, Scheduler) {
     let c = Arc::new(Counter::default());
     let as_dyn: Arc<dyn Refresher> = c.clone();
     let weak: Weak<dyn Refresher> = Arc::downgrade(&as_dyn);
-    std::mem::forget(as_dyn); // keep the refresher alive for the test
+    std::mem::forget(as_dyn);
     let rt = Rt::new();
     let s = Scheduler::new(weak, rt.timers.clone());
     s.run(&rt);
@@ -68,7 +65,7 @@ async fn no_subscription_means_no_wakeups() {
     assert_eq!(rt.timers.get(), 0);
     assert!(!s.snapshot().armed);
 
-    let policy = IntervalPolicy::from_settings(&PollingSettings::default(), 0, None); // 120 s focused
+    let policy = IntervalPolicy::from_settings(&PollingSettings::default(), 0, None);
     s.set_subscriptions(vec![(key(), policy)]);
     settle().await;
     assert_eq!(rt.timers.get(), 1);
@@ -78,7 +75,6 @@ async fn no_subscription_means_no_wakeups() {
     wait(130).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 2);
 
-    // dropping the subscription disarms everything
     s.set_subscriptions(vec![]);
     settle().await;
     assert_eq!(rt.timers.get(), 0);
@@ -94,17 +90,14 @@ async fn focus_changes_rearm_and_needs_auth_pauses() {
     wait(140).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 1);
 
-    // unfocused: background interval (600 s)
     s.window_changed(WindowState { exists: true, visible: true, focused: false });
     wait(300).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 1);
-    // regaining focus with data older than the focused interval refreshes at once
     s.window_changed(WindowState { exists: true, visible: true, focused: true });
     settle().await;
     wait(1).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 2);
 
-    // window closed (when_closed = off): no timer
     s.window_changed(WindowState { exists: false, visible: false, focused: false });
     settle().await;
     assert_eq!(rt.timers.get(), 0);
@@ -114,7 +107,6 @@ async fn focus_changes_rearm_and_needs_auth_pauses() {
     wait(1).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 3);
 
-    // NeedsAuth pauses the account until a manual refresh
     *c.fail.lock() = Some(KeltaError::needs_auth("401"));
     wait(140).await;
     assert_eq!(c.n.load(Ordering::SeqCst), 4);
@@ -127,7 +119,6 @@ async fn focus_changes_rearm_and_needs_auth_pauses() {
     assert_eq!(c.n.load(Ordering::SeqCst), 5);
     assert!(s.snapshot().paused.is_empty());
 
-    // Redmine floor: 30 s focused setting still polls every 60 s
     let redmine = IntervalPolicy::from_settings(
         &PollingSettings { focused_secs: 30, ..PollingSettings::default() },
         60,
@@ -148,14 +139,12 @@ async fn idle_core_arms_no_timer() {
     assert_eq!(h.core.perf_snapshot().timers_armed, 0);
     assert_eq!(h.core.scheduler_snapshot().subscriptions, 0);
 
-    // a code-host account + review notifications → background review subscriptions
     h.cfg.update(|s| {
         s.accounts.insert("github-work".into(), account(AccountKind::Github));
     });
     settle().await;
     assert_eq!(h.core.scheduler_snapshot().subscriptions, 2);
     assert_eq!(h.core.perf_snapshot().timers_armed, 1);
-    // notifications off and no visible pane → nothing to poll
     h.cfg.update(|s| s.notifications.enabled = false);
     settle().await;
     assert_eq!(h.core.scheduler_snapshot().subscriptions, 0);

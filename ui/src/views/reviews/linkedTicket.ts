@@ -1,5 +1,3 @@
-// A review's `linked_tickets` are bare keys: resolve one by exact key and open its detail.
-
 import { t } from '$lib/i18n/index.svelte';
 import { trackerSearch } from '$lib/ipc/commands';
 import type { ProjectId } from '$lib/gen';
@@ -21,7 +19,6 @@ export async function openLinkedTicket(
   projectId: ProjectId | null,
   repo: string,
 ): Promise<void> {
-  // From a global view, a ticket the Tickets view has loaded lands there instead of opening a project.
   const tv = ui.view !== null ? globalContent('tickets') : null;
   const loaded =
     tv?.kind === 'tickets' &&
@@ -33,7 +30,6 @@ export async function openLinkedTicket(
     return;
   }
   try {
-    // The search is fuzzy (`SHOP-1` also finds `SHOP-12`): only an exact key counts.
     const hits = (await trackerSearch({ scope: { kind: 'all' }, text: key })).filter((h) =>
       sameKey(h.ticket.ref.key, key, repo),
     );
@@ -42,8 +38,6 @@ export async function openLinkedTicket(
       toasts.info(t('{key} is not in any of your trackers', { key }));
       return;
     }
-    // Land in the project on screen when the ticket belongs to it, else switch to its first project
-    // (from a global view: else the active one).
     const target =
       projectId && hit.project_ids.includes(projectId)
         ? projectId

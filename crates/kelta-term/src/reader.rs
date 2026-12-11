@@ -1,18 +1,3 @@
-//! Per-session reader thread (ARCHITECTURE D4, §7.3). Allowlisted for `std::thread`.
-//!
-//! ```text
-//! loop:
-//!   timeout = min(DEC 2026 sync deadline, ack watchdog deadline) or infinite
-//!   poll(master: IN (+OUT while input is queued), wake pipe: IN, timeout)
-//!   sync deadline passed  → stop_sync (flush the synchronized update)
-//!   ack deadline passed   → TerminalEvent::AckTimeout (one-shot)
-//!   POLLOUT               → drain the EAGAIN input queue
-//!   POLLIN                → read ≤ 64 KiB, parse, replies → PTY, events → core, Data frame → view
-//!   idle                  → release the grid cache of hidden sessions
-//! exit (EOF/EIO, or the child's pidfd once the master is drained): flush, close fds, waitpid, Exit
-//! frame, TerminalEvent::Exited
-//! ```
-
 use std::os::fd::OwnedFd;
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
@@ -31,16 +16,12 @@ use crate::history::BATCH;
 use crate::model::Output;
 use crate::session::{Session, Shared};
 
-/// History kept by an exited session: the text tail core persists (ARCHITECTURE §7.5, ≤ 200 lines).
 const EXITED_HISTORY: usize = 200;
 
-/// How long a child may outlive the PTY hangup (SIGHUP) before its process group is killed.
 const HANGUP_GRACE: Duration = Duration::from_secs(2);
 
-/// Last-output stamps to core (#651): at most one `TerminalEvent::Output` a second per session.
 const OUTPUT_EVERY: Duration = Duration::from_secs(1);
 
-/// Compares instants on the output path; no timer (ARCHITECTURE §13).
 fn output_due(last: &mut Option<Instant>, now: Instant) -> bool {
     if last.is_some_and(|t| now.duration_since(t) < OUTPUT_EVERY) {
         return false;
@@ -49,7 +30,6 @@ fn output_due(last: &mut Option<Instant>, now: Instant) -> bool {
     true
 }
 
-/// Start the reader thread of a session.
 pub(crate) fn start(
     session: Arc<Session>,
     shared: Arc<Shared>,
@@ -185,7 +165,6 @@ fn child_exit_fd(session: &Session) -> Option<OwnedFd> {
     }
 }
 
-/// Expired DEC 2026 deadline → flush; expired ack watchdog → AckTimeout.
 fn timers(
     session: &Session,
     shared: &Shared,
@@ -213,7 +192,6 @@ fn timers(
     session.deliver(outs);
 }
 
-/// Parse one chunk and forward it to the view.
 fn process(session: &Session, shared: &Shared, chunk: &[u8], now: Instant) {
     let palette = *shared.palette.read();
     let mut outs = Vec::new();
@@ -237,8 +215,6 @@ fn process(session: &Session, shared: &Shared, chunk: &[u8], now: Instant) {
             st.send(frames::data(chunk), shared);
         }
         st.sync_keyboard(shared);
-        // The primary history cannot change while the alternate screen is active, and reading it
-        // there swaps the grids.
         if !st.model.term().mode().contains(TermMode::ALT_SCREEN) && st.model.history_size() != st.history {
             st.refresh_memory(shared);
         }
@@ -261,7 +237,6 @@ fn housekeeping(session: &Session, shared: &Shared) {
     st.released_at = Some(st.history);
 }
 
-/// Sends Exited even when `exit` panics (#314), reaping the child first if `exit` did not.
 struct ExitGuard<'a> {
     session: &'a Session,
     shared: &'a Shared,
@@ -276,7 +251,6 @@ impl Drop for ExitGuard<'_> {
         });
         self.shared.reader_threads.fetch_sub(1, Ordering::SeqCst);
         self.session.emit(TerminalEvent::Exited { code, signal });
-        // Only now may `spawn` reuse the id: a late Exited must not reach core after the new session.
         self.session.exited.store(true, Ordering::SeqCst);
     }
 }
@@ -292,8 +266,6 @@ fn exit(session: &Session, shared: &Shared) {
             panic!("test hook: exit panic");
         }
         st.model.flush_sync(&palette, &mut outs);
-        // The screen rows never scroll out now: log them, and finish writing before Exited (quit
-        // follows the last exit).
         st.model.log_screen();
         st.model.log_buf().map(std::mem::take)
     };
@@ -308,13 +280,10 @@ fn exit(session: &Session, shared: &Shared) {
     {
         let mut st = session.state.lock();
         st.exit = Some((code, signal));
-        // An attached view ends with a snapshot then the Exit frame, now or (when bytes are still
-        // in flight) after the catch-up of `State::send_snapshot`.
         if st.flow.on_exit() {
             let outs = st.send_snapshot(&palette, shared, Instant::now());
             drop(outs);
         }
-        // A dead session only needs what core persists; keep it small until `kill` closes it.
         let lines = st.model.history_limit().min(EXITED_HISTORY);
         st.model.set_history_limit(lines);
         st.model.release_cache();
@@ -322,9 +291,6 @@ fn exit(session: &Session, shared: &Shared) {
     }
 }
 
-/// Wait for the child without reaping (so `kill` cannot hit a recycled pid), then reap it under
-/// the process lock. A child still alive `HANGUP_GRACE` after the hangup (SIGHUP ignored) gets its
-/// group killed.
 fn reap(session: &Session) -> (Option<i32>, Option<i32>) {
     use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid};
     let pid = session.proc.lock().pid;
@@ -391,9 +357,7 @@ mod tests {
     use kelta_proto::term::{KillSignal, PtySpawnSpec, TerminalEvent, TerminalLimits};
     use kelta_proto_testing::RecordingTerminalEvents;
 
-    /// Output that makes `process` panic, as a parser bug would.
     pub(super) const PANIC: &[u8] = b"KELTA_TEST_PANIC";
-    /// Session id whose `exit` panics, as a broken grid in `flush_sync` would.
     pub(super) const EXIT_PANIC: &str = "exit-panic";
 
     fn spawn(
@@ -418,7 +382,6 @@ mod tests {
         ev
     }
 
-    /// The session's Exited (code, signal), within `within`.
     fn exited(ev: &RecordingTerminalEvents, within: Duration) -> (Option<i32>, Option<i32>) {
         let deadline = Instant::now() + within;
         loop {
@@ -434,21 +397,17 @@ mod tests {
         }
     }
 
-    /// #291: a panicking reader still sends Exited and gives its thread back.
     #[test]
     fn panicking_reader_exits_the_session() {
         let h = crate::PtyTerminalHost::new(TerminalLimits::default());
         let id = SessionId::new("panic");
-        // The child outlives the panic: only the PTY hangup ends it.
         let ev = spawn(&h, &id, "echo KELTA_TEST_PANIC; exec sleep 30");
         exited(&ev, Duration::from_secs(10));
         assert_eq!(h.stats().reader_threads, 0);
-        // kill closes it, freeing the id.
         h.kill(&id, KillSignal::Kill).unwrap();
         assert!(h.text_tail(&id, 1).is_err());
     }
 
-    /// #314: a child ignoring the hangup is killed after the grace period, not waited on forever.
     #[test]
     fn child_ignoring_sighup_is_killed_after_the_grace() {
         let h = crate::PtyTerminalHost::new(TerminalLimits::default());
@@ -458,7 +417,6 @@ mod tests {
         assert_eq!(h.stats().reader_threads, 0);
     }
 
-    /// #314: a panic in the exit path still reaps the child and sends Exited.
     #[test]
     fn panicking_exit_still_sends_exited() {
         let h = crate::PtyTerminalHost::new(TerminalLimits::default());

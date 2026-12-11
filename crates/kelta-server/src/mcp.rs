@@ -22,7 +22,6 @@ use kelta_proto::settings::{AccountKind, ClaudeSettings, Layer, Settings, Transi
 use kelta_proto::tracker::{Ticket, TicketRef, Transition};
 use serde_json::{Value, json};
 
-/// Protocol revisions we speak, newest first.
 pub(crate) const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 pub(crate) const PARSE_ERROR: i64 = -32700;
@@ -33,17 +32,13 @@ pub(crate) const INTERNAL_ERROR: i64 = -32603;
 
 const NO_TICKET: &str = "no ticket linked";
 
-/// Outcome of one HTTP body.
 pub(crate) enum Reply {
-    /// JSON body (a response object or a batch array).
     Json(Value),
     /// Only notifications/responses were received → 202 Accepted, empty body.
     Accepted,
-    /// Malformed body → 400 with a JSON-RPC error.
     BadRequest(Value),
 }
 
-/// Handle one POST body for session `sid` (`None` = the global `/mcp`).
 pub(crate) async fn handle_body(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, body: &[u8]) -> Reply {
     let msg: Value = match serde_json::from_slice(body) {
         Ok(v) => v,
@@ -75,7 +70,6 @@ pub(crate) fn result(id: Value, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
 
-/// `None` for notifications and client responses (nothing to answer).
 async fn handle_message(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, msg: Value) -> Option<Value> {
     let id = msg.get("id").cloned();
     let method = msg.get("method").and_then(Value::as_str);
@@ -140,7 +134,6 @@ fn initialize(params: &Value) -> Value {
     })
 }
 
-/// Tools acting on the calling session's work item or tab: not on the global `/mcp`.
 const SESSION_TOOLS: &[&str] = &[
     "get_ticket",
     "transition_ticket",
@@ -153,7 +146,6 @@ const SESSION_TOOLS: &[&str] = &[
     "ask",
 ];
 
-/// Board-wide writes, behind `claude.mcp` and `claude.mcp_board_writes`.
 const BOARD_WRITES: &[&str] = &[
     "transition_ticket_by_key",
     "comment_ticket_by_key",
@@ -173,7 +165,6 @@ fn board_writes(c: &ClaudeSettings) -> bool {
     c.mcp && c.mcp_board_writes
 }
 
-/// The tools `tools/list` gives a Kelta-started session (`context.md` names them).
 pub fn session_tool_names(c: &ClaudeSettings) -> Vec<String> {
     let defs = tool_defs();
     let names = defs.as_array().into_iter().flatten().filter_map(|d| d["name"].as_str());
@@ -533,7 +524,6 @@ async fn call_tool(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, name: &str,
         "list_review_requests" => list_review_requests(core).await,
         "get_setup" => Ok(setup_summary(&core.project_list(), &core.settings(None)).to_string()),
         "add_project" => {
-            // `project_detect` expands `~`.
             let (p, d) = core.project_add(Path::new(str_arg(args, "path")?)).map_err(coded)?;
             Ok(json!({ "project": p, "code_host_hints": d.code_host_hints, "tracker_hints": d.tracker_hints })
                 .to_string())
@@ -571,7 +561,6 @@ async fn call_tool(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, name: &str,
             Ok(format!("{} is now {}.", ticket.r#ref.key, ticket.status.name))
         }
         _ => {
-            // `listed` keeps session tools off the global endpoint.
             let sid = sid.ok_or_else(|| format!("unknown tool: {name}"))?;
             call_session_tool(core, sid, name, args).await
         }
@@ -621,7 +610,6 @@ fn ask(core: &Arc<dyn CoreApi>, sid: &SessionId, args: &Value) -> ToolResult {
             "InvalidArgument: `question` takes at most 500 characters (put details in `body_md`)".into()
         );
     }
-    // Each option is typed into the terminal: one line of printable text.
     let options = args
         .get("options")
         .and_then(Value::as_array)
@@ -650,7 +638,6 @@ async fn linked(core: &Arc<dyn CoreApi>, sid: &SessionId) -> Result<(Arc<dyn Tra
 }
 
 async fn get_ticket(core: &Arc<dyn CoreApi>, sid: &SessionId) -> ToolResult {
-    // Not `linked`: a refine's sid reads its ticket but has no work item to write through.
     let t = core.ticket_for_session(sid).await.ok_or_else(|| NO_TICKET.to_owned())?;
     let tracker = core.tracker_for(&t.account).await.map_err(|e| e.message)?;
     Ok(kelta_work::files::ticket_markdown(&tracker.get(&t).await.map_err(|e| e.message)?, usize::MAX))
@@ -699,21 +686,18 @@ async fn transition(
     Ok(format!("{} is now {}.", ticket.r#ref.key, ticket.status.name))
 }
 
-/// The ticket `args.key` names: from Kelta's lists, else `args.account` + the key (providers take keys).
 async fn by_key(core: &Arc<dyn CoreApi>, args: &Value) -> Result<(Arc<dyn Tracker>, TicketRef), String> {
     let (t, _) = ref_by_key(core, args).await?;
     let tracker = core.tracker_for(&t.account).await.map_err(|e| e.message)?;
     Ok((tracker, t))
 }
 
-/// `by_key` without the tracker, plus the Kelta projects the listed ticket belongs to.
 async fn ref_by_key(core: &Arc<dyn CoreApi>, args: &Value) -> Result<(TicketRef, Vec<ProjectId>), String> {
     let key = str_arg(args, "key")?;
     let account = args.get("account").and_then(Value::as_str).filter(|a| !a.is_empty()).map(AccountId::new);
     if let Some(i) = core.ticket_by_key(key, account.as_ref()).await.ok().flatten() {
         return Ok((i.ticket.r#ref, i.project_ids));
     }
-    // A ticket filed after Kelta's last poll is in no list, but its holder's unfinished item has the full ref.
     let held: Vec<(TicketRef, ProjectId)> = core
         .work_list(None)
         .await
@@ -738,7 +722,6 @@ fn opt_arg(args: &Value, key: &str) -> Option<String> {
     args.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_owned)
 }
 
-/// `Conflict: …`, `InvalidArgument: …`: the run branches on the code.
 fn coded(e: kelta_proto::error::KeltaError) -> String {
     format!("{:?}: {}", e.code, e.message)
 }
@@ -773,7 +756,6 @@ async fn claim_ticket(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &V
     Ok(format!("Claimed {key}: work item {} on {} ({}).", w.id, w.branch, w.worktree.display()))
 }
 
-/// Held across the live-run lookup, the slot count and the start: parallel calls see each other's Claude (#511).
 static RUN_WORKFLOW: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn run_workflow(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &Value) -> ToolResult {
@@ -795,7 +777,6 @@ async fn run_workflow(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &V
         ),
     };
     let sessions = core.session_list(None);
-    // A live run on the ticket comes back even at the cap (#511), found as core's `ticket_run` finds it.
     if let Some(t) = &ticket {
         let items = core.work_list(None).await.unwrap_or_default();
         let live = items
@@ -815,9 +796,6 @@ async fn run_workflow(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &V
         }
     }
     let max = core.settings(None).claude.max_live;
-    // shortcut: the lock serializes MCP calls only; start-work sagas between their slot and their Claude spawn
-    // (WorkService::starting) are not counted and `w`/trigger starts are not serialized, CoreApi does not expose
-    // them; expose them if MCP runs overbook during batch starts.
     let live = kelta_work::live_claudes(&sessions, &Default::default(), None);
     if max > 0 && live >= max as usize {
         return Err(format!("Busy: {live} of {max} Claude slots in use"));
@@ -828,7 +806,6 @@ async fn run_workflow(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &V
 }
 
 async fn link_pr(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &Value) -> ToolResult {
-    // `status` moves any ticket to any status: it is a board write.
     if opt_arg(args, "status").is_some() && !core.settings(None).claude.mcp_board_writes {
         return Err("InvalidArgument: `status` needs claude.mcp_board_writes".into());
     }
@@ -850,7 +827,6 @@ async fn link_pr(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &Value)
     let session_project = sid.and_then(|s| core.session_get(s)).map(|s| s.project_id);
     let project = opt_arg(args, "project")
         .map(ProjectId::new)
-        // The calling session's project when it binds the PR's repo (#458): several projects may.
         .or_else(|| session_project.clone().filter(|p| item.project_ids.contains(p)))
         .or_else(|| item.project_ids.first().cloned())
         .or_else(|| projects.into_iter().next())
@@ -877,8 +853,6 @@ async fn link_pr(core: &Arc<dyn CoreApi>, sid: Option<&SessionId>, args: &Value)
     })
 }
 
-/// A `link_pr` role, `start` / `review` / `done`, as Start work, `on_pr` and the merge map it:
-/// the project's `tracker.status_map`, else `work.on_*.transition_to`. `None`: not a role.
 fn role_target(core: &Arc<dyn CoreApi>, project: &ProjectId, role: &str) -> Result<Option<String>, String> {
     let map = core.project(project).and_then(|p| p.tracker).map(|b| b.status_map).unwrap_or_default();
     let work = &core.settings(Some(project)).work;
@@ -888,7 +862,6 @@ fn role_target(core: &Arc<dyn CoreApi>, project: &ProjectId, role: &str) -> Resu
         "done" => map.done.or_else(|| work.on_merge.transition_to.clone()),
         _ => return Ok(None),
     };
-    // A category goes by its snake_case name, which `pick_transition` matches.
     match target {
         Some(TransitionTarget::Name { name }) => Ok(Some(name)),
         Some(TransitionTarget::Category { category }) => {
@@ -898,7 +871,6 @@ fn role_target(core: &Arc<dyn CoreApi>, project: &ProjectId, role: &str) -> Resu
     }
 }
 
-/// Revision of a description: FNV-1a of its text, stable across restarts.
 fn revision(body: &str) -> String {
     let h =
         body.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
@@ -909,7 +881,6 @@ async fn update_ticket_body(core: &Arc<dyn CoreApi>, args: &Value) -> ToolResult
     let body = args.get("body").and_then(Value::as_str).ok_or("missing argument `body`")?;
     let want = str_arg(args, "revision")?;
     let (tracker, t) = by_key(core, args).await?;
-    // shortcut: read-then-write, a write landing between the two is lost; trackers offer no compare-and-set.
     let now = revision(&tracker.get(&t).await.map_err(|e| e.message)?.body_md);
     if now != want {
         return Err(format!(
@@ -1015,7 +986,6 @@ async fn open_in_editor(core: &Arc<dyn CoreApi>, sid: &SessionId, args: &Value) 
     Ok(format!("Opened {}{}.", path.display(), line.map(|l| format!(":{l}")).unwrap_or_default()))
 }
 
-/// Editor pane of a Claude session: its work item's, else a live editor session of its project.
 pub(crate) fn editor_target(core: &Arc<dyn CoreApi>, sid: &SessionId) -> EditorTarget {
     let Some(s) = core.session_get(sid) else { return EditorTarget::Session { id: sid.clone() } };
     if let Some(id) = s.work_item_id {
@@ -1053,7 +1023,6 @@ async fn add_review_comment(core: &Arc<dyn CoreApi>, sid: &SessionId, args: &Val
     let w = work(core, sid).await.ok_or("no pull request under review in this session")?;
     let r = w.review.ok_or("no pull request under review in this session")?;
     let host = core.code_host_for(&r.account).await.map_err(|e| e.message)?;
-    // Line numbers come from the local checkout; the pending review lands on the remote head.
     let remote = host.get(&r).await.map_err(|e| e.message)?.review.head_sha;
     let local = kelta_proto::term::async_command("git")
         .arg("-C")
@@ -1081,12 +1050,10 @@ fn set_setting(core: &Arc<dyn CoreApi>, args: &Value) -> ToolResult {
         "project" => return Err("InvalidArgument: the project layer needs `project`".to_owned()),
         other => return Err(format!("InvalidArgument: unknown layer {other:?}")),
     };
-    // Validation messages name the key, never the refused value.
     core.settings_write(layer, project.as_ref(), path, value).map_err(coded)?;
     Ok(format!("{path} saved."))
 }
 
-/// `get_setup`: what is configured, and `missing`, what the setup still has to do.
 fn setup_summary(projects: &[ProjectInfo], s: &Settings) -> Value {
     let projects: Vec<&ProjectInfo> = projects.iter().filter(|p| !p.builtin).collect();
     let fed = |p: &ProjectId| s.sources.iter().any(|src| src.projects.contains(p));

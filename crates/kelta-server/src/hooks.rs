@@ -1,6 +1,3 @@
-//! Claude status machine (ARCHITECTURE §7.6) and hook ingestion shared by the ctl socket and the
-//! `/hook/<sid>` HTTP transport.
-
 use std::sync::Arc;
 
 use kelta_proto::api::CoreApi;
@@ -10,25 +7,10 @@ use kelta_proto::hooks::{HookPayload, names};
 use kelta_proto::ids::SessionId;
 use kelta_proto::model::{SessionStatus, StatusChange};
 
-/// Max chars of the `Stop` preview (`last_assistant_message`).
 pub const PREVIEW_CHARS: usize = 200;
 
-/// Tools whose `PostToolUse` reports an edited file.
 const EDIT_TOOLS: &[&str] = &["Edit", "Write", "MultiEdit"];
 
-/// Map a hook payload to a status change; `None` for ignored events.
-///
-/// | Hook | Status |
-/// |---|---|
-/// | SessionStart | Running |
-/// | UserPromptSubmit | Working |
-/// | PermissionRequest; Notification `permission_prompt`/`elicitation_dialog`/`agent_needs_input` | NeedsInput |
-/// | Notification `idle_prompt` | WaitingUser |
-/// | Stop | Done (preview = `last_assistant_message`, 200 chars) |
-/// | StopFailure | Error |
-/// | SessionEnd | Exited |
-/// | PreToolUse, PostToolUseFailure | none (`status.rs` folds them into Claude's activity and test runs) |
-/// | PostToolUse (any tool) | Unknown (NeedsInput → Working; main thread also Done/WaitingUser → Working; else unchanged) + `file_edited` for `Edit`/`Write`/`MultiEdit` |
 pub fn map(payload: &HookPayload) -> Option<StatusChange> {
     let event = payload.hook_event_name.as_str();
     let change = |status: SessionStatus| StatusChange {
@@ -57,8 +39,6 @@ pub fn map(payload: &HookPayload) -> Option<StatusChange> {
         }),
         names::STOP_FAILURE => Some(change(SessionStatus::Error)),
         names::SESSION_END => Some(change(SessionStatus::Exited)),
-        // Any tool: core moves NeedsInput → Working (#278), a main-thread one also Done → Working;
-        // edit tools also report the file.
         names::POST_TOOL_USE => Some(StatusChange {
             file_edited: payload
                 .tool_name
@@ -77,7 +57,6 @@ pub fn map(payload: &HookPayload) -> Option<StatusChange> {
     }
 }
 
-/// First [`PREVIEW_CHARS`] chars of the trimmed message; `None` when empty.
 fn preview(msg: &str) -> Option<String> {
     let t = msg.trim();
     if t.is_empty() {
@@ -104,14 +83,11 @@ fn matcher_value(p: &HookPayload) -> Option<String> {
     }
 }
 
-/// Ingest one hook for `sid` (already authenticated): apply the status change to core and publish
-/// `claude.hook` (always) and `claude.file_edited` (edits).
 pub async fn ingest(
     core: &Arc<dyn CoreApi>,
     sid: &SessionId,
     payload: HookPayload,
 ) -> Result<(), KeltaError> {
-    // Statusline refreshes are frequent: they only update the session's usage, no bus event.
     if payload.hook_event_name == names::STATUS {
         return match payload.usage() {
             Some(u) => core.session_set_usage(sid, u).await,

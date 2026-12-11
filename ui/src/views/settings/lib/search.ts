@@ -1,6 +1,3 @@
-// Settings search (#469): one index of everything the pane can change (section names, schema keys incl.
-// TOML-only ones, rows sections draw themselves, keymap actions) and the ranking: label, keywords,
-// group and section, help, key; Advanced last.
 import type { SettingsSection, SettingsSectionId } from '$app/registry';
 import type { JsonValue } from '$lib/gen';
 import { ACTIONS } from '$lib/gen/actions';
@@ -34,17 +31,16 @@ import {
 } from './sections';
 
 export interface SearchEntry {
-  id: string; // section:<id> | key:<path> | row:<anchor or section id> | action:<id>
+  id: string;
   kind: 'section' | 'key' | 'row' | 'action';
   section: SettingsSectionId;
   label: string;
-  /** false: the label is the key's name (no copy label yet), ranked like the group and section */
   realLabel: boolean;
   keywords: string[];
-  crumb: string; // "Terminal" or "Claude › Profiles"
+  crumb: string;
   help: string;
-  options?: string[]; // enum option labels, matched like help
-  path?: string; // settings key, or action id
+  options?: string[];
+  path?: string;
   node?: SchemaNode;
   field?: FieldKind;
   toml?: boolean;
@@ -58,27 +54,18 @@ export interface SearchHit extends SearchEntry {
 }
 
 const INLINE: readonly FieldKind[] = ['bool', 'enum', 'int', 'float', 'string', 'secret'];
-/** Simple values are edited in the results; lists, maps and TOML-only keys show one line with Open. */
 export const isInline = (e: SearchEntry): boolean => e.kind === 'key' && !e.toml && INLINE.includes(e.field!);
 export interface ChangedRow extends SearchEntry {
   file: LayerFile;
-  /** What the reset removes from that file: the key, or an action's shortcut and prefix-key overrides. */
   resets: string[];
-  /** The file's value (key rows). */
   value?: JsonValue;
 }
 
-// Rebound shortcuts are listed per action (as Keys' "Changed" chip), not as the whole map.
 const KEYMAP: readonly string[] = ['keys.bindings', 'keys.prefix_bindings'];
-// Lists of things you added (accounts, sources, tools…) and TOML-only tables: one click would delete them all, so they only open.
 const RECORDS: readonly FieldKind[] = ['keyed-list', 'object-map', 'json'];
 export const resettable = (r: ChangedRow): boolean =>
   r.kind === 'action' || (!r.toml && !RECORDS.includes(r.field!));
 
-/**
- * Every key and rebound shortcut set in one of `files` (#474), file by file, in index order.
- * shortcut: keys outside the index (unknown keys, other-OS roots) and plugin actions are not listed, upgrade when someone asks.
- */
 export function changedSettings(index: readonly SearchEntry[], files: readonly LayerFile[]): ChangedRow[] {
   return files.flatMap((file) => {
     const at = (p: string): JsonValue | undefined => getAt(file.value, splitPath(p));
@@ -161,7 +148,6 @@ export function buildSearchIndex(
         anchor: r.anchor,
       });
   }
-  // The theme slots are picked in Terminal › Colours: their key entries open there, not in General.
   const terminal = sections.find((s) => s.id === 'terminal');
   if (terminal)
     for (const e of out)
@@ -208,7 +194,6 @@ function score(e: SearchEntry, qs: string[], phrase: string): { score: number; w
   let labelHit = false;
   let fuzzy = false;
   for (const w of qs) {
-    // one- and two-letter words match whole words only: "pr" is not "prefix"
     const pre = (x: string): boolean => x === w || (w.length > 2 && x.startsWith(w));
     let best = lw.includes(w) ? 5 : lw.some(pre) ? 3.5 : 0;
     if (best) labelHit = true;
@@ -235,7 +220,7 @@ function score(e: SearchEntry, qs: string[], phrase: string): { score: number; w
   }
   if (lw.length && ` ${lw.join(' ')} `.includes(` ${phrase} `)) total += 4;
   if (kws.includes(phrase)) {
-    total += 5; // a seeded keyword equal to the query is its answer
+    total += 5;
     kwHit = phrase;
   }
   const why = fuzzy
@@ -248,7 +233,6 @@ function score(e: SearchEntry, qs: string[], phrase: string): { score: number; w
   return { score: total, why };
 }
 
-/** Hits for `query`, best first; Advanced keys after the rest. */
 export function searchSettings<E extends SearchEntry>(
   index: readonly E[],
   query: string,

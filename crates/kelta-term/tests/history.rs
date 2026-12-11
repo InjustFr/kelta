@@ -1,8 +1,4 @@
-//! On-disk history log (ARCHITECTURE §9.6) through real PTYs: a 50 MiB flood keeps memory flat and
-//! the log under its caps; a session respawned under the same id gets its earlier output back.
-//! One test so nothing else runs in this process while it measures RSS.
-
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)] // test helpers outside #[test] fns
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
 
 #[path = "it/common/mod.rs"]
 mod common;
@@ -63,7 +59,6 @@ fn run(h: &PtyTerminalHost, id: &str, script: &str) {
 
 fn flood(h: &PtyTerminalHost, dir: &Path) {
     let line = "lorem ipsum dolor sit amet consectetur 0123456789 abcdefghijklmnopqrstuvwxyz";
-    // Warm up allocator pools, the writer thread and a full scrollback first.
     run(h, "warm", &format!("yes '{line}' | head -c 4194304"));
     let before = rss();
     run(h, "flood", &format!("yes '{line}' | head -c 52428800; echo FLOOD-END"));
@@ -71,7 +66,6 @@ fn flood(h: &PtyTerminalHost, dir: &Path) {
     let added = after.saturating_sub(before);
     eprintln!("50 MiB flood: +{} KiB RSS, logs {} KiB", added / 1024, dir_size(dir) / 1024);
     assert!(added <= 16 * 1024 * 1024, "50 MiB flood added {} KiB RSS", added / 1024);
-    // Per-session cap 4 MiB (two halves), global cap 16 MiB.
     let flood_bytes: u64 = ["flood.log", "flood.1.log"]
         .iter()
         .map(|f| std::fs::metadata(dir.join(f)).map_or(0, |m| m.len()))
@@ -79,8 +73,6 @@ fn flood(h: &PtyTerminalHost, dir: &Path) {
     assert!(flood_bytes <= 4 * 1024 * 1024 + 128 * 1024, "flood log {flood_bytes} B");
     assert!(dir_size(dir) <= 16 * 1024 * 1024 + 128 * 1024);
     let id = SessionId::new("flood");
-    // `head -c` cuts the last line short. Under load the writer can lag the exit by more than the
-    // 2 s a tail waits for it, so wait for the line instead of racing it.
     let last = || h.history_tail(&id, 1).ok().filter(|t| t.ends_with(" FLOOD-END"));
     wait_until(T, last).expect("FLOOD-END never reached the log");
     assert_eq!(h.history_tail(&id, 3).unwrap().lines().filter(|l| *l == line).count(), 2);
@@ -88,7 +80,6 @@ fn flood(h: &PtyTerminalHost, dir: &Path) {
 
 fn respawn_restores_and_delete_forgets(h: &PtyTerminalHost, dir: &Path) {
     run(h, "r", "seq 1 300");
-    // A new host (app restart) reads what the old one wrote.
     let h2 = host(dir);
     let id = SessionId::new("r");
     assert_eq!(h2.history_tail(&id, 3).unwrap(), "298\n299\n300");
@@ -96,7 +87,6 @@ fn respawn_restores_and_delete_forgets(h: &PtyTerminalHost, dir: &Path) {
     h2.spawn(spec("r", "/bin/sh", &["-c", "echo again; exec cat"], 100, 30, ev.clone())).unwrap();
     let text = wait_until(T, || h2.text_tail(&id, 400).ok().filter(|t| t.contains("again"))).unwrap();
     assert!(text.contains("299\n300"), "{text}");
-    // Restored lines are not logged a second time.
     h2.kill(&id, kelta_proto::term::KillSignal::Kill).unwrap();
     ev.wait_exit(T);
     let log = h2.history_tail(&id, 1000).unwrap();

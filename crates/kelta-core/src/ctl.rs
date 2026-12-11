@@ -1,7 +1,3 @@
-//! `CtlCommand` dispatch (ARCHITECTURE §2, SPEC §8 `kelta-ctl`), the stable `kelta-ctl` copy
-//! (`<data>/bin/<ver>/kelta-ctl` + `current` symlink), `open_external`, plugin `http_fetch`,
-//! Claude version probe.
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,7 +18,6 @@ use serde_json::{Value, json};
 use crate::Core;
 use crate::store::q;
 
-/// Ticket key from a key or a browser URL (`…/browse/SHOP-1`, `…/issues/12`).
 pub fn ticket_key(input: &str) -> String {
     let s = input.trim();
     if !s.contains("://") {
@@ -33,8 +28,6 @@ pub fn ticket_key(input: &str) -> String {
     path.trim_end_matches('/').rsplit('/').next().unwrap_or(s).to_owned()
 }
 
-/// Copy `kelta-ctl` (sibling of the running binary, or `$APPDIR/usr/bin`) to
-/// `<data>/bin/<version>/kelta-ctl` and point `<data>/bin/current` at that version.
 pub fn install_stable_ctl(dirs: &Dirs) -> Result<PathBuf, KeltaError> {
     install_stable_bin(&bundled("kelta-ctl")?, &dirs.bin, kelta_proto::VERSION)
 }
@@ -52,8 +45,6 @@ pub fn bundled(name: &str) -> Result<PathBuf, KeltaError> {
         .ok_or_else(|| KeltaError::not_found(format!("{name} not found next to the kelta binary")))
 }
 
-/// Copy `src` to `<bin>/<version>/<file name>` (kept when identical) and point `<bin>/current`
-/// at that version; returns `<bin>/current/<file name>`. Survives app updates and AppImage unmounts.
 pub fn install_stable_bin(src: &Path, bin: &Path, version: &str) -> Result<PathBuf, KeltaError> {
     use std::os::unix::fs::PermissionsExt;
     let name =
@@ -80,7 +71,6 @@ pub fn install_stable_bin(src: &Path, bin: &Path, version: &str) -> Result<PathB
     Ok(current.join(name))
 }
 
-/// `open_external`: http/https/mailto only, opened by the OS handler.
 pub async fn open_external(url: &str) -> Result<(), KeltaError> {
     let lower = url.trim().to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")) {
@@ -100,8 +90,6 @@ pub async fn open_external(url: &str) -> Result<(), KeltaError> {
     Ok(())
 }
 
-/// Plugin fetches: own client, redirects never followed (a 3xx to another host would bypass the
-/// `net:<host>` grant the caller checked on `req.url`), returned to the plugin as-is.
 fn plugin_client() -> Result<&'static reqwest::Client, KeltaError> {
     static C: std::sync::OnceLock<Option<reqwest::Client>> = std::sync::OnceLock::new();
     C.get_or_init(|| {
@@ -117,8 +105,6 @@ fn plugin_client() -> Result<&'static reqwest::Client, KeltaError> {
     .ok_or_else(|| KeltaError::internal("plugin http client unavailable"))
 }
 
-/// Plugin `net.fetch` (the caller checked the `net:` grant). https only (http for loopback),
-/// no redirects, 5 MB response cap enforced while streaming.
 pub async fn http_fetch(req: ProxiedRequest) -> Result<ProxiedResponse, KeltaError> {
     const CAP: usize = 5 * 1024 * 1024;
     let url = reqwest::Url::parse(&req.url).map_err(|e| KeltaError::invalid(format!("invalid URL: {e}")))?;
@@ -176,8 +162,6 @@ pub async fn http_fetch(req: ProxiedRequest) -> Result<ProxiedResponse, KeltaErr
     Ok(ProxiedResponse { status, headers, body, body_base64 })
 }
 
-/// One-shot `claude <args>` in `cwd` with exactly `env` (the login environment, plus the caller's
-/// extras): `stdin` is written to it (null when `None`), and it is killed after `timeout`.
 pub(crate) async fn claude_oneshot<'a, A: AsRef<std::ffi::OsStr>>(
     bin: &Path,
     args: impl IntoIterator<Item = A>,
@@ -201,7 +185,6 @@ pub(crate) async fn claude_oneshot<'a, A: AsRef<std::ffi::OsStr>>(
         .spawn()
         .map_err(io)?;
     if let (Some(input), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        // A Claude that exits before reading its stdin is reported by its exit status, not here.
         let _ = pipe.write_all(input).await;
     }
     tokio::time::timeout(timeout, child.wait_with_output())
@@ -210,11 +193,9 @@ pub(crate) async fn claude_oneshot<'a, A: AsRef<std::ffi::OsStr>>(
         .map_err(io)
 }
 
-/// `claude --version` in the login PATH (5 s budget), compared with `claude.min_version`.
 pub async fn probe_claude(login: LoginEnv, claude: ClaudeSettings) -> Option<ToolVersion> {
     let cwd = std::env::temp_dir();
     let path = crate::spawn_env::resolve_program(&claude.binary, login.path(), &cwd).ok()?;
-    // one-shot: bounded probe, armed once at startup.
     let out =
         claude_oneshot(&path, ["--version"], &login.vars, &cwd, None, Duration::from_secs(5)).await.ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
@@ -228,10 +209,8 @@ pub async fn probe_claude(login: LoginEnv, claude: ClaudeSettings) -> Option<Too
 }
 
 impl Core {
-    /// Dispatch of ctl socket commands.
     pub(crate) async fn dispatch_ctl(&self, cmd: CtlCommand) -> Result<Value, KeltaError> {
         match cmd {
-            // kelta-server authenticates and ingests hooks itself (`hooks::ingest`).
             CtlCommand::Hook { .. } => Err(KeltaError::invalid("hooks go through the ctl server")),
             CtlCommand::OutsideHook { payload, pid } => {
                 self.outside_hook(*payload, pid).await;
@@ -271,9 +250,6 @@ impl Core {
                 Ok(serde_json::to_value(info)?)
             }
             CtlCommand::Start { ticket, project, .. } => {
-                // A bare key: the first tracker account (the given project's, else every project's, the
-                // active one's first) that has it, by GET, so unassigned or unlisted tickets resolve too;
-                // none answers → the first account.
                 let configs = match &project {
                     Some(p) => vec![
                         self.cfg.project(p).ok_or_else(|| KeltaError::not_found(format!("project {p}")))?,
@@ -316,17 +292,14 @@ impl Core {
                 let asked = project.clone();
                 let plan =
                     self.work_plan(project, WorkSource::Ticket { ticket: tref.clone() }, None, false).await?;
-                // An explicit --project that cannot host the start is an error, not a silent switch.
                 if let Some(p) = asked.filter(|p| plan.existing.is_none() && *p != plan.project_id) {
                     return Err(KeltaError::invalid(format!("project {p} is closed or has no repository")));
                 }
                 let project = plan.project_id.clone();
-                // A guessed project is confirmed in the sheet, as with `plan_preview`.
                 if plan.project_guessed || self.cfg.effective(Some(&project)).work.plan_preview {
                     self.emit(UiEvent::CtlCommand {
                         cmd: CtlCommand::Start {
                             ticket,
-                            // A guess stays unset so the sheet's re-plan keeps its guess hint.
                             project: if plan.project_guessed { None } else { Some(project.clone()) },
                             resolved: Some(tref),
                         },
@@ -340,7 +313,6 @@ impl Core {
                 }
             }
             CtlCommand::StartTask { task, project } => {
-                // Scripted: no sheet, same plan + saga as New work item (FLOW §4.3).
                 let project = project.unwrap_or_else(|| self.active_project());
                 let source = WorkSource::Branch { name: String::new(), task: Some(task), repo: None };
                 let plan = self.work.plan(&project, source).await?;
@@ -367,8 +339,6 @@ impl Core {
                 {
                     return Err(KeltaError::not_found(format!("project {p}")));
                 }
-                // kelta-bench drives the desktop shell through `custom.bench.*` (honoured by the
-                // bridge only when KELTA_BENCH_MARKS is set).
                 if name.starts_with("custom.bench.") {
                     self.emit(UiEvent::CtlCommand {
                         cmd: CtlCommand::Emit {
@@ -387,7 +357,6 @@ impl Core {
             }
             CtlCommand::Trust { repo, sha256 } => {
                 let repo = crate::projects::repo_path(&repo.to_string_lossy(), &self.home_dir());
-                // Trust is keyed by the project TOML's path: match canonically (`..`, symlinks).
                 let canon = |p: &std::path::Path| std::fs::canonicalize(p).ok();
                 let want = canon(&repo.join(".kelta").join("config.toml"));
                 let file = self
@@ -421,7 +390,6 @@ impl Core {
         }
     }
 
-    /// A work item whose worktree holds `file`, else the newest live editor of the active project.
     async fn editor_target_for(&self, file: &Path) -> Result<EditorTarget, KeltaError> {
         let items = self.store.call(|c| q::work_list(c, None)).await.unwrap_or_default();
         if let Some(w) = items
@@ -460,13 +428,11 @@ mod tests {
         let p = install_stable_bin(&src, &bin, "0.1.0").unwrap();
         assert_eq!(std::fs::read(&p).unwrap(), b"#!/bin/sh\n".to_vec());
         assert_eq!(std::fs::read_link(bin.join("current")).unwrap(), PathBuf::from("0.1.0"));
-        // idempotent, then upgrade
         install_stable_bin(&src, &bin, "0.1.0").unwrap();
         install_stable_bin(&src, &bin, "0.2.0").unwrap();
         assert_eq!(std::fs::read_link(bin.join("current")).unwrap(), PathBuf::from("0.2.0"));
     }
 
-    /// One-shot loopback server answering every connection with `resp`.
     async fn serve(resp: &'static str) -> String {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

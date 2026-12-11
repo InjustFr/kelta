@@ -1,6 +1,3 @@
-//! Tools: registry merge + namespacing, `tool_check`, PTY tools through `CoreApi::session_spawn`,
-//! web tools (free port, stdout readiness, timeout, early exit, port_open, proxy embed, lifecycle).
-
 use crate::common;
 
 use std::path::Path;
@@ -14,7 +11,6 @@ use kelta_proto::model::{PaneContent, Placement, SessionKind, TemplateCtx, WorkI
 use kelta_proto::samples;
 use kelta_proto::settings::Layer;
 
-/// Fake web server run from this very test binary (`fake_server_main`), configured by env vars.
 #[test]
 fn fake_server_main() {
     let Ok(port) = std::env::var("KELTA_FAKE_SERVER_PORT") else { return };
@@ -160,7 +156,6 @@ async fn tools_are_global_and_flag_project_templates() {
     });
     let in_shop = env.host.tools(&shop()).await.unwrap();
     assert_eq!(in_shop, env.host.tools(&ProjectId::home()).await.unwrap());
-    // only the global settings are read: no project layer can add or replace a tool
     let reads: Vec<_> = env.core.calls().into_iter().filter(|c| c.method == "settings").collect();
     assert!(reads.iter().all(|c| c.args["project"].is_null()), "{reads:?}");
     let needs: Vec<(&str, bool)> = in_shop.iter().map(|t| (t.id.as_str(), t.needs_project)).collect();
@@ -201,7 +196,6 @@ async fn tool_check_runs_the_check_argv() {
     assert_eq!(env.host.tool_check(&ToolId::new("nope")).await.unwrap_err().code, ErrorCode::NotFound);
 }
 
-/// A check slower than its cap is not "not installed": the hint says it timed out.
 #[tokio::test(start_paused = true)]
 async fn a_check_that_times_out_says_so() {
     let env = common::Env::new().with_settings(|s| {
@@ -218,7 +212,6 @@ async fn a_check_that_times_out_says_so() {
     assert_eq!(c.install_hint.as_deref(), Some("`sleep` did not answer within 5 s"));
 }
 
-/// A plugin's relative tool command / check program is its own file, whatever Kelta's cwd is.
 #[tokio::test]
 async fn plugin_tool_check_resolves_relative_paths_in_the_plugin_dir() {
     use std::os::unix::fs::PermissionsExt;
@@ -320,7 +313,6 @@ async fn tools_default_to_the_work_items_worktree() {
     assert_eq!(spawns[0]["args"], serde_json::json!([w.branch]));
     assert_eq!(spawns[0]["work_item_id"], serde_json::json!(w.id));
     assert_eq!(env.core.opened()[0].1.work_item_id.as_ref(), Some(&w.id));
-    // No work item: the project root, as before.
     env.host.tool_open(&shop(), &lg, TemplateCtx::default(), Placement::SplitRight).await.unwrap();
     let spawn = env.core.calls().into_iter().filter(|c| c.method == "session_spawn").nth(1).unwrap().args;
     assert_eq!(spawn["cwd"], env.tmp.path().join("repo").display().to_string());
@@ -403,7 +395,6 @@ async fn plugin_tools_need_exec_and_spawn_grants() {
         .await
         .unwrap();
     assert!(env.host.tool_open(&shop(), &k9s, TemplateCtx::default(), Placement::NewTab).await.is_ok());
-    // A disabled plugin's tools are gone, even after the picker listed them.
     env.host.tools(&shop()).await.unwrap();
     env.host.enable(&PluginId::new("tools-pack"), false).await.unwrap();
     let e = env.host.tool_open(&shop(), &k9s, TemplateCtx::default(), Placement::NewTab).await.unwrap_err();
@@ -433,7 +424,6 @@ async fn web_tool_ready_from_stdout_json_is_proxied_and_killed_on_close() {
     assert!(
         matches!(&opened.last().unwrap().1.content, PaneContent::Web { tool_instance_id } if tool_instance_id == &instance_id)
     );
-    // The proxied page is served without the frame-blocking header.
     let port: u16 = url.split(':').nth(2).unwrap().split('/').next().unwrap().parse().unwrap();
     let path = url.splitn(4, '/').nth(3).unwrap();
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -552,8 +542,6 @@ async fn project_close_stops_project_web_tools() {
     tokio::time::sleep(Duration::from_millis(1)).await;
 }
 
-// ---- Gate W1 (BUILD_PLAN §6): web tool embedding from both webview origins ----------------------
-
 /// The page holding the tool's iframe: `tauri://localhost` (macOS), `http://tauri.localhost` (Linux).
 const WEBVIEW_ORIGINS: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
 
@@ -572,7 +560,6 @@ async fn http_get(host: &str, port: u16, path: &str, extra_headers: &str) -> Str
     out
 }
 
-/// `http://host:port/path?q` → (host, port, `/path?q`).
 fn split_url(url: &str) -> (String, u16, String) {
     let rest = url.strip_prefix("http://").unwrap();
     let (authority, path) = rest.split_at(rest.find('/').unwrap());
@@ -580,8 +567,6 @@ fn split_url(url: &str) -> (String, u16, String) {
     (host.to_owned(), port.parse().unwrap(), path.to_owned())
 }
 
-/// Open a WebSocket the way a page framed at `http://host:port` does (path-absolute, own Origin),
-/// send `msg` and return the first text reply.
 async fn ws_roundtrip(host: &str, port: u16, path: &str, msg: &str) -> String {
     use futures::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
@@ -605,7 +590,6 @@ async fn ws_roundtrip(host: &str, port: u16, path: &str, msg: &str) -> String {
     reply
 }
 
-/// The framed page as the webview loads it: frame-blocking headers must be gone for either origin.
 async fn assert_frameable(host: &str, port: u16, path: &str) -> String {
     let mut body = String::new();
     for origin in WEBVIEW_ORIGINS {
@@ -640,7 +624,6 @@ async fn gate_w1_frame_blocking_tool_is_proxied_for_both_webview_origins() {
     assert!(page.to_ascii_lowercase().contains("content-security-policy: default-src 'self'"), "{page}");
     assert!(page.ends_with("fake tool"));
     for origin in WEBVIEW_ORIGINS {
-        // Kelta's own page (webview origin) without the instance id never reaches the tool.
         let resp = http_get(&host, port, "/", &format!("Origin: {origin}\r\n")).await;
         assert!(resp.starts_with("HTTP/1.1 404"), "{origin}: {resp}");
     }
@@ -767,7 +750,6 @@ stop = { command = ["curl", "https://example.invalid"] }
     assert_eq!(env.host.web_tools_running(), 0, "refused before the server starts");
 }
 
-/// A URL-only plugin web tool needs `net:<host>` before Kelta opens or probes it; loopback stays free.
 #[tokio::test]
 async fn plugin_web_tool_url_needs_a_net_grant() {
     let env = common::Env::new();
@@ -842,8 +824,6 @@ async fn web_tool_server_is_stopped_per_spec_when_the_pane_cannot_open() {
     assert!(stopped.exists(), "the stop command ran (e.g. `docker compose down`)");
 }
 
-/// A plugin tool's `env` cannot point a granted name at another program (`PATH`) or inject a library
-/// (`DYLD_*`, `LD_*`), and a relative command runs the plugin's own file.
 #[tokio::test]
 async fn plugin_tools_keep_the_login_path_and_resolve_paths_in_the_plugin() {
     let env = common::Env::new();

@@ -9,7 +9,6 @@ import { connect, KeltaError, matches, type Kelta } from '../src/index';
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-/** A fake host: answers `kelta:ready` with an init message from `source`. */
 function host(source: Window | null = window) {
   const channel = new MessageChannel();
   const requests: { id: number; method: string; params: unknown }[] = [];
@@ -153,8 +152,6 @@ describe('matches', () => {
 });
 
 describe('vendored copy', () => {
-  // The example plugins ship the SDK as plain ESM (no build step for plugin authors).
-  // Regenerate with KELTA_UPDATE_VENDOR=1 pnpm --filter @kelta/plugin-sdk test.
   it.each(['hello-screen', 'branch-script'])('%s matches the source', (example) => {
     // vitest runs with the package directory as cwd.
     const src = resolve(process.cwd(), 'src/index.ts');

@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Keybinding editor: effective chords per action (catalog default ⊕ `keys.bindings`), a chord
-  // recorder, conflict warnings (L2's `findConflicts` for the reserved list + duplicate bindings)
-  // and the compositor snippets that bind `kelta-ctl toggle`.
   import { t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import { ACTIONS, RESERVED_CHORDS, type ActionMeta } from '$lib/gen/actions';
@@ -53,7 +50,7 @@
   const bindings = $derived(effectiveBindings(overrides, platform));
   const access = $derived(editor.access('keys.bindings'));
 
-  const FIRST = ['keys.prefix', 'keys.prefix_hint_ms'] as const; // shown first, labelled by copy/keys.ts
+  const FIRST = ['keys.prefix', 'keys.prefix_hint_ms'] as const;
   type KeyChip = 'all' | 'changed' | 'unassigned' | 'conflicts';
   let query = $state('');
   let pressMode = $state(false);
@@ -148,11 +145,9 @@
   async function apply(action: string, chords: string[], taken: readonly string[] = []): Promise<void> {
     pending = null;
     const c = normalizeChord(chords[0] ?? '');
-    // Read before the writes re-derive `bindings`.
     const freed = taken.map(
       (id) => [id, (bindings[id] ?? []).filter((x) => normalizeChord(x) !== c)] as const,
     );
-    // The new chord first: if a write fails, no action has lost the shortcut (#482).
     if (!(await editor.set(joinPath(['keys', 'bindings', action]), chords as JsonValue))) return;
     for (const [id, rest] of freed)
       if (!(await editor.set(joinPath(['keys', 'bindings', id]), rest as JsonValue))) return;

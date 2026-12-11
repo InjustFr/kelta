@@ -1,5 +1,3 @@
-//! Claude Code hook payloads (tolerant serde: unknown fields are kept in `extra`, every field optional).
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -12,7 +10,6 @@ pub struct HookPayload {
     /// `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `Notification`, `PostToolUse`,
     /// `Stop`, `StopFailure`, `SessionEnd`, ...
     pub hook_event_name: String,
-    /// Claude's session uuid.
     pub session_id: Option<String>,
     pub transcript_path: Option<PathBuf>,
     pub cwd: Option<PathBuf>,
@@ -30,12 +27,10 @@ pub struct HookPayload {
     pub source: Option<String>,
     /// SessionEnd reason.
     pub reason: Option<String>,
-    /// Everything else, preserved.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
-/// Hook event names Kelta registers (PLUGINS §8).
 pub mod names {
     pub const SESSION_START: &str = "SessionStart";
     pub const USER_PROMPT_SUBMIT: &str = "UserPromptSubmit";
@@ -51,7 +46,6 @@ pub mod names {
     /// Fire for `Workflow` agents too (#272): Kelta reads the run's files on them.
     pub const SUBAGENT_START: &str = "SubagentStart";
     pub const SUBAGENT_STOP: &str = "SubagentStop";
-    /// Not a hook: `kelta-ctl statusline` relays Claude's statusline JSON under this name.
     pub const STATUS: &str = "Status";
 
     pub const ALL: &[&str] = &[
@@ -69,19 +63,11 @@ pub mod names {
         SUBAGENT_STOP,
     ];
 
-    /// Notification matcher Kelta installs.
     pub const NOTIFICATION_MATCHER: &str =
         "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input";
-    /// PostToolUse matcher Kelta installs: every tool, so a run after a permission prompt clears
-    /// NeedsInput (#278); also edited files and `Workflow` launches (#272). PreToolUse uses it too,
-    /// for Claude's activity (#670). Two loopback hooks per tool call.
     pub const POST_TOOL_USE_MATCHER: &str = "*";
 }
 
-/// The `--settings` document Kelta generates per Claude session (PLUGINS §8). `hook_command` is
-/// the POSIX-quoted `'<kelta-ctl>' hook`; `http` = `(port, kelta session id)` when the HTTP
-/// transport is active (SessionStart always uses the command hook). Shared by kelta-work (writes
-/// it) and kelta-server's end-to-end test.
 pub fn claude_settings(
     hook_command: &str,
     cfg: &crate::settings::ClaudeSettings,
@@ -119,7 +105,6 @@ pub fn claude_settings(
         };
         hooks.insert((*event).to_owned(), Value::Array(vec![group]));
     }
-    // `claude.extra_hooks`: { "<Event>": [ {matcher?, hooks: [...]}, ... ] } appended per event.
     for (event, extra) in &cfg.extra_hooks {
         let groups: Vec<Value> = match extra {
             Value::Array(a) => a.clone(),
@@ -133,7 +118,6 @@ pub fn claude_settings(
             }
         }
     }
-    // `hook_command` is `'<kelta-ctl>' hook`; the statusline relay is the same binary.
     let statusline = format!("{} statusline", hook_command.strip_suffix(" hook").unwrap_or(hook_command));
     json!({ "hooks": Value::Object(hooks), "statusLine": { "type": "command", "command": statusline } })
 }

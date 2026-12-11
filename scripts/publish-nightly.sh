@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Publishes <dist> (installers + signed updater bundles of <sha>, version <version>) to the rolling "nightly"
-# prerelease with gh: release notes, the updater manifest `latest.json` (update-manifest.sh), SHA256SUMS and the
-# `nightly` tag. Used by scripts/nightly-local.sh and .github/workflows/nightly.yml; needs the git history (notes)
-# and the right to push the tag.
-# Usage: publish-nightly.sh <dist> <version> <sha>
 set -euo pipefail
 [[ $# -eq 3 ]] || { echo "usage: publish-nightly.sh <dist> <version> <sha>" >&2; exit 2; }
 dist=$1 version=$2 sha=$3
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Notes: commit + history since the previous nightly (if it is known locally).
 git fetch -q origin tag nightly --force 2>/dev/null || true
 prev="$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)"
 notes="$(mktemp)"
@@ -41,7 +35,6 @@ if gh release view nightly >/dev/null 2>&1; then
   gh release upload nightly "$dist/latest.json" --clobber
   move_tag
   gh release edit nightly --prerelease --title nightly --notes-file "$notes"
-  # Delete assets of older builds (names change with the version).
   gh release view nightly --json assets --jq '.assets[].name' | while read -r a; do
     [[ -e "$dist/$a" ]] || gh release delete-asset nightly "$a" --yes
   done

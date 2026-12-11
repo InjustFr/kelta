@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Settings → General › Updates (global layer, drawn inside that copy group): running version and channel, the last check, Check now and
-  // What's new (#74). Check failures show here only, never as a toast.
   import { t } from '$lib/i18n/index.svelte';
   import { onMount } from 'svelte';
 

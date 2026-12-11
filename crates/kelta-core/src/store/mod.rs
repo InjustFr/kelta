@@ -1,10 +1,3 @@
-//! SQLite state store (ARCHITECTURE §10): one connection on one dedicated thread, fed by a channel
-//! of closures (WAL, migrations at open). Implements `WorkStore`, `GrantStore` and `TrustStore`.
-//!
-//! Async callers use [`Store::call`]; startup reads (before window creation) use
-//! [`Store::call_blocking`]; persistence of in-memory state uses fire-and-forget [`Store::exec`]
-//! (ordered by the single queue).
-
 pub mod migrations;
 
 use std::path::{Path, PathBuf};
@@ -27,7 +20,6 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
 
-/// Map a sqlite error into the crate-boundary error.
 pub fn db_err(e: rusqlite::Error) -> KeltaError {
     KeltaError::internal(format!("sqlite: {e}"))
 }
@@ -38,12 +30,10 @@ pub struct Store {
 }
 
 impl Store {
-    /// Open (or create) `<data>/kelta.db`.
     pub fn open(path: &Path) -> Result<Arc<Self>, KeltaError> {
         Self::open_with_sources(path, Vec::new())
     }
 
-    /// `open`, with the config's ticket sources for the migrations that need them (v17).
     pub fn open_with_sources(path: &Path, sources: Vec<Source>) -> Result<Arc<Self>, KeltaError> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -52,7 +42,6 @@ impl Store {
         Self::start(Some(p.clone()), sources, move || Connection::open(&p))
     }
 
-    /// In-memory database (tests, or fallback when the data dir is unusable).
     pub fn open_in_memory() -> Result<Arc<Self>, KeltaError> {
         Self::start(None, Vec::new(), Connection::open_in_memory)
     }
@@ -104,7 +93,6 @@ impl Store {
         self.tx.send(job).map_err(|_| KeltaError::internal("store closed"))
     }
 
-    /// Run `f` on the sqlite thread and await its result.
     pub async fn call<R, F>(&self, f: F) -> Result<R, KeltaError>
     where
         F: FnOnce(&mut Connection) -> Result<R, KeltaError> + Send + 'static,
@@ -117,7 +105,6 @@ impl Store {
         rx.await.map_err(|_| KeltaError::internal("store job dropped"))?
     }
 
-    /// Run `f` on the sqlite thread and block the caller until it returns (sync contexts only).
     pub fn call_blocking<R, F>(&self, f: F) -> Result<R, KeltaError>
     where
         F: FnOnce(&mut Connection) -> Result<R, KeltaError> + Send + 'static,
@@ -130,7 +117,6 @@ impl Store {
         rx.recv().map_err(|_| KeltaError::internal("store job dropped"))?
     }
 
-    /// Fire-and-forget write; failures are logged.
     pub fn exec<F>(&self, what: &'static str, f: F)
     where
         F: FnOnce(&mut Connection) -> Result<(), KeltaError> + Send + 'static,
@@ -145,7 +131,6 @@ impl Store {
         }
     }
 
-    /// Wait until every queued job ran (quit flow).
     pub async fn flush(&self) -> Result<(), KeltaError> {
         self.call(|_| Ok(())).await
     }
@@ -160,16 +145,11 @@ fn configure(c: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-// =============================================================================================
-// Typed helpers (sync, run on the sqlite thread)
-// =============================================================================================
-
 pub mod q {
     use super::*;
 
     type R<T> = Result<T, KeltaError>;
 
-    /// Names of the user tables present.
     pub fn tables(c: &Connection) -> R<Vec<String>> {
         let mut st = c
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -177,8 +157,6 @@ pub mod q {
         let rows = st.query_map([], |r| r.get::<_, String>(0)).map_err(db_err)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db_err)
     }
-
-    // ---- projects_open -------------------------------------------------------------------------
 
     pub fn projects_open(c: &Connection) -> R<Vec<ProjectOpenRow>> {
         let mut st =
@@ -207,8 +185,6 @@ pub mod q {
         }
         tx.commit().map_err(db_err)
     }
-
-    // ---- layouts -------------------------------------------------------------------------------
 
     pub fn layouts(c: &Connection) -> R<Vec<LayoutRow>> {
         let mut st = c.prepare("SELECT project_id, json, rev, updated_at FROM layouts").map_err(db_err)?;
@@ -239,8 +215,6 @@ pub mod q {
     pub fn layout_delete(c: &Connection, project: &ProjectId) -> R<()> {
         c.execute("DELETE FROM layouts WHERE project_id = ?1", [project.as_str()]).map(|_| ()).map_err(db_err)
     }
-
-    // ---- sessions ------------------------------------------------------------------------------
 
     pub fn sessions(c: &Connection) -> R<Vec<SessionRow>> {
         let mut st = c
@@ -313,8 +287,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    // ---- seen_reviews --------------------------------------------------------------------------
-
     pub fn seen_reviews(c: &Connection, account: &str) -> R<Vec<SeenReviewRow>> {
         let mut st = c
             .prepare(
@@ -345,8 +317,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    /// Louis reviewed `r` at `sha` in Kelta (approve): read back as `reviewed_head` when the host
-    /// does not report one.
     pub fn seen_review_stamp(c: &Connection, r: &ReviewRef, sha: &str) -> R<()> {
         c.execute(
             "INSERT INTO seen_reviews (account, repo, number, head_sha, first_seen, reviewed_sha)
@@ -358,7 +328,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    /// `(account, repo, number) → reviewed_sha` of every stamped PR.
     pub fn reviewed_shas(c: &Connection) -> R<std::collections::HashMap<(String, String, u64), String>> {
         let mut st = c
             .prepare(
@@ -371,9 +340,6 @@ pub mod q {
         rows.collect::<rusqlite::Result<std::collections::HashMap<_, _>>>().map_err(db_err)
     }
 
-    // ---- nudges --------------------------------------------------------------------------------
-
-    /// `(repo, number) → at` of my last nudge per PR.
     pub fn nudges(c: &Connection) -> R<std::collections::HashMap<(String, u64), String>> {
         let mut st = c.prepare("SELECT repo, number, at FROM nudges").map_err(db_err)?;
         let rows =
@@ -391,13 +357,10 @@ pub mod q {
         .map_err(db_err)
     }
 
-    // ---- next_up, seen_tickets (#145) ---------------------------------------------------------
-
     fn ticket_key(t: &TicketRef) -> String {
         format!("{}:{}", t.account.as_str(), t.key)
     }
 
-    /// The list and snoozes, lowest rank first (snoozed-only rows last).
     pub fn next_up(c: &Connection) -> R<NextUp> {
         let mut st = c
             .prepare(
@@ -461,19 +424,12 @@ pub mod q {
         tx.commit().map_err(db_err)
     }
 
-    // ---- provider_cache ------------------------------------------------------------------------
-
-    /// Startup cleanup of rows nothing reads any more: cache entries not refreshed for 30 days (gone
-    /// views and tickets), Finished work items last written 30 days ago (with their steps and notes)
-    /// and unstamped seen reviews first seen 90 days ago (a `reviewed_sha` stamp is kept). A pruned PR still open is re-seen
-    /// silently: the first poll of a process never notifies.
     pub fn prune(c: &Connection) -> R<()> {
         c.execute_batch(
             "DELETE FROM provider_cache WHERE julianday(fetched_at) < julianday('now', '-30 days');
              DELETE FROM seen_reviews WHERE reviewed_sha IS NULL AND julianday(first_seen) < julianday('now', '-90 days');",
         )
         .map_err(db_err)?;
-        // shortcut: fixed 30-day retention of Finished items (their last write); make it a setting if asked.
         let old = "SELECT id FROM work_items WHERE julianday(updated_at) < julianday('now', '-30 days') AND
             (CASE WHEN json_valid(state_json) THEN json_extract(state_json, '$.kind') END) = 'finished'";
         c.execute_batch(&format!(
@@ -513,8 +469,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    // ---- ui_state ------------------------------------------------------------------------------
-
     pub fn ui_state_get(c: &Connection, key: &str) -> R<Option<String>> {
         c.query_row("SELECT value FROM ui_state WHERE key = ?1", [key], |r| r.get(0))
             .optional()
@@ -529,8 +483,6 @@ pub mod q {
         .map(|_| ())
         .map_err(db_err)
     }
-
-    // ---- work_events (#666) ----------------------------------------------------------------------
 
     const SINCE_KEY: &str = "since_you_looked";
 
@@ -547,8 +499,6 @@ pub mod q {
         }
     }
 
-    /// Records an outcome. Everything but CI and failures is recorded once per item and value: their
-    /// callers only fire on a change, and the same CI result can come back after a different one.
     pub fn work_event_add(c: &Connection, id: &WorkItemId, project: &ProjectId, s: &WorkStatus) -> R<()> {
         let kind = event_kind(s);
         let json = serde_json::to_string(s)?;
@@ -568,7 +518,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    /// `work_event_add` for every unfinished item on the PR `url`.
     pub fn work_event_for_pr(c: &Connection, url: &str, s: &WorkStatus) -> R<()> {
         let rows: Vec<(String, String)> = c
             .prepare(
@@ -586,7 +535,6 @@ pub mod q {
         Ok(())
     }
 
-    /// The outcomes after `after`, oldest first.
     pub fn work_events_after(c: &Connection, after: i64, limit: u32) -> R<Vec<WorkEvent>> {
         let mut st = c
             .prepare(
@@ -628,8 +576,6 @@ pub mod q {
             .collect())
     }
 
-    /// Merged outcomes (with a sha) of the last 30 days that have no Released yet: (item, project, repo, sha).
-    // shortcut: 30-day window, a repo that never tags stops being asked; make it a setting if asked.
     pub fn work_unreleased(c: &Connection) -> R<Vec<(WorkItemId, ProjectId, String, String)>> {
         c.prepare(
             "SELECT e.work_item_id, e.project_id, w.repo_id, json_extract(e.status_json, '$.sha')
@@ -647,17 +593,13 @@ pub mod q {
         .map_err(db_err)
     }
 
-    /// The "Since you looked" cursor: the last event seq seen (0 = none).
     pub fn since_cursor(c: &Connection) -> R<i64> {
         Ok(ui_state_get(c, SINCE_KEY)?.and_then(|v| v.parse().ok()).unwrap_or(0))
     }
 
-    /// Moves the cursor forward; never back.
     pub fn since_mark(c: &Connection, seq: i64) -> R<()> {
         ui_state_set(c, SINCE_KEY, &since_cursor(c)?.max(seq).to_string())
     }
-
-    // ---- work items ----------------------------------------------------------------------------
 
     fn kind_str(k: WorkKind) -> &'static str {
         match k {
@@ -863,12 +805,10 @@ pub mod q {
         work_select(c, project, false)
     }
 
-    /// Unfinished items only: most readers skip Finished ones (kept 30 days, see `prune`).
     pub fn work_open(c: &Connection) -> R<Vec<WorkItem>> {
         work_select(c, None, true)
     }
 
-    /// The items of `project` (all when `None`), their steps read in one query.
     fn work_select(c: &Connection, project: Option<&ProjectId>, open_only: bool) -> R<Vec<WorkItem>> {
         // CASE, not AND: json_extract errors on malformed JSON and would abort the query; an invalid row
         // passes the filter and is skipped by finish_work below.
@@ -889,7 +829,6 @@ pub mod q {
             .map_err(db_err)?;
         let mut steps =
             step_rows(c, &format!("work_item_id IN (SELECT id FROM work_items WHERE {filter})"), param)?;
-        // One undecodable row (older/newer build) must not hide every work item.
         Ok(raws
             .into_iter()
             .filter_map(|r| {
@@ -903,14 +842,12 @@ pub mod q {
             .collect())
     }
 
-    /// Rows `work_list` skips because they do not decode (the load toast, #319).
     pub fn work_unreadable(c: &Connection) -> R<usize> {
         let mut st = c.prepare(&format!("SELECT {WORK_COLS} FROM work_items")).map_err(db_err)?;
         let raws = st.query_map([], work_row).map_err(db_err)?.collect::<rusqlite::Result<Vec<_>>>();
         Ok(raws.map_err(db_err)?.into_iter().filter_map(|r| finish_work(r, Vec::new()).err()).count())
     }
 
-    /// `WorkStore::claim_item`: the holder check and the write in one transaction.
     pub fn work_claim(c: &mut Connection, item: &WorkItem) -> R<Result<WorkItem, Box<WorkItem>>> {
         let tx = c.transaction().map_err(db_err)?;
         let held = kelta_proto::api::claim_holder(&work_open(&tx)?, item);
@@ -965,7 +902,6 @@ pub mod q {
         .map_err(db_err)
     }
 
-    /// Insert (`id` 0) or update; returns the id.
     pub fn note_put(c: &Connection, n: &ReviewNote) -> R<i64> {
         let state = serde_json::to_value(n.state)?.as_str().unwrap_or("open").to_owned();
         c.execute(
@@ -991,12 +927,10 @@ pub mod q {
         Ok(if n.id == 0 { c.last_insert_rowid() } else { n.id })
     }
 
-    /// Steps in saga order, then unknown steps by name.
     pub fn steps(c: &Connection, id: &WorkItemId) -> R<Vec<WorkStepStatus>> {
         Ok(step_rows(c, "work_item_id = ?1", Some(id.as_str()))?.remove(id.as_str()).unwrap_or_default())
     }
 
-    /// Steps matching `filter` (binds `?1` to `param`) by work item id, each in saga order.
     fn step_rows(
         c: &Connection,
         filter: &str,
@@ -1030,8 +964,6 @@ pub mod q {
         }
         Ok(by_item)
     }
-
-    // ---- grants / trust ------------------------------------------------------------------------
 
     pub fn grants(c: &Connection, plugin: &PluginId) -> R<Vec<PluginGrant>> {
         let mut st = c
@@ -1138,16 +1070,11 @@ pub mod q {
     }
 }
 
-// =============================================================================================
-// Trait impls
-// =============================================================================================
-
 #[async_trait]
 impl WorkStore for Store {
     async fn put_item(&self, item: &WorkItem) -> Result<(), KeltaError> {
         let item = item.clone();
         self.call(move |c| {
-            // an unreadable old row only loses the diff, never the write
             let old = q::work_get(c, &item.id).ok().flatten();
             q::work_put(c, &item)?;
             for s in crate::outcomes::outcomes_of(old.as_ref(), &item) {

@@ -1,6 +1,3 @@
-// Effective settings (global and per project), the JSON schema and account statuses.
-// `settings.changed` reloads every loaded effective view; `account.status` updates the account map.
-
 import type { AccountId, EffectiveSettings, JsonValue, Layer, ProjectId, Settings, UiEvent } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -15,7 +12,6 @@ export interface SettingsChange {
   requiresRestart: string[];
 }
 
-/** Ticket and PR lifecycle actions (DIRECTION §3): no chord, no palette row while `app.tracker_views` is off. */
 const TRACKER_ACTIONS =
   /^(inbox\.open|tickets\..+|reviews\.open|work\.(start|ship|fix.*|rebase.*|force_push|rerequest_review|resolve_threads|open_pr|finish_merged|mark_reviewed|review_delta|review_diff|next|move_step|skip_step|link))$/;
 
@@ -23,34 +19,27 @@ export class SettingsStore {
   effective = $state<Record<string, Loadable<EffectiveSettings>>>({});
   schema = $state<Loadable<JsonValue>>(idle());
   accounts = $state<Record<AccountId, AccountState>>({});
-  /** Paths changed since start that need a restart (Settings shows a marker). */
   pendingRestart = $state<string[]>([]);
-  /** `Date.now()` of the first of them. */
   restartSince = $state<number | null>(null);
   lastChange = $state<SettingsChange | null>(null);
-  /** OS dark preference; Shell keeps it current. */
   systemDark = $state(
     typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : true,
   );
 
-  /** Typed effective settings (global when `projectId` is omitted), or null before load. */
   value(projectId?: ProjectId | null): Settings | null {
     const slot = this.effective[projectId ?? GLOBAL] ?? this.effective[GLOBAL];
     return (slot?.data?.value as unknown as Settings | undefined) ?? null;
   }
 
-  /** A ticket source (`[[sources]]`) with a view exists; `null` until the settings load. */
   hasSources(): boolean | null {
     const v = this.value();
     return v ? v.sources.some((s) => s.tracker.views.length > 0) : null;
   }
 
-  /** `app.tracker_views`: Queue, Tickets, Pull requests and the ticket/PR lifecycle are shown; off until the settings load. */
   get trackerViews(): boolean {
     return this.value()?.app.tracker_views ?? false;
   }
 
-  /** `actionId` belongs to the hidden ticket/PR lifecycle (`app.tracker_views` off). */
   hides(actionId: string): boolean {
     return !this.trackerViews && TRACKER_ACTIONS.test(actionId);
   }
@@ -59,7 +48,6 @@ export class SettingsStore {
     return (this.effective[projectId ?? GLOBAL]?.data?.sources ?? {}) as Record<string, Layer>;
   }
 
-  /** `app.theme` resolved against the OS preference. */
   get theme(): 'dark' | 'light' {
     const t = this.value()?.app.theme ?? 'system';
     if (t === 'dark' || t === 'light') return t;
@@ -82,7 +70,6 @@ export class SettingsStore {
     return this.schema;
   }
 
-  /** Stores a result of settings_set/reset/write_raw for the matching view. */
   accept(projectId: ProjectId | null, value: EffectiveSettings): void {
     const key = projectId ?? GLOBAL;
     this.effective = {

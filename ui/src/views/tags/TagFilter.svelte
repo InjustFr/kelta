@@ -6,7 +6,6 @@
 
   import CountChips from '../filters/CountChips.svelte';
 
-  // Toolbar filter by local tag (#349): one chip per tag the list's items carry, with its count.
   interface Props {
     kind: TagKind;
     keys: readonly string[];
@@ -16,7 +15,6 @@
 
   let { kind, keys, value, onchange }: Props = $props();
 
-  // The picked chip stays while it matches nothing, so it can be turned off.
   const chips = $derived(
     tags
       .counts(kind, keys)

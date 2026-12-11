@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Several settings sections on one page (DIRECTION §9), each under its heading, anchored for deep links (data-subsection).
   import { settingsSections, type SettingsSectionId, type SettingsSectionProps } from '$app/registry';
   import { t } from '$lib/i18n/index.svelte';
   import { ErrorState } from '$lib/ui';
@@ -19,7 +18,6 @@
   );
 </script>
 
-<!-- All parts load before any is drawn: no heading flash, and a deep link scrolls to a layout that stays put. -->
 {#if blurb}<p class="blurb">{t(blurb)}</p>{/if}
 {#await Promise.all(parts.map((s) => s.load()))}
   <Spinner size={16} />

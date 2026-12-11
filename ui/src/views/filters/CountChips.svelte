@@ -2,8 +2,6 @@
   import { initials } from '../work/common';
   import type { CountChip } from './filters';
 
-  // Toggle chips that narrow a list to one value (tags #349, status and assignee #376); a second click
-  // on the picked chip turns it off.
   interface Props {
     label: string;
     chips: readonly CountChip[];

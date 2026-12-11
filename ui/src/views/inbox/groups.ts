@@ -1,6 +1,3 @@
-// The Queue's sections (FLOW §3.1): one row per thing, a work item once (in its phase's section),
-// sections in the order to work in, each with its own order. Pure: the pane and the rail feed it.
-
 import { msg } from '$lib/i18n/index.svelte';
 import { STATE_WORD } from '$lib/state';
 import type { OutsideSession, ReviewItem, SessionInfo, TicketItem, WorkItem } from '$lib/gen';
@@ -15,40 +12,28 @@ export interface WorkEntry {
 }
 
 export type NowRow =
-  /** `blocked`: its ticket is blocked, so it sits in Blocked whatever its phase (#390).
-   *  `status`: its ticket's status name, in Waiting to deploy (#391) or In flight (#492). */
   | { type: 'work'; id: string; item: WorkItem; phase: Phase; blocked?: boolean; status?: string }
   | { type: 'session'; id: string; session: SessionInfo }
-  /** A Claude session Kelta did not start (#345). */
   | { type: 'outside'; id: string; session: OutsideSession }
   | { type: 'review'; id: string; review: ReviewItem; mine: boolean; reason: string }
   | { type: 'ticket'; id: string; ticket: TicketItem };
 
 export interface NowInput {
-  /** Unfinished work items with their phase. */
   work: readonly WorkEntry[];
   sessions: readonly SessionInfo[];
-  /** Claude sessions Kelta did not start: asking ones in Claude needs you, the others in Elsewhere. */
   outside?: readonly OutsideSession[];
   requested: readonly ReviewItem[];
   authored: readonly ReviewItem[];
-  /** Tickets assigned to me, in tracker order. */
   tickets: readonly TicketItem[];
-  /** My Next up list, in its order (#145). */
   nextUp?: readonly TicketItem[];
-  /** Ticket keys (`account:key`) left out of Up next: listed in Next up or snoozed. */
   parked?: ReadonlySet<string>;
-  /** Ticket keys assigned to me I have not looked at yet (`New for you`). */
   fresh?: ReadonlySet<string>;
-  /** Source id → its `waiting_statuses`: tickets there go to Waiting to deploy (#378, #391). */
   waiting?: Waiting;
-  /** Source id → its `in_flight_statuses`: tickets there go to In flight (#492); `waiting` wins. */
   inFlight?: Waiting;
 }
 
 export type Waiting = ReadonlyMap<string, readonly string[]>;
 
-/** In a status its source lists as waiting (#378): done as far as Now and grooming go. */
 export const waits = (t: TicketItem, waiting?: Waiting): boolean =>
   t.source_ids.some((id) => waiting?.get(id)?.includes(t.ticket.status.name));
 
@@ -57,9 +42,7 @@ export interface Section {
   label: string;
   lamp: Lamp;
   rows: NowRow[];
-  /** Rows left out by the cap (Up next shows 10, then "Show all"). */
   more: number;
-  /** Starts collapsed; its header opens it. */
   folded?: boolean;
 }
 
@@ -79,15 +62,12 @@ export const SECTIONS: readonly { id: NowSection; label: string; lamp: Lamp; fol
   { id: 'waiting', label: msg('Waiting to deploy'), lamp: 'none', folded: true },
 ];
 
-/** The first four sections: what waits on Louis (badge, Next waiting). */
 export const WAITING: readonly NowSection[] = ['needs_you', 'to_review', 'fix', 'requests'];
 
 export const UP_NEXT_MAX = 10;
 
-/** Sections a work item keeps even when its ticket is blocked (#390). */
 const NEEDS_ME = new Set<NowSection>(['needs_you', 'fix', 'to_review']);
 
-// Order within a section: phases listed first come first.
 const PHASE_ORDER: Partial<Record<PhaseId, number>> = {
   changes_requested: 0,
   new_comments: 0,
@@ -116,20 +96,15 @@ const prKey = (r: ReviewItem): string =>
   `${r.review.ref.account}:${r.review.ref.repo}#${r.review.ref.number}`;
 const ticketKey = (t: TicketItem): string => `${t.ticket.ref.account}:${t.ticket.ref.key}`;
 
-/** A row of the Next up section (`s` starts it, `S` the top ones, `J`/`K` reorder). */
 export const isNextUp = (row: NowRow): row is Extract<NowRow, { type: 'ticket' }> =>
   row.type === 'ticket' && row.id.startsWith('n:');
 
-/** Builds the sections; empty ones are dropped. */
 export function nowSections(input: NowInput): Section[] {
-  // `size` breaks ties: a smaller delta to review first.
   type Ranked = { row: NowRow; rank: number; at: string; size: number };
   const by = new Map<NowSection, Ranked[]>(SECTIONS.map((s) => [s.id, []]));
   const add = (section: NowSection, row: NowRow, rank: number, at: string, size = 0) =>
     by.get(section)!.push({ row, rank, at, size });
 
-  // A ticket not done in its source's waiting status: Waiting to deploy (#391); else in one of its
-  // in-flight statuses (QA, UAT): In flight (#492). Nowhere else in the Queue.
   const away = (t: TicketItem | undefined): 'waiting' | 'in_flight' | null =>
     !t || t.ticket.status.category === 'done'
       ? null
@@ -138,17 +113,13 @@ export function nowSections(input: NowInput): Section[] {
         : waits(t, input.inFlight)
           ? 'in_flight'
           : null;
-  // shortcut: a work item's ticket is found only among mine and Next up; pass the whole pool if one is missed.
   const known = new Map([...(input.nextUp ?? []), ...input.tickets].map((t) => [ticketKey(t), t]));
 
   const itemIds = new Set(input.work.map((w) => w.item.id));
   for (const { item, phase } of input.work) {
     const tk = item.ticket ? known.get(`${item.ticket.account}:${item.ticket.key}`) : undefined;
-    // Claude needs you and Fix keep their place: they still need me. Away wins over blocked (my part is done).
     const gone = phase.section === 'needs_you' || phase.section === 'fix' ? null : away(tk);
-    // A blocked ticket's work waits in Blocked unless it needs me now (a question, red CI, a diff).
     const held = !gone && !!tk?.ticket.blocked && !NEEDS_ME.has(phase.section);
-    // In flight with Claude working (a background run included): Claude working, back in minutes (#413).
     const claude = phase.section === 'in_flight' && phase.lamp === 'working';
     add(
       gone ?? (held ? 'blocked' : claude ? 'claude' : phase.section),
@@ -165,8 +136,6 @@ export function nowSections(input: NowInput): Section[] {
     );
   }
 
-  // Plain sessions asking (WaitingUser is idle, never "needs you"), or with an `ask` question (#356);
-  // a listed item's own session shows its question on that item's row (a permission prompt stays a row here).
   const runIds = new Set(input.work.flatMap((w) => w.item.session_ids));
   for (const s of input.sessions)
     if (
@@ -182,7 +151,6 @@ export function nowSections(input: NowInput): Section[] {
       s.updated_at,
     );
 
-  // PRs a work item already stands for are not listed twice.
   const ownedPrs = new Set<string>();
   for (const { item } of input.work) {
     if (item.review) ownedPrs.add(`${item.review.account}:${item.review.repo}#${item.review.number}`);
@@ -196,7 +164,6 @@ export function nowSections(input: NowInput): Section[] {
   for (const r of input.requested) {
     const rp = reviewPhase(r.review);
     if (ownedPrs.has(prKey(r)) || rp === 'reviewed') continue;
-    // The blocking band first (Louis is the last required reviewer), then the oldest request.
     const reason = r.review.blocking
       ? msg("Blocking: you're the last reviewer")
       : rp === 'updated'
@@ -210,7 +177,6 @@ export function nowSections(input: NowInput): Section[] {
     );
   }
   for (const a of input.authored) {
-    // Assigned PRs (someone else's) are Mine rows only.
     if (a.review.assigned || ownedPrs.has(prKey(a))) continue;
     const reason =
       a.review.decision === 'changes_requested'
@@ -239,12 +205,10 @@ export function nowSections(input: NowInput): Section[] {
   );
   const todo = (t: TicketItem): boolean =>
     t.ticket.status.category !== 'done' && !away(t) && !started.has(ticketKey(t));
-  // Blocked tickets leave Next up, New for you and Up next; Next up keeps their place for when they clear.
   const open = (t: TicketItem): boolean => todo(t) && !t.ticket.blocked;
   const held = new Map<string, TicketItem>();
   for (const t of [...(input.nextUp ?? []), ...input.tickets.filter((t) => !input.parked?.has(ticketKey(t)))])
     if (todo(t) && t.ticket.blocked && !held.has(ticketKey(t))) held.set(ticketKey(t), t);
-  // After the blocked work items (their ranks stop at 4), in Next up then tracker order.
   [...held.values()].forEach((t, i) =>
     add('blocked', { type: 'ticket', id: `t:${ticketKey(t)}`, ticket: t }, 9, String(i).padStart(6, '0')),
   );
@@ -263,8 +227,6 @@ export function nowSections(input: NowInput): Section[] {
         String(i).padStart(6, '0'),
       ),
     );
-  // After the work items (rank 9 is past every PHASE_ORDER), in Next up then tracker order: one shared `at`,
-  // so the stable sort keeps this order even in In flight, which sorts newest first.
   [...known.values()]
     .filter((t) => !started.has(ticketKey(t)))
     .forEach((t) => {
@@ -272,8 +234,6 @@ export function nowSections(input: NowInput): Section[] {
       if (s) add(s, { type: 'ticket', id: `t:${ticketKey(t)}`, ticket: t }, 9, '');
     });
 
-  // Oldest first, except Claude working and In flight (latest activity first). Ticket sections keep their order (`at` = index).
-  // Work items are aged by when Claude last asked or stopped (`claude_at`), else when they started.
   const newestFirst = new Set<NowSection>(['claude', 'in_flight']);
   return SECTIONS.flatMap((s) => {
     const ranked = by
@@ -295,14 +255,10 @@ const count = (sections: readonly Section[], id: NowSection): number => {
   return s ? s.rows.length + s.more : 0;
 };
 
-/** Rail badge: what waits on Louis (the first four sections). */
 export function waitingCount(sections: readonly Section[]): number {
   return WAITING.reduce((n, id) => n + count(sections, id), 0);
 }
 
-/** The Queue's three zones (#399, #413): what waits on my move, what a Claude is working on (back in
- *  minutes), and what waits on someone else (a reviewer, checks, a deploy, a blocker). Rows keep their
- *  section order inside a zone. */
 export type Zone = 'yours' | 'claude' | 'waiting';
 
 export const ZONES: readonly { id: Zone; label: string; hint: string }[] = [
@@ -320,7 +276,6 @@ const OTHERS = new Set<NowSection>(['in_flight', 'elsewhere', 'blocked', 'waitin
 export const zoneOf = (section: NowSection): Zone =>
   section === 'claude' ? 'claude' : OTHERS.has(section) ? 'waiting' : 'yours';
 
-/** The projects a row belongs to; a Claude session Kelta did not start has none. */
 function rowProjects(row: NowRow): readonly string[] {
   switch (row.type) {
     case 'work':
@@ -336,11 +291,6 @@ function rowProjects(row: NowRow): readonly string[] {
   }
 }
 
-/**
- * The sections narrowed to one project's rows (#409); `null` = every project.
- * shortcut: a scoped section drops its "Show all" count (the cap counted every project), the
- * Tickets view lists the rest.
- */
 export function scopeSections(sections: readonly Section[], project: string | null): readonly Section[] {
   if (!project) return sections;
   return sections.map((s) => ({
@@ -350,11 +300,9 @@ export function scopeSections(sections: readonly Section[], project: string | nu
   }));
 }
 
-/** Rows in a zone, the ones past a cap included. */
 export const zoneCount = (sections: readonly Section[], zone: Zone): number =>
   sections.reduce((n, s) => (zoneOf(s.id) === zone ? n + s.rows.length + s.more : n), 0);
 
-/** The row's short name in the HUD: `SHOP-142`, `#57`, the session name. */
 export function rowKey(row: NowRow): string {
   switch (row.type) {
     case 'work':

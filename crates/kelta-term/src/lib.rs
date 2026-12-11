@@ -1,20 +1,3 @@
-//! # kelta-term (L1)
-//!
-//! `TerminalHost` implementation (ARCHITECTURE §4, §7.1-§7.4, §9.3, §9.5):
-//!
-//! - [`backend`]: PTY backends (portable-pty, rustix openpty/fork), direct exec with the complete
-//!   environment, new session + process group.
-//! - `reader`: one thread per PTY (256 KiB stack): `poll` with the DEC 2026 sync deadline and the
-//!   ack watchdog, 64 KiB reads, EAGAIN input queue.
-//! - [`model`]: headless `alacritty_terminal::Term` answering terminal queries (kitty keyboard per
-//!   `terminal.keyboard_protocol`), events for core, OSC 7/9/777/133 pre-scan ([`prescan`]).
-//! - [`snapshot`]: ANSI repaint for (re-)attaching views; [`flow`]: HIGH/LOW watermarks.
-//! - [`login_env`]: login environment resolution (`resolve_login_env`).
-//! - [`daemon`]: keltad (this host in its own process) and the `DaemonTerminalHost` client.
-//!
-//! Sessions stay in the host after their process exits (history trimmed to the 200-line text
-//! tail; re-attach shows the exit banner) until `kill` closes them or a new `spawn` reuses the id.
-
 pub mod backend;
 pub mod daemon;
 pub mod flow;
@@ -61,7 +44,6 @@ pub fn limit_malloc_arenas() {
     }
 }
 
-/// The PTY-backed terminal host.
 pub struct PtyTerminalHost {
     shared: Arc<Shared>,
     backend: Arc<dyn PtyBackend>,
@@ -72,13 +54,10 @@ impl PtyTerminalHost {
         Self::with_backend(limits, backend::default_backend())
     }
 
-    /// Host with an explicit PTY backend.
     pub fn with_backend(limits: TerminalLimits, backend: Arc<dyn PtyBackend>) -> Self {
         Self { shared: Arc::new(Shared::new(limits, None)), backend }
     }
 
-    /// Host with the on-disk history log (ARCHITECTURE §9.6) in `dir`. Without a usable dir the
-    /// host runs without it.
     pub fn with_history_dir(limits: TerminalLimits, backend: Arc<dyn PtyBackend>, dir: PathBuf) -> Self {
         let history = HistoryLog::start(dir, &limits)
             .inspect_err(|e| tracing::warn!("terminal history log disabled: {e}"))
@@ -111,7 +90,6 @@ fn set_winsize(master: &OwnedFd, cols: u16, rows: u16) {
     }
 }
 
-/// Non-blocking, close-on-exec pipe used to wake a reader thread.
 fn wake_pipe() -> Result<(OwnedFd, OwnedFd), KeltaError> {
     let mut fds = [0 as libc::c_int; 2];
     // SAFETY: `fds` is a valid 2-element array.
@@ -187,8 +165,6 @@ impl TerminalHost for PtyTerminalHost {
             model.set_kitty_keyboard(limits.keyboard_protocol == KeyboardProtocol::Kitty);
         }
         if let Some(h) = self.shared.history_on() {
-            // Same id again (restore, restart): earlier output goes back into the scrollback,
-            // above a cleared screen, before logging starts so it is not logged twice.
             let tail = h.tail_now(&spec.id, self.shared.view_scrollback());
             if !tail.is_empty() {
                 model.feed(format!("{}\r\n\x1b[2J\x1b[H", tail.replace('\n', "\r\n")).as_bytes());
@@ -239,7 +215,6 @@ impl TerminalHost for PtyTerminalHost {
         let now = Instant::now();
         let (info, outs) = {
             let mut st = s.state.lock();
-            // Resize first, then snapshot after reflow (§7.3).
             if cols > 0 && rows > 0 && st.model.resize(cols, rows) {
                 if let Some(m) = s.master() {
                     set_winsize(&m, st.model.cols(), st.model.rows());
@@ -247,7 +222,6 @@ impl TerminalHost for PtyTerminalHost {
                 st.refresh_memory(&self.shared);
             }
             if st.sink.is_some() {
-                // The previous view is replaced.
                 st.sink = None;
             }
             let generation = st.flow.attach();
@@ -282,7 +256,6 @@ impl TerminalHost for PtyTerminalHost {
         }
         let s = self.session(id)?;
         let mut st = s.state.lock();
-        // Model first (reflow), then TIOCSWINSZ → SIGWINCH.
         if st.model.resize(cols, rows) {
             st.refresh_memory(&self.shared);
         }
@@ -300,11 +273,8 @@ impl TerminalHost for PtyTerminalHost {
 
     fn kill(&self, id: &SessionId, signal: KillSignal) -> Result<(), KeltaError> {
         let s = self.session(id)?;
-        // `reaped` is set before Exited is emitted, so a kill from the Exited handler closes too.
         if s.exited.load(Ordering::SeqCst) || s.proc.lock().reaped {
-            // Killing an exited session closes it ("x close"): free its model and memory estimate.
             let mut map = self.shared.sessions.write();
-            // A respawn may already have replaced it under the same id.
             if map.get(id).is_some_and(|cur| Arc::ptr_eq(cur, &s)) {
                 map.remove(id);
                 drop(map);
@@ -400,8 +370,6 @@ impl TerminalHost for PtyTerminalHost {
     }
 }
 
-/// Resolve the user's login environment (§7.1): `$SHELL -l -i -c` probe with sentinels, then
-/// `$SHELL -l -c`, then (macOS) `path_helper`, then the inherited environment.
 pub fn resolve_login_env(timeout: Duration) -> LoginEnv {
     login_env::resolve(timeout)
 }

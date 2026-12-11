@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Accounts: wizard (kind → connection → token → test), per-account Test, backend status with
-  // fixes, and the full per-account field list. Accounts are global-only settings.
   import { msg, t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import type { AccountKind, AccountStatus, AccountTestResult, SecretBackendStatus } from '$lib/gen';
@@ -54,7 +52,6 @@
   const ids = $derived(accounts.map((a) => a.id));
   const globalOnly = $derived(editor.layer !== 'global');
 
-  // ---- backends ---------------------------------------------------------------------------------
   let backends = $state<SecretBackendStatus[]>([]);
   let backendError = $state<string | null>(null);
 
@@ -62,7 +59,6 @@
     try {
       backends = await ipc.secretBackendsStatus();
       backendError = null;
-      // No file yet: show the create fields straight away.
       creating = !!backends.find((b) => b.backend === 'encrypted-file')?.detail?.startsWith('not set up');
     } catch (err) {
       backendError = toIpcError('secret_backends_status', err).message;
@@ -73,8 +69,6 @@
     void loadBackends();
   });
 
-  // The encrypted secrets file: its passphrase goes to the backend once per app run and is
-  // cleared here right away. A `not_found` answer means no file yet: confirm, then create it.
   let passphrase = $state('');
   let passphraseAgain = $state('');
   let creating = $state(false);
@@ -107,7 +101,6 @@
     backends.find((b) => b.backend === 'keychain' || b.backend === 'secret-service'),
   );
 
-  // ---- tests ------------------------------------------------------------------------------------
   let results = $state<Record<string, AccountTestResult | 'running'>>({});
 
   async function test(id: string): Promise<void> {
@@ -132,7 +125,6 @@
     }
   }
 
-  // ---- wizard -----------------------------------------------------------------------------------
   let step = $state<0 | 1 | 2 | 3>(0);
   let draft = $state<AccountDraft>(emptyDraft('github'));
   let wizardOpen = $state(false);
@@ -200,7 +192,6 @@
     }
   }
 
-  // Browser sign-in needs a registered OAuth app per host (`oauth.client_ids`).
   const clientIds = $derived.by((): Record<string, unknown> => {
     const v = editor.valueOf('oauth.client_ids');
     return isRecord(v) ? v : {};
@@ -212,8 +203,6 @@
     void save(true);
   }
 
-  // Tokens Kelta stored (keyring:/file:, and the OAuth grant next to them) go with the account,
-  // unless another account still uses the same ref.
   async function remove(id: string): Promise<void> {
     const all = editor.valueOf('accounts');
     const refs = Object.entries(isRecord(all) ? all : {}).map(([k, a]) => [k, isRecord(a) ? a.secret : null]);
@@ -321,7 +310,6 @@
 
       <SettingsGroup heading={t('Connected accounts')}>
         {#snippet actions()}
-          <!-- While the list is empty its empty state carries the one Add account button. -->
           {#if !globalOnly && accounts.length > 0}<Button
               size="sm"
               icon="plus"

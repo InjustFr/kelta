@@ -8,7 +8,6 @@ import LUCIDE_NAMES from 'virtual:lucide-names';
 
 export type IconName = keyof typeof LUCIDE_TAGS;
 
-/** Every Lucide name, aliases included (`IconName` lists the current names only). */
 export const ICON_NAMES = LUCIDE_NAMES as IconName[];
 
 const NAME_SET: ReadonlySet<string> = new Set(ICON_NAMES);
@@ -17,7 +16,6 @@ export function isIconName(name: string): name is IconName {
   return NAME_SET.has(name);
 }
 
-/** Built into the startup sprite (tree-shaken from the package). */
 const SPRITE_ICONS = {
   x: lucide.X,
   plus: lucide.Plus,
@@ -124,7 +122,6 @@ const SPRITE_ICONS = {
   'rotate-ccw': lucide.RotateCcw,
 } satisfies Partial<Record<IconName, string>>;
 
-/** One meaning, one icon (DIRECTION §6.4): views name the meaning, never the icon. */
 export const ICON_FOR = {
   overview: 'radar',
   workflow: 'workflow',
@@ -165,7 +162,6 @@ export const ICON_FOR = {
   unfolded: 'chevron-down',
 } as const satisfies Record<string, IconName>;
 
-/** A Lucide SVG string as a sprite symbol (viewBox and children only, as `Icon` styles the stroke). */
 function toSymbol(name: string, svg: string): string {
   const body = /<svg[^>]*>([\s\S]*)<\/svg>/.exec(svg)?.[1] ?? '';
   return `<symbol id="i-${name}" viewBox="0 0 24 24">${body.trim()}</symbol>`;
@@ -189,10 +185,6 @@ export function injectSprite(doc: Document = document): void {
 
 const loading = new Map<string, Promise<void>>();
 
-/**
- * Adds a Lucide icon outside the startup sprite to it. Undefined when there is nothing to load (no sprite, already
- * in it, or not a Lucide name), else resolves once the symbol is in.
- */
 export function ensureIcon(name: string, doc: Document = document): Promise<void> | undefined {
   const sprite = doc.querySelector(`#${SPRITE_ID} > svg`);
   if (!sprite || !isIconName(name) || doc.getElementById(`i-${name}`)) return undefined;
@@ -203,7 +195,6 @@ export function ensureIcon(name: string, doc: Document = document): Promise<void
         const svg = await svgOf(name);
         if (!doc.getElementById(`i-${name}`)) sprite.insertAdjacentHTML('beforeend', toSymbol(name, svg));
       })
-      // A chunk that failed to load leaves the icon blank; the next use tries again.
       .catch((error: unknown) => {
         console.warn(`icon ${name} failed to load`, error);
         loading.delete(name);

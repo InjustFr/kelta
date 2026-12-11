@@ -1,5 +1,3 @@
-// Store singletons, the UiEvent dispatcher and startup loading.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { UiEvent } from '$lib/gen';
 import { uiPong } from '$lib/ipc/commands';
@@ -40,7 +38,6 @@ export const ui = new UiStore();
 export const tools = new ToolsStore();
 export const plugins = new PluginsStore();
 export const workflowRuns = new WorkflowRunsStore();
-/** Local tags (#349): no UiEvent touches them, so they stay out of `ALL`. */
 export const tags = new TagsStore();
 
 layout.onSaveError = (err) => toasts.error(err, t('Saving layout failed'));
@@ -62,7 +59,6 @@ const ALL = [
   workflowRuns,
 ];
 
-/** Routes one UiEvent to every store (each ignores the types it does not handle). */
 export function applyUiEvent(ev: UiEvent): void {
   for (const store of ALL) {
     try {
@@ -76,14 +72,9 @@ export function applyUiEvent(ev: UiEvent): void {
 let started: Promise<BootstrapResult> | null = null;
 
 export interface BootstrapResult {
-  /** Commands that failed during startup (the stub backend fails most of them). */
   failed: string[];
 }
 
-/**
- * Subscribes to UiEvents and loads the startup data: projects, sessions, work items, settings and
- * the active project's layout. Never throws: failures are reported once as a toast.
- */
 export function bootstrap(): Promise<BootstrapResult> {
   if (started) return started;
   started = (async () => {
@@ -95,7 +86,6 @@ export function bootstrap(): Promise<BootstrapResult> {
         'project_list',
         projects.load().then(() => {
           attention.seed(projects.list);
-          // Per-project overrides (e.g. claude.budget_usd) are read via settings.value(projectId).
           for (const p of projects.list) void settings.load(p.id);
         }),
       ],
@@ -105,7 +95,7 @@ export function bootstrap(): Promise<BootstrapResult> {
       ['tags_get', tags.load()],
       ['settings_effective', settings.load().then((r) => (r.error ? Promise.reject(r.error) : r))],
     ];
-    void workflowRuns.load(); // the sidebar badge; never rejects, so not a startup task
+    void workflowRuns.load();
     const results = await Promise.allSettled(tasks.map(([, p]) => p));
     const failed = tasks.filter((_, i) => results[i]?.status === 'rejected').map(([name]) => name);
     const active = projects.active;

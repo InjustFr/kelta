@@ -1,6 +1,4 @@
 <script lang="ts">
-  // `map<name, object>` (claude.profiles, accounts…): one group per entry whose properties are
-  // ordinary path-bound fields, so every leaf keeps its own source badge and reset.
   import { t } from '$lib/i18n/index.svelte';
   import Button from '$lib/ui/Button.svelte';
   import IconButton from '$lib/ui/IconButton.svelte';

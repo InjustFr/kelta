@@ -1,7 +1,4 @@
 <script lang="ts">
-  // The Story panel's Pull request section (#426): number, title and draft or ready; the checks (failed
-  // first), the reviewers and who the PR waits on, the unresolved threads; the buttons its phase offers.
-  // Reads the polled lists; the checks come from the PR detail and the thread excerpt from `work_feedback`.
   import { untrack } from 'svelte';
 
   import { t, tn } from '$lib/i18n/index.svelte';
@@ -46,7 +43,6 @@
   const wait = $derived(pr ? prWait(pr, settings.value()?.reviews.sla_hours ?? 24) : null);
   const phase = $derived(phaseNow(item));
 
-  // Keyed on the polled ci so a pending detail reloads when CI settles. The full check list is in the PR detail; until it is there, the failed names of the polled list.
   const prKey = $derived(pr ? `${reviewKey(pr.ref)}@${pr.head_sha}@${pr.ci}` : null);
   $effect(() => {
     if (prKey) untrack(() => pr && void reviews.loadDetail(pr.ref));
@@ -66,7 +62,7 @@
     let current = true;
     workFeedback({ id })
       .then((fb) => current && (first = fb.threads[0] ?? null))
-      .catch(() => {}); // the excerpt is optional
+      .catch(() => {});
     return () => (current = false);
   });
 

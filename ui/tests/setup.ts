@@ -1,4 +1,3 @@
-// Vitest setup (jsdom). Every test starts with the in-memory mock transport installed.
 import { cleanup, configure } from '@testing-library/svelte';
 import { afterEach, beforeEach } from 'vitest';
 

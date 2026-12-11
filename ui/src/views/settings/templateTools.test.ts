@@ -1,4 +1,3 @@
-// Insert menu and live example of template settings (#479).
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +11,6 @@ const calls: Record<string, unknown>[] = [];
 beforeEach(() => {
   calls.length = 0;
   const { transport } = createMockTransport();
-  // the core answers `R:<template>`, and refuses a placeholder it does not know
   setTransport({
     ...transport,
     invoke: <T>(cmd: string, args?: Record<string, unknown> | Uint8Array): Promise<T> => {

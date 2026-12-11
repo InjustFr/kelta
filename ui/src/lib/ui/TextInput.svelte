@@ -4,7 +4,6 @@
   interface Props extends Omit<HTMLInputAttributes, 'value'> {
     value?: string;
     label?: string;
-    /** Validation message shown under the field. */
     error?: string | null;
     hint?: string;
     multiline?: boolean;

@@ -1,5 +1,3 @@
-// The session tab header and the quiet pane labels (#576, DIRECTION §5.2): one header per tab, a 24px label
-// row per pane only when the tab has two or more, no pane buttons: the actions live in the right-click menu.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, SESSIONS, waitForAttached } from './helpers';
@@ -7,7 +5,6 @@ import { boot, callsOf, cssColor, SESSIONS, waitForAttached } from './helpers';
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const labels = (page: Page) => panes(page).getByTestId('pane-header');
 
-/** Gives the shop Claude session a usage snapshot, as the statusline would. */
 async function setUsage(page: Page, context_pct: number, cost_usd: number): Promise<void> {
   await page.evaluate(
     ([id, pct, cost]) => {
@@ -65,7 +62,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const asking = page.locator('[data-testid="pane-header"].asks');
     await expect(asking).toHaveCount(1);
     await expect(asking).toHaveCSS('background-color', await cssColor(page, 'var(--k-state-needs-tint)'));
-    // only the 1px bottom rule (and the focused top line) remain: no 3px inset stripe
     expect(await asking.evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('3px');
     await page.screenshot({ path: test.info().outputPath(`pane-asks-${colorScheme}.png`) });
   });
@@ -105,7 +101,6 @@ test('right-click on a label row offers the pane actions; ⌘W still closes with
     .getByRole('menuitem')
     .filter({ has: page.locator('.label', { hasText: /^Restart$/ }) })
     .click();
-  // A live session asks first: the restart kills the process.
   await page.getByTestId('confirm-restart').click();
   await expect.poll(async () => (await callsOf(page, 'session_restart')).length).toBe(1);
 
@@ -128,9 +123,6 @@ test('a single-pane shell tab has no label row', async ({ page }) => {
   await expect(header.locator('[data-state]')).toHaveCount(0);
 });
 
-// No audit script is committed (epic #570 §0): this counts what a person can act on in the window.
-// Project captions are fold buttons, project rows are list rows and the terminal's helper textarea is not a
-// control: none counts.
 test('audit: the Claude + nvim tab has at most 8 visible controls', async ({ page }) => {
   await boot(page);
   const n = await page.evaluate(
@@ -154,7 +146,6 @@ test('audit: the Claude + nvim tab has at most 8 visible controls', async ({ pag
   expect(n).toBeLessThanOrEqual(8);
 });
 
-// Screenshots for the PR: CHROME_SHOTS=1 pnpm exec playwright test session-header.spec.ts -g shots
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`shots: Claude + nvim tab and a single shell tab, ${colorScheme}`, async ({ page }) => {
     test.skip(!process.env.CHROME_SHOTS, 'set CHROME_SHOTS=1 to capture the screenshots');

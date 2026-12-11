@@ -1,5 +1,3 @@
-//! ctl socket: permissions, token checks, frame caps, dispatch.
-
 use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
@@ -16,7 +14,6 @@ use tokio::net::UnixStream;
 
 async fn send(path: &Path, line: &[u8]) -> Option<CtlResponse> {
     let mut s = UnixStream::connect(path).await.unwrap();
-    // The server may close early (oversized frame); ignore write errors.
     let _ = s.write_all(line).await;
     let _ = s.write_all(b"\n").await;
     let _ = s.shutdown().await;
@@ -43,7 +40,6 @@ async fn socket_and_dir_permissions() {
     let dir_mode = std::fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777;
     assert_eq!(sock_mode, 0o600);
     assert_eq!(dir_mode, 0o700);
-    // Idempotent.
     assert_eq!(e.server.start_ctl().await.unwrap(), path);
 }
 
@@ -61,14 +57,12 @@ async fn too_open_runtime_dir_is_fixed() {
 async fn stale_socket_is_replaced_and_live_one_refused() {
     let e = common::env();
     let path = e.server.start_ctl().await.unwrap();
-    // A second server on the same dirs sees a live socket.
     let other = kelta_server::Server::new(
         std::sync::Arc::downgrade(&e.core),
         kelta_proto::dirs::Dirs::under(e.tmp.path()),
     );
     assert_eq!(other.start_ctl().await.unwrap_err().code, ErrorCode::Conflict);
     drop(other);
-    // Dropping the first server removes its socket; a stale file left behind is replaced.
     drop(e.server);
     assert!(!path.exists());
     let _stale = std::os::unix::net::UnixListener::bind(&path).unwrap();
@@ -195,7 +189,6 @@ async fn fire_and_forget_line_is_accepted() {
     let e = common::env();
     let path = e.server.start_ctl().await.unwrap();
     e.server.register_session(&SessionId::new("s"), "t", None);
-    // Blocking client on the single-threaded test runtime: the server accepts only once it is closed.
     let mut c = std::os::unix::net::UnixStream::connect(&path).unwrap();
     std::io::Write::write_all(&mut c, format!("{}\n", hook_req("s", "t", "Stop")).as_bytes()).unwrap();
     drop(c);

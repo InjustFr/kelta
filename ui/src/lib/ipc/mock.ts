@@ -1,10 +1,3 @@
-// In-memory IPC mock (VITE_IPC=mock): implements every command of ARCHITECTURE §6 over the JSON
-// fixtures in ./mock/fixtures plus the typed kelta-proto samples. Used by `pnpm dev:mock`, the
-// Playwright e2e suites and vitest. Never part of the production bundle (dynamic import in main.ts).
-//
-// Test hooks: `createMockTransport()` returns `{ transport, controls }`; in the browser the active
-// controls are exposed as `window.__keltaMock` (fail the next call, emit events, read the call log).
-
 import * as samples from '$lib/gen/fixtures';
 import type {
   ClaudeRun,
@@ -84,7 +77,6 @@ const FIXTURES = {
   work: workJson as unknown as WorkItem[],
   git: workStatusJson as Record<string, GitStatus>,
   tools: toolsJson as unknown as ToolInfo[],
-  /** `tracker_sources` hits per account; absent account = provider without discovery. */
   sources: sourcesJson as unknown as Record<string, SourceHit[]>,
 };
 
@@ -96,24 +88,15 @@ export interface MockCall {
 }
 
 export interface MockControls {
-  /** Every invoke, in order. */
   readonly calls: MockCall[];
-  /** Makes the next call of `cmd` reject with `error` (once). */
   failNext(cmd: CommandName, error: Partial<KeltaError> & { code: KeltaError['code'] }): void;
-  /** Makes every call of `cmd` reject until `clearFailures()`. */
   failAlways(cmd: CommandName, error: Partial<KeltaError> & { code: KeltaError['code'] }): void;
   clearFailures(): void;
-  /** Parks the next call of `cmd` until the returned function runs (with an error: it rejects). */
   holdNext(cmd: CommandName): (error?: Partial<KeltaError> & { code: KeltaError['code'] }) => void;
-  /** Makes every call of `cmd` take `ms` more until `reset()` (0 clears it). */
   delay(cmd: CommandName, ms: number): void;
-  /** Pushes a UiEvent to every `events_subscribe` channel. */
   emit(event: UiEvent): void;
-  /** Sends raw output to an attached session (Data frame). */
   output(sessionId: string, text: string): void;
-  /** Resets the in-memory state to the fixtures. */
   reset(): void;
-  /** Direct access to the in-memory state (tests). */
   readonly state: MockState;
 }
 
@@ -124,50 +107,33 @@ export interface MockState {
   tickets: TicketItem[];
   reviews: ReviewItem[];
   work: WorkItem[];
-  /** `work_status` per work item (tests set it to drive phases). */
   git: Record<string, GitStatus>;
   tools: ToolInfo[];
   settings: EffectiveSettings;
   approved: Set<string>;
   comments: Record<string, string[]>;
-  /** Commits on the remote branch the item does not have (suggestions, Update branch), per item. */
   remoteNew: Record<string, number>;
-  /** Pending (draft) review line comments per `repo#number`. */
   pending: Record<string, number>;
   plugins: (typeof samples.pluginInfo)[];
-  /** Review notes per work item. */
   notes: Record<string, ReviewNote[]>;
-  /** Next up list and seen tickets (#145). */
   nextUp: NextUp;
-  /** "Since you looked" cursor and the outcomes behind it (#666). */
   sinceCursor: number;
   workEvents: WorkEvent[];
   tags: LocalTags;
-  /** Saved Claude workflows (`workflows_list`, #233). */
   workflows: WorkflowInfo[];
-  /** Claude `Workflow` runs (`claude_runs_list`, #272); `workflow_run` adds one. */
   claudeRuns: ClaudeRun[];
-  /** `workflow_runs_recent` (#598): the runs of the last 24 h of every workflow. */
   workflowRuns: WorkflowRecentRun[];
-  /** Config workflow runs on a PR (#355): `repo#number` → session id. */
   prRuns: Record<string, string>;
-  /** Claude sessions Kelta did not start (`outside_list`, #345). */
   outside: OutsideSession[];
-  /** `session_text_tail` text per session id, over the generated lines (e2e: a Claude menu in the tail, #580). */
   tails: Record<string, string>;
   diffText?: FileDiff[];
-  /** `app_update_status`; `app_update_check` stamps `checked_at`. */
   update: UpdateStatus;
 }
 
 interface MockOptions {
-  /** Artificial latency per call in ms (one-shot timer per call). Default 0. */
   latencyMs?: number;
-  /** Keeps the `global` layout across reloads, as the core's DB does (the app; unit tests start fresh). */
   keepGlobalLayout?: boolean;
-  /** Dotted settings paths set over the fixture settings (e2e: `window.__keltaMockSettings`), kept across `reset()`. */
   settings?: Record<string, JsonValue>;
-  /** app_info fields set over the fixture (e2e: `window.__keltaMockAppInfo`). */
   appInfo?: Partial<typeof samples.appInfo>;
 }
 
@@ -180,7 +146,6 @@ function err(code: KeltaError['code'], message: string, detail: JsonValue | null
   return { code, message, detail, retry_after_ms: null };
 }
 
-/** The mock's signed-in user (`Assignee::Me`, `who: mine`). */
 const ME = { id: 'u-ada', name: 'Ada Lovelace', login: 'ada', avatar_url: null };
 const MOCK_USERS = [
   ME,
@@ -189,7 +154,6 @@ const MOCK_USERS = [
 ];
 const MOCK_PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
 const MOCK_PHASES = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
-/** Times are relative to the state's creation (`min` minutes ago). */
 function mockPassRuns(): WorkflowBoardRun[] {
   const now = Date.now();
   const ago = (min: number) => now - min * 60_000;
@@ -247,11 +211,10 @@ function mockPassRuns(): WorkflowBoardRun[] {
     },
   ];
 }
-/** The ticket-pass runs (working, stalled, finished 2 h ago), one completed run per ended outcome (#707), a failed one and two feature-build runs (finished, needs). */
 function mockRecentRuns(): WorkflowRecentRun[] {
   const ago = (min: number) => Date.now() - min * 60_000;
   const pass = mockPassRuns().map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
-  pass[1]!.last_activity_ms = ago(40); // stalled
+  pass[1]!.last_activity_ms = ago(40);
   const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
   const outcomes = {
     blocked: 'failed',
@@ -286,7 +249,6 @@ function mockRecentRuns(): WorkflowRecentRun[] {
   return [
     ...pass,
     ...ended,
-    // Failed in Code: its record's error is the reason (#651).
     {
       ...pass[0]!,
       run_id: 'wf_f6a7b8c9',
@@ -305,7 +267,6 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       title: 'Validate coupon codes',
       ticket: clone(FIXTURES.tickets[1]!.ticket.ref),
     },
-    // Finished, its session (...0001) unseen.
     {
       ...pass[2]!,
       ...build,
@@ -320,7 +281,6 @@ function mockRecentRuns(): WorkflowRecentRun[] {
       title: 'Export orders as CSV',
       review: null,
     },
-    // Its session (...0005, sessions.json) waits on a permission prompt: Needs you.
     {
       ...pass[0]!,
       ...build,
@@ -339,7 +299,6 @@ function mockRecentRuns(): WorkflowRecentRun[] {
 const MOCK_RUN_ID_WITH_FACTS = 'wf_r3a7b8c9d';
 const MOCK_RUN_ID_FAILED = 'wf_f6a7b8c9';
 
-/** `workflow_run_detail` of a mock row: the run holding facts (`wf_r3a7b8c9d`, needs you), the failed one (`wf_f6a7b8c9`) or a generic run that reports none. */
 function mockRunDetail(row: WorkflowRecentRun): WorkflowRunDetail {
   const t0 = row.started_at_ms;
   const min = (n: number) => t0 + n * 60_000;
@@ -602,11 +561,9 @@ const MOCK_WORKFLOWS: WorkflowInfo[] = [
     path: '/Users/ada/code/shop/.claude/workflows/triage.js',
     source: 'repo',
   },
-  // The `on = "ticket"` entry of MOCK_CONFIG_WORKFLOWS.
   { name: 'brief', label: 'Brief me', description: 'Summarize the ticket', path: null, source: 'config' },
 ];
 
-/** `[[workflows]]` of the mock config (#355): one per `on`. */
 const MOCK_CONFIG_WORKFLOWS: WorkflowDef[] = [
   {
     id: 'brief',
@@ -670,7 +627,6 @@ function sampleNotes(id: string): ReviewNote[] {
   ];
 }
 
-/** The fixtures' `status_since` are written as of this instant; shifted to now so ages stay 3/10/16/25 days. */
 const FIXTURE_NOW = Date.parse('2026-10-10T12:00:00Z');
 
 function rebaseAges(items: TicketItem[]): TicketItem[] {
@@ -680,8 +636,6 @@ function rebaseAges(items: TicketItem[]): TicketItem[] {
   return items;
 }
 
-/** Default settings whose `[[sources]]` are the fixture projects' boards (as the core migrated them),
- *  plus a GitLab board feeding no project (the project-less fixture tickets come from it). */
 function settingsWithSources(projects: ProjectInfo[]): JsonValue {
   const sources: Source[] = projects.flatMap((p) =>
     p.tracker
@@ -725,7 +679,6 @@ function freshState(): MockState {
     plugins: [clone(samples.pluginInfo)],
     notes: Object.fromEntries(FIXTURES.work.slice(0, 1).map((w) => [w.id, sampleNotes(w.id)])),
     tags: { tags: [], tickets: {}, prs: {} },
-    // Every fixture ticket seen but the last: one `New` ticket to groom.
     nextUp: { items: [], seen: FIXTURES.tickets.slice(0, -1).map((t) => refKey(t.ticket.ref)) },
     sinceCursor: 0,
     workEvents: [],
@@ -757,8 +710,6 @@ const DIFF_TEXT: FileDiff[] = [
   },
 ];
 
-/** Fixture items whose worktree has uncommitted changes (the failed billing item, the merged wip). */
-// SHOP-155's `reviewed..last` (the fixture's delta: 212 lines in 9 files, a 1800-line lockfile).
 const DELTA_FILES: DeltaFile[] = [
   ['src/payments/retry.ts', 24, 40],
   ['src/payments/Checkout.svelte', 18, 30],
@@ -786,25 +737,21 @@ const FINISH_MERGED: FinishOpts = {
   transition_to: null,
 };
 
-/** Realistic descriptions for the items the README screenshots show; other fixtures keep the filler. */
 const BLURBS: Record<string, string> = {
   '4567': 'Invoices with several lines round each line, the ledger rounds the total: they differ by a cent.',
   'acme/shop-api#311':
     'Product images are fetched from S3 on every page view. Cache them at the edge for a day.',
 };
-/** A PR template's deploy section (#401): Reviews lifts it into "Before merging". */
 const BEFORE_MERGING: Record<string, string> = {
   'acme/shop-api#311':
     '<h3>Before merging</h3><ul><li>Purge the CDN once after the deploy.</li><li>The old <code>img-proxy</code> route stays until the cache is warm.</li></ul>',
 };
-/** Acceptance criteria beyond the two every mock ticket has (#424): SHOP-142 shows three. */
 const MORE_CRITERIA: Record<string, string> = {
   'SHOP-142': 'Limit documented in the README',
 };
 const MOCK_BODY = 'Mock body rendered from the in-memory fixtures.';
 
 function ticketDetailFor({ ticket: t, prs, caps }: TicketItem, comments: string[]): TicketDetail {
-  // Headings, lists, a rule and a task list, as tracker descriptions carry them. No `#`: the title is the only h1.
   const blurb = BLURBS[t.ref.key] ?? MOCK_BODY;
   const body = `Ticket **${t.ref.key}** (${t.title}).\n\n${blurb}\n\n## Acceptance\n\n- [x] Shown in the detail\n- [ ] Covered by a test\n${MORE_CRITERIA[t.ref.key] ? `- [ ] ${MORE_CRITERIA[t.ref.key]}\n` : ''}\n---\n\n### Notes\n\n1. First\n2. Second`;
   return {
@@ -831,7 +778,6 @@ function ticketDetailFor({ ticket: t, prs, caps }: TicketItem, comments: string[
         body_html: `<p>${escapeHtml(c)}</p>`,
       })),
     ],
-    // Jira-like: the list's parent opens as a ticket.
     parent: t.parent ? { account: t.ref.account, key: t.parent.key, id: t.parent.key } : null,
     children: [],
     prs,
@@ -839,7 +785,6 @@ function ticketDetailFor({ ticket: t, prs, caps }: TicketItem, comments: string[
   };
 }
 
-/** The assignees and reporters of a scope's tickets, as the core's `TicketPage.people`. */
 function teamPeople(items: TicketItem[]): Person[] {
   const people = new Map<string, Person>();
   for (const t of items) {
@@ -878,7 +823,6 @@ function defaultColumns(): Column[] {
   }));
 }
 
-// Native status names per tracker, so transition sets differ across accounts (multi-select `m`).
 const NATIVE_STATUSES: Record<string, [StatusCategory, string][]> = {
   'redmine-corp': [
     ['todo', 'New'],
@@ -916,7 +860,6 @@ function transitionsFor(t: Ticket): Transition[] {
 }
 
 function setPath(root: JsonValue, path: string, value: JsonValue | undefined): JsonValue {
-  // Quoted segments (`keys.bindings."pane.split_right"`) hold dots, as in core's dotted paths.
   const parts = (path.match(/"(?:[^"\\]|\\.)*"|[^.]+/g) ?? []).map((p) =>
     p.startsWith('"') ? p.slice(1, -1).replace(/\\(.)/g, '$1') : p,
   );
@@ -935,7 +878,6 @@ function setPath(root: JsonValue, path: string, value: JsonValue | undefined): J
   return out;
 }
 
-/** Core's effective value carries serde defaults for the keys a `[[sources]]` entry omits (#281). */
 const withSourceDefaults = (s: Partial<Source>): Source => ({
   id: '',
   label: '',
@@ -979,7 +921,6 @@ function kindLabel(kind: SessionKind): string {
   }
 }
 
-/** The `value` of the last `settings_set` call (tests: the last `sources` list written). */
 export function lastSettingsValue<T>(mock: MockControls): T | undefined {
   return (mock.calls.filter((c) => c.cmd === 'settings_set').at(-1)?.args as { value: T } | undefined)?.value;
 }
@@ -995,7 +936,6 @@ export function createMockTransport(options: MockOptions = {}): {
     const s = freshState();
     for (const [path, value] of Object.entries(options.settings ?? {}))
       s.settings.value = setPath(s.settings.value, path, value);
-    // A returning user (the app's mock, e2e): the views' layout exists and says "the project", so boot lands on Shop, not on Overview (#573). Unit tests start fresh.
     if (keep) s.layouts.global = { project_id: 'global', tabs: [], active_tab: null, rev: 1 };
     return s;
   };
@@ -1003,9 +943,7 @@ export function createMockTransport(options: MockOptions = {}): {
   try {
     const saved = keep ? sessionStorage.getItem(GLOBAL_LAYOUT_KEY) : null;
     if (saved) state.layouts.global = JSON.parse(saved) as Layout;
-  } catch {
-    // no storage: a reload starts without the global layout, like a fresh profile
-  }
+  } catch {}
   const calls: MockCall[] = [];
   const failOnce = new Map<string, KeltaError>();
   const held = new Map<string, Promise<KeltaError | null>>();
@@ -1015,7 +953,6 @@ export function createMockTransport(options: MockOptions = {}): {
   const attached = new Map<string, { generation: number; channel: IpcChannel<Uint8Array> }>();
   let generation = 0;
   const screens = new Map<ScreenInstanceId, string>();
-  // Claude Code found, Kelta's MCP not registered yet.
   let claudeMcp: boolean | null = false;
   let claudeHooks: boolean | null = false;
 
@@ -1040,7 +977,6 @@ export function createMockTransport(options: MockOptions = {}): {
   };
 
   const sourcesNow = (): Source[] => (state.settings.value as unknown as Settings).sources;
-  /** `ProjectInfo.tracker` is the first source feeding the project (core `project_binding`). */
   const syncProjectTrackers = (): void => {
     for (const p of state.projects) {
       const tracker = sourcesNow().find((s) => s.projects.includes(p.id))?.tracker ?? null;
@@ -1075,7 +1011,6 @@ export function createMockTransport(options: MockOptions = {}): {
     notes: clone(state.notes[id] ?? []),
     since: null,
   });
-  // A recorded rebase awaiting its force push is "diverged"; `remoteNew` drives "Remote has new commits".
   const gitOf = (w: WorkItem): GitStatus => {
     const base = clone(state.git[w.id] ?? samples.gitStatus);
     const pending = !!w.rebase && w.rebase.total === 0 && !!w.rebase.remote_sha;
@@ -1091,7 +1026,6 @@ export function createMockTransport(options: MockOptions = {}): {
     if (!t) throw err('not_found', `ticket not found: ${ref.key}`);
     return t;
   };
-  /** Files a fixture ticket in `projectId`, no link (`tracker_create`, `work_create_ticket`). */
   const fileTicket = (projectId: string, title: string): Ticket => {
     const base = clone(state.tickets[0]!);
     const key = `SHOP-${900 + state.tickets.length}`;
@@ -1147,7 +1081,6 @@ export function createMockTransport(options: MockOptions = {}): {
   };
   const configDefs = (on: WorkflowOn): WorkflowDef[] =>
     (state.settings.value as unknown as Settings).workflows.filter((d) => d.enabled && d.on === on);
-  // An item around the live Claude `s` (Core: WorkService::claim / scratch_on, then adopt_run, #491/#502).
   const adoptedItem = (
     s: SessionInfo,
     ticket: TicketRef | null,
@@ -1199,7 +1132,6 @@ export function createMockTransport(options: MockOptions = {}): {
   };
   const liveSession = (id: string): SessionInfo | null =>
     state.sessions.find((x) => x.id === id && x.lifecycle === 'live') ?? null;
-  // Mirrors core's `claude_name` (templates.rs, #653).
   const claudeName = (task: string, key: string, title: string, projectName: string): string => {
     let name = '';
     for (const w of task.split(/\s+/).filter(Boolean)) {
@@ -1253,7 +1185,6 @@ export function createMockTransport(options: MockOptions = {}): {
     emit({ type: 'session.updated', session: clone(s) });
     return clone(s);
   };
-  // Each settings file's own document (#474: Changed by you reads them one by one); a file not written yet is the sample.
   const layerVals: Record<string, JsonValue> = {};
   const fileKey = (a: CommandArgs<'settings_layer_get'>): string =>
     `${a.layer}:${a.project_id ?? ''}:${a.repo_id ?? ''}`;
@@ -1278,7 +1209,6 @@ export function createMockTransport(options: MockOptions = {}): {
   };
 
   const handlers: Handlers = {
-    // ---- app -------------------------------------------------------------------------------
     app_info: () => ({ ...clone(samples.appInfo), ...options.appInfo }),
     app_ready: () => null,
     bench_mark: () => null,
@@ -1310,7 +1240,6 @@ export function createMockTransport(options: MockOptions = {}): {
       return null;
     },
     outside_list: () => clone(state.outside),
-    // No window control in the browser: a fixed app name.
     outside_jump: () => 'Terminal',
     claude_mcp_install: () => {
       claudeMcp = true;
@@ -1342,7 +1271,6 @@ export function createMockTransport(options: MockOptions = {}): {
     app_quit: () => null,
     app_close: () => null,
     window_detach: () => null,
-    // ---- settings --------------------------------------------------------------------------
     settings_schema: async () => {
       const schema = await import('../../../../schema/settings.schema.json');
       return clone(schema.default) as unknown as JsonValue;
@@ -1380,7 +1308,6 @@ export function createMockTransport(options: MockOptions = {}): {
         'config.toml',
         '/Users/ada/.config/kelta',
       ),
-    // shortcut: a few sample values instead of the core's renderer; mock IPC only needs a plausible line.
     template_preview: ({ template }) => ({
       text: template.replace(
         /\{([\w.]+)\}/g,
@@ -1412,7 +1339,6 @@ export function createMockTransport(options: MockOptions = {}): {
       account_id.startsWith('broken')
         ? { ok: false, user: null, error: err('needs_auth', '401 Unauthorized') }
         : clone(samples.accountTestResult),
-    // ---- projects --------------------------------------------------------------------------
     project_list: () => clone(state.projects),
     project_detect: ({ path }) => {
       const name = path.split('/').filter(Boolean).pop() ?? 'project';
@@ -1512,7 +1438,6 @@ export function createMockTransport(options: MockOptions = {}): {
       state.projects.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
       return null;
     },
-    // ---- layout ----------------------------------------------------------------------------
     layout_get: ({ project_id }) => {
       if (project_id !== 'global') project(project_id);
       return clone(layoutOf(project_id));
@@ -1528,12 +1453,9 @@ export function createMockTransport(options: MockOptions = {}): {
       if (keep && layout.project_id === 'global')
         try {
           sessionStorage.setItem(GLOBAL_LAYOUT_KEY, JSON.stringify(state.layouts.global));
-        } catch {
-          // no storage: kept until reload
-        }
+        } catch {}
       return { rev };
     },
-    // ---- sessions --------------------------------------------------------------------------
     session_spawn: ({ req }) => {
       const s = spawn(req.project_id, req.kind, req.name, req.cwd);
       if (req.work_item_id) {
@@ -1605,16 +1527,13 @@ export function createMockTransport(options: MockOptions = {}): {
     session_write: ({ id, data }) => {
       const s = session(id);
       if (s.stopped && data[0] !== 0x1b && data[0] !== 0x03) updateSession(s, { stopped: false });
-      // Like core (#356): typed input answers an `ask` question; terminal replies start with ESC.
       if (s.claude?.question && data[0] !== 0x1b) {
         s.claude.question = null;
         emit({ type: 'session.updated', session: clone(s) });
       }
-      // Like core (`interrupts()`): a lone ESC ends a working turn.
       if (data.length === 1 && data[0] === 0x1b && s.claude && s.status === 'working') {
         updateSession(s, { status: 'waiting_user', last_output_ms: Date.now() });
       }
-      // Echo input back like a cooked tty.
       const text = new TextDecoder().decode(data).replace(/\r/g, '\r\n');
       sendFrame(id, FRAME_DATA, new TextEncoder().encode(text));
       return null;
@@ -1632,13 +1551,12 @@ export function createMockTransport(options: MockOptions = {}): {
       emit({ type: 'session.removed', id });
       return null;
     },
-    // Like core: interrupting a turn leaves Claude waiting, and the flag reads it Finished/Stopped (#654).
     session_stop: ({ id }) => {
       updateSession(session(id), {
         status: 'waiting_user',
         attention: 'none',
         stopped: true,
-        last_output_ms: Date.now(), // the interrupt echoes, so Overview keeps the row in Finished
+        last_output_ms: Date.now(),
       });
       return null;
     },
@@ -1659,7 +1577,6 @@ export function createMockTransport(options: MockOptions = {}): {
       }
       return null;
     },
-    // Like `Core::session_claim` (#502).
     session_claim: ({ id, ticket, worktree }) => {
       const s = session(id);
       if (s.kind.type !== 'claude' || s.lifecycle !== 'live')
@@ -1692,17 +1609,13 @@ export function createMockTransport(options: MockOptions = {}): {
       if (!row) throw err('not_found', `workflow run ${run_id}`);
       return mockRunDetail(clone(row));
     },
-    // Any run and agent: e2e specs emit runs the state does not hold.
     claude_run_tail: ({ agent_id }) => [
       { kind: 'text', text: `${agent_id}: reading the code` },
       { kind: 'tool', text: 'Bash: Run the tests' },
       { kind: 'result', text: 'ok. 12 passed' },
     ],
     terminal_set_palette: () => null,
-    // ---- tickets ---------------------------------------------------------------------------
     tracker_list: ({ scope: asked, source_id, view_id: askedView, cursor, who }) => {
-      // core `list_scope`: the source when it is in the scope and has views, else the scope; the
-      // view when a listed source has it
       const within = (sc: Scope) =>
         sourcesNow().filter((s) =>
           sc.kind === 'all' ? true : sc.kind === 'source' ? s.id === sc.id : s.projects.includes(sc.id),
@@ -1714,11 +1627,8 @@ export function createMockTransport(options: MockOptions = {}): {
         (!source_id || narrowed) && inScope.some((s) => s.tracker.views.some((v) => v.id === askedView))
           ? (askedView ?? null)
           : null;
-      // the sources of the scope that feed one of the ticket's projects; the view the core would
-      // query (`view_id` inside the first one, else its first view)
       const scoped = state.tickets
         .map((t) => {
-          // a project-less ticket comes from the sources feeding no project
           const from = inScope.filter((s) =>
             t.project_ids.length ? s.projects.some((p) => t.project_ids.includes(p)) : !s.projects.length,
           );
@@ -1740,7 +1650,6 @@ export function createMockTransport(options: MockOptions = {}): {
           view_ids: view ? [view.id] : [],
           source_ids: from.map((s) => s.id),
         }));
-      // `view_id` null = the union of the views (WP2), which keeps done tickets
       const filtered =
         view_id === 'sprint' || view_id == null
           ? items
@@ -1761,7 +1670,6 @@ export function createMockTransport(options: MockOptions = {}): {
     tracker_get: ({ ticket }) => {
       const item = ticketItem(ticket);
       const detail = ticketDetailFor(clone(item), state.comments[refKey(ticket)] ?? []);
-      // One parent with a sub-task, for the detail's Sub-tasks section (TICKETS.md T7).
       if (ticket.key === 'SHOP-142')
         detail.children = [clone(ticketItem({ ...ticket, key: 'SHOP-160', id: '10160' }))];
       return detail;
@@ -1790,7 +1698,6 @@ export function createMockTransport(options: MockOptions = {}): {
     tracker_transition: ({ ticket, transition_id, fields }) => {
       const t = transitionsFor(ticketItem(ticket).ticket).find((x) => x.id === transition_id);
       if (!t) throw err('not_found', `transition ${transition_id} not available`);
-      // The tracker refuses this one (workflow rule): the StatusPicker's error path.
       if (ticket.account === 'redmine-corp' && ticket.key === '4567' && t.to.category === 'done') {
         throw err('conflict', 'Redmine: status transition not allowed (422)');
       }
@@ -1822,7 +1729,6 @@ export function createMockTransport(options: MockOptions = {}): {
       ticketItem(ticket);
       return null;
     },
-    // Like `Core::tracker_create`: the first view of the project's tracker, no link.
     tracker_create: ({ project_id, title }) => {
       const p = state.projects.find((x) => x.id === project_id);
       if (!p) throw err('not_found', `project ${project_id}`);
@@ -1888,7 +1794,6 @@ export function createMockTransport(options: MockOptions = {}): {
       return clone(state.workflows);
     },
     workflows_in: () => clone(state.workflows),
-    // Like `Core::workflow_run`: claim (`Starting`), then a Claude session in a background tab.
     workflow_run: ({ ticket, workflow, project_id }) => {
       const t = ticketItem(ticket);
       if (!state.workflows.some((w) => w.name === workflow)) throw err('not_found', `workflow ${workflow}`);
@@ -1902,7 +1807,6 @@ export function createMockTransport(options: MockOptions = {}): {
       const title = `${workflow} · ${ticket.key}`;
       const s = spawn(projectId, { type: 'claude' }, title, null);
       s.hosts_run = true;
-      // #491: the item adopts the run's Claude (Core: WorkService::adopt_run).
       const item = adoptedItem(s, ticket, s.cwd, {
         name: workflow,
         run_id: `${workflow}-${s.id.slice(0, 8)}`,
@@ -1914,7 +1818,6 @@ export function createMockTransport(options: MockOptions = {}): {
       });
       state.work.push(item);
       emit({ type: 'work.updated', work: clone(item) });
-      // What the hooks then report: the run, its first agent spawned (#272).
       const wf: ClaudeRun = {
         run_id: `wf_${s.id.slice(0, 8)}-000`,
         session_id: s.id,
@@ -1940,7 +1843,6 @@ export function createMockTransport(options: MockOptions = {}): {
       backendLayoutChange(projectId, openPane(layoutOf(projectId), req).layout);
       return { session: s, running: false };
     },
-    // Like `Core::workflow_run_on`: a `pr` or `global` config workflow in a background tab, no claim.
     workflow_run_on: ({ project_id, workflow, review }) => {
       const def = configDefs(review ? 'pr' : 'global').find((d) => d.id === workflow);
       if (!def) throw err('not_found', `workflow ${workflow}`);
@@ -1997,8 +1899,6 @@ export function createMockTransport(options: MockOptions = {}): {
       state.tags = JSON.parse(JSON.stringify(tags)) as LocalTags; // args may be $state proxies
       return clone(state.tags);
     },
-    // ---- reviews ---------------------------------------------------------------------------
-    // Team: every PR of the scope, as the core lists the source-fed repos' open PRs.
     review_list: ({ scope, kind }) => ({
       items: clone(
         state.reviews.filter(
@@ -2064,11 +1964,7 @@ export function createMockTransport(options: MockOptions = {}): {
       emit({ type: 'reviews.changed', scope: { kind: 'all' }, new_keys: [] });
       return null;
     },
-    // ---- work ------------------------------------------------------------------------------
     work_plan: ({ project_id: asked, source }) => {
-      // Simplified SPEC §3.1: the existing item, the caller's pick, a route, the last pick for the
-      // source, the source's projects (a guess when several), the active one (a guess). The mock's
-      // source of a ticket is its account; the projects whose tracker uses it are the ones it feeds.
       const choices = state.projects.filter((x) => x.open && x.id !== 'home' && x.repos.length > 0);
       const ref = source.kind === 'ticket' ? source.ticket : null;
       const owner = ref
@@ -2122,7 +2018,6 @@ export function createMockTransport(options: MockOptions = {}): {
               (w) => w.ticket && sameRef(w.ticket, source.ticket) && w.state.kind !== 'finished',
             )
           : undefined;
-      // Scratch items (FLOW §4.3): wip/{slug}, `{task}` prompt, never adopt an existing branch.
       const scratch = source.kind === 'branch' && source.task != null;
       const branch =
         source.kind === 'review'
@@ -2150,7 +2045,6 @@ export function createMockTransport(options: MockOptions = {}): {
             : [...fed, ...choices.filter((x) => !fed.includes(x))].map((x) => x.id),
         project_guessed: guessed,
         ticket_source: ref && fed.length ? ref.account : null,
-        // An existing item shows its own branch and worktree, not a new plan's (B5).
         branch: existing?.branch ?? branch,
         worktree_path:
           existing?.worktree ?? `${repoPick?.path ?? '/tmp'}.worktrees/${branch.replace(/\//g, '-')}`,
@@ -2223,13 +2117,10 @@ export function createMockTransport(options: MockOptions = {}): {
         emit({ type: 'work.updated', work: clone(item) });
         return clone(item);
       }
-      // Like the saga: sessions run in the worktree, bound to the item, in a new active tab that
-      // carries the item (B5); the UI brings the project to the front once work_start returns.
       const kinds: SessionKind[] =
         plan.template_id === 'claude'
           ? [{ type: 'claude' }]
           : [{ type: 'claude' }, { type: 'editor', adapter: 'nvim' }];
-      // Claude starts on the task, so it is Working at once (#653).
       const task = plan.source.kind === 'branch' ? (plan.source.task ?? '') : '';
       const spawned = kinds.map((k) => {
         const s = spawn(plan.project_id, k, null, plan.worktree_path);
@@ -2277,7 +2168,6 @@ export function createMockTransport(options: MockOptions = {}): {
         const s = state.sessions.find((x) => x.id === sid);
         if (s && s.lifecycle === 'dormant') updateSession(s, { lifecycle: 'live', status: 'running' });
       }
-      // A closed work tab is recreated around the item's sessions.
       const current = layoutOf(w.project_id);
       if (!current.tabs.some((t) => t.work_item_id === w.id) && w.session_ids.length > 0) {
         let l = current;
@@ -2297,7 +2187,6 @@ export function createMockTransport(options: MockOptions = {}): {
     work_retry_step: ({ id, step }) => {
       const w = work(id);
       const now = new Date().toISOString();
-      // `skip:<step>` marks the step skipped and continues the saga.
       const skipped = step.startsWith('skip:') ? step.slice(5) : null;
       w.steps = w.steps.map((s) =>
         s.step === skipped
@@ -2314,7 +2203,7 @@ export function createMockTransport(options: MockOptions = {}): {
       const w = work(id);
       w.pr_url = w.pr_url ?? `https://github.com/acme/mock/pull/${100 + state.work.indexOf(w)}`;
       w.state = { kind: 'pr_open' };
-      w.review_due = false; // a UI Ship counts as review
+      w.review_due = false;
       w.pr_title_needs_key = false;
       void draft;
       emit({ type: 'work.updated', work: clone(w) });
@@ -2407,7 +2296,6 @@ export function createMockTransport(options: MockOptions = {}): {
         Object.assign(w, { auto_finish: false, deploy_after_merge: false });
       const claude = state.sessions.find((s) => w.session_ids.includes(s.id) && s.kind.type === 'claude');
       void files;
-      // Never refused: held while Claude works, copied when Kelta cannot tell it is idle.
       const live = claude?.lifecycle === 'live';
       if (live && claude.status_source !== 'hook') {
         const text =
@@ -2455,7 +2343,6 @@ export function createMockTransport(options: MockOptions = {}): {
         delete state.remoteNew[id];
         w.rebase = null;
       } else if (op.kind === 'start') {
-        // A pushed item (with a PR) stops on a conflict; an unpushed one rebases cleanly.
         w.rebase = w.pr_url
           ? {
               onto: `origin/${w.base}`,
@@ -2484,7 +2371,7 @@ export function createMockTransport(options: MockOptions = {}): {
         });
       }
       w.rebase = null;
-      w.pr_title_needs_key = false; // the backend renamed the PR with the ticket key
+      w.pr_title_needs_key = false;
       emit({ type: 'work.updated', work: clone(w) });
       return clone(w);
     },
@@ -2597,7 +2484,6 @@ export function createMockTransport(options: MockOptions = {}): {
     },
     editor_quickfix: () => null,
     fs_exists: ({ paths }) => paths.map((p) => p.startsWith('/')),
-    // ---- tools / plugins / triggers --------------------------------------------------------
     tool_list: ({ project_id }) => {
       project(project_id);
       return clone(state.tools);
@@ -2731,7 +2617,6 @@ export function createMockTransport(options: MockOptions = {}): {
         : (args as Record<string, unknown> | undefined);
       calls.push({ cmd, args: callArgs });
       if (options.latencyMs) {
-        // one-shot: simulated IPC latency for this call
         await new Promise((resolve) => setTimeout(resolve, options.latencyMs));
       } else {
         await Promise.resolve();
@@ -2787,9 +2672,7 @@ export function createMockTransport(options: MockOptions = {}): {
       state = seeded();
       try {
         sessionStorage.removeItem(GLOBAL_LAYOUT_KEY);
-      } catch {
-        // no storage
-      }
+      } catch {}
       calls.length = 0;
       attached.clear();
       delays.clear();
@@ -2802,7 +2685,6 @@ export function createMockTransport(options: MockOptions = {}): {
   return { transport, controls };
 }
 
-/** Sessions that appear in a layout but are missing from the session list (fixture sanity). */
 export function danglingSessions(state: Pick<MockState, 'layouts' | 'sessions'>): string[] {
   const ids = new Set(state.sessions.map((s) => s.id));
   return Object.values(state.layouts)

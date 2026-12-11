@@ -8,8 +8,6 @@
   import Picker from '../../shell/palette/Picker.svelte';
   import { runWorkflow, runWorkflowOn } from './workflow.svelte';
 
-  // Sheet `workflow_run` (#233): the workflows `pickWorkflow` just listed; Enter runs one on the ticket,
-  // or on the PR `pickPrWorkflow` passed (#355).
   let {
     ticket,
     review,

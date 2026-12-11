@@ -1,7 +1,3 @@
-//! "Sign in with browser" (device flow, SETTINGS §5): the device code stays here between
-//! `oauth_device_start` and `oauth_device_finish`, so it never crosses IPC; the tokens go to the
-//! secret backend.
-
 use std::sync::Arc;
 
 use kelta_http::oauth::{self, DeviceAuth};
@@ -15,8 +11,6 @@ use crate::Core;
 pub(crate) type Pending = (DeviceAuth, SecretRef);
 
 impl Core {
-    /// Ask GitHub / GitLab for a device code. `secret` (a `keyring:` or `file:` ref) receives the
-    /// token once [`Core::oauth_device_finish`] sees the user approve.
     pub async fn oauth_device_start(
         &self,
         kind: AccountKind,
@@ -46,8 +40,6 @@ impl Core {
         Ok(prompt)
     }
 
-    /// Wait for the user to approve `user_code` in the browser, then store the tokens.
-    /// `cancelled` when [`Core::oauth_device_cancel`] stops it first.
     pub async fn oauth_device_finish(&self, user_code: &str) -> Result<(), KeltaError> {
         let (auth, secret) = self
             .oauth
@@ -65,7 +57,6 @@ impl Core {
         res
     }
 
-    /// Drop a sign-in the user walked away from (the wizard closed): stops its polling.
     pub fn oauth_device_cancel(&self, user_code: &str) {
         self.oauth.lock().remove(user_code);
         if let Some(cancel) = self.oauth_polling.lock().remove(user_code) {

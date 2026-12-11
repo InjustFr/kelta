@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Settings → Work items (id `worktree`): stage links to the copy groups.
   import { t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import { settings } from '$lib/stores';

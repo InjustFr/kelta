@@ -1,7 +1,3 @@
-//! keltad: a quit + restart of the app re-attaches the still-running session instead of
-//! respawning it from Dormant; sessions that are not restored are not left behind, and closed
-//! sessions are freed in the host (in-process and keltad).
-
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
@@ -80,7 +76,6 @@ async fn sessions_survive_an_app_restart() {
     let host = PtyTerminalHost::new(TerminalLimits::default());
     let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_millis(200)));
 
-    // First run: a shell (restored) and a setup session (never restored).
     let term = DaemonTerminalHost::connect(&sock).unwrap();
     let core = app(root, term.clone());
     let shell = core.session_spawn(req(SessionKind::Shell)).await.unwrap();
@@ -92,13 +87,11 @@ async fn sessions_survive_an_app_restart() {
     term.close();
     drop(core);
 
-    // keltad kept only the restorable session running.
     let probe = DaemonTerminalHost::connect(&sock).unwrap();
     assert!(eventually(|| probe.stats().sessions.len() == 1).await, "{:?}", probe.stats());
     assert_eq!(probe.stats().sessions[0].id, shell.id);
     probe.close();
 
-    // Second run: the shell comes back Live, same process (its output is in the snapshot).
     let term = DaemonTerminalHost::connect(&sock).unwrap();
     let core = app(root, term.clone());
     assert!(core.session_get(&setup.id).is_none());
@@ -112,7 +105,6 @@ async fn sessions_survive_an_app_restart() {
         eventually(|| core.session_get(&shell.id).is_none_or(|s| s.lifecycle == Lifecycle::Exited)).await
     );
 
-    // Quit with nothing running: keltad leaves after its grace.
     core.shutdown().await.unwrap();
     term.close();
     keltad.join().unwrap();
@@ -162,7 +154,6 @@ async fn quit_asks_when_keltad_will_not_keep_a_working_claude() {
         .status()
         .unwrap();
     assert!(wrote.success());
-    // Without a program the session runs the login shell with Claude's args (dash exits at once).
     let claude = core
         .session_spawn(SpawnRequest { program: Some("claude".into()), ..req(SessionKind::Claude) })
         .await
@@ -209,7 +200,6 @@ async fn running_is_false_for_a_zombie() {
     child.wait().unwrap();
 }
 
-/// #305: quit with "stop all sessions" ends every session process and keltad (socket removed).
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_with_stop_ends_the_sessions_and_keltad() {
     let tmp = tempfile::tempdir().unwrap();
@@ -217,7 +207,6 @@ async fn quit_with_stop_ends_the_sessions_and_keltad() {
     let sock = Dirs::under(root).keltad_socket();
     let l = daemon::bind(&sock).unwrap();
     let host = PtyTerminalHost::new(TerminalLimits::default());
-    // A long grace: only the shutdown ends keltad within the test.
     let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_secs(60)));
 
     let term = DaemonTerminalHost::connect(&sock).unwrap();
@@ -225,7 +214,6 @@ async fn quit_with_stop_ends_the_sessions_and_keltad() {
     assert_eq!(core.quit_plan(), QuitPlan::Keep, "nothing running: nothing to ask");
     let shell = core.session_spawn(req(SessionKind::Shell)).await.unwrap();
     assert_eq!(core.quit_plan(), QuitPlan::Ask { live: 1, busy: vec![] });
-    // The shell's pid, then a child in the foreground, each in a file.
     let (shell_file, child_file) = (root.join("shell.pid"), root.join("child.pid"));
     let cmd = format!(
         "echo $$ > {}; sh -c 'echo $$ > \"$0\"; exec sleep 300' {}\n",
@@ -246,7 +234,6 @@ async fn quit_with_stop_ends_the_sessions_and_keltad() {
     term.close();
 }
 
-/// `app.quit_sessions` keep / stop: no dialog.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_sessions_setting_skips_the_dialog() {
     for (setting, plan) in [(QuitSessions::Keep, QuitPlan::Keep), (QuitSessions::Stop, QuitPlan::Stop)] {
@@ -268,9 +255,6 @@ async fn quit_sessions_setting_skips_the_dialog() {
     }
 }
 
-/// Every way a session closes (kill while Live, close_on_exit from the Exited handler, kill
-/// while Exited) leaves nothing in the host. The Exited-handler paths call `kill` before the
-/// reader marks the session exited (the on_exited race).
 async fn closed_sessions_leave_the_host(root: &Path, term: Arc<dyn TerminalHost>) {
     let core = app(root, term.clone());
     let gone = |id| core.session_get(id).is_none();
@@ -288,7 +272,6 @@ async fn closed_sessions_leave_the_host(root: &Path, term: Arc<dyn TerminalHost>
         eventually(|| core.session_get(&never.id).is_some_and(|s| s.lifecycle == Lifecycle::Exited)).await
     );
     let ids = || term.stats().sessions.into_iter().map(|s| s.id).collect::<Vec<_>>();
-    // The exited session stays (its tail is still shown) until closed; the others are gone.
     assert!(eventually(|| ids() == [never.id.clone()]).await, "{:?}", ids());
     core.session_kill(&never.id, false).await.unwrap();
     assert!(gone(&live.id) && gone(&always.id) && gone(&never.id));
@@ -316,8 +299,6 @@ async fn closed_sessions_are_freed_in_keltad() {
     keltad.join().unwrap();
 }
 
-/// #360: a Claude adopted after quit-and-leave reports its live status from its next hooks (sent
-/// through the ctl socket with the token it was spawned with), and its live status is not "off".
 #[tokio::test(flavor = "multi_thread")]
 async fn adopted_claude_follows_its_hooks() {
     let tmp = tempfile::tempdir().unwrap();
@@ -327,7 +308,6 @@ async fn adopted_claude_follows_its_hooks() {
     let host = PtyTerminalHost::new(TerminalLimits::default());
     let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_millis(200)));
 
-    // A Claude that stays up and leaves the hook token its hooks would send.
     let (stub, token_file) = (root.join("claude-stub"), root.join("token"));
     let script =
         format!("#!/bin/sh\nprintf %s \"$KELTA_HOOK_TOKEN\" > '{}'\nexec sleep 60\n", token_file.display());
@@ -354,7 +334,6 @@ async fn adopted_claude_follows_its_hooks() {
     term.close();
     drop(core);
 
-    // Second run: adopted Live, hooks drive its status like a Claude started in this run.
     let term = DaemonTerminalHost::connect(&sock).unwrap();
     let core = app(root, term.clone());
     let info = core.session_get(&claude.id).unwrap();
@@ -391,7 +370,6 @@ async fn adopted_claude_follows_its_hooks() {
     keltad.join().unwrap();
 }
 
-/// #499: an adopted Claude keeps the HTTP server on its previous port, so its MCP and http hooks still reach Kelta.
 #[tokio::test(flavor = "multi_thread")]
 async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     let tmp = tempfile::tempdir().unwrap();
@@ -401,7 +379,6 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     let host = PtyTerminalHost::new(TerminalLimits::default());
     let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_millis(200)));
 
-    // A Claude that stays up and leaves the URL and tokens its MCP and hooks would use.
     let (stub, env_file) = (root.join("claude-stub"), root.join("env"));
     let script = format!(
         "#!/bin/sh\nprintf '%s %s %s' \"$KELTA_MCP_URL\" \"$KELTA_MCP_TOKEN\" \"$KELTA_HOOK_TOKEN\" > '{}'\nexec sleep 60\n",
@@ -433,7 +410,6 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     assert_eq!(core.server().http_port(), Some(port));
     core.shutdown().await.unwrap();
     term.close();
-    // The process exit of a real restart: free the port whatever still holds the first core.
     while core.server().http_port().is_some() {
         core.server().release_http();
     }
@@ -443,7 +419,6 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
         "first run's server still listens"
     );
 
-    // Second run: adopted Live, the server is back on the same port.
     let term = DaemonTerminalHost::connect(&sock).unwrap();
     let core = app(root, term.clone());
     assert_eq!(core.session_get(&claude.id).unwrap().lifecycle, Lifecycle::Live);
@@ -467,7 +442,6 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     assert_eq!(hook.status(), 200);
     assert_eq!(core.session_get(&claude.id).unwrap().status, SessionStatus::Working);
 
-    // The reference is the Claude's: its exit stops the server (nothing else holds it).
     core.session_kill(&claude.id, false).await.unwrap();
     assert!(
         eventually(|| core.server().http_port().is_none()).await,
@@ -478,11 +452,6 @@ async fn adopted_live_claudes_keep_the_http_server_on_their_port() {
     keltad.join().unwrap();
 }
 
-// =============================================================================================
-// #550: the quit never waits on keltad
-// =============================================================================================
-
-/// Quit budget of the ticket.
 const QUIT_BUDGET: Duration = Duration::from_secs(5);
 
 fn write_pid_cmd(root: &Path, n: usize) -> (PathBuf, String) {
@@ -494,7 +463,6 @@ fn read_pid(f: &Path) -> String {
     std::fs::read_to_string(f).unwrap_or_default().trim().to_string()
 }
 
-/// A child process named keltad (a `sleep`) in the pid file next to `sock`: the one Kelta must end.
 fn fake_keltad_process(root: &Path, sock: &Path) -> std::process::Child {
     let exe = root.join("keltad");
     std::os::unix::fs::symlink("/bin/sleep", &exe).unwrap();
@@ -503,8 +471,6 @@ fn fake_keltad_process(root: &Path, sock: &Path) -> std::process::Child {
     child
 }
 
-/// keltad (in-process at `real`) behind a proxy at `front` that forwards every call but `Shutdown`
-/// (an older keltad that ignores it), and none once `hung` is set (a hung connection thread).
 fn proxy(front: &Path, real: &Path, hung: Arc<AtomicBool>) {
     let l = daemon::bind(front).unwrap();
     let real = real.to_path_buf();
@@ -555,7 +521,6 @@ impl Proxied {
         Self { real, keltad, term, core, fake }
     }
 
-    /// Stop the real keltad and reap the fake one.
     fn cleanup(mut self) {
         self.term.close();
         DaemonTerminalHost::connect(&self.real).unwrap().shutdown();
@@ -571,7 +536,6 @@ async fn timed_shutdown(core: &Core) {
     assert!(t.elapsed() < QUIT_BUDGET, "the quit took {:?}", t.elapsed());
 }
 
-/// #550: the app restarts after an update and adopts the sessions of the previous run's keltad.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_stop_after_an_update_restart_ends_the_adopted_sessions_and_keltad() {
     let tmp = tempfile::tempdir().unwrap();
@@ -610,8 +574,6 @@ async fn quit_stop_after_an_update_restart_ends_the_adopted_sessions_and_keltad(
     term.close();
 }
 
-/// #550: a keltad that never answers (hung connection thread): the quit ends within its budget
-/// and, on stop, ends keltad by its pid.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_stop_ends_a_keltad_that_does_not_answer() {
     let tmp = tempfile::tempdir().unwrap();
@@ -629,8 +591,6 @@ async fn quit_stop_ends_a_keltad_that_does_not_answer() {
     p.cleanup();
 }
 
-/// #550: a keltad that ignores SIGTERM (or is stopped) is ended by SIGKILL within the budget: no
-/// session outlives a Stop.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
     let tmp = tempfile::tempdir().unwrap();
@@ -638,7 +598,6 @@ async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
     let hung = Arc::new(AtomicBool::new(false));
     let mut p = Proxied::new(root, hung.clone()).await;
     p.core.session_spawn(req(SessionKind::Shell)).await.unwrap();
-    // Replace the fake keltad by a shell that ignores SIGTERM (`ready` marks the trap as set).
     let _ = p.fake.kill();
     let _ = p.fake.wait();
     let dir = root.join("trap");
@@ -664,7 +623,6 @@ async fn quit_stop_sigkills_a_keltad_that_ignores_sigterm() {
     p.cleanup();
 }
 
-/// #550: the same keltad on a keep quit: the app exits anyway and leaves keltad alone.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_keep_leaves_a_keltad_that_does_not_answer() {
     let tmp = tempfile::tempdir().unwrap();
@@ -679,7 +637,6 @@ async fn quit_keep_leaves_a_keltad_that_does_not_answer() {
     p.cleanup();
 }
 
-/// #550: an older keltad drops `Shutdown` and stays: it is ended by its pid, its sessions with it.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_stop_ends_a_keltad_that_ignores_shutdown() {
     let tmp = tempfile::tempdir().unwrap();
@@ -697,7 +654,6 @@ async fn quit_stop_ends_a_keltad_that_ignores_shutdown() {
     p.cleanup();
 }
 
-/// #550: keltad gone before the quit: the quit does not launch another one.
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_never_launches_keltad_once_it_is_gone() {
     for stop in [true, false] {
@@ -728,7 +684,6 @@ async fn quit_never_launches_keltad_once_it_is_gone() {
         for _ in 0..2 {
             core.session_spawn(req(SessionKind::Shell)).await.unwrap();
         }
-        // keltad goes away: it kills its sessions, exits and closes the connection.
         term.shutdown();
         assert!(eventually(|| keltad.is_finished()).await, "keltad still running");
         if stop {

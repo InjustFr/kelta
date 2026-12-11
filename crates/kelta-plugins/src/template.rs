@@ -1,14 +1,8 @@
-//! Placeholder templates (PLUGINS §1, SETTINGS §6): `{path}`, filters `|slug`, `|shell`, `|json`,
-//! fallbacks `{a|b}` (first non-empty). Text in braces that does not look like a placeholder (e.g.
-//! `{"veto": "…"}`, `{{filename}}`) is copied verbatim. Values are substituted per
-//! argv element: no shell parsing ever happens here.
-
 use kelta_proto::error::KeltaError;
 use serde_json::{Map, Value};
 
 use crate::util::{json_path, json_to_string};
 
-/// Roots with fixed sub-keys.
 const STRUCTURED: &[(&str, &[&str])] = &[
     ("project", &["id", "name", "root"]),
     ("repo", &["id", "path", "name"]),
@@ -20,7 +14,6 @@ const STRUCTURED: &[(&str, &[&str])] = &[
     ("work", &["id", "port"]),
 ];
 
-/// Scalar roots.
 const SCALARS: &[&str] = &[
     "worktree",
     "branch",
@@ -37,12 +30,10 @@ const SCALARS: &[&str] = &[
     "user",
 ];
 
-/// Roots that accept any sub-path.
 const OPEN: &[&str] = &["settings", "event", "payload"];
 
 const FILTERS: &[&str] = &["slug", "shell", "json"];
 
-/// True when `path` names a known placeholder.
 pub fn is_known_path(path: &str) -> bool {
     let (root, rest) = match path.split_once('.') {
         Some((r, rest)) => (r, Some(rest)),
@@ -79,7 +70,6 @@ fn parse(s: &str) -> Vec<Piece<'_>> {
     let mut i = 0;
     while i < bytes.len() {
         let c = bytes[i];
-        // `{{…}}` (Go/handlebars templates of other tools, e.g. lazygit) is copied verbatim.
         if c == b'{'
             && bytes.get(i + 1) == Some(&b'{')
             && let Some(end) = s[i..].find("}}")
@@ -101,7 +91,6 @@ fn parse(s: &str) -> Vec<Piece<'_>> {
                 continue;
             }
         }
-        // Copy one UTF-8 char.
         let ch_len = s[i..].chars().next().map(char::len_utf8).unwrap_or(1);
         lit.push_str(&s[i..i + ch_len]);
         i += ch_len;
@@ -112,7 +101,6 @@ fn parse(s: &str) -> Vec<Piece<'_>> {
     out
 }
 
-/// Placeholder bodies used in `s`.
 pub fn placeholders(s: &str) -> Vec<&str> {
     parse(s)
         .into_iter()
@@ -123,12 +111,10 @@ pub fn placeholders(s: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Placeholder roots used in `s`: `{worktree|project.root}` gives `worktree` and `project`.
 pub fn roots(s: &str) -> impl Iterator<Item = &str> {
     placeholders(s).into_iter().flat_map(|b| b.split('|')).map(|p| p.split('.').next().unwrap_or(p))
 }
 
-/// Load-time validation: every placeholder path must be known. Returns the offending names.
 pub fn unknown_placeholders(s: &str) -> Vec<String> {
     let mut bad = Vec::new();
     for body in placeholders(s) {
@@ -144,7 +130,6 @@ pub fn unknown_placeholders(s: &str) -> Vec<String> {
     bad
 }
 
-/// Slug: lowercase ASCII alphanumerics, everything else collapses to `-`, trimmed, ≤ 40 chars.
 pub fn slugify(s: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
@@ -170,12 +155,10 @@ pub fn slugify(s: &str) -> String {
     out
 }
 
-/// POSIX single-quoting.
 pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// Variables available to a template: a JSON object keyed by root.
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
     root: Map<String, Value>,
@@ -186,13 +169,11 @@ impl Vars {
         Self::default()
     }
 
-    /// Set a scalar or object root (`"worktree"`, `"project"` → `{id, name, root}`).
     pub fn set(&mut self, key: &str, value: Value) -> &mut Self {
         self.root.insert(key.to_owned(), value);
         self
     }
 
-    /// Set `root.sub` (creating `root` as an object).
     pub fn set_sub(&mut self, root: &str, sub: &str, value: Value) -> &mut Self {
         let entry = self.root.entry(root.to_owned()).or_insert_with(|| Value::Object(Map::new()));
         if !entry.is_object() {
@@ -245,7 +226,6 @@ impl Vars {
         Ok(as_str(&value))
     }
 
-    /// Expand every placeholder in `s`.
     pub fn expand(&self, s: &str) -> Result<String, KeltaError> {
         let mut out = String::with_capacity(s.len());
         for piece in parse(s) {
@@ -261,7 +241,6 @@ impl Vars {
         items.iter().map(|s| self.expand(s)).collect()
     }
 
-    /// Expand every string leaf of a JSON value (objects and arrays recursively).
     pub fn expand_value(&self, v: &Value) -> Result<Value, KeltaError> {
         Ok(match v {
             Value::String(s) => Value::String(self.expand(s)?),

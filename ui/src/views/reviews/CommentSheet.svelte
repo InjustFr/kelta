@@ -7,7 +7,6 @@
 
   import ReviewTextDialog from './ReviewTextDialog.svelte';
 
-  // Sheet `reviews.comment` (#417): `c` on someone's PR in the Queue and the Reviews list.
   let { review, onclose }: SheetProps & { review: ReviewRef } = $props();
 
   async function send(body: string): Promise<void> {

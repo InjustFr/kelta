@@ -1,6 +1,3 @@
-//! Every JSON fixture under `fixtures/` must round-trip through its Rust type, match the sample
-//! registry (`kelta_proto::samples`), and no stray fixture may exist.
-
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -32,7 +29,6 @@ fn fixtures_round_trip() {
     assert!(stray.is_empty(), "fixtures without a registered type: {stray:?}");
 }
 
-/// Ticket #135: Claude Code's statusline JSON, with and without `rate_limits` (API-key accounts).
 #[test]
 fn statusline_fixtures_parse() {
     let read = |name: &str| -> kelta_proto::hooks::HookPayload {
@@ -51,6 +47,5 @@ fn statusline_fixtures_parse() {
     assert_eq!((api.five_hour, api.seven_day), (None, None));
     assert_eq!(api.cost_usd, 1.8412);
 
-    // Not a statusline: no usage.
     assert_eq!(read("hook_stop.json").usage(), None);
 }

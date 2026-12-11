@@ -1,6 +1,3 @@
-//! End-to-end: fixtures/fake-claude with Kelta-generated hook settings (PLUGINS §8) → real
-//! `kelta-ctl hook` → ctl socket → FakeCore receives Running, Working, NeedsInput, Done and Exited.
-
 use crate::common;
 
 use std::collections::HashSet;
@@ -20,8 +17,6 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().to_path_buf()
 }
 
-/// The `kelta-ctl` binary of this build (built by `cargo test --workspace`); otherwise build it
-/// into a private target dir (no lock contention with the running cargo).
 fn kelta_ctl() -> PathBuf {
     let exe = std::env::current_exe().unwrap();
     let profile_dir = exe.parent().and_then(Path::parent).unwrap();
@@ -40,12 +35,10 @@ fn kelta_ctl() -> PathBuf {
     target.join("debug").join("kelta-ctl")
 }
 
-/// POSIX single quotes.
 fn sh_quote(p: &Path) -> String {
     format!("'{}'", p.display().to_string().replace('\'', r"'\''"))
 }
 
-/// The settings document Kelta generates (command transport), shared with kelta-work.
 fn claude_settings(ctl: &Path) -> Value {
     let command = format!("{} hook", sh_quote(ctl));
     kelta_proto::hooks::claude_settings(&command, &ClaudeSettings::default(), None)
@@ -113,8 +106,6 @@ async fn fake_claude_drives_statuses_through_kelta_ctl() {
     assert!(status.success());
     wait_for(&e.fake, SessionStatus::Exited, Duration::from_secs(10)).await;
 
-    // Kelta's hooks are `async: true`: one kelta-ctl process per hook, none awaited, so they can reach
-    // the socket in any order (a slow SessionStart lands after UserPromptSubmit): only the set is guaranteed.
     let got: HashSet<SessionStatus> = statuses(&e.fake).into_iter().collect();
     let want = HashSet::from([
         SessionStatus::Running,

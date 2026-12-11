@@ -13,17 +13,12 @@ use parking_lot::Mutex;
 
 use tauri::{Runtime, WebviewWindow};
 
-/// Reloads allowed after WebContent terminations before giving up (a crash loop would otherwise
-/// spin; the launch crash guard and the diagnostics pane take over).
 pub const MAX_AUTO_RELOADS: u32 = 5;
 
-/// A page that survived this long since the last auto reload ends the crash streak.
 const STABLE: Duration = Duration::from_secs(60);
 
-/// (reloads in the current streak, time of the last one)
 static RELOADS: Mutex<(u32, Option<Instant>)> = Mutex::new((0, None));
 
-/// True while another automatic reload is still allowed.
 pub fn allow_reload() -> bool {
     budget(&mut RELOADS.lock(), Instant::now())
 }
@@ -48,8 +43,6 @@ pub fn meta_from_super(state: u32) -> u32 {
     if state & (SUPER_MASK | MOD4_MASK) != 0 { state | META_MASK } else { state & !META_MASK }
 }
 
-/// Page script for a native file drop (#549): `None` when the drag carries no file paths, so in-page drags stay WKWebView's.
-/// `x`, `y` are CSS px from the webview's top-left.
 pub fn file_drop_script(paths: &[String], x: f64, y: f64) -> Option<String> {
     if paths.is_empty() {
         return None;
@@ -58,7 +51,6 @@ pub fn file_drop_script(paths: &[String], x: f64, y: f64) -> Option<String> {
     Some(format!("window.dispatchEvent(new CustomEvent('kelta:file-drop',{{detail:{detail}}}))"))
 }
 
-/// Called once per created main webview.
 #[cfg(target_os = "linux")]
 pub fn configure<R: Runtime>(win: &WebviewWindow<R>) {
     let _ = win.with_webview(|wv| {
@@ -87,38 +79,31 @@ pub fn configure<R: Runtime>(win: &WebviewWindow<R>) {
 
 #[cfg(target_os = "macos")]
 pub fn configure<R: Runtime>(win: &WebviewWindow<R>) {
-    let _ = win.with_webview(|wv| {
-        // SAFETY: runs on the main thread; `inner()` is the live WKWebView of this window.
-        unsafe {
-            macos::install_terminate_handler(wv.inner());
-            macos::install_file_drop(wv.inner());
-        }
+    let _ = win.with_webview(|wv| unsafe {
+        macos::install_terminate_handler(wv.inner());
+        macos::install_file_drop(wv.inner());
     });
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn configure<R: Runtime>(_win: &WebviewWindow<R>) {}
 
-/// Pids of WebKit helper processes belonging to this app.
 #[cfg(target_os = "macos")]
 pub fn helper_pids<R: Runtime>(win: &WebviewWindow<R>) -> Vec<u32> {
     let (tx, rx) = std::sync::mpsc::channel();
     let sent = win.with_webview(move |wv| {
-        // SAFETY: main thread, live WKWebView.
         let pid = unsafe { macos::web_process_id(wv.inner()) };
         let _ = tx.send(pid);
     });
     if sent.is_err() {
         return Vec::new();
     }
-    // one-shot: the main thread answers within a frame; never block a worker longer than this
     match rx.recv_timeout(std::time::Duration::from_millis(500)) {
         Ok(pid) if pid > 0 => vec![pid],
         _ => Vec::new(),
     }
 }
 
-/// Pids of WebKit helper processes belonging to this app (children named `WebKit*`).
 #[cfg(not(target_os = "macos"))]
 pub fn helper_pids<R: Runtime>(_win: &WebviewWindow<R>) -> Vec<u32> {
     #[cfg(target_os = "linux")]
@@ -166,12 +151,10 @@ mod macos {
     use objc2_foundation::{NSArray, NSPoint, NSRect, NSString};
 
     type PerformDrag = unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> Bool;
-    /// wry's `-[WryWebView performDragOperation:]`, saved once by `install_file_drop`.
     static WRY_PERFORM: OnceLock<PerformDrag> = OnceLock::new();
 
     unsafe extern "C-unwind" fn perform_drag(this: *mut AnyObject, sel: Sel, info: *mut AnyObject) -> Bool {
         let Some(wry) = WRY_PERFORM.get() else { return Bool::NO };
-        // SAFETY: AppKit's own arguments, forwarded: the page still gets its drop (in-page drags, no navigation, #480).
         let done = unsafe { wry(this, sel, info) };
         // SAFETY: main thread; `this` is the live WryWebView and `info` its NSDraggingInfo. Paths are read as in wry's
         // `collect_paths` (wkwebview/drag_drop.rs), position as in its `perform_drag_operation` (points, top-left origin).
@@ -207,13 +190,11 @@ mod macos {
         if wk.is_null() || WRY_PERFORM.get().is_some() {
             return;
         }
-        // SAFETY: caller contract; the class lives for the process lifetime.
         let class = unsafe { (*wk).class() };
         let Some(m) = class.instance_method(sel!(performDragOperation:)) else { return };
         // SAFETY: wry declares it as `-(BOOL)performDragOperation:(id<NSDraggingInfo>)`, the signature of PerformDrag.
         let _ = WRY_PERFORM.set(unsafe { std::mem::transmute::<Imp, PerformDrag>(m.implementation()) });
         let ours: PerformDrag = perform_drag;
-        // SAFETY: same signature; WRY_PERFORM is set before the swap.
         unsafe { m.set_implementation(std::mem::transmute::<PerformDrag, Imp>(ours)) };
     }
 
@@ -234,12 +215,10 @@ mod macos {
         if wk.is_null() {
             return;
         }
-        // SAFETY: caller contract.
         let delegate: *mut AnyObject = unsafe { msg_send![wk, navigationDelegate] };
         if delegate.is_null() {
             return;
         }
-        // SAFETY: `delegate` is a live object; its class is valid for the process lifetime.
         let class = unsafe { (*delegate).class() };
         let imp: unsafe extern "C" fn(*mut AnyObject, Sel, *mut AnyObject) = did_terminate;
         // SAFETY: the type encoding `v@:@` matches `did_terminate`'s signature.
@@ -265,7 +244,6 @@ mod macos {
         if wk.is_null() {
             return 0;
         }
-        // SAFETY: caller contract; the selector is checked first.
         unsafe {
             let responds: bool = msg_send![wk, respondsToSelector: sel!(_webProcessIdentifier)];
             if !responds {
@@ -294,15 +272,15 @@ mod tests {
     fn super_sets_meta_and_alt_alone_clears_it() {
         const CTRL: u32 = 1 << 2;
         const MOD1: u32 = 1 << 3;
-        assert_eq!(meta_from_super(SUPER_MASK | MOD4_MASK), SUPER_MASK | MOD4_MASK | META_MASK); // Wayland Super
+        assert_eq!(meta_from_super(SUPER_MASK | MOD4_MASK), SUPER_MASK | MOD4_MASK | META_MASK);
         assert_eq!(meta_from_super(MOD4_MASK | CTRL), MOD4_MASK | CTRL | META_MASK);
-        assert_eq!(meta_from_super(MOD1), MOD1); // Alt alone: no Meta
-        assert_eq!(meta_from_super(MOD1 | META_MASK), MOD1); // X11 Alt carrying the Meta virtual modifier
+        assert_eq!(meta_from_super(MOD1), MOD1);
+        assert_eq!(meta_from_super(MOD1 | META_MASK), MOD1);
     }
 
     #[test]
     fn file_drop_goes_to_the_page_only_with_paths() {
-        assert_eq!(file_drop_script(&[], 3.0, 4.5), None); // in-page text/plain drag: WKWebView's alone
+        assert_eq!(file_drop_script(&[], 3.0, 4.5), None);
         assert_eq!(
             file_drop_script(&["/a b".into(), "/x\"y".into()], 3.0, 4.5).as_deref(),
             Some(
@@ -315,7 +293,6 @@ mod tests {
     fn crash_loop_is_capped_until_page_is_stable() {
         let mut st = (0, None);
         let t0 = Instant::now();
-        // dies 1s after every reload: must stop at the cap
         let allowed = (0..20).filter(|i| budget(&mut st, t0 + Duration::from_secs(*i))).count();
         assert_eq!(allowed, MAX_AUTO_RELOADS as usize);
         assert!(budget(&mut st, t0 + Duration::from_secs(200)));

@@ -1,8 +1,3 @@
-//! Linux graphics environment decision table (ARCHITECTURE §14, SETTINGS `[linux.graphics]`).
-//!
-//! Everything here is a pure function over explicit inputs so the table is unit-tested from fixture
-//! `/proc` and `/sys` trees. Applying the result to the process environment is [`apply`].
-
 use std::path::Path;
 
 use kelta_proto::settings::{GdkBackend, GraphicsProfile, LinuxGraphics};
@@ -12,28 +7,20 @@ pub const ENV_COMPOSITING: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
 pub const ENV_EXPLICIT_SYNC: &str = "__NV_DISABLE_EXPLICIT_SYNC";
 pub const ENV_GDK_BACKEND: &str = "GDK_BACKEND";
 
-/// Inputs of the decision table.
 #[derive(Debug, Clone, Copy)]
 pub struct GraphicsInputs {
-    /// `[linux.graphics]` read early from `config.toml`.
     pub cfg: LinuxGraphics,
-    /// `--safe-graphics` was passed.
     pub safe_flag: bool,
-    /// The launch crash guard asks for the safe profile.
     pub guard_safe: bool,
-    /// NVIDIA proprietary driver detected.
     pub nvidia: bool,
     /// No DRM render node: WebKit's GL compositing would run on the CPU (VMs, containers).
     pub no_gpu: bool,
 }
 
-/// True when the safe profile is in effect (every workaround on).
 pub fn is_safe(i: &GraphicsInputs) -> bool {
     i.safe_flag || i.guard_safe || i.cfg.profile == GraphicsProfile::Safe
 }
 
-/// The environment variables to export, in a stable order. Variables already present in the
-/// process environment are never overridden by [`apply`].
 pub fn decide(i: &GraphicsInputs) -> Vec<(&'static str, &'static str)> {
     let safe = is_safe(i);
     let auto = i.cfg.profile == GraphicsProfile::Auto;
@@ -42,7 +29,6 @@ pub fn decide(i: &GraphicsInputs) -> Vec<(&'static str, &'static str)> {
     if safe || auto_nvidia || i.cfg.disable_dmabuf {
         out.push((ENV_DMABUF, "1"));
     }
-    // Software GL compositing is several times slower per frame than plain painting (gate G2).
     if safe || (auto && i.no_gpu) || i.cfg.disable_compositing {
         out.push((ENV_COMPOSITING, "1"));
     }
@@ -61,22 +47,15 @@ pub fn decide(i: &GraphicsInputs) -> Vec<(&'static str, &'static str)> {
     out
 }
 
-/// NVIDIA proprietary driver detection: `<root>/proc/driver/nvidia/version` exists, or the
-/// `nvidia_drm` kernel module is loaded (`<root>/sys/module/nvidia_drm`). Nouveau does not match.
 pub fn detect_nvidia(root: &Path) -> bool {
     root.join("proc/driver/nvidia/version").is_file() || root.join("sys/module/nvidia_drm").is_dir()
 }
 
-/// True when `<root>/dev/dri` has no `renderD*` node (no GPU the webview could use).
 pub fn detect_no_gpu(root: &Path) -> bool {
     let mut nodes = std::fs::read_dir(root.join("dev/dri")).into_iter().flatten().flatten();
     !nodes.any(|e| e.file_name().to_string_lossy().starts_with("renderD"))
 }
 
-/// Exports `vars` unless the user already set them. Returns the variables actually set.
-///
-/// Must be called single-threaded, before any GTK/WebKit init (`std::env::set_var` is unsafe for
-/// that reason).
 pub fn apply(vars: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
     let mut set = Vec::new();
     for (k, v) in vars {
@@ -196,10 +175,8 @@ mod tests {
 
     #[test]
     fn apply_does_not_override_user_env() {
-        // Unique names so parallel tests never race on the same variable.
         const USER: &str = "KELTA_TEST_GFX_USER_SET";
         const FRESH: &str = "KELTA_TEST_GFX_FRESH";
-        // SAFETY: test-only, names are unique to this test.
         unsafe { std::env::set_var(USER, "keep") };
         let set = apply(&[(USER, "1"), (FRESH, "1")]);
         assert_eq!(set, vec![(FRESH, "1")]);

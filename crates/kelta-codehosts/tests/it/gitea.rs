@@ -1,5 +1,3 @@
-//! Gitea code host: search + pull expansion, Link pagination, review events, draft prefix.
-
 use crate::support::*;
 use kelta_proto::codehost::{CiState, MyReviewState, PrCreate, ReviewDecision, ReviewKind};
 use kelta_proto::error::ErrorCode;
@@ -60,7 +58,6 @@ async fn paging_rebases_a_next_link_from_another_origin_onto_ours() {
     let server = MockServer::start().await;
     let other = MockServer::start().await;
     common(&server).await;
-    // Gitea behind a proxy with ROOT_URL on another origin: same path, other host
     let next = format!("{}/api/v1/repos/issues/search?page=2", other.uri());
     Mock::given(path("/api/v1/repos/issues/search"))
         .and(query_param("page", "1"))
@@ -91,7 +88,6 @@ async fn authored_list_uses_created_and_assigned_flags() {
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture_text("gitea/search_pulls_p2.json")))
         .mount(&server)
         .await;
-    // Assigned: 7, the draft 9 and my self-assigned 11 again.
     let mut assigned: Vec<serde_json::Value> =
         serde_json::from_str(&fixture_text("gitea/search_pulls.json")).unwrap();
     assigned.extend(
@@ -126,7 +122,6 @@ async fn detail_rolls_up_reviews_and_ci() {
     .await;
     let h = gt(&server);
     let d = h.get(&rref("gitea-main", "acme/shop", 7)).await.unwrap();
-    // erin vetoed, fay's approval was dismissed, dave only commented, louis is still requested
     assert_eq!(d.review.decision, Some(ReviewDecision::ChangesRequested));
     assert_eq!(d.review.my_state, Some(MyReviewState::Pending));
     assert_eq!(d.review.ci, CiState::Failure);

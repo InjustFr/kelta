@@ -89,7 +89,6 @@ it('hides the tracker actions, pull requests and tracker settings sections while
   expect(actionItems().map((i) => i.id)).toContain('action:inbox.open');
 });
 
-/** The active project's only tab: one pane showing `content`, the tab owned by `workItemId`. */
 function focus(content: PaneContent, workItemId: string | null = null): void {
   const id = projects.activeId!;
   const root = { type: 'pane', id: 'pane-1', content };
@@ -118,7 +117,6 @@ const say = (id: string): ActionButtonDef => ({
   do: [{ action: 'toast', text: 'x', level: null }],
 });
 
-/** One enabled plugin `qa` with one ticket, review and work action and two screens. */
 function withPlugin(enabled = true): void {
   const base = mock.state.plugins[0] as PluginInfo;
   const screen = (id: string, scope: ScreenDef['scope']): ScreenDef => ({
@@ -171,7 +169,6 @@ describe('plugin subject actions in the palette', () => {
     await t.run();
     await waitFor(() => expect(runs()).toHaveLength(1));
     expect(runs()[0]).toMatchObject({ command_id: 'qa/t', ctx: { ticket } });
-    // Now hides the project: its focused ticket detail is no subject.
     ui.view = 'now';
     expect(qa().map((i) => i.label)).toEqual(['Open STATS', 'Open ALL']);
   });
@@ -187,7 +184,6 @@ describe('plugin subject actions in the palette', () => {
     expect(runs()[0]).toMatchObject({
       ctx: { ticket: w.ticket, work_item_id: w.id, extra: { project_id: w.project_id } },
     });
-    // No detail loaded: the ref alone, core resolves `{pr.*}` (#267).
     const rv = mock.state.reviews[0]!.review;
     focus({ kind: 'review_detail', review: rv.ref });
     await qa()
@@ -215,7 +211,7 @@ describe('plugin subject actions in the palette', () => {
 
   it('opens project screens in the active project and global ones in Home', async () => {
     withPlugin();
-    const active = projects.activeId; // the run shows the screen's project
+    const active = projects.activeId;
     expect(active).toBe('shop');
     for (const i of qa()) await i.run();
     await waitFor(() => expect(runs()).toHaveLength(2));
@@ -346,7 +342,7 @@ describe('palette sources', () => {
       expect(row.querySelector('.state')!.textContent).toBe(
         want === 'needs' ? 'Asks you' : STATE_WORD[sidebar!],
       );
-      const { container } = render(StateIcon, { state: overview.get(s.id)! }); // the icon Overview's row draws
+      const { container } = render(StateIcon, { state: overview.get(s.id)! });
       expect(row.querySelector('.k-state')!.outerHTML).toBe(container.querySelector('.k-state')!.outerHTML);
     }
   });
@@ -362,7 +358,6 @@ describe('palette sources', () => {
     expect(zoom.kbd).toBeTruthy();
     expect(items.find((i) => i.id === 'action:capture.open')!.label).toBe('New work');
     expect(items.filter((i) => ['action:page.new', 'action:session.new'].includes(i.id))).toEqual([]);
-    // Actions owned by other lanes are not offered until they are registered; goto.N is omitted.
     expect(items.find((i) => i.id.startsWith('action:project.goto'))).toBeUndefined();
     expect(items.find((i) => i.id === 'action:tickets.open')).toBeUndefined();
     expect(items.map((i) => i.label)).toEqual(expect.arrayContaining(['Work: Open ticket', 'Work: Open PR']));
@@ -480,13 +475,12 @@ describe('palette sources', () => {
     expect(items.map((i) => i.label).slice(0, 7)).toEqual([
       `${key} ${hits[0]!.ticket.title}`,
       `Start work on ${key}`,
-      `Start another PR on ${key}`, // it has work (#456)
+      `Start another PR on ${key}`,
       `Run workflow on ${key}…`,
       `Move ${key} to…`,
       `Assign ${key} to me`,
       `Open ${key} in browser`,
     ]);
-    // 3 hits with 5 verbs (one more for each of the two with work) + 2 plain hits
     expect(items).toHaveLength(5 + 3 * 5 + 2);
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
 
@@ -495,7 +489,7 @@ describe('palette sources', () => {
       ticket: hits[0]!.ticket.ref,
       assignee: { kind: 'me' },
     });
-    await import('../../views/tickets/actions'); // registered late: an earlier test needs tickets.open absent
+    await import('../../views/tickets/actions');
     await items.find((i) => i.label === `Open ${key} in browser`)!.run();
     expect(mock.calls.find((c) => c.cmd === 'open_external')?.args).toMatchObject({
       url: hits[0]!.ticket.url,

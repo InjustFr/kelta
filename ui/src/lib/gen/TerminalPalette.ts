@@ -3,8 +3,4 @@
 /**
  * Colours used to answer OSC 4/10/11/12 queries (`#rrggbb`).
  */
-export type TerminalPalette = { foreground: string, background: string, cursor: string, 
-/**
- * 16 ANSI colours (0-15).
- */
-ansi: Array<string>, };
+export type TerminalPalette = { foreground: string, background: string, cursor: string, ansi: Array<string>, };

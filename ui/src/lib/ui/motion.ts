@@ -10,7 +10,6 @@ import type { Animations } from '$lib/gen';
 
 export type Motion = 'on' | 'reduced' | 'off';
 
-/** ms. fast/base mirror --k-duration-fast/--k-duration, cubicOut is --k-ease; the rest are DESIGN §8's motions. */
 export const DURATION = {
   fast: 90,
   base: 150,
@@ -26,13 +25,11 @@ export const DURATION = {
 
 let chosen: Motion = 'on';
 
-/** `app.animations`: auto is on, reduced in safe graphics mode (a slow or broken GPU path). */
 export function resolveMotion(setting: Animations | null | undefined, safeGraphics: boolean): Motion {
   if (setting === 'on' || setting === 'reduced' || setting === 'off') return setting;
   return safeGraphics ? 'reduced' : 'on';
 }
 
-/** Applies the level to <html data-motion> (the CSS side) and to the transitions below. */
 export function setMotion(level: Motion): void {
   chosen = level;
   if (typeof document !== 'undefined') document.documentElement.dataset.motion = level;
@@ -63,7 +60,6 @@ export function fadeMove(
   };
 }
 
-/** FLIP for keyed lists (`animate:glide`): a row that moves slides to its new place; never when reduced. */
 export function glide(
   node: Element,
   rects: { from: DOMRect; to: DOMRect },

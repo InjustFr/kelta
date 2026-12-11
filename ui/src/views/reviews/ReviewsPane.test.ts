@@ -28,7 +28,6 @@ beforeEach(() => {
   toasts.clear();
   ui.select = null;
 });
-// Unmount, not only empty the DOM: a leftover rail pane would take the next test's `ui.select`.
 afterEach(cleanup);
 
 function mountReviews() {
@@ -46,12 +45,10 @@ function mountReviews() {
 
 describe('ReviewsPane linked tickets', () => {
   it('only an exact key opens: a key no tracker knows says so', async () => {
-    // Preloaded, and the link found by attribute: a role query over the whole pane times out under load.
     await Promise.all(
       (['review_requested', 'authored'] as const).map((k) => reviews.load({ kind: 'all' }, k)),
     );
     const { container } = mountReviews();
-    // SHOP-150 is linked by a review but no ticket has that key (SHOP-15x do not count).
     const link = await waitFor(() => {
       const el = container.querySelector<HTMLElement>('[aria-label="Open SHOP-150"]');
       if (!el) throw new Error('no link yet');
@@ -77,15 +74,12 @@ describe('ReviewsPane row actions (#397)', () => {
     const menu = await screen.findByRole('menu', { name: 'More actions' });
     const entry = (name: string) => within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
     expect(entry('Review locally').querySelector('kbd')?.textContent).toBe('S');
-    // For me lists other people's PRs: Nudge is mine only.
-    // Not available now (#405): last, the reason under the label.
     expect(entry('Nudge reviewers').getAttribute('aria-disabled')).toBe('true');
     expect(entry('Nudge reviewers').querySelector('.reason')?.textContent).toBe(
       'Only on your own pull requests',
     );
     expect(within(menu).getAllByRole('menuitem').at(-1)?.getAttribute('aria-disabled')).toBe('true');
     expect(within(menu).getByText(/^Not available now \(\d\)$/)).toBeTruthy();
-    // Open in own pane opens the PR in its own pane.
     await fireEvent.click(entry('Open in own pane'));
     await waitFor(() =>
       expect(findContent(layout.get('shop')!, (c) => c.kind === 'review_detail')).toBeTruthy(),
@@ -133,7 +127,6 @@ describe('ReviewsPane next step column (#447)', () => {
       else expect(row.querySelector('.next [role="button"]')).toBeNull();
     }
     expect(document.querySelector('.row.dim [data-next-text]')?.textContent).toMatch(/\S/);
-    // A click selects that row and moves the keys into its detail, as Enter does.
     const target = all.find((r) => !r.classList.contains('dim'))!;
     await fireEvent.click(within(target).getByRole('button', { name: 'Open review' }));
     expect(document.querySelector('.row.selected')).toBe(target);
@@ -206,12 +199,11 @@ describe('ReviewsPane brief beside the list', () => {
     await screen.findByTestId('head-sha');
     await fireEvent.keyDown(detail()!, { key: 'a' });
     await waitFor(() => expect(mock.calls.filter((c) => c.cmd === 'review_approve')).toHaveLength(1));
-    await fireEvent.keyDown(detail()!, { key: 'j' }); // the detail's keys stay in the detail
+    await fireEvent.keyDown(detail()!, { key: 'j' });
     expect(selectedKey()).toBe(key);
     await fireEvent.keyDown(detail()!, { key: 'Escape' });
     expect(document.activeElement).toBe(pane());
     expect(JSON.stringify(layout.get('shop') ?? null)).not.toContain('"review_detail"');
-    // #440: Space hides and shows the detail; Enter shows it again too.
     await fireEvent.keyDown(pane(), { key: ' ' });
     expect(detail()).toBeNull();
     await fireEvent.keyDown(pane(), { key: ' ' });
@@ -273,7 +265,6 @@ describe('ReviewsPane cross links (rail views)', () => {
     mountGlobal();
     const key = ['SHOP-120', 'SHOP-142', '4567'].find((k) => loaded.includes(k))!;
     expect(key).toBeTruthy();
-    // The selected PR's brief carries its linked tickets.
     const linked = mock.state.reviews.find((r) => r.review.linked_tickets.includes(key))!.review.ref;
     const row = await waitFor(() => {
       const el = document.querySelector<HTMLElement>(`.row[data-key$="${linked.repo}#${linked.number}"]`);
@@ -363,7 +354,6 @@ describe('ReviewsPane sections and Team (#241, #401)', () => {
     );
     expect(teamLoaded()).toBe(true);
     const k = (n: number) => keys().find((x) => x?.endsWith(`#${n}`));
-    // #322 merges into #320: it follows it, an elbow deeper; the draft #324 waits behind its fold.
     expect(keys().indexOf(k(322)!)).toBe(keys().indexOf(k(320)!) + 1);
     expect(document.querySelector(`.row[data-key="${k(322)}"] .elbow`)).not.toBeNull();
     expect(document.querySelector(`.row[data-key="${k(320)}"]`)?.textContent).toContain(

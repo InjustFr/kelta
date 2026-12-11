@@ -1,9 +1,3 @@
-//! Pure session status / attention decisions (ARCHITECTURE §7.5, §7.6).
-//!
-//! Hooks deliver a [`StatusChange`] (from `kelta_server::hooks::map`); the hooks-inactive fallback
-//! derives changes from terminal output (heuristic). Both are folded into the session state by the
-//! functions below, which are table-tested.
-
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -13,7 +7,6 @@ use kelta_proto::model::{
 };
 use serde_json::Value;
 
-/// Notification candidates; whether they fire is decided by [`crate::notifier`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotifyKind {
     ClaudeNeedsInput,
@@ -23,27 +16,22 @@ pub enum NotifyKind {
     CiFailedMine,
     PrApproved,
     PrChangesRequested,
-    /// OSC 9/777 desktop-notification request from a program.
     Program,
 }
 
-/// The parts of a session the decisions depend on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessState {
     pub status: SessionStatus,
     pub attention: Attention,
     pub seen: bool,
-    /// Pane on screen (active project, active tab, window visible).
     pub visible: bool,
 }
 
-/// Result of folding one change into a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decision {
     pub status: SessionStatus,
     pub attention: Attention,
     pub seen: bool,
-    /// `Some(true)` on SessionStart.
     pub hooks_active: Option<bool>,
     pub notify: Option<NotifyKind>,
 }
@@ -60,17 +48,14 @@ impl Decision {
     }
 }
 
-/// A Claude spawned with a prompt works on it from the start (#653), not Idle until UserPromptSubmit.
 pub fn started_working(prev: &SessState) -> Decision {
     Decision { status: SessionStatus::Working, ..Decision::keep(prev) }
 }
 
-/// Attention for a state the user may not have looked at: none while visible.
 fn unless_visible(prev: &SessState, a: Attention) -> (Attention, bool) {
     if prev.visible { (Attention::None, true) } else { (a, false) }
 }
 
-/// Fold a hook [`StatusChange`] (ARCHITECTURE §7.6 table).
 pub fn apply_hook(prev: &SessState, change: &StatusChange) -> Decision {
     let mut d = Decision::keep(prev);
     // A tool ran after a permission prompt: the user answered, Claude is working again (#278).
@@ -89,7 +74,6 @@ pub fn apply_hook(prev: &SessState, change: &StatusChange) -> Decision {
         change.status
     };
     match status {
-        // PostToolUse & co: status unchanged.
         SessionStatus::Unknown => {}
         SessionStatus::Starting | SessionStatus::Running => {
             // SessionStart: a Claude already Working (given a prompt at spawn #653, or compacting mid-turn) stays Working.
@@ -141,16 +125,11 @@ pub fn apply_hook(prev: &SessState, change: &StatusChange) -> Decision {
     d
 }
 
-/// Inputs of the hooks-inactive heuristic (ARCHITECTURE §7.6, last paragraph).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heuristic {
-    /// Terminal output.
     Output,
-    /// BEL / OSC 9 / OSC 777.
     Alert,
-    /// 3 s without output after output.
     Quiet,
-    /// User input written to the pane (applied with hooks active too).
     Input,
     /// Esc / Ctrl+C written to the pane: Claude stops without a Stop hook (applied with hooks active too).
     Interrupt,
@@ -180,8 +159,6 @@ pub fn apply_heuristic(prev: &SessState, ev: Heuristic) -> Decision {
                 Decision::keep(prev)
             }
         }
-        // The keystroke answering a permission prompt / elicitation: the user saw it (#278). Only
-        // NeedsInput: an idle_prompt (WaitingUser) waits for UserPromptSubmit.
         Heuristic::Input => {
             let mut d = Decision::keep(prev);
             if prev.status == SessionStatus::NeedsInput {
@@ -191,7 +168,6 @@ pub fn apply_heuristic(prev: &SessState, ev: Heuristic) -> Decision {
             }
             d
         }
-        // Rejecting a prompt or interrupting a turn: Claude waits for the next prompt.
         Heuristic::Interrupt => {
             let mut d = Decision::keep(prev);
             if matches!(prev.status, SessionStatus::Working | SessionStatus::NeedsInput) {
@@ -204,8 +180,6 @@ pub fn apply_heuristic(prev: &SessState, ev: Heuristic) -> Decision {
     }
 }
 
-/// MCP `ask` (#356): it needs the user like a permission prompt, but the status stays the hooks' (the
-/// buttons wait while that status is a real prompt).
 pub fn asked(prev: &SessState) -> Decision {
     Decision {
         attention: Attention::NeedsInput,
@@ -215,7 +189,6 @@ pub fn asked(prev: &SessState) -> Decision {
     }
 }
 
-/// Output on a session not driven by hooks or heuristics (shells, editors, tools, hooked Claude).
 pub fn apply_activity(prev: &SessState, kind_is_hooked_claude: bool) -> Decision {
     let mut d = Decision::keep(prev);
     if prev.status == SessionStatus::Starting {
@@ -228,7 +201,6 @@ pub fn apply_activity(prev: &SessState, kind_is_hooked_claude: bool) -> Decision
     d
 }
 
-/// BEL on a plain session (`terminal.bell = attention`).
 pub fn apply_bell(prev: &SessState) -> Decision {
     let mut d = Decision::keep(prev);
     if !prev.visible {
@@ -239,7 +211,6 @@ pub fn apply_bell(prev: &SessState) -> Decision {
     d
 }
 
-/// `session_mark_seen`: clears everything but a pending needs-input.
 pub fn mark_seen(prev: &SessState) -> Decision {
     let mut d = Decision::keep(prev);
     d.seen = true;
@@ -249,7 +220,6 @@ pub fn mark_seen(prev: &SessState) -> Decision {
     d
 }
 
-/// Maximum preview length (chars).
 pub const PREVIEW_MAX: usize = 200;
 
 pub fn truncate_preview(s: &str) -> String {
@@ -257,9 +227,6 @@ pub fn truncate_preview(s: &str) -> String {
     if t.chars().count() <= PREVIEW_MAX { t.to_owned() } else { t.chars().take(PREVIEW_MAX).collect() }
 }
 
-/// Fold a hook into Claude's task list (#406); true when it changed. `TodoWrite` replaces the list,
-/// `TaskCreate` appends, `TaskUpdate` changes one task, `SessionStart` `clear` empties it. Unknown
-/// tools and shapes leave it as is.
 pub fn apply_tasks(tasks: &mut Vec<ClaudeTask>, p: &HookPayload) -> bool {
     let before = tasks.clone();
     let input = p.tool_input.as_ref();
@@ -384,7 +351,6 @@ fn segment_is_test(segment: &str) -> bool {
     }
 }
 
-/// Whether a `Bash` command runs tests or a project check (#902): a known runner or a gate-like script name in any of its `&&`, `||`, `;`, `|` or line segments.
 pub fn is_test_command(cmd: &str) -> bool {
     cmd.split(['\n', ';', '|', '&']).any(segment_is_test)
 }
@@ -400,8 +366,6 @@ fn exit_code_of(error: &str) -> Option<i32> {
     digits[..end].parse().ok()
 }
 
-/// Fold a hook into the test runs Claude made (#902); true when they changed. A `Bash` test command opens a
-/// run at the front, its `PostToolUse` / `PostToolUseFailure` closes it, a turn's end stops the ones left running.
 pub fn apply_tests(runs: &mut Vec<ClaudeTestRun>, p: &HookPayload, now_ms: u64) -> bool {
     let event = p.hook_event_name.as_str();
     let id = p.extra.get("tool_use_id").and_then(Value::as_str);
@@ -470,7 +434,6 @@ pub fn apply_tests(runs: &mut Vec<ClaudeTestRun>, p: &HookPayload, now_ms: u64) 
     }
 }
 
-/// The session's first prompt (#902): the first non-blank one, cut at [`FIRST_PROMPT_MAX`] chars.
 pub fn apply_first_prompt(first: &mut Option<String>, p: &HookPayload) -> bool {
     if p.hook_event_name != names::USER_PROMPT_SUBMIT || first.is_some() {
         return false;
@@ -486,7 +449,6 @@ pub fn apply_first_prompt(first: &mut Option<String>, p: &HookPayload) -> bool {
 
 pub const ACTIVITY_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Folds a hook into Claude's activity (#670): `Some(wait)` publishes the session after `wait`, `None` when nothing changed or a publish is already due. `published` is the last or next publish.
 pub fn claude_activity(
     activity: &mut Option<String>,
     published: &mut Option<Instant>,
@@ -756,7 +718,6 @@ mod tests {
             tool("TaskCreate", json!({ "subject": "Parse", "description": "d", "activeForm": "Parsing" }));
         create.extra.insert("tool_response".into(), json!({ "task": { "id": "7", "subject": "Parse" } }));
         assert!(apply_tasks(&mut tasks, &create));
-        // No response: the next number.
         assert!(apply_tasks(&mut tasks, &tool("TaskCreate", json!({ "subject": "Test" }))));
         assert_eq!(
             tasks,

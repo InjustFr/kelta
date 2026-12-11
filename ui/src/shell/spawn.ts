@@ -3,7 +3,6 @@ import type { ProjectId } from '$lib/gen';
 import { sessionSpawnTemplate } from '$lib/ipc/commands';
 import { sessions, toasts } from '$lib/stores';
 
-/** One-click start of a built-in session template (`shell`, `claude+editor`) in a new tab. */
 export async function spawnTemplate(projectId: ProjectId, templateId: string): Promise<boolean> {
   try {
     const created = await sessionSpawnTemplate({

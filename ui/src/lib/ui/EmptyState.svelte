@@ -6,9 +6,7 @@
   interface Props {
     title: string;
     icon?: string;
-    /** Secondary text (what to do next). */
     body?: string;
-    /** Action buttons. */
     actions?: Snippet;
   }
 
@@ -22,7 +20,6 @@
 </div>
 
 <style>
-  /* One sentence and one action, at the top-left of the pane: no illustration, no centring. */
   .k-empty {
     display: flex;
     flex-direction: column;

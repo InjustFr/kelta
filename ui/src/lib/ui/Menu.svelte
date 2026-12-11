@@ -3,32 +3,21 @@
     id: string;
     label: string;
     icon?: string;
-    /** Chord shown on the right. */
     kbd?: string;
     disabled?: boolean;
     danger?: boolean;
-    /** Render a separator before this item. */
     separator?: boolean;
-    /** Header of the group this item starts (#439), shown before it with a separator. */
     group?: string;
-    /** Single key that runs the item while the menu is open (`d`, `F` = Shift+F). */
     key?: string;
-    /** Tooltip (a disabled item's reason). */
     title?: string;
-    /** Secondary text after the label, in the subtle colour. */
     detail?: string;
-    /** Colour of a 2px category bar shown in place of the icon. */
     bar?: string;
-    /** Why it cannot run now (#405): listed under "Not available now", the reason on a second line. */
     reason?: string | null;
-    /** With a reason: not listed at all (it never applies here); its key still flashes the reason. */
     hidden?: boolean;
   }
 
-  /** At most this many entries under "Not available now", the first ones given (#405). */
   export const MAX_OFF = 5;
 
-  /** What a menu lists: the entries that can run, then those that cannot (the "Not available now" group). */
   export function menuView(items: readonly MenuItem[]): { now: MenuItem[]; off: MenuItem[] } {
     return {
       now: items.filter((it) => !it.reason && !it.hidden),
@@ -47,17 +36,12 @@
 
   interface Props {
     items: readonly MenuItem[];
-    /** Viewport position (context menu) — the menu is clamped inside the window. */
     x: number;
     y: number;
     label?: string;
-    /** Content above the items; it also describes the menu (`aria-describedby`). */
     header?: Snippet;
-    /** Content under the items (a hint, #479). */
     footer?: Snippet;
-    /** A filter in the header narrows the items: the first enabled one stays lit as Enter's target. */
     filtered?: boolean;
-    /** Opened from the keyboard (`⌘.`, #404): the first entry, the next step, starts lit. */
     lit?: boolean;
     onselect: (id: string) => void;
     onclose: () => void;
@@ -82,7 +66,6 @@
   let active = $state(lit ? 0 : -1);
 
   const view = $derived(menuView(items));
-  /** The listed entries, in order; `active` indexes this. */
   const list = $derived([...view.now, ...view.off]);
   const enabled = $derived(list.map((it, i) => (it.disabled || it.reason ? -1 : i)).filter((i) => i >= 0));
 
@@ -102,7 +85,6 @@
     if (filtered) active = enabled[0] ?? -1;
   });
 
-  // A long menu scrolls: keep the lit entry in view while the arrows move it.
   $effect(() => {
     if (active >= 0)
       el?.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.scrollIntoView?.({ block: 'nearest' });
@@ -133,21 +115,17 @@
         break;
       case 'Enter':
       case ' ':
-        // Nothing highlighted (or a filter shrank the list under it): Enter runs the first item.
         choose(list[active] ? active : e.key === 'Enter' ? 0 : -1);
         break;
       case 'Escape':
         onclose();
         break;
       default: {
-        // Letters never move: a disabled entry swallows its key, one that cannot run now flashes why.
         const it = items.find((x) => x.key !== undefined && x.key === e.key);
         if (it?.reason) toasts.info(`${it.label}: ${it.reason}`);
         else if (it) choose(list.indexOf(it));
-        else if (e.key === 'j' || e.key === 'k')
-          move(e.key === 'j' ? 1 : -1); // unless an item claims them
+        else if (e.key === 'j' || e.key === 'k') move(e.key === 'j' ? 1 : -1);
         else {
-          // Not ours, but not the pane's either: a letter typed in an open menu must not reach its shortcuts.
           e.stopPropagation();
           return;
         }
@@ -270,7 +248,6 @@
     cursor: default;
   }
 
-  /* Not available now: the label muted, its reason under it. */
   button.why {
     height: auto;
     padding-block: var(--k-space-1);

@@ -1,5 +1,3 @@
-//! StartWorkPlan building (SPEC §3.1 step 1, §3.3 "Review locally").
-
 use std::path::{Path, PathBuf};
 
 use kelta_proto::codehost::{CodeHostKind, Review};
@@ -15,7 +13,6 @@ use kelta_proto::tracker::{Ticket, TrackerKind};
 use crate::git;
 use crate::template::{Ctx, Mode, expand_home, render, slugify, tidy_path};
 
-/// Ticket facts kept in the saga journal (prompt, PR title/body, `{closes}`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TicketSnap {
     pub key: String,
@@ -49,12 +46,10 @@ pub fn home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from)
 }
 
-/// Project root used for `{project.root}`: primary repo (or first repo) path.
 pub fn project_root(p: &ProjectInfo) -> PathBuf {
     p.repos.iter().find(|r| r.primary).or_else(|| p.repos.first()).map(|r| r.path.clone()).unwrap_or_default()
 }
 
-/// The repo of `p` that holds `cwd`, else the primary one, else the first.
 pub fn repo_at<'a>(p: &'a ProjectInfo, cwd: &Path) -> Option<&'a RepoInfo> {
     p.repos
         .iter()
@@ -63,7 +58,6 @@ pub fn repo_at<'a>(p: &'a ProjectInfo, cwd: &Path) -> Option<&'a RepoInfo> {
         .or(p.repos.first())
 }
 
-/// Shared placeholder context (SETTINGS §6).
 pub fn base_ctx(project: &ProjectInfo, repo: Option<&RepoInfo>, dirs: &kelta_proto::dirs::Dirs) -> Ctx {
     let mut c = Ctx::new();
     c.set("project", project.id.as_str());
@@ -118,8 +112,6 @@ pub fn add_review(c: &mut Ctx, r: &Review) {
     c.set("pr.title", r.title.clone());
 }
 
-/// The remembered repo (existing work item) → the source route's `hint` → primary → first; ids not
-/// in the project are skipped.
 pub fn select_repo(project: &ProjectInfo, hint: Option<&str>, remembered: Option<&str>) -> Option<String> {
     let exists = |id: &&str| project.repos.iter().any(|r| r.id == *id);
     if let Some(id) = remembered.filter(exists).or(hint.filter(exists)) {
@@ -128,7 +120,6 @@ pub fn select_repo(project: &ProjectInfo, hint: Option<&str>, remembered: Option
     project.repos.iter().find(|r| r.primary).or_else(|| project.repos.first()).map(|r| r.id.clone())
 }
 
-/// `{type}` from `worktree.type_map` (issue type lowercased → value; `default` fallback).
 pub fn type_for(settings: &Settings, kind: Option<&str>) -> String {
     let map = &settings.worktree.type_map;
     kind.map(str::to_lowercase)
@@ -137,7 +128,6 @@ pub fn type_for(settings: &Settings, kind: Option<&str>) -> String {
         .unwrap_or_else(|| "chore".to_owned())
 }
 
-/// Render `worktree.root` into an absolute path.
 pub fn worktree_path(settings: &Settings, ctx: &Ctx) -> Result<PathBuf, KeltaError> {
     let rendered = render(&settings.worktree.root, ctx, Mode::Strict)?;
     let p = tidy_path(&expand_home(&rendered, home_dir().as_deref()));
@@ -145,7 +135,6 @@ pub fn worktree_path(settings: &Settings, ctx: &Ctx) -> Result<PathBuf, KeltaErr
         return Err(KeltaError::invalid(format!("worktree.root must be absolute: {}", p.display()))
             .with_detail(serde_json::json!({ "setting": "worktree.root" })));
     }
-    // A placeholder value (ticket key from a tracker) must not climb out of the root.
     if p.components().any(|c| c == std::path::Component::ParentDir) {
         return Err(KeltaError::invalid(format!("worktree.root must not contain `..`: {}", p.display()))
             .with_detail(serde_json::json!({ "setting": "worktree.root" })));
@@ -153,7 +142,6 @@ pub fn worktree_path(settings: &Settings, ctx: &Ctx) -> Result<PathBuf, KeltaErr
     Ok(p)
 }
 
-/// Validate (and if needed sanitize) a branch name with `git check-ref-format --branch`.
 pub async fn valid_branch(repo: &Path, raw: &str) -> Result<String, KeltaError> {
     match git::check_branch_name(repo, raw).await {
         Ok(b) => Ok(b),
@@ -161,7 +149,6 @@ pub async fn valid_branch(repo: &Path, raw: &str) -> Result<String, KeltaError> 
     }
 }
 
-/// Branch collision: `Some` when the local branch exists (choice defaults to Reuse).
 pub async fn branch_exists(repo: &Path, branch: &str) -> Result<Option<BranchExists>, KeltaError> {
     if !git::local_branch_exists(repo, branch).await? {
         return Ok(None);
@@ -170,7 +157,6 @@ pub async fn branch_exists(repo: &Path, branch: &str) -> Result<Option<BranchExi
     Ok(Some(BranchExists { has_worktree, choice: BranchChoice::Reuse }))
 }
 
-/// First free `<branch>-N` / `<path>-N` pair (N ≥ 2).
 pub async fn suffixed(repo: &Path, branch: &str, path: &Path) -> Result<(String, PathBuf), KeltaError> {
     for n in 2..100 {
         let b = format!("{branch}-{n}");
@@ -182,7 +168,6 @@ pub async fn suffixed(repo: &Path, branch: &str, path: &Path) -> Result<(String,
     Err(KeltaError::conflict(format!("no free suffix for branch {branch}")))
 }
 
-/// Local branch for a review (`kelta/pr-<n>` / `kelta/mr-<iid>`).
 pub fn review_branch(kind: CodeHostKind, number: u64) -> String {
     match kind {
         CodeHostKind::Github | CodeHostKind::Bitbucket | CodeHostKind::Gitea | CodeHostKind::Plugin => {
@@ -192,7 +177,6 @@ pub fn review_branch(kind: CodeHostKind, number: u64) -> String {
     }
 }
 
-/// Existing (unfinished) work item for the same source.
 pub fn existing_for<'a>(items: &'a [WorkItem], source: &WorkSource) -> Option<&'a WorkItem> {
     items.iter().filter(|w| w.state != WorkState::Finished).find(|w| match source {
         WorkSource::Ticket { ticket } => {
@@ -208,7 +192,6 @@ pub fn existing_for<'a>(items: &'a [WorkItem], source: &WorkSource) -> Option<&'
     })
 }
 
-/// The other unfinished work items of `item`'s ticket: a ticket can hold several (#456).
 pub fn siblings<'a>(items: &'a [WorkItem], item: &'a WorkItem) -> impl Iterator<Item = &'a WorkItem> {
     let same = |w: &WorkItem| match (&w.ticket, &item.ticket) {
         (Some(a), Some(b)) => a.account == b.account && a.key == b.key,
@@ -217,8 +200,6 @@ pub fn siblings<'a>(items: &'a [WorkItem], item: &'a WorkItem) -> impl Iterator<
     items.iter().filter(move |w| w.id != item.id && w.state != WorkState::Finished && same(w))
 }
 
-/// Unfinished own work item behind `pr` (B2): linked by URL, or on its head branch in the repo
-/// bound to the PR's repository (case-insensitive, as `join_work_prs`; a PR Claude opened with `gh`).
 pub fn owner_of_pr<'a>(items: &'a [WorkItem], project: &ProjectInfo, pr: &Review) -> Option<&'a WorkItem> {
     let bound = |w: &WorkItem| {
         project.repos.iter().any(|r| {
@@ -232,7 +213,6 @@ pub fn owner_of_pr<'a>(items: &'a [WorkItem], project: &ProjectInfo, pr: &Review
         .find(|w| w.pr_url.as_deref() == Some(pr.url.as_str()) || (w.branch == pr.source_branch && bound(w)))
 }
 
-/// Scratch item title: the task's first non-empty line, at most 72 chars.
 pub fn task_title(task: &str) -> String {
     let line = task.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
     match line.char_indices().nth(72) {
@@ -241,14 +221,11 @@ pub fn task_title(task: &str) -> String {
     }
 }
 
-/// PR title after a ticket was linked (FLOW §4.3 step 4): `None` when `title` already carries a
-/// ticket key (`key` itself or a `reviews.ticket_key_regex` match), else `KEY: title`.
 pub fn pr_title_with_key(title: &str, key: &str, key_regex: &str) -> Option<String> {
     let has_key = title.contains(key) || regex::Regex::new(key_regex).is_ok_and(|re| re.is_match(title));
     (!has_key).then(|| format!("{key}: {}", title.trim()))
 }
 
-/// Default side effects: the transition and comment of the step `work_started` enters (#461).
 pub fn side_effects(
     settings: &Settings,
     project: &ProjectInfo,
@@ -269,7 +246,6 @@ pub fn side_effects(
     }
 }
 
-/// Claude part of the plan for `profile` with the rendered prompt.
 pub fn claude_plan(settings: &Settings, profile: &str, prompt_key: &str, ctx: &Ctx) -> ClaudePlan {
     let p = settings.claude.profiles.get(profile).cloned().unwrap_or_default();
     let template = settings.claude.prompt_templates.get(prompt_key).cloned().unwrap_or_default();
@@ -282,12 +258,10 @@ pub fn claude_plan(settings: &Settings, profile: &str, prompt_key: &str, ctx: &C
     }
 }
 
-/// `picked` kept to the declared values, at most one per option, in the declared order (#357).
 pub fn picked_options(declared: &[StartOption], picked: &[String]) -> Vec<String> {
     declared.iter().filter_map(|o| o.values.iter().find(|v| picked.contains(v)).cloned()).collect()
 }
 
-/// `prompt` with the picked values in its `{options}`, else after it (the UI's `applyOptions`).
 pub fn apply_options(prompt: &str, declared: &[StartOption], picked: &[String]) -> String {
     let text = picked_options(declared, picked).join(" ");
     if prompt.contains("{options}") {
@@ -299,7 +273,6 @@ pub fn apply_options(prompt: &str, declared: &[StartOption], picked: &[String]) 
     }
 }
 
-/// Assemble a plan from its parts (shared by the three sources).
 #[allow(clippy::too_many_arguments)]
 pub fn assemble(
     project: &ProjectInfo,
@@ -337,8 +310,6 @@ pub fn assemble(
     }
 }
 
-/// First block of `PORT_BLOCK` ports in `range` (`first-last`) overlapping no `taken` block whose
-/// first port `free` accepts. `Ok(None)` = ports off (empty range).
 pub fn alloc_ports(
     range: &str,
     taken: &[u16],
@@ -363,15 +334,10 @@ pub fn alloc_ports(
         })
 }
 
-/// Nothing listens on `port` (any address or loopback).
 pub fn port_free(port: u16) -> bool {
     ["0.0.0.0", "127.0.0.1"].iter().all(|h| std::net::TcpListener::bind((*h, port)).is_ok())
 }
 
-/// The live example under a template setting (#479): `template`, typed at settings `path`, rendered for
-/// the sample ticket KEL-214 the way Start work does (saga.rs ticket arm, `item_ctx`, `pr_defaults`).
-/// The Insert menu's examples (ui `views/settings/lib/placeholders.ts`) show the same values, except `pr.*` in a
-/// PR's own title and body, which render before the PR exists.
 pub async fn preview(
     settings: &Settings,
     dirs: &kelta_proto::dirs::Dirs,
@@ -414,7 +380,6 @@ pub async fn preview(
         kind: Some("story".into()),
         ..Default::default()
     };
-    // Same calls as the Start work plan (saga.rs).
     let mut ctx = base_ctx(&project, Some(&repo), dirs);
     add_ticket(&mut ctx, &ticket);
     ctx.set("key", ticket.branch_key.clone());
@@ -438,8 +403,6 @@ pub async fn preview(
     ctx.set("session.id", "0192aaaa-0000-7000-8000-1a2b3c4d0000");
     ctx.set("session.name", "Claude");
     ctx.set("session.cwd", worktree.clone());
-    // A PR's title and body render before the PR exists (`pr_defaults`): no `pr.*` there, only `{closes}`,
-    // shown as if the sample were GitHub issue #214, as in the Insert menu (#481).
     if path.starts_with("work.pr.") {
         ctx.set("closes", "Closes #214");
     } else {
@@ -575,13 +538,9 @@ mod tests {
         assert_eq!(alloc_ports("", &[], all).unwrap(), None);
         assert_eq!(alloc_ports("20000-20029", &[], all).unwrap(), Some(20000));
         assert_eq!(alloc_ports("20000-20029", &[20000], all).unwrap(), Some(20010));
-        // A block left by another range still overlaps.
         assert_eq!(alloc_ports("20000-20029", &[20005], all).unwrap(), Some(20020));
-        // Reuse: a freed block is handed out again.
         assert_eq!(alloc_ports("20000-20029", &[20000, 20020], all).unwrap(), Some(20010));
-        // Bind probe: a busy first port skips the block.
         assert_eq!(alloc_ports("20000-20029", &[], |p| p != 20000).unwrap(), Some(20010));
-        // Exhaustion, including a range smaller than one block.
         let e = alloc_ports("20000-20029", &[20000, 20010, 20020], all).unwrap_err();
         assert!(e.message.contains("no free block"), "{}", e.message);
         assert!(alloc_ports("20000-20005", &[], all).is_err());

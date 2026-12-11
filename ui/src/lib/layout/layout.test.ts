@@ -130,7 +130,6 @@ describe('closePane', () => {
   });
 
   it('flattens a nested split that becomes same-direction', () => {
-    // row[a, column[b, row[c, d]]] → close b → row[a, c, d]
     let root = splitPane(p('a'), 'a', 'row', p('b'));
     root = splitPane(root, 'b', 'column', p('c'));
     root = splitPane(root, 'c', 'row', p('d'));
@@ -168,7 +167,6 @@ describe('ratios', () => {
 });
 
 describe('geometry', () => {
-  // row[a, column[b, c]]
   const root = splitPane(splitPane(p('a'), 'a', 'row', p('b')), 'b', 'column', p('c'));
 
   it('computes pane rects', () => {
@@ -383,7 +381,6 @@ describe('openPane', () => {
 });
 
 describe('movePane', () => {
-  // a | b | c side by side in tab t1, plus tab t2 holding d.
   const base = (): Layout => {
     const root = splitPane(splitPane(p('a'), 'a', 'row', p('b')), 'b', 'row', p('c'));
     const l = layoutOf(root);
@@ -424,7 +421,6 @@ describe('movePane', () => {
     expect(ids(fresh, 2)).toEqual(['a']);
     expect(fresh.active_tab).toBe(fresh.tabs[2]?.id);
     expect(validateLayout(fresh)).toEqual([]);
-    // The last pane of a tab takes its tab along.
     const last = movePane(base(), { tabId: 't2', paneId: 'd' }, { tabId: 't1', paneId: 'a', zone: 'left' });
     expect(last.tabs).toHaveLength(1);
     expect(ids(last)).toEqual(['d', 'a', 'b', 'c']);
@@ -465,7 +461,6 @@ describe('validateLayout', () => {
 });
 
 describe('detached tabs', () => {
-  // t1 holds a | b, t2 holds d; t1 is active.
   const base = (): Layout =>
     addTab(layoutOf(splitPane(p('a'), 'a', 'row', p('b'))), makeTab('D', p('d'), { id: 't2' }), {
       activate: false,
@@ -475,7 +470,7 @@ describe('detached tabs', () => {
     const l = setDetached(base(), 't1', true);
     expect(l.tabs[0]?.detached).toBe(true);
     expect(l.active_tab).toBe('t2');
-    expect(setDetached(l, 't2', true).active_tab).toBe('t2'); // no tab left: stays
+    expect(setDetached(l, 't2', true).active_tab).toBe('t2');
     const back = setDetached(l, 't1', false);
     expect(back.tabs[0]?.detached).toBe(false);
     expect(back.active_tab).toBe('t1');

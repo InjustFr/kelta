@@ -1,6 +1,3 @@
-// Action handler registry (BUILD_PLAN §2.4). Lanes register handlers from their `actions.ts`
-// modules (loaded eagerly by main.ts); the key manager, palette and toasts call `dispatch`.
-
 import { ACTIONS, PLUGIN_COMMAND_PREFIX, type ActionId, type ActionMeta } from '$lib/gen/actions';
 
 export type ActionArgs = Record<string, unknown> | undefined;
@@ -8,7 +5,6 @@ export type ActionHandler = (args?: ActionArgs) => void | Promise<void>;
 
 const handlers = new Map<string, ActionHandler>();
 
-/** Registers the handler of an action id. Returns an unregister function. Last registration wins. */
 export function registerAction(id: ActionId | string, handler: ActionHandler): () => void {
   if (handlers.has(id)) console.warn(`[kelta] action ${id} registered twice; replacing`);
   handlers.set(id, handler);
@@ -23,10 +19,6 @@ export function hasAction(id: string): boolean {
   );
 }
 
-/**
- * Runs an action. Returns false when no handler is registered. `plugin.command.<id>` falls back to
- * the `plugin.command.*` handler (registered by L8) with `{ command_id }` merged into the args.
- */
 export async function dispatch(id: ActionId | string, args?: ActionArgs): Promise<boolean> {
   const direct = handlers.get(id);
   if (direct) {
@@ -47,7 +39,6 @@ export function actionMeta(id: string): ActionMeta | null {
   return ACTIONS.find((a) => a.id === id) ?? null;
 }
 
-/** Test helper. */
 export function clearActionsForTests(): void {
   handlers.clear();
 }

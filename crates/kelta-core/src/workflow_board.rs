@@ -33,7 +33,6 @@ use crate::run_facts::{Facts, collect, preview};
 use crate::workflows::{parse_meta, parse_phases, parse_steer, scan};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
-/// The phase of an agent the journal gives none (as `read_run`).
 pub(crate) const OTHER: &str = "Other";
 const ARGS_CHARS: usize = 4000;
 const RESULT_CHARS: usize = 4000;
@@ -42,9 +41,7 @@ const DOING_CHARS: usize = 300;
 const COMMAND_CHARS: usize = 200;
 const COMMANDS: usize = 20;
 
-/// (journal mtime, final record mtime): what a cached read was made from.
 type Stamp = (Option<SystemTime>, Option<SystemTime>);
-/// (workflow name, run) of one scanned run.
 type Scanned = (Option<String>, WorkflowBoardRun);
 
 #[derive(Default)]
@@ -53,18 +50,15 @@ pub(crate) struct Cache {
     transcripts: HashMap<PathBuf, Transcript>,
     launches: HashMap<String, Launch>,
     activity: HashMap<PathBuf, ((u64, Option<SystemTime>), Activity)>,
-    /// Ticket link per run id; a miss is cached too.
     pub(crate) tickets: HashMap<String, Option<TicketRef>>,
 }
 
-/// A session transcript read up to `offset`; `uses` holds the `Workflow` inputs not yet answered.
 #[derive(Default)]
 struct Transcript {
     offset: u64,
     uses: HashMap<String, Value>,
 }
 
-/// What an agent transcript shows: first and last timestamps, last assistant text, last Bash calls.
 #[derive(Clone, Default)]
 struct Activity {
     start_ms: Option<u64>,
@@ -107,7 +101,6 @@ fn slug(p: &Path) -> String {
     p.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
-/// `args` as an object, whether it is one or a JSON string of one.
 fn args_value(v: &Value) -> Option<Value> {
     match v {
         Value::Object(_) => Some(v.clone()),
@@ -116,8 +109,6 @@ fn args_value(v: &Value) -> Option<Value> {
     }
 }
 
-/// (phase, agent) now: the phase of the last agent started (`Other` without one; `None` before any), and
-/// the label of the last started agent without a result, else of the last started one.
 fn current(agents: &[Agent]) -> (Option<String>, Option<String>) {
     let started = || agents.iter().rev().filter(|a| a.started);
     let phase = started().next().map(|a| if a.phase.is_empty() { OTHER.to_owned() } else { a.phase.clone() });
@@ -150,7 +141,6 @@ fn rfc3339_ms(s: &str) -> Option<u64> {
     u64::try_from(d.unix_timestamp_nanos() / 1_000_000).ok()
 }
 
-/// The text of a `tool_result` item (a string, or text blocks).
 fn result_text(item: &Value) -> String {
     match item.get("content") {
         Some(Value::String(s)) => s.clone(),
@@ -176,7 +166,6 @@ fn read_launches(path: &Path, cache: &mut Cache) {
     {
         return;
     }
-    // A line still being written stays for the next read.
     let Some(end) = buf.iter().rposition(|b| *b == b'\n') else { return };
     t.offset += end as u64 + 1;
     for line in String::from_utf8_lossy(&buf[..end]).lines() {
@@ -252,8 +241,6 @@ impl RunAt<'_> {
     }
 }
 
-/// Every run of the last 24 h under `home/.claude/projects`, with the workflow it belongs to.
-/// The ticket link is left for the async part.
 pub(crate) fn scan_runs(
     home: &Path,
     projects: &[Arc<ProjectConfig>],
@@ -274,7 +261,6 @@ pub(crate) fn scan_runs(
                 };
                 let at = RunAt { slug_dir: &slug_dir, uuid: &uuid, id };
                 let (fin_m, last) = at.activity();
-                // shortcut: an agent file touched after the final record is ignored
                 let Some(last) = last.filter(|l| now.duration_since(*l).unwrap_or_default() <= WINDOW) else {
                     continue;
                 };
@@ -371,7 +357,6 @@ fn review_parts(url: &str) -> Option<(String, u64)> {
     (end >= 2).then(|| (segs[..end].join("/"), number))
 }
 
-/// The review of a `pr` url, when its repo is the code host repo of a configured project.
 fn review_of(url: &str, projects: &[Arc<ProjectConfig>]) -> Option<ReviewRef> {
     let (repo, number) = review_parts(url)?;
     let ch = projects
@@ -386,8 +371,6 @@ fn timestamp_ms(line: &Value) -> Option<u64> {
     line.get("timestamp").and_then(Value::as_str).and_then(rfc3339_ms)
 }
 
-/// The first and last timestamps of an agent transcript, its last assistant text and last Bash calls
-/// (read from the tail of the file).
 fn read_activity(path: &Path) -> Activity {
     let start_ms = std::fs::File::open(path).ok().and_then(|f| {
         let mut first = String::new();
@@ -451,7 +434,6 @@ fn agent_activity(cache: &mut Cache, run_dir: &Path, id: &str) -> Activity {
     }
 }
 
-/// The declared steps: the script copy's `meta.phases`, else the final record's `phases`.
 fn declared_steps(sess: &Path, id: &str, fin: Option<&Value>) -> Vec<(String, String)> {
     let from_script = script_copy(sess, id)
         .and_then(|(_, path)| parse_phases(&std::fs::read_to_string(path).ok()?))
@@ -554,7 +536,6 @@ fn run_steps(
     steps
 }
 
-/// `workflow_run_detail` for the run `session_uuid`/`run_id` of any project dir, if it exists.
 pub(crate) fn run_detail(
     home: &Path,
     projects: &[Arc<ProjectConfig>],
@@ -642,7 +623,6 @@ pub(crate) fn run_detail(
     })
 }
 
-/// The `*.js` workflows: home, then each repo; one per name, the first file found.
 pub(crate) fn js_workflows(home: &Path, repos: &[PathBuf]) -> Vec<WorkflowInfo> {
     let mut out = Vec::new();
     scan(&home.join(".claude/workflows"), WorkflowSource::Home, &mut out);
@@ -652,7 +632,6 @@ pub(crate) fn js_workflows(home: &Path, repos: &[PathBuf]) -> Vec<WorkflowInfo> 
     out
 }
 
-/// A run's project and ticket, empty when it names none.
 fn ticket_slot(r: &WorkflowBoardRun) -> String {
     r.ticket_key
         .as_ref()
@@ -663,7 +642,6 @@ fn ticket_slot(r: &WorkflowBoardRun) -> String {
         .unwrap_or_default()
 }
 
-/// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles. A run a newer run of its workflow, project and ticket replaced is not listed.
 pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> Vec<WorkflowRecentRun> {
     let mut titles: HashMap<String, Vec<String>> = HashMap::new();
     let mut newest: HashMap<(String, String), _> = HashMap::new();
@@ -690,14 +668,12 @@ pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> 
 }
 
 fn recent_row(workflow: String, phases: Vec<String>, mut run: WorkflowBoardRun) -> WorkflowRecentRun {
-    // No agent started yet reads as the first declared phase.
     if run.phase.is_empty() {
         run.phase = phases.first().map_or(OTHER, String::as_str).to_owned();
     }
     WorkflowRecentRun { workflow, phases, run }
 }
 
-/// The `meta.phases` titles of the listed workflow `name`, each once.
 fn phase_titles(workflows: &[WorkflowInfo], name: &str) -> Vec<String> {
     let path = workflows.iter().find(|w| w.name == name).and_then(|w| w.path.as_deref());
     let declared = path.and_then(|p| parse_phases(&std::fs::read_to_string(p).ok()?)).unwrap_or_default();
@@ -711,7 +687,6 @@ fn phase_titles(workflows: &[WorkflowInfo], name: &str) -> Vec<String> {
 }
 
 impl Core {
-    /// `workflow_runs_recent` (#598): the runs of the last 24 h of every workflow, each with its phase titles.
     pub async fn workflow_runs_recent(&self) -> Result<Vec<WorkflowRecentRun>, KeltaError> {
         let home = self.home_dir();
         let projects = self.cfg.projects();
@@ -734,7 +709,6 @@ impl Core {
         Ok(open)
     }
 
-    /// `workflow_run_detail`: one run read on demand, whatever its session and age. Blocking reads run off the async workers.
     pub async fn workflow_run_detail(
         &self,
         session_uuid: String,
@@ -795,7 +769,6 @@ impl Core {
             .is_some_and(|i| i.ticket.status.category == StatusCategory::Done)
     }
 
-    /// Each run's tracker ticket, cached per run id in `self.board` (a miss too).
     async fn link_tickets(&self, runs: impl Iterator<Item = &mut WorkflowBoardRun>) {
         for r in runs {
             if r.project_id.is_none() || r.ticket_key.is_none() {
@@ -806,7 +779,6 @@ impl Core {
                 Some(t) => t,
                 None => {
                     let t = self.board_ticket(r).await;
-                    // shortcut: a miss is cached until restart (spec), a cold tracker at first view hides the Ticket link; re-try misses if it bites
                     self.board.lock().tickets.insert(r.run_id.clone(), t.clone());
                     t
                 }
@@ -814,7 +786,6 @@ impl Core {
         }
     }
 
-    /// The tracker ticket of a run: its `subject` key.
     async fn board_ticket(&self, r: &WorkflowBoardRun) -> Option<TicketRef> {
         Some(self.tracker_find(r.ticket_key.as_ref()?, None).await?.ticket.r#ref)
     }
@@ -868,7 +839,6 @@ mod tests {
         format!("{{\"type\":\"result\",\"agentId\":\"{id}\",\"result\":{value}}}\n")
     }
 
-    /// `"kelta":{...}` holding `facts`.
     fn kelta(facts: Value) -> String {
         format!("\"kelta\":{}", json!({"v": 1, "facts": facts}))
     }
@@ -877,7 +847,6 @@ mod tests {
         format!("{{\"kind\":\"subject\",\"key\":\"{key}\"}}")
     }
 
-    /// A final record with a subject in its args.
     fn fin_of(workflow: &str, rest: &str, subject_key: Option<&str>) -> String {
         let args = match subject_key {
             Some(k) => format!(
@@ -889,7 +858,6 @@ mod tests {
         format!("{{\"workflowName\":\"{workflow}\",{rest}{args}}}")
     }
 
-    /// A run dir with its journal, and its final record when `fin` is given.
     fn run(sess: &Path, id: &str, journal: &str, fin: Option<&str>) {
         put(&sess.join("subagents/workflows").join(id).join("journal.jsonl"), journal);
         if let Some(f) = fin {

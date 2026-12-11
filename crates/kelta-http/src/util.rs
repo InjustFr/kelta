@@ -1,10 +1,5 @@
-//! Small helpers shared by the provider crates: percent-encoding, `Link` header paging, host
-//! extraction, HTML escaping.
-
 use std::collections::BTreeMap;
 
-/// Percent-encode a URL path segment or query value (RFC 3986 unreserved characters stay as is).
-/// `grp/sub/proj` → `grp%2Fsub%2Fproj` (GitLab project paths).
 pub fn percent_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for b in s.bytes() {
@@ -20,7 +15,6 @@ pub fn percent_encode(s: &str) -> String {
     out
 }
 
-/// The URL a `Link: <url>; rel="<rel>"` header points to for `rel`.
 pub fn link_rel(headers: &BTreeMap<String, String>, rel: &str) -> Option<String> {
     let link = headers.get("link")?;
     for part in link.split(',') {
@@ -37,24 +31,20 @@ pub fn link_rel(headers: &BTreeMap<String, String>, rel: &str) -> Option<String>
     None
 }
 
-/// Value of a query parameter of `url` (`page` of a `Link` URL).
 pub fn query_param(url: &str, key: &str) -> Option<String> {
     let u = reqwest::Url::parse(url).ok()?;
     u.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned())
 }
 
-/// Lower-cased host of a URL (no port); also accepts scheme-less `host/path`.
 pub fn url_host(url: &str) -> Option<String> {
     let parsed = reqwest::Url::parse(url).or_else(|_| reqwest::Url::parse(&format!("https://{url}"))).ok()?;
     parsed.host_str().map(str::to_ascii_lowercase)
 }
 
-/// `https://host/a/b/` → `https://host/a/b`.
 pub fn trim_url(url: &str) -> String {
     url.trim().trim_end_matches('/').to_owned()
 }
 
-/// Escape `&`, `<`, `>`, `"` and `'`.
 pub fn escape_html(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for c in s.chars() {

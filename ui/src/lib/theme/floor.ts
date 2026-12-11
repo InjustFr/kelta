@@ -1,7 +1,3 @@
-// DESIGN §2.2 for every theme, not only the built-ins (#387). Imported themes often paint the rail,
-// toolbars and wells one colour and keep a faint "subtle" text: resolveTheme re-derives the collapsed
-// surface steps, lifts text toward fg to 4.5:1 and border_strong to 3:1, and names each fix for the picker.
-
 import type { ThemeUi } from '$lib/gen';
 import { msg } from '$lib/i18n/index.svelte';
 import type { ThemeMode } from '$lib/terminal/theme';
@@ -9,10 +5,8 @@ import type { ThemeMode } from '$lib/terminal/theme';
 import { oklab, parseHex } from './hex';
 import { luminance, mix, surfaces } from './import/derive';
 
-/** The surface, text and border tokens of a theme, all set. */
 export type FloorUi = Record<Exclude<keyof ThemeUi, 'danger' | 'warn' | 'ok' | 'info' | 'accent'>, string>;
 
-/** The pre-Wayfinding Bezel values: the base a partial theme is completed and floored over (tokens.css now aliases them to Wayfinding, #571). */
 export const BEZEL_UI: Record<ThemeMode, FloorUi> = {
   light: {
     bezel: '#f1f2f4',
@@ -50,21 +44,17 @@ function distance(a: string, b: string): number {
   return Math.hypot(...x!.map((v, i) => v - y![i]!));
 }
 
-// Below the closest built-in step (Gruvbox Light's raised, 0.019); a light float may sit on the well.
 const COLLAPSED = 0.015;
 const SURFACES = ['well', 'bezel', 'bezel_raised', 'bg_float'] as const;
 const LIFTS = [
   ['fg_muted', 4.5, SURFACES, msg('Muted text raised to 4.5:1')],
   ['fg_subtle', 4.5, SURFACES, msg('Subtle text raised to 4.5:1')],
   ['fg_chrome', 4.5, SURFACES, msg('Chrome text raised to 4.5:1')],
-  // Inputs and the gutter grip sit on the well and the bezel.
   ['border_strong', 3, ['well', 'bezel'], msg('Strong border raised to 3:1')],
 ] as const;
 
-/** The note of a theme the floor could not fully fix (Settings › Health lists it). */
 export const BELOW_FLOOR = msg('Some text or borders stay below the minimum contrast');
 
-/** The English notes saying what `ui` needed to meet the floor and why. */
 export function floor(ui: FloorUi): { notes: string[] } {
   const notes: string[] = [];
   const out = { ...ui };
@@ -81,7 +71,6 @@ export function floor(ui: FloorUi): { notes: string[] } {
 
   let short = SURFACES.some((s) => contrast(out.fg, out[s]) < 4.5);
   for (const [key, min, on, note] of LIFTS) {
-    // border_strong also stays stronger than border on the same surface.
     const ok = (c: string) =>
       on.every(
         (s) =>

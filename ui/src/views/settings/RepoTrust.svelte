@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Repo-local `.kelta/config.toml`: untrusted until the user reviewed it (trust is per content
-  // hash; any edit makes it untrusted again).
   import { t } from '$lib/i18n/index.svelte';
   import * as ipc from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
@@ -22,7 +20,6 @@
 
   const doc = $derived(editor.doc);
 
-  // Trust is bound to the text shown in the dialog: the core refuses it if the file changed since.
   async function sha256(text: string): Promise<string> {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');

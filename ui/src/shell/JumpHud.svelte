@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Mod+J's HUD (ticket #136).
   import { hud } from './hud.svelte';
 </script>
 

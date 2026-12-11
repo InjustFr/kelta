@@ -1,5 +1,3 @@
-//! Linear: one GraphQL endpoint, filters per view, cursor pagination, moves by team state.
-
 use crate::support::*;
 use kelta_proto::error::ErrorCode;
 use kelta_proto::settings::TrackerBinding;
@@ -45,7 +43,6 @@ async fn list_sends_the_raw_key_filters_to_me_and_maps_fields() {
     assert_eq!(t.project_hint.as_deref(), Some("ENG"));
     assert_eq!(page.items[1].status.category, StatusCategory::Todo);
     assert!(page.items[1].priority.is_none() && page.items[1].assignee.is_none());
-    // the parent issue, else the project
     let parents: Vec<_> = page.items.iter().map(|t| t.parent.as_ref().map(|p| p.key.as_str())).collect();
     assert_eq!(parents, vec![Some("ENG-10"), Some("Q4 auth")]);
     let f = &gql_bodies(&server, "issues(filter").await[0]["variables"]["filter"];
@@ -90,7 +87,6 @@ async fn pagination_follows_cursors_and_stops_at_the_cap() {
     let p2 = t.list(&view("mine"), Some(next)).await.unwrap();
     assert_eq!(p2.items.len(), 1);
     assert!(p2.next.is_none(), "hasNextPage=false ends the list");
-    // page 20 still reports hasNextPage: the cap withholds the cursor
     let capped = t.list(&view("mine"), Some(Cursor::After("19:cur-x".into()))).await.unwrap();
     assert!(capped.next.is_none());
     assert_eq!(
@@ -309,7 +305,6 @@ async fn planning_fields_map_priority_cycle_estimate_due_and_start() {
         .await;
     let items = lin(&server).list(&view("mine"), None).await.unwrap().items;
     let [a, b, c, d, done, canceled] = &items[..] else { panic!("six issues") };
-    // urgent → 0, low → 3, medium → 2, none → None
     assert_eq!([a, b, c, d].map(|t| t.priority_rank), [Some(0), Some(3), Some(2), None]);
     let cy = a.sprint.as_ref().unwrap();
     assert_eq!((cy.id.as_str(), cy.name.as_str(), cy.active), ("cyc-1", "Sprint 12", true));
@@ -319,12 +314,10 @@ async fn planning_fields_map_priority_cycle_estimate_due_and_start() {
     assert!(c.sprint.is_none() && d.sprint.is_none());
     assert_eq!([a, b, c, d].map(|t| t.estimate.as_deref()), [Some("3"), Some("2.5"), None, None]);
     assert_eq!([a, b, c, d].map(|t| t.due.as_deref()), [Some("2026-10-14"), None, None, None]);
-    // startedAt only for a started state; otherwise (unstarted, or started without it) updatedAt
     assert_eq!(a.status_since.as_deref(), Some("2026-10-02T09:00:00.000Z"));
     for t in [b, c, d] {
         assert_eq!(t.status_since.as_deref(), Some("2026-10-05T08:00:00.000Z"));
     }
-    // Done: when it was completed or canceled, not its last update
     assert_eq!(done.status_since.as_deref(), Some("2026-10-03T10:00:00.000Z"));
     assert_eq!(canceled.status_since.as_deref(), Some("2026-10-04T10:00:00.000Z"));
     let q = &gql_bodies(&server, "issues(filter").await[0]["query"];

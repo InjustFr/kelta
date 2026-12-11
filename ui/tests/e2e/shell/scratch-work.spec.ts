@@ -1,5 +1,3 @@
-// Flow 3 on the IPC mock (FLOW §4.3): ⌘N, type the task, ⌘↩ → a work tab with Claude,
-// opened from the log line; Link to ticket keeps the branch.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from './helpers';
@@ -50,7 +48,6 @@ test.describe('scratch work items', () => {
     });
     expect(claude).toBe(true);
 
-    // Same first line again: the backend refuses, capture stays open with the reason.
     await startScratch(page, ['Fix the login flake']);
     await expect(page.getByTestId('capture-error')).toContainText('has a work item');
     await page.keyboard.press('Escape');

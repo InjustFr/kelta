@@ -1,4 +1,3 @@
-//! Shared fixture: a temp "remote" + working repo, FakeCore, FakeTracker, FakeCodeHost, MemWorkStore.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
@@ -85,7 +84,6 @@ impl Fx {
         std::fs::write(repo.join(".env"), "SECRET=1\n").unwrap();
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-q", "-m", "init"]);
-        // Review head: a commit only reachable through refs/pull/87/head on the remote.
         std::fs::write(repo.join("feature.txt"), "feature\n").unwrap();
         git(&repo, &["add", "feature.txt"]);
         git(&repo, &["commit", "-q", "-m", "feature"]);
@@ -118,11 +116,9 @@ impl Fx {
         fx
     }
 
-    /// Settings = defaults + test paths + `f`.
     pub fn settings(&self, f: impl FnOnce(&mut Settings)) {
         let mut s = Settings::default();
         s.worktree.root = format!("{}/{{project}}/{{repo}}/{{key}}-{{slug}}", self.wt_root.display());
-        // Never run the real `claude --version` from tests.
         s.claude.binary = "kelta-test-no-such-claude".into();
         f(&mut s);
         self.core.set_settings(s);
@@ -131,7 +127,6 @@ impl Fx {
     pub fn service(&self) -> Arc<WorkService> {
         let weak: Weak<dyn CoreApi> = Arc::downgrade(&(self.core.clone() as Arc<dyn CoreApi>));
         let w = WorkService::new(weak, self.store.clone(), self.dirs.clone());
-        // Every port is free: allocation depends on the items alone, never on what the runner listens on.
         w.set_port_probe(|_| true);
         w
     }
@@ -140,7 +135,6 @@ impl Fx {
         self.core.sessions()
     }
 
-    /// `context.md` of the last Claude spawned.
     pub fn context_md(&self) -> String {
         let spawn = self
             .core
@@ -165,7 +159,6 @@ impl Fx {
             .count()
     }
 
-    /// Wait (polling, test-only) until a session matching `pred` exists.
     pub async fn wait_session(&self, pred: impl Fn(&SessionInfo) -> bool) -> SessionId {
         for _ in 0..500 {
             if let Some(s) = self.core.sessions().into_iter().find(|s| pred(s)) {

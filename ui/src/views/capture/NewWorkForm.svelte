@@ -1,6 +1,4 @@
 <script lang="ts">
-  // New work (#659): one sentence, ⌘↩ starts Claude in a new worktree, ⌘⇧↩ ticket-pass on a new ticket; stays open for more.
-  // The sheet and Home's panel (#893) are two instances: each its own text, pending and log.
   import { onDestroy, untrack } from 'svelte';
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
@@ -107,13 +105,12 @@
     pick.id = rail[(i + delta + rail.length) % rail.length]?.id ?? pick.id;
   }
 
-  // Submits run one after another: a second task typed while the first starts is queued, never dropped.
   let queue: Promise<void> = Promise.resolve();
 
   function submit(kind: 'claude' | 'ticket'): void {
     const task = text.trim();
     if (kind === 'ticket' && noTracker) {
-      failure = noTracker; // the text stays
+      failure = noTracker;
       return;
     }
     if (task === '') {
@@ -127,7 +124,6 @@
     queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
   }
 
-  // First line is the title, the rest the body; then ticket-pass runs on the new ticket.
   async function file(task: string, projectId: ProjectId): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
@@ -184,7 +180,6 @@
           },
         ];
       } catch (err) {
-        // the ticket is filed: giving the text back would file it twice
         const msg = t('Could not start {workflow} on {key}: {reason}', {
           workflow: wf.label,
           key,
@@ -218,7 +213,6 @@
           project_id: projectId,
           source: { kind: 'branch', name: '', task, repo: null },
         });
-        // The saga activates its new tab; capture must not take focus, so put the tab and pane back.
         const before = currentTab(projectId);
         const pane = focusedPane(projectId);
         const item = await workStart({ plan });
@@ -234,7 +228,6 @@
         sessionId = item.session_ids[0] ?? null;
         started = { id: item.id, project: name };
       } else {
-        // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
           project_id: projectId,
           template_id: 'claude',
@@ -283,7 +276,6 @@
     }
   }
 
-  // The sheet stays open for more: after the Start button or a project pick, typing and ⌘↩ go back to the field.
   const refocus = (): void => wrapper?.querySelector('textarea')?.focus();
 
   export function startIn(id: ProjectId): void {
@@ -295,8 +287,8 @@
     if (e.isComposing) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      e.stopPropagation(); // not the Sheet's ⌘↵ (modal.ts:35)
-      if (e.repeat) return; // a held chord must not start one worktree per repeat
+      e.stopPropagation();
+      if (e.repeat) return;
       submit(e.shiftKey ? 'ticket' : 'claude');
     } else if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();

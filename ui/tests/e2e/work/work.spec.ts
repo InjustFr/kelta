@@ -1,5 +1,3 @@
-// L9 e2e on the IPC mock (VITE_IPC=mock): start work from the board, move a ticket (and roll back),
-// approve a review, Now's review requests and ticket rows. The shell is L2's: the harness page hosts the panes.
 import { expect, test, type Page } from '@playwright/test';
 
 import { withTracker } from '../shell/helpers';
@@ -46,10 +44,10 @@ test.describe('tickets board', () => {
     await card(page, 'SHOP-151').click();
     await page.keyboard.press('m');
     await expect(page.getByRole('menu')).toBeVisible();
-    await page.keyboard.press('Enter'); // the first move (In progress) is lit
+    await page.keyboard.press('Enter');
     await expect(lane(page, 'in_progress').locator('[data-key="jira-acme:SHOP-151"]')).toBeVisible();
 
-    await page.keyboard.press('Control+Shift+R'); // refresh from the backend (#417)
+    await page.keyboard.press('Control+Shift+R');
     await expect(lane(page, 'in_progress').locator('[data-key="jira-acme:SHOP-151"]')).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -57,7 +55,6 @@ test.describe('tickets board', () => {
   test('moves a ticket by dragging its card', async ({ page }) => {
     await boot(page);
     await openBoard(page);
-    // The Tickets view opens on Mine: SHOP-151 is one of my To Do tickets.
     await card(page, 'SHOP-151').dragTo(lane(page, 'in_review'));
     await expect(lane(page, 'in_review').locator('[data-key="jira-acme:SHOP-151"]')).toBeVisible();
   });
@@ -81,7 +78,6 @@ test.describe('tickets board', () => {
     await page.keyboard.press('s');
     const sheet = page.getByRole('dialog', { name: /Start work on SHOP-151/ });
     await expect(sheet).toBeVisible();
-    // The mock's unfinished work is listed first (#354); Enter starts anyway.
     await expect(sheet.getByTestId('finish-first')).toContainText('SHOP-142');
     await page.keyboard.press('Enter');
     await expect(sheet.getByLabel('Branch', { exact: true })).toHaveValue(/^feat\/shop-151/);
@@ -101,7 +97,7 @@ test.describe('reviews', () => {
     const errors = await boot(page);
     await dispatch(page, 'reviews.open', { project_id: 'shop' });
     await expect(page.locator('.row .ttl', { hasText: 'SHOP-150: cache product images' })).toBeVisible();
-    await page.keyboard.press('Enter'); // focuses the first review's detail, in the column beside the list
+    await page.keyboard.press('Enter');
     const detail = page.getByTestId('review-detail');
     await expect(detail).toBeVisible();
     const shown = await detail.getByTestId('head-sha').getAttribute('title');
@@ -141,7 +137,7 @@ test.describe('reviewing others', () => {
     const errors = await boot(page);
     await dispatch(page, 'reviews.open', { project_id: 'shop' });
     await expect(page.locator('.row .ttl', { hasText: 'SHOP-150: cache product images' })).toBeVisible();
-    await page.keyboard.press('Enter'); // first request: SHOP-150, its detail column takes the keys
+    await page.keyboard.press('Enter');
     const detail = page.getByTestId('review-detail');
     await expect(detail).toBeVisible();
     await page.keyboard.press('s');
@@ -206,7 +202,6 @@ test.describe('now', () => {
     await boot(page);
     await openNow(page);
     const now = page.getByTestId('inbox-pane');
-    // The list is virtual: the filter bar leaves room for fewer rows, so j scrolls the ticket into view.
     await expect(now.locator('.row').first()).toBeVisible();
     await now.focus();
     for (let i = 0; i < 30; i += 1) {

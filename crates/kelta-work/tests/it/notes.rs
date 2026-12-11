@@ -1,6 +1,3 @@
-//! Review notes (#133): added from Kelta's nvim, sent in one message (held while Claude works and
-//! delivered on its `Stop`), then judged touched / untouched on the next `Stop`.
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -55,7 +52,6 @@ async fn notes_go_in_one_message_after_the_busy_turn_and_are_judged_on_the_next_
     let claude = live(|k| *k == SessionKind::Claude);
     let editor = live(|k| matches!(k, SessionKind::Editor { .. }));
 
-    // Kelta's nvim loads the notes plugin; any other nvim never sees it.
     let call = fx
         .core
         .calls()
@@ -78,7 +74,6 @@ async fn notes_go_in_one_message_after_the_busy_turn_and_are_judged_on_the_next_
     let e = w.note_add(&editor, Path::new("/etc/hosts"), (1, 1), "x").await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument, "outside the worktree");
 
-    // Claude is mid-turn: nothing typed, the message waits for its Stop.
     let mut s = fx.core.session_get(&claude).unwrap();
     (s.status, s.status_source) = (SessionStatus::Working, StatusSource::Hook);
     fx.core.insert_session(s);
@@ -98,7 +93,6 @@ async fn notes_go_in_one_message_after_the_busy_turn_and_are_judged_on_the_next_
     assert_eq!(fx.core.written_text(&claude), format!("\x1b[200~{msg}\x1b[201~\r"));
     assert!(fx.store.notes(&item.id).await.unwrap().iter().all(|n| n.state == NoteState::Sent));
 
-    // Claude's turn changes line 15 only: the first note is touched, the second is not.
     std::fs::write(wt.join("a.rs"), text.replace("line 15\n", "line fifteen\n")).unwrap();
     stop(&fx, &claude);
     let notes = wait_notes(&fx, &item, |n| n.iter().all(|n| n.state != NoteState::Sent)).await;
@@ -109,7 +103,6 @@ async fn notes_go_in_one_message_after_the_busy_turn_and_are_judged_on_the_next_
     let since = w.notes(&item.id).await.unwrap().since.unwrap();
     assert_eq!((since.insertions, since.deletions), (1, 1));
 
-    // Resolved notes stay out; the untouched one goes again, pasted now that Claude is idle.
     w.note_resolve_of_session(&editor, notes[0].id).await.unwrap();
     w.notes_send(&item.id).await.unwrap();
     let typed = fx.core.written_text(&claude);
@@ -142,7 +135,6 @@ async fn a_held_message_that_fails_at_stop_reopens_its_notes() {
     fx.core.insert_session(s);
     w.notes_send(&item.id).await.unwrap();
 
-    // The item can no longer be resumed when Claude stops: the message cannot go.
     let set_state = |state| async {
         let mut i = fx.store.get_item(&item.id).await.unwrap().unwrap();
         i.state = state;
@@ -153,7 +145,6 @@ async fn a_held_message_that_fails_at_stop_reopens_its_notes() {
     wait_notes(&fx, &item, |n| n.iter().all(|n| n.state == NoteState::Open && n.sent_at.is_none())).await;
     assert!(fx.core.toasts().iter().any(|t| t.text.contains("did not reach Claude")));
 
-    // Not held any more: a later Stop types nothing; sending again pastes the notes once.
     set_state(WorkState::Active).await;
     stop(&fx, &claude);
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -201,7 +192,6 @@ async fn a_held_message_goes_when_claude_idles_without_a_stop() {
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    // Delivered once: the next Stop judges the notes and types nothing.
     stop(&fx, &claude);
     wait_notes(&fx, &item, |n| n.iter().all(|n| n.state != NoteState::Sent)).await;
     assert_eq!(fx.core.written_text(&claude).matches("Review notes:").count(), 1);
@@ -235,7 +225,6 @@ async fn a_prompt_held_while_the_stop_delivery_runs_is_not_lost() {
     working(true);
     w.notes_send(&item.id).await.unwrap();
 
-    // The Stop starts delivering the first message and blocks on the terminal write...
     let gate = fx.core.hold_writes();
     let writes = || fx.core.calls().iter().filter(|c| c.method == "session_write").count();
     stop(&fx, &claude);
@@ -246,7 +235,6 @@ async fn a_prompt_held_while_the_stop_delivery_runs_is_not_lost() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(writes(), 1);
-    // ...Claude starts another turn and the user sends a second message: held.
     working(true);
     w.note_add(&editor, &item.worktree.join("a.rs"), (2, 2), "second").await.unwrap();
     w.notes_send(&item.id).await.unwrap();
@@ -258,7 +246,6 @@ async fn a_prompt_held_while_the_stop_delivery_runs_is_not_lost() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 
-    // The next Stop still delivers it.
     stop(&fx, &claude);
     for _ in 0..500 {
         if fx.core.written_text(&claude).contains("second") {
@@ -288,7 +275,6 @@ async fn a_message_held_while_a_saga_step_runs_survives_the_step_save() {
     let item = start.await.unwrap().unwrap();
     let claude = fx.spawned_of(|k| *k == SessionKind::Claude).into_iter().next().unwrap().id;
 
-    // Setup re-runs and blocks the saga; meanwhile Claude works and a message is held.
     let retry = tokio::spawn({
         let (w, id) = (w.clone(), item.id.clone());
         async move { w.retry_step(&id, "setup").await }

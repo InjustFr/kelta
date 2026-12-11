@@ -1,4 +1,3 @@
-// Archivo and JetBrains Mono (as Kelta Mono) load from the app's own files, never the network (#649).
 import { expect, test } from '@playwright/test';
 
 import { boot } from './helpers';

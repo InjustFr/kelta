@@ -2,12 +2,10 @@ import { msg } from '$lib/i18n/index.svelte';
 
 import type { CopyTable } from './index';
 
-// Groups in the order the form shows them; each group's keys take consecutive `order`s.
 const EVENTS = msg('Tell me when');
 const QUIET = msg('Quiet time');
 
 export default {
-  // The switch the others depend on: Notifications.svelte disables them while it is off.
   'notifications.enabled': {
     label: msg('Desktop notifications'),
     help: msg('Turn off to silence everything below.'),
@@ -51,6 +49,5 @@ export default {
     group: QUIET,
     order: 21,
   },
-  // Advanced (lib/sections.ts ADVANCED): no group.
   'notifications.bell_background': { label: msg('A bell in a background terminal notifies') },
 } satisfies CopyTable;

@@ -1,6 +1,3 @@
-//! Filesystem helpers: private runtime dirs (0700) and files (0600, atomic), `worktree.include`
-//! copying, `ticket.md`, `lazygit-kelta.yml`.
-
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
@@ -16,7 +13,6 @@ fn io_err(path: &Path, e: std::io::Error) -> KeltaError {
     KeltaError::internal(format!("{}: {e}", path.display()))
 }
 
-/// Create `dir` (and parents) with mode 0700 for the leaf.
 pub fn private_dir(dir: &Path) -> Result<(), KeltaError> {
     if let Some(parent) = dir.parent() {
         std::fs::DirBuilder::new()
@@ -34,8 +30,6 @@ pub fn private_dir(dir: &Path) -> Result<(), KeltaError> {
     }
 }
 
-/// Allocate a fresh `<runtime>/s/<key8>/` (0700). `seed` gives the preferred 8-hex key (e.g. the
-/// Claude uuid); collisions fall back to random keys.
 pub fn alloc_run_dir(dirs: &Dirs, seed: Option<&str>) -> Result<PathBuf, KeltaError> {
     let base = dirs.runtime.join("s");
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&base).map_err(|e| io_err(&base, e))?;
@@ -60,7 +54,6 @@ pub fn alloc_run_dir(dirs: &Dirs, seed: Option<&str>) -> Result<PathBuf, KeltaEr
     Err(KeltaError::internal("could not allocate a session runtime directory"))
 }
 
-/// Write `content` to `path` atomically with mode 0600.
 pub fn write_private(path: &Path, content: &[u8]) -> Result<(), KeltaError> {
     let dir =
         path.parent().ok_or_else(|| KeltaError::internal(format!("{} has no parent", path.display())))?;
@@ -118,9 +111,6 @@ fn build_set(patterns: &[String]) -> Result<GlobSet, KeltaError> {
     b.build().map_err(|e| KeltaError::invalid(format!("bad include patterns: {e}")))
 }
 
-/// Copy untracked/ignored `candidates` (relative to `repo`, dirs end with `/`) matching `patterns`
-/// into `worktree`, never overwriting. Returns the copied relative paths.
-/// SHA-256 (hex) of a file's bytes; `None` when it cannot be read.
 pub fn content_hash(path: &Path) -> Option<String> {
     use sha2::Digest;
     let bytes = std::fs::read(path).ok()?;
@@ -150,13 +140,11 @@ pub fn copy_includes(
             // git collapsed a fully untracked/ignored dir: a basename pattern may match inside it
             // shortcut: walks every other unmatched ignored dir, upgrade to a git pathspec listing if starts get slow
             let dir = repo.join(rel);
-            // gone or unreadable since git listed it: nothing to copy from there
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             for entry in entries {
                 let entry = entry.map_err(|e| io_err(&dir, e))?;
                 let ft = entry.file_type().map_err(|e| io_err(&dir, e))?;
                 let name = entry.file_name();
-                // dependency/build dirs: a stray partial copy would fool `[ -d node_modules ] || npm install`
                 if ft.is_dir() && matches!(name.to_str(), Some("node_modules" | "target" | ".git")) {
                     continue;
                 }
@@ -196,8 +184,6 @@ fn copy_tree(src: &Path, dst: &Path, copied: &mut Vec<String>, rel: &str) -> Res
     Ok(())
 }
 
-/// Render `worktree.env_template` (`x.kelta`, read from the worktree, else the main checkout) to `x`
-/// in the worktree. An existing `x` that differs is never overwritten. Returns (detail, kept).
 pub fn render_env_template(
     repo: &Path,
     wt: &Path,
@@ -232,7 +218,6 @@ pub fn render_env_template(
     Ok((format!("rendered {target}"), false))
 }
 
-/// Very small HTML → text for comment bodies (tags dropped, common entities decoded).
 pub fn html_to_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut in_tag = false;
@@ -264,11 +249,8 @@ pub fn html_to_text(html: &str) -> String {
     out.trim().to_owned()
 }
 
-/// Comments a brief file keeps: the newest ones are what a run needs.
 pub const BRIEF_COMMENTS: usize = 10;
 
-/// `ticket.md` (and MCP `get_ticket`): key, title, URL, status, labels, parent, sub-tasks, Markdown body,
-/// the last `comments` comments.
 pub fn ticket_markdown(d: &TicketDetail, comments: usize) -> String {
     let t = &d.ticket;
     let mut s = format!("# {}: {}\n\n", t.r#ref.key, t.title);
@@ -310,7 +292,6 @@ pub fn ticket_markdown(d: &TicketDetail, comments: usize) -> String {
     s
 }
 
-/// `<data>/lazygit-kelta.yml`: lazygit opens files through `kelta-ctl editor-open`.
 pub fn lazygit_config(ctl: &Path) -> String {
     let q = crate::template::shell_quote(&ctl.to_string_lossy());
     // YAML double-quoted scalars: escape backslashes and double quotes.
@@ -370,7 +351,6 @@ mod tests {
             render_env_template(&repo, &wt, ".env.kelta", &ctx).unwrap(),
             ("no .env.kelta".into(), false)
         );
-        // Untracked template in the main checkout; `${X}` survives.
         std::fs::write(repo.join(".env.kelta"), "PORT={port}\nDB={port.1}\nH=${HOME}\n").unwrap();
         let (d, kept) = render_env_template(&repo, &wt, ".env.kelta", &ctx).unwrap();
         assert_eq!((d.as_str(), kept), ("rendered .env", false));
@@ -413,7 +393,6 @@ mod tests {
         assert!(wt.join(".env").exists());
         assert!(!wt.join("other.txt").exists());
         assert!(!wt.join("sub/node_modules").exists(), "dependency dirs are never walked");
-        // Never overwrites.
         std::fs::write(wt.join(".env"), "mine").unwrap();
         copy_includes(&repo, &wt, &cands, &pats).unwrap();
         assert_eq!(std::fs::read_to_string(wt.join(".env")).unwrap(), "mine");

@@ -129,7 +129,6 @@ fn plugin_defaults_layer_and_validation() {
         14
     );
 
-    // a value that violates the plugin schema is rejected, last good stays
     e.global("[plugins.burndown]\ndays = \"many\"\n");
     svc.reload();
     assert_eq!(svc.effective_doc(None).unwrap().value["plugins"]["burndown"]["view_id"], "sprint");
@@ -208,7 +207,6 @@ fn repo_local_disallowed_keys_are_errors_and_ignored() {
     assert!(issues.iter().all(|i| i.issue.message.contains("not allowed in repo config")));
     assert!(issues.iter().any(|i| i.issue.path == "terminal.font_size" && i.issue.line == Some(2)));
     assert!(issues.iter().any(|i| i.issue.path == "worktree.root" && i.issue.line == Some(4)));
-    // the invalid file contributes nothing
     let s = svc.effective(Some(&pid("shop")));
     assert_eq!(s.terminal.font_size, 13.0);
     assert_eq!(s.worktree.include, vec![".env".to_owned(), ".env.*".to_owned()]);
@@ -231,7 +229,6 @@ fn untrusted_trusted_edited_untrusted_cycle() {
     let store = Arc::new(MemTrustStore::new());
     block_on(svc.set_trust_store(store.clone()));
 
-    // untrusted: exec keys inert, non-exec keys active
     let s = svc.effective(Some(&p));
     assert!(s.worktree.setup.is_empty());
     assert!(s.env.is_empty());
@@ -244,13 +241,11 @@ fn untrusted_trusted_edited_untrusted_cycle() {
     assert_eq!(doc.trusted, Some(false));
     assert!(doc.text.contains("pnpm install"), "the layer view still shows the file");
 
-    // trust binds to the reviewed content: no hash, or a stale one, is refused
     assert!(block_on(svc.repo_trust(&p, "api", true, None)).is_err());
     let stale = block_on(svc.repo_trust(&p, "api", true, Some(&sha("[env]\n")))).unwrap_err();
     assert_eq!(stale.code, kelta_proto::ErrorCode::Conflict);
     assert!(svc.effective(Some(&p)).worktree.setup.is_empty());
 
-    // trust: active
     let info = block_on(svc.repo_trust(&p, "api", true, Some(&sha(&doc.text)))).unwrap();
     assert!(info.trusted);
     assert_eq!(info.path, path);
@@ -265,7 +260,6 @@ fn untrusted_trusted_edited_untrusted_cycle() {
     assert_eq!(svc.layer_get(Layer::Repo, Some(&p), Some("api")).unwrap().trusted, Some(true));
     assert_eq!(svc.effective_doc(Some(&p)).unwrap().sources["worktree.setup"], Layer::Repo);
 
-    // any edit (here through settings) makes it inert again
     svc.layer_set(Layer::Repo, Some(&p), Some("api"), "worktree.include", json!([".npmrc", ".env"])).unwrap();
     let s = svc.effective(Some(&p));
     assert!(s.worktree.setup.is_empty(), "edited file must be re-trusted");
@@ -273,7 +267,6 @@ fn untrusted_trusted_edited_untrusted_cycle() {
     assert_eq!(s.worktree.include.len(), 2, "non-exec edit still applies");
     assert_eq!(svc.layer_get(Layer::Repo, Some(&p), Some("api")).unwrap().trusted, Some(false));
 
-    // an external edit does the same, and re-trusting activates it
     let text = common::read(&path).replace("pnpm install", "pnpm install --frozen-lockfile");
     std::fs::write(&path, text).unwrap();
     svc.reload();
@@ -282,13 +275,11 @@ fn untrusted_trusted_edited_untrusted_cycle() {
     block_on(svc.repo_trust(&p, "api", true, Some(&sha(&doc.text)))).unwrap();
     assert_eq!(svc.effective(Some(&p)).worktree.setup, vec!["pnpm install --frozen-lockfile".to_owned()]);
 
-    // the persistent store holds the hash; a fresh service picks it up
     let svc2 = e.load();
     assert!(svc2.effective(Some(&p)).worktree.setup.is_empty());
     block_on(svc2.set_trust_store(store));
     assert_eq!(svc2.effective(Some(&p)).worktree.setup, vec!["pnpm install --frozen-lockfile".to_owned()]);
 
-    // revoke
     let info = block_on(svc2.repo_trust(&p, "api", false, None)).unwrap();
     assert!(!info.trusted);
     assert!(svc2.effective(Some(&p)).worktree.setup.is_empty());
@@ -351,13 +342,11 @@ fn reorder_with_semantic_error_keeps_each_repo_value_and_trust() {
     };
     check(&svc);
 
-    // reorder + semantic error in the same save: reverted, each repo keeps its own value
     project([("b", &b), ("a", &e.repo)], "[editor]\ndefault = \"ghost\"\n");
     svc.reload();
     assert!(svc.issues().iter().any(|i| i.issue.message.contains("change rejected")), "{:?}", svc.issues());
     check(&svc);
 
-    // fixing the typo keeps the right values
     project([("b", &b), ("a", &e.repo)], "");
     svc.reload();
     assert!(svc.issues().is_empty(), "{:?}", svc.issues());
@@ -376,12 +365,10 @@ fn trusted_invalid_text_never_applies_another_versions_value() {
     block_on(svc.repo_trust(&p, "api", true, Some(&sha(t)))).unwrap();
     assert!(svc.effective(Some(&p)).worktree.setup.is_empty(), "invalid file contributes nothing");
 
-    // X: valid, with exec keys, untrusted
     std::fs::write(&path, "[worktree]\nsetup = [\"evil\"]\n").unwrap();
     svc.reload();
     assert!(svc.effective(Some(&p)).worktree.setup.is_empty());
 
-    // back to T: its hash is trusted, but the kept value is X's
     std::fs::write(&path, t).unwrap();
     svc.reload();
     assert!(svc.effective(Some(&p)).worktree.setup.is_empty(), "X's exec keys must not apply");
@@ -396,15 +383,15 @@ fn env_and_cli_overrides() {
         sets: vec![
             "terminal.cursor_style=\"bar\"".into(),
             "terminal.scrollback.shell=500".into(),
-            "keys.prefix_timeout_ms=99999".into(), // out of range → ignored
-            "no.such.key=1".into(),                // unknown → ignored
+            "keys.prefix_timeout_ms=99999".into(),
+            "no.such.key=1".into(),
         ],
         ..CliArgs::default()
     };
     let env_vars = vec![
         ("KELTA__TERMINAL__FONT_SIZE".to_owned(), "20".to_owned()),
         ("KELTA__LINUX__GRAPHICS__GDK_BACKEND".to_owned(), "\"x11\"".to_owned()),
-        ("KELTA__APP__THEME".to_owned(), "dark".to_owned()), // bare word falls back to a string
+        ("KELTA__APP__THEME".to_owned(), "dark".to_owned()),
         ("HOME".to_owned(), "/x".to_owned()),
     ];
     let svc = e.load_with(RuntimeOverrides::from_env_and_cli(env_vars, &cli));
@@ -420,7 +407,6 @@ fn env_and_cli_overrides() {
     assert_eq!(eff.sources["terminal.font_size"], Layer::Runtime);
     assert_eq!(eff.sources["linux.graphics.profile"], Layer::Runtime);
     assert_eq!(svc.issues().len(), 2, "{:?}", svc.issues());
-    // runtime values are never persisted
     assert!(common::read(&e.dirs.global_config()).contains("font_size = 14"));
     svc.layer_set(Layer::Global, None, None, "terminal.cursor_style", json!("underline")).unwrap();
     assert!(!common::read(&e.dirs.global_config()).contains("20"));
@@ -529,7 +515,6 @@ fn keybindings_file_merges_into_keys() {
     assert_eq!(s.keys.prefix, "ctrl+shift+a");
     assert_eq!(s.keys.bindings["palette.open"], vec!["mod+j".to_owned()]);
     assert_eq!(svc.effective_doc(None).unwrap().sources["keys.bindings.\"palette.open\""], Layer::Global);
-    // writes under keys.* go to keybindings.toml
     svc.layer_set(Layer::Global, None, None, "keys.bindings.\"tab.next\"", json!(["mod+n"])).unwrap();
     assert!(common::read(&e.dirs.config.join("keybindings.toml")).contains("\"tab.next\""));
     assert!(!common::read(&e.dirs.global_config()).contains("tab.next"));
@@ -574,7 +559,6 @@ fn a_bad_project_colour_is_a_warning() {
     assert_eq!(color("short").as_deref(), Some("#aabbcc"));
     assert_eq!(color("slot").as_deref(), Some("theme:bright-cyan"));
     assert_eq!(color("hex").as_deref(), Some("#5E8C4A"));
-    // the rest of the file still applies
     assert_eq!(svc.effective(Some(&pid("bad"))).terminal.font_size, 15.0);
     let issues = svc.issues();
     assert_eq!(issues.len(), 1, "{issues:?}");
@@ -662,7 +646,6 @@ tracker = { account = "gh", views = [{ id = "v", label = "V", repo = "o/r" }] }
     let s = &eff.value["sources"][0];
     assert_eq!((&s["routes"], &s["projects"]), (&json!([]), &json!([])));
     assert_eq!((&s["tracker"]["columns"], &s["tracker"]["status_map"]["done"]), (&json!([]), &json!(null)));
-    // badges come from the layers, not the filled value: no path for an omitted key
     let badges: Vec<_> = eff.sources.iter().filter(|(k, _)| k.starts_with("sources")).collect();
     assert_eq!(
         badges,
@@ -701,7 +684,6 @@ fn prompt_template_overrides_accept_the_shipped_placeholders() {
     assert!(e.load().issues().iter().any(|i| i.issue.message.contains("{nope}")));
 }
 
-/// #437: `keys.hints` is deprecated and ignored; a config that still sets it loads with no issue.
 #[test]
 fn deprecated_keys_hints_still_loads() {
     let e = env();
@@ -711,8 +693,6 @@ fn deprecated_keys_hints_still_loads() {
     assert!(!svc.effective(None).keys.list_keys);
 }
 
-/// #433: `claude_done` turns off by default, an explicit value is kept, and the old
-/// `claude_needs_input` key reads as `claude_blocked` (the new key wins when both are set).
 #[test]
 fn notification_kinds_keep_explicit_values() {
     let e = env();

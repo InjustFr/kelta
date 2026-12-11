@@ -1,4 +1,3 @@
-// The Terminals list (#573, #655): one row per open tab, its title and status word; ⌘B hides it. Also: Settings stays reachable and uncut at 1920×1080 and 640×400.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { activeProject, boot, cssColor, dispatch, SESSIONS, waitForAttached, withTracker } from './helpers';
@@ -21,7 +20,6 @@ for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
         const nav = page.locator('[data-testid="settings-pane"] nav');
         const buttons = nav.locator('button[data-section]');
         await expect(buttons.first()).toBeVisible();
-        // No row is squeezed under its own label (they used to shrink and overlap).
         const squeezed = await buttons.evaluateAll((bs) =>
           bs
             .filter((b) => b.scrollHeight > b.clientHeight + 1 || b.clientHeight < 24)
@@ -57,7 +55,6 @@ test.describe('sidebar', () => {
   test('the ⌘3 chord goes to the third tab row', async ({ page }) => {
     await boot(page);
     const third = page.getByTestId('sidebar-tab').nth(2);
-    // The terminals focus themselves once attached: blur, so the chord is not a terminal's (#485).
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+3');
     await expect(third).toHaveAttribute('aria-current', 'page');
@@ -76,7 +73,6 @@ test.describe('sidebar', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 5 });
     await page.mouse.up();
-    // The edge follows the pointer (to the pixel).
     await expect.poll(async () => Math.abs((await width(page)) - 324)).toBeLessThanOrEqual(1);
     const dragged = await width(page);
 
@@ -95,7 +91,6 @@ test.describe('sidebar', () => {
     await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
     expect(await width(page)).toBe(264);
 
-    // The terminals focus themselves once attached: let them, then blur (#485). Plain Ctrl+B is tmux's.
     await waitForAttached(page, 2);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
@@ -246,7 +241,6 @@ test.describe('sidebar', () => {
 
   test('the controls on the boot screen: Settings and the tab rows', async ({ page }) => {
     await boot(page);
-    // The §0 audit: visible buttons, inputs, selects, tabs and links.
     const counts = await page.getByTestId('sidebar').evaluate((root) => {
       const out: Record<string, number> = {};
       for (const e of root.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]')) {

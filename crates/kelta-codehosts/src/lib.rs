@@ -1,12 +1,3 @@
-//! # kelta-codehosts (L5)
-//!
-//! Code-host providers (ARCHITECTURE §8.2): GitHub (aliased GraphQL search, notifications gate,
-//! REST actions, GHE), GitLab (REST, version-gated draft/wip, approvals, todos gate), Bitbucket Cloud
-//! (REST 2.0, workspace-scoped) and Gitea/Forgejo (REST v1).
-//!
-//! `reviews.ticket_key_regex` reaches the providers through [`set_ticket_key_regex`] (the
-//! `ProviderFactory` signature carries no settings); the default is the SETTINGS.md default.
-
 use std::sync::Arc;
 
 use kelta_http::{HttpCtx, ProviderFactory};
@@ -26,7 +17,6 @@ pub use gitea::GiteaHost;
 pub use github::GithubHost;
 pub use gitlab::GitlabHost;
 
-/// Builds `CodeHost`s for `github`, `gitlab`, `bitbucket` and `gitea` accounts.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CodeHostFactory;
 

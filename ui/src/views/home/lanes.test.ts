@@ -74,7 +74,6 @@ const run = (phase: string, workflow = 'ticket-pass', phases = STEPS): WorkflowR
 const done = (l: Lane): HomeRow[] => l.done;
 const merged = { state: { kind: 'merged', detail: null }, pr_url: 'x' } as WorkItem;
 
-// 30 items over 4 projects: 6 decisions, 3 failed, 10 working, 2 stalled, 6 finished today, 3 finished yesterday.
 function fixture(): HomeRow[] {
   n = 0;
   const out: HomeRow[] = [];
@@ -122,7 +121,6 @@ describe('lanes', () => {
     expect(ls.map((l) => l.key)).toEqual(['shop', 'billing', 'ops', 'docs']);
     const open = (k: string) => openOf(lane(k));
     const shop = open('shop');
-    // the two Needs you (50 min) before the older turn one (80 min), then failed, then working by start
     expect(shop.slice(0, 3).map((r) => r.state)).toEqual(['needs', 'needs', 'turn']);
     expect(shop.slice(3, 5).map((r) => r.state)).toEqual(['failed', 'failed']);
     const working = shop.slice(5);

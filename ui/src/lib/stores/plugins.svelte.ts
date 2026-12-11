@@ -1,5 +1,3 @@
-// Plugins and triggers lists, plus relay of `plugin.event` UiEvents to plugin screen hosts.
-
 import type { JsonValue, PluginInfo, ScreenInstanceId, TriggerInfo, UiEvent } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -24,7 +22,6 @@ export class PluginsStore {
     this.triggers = await settle(this.triggers, () => ipc.triggerList({ project_id: null }));
   }
 
-  /** Subscribes a plugin screen host to its relayed bus events. Returns an unsubscribe fn. */
   onScreenEvent(instanceId: ScreenInstanceId, listener: PluginEventListener): () => void {
     let set = this.#screenListeners.get(instanceId);
     if (!set) {

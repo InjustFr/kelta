@@ -1,6 +1,3 @@
-//! Background runs claiming tickets (#235): adopt, conflict, progress, release, orphan + takeover.
-//! Liveness is computed from the owner session (#271): no sweep, `w.list` shows `orphaned`.
-
 use std::path::PathBuf;
 
 use crate::common::{Fx, git, has_git, project};
@@ -40,7 +37,6 @@ fn session(fx: &Fx, sid: &str, name: &str) {
     });
 }
 
-/// The Claude of a Kelta-started run, in the repo it was started in (#491).
 fn run_claude(fx: &Fx) -> SessionInfo {
     let s = SessionInfo {
         id: SessionId::new("run-s"),
@@ -54,7 +50,6 @@ fn run_claude(fx: &Fx) -> SessionInfo {
     s
 }
 
-/// A worktree the run made itself, as `kelta-ticket-pass` does.
 fn run_worktree(fx: &Fx, branch: &str) -> PathBuf {
     let wt = fx.tmp.path().join("runs").join(branch.replace('/', "-"));
     git(&fx.repo, &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()]);
@@ -65,7 +60,6 @@ async fn run_state(fx: &Fx, id: &WorkItemId) -> RunState {
     fx.store.get_item(id).await.unwrap().unwrap().run.unwrap().state
 }
 
-/// The run as `work_list` shows it (liveness computed).
 async fn shown(w: &kelta_work::WorkService, id: &WorkItemId) -> RunClaim {
     w.list(None).await.unwrap().into_iter().find(|i| &i.id == id).unwrap().run.unwrap()
 }
@@ -82,7 +76,6 @@ async fn claim_adopts_the_worktree_and_conflicts_name_the_holder() {
     let wt = run_worktree(&fx, "feat/ticket-142");
     let (t, p) = (samples::ticket_ref(), project());
 
-    // Two pickers race for the same ticket: exactly one wins.
     let (a, b) = tokio::join!(
         w.claim(&p, t.clone(), Some(wt.clone()), None, run("orch-a")),
         w.claim(&p, t.clone(), Some(wt.clone()), None, run("orch-b")),
@@ -115,15 +108,12 @@ async fn lanes_of_one_session_conflict_but_a_lane_re_claims_its_own() {
     let (t, p) = (samples::ticket_ref(), project());
     let lane = |id: &str| RunClaim { run_id: Some(id.into()), ..run("orch-a") };
 
-    // Same session, different lanes: the second pick loses.
     let a = w.claim(&p, t.clone(), Some(wt.clone()), None, lane("lane-1")).await.unwrap();
     let b = w.claim(&p, t.clone(), Some(wt.clone()), None, lane("lane-2")).await.unwrap_err();
     assert_eq!(b.code, ErrorCode::Conflict);
-    // Same lane (Pick then Implement): same item.
     let again = w.claim(&p, t, Some(wt), None, lane("lane-1")).await.unwrap();
     assert_eq!(again.id, a.id);
     assert_eq!(fx.store.list_items(None).await.unwrap().len(), 1);
-    // A blocked lane has ended: a later lane (resumed board run) takes the claim over.
     w.report("SHOP-142", None, RunState::Blocked, None, None, Some(&orch_a())).await.unwrap();
     let t = samples::ticket_ref();
     let taken = w.claim(&p, t, None, None, lane("lane-3")).await.unwrap();
@@ -172,7 +162,6 @@ async fn progress_then_release_leaves_the_worktree_alone() {
         (r.phase.as_deref(), r.state, r.note.as_deref()),
         (Some("Review"), RunState::Blocked, Some("2 unresolved review findings"))
     );
-    // `None` keeps the last phase and note.
     w.report("SHOP-142", None, RunState::Running, None, Some("abc123".into()), Some(&orch_a()))
         .await
         .unwrap();
@@ -182,7 +171,6 @@ async fn progress_then_release_leaves_the_worktree_alone() {
         (Some("Review"), true, Some("abc123"))
     );
 
-    // Abandoned: finished, worktree and branch kept.
     let done = w.release("SHOP-142", None, Some(&orch_a())).await.unwrap();
     assert_eq!(done.state, WorkState::Finished);
     assert!(wt.join("README.md").exists());
@@ -193,7 +181,6 @@ async fn progress_then_release_leaves_the_worktree_alone() {
         "no claim left"
     );
 
-    // Merged: the run removed its worktree first; Finish does not trip over it.
     let item =
         w.claim(&project(), samples::ticket_ref(), Some(wt.clone()), None, run("orch-a")).await.unwrap();
     git(&fx.repo, &["worktree", "remove", wt.to_str().unwrap()]);
@@ -242,7 +229,6 @@ async fn a_dormant_or_missing_owner_is_orphaned_without_a_sweep() {
     let e = w.claim(&project(), samples::ticket_ref(), Some(wt.clone()), None, run("orch-b")).await;
     assert_eq!(e.unwrap_err().code, ErrorCode::Conflict);
 
-    // Kelta quit: after relaunch the owner is restored Dormant, its workflow is dead. No startup sweep.
     fx.core.insert_session(SessionInfo {
         id: SessionId::new("orch-a"),
         lifecycle: Lifecycle::Dormant,
@@ -252,7 +238,6 @@ async fn a_dormant_or_missing_owner_is_orphaned_without_a_sweep() {
     let taken = w.claim(&project(), samples::ticket_ref(), Some(wt), None, run("orch-b")).await.unwrap();
     assert_eq!((taken.id, taken.run.unwrap().session_id), (item.id.clone(), Some(SessionId::new("orch-b"))));
 
-    // A missing owner (no session at all) can be released by anyone.
     let ghost = RunClaim { session_id: Some(SessionId::new("ghost")), ..run("orch-b") };
     w.report("SHOP-142", None, RunState::Blocked, None, None, Some(&SessionId::new("orch-b"))).await.unwrap();
     let t = samples::ticket_ref();
@@ -279,7 +264,6 @@ async fn a_non_owner_driving_a_dead_owners_claim_takes_it_over() {
     w.report("SHOP-142", None, RunState::Running, None, None, Some(&b)).await.unwrap();
     let r = shown(&w, &item.id).await;
     assert_eq!((r.state, r.session_id), (RunState::Running, Some(b.clone())), "not the dead session's");
-    // Now orch-b's live claim: a third session is refused, orch-b drives it.
     let c = SessionId::new("orch-c");
     let e = w.report("SHOP-142", None, RunState::Failed, None, None, Some(&c)).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict);
@@ -335,7 +319,6 @@ async fn the_callers_claim_wins_over_an_unowned_one_and_orphans_are_open_to_all(
     session(&fx, "orch-a", "kelta-a6");
     let w = fx.service();
     let (wt1, wt2) = (run_worktree(&fx, "feat/a"), run_worktree(&fx, "feat/b"));
-    // Same key on two accounts: one claimed from the global endpoint, one by orch-a.
     let other = kelta_proto::tracker::TicketRef {
         account: kelta_proto::ids::AccountId::new("gh"),
         ..samples::ticket_ref()
@@ -347,11 +330,10 @@ async fn the_callers_claim_wins_over_an_unowned_one_and_orphans_are_open_to_all(
     assert_eq!(r.id, mine.id, "exact owner match first");
     assert_eq!(run_state(&fx, &free.id).await, RunState::Running);
 
-    // orch-a exits: its claim is orphaned, and anyone may release it.
     w.report("SHOP-142", None, RunState::Running, None, None, Some(&orch_a())).await.unwrap();
     fx.core.exit_session(&orch_a(), 0);
     assert_eq!(shown(&w, &mine.id).await.state, RunState::Orphaned);
-    w.release("SHOP-142", None, None).await.unwrap(); // the unowned one
+    w.release("SHOP-142", None, None).await.unwrap();
     let done = w.release("SHOP-142", None, Some(&SessionId::new("orch-b"))).await.unwrap();
     assert_eq!((done.id, done.state), (mine.id, WorkState::Finished));
 }
@@ -368,16 +350,13 @@ async fn the_check_finishes_claims_no_live_run_will_release() {
     let p = project();
     let tref = |n: u32| TicketRef { key: format!("SHOP-{n}"), id: format!("10{n}"), ..samples::ticket_ref() };
 
-    // Closed ticket, live owner: the run is still going, untouched.
     let wt_closed = run_worktree(&fx, "feat/closed");
     let closed = w.claim(&p, tref(142), Some(wt_closed.clone()), None, run("orch-a")).await.unwrap();
     fx.tracker.close(&tref(142)).await.unwrap();
-    // No owner, worktree gone (ticket open).
     let wt_gone = run_worktree(&fx, "feat/gone");
     let unowned = RunClaim { session_id: None, ..run("x") };
     let gone = w.claim(&p, tref(141), Some(wt_gone.clone()), None, unowned).await.unwrap();
     git(&fx.repo, &["worktree", "remove", wt_gone.to_str().unwrap()]);
-    // Orphaned on an open ticket: stays, reads orphaned.
     let wt_open = run_worktree(&fx, "feat/open");
     let open = w.claim(&p, tref(143), Some(wt_open), None, run("orch-b")).await.unwrap();
     fx.core.exit_session(&SessionId::new("orch-b"), 0);
@@ -393,7 +372,6 @@ async fn the_check_finishes_claims_no_live_run_will_release() {
     assert_eq!(state(open.id.clone()).await, WorkState::Active, "open ticket");
     assert_eq!(shown(&w, &open.id).await.state, RunState::Orphaned);
 
-    // The owner dies without releasing: its closed ticket's claim is finished, worktree and branch kept.
     fx.core.exit_session(&orch_a(), 0);
     w.finish_stale_claims().await.unwrap();
     assert_eq!(state(closed.id.clone()).await, WorkState::Finished);
@@ -418,7 +396,6 @@ async fn a_run_claude_adopted_by_its_item_opens_in_its_tab_and_release_leaves_it
         (vec![s.id.clone()], Some("run-uuid"))
     );
 
-    // The run's own workflow claims its worktree: same item, same Claude.
     let wt = run_worktree(&fx, "feat/ticket-142");
     let took = w.claim(&project(), samples::ticket_ref(), Some(wt), None, run("run-s")).await.unwrap();
     assert_eq!((&took.id, &took.session_ids), (&item.id, &vec![s.id.clone()]));
@@ -490,13 +467,11 @@ async fn the_holder_session_re_claims_its_ticket_without_conflict() {
     let bare = RunClaim { run_id: None, ..run("orch-a") };
 
     let a = w.claim(&p, t.clone(), None, None, bare.clone()).await.unwrap();
-    // The second claim names its worktree: the same item, re-pointed.
     let wt = run_worktree(&fx, "feat/ticket-142");
     let b = w.claim(&p, t.clone(), Some(wt.clone()), None, bare).await.unwrap();
     assert_eq!(b.id, a.id);
     assert_eq!(b.worktree.canonicalize().unwrap(), wt.canonicalize().unwrap());
     assert_eq!(b.branch, "feat/ticket-142");
-    // A run id set while the held one is missing is still the holder.
     let c = w.claim(&p, t, None, None, run("orch-a")).await.unwrap();
     assert_eq!(c.id, a.id);
     assert_eq!(fx.store.list_items(None).await.unwrap().len(), 1);
@@ -559,7 +534,6 @@ async fn an_items_own_claude_claims_its_ticket() {
     assert_eq!((&got.id, &got.branch), (&item.id, &item.branch));
     assert_eq!(got.run.unwrap().session_id, Some(claude));
     assert_eq!(fx.store.list_items(None).await.unwrap().len(), 1);
-    // Another session still gets the Conflict.
     session(&fx, "orch-b", "kelta-b2");
     let e = w.claim(&project(), t, None, None, run("orch-b")).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict);
@@ -583,14 +557,12 @@ async fn a_done_runs_claim_is_taken_over_by_the_items_claude_and_by_any_session(
     w.adopt_run(&item.id, &c).await.unwrap();
     w.report("SHOP-142", None, RunState::Done, None, None, Some(&orch_a())).await.unwrap();
 
-    // The item's own Claude re-claims without a worktree: the item keeps its own.
     let got = w.claim(&p, t.clone(), None, None, run("claude-c")).await.unwrap();
     assert_eq!(got.id, item.id);
     assert_eq!(got.run.as_ref().unwrap().state, RunState::Running);
     assert_eq!(got.run.unwrap().session_id, Some(c.id.clone()));
     assert_eq!((&got.worktree, &got.branch), (&item.worktree, &item.branch));
 
-    // Done again: any other session takes it over.
     w.report("SHOP-142", None, RunState::Done, None, None, Some(&c.id)).await.unwrap();
     let other = w.claim(&p, t, Some(item.worktree.clone()), None, run("orch-b")).await.unwrap();
     assert_eq!(other.id, item.id);
@@ -639,7 +611,6 @@ async fn run_state_changes_publish_once_per_edge() {
     };
     let item =
         w.claim(&project(), samples::ticket_ref(), Some(wt.clone()), None, run("orch-a")).await.unwrap();
-    // The holder's re-claim of its running claim is no edge.
     w.claim(&project(), samples::ticket_ref(), None, None, run("orch-a")).await.unwrap();
     for (phase, state) in [
         ("Plan", RunState::Running),
@@ -650,11 +621,10 @@ async fn run_state_changes_publish_once_per_edge() {
     ] {
         w.report("SHOP-142", Some(phase.into()), state, Some("n".into()), None, Some(&me)).await.unwrap();
     }
-    // #516: done is final until the ticket is claimed again; a repeated `done` is a no-op.
     let e = w.report("SHOP-142", None, RunState::Running, None, None, Some(&me)).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict, "{}", e.message);
     w.report("SHOP-142", Some("Again".into()), RunState::Done, None, None, Some(&me)).await.unwrap();
-    w.release("SHOP-142", None, Some(&me)).await.unwrap(); // already done: nothing
+    w.release("SHOP-142", None, Some(&me)).await.unwrap();
     let j = |p: Option<&str>, s: &str| (json!(p), json!(s));
     assert_eq!(
         edges(),
@@ -670,7 +640,6 @@ async fn run_state_changes_publish_once_per_edge() {
     assert_eq!((&blocked.payload["phase"], &blocked.payload["note"]), (&json!("Review"), &json!("n")));
     assert_eq!(blocked.project_id, Some(project()));
     assert_eq!(blocked.work_item_id, Some(item.id));
-    // Released while running: one `done`.
     w.claim(&project(), samples::ticket_ref(), Some(wt), None, run("orch-a")).await.unwrap();
     w.release("SHOP-142", None, Some(&me)).await.unwrap();
     assert_eq!(edges()[4..], [j(None, "running"), j(Some("running"), "done")]);

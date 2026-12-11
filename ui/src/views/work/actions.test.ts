@@ -125,7 +125,6 @@ describe('L9 actions', () => {
     selectTicket({ account: 'jira-acme', key: 'SHOP-151', id: '10151' }, 'shop');
     await dispatch('work.start');
     expect(ui.sheet?.key).toBe('start_work');
-    // the selection's project is the account's, no pick: the backend picks (SPEC §3.1)
     expect(mock.calls.filter((c) => c.cmd === 'work_plan').at(-1)?.args).toMatchObject({
       project_id: null,
       source: { kind: 'ticket', ticket: { key: 'SHOP-151' } },
@@ -150,7 +149,7 @@ describe('L9 actions', () => {
   });
 
   describe('work.start on a work tab with no ticket runs the next step (#441)', () => {
-    const SHOP_155 = '0199a6b2-0000-7000-8000-00000000a004'; // to review in the mock
+    const SHOP_155 = '0199a6b2-0000-7000-8000-00000000a004';
     async function onWorkTab(patch: Partial<WorkItem> = {}): Promise<WorkItem> {
       await work.load();
       const item = { ...work.get(SHOP_155)!, ...patch };
@@ -221,9 +220,6 @@ describe('L9 actions', () => {
 
 describe('work menu: what can run now, then Not available now (#405, #439)', () => {
   type Patch = Partial<WorkItem> & { pr?: true };
-  // Per phase: the item (`pr`: with my open PR), its Claude (null: exited), the next step; then the listed
-  // letters (⏎ the next step, `|` a new group: work, ticket, branch, PR) / the "Not available now" ones.
-  // Only a `soon` action (⇧R) shows blocked: the others are ruled out for the phase and left out.
   const pr: Patch = { pr: true };
   const review: Patch = {
     kind: 'review',
@@ -311,7 +307,6 @@ describe('work menu: what can run now, then Not available now (#405, #439)', () 
       const { now, off } = menuView(workMenu(item, phase));
       expect(`${letters(now)} / ${off.map((e) => e.key).join(' ')}`, id).toBe(want);
       expect(off.every((e) => e.reason)).toBe(true);
-      // Start Claude, Park and Merge when ready never sit under "Not available now" (#439).
       expect(
         off.filter((e) => ['C', 'P', 'M'].includes(e.key!)),
         id,
@@ -357,7 +352,6 @@ describe('work menu: what can run now, then Not available now (#405, #439)', () 
 });
 
 describe('⌘. opens the menu of what has the keys (#404)', () => {
-  /** A focusable pane in the document whose `⌘.` handler logs and answers `opens`. */
   function pane(
     name: string,
     opens: boolean,
@@ -398,7 +392,7 @@ describe('⌘. opens the menu of what has the keys (#404)', () => {
 
   it('nothing selected and no work tab: the palette opens, never a toast', async () => {
     const log: string[] = [];
-    ui.view = 'now'; // a view, not a work tab
+    ui.view = 'now';
     pane('list', false, log).focus();
     await dispatch('work.menu');
     expect(log).toEqual(['list']);

@@ -1,17 +1,11 @@
-//! Colours used to answer OSC 4/10/11/12 queries (ARCHITECTURE §7.4), pushed by the UI through
-//! `terminal_set_palette`.
-
 use alacritty_terminal::vte::ansi::Rgb;
 use kelta_proto::term::TerminalPalette;
 
 /// alacritty colour index of the default foreground (OSC 10).
 pub const FOREGROUND: usize = 256;
-/// Default background (OSC 11).
 pub const BACKGROUND: usize = 257;
-/// Cursor colour (OSC 12).
 pub const CURSOR: usize = 258;
 
-/// Parsed palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {
     pub foreground: Rgb,
@@ -27,7 +21,6 @@ impl Default for Palette {
 }
 
 impl Palette {
-    /// Parse `#rrggbb` colours; invalid entries keep the built-in default.
     pub fn from_proto(p: &TerminalPalette) -> Self {
         let fallback = TerminalPalette::default();
         let pick =
@@ -45,7 +38,6 @@ impl Palette {
         }
     }
 
-    /// Colour of an alacritty colour index (0..=255 indexed, 256 fg, 257 bg, 258 cursor).
     pub fn color(&self, index: usize) -> Rgb {
         match index {
             0..=15 => self.ansi[index],
@@ -65,7 +57,6 @@ impl Palette {
     }
 }
 
-/// `#rrggbb` (or `rrggbb`) → Rgb.
 pub fn parse_hex(s: &str) -> Option<Rgb> {
     let h = s.trim().strip_prefix('#').unwrap_or(s.trim());
     if h.len() != 6 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -87,7 +78,6 @@ mod tests {
         let pal = Palette::from_proto(&p);
         assert_eq!(pal.color(BACKGROUND), Rgb { r: 0x10, g: 0x20, b: 0x30 });
         assert_eq!(pal.color(1), Rgb { r: 255, g: 0, b: 0 });
-        // Invalid → default (#d4d4d4).
         assert_eq!(pal.color(CURSOR), Rgb { r: 0xd4, g: 0xd4, b: 0xd4 });
         assert_eq!(pal.color(FOREGROUND), Rgb { r: 0xd4, g: 0xd4, b: 0xd4 });
     }

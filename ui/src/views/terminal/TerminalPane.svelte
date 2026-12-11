@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Terminal pane: shows the pooled xterm view of one session (ARCHITECTURE §9). The view is created
-  // and attached by the pool; this component owns the container, the exit banner, the attach error
-  // state, the search bar and the context menu.
   import { untrack } from 'svelte';
 
   import { t } from '$lib/i18n/index.svelte';
@@ -17,7 +14,7 @@
   import { outsideJump, sessionTextTail } from '$lib/ipc/commands';
   import { LAMP_STATE, stateOf } from '$lib/state';
   import { Button, currentPlatform, EmptyState, ErrorState, Menu, StateIcon, type MenuItem } from '$lib/ui';
-  import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte'; // by path: the $lib/ui index would make a cycle
+  import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
 
   import { phaseNow } from '../work/live';
   import { ownsSession, workKey } from '../work/phase';
@@ -47,20 +44,16 @@
   });
   let menu = $state<{ x: number; y: number } | null>(null);
 
-  // Parked (#142) or not restored yet: the next attach respawns it (`claude --resume`, nvim -S).
   const dormant = $derived(session?.lifecycle === 'dormant');
   const exited = $derived(!dormant && (viewState.exited || session?.lifecycle === 'exited'));
   const exitCode = $derived(viewState.exitCode ?? session?.exit_code ?? null);
-  // Its Claude runs in an external terminal or tmux (#347): this pane only waits for it.
   const host = $derived(session?.claude?.host);
 
-  // Claude asks (DIRECTION §5.2, #581): its question in a strip above the terminal, which fits to the rest.
   const needs = $derived(!!session && stateOf(session) === 'needs');
-  // Claude's own numbered prompt (needs_input, no MCP question) is read from the last lines, as in the Overview detail.
   let tail = $state('');
   $effect(() => {
     if (!needs) return;
-    void session?.status; // reloaded on status changes, not on each output frame
+    void session?.status;
     let alive = true;
     sessionTextTail({ id: sessionId, max_lines: 20 })
       .then((text) => {
@@ -80,13 +73,10 @@
       toasts.error(err, t('Could not reach that Claude session'));
     }
   }
-  // The session was killed or removed: nothing to show (and nothing to attach to).
   const missing = $derived(sessions.loaded && !session);
   const searching = $derived(terminalUi.searchSession === sessionId);
-  // Tickets this session's background runs hold (MCP `claim_ticket`, #235): its own work, not what an orchestrator only claimed.
   const claims = $derived(work.all.filter((w) => ownsSession(w, session) && w.state.kind !== 'finished'));
 
-  // Show the pooled view while the pane is visible; hide (not destroy) it otherwise.
   $effect(() => {
     if (!container || !visible || missing) return;
     const id = sessionId;
@@ -104,7 +94,6 @@
         off = v.onState((s) => (viewState = s));
         v.confirmPaste = askPaste;
         v.onRequest = (r) => (r === 'restart' ? void restart() : close());
-        // A pooled view of a session parked since: showing it again resumes the session.
         if (sessions.get(id)?.lifecycle === 'dormant' && v.state.attached) void v.reattach();
         if (focused && ui.overlay !== 'capture') v.focus();
         void runProbe();
@@ -133,18 +122,15 @@
     };
   });
 
-  // Keyboard focus follows the focused pane, except while quick capture is open: it stays in its field (#578).
   $effect(() => {
     if (focused && visible && view && untrack(() => ui.overlay) !== 'capture') view.focus();
   });
 
-  // Viewing a session marks it seen (clears its attention); Your turn stays until a prompt (#651).
   $effect(() => {
     const s = session;
     if (visible && focused && ui.focused && s && !s.seen) void sessions.markSeen(s.id).catch(() => {});
   });
 
-  // Linux, first run, `terminal.renderer = auto`: suggest WebGL when it measurably renders better.
   async function runProbe(): Promise<void> {
     const { maybeRunRenderProbe } = await import('$lib/terminal/probe');
     await maybeRunRenderProbe({
@@ -243,7 +229,6 @@
       <ClaudeAnswer {session} {tail} numbered={false} onleave={() => view?.focus()} />
     </section>
   {/if}
-  <!-- The overlays anchor here, below the strip, so none of them covers it. -->
   <div class="body">
     <div class="host" bind:this={container}></div>
 

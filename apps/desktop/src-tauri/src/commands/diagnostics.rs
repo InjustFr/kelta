@@ -1,6 +1,3 @@
-//! `diagnostics` commands — diagnostics probes (owner: L10, ARCHITECTURE §6). The probes live in
-//! `platform::probes`; this only gathers their inputs.
-
 use std::sync::Arc;
 
 use kelta_core::Core;

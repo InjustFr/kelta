@@ -1,6 +1,3 @@
-//! Claude Code launcher (SPEC §3.1 step 4/6, PLUGINS §8): argv per profile, generated
-//! `claude-settings.json` (hooks), `mcp.json`, `context.md`, `claude --version` gate.
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,13 +19,10 @@ pub fn hook_command(dirs: &Dirs) -> String {
     format!("{} hook", shell_quote(&dirs.stable_ctl().to_string_lossy()))
 }
 
-/// Generated `--settings` document (`kelta_proto::hooks::claude_settings`). `http` = `(port, kelta
-/// session id)` when the HTTP transport is active; SessionStart always uses the command hook.
 pub fn settings_json(dirs: &Dirs, cfg: &ClaudeSettings, http: Option<(u16, &str)>) -> Value {
     kelta_proto::hooks::claude_settings(&hook_command(dirs), cfg, http)
 }
 
-/// `mcp.json` for `--mcp-config`.
 pub fn mcp_json(port: u16, sid: &str) -> Value {
     json!({
         "mcpServers": {
@@ -41,10 +35,8 @@ pub fn mcp_json(port: u16, sid: &str) -> Value {
     })
 }
 
-/// Entries `context.md` lists per list (commits, uncommitted files); past it, a `…` line.
 pub const CONTEXT_LIST_MAX: usize = 20;
 
-/// Facts rendered into `context.md`.
 #[derive(Debug, Clone, Default)]
 pub struct ContextInfo {
     pub project: String,
@@ -53,22 +45,15 @@ pub struct ContextInfo {
     pub base: String,
     pub ticket: Option<(String, String, String)>,
     pub ticket_file: Option<PathBuf>,
-    /// The PR under review: URL, target branch.
     pub pr: Option<(String, String)>,
-    /// The item's own PR: URL, and the review feed's copy of it when cached.
     pub own_pr: Option<(String, Option<Review>)>,
-    /// The ticket's other unfinished work items: PR URL and branch, or the branch alone.
     pub siblings: Vec<String>,
-    /// `git log --oneline` of the branch's commits not in the base, newest first.
     pub commits: Vec<String>,
-    /// Uncommitted files (`git status`).
     pub dirty: Vec<String>,
-    /// Kelta MCP tools this session lists; empty = no MCP.
     pub mcp_tools: Vec<String>,
     pub append: String,
 }
 
-/// The item's own PR line: what the review feed knows of it, else its URL alone.
 fn own_pr_line(url: &str, r: Option<&Review>) -> String {
     let Some(r) = r else { return format!("- Pull request of this work: {url}\n") };
     let mut l = format!(
@@ -94,7 +79,6 @@ fn own_pr_line(url: &str, r: Option<&Review>) -> String {
     l
 }
 
-/// `title` then one `  - ` line per entry, the ones past `CONTEXT_LIST_MAX` counted.
 fn list(s: &mut String, title: &str, items: &[String]) {
     if items.is_empty() {
         return;
@@ -109,7 +93,6 @@ fn list(s: &mut String, title: &str, items: &[String]) {
     }
 }
 
-/// `context.md` (passed with `--append-system-prompt-file`).
 pub fn context_md(c: &ContextInfo) -> String {
     let mut s = String::from("# Kelta workspace\n\n");
     s.push_str(&format!(
@@ -150,12 +133,9 @@ pub fn context_md(c: &ContextInfo) -> String {
     s
 }
 
-/// What to launch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchMode {
-    /// `--session-id <uuid> … "<prompt>"`.
     New { uuid: String, prompt: String },
-    /// `--resume <uuid> [-- "<prompt>"]`.
     Resume { uuid: String, prompt: Option<String> },
 }
 
@@ -168,7 +148,6 @@ impl LaunchMode {
     }
 }
 
-/// Inputs of the Claude argv.
 #[derive(Debug, Clone)]
 pub struct LaunchSpec {
     pub mode: LaunchMode,
@@ -188,7 +167,6 @@ pub fn enum_str<T: serde::Serialize>(v: &T) -> String {
     serde_json::to_value(v).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
-/// argv (without the program).
 pub fn argv(spec: &LaunchSpec) -> Vec<String> {
     let mut a: Vec<String> = Vec::new();
     match &spec.mode {
@@ -230,7 +208,6 @@ pub fn parse_version(text: &str) -> Option<semver::Version> {
         .find_map(|t| semver::Version::parse(t).ok())
 }
 
-/// Run `<binary> --version` (5 s, non-interactive).
 pub async fn probe_version(binary: &Path) -> Option<semver::Version> {
     let mut cmd = kelta_proto::term::async_command(binary);
     cmd.arg("--version")
@@ -238,17 +215,14 @@ pub async fn probe_version(binary: &Path) -> Option<semver::Version> {
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true);
-    // one-shot: bounded version probe, armed once per binary path.
     let out = tokio::time::timeout(Duration::from_secs(5), cmd.output()).await.ok()?.ok()?;
     parse_version(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// `true` when `found` satisfies `min` (unparsable minimum → accepted).
 pub fn version_ok(found: &semver::Version, min: &str) -> bool {
     semver::Version::parse(min.trim()).map(|m| found >= &m).unwrap_or(true)
 }
 
-/// Write the three generated files into `run`.
 pub fn write_files(
     run: &Path,
     settings: &Value,

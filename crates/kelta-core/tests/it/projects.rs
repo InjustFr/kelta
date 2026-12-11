@@ -1,6 +1,3 @@
-//! Project lifecycle: Home, open/close/activate/reorder persistence, sessions survive close/switch
-//! unless `kill_sessions`, detection from a folder.
-
 use crate::common::*;
 use kelta_core::Core;
 use kelta_proto::api::{CoreApi, SettingsSource};
@@ -63,17 +60,14 @@ async fn close_and_switch_keep_sessions_unless_killed() {
     assert_eq!(s.lifecycle, Lifecycle::Live);
     assert!(s.cwd.ends_with("repos/shop"));
 
-    // switch: nothing killed
     h.core.project_activate(&blog).unwrap();
     assert!(h.term.with_session(&s.id, |x| x.killed).unwrap().is_none());
-    // close without kill: session keeps running
     let info = h.core.project_close(&shop, false).unwrap();
     assert!(!info.open && !info.active);
     assert!(h.term.with_session(&s.id, |x| x.killed).unwrap().is_none());
     assert_eq!(h.core.session_get(&s.id).unwrap().lifecycle, Lifecycle::Live);
     assert_eq!(ids(&h.core), vec!["home", "blog"]);
 
-    // reopen + close with kill: session killed and removed
     h.core.project_open(&shop).unwrap();
     h.core.project_close(&shop, true).unwrap();
     assert!(h.term.with_session(&s.id, |x| x.killed).unwrap().is_some());
@@ -90,7 +84,6 @@ async fn open_set_order_and_active_persist() {
         for p in ["a", "b", "c"] {
             h.core.project_open(&ProjectId::new(p)).unwrap();
         }
-        // non-adjacent duplicates are dropped
         h.core.project_reorder(&[ProjectId::new("c"), ProjectId::new("a"), ProjectId::new("c")]).unwrap();
         h.core.project_activate(&ProjectId::new("b")).unwrap();
         assert_eq!(ids(&h.core), vec!["c", "a", "home", "b"]);
@@ -150,9 +143,7 @@ async fn create_opens_and_activates() {
     let info = h.core.project_create(&draft).unwrap();
     assert!(info.open && info.active);
     assert_eq!(h.core.project_create(&draft).unwrap_err().code, kelta_proto::ErrorCode::Conflict);
-    // detecting again suggests a fresh id
     assert_eq!(h.core.project_detect(&repo).unwrap().suggested_id.as_str(), "my-shop-2");
-    // ctl open of a path inside the repo focuses the existing project
     let v = h.core.ctl(kelta_proto::ctl::CtlCommand::Open { path: repo.join("src") }).await.unwrap();
     assert_eq!(v["id"], "my-shop");
 }
@@ -191,7 +182,6 @@ async fn kelta_ctl_trust_is_bound_to_the_hash_and_persisted() {
         let h = start(tmp.path(), Settings::defaults(), vec![]);
         assert!(setup(&h.core).is_empty(), "untrusted: exec keys inert");
         let sock = h.core.server().start_ctl().await.unwrap();
-        // a non-canonical path (`..`) must land on the key the project TOML uses
         let trust = |sha: &str| serde_json::json!({ "v": 1, "cmd": "trust", "repo": repo.join("../api"), "sha256": sha });
         let elsewhere =
             serde_json::json!({ "v": 1, "cmd": "trust", "repo": tmp.path(), "sha256": "0".repeat(64) });
@@ -207,7 +197,6 @@ async fn kelta_ctl_trust_is_bound_to_the_hash_and_persisted() {
         assert_eq!(ok["result"]["trusted"], true, "{ok}");
         assert_eq!(setup(&h.core), ["make"]);
     }
-    // a restart loads the trust from SQLite
     let h = start(tmp.path(), Settings::defaults(), vec![]);
     assert_eq!(setup(&h.core), ["make"]);
 }
@@ -243,7 +232,6 @@ async fn project_tools_moved_to_global_toast_once() {
     assert_eq!(action.args, Some(serde_json::json!({ "section": "tools" })));
     drop(h);
 
-    // nothing left to move: no toast on the next start
     let h = start(tmp.path(), Settings::defaults(), vec![]);
     assert!(moved(&h).is_empty());
 }

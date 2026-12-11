@@ -62,7 +62,6 @@
   let retrying = $state<string | null>(null);
 
   const resuming = $derived(seed.existing !== null);
-  // Finish before starting (#354): a step before the plan, never for a resume.
   const unfinished = $derived(finishFirst(seed));
   let asking = $state(untrack(() => unfinished.length > 0));
 
@@ -75,12 +74,10 @@
     }
   }
   const projectName = (id: string): string => projects.byId(id)?.name ?? id;
-  // The guess hint names the ticket's source, else its account.
   const sourceName = (p: StartWorkPlan, account: string): string =>
     settings.value()?.sources.find((s) => s.id === p.ticket_source)?.label || account;
   let switching = $state(false);
 
-  /** Re-plans in `id`: branch, worktree, Claude and side effects follow its settings (edits are dropped). */
   async function switchProject(id: string): Promise<void> {
     switching = true;
     try {
@@ -88,7 +85,7 @@
         project_id: id,
         source: plan.source,
         source_id: plan.ticket_source,
-        ...(plan.another ? { another: true } : {}), // Start another PR stays a new item (#456)
+        ...(plan.another ? { another: true } : {}),
       });
       if (next.source.kind === 'ticket') withCriteria(next, next.source.ticket);
       plan = { ...next, project_choices: plan.project_choices, project_guessed: plan.project_guessed };
@@ -102,7 +99,6 @@
       switching = false;
     }
   }
-  // ---- start options (#357): the prompt keeps its `{options}` form in `plan.options.prompt` ----
   function editPrompt(v: string): void {
     plan.claude.prompt = v;
     const o = plan.options;
@@ -115,7 +111,6 @@
     plan.claude.prompt = applyOptions(o.prompt, o.declared, o.picked);
   }
 
-  /** Resumes another of my PRs naming the ticket (#453): its head branch, base and repository. */
   function adopt(url: string): void {
     const c = plan.pr_choices.find((p) => p.url === url);
     if (!c) return;
@@ -154,7 +149,6 @@
   const errors = $derived(validatePlan(built));
   const valid = $derived(planValid(errors));
 
-  // ---- progress (driven by work.updated) ----------------------------------------------------
   const live = $derived<WorkItem | null>(
     startedItem
       ? (work.get(startedItem.id) ?? startedItem)
@@ -188,7 +182,6 @@
   );
 
   $effect(() => {
-    // Backend reported the saga as failed through work.updated while work_start is still pending/rejected.
     if (phase === 'running' && live?.state.kind === 'failed') phase = 'failed';
   });
 
@@ -199,7 +192,6 @@
   });
 
   async function start(): Promise<void> {
-    // a re-plan in flight: starting now would use the old project and branch
     if (switching) return;
     touched = true;
     if (!valid || phase === 'running') return;
@@ -235,7 +227,6 @@
           : t('Started {branch}', { branch: item.branch }),
         { view: null },
       );
-      // The work tab is the project's active tab: bring it to the front (leaves Now).
       void activateProject(item.project_id);
       onclose();
     } catch (err) {
@@ -285,7 +276,6 @@
     { value: 'xhigh', label: t('xhigh') },
     { value: 'max', label: t('max') },
   ]);
-  // '' = no forced mode: the last one used, else Claude's own default.
   const modes: { value: PermissionMode | ''; label: string }[] = $derived([
     { value: '', label: t('last used') },
     { value: 'default', label: t('default') },

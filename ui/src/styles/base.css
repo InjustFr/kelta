@@ -1,5 +1,3 @@
-/* Base element styles. Component styles live in the components (scoped). */
-
 /* Nerd Font / Powerline prompt icons for the terminal (#528). Private-use areas only, so a user font
    that has the glyphs still wins and the file loads only when a terminal shows one. */
 @font-face {
@@ -30,7 +28,6 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* JetBrains Mono under its own name: terminals asking for JetBrains Mono keep the user's installed font. */
 @font-face {
   font-family: 'Kelta Mono';
   src: url('../assets/fonts/JetBrainsMono-latin-ext.woff2') format('woff2');
@@ -69,7 +66,7 @@ body {
   color: var(--k-fg);
   font-family: var(--k-font-ui);
   font-size: var(--k-text-body);
-  line-height: calc(18 / 13); /* 13/18 (§6.1) as a ratio: larger text inherits a ratio, not 18px */
+  line-height: calc(18 / 13);
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
@@ -114,12 +111,10 @@ kbd {
   font-family: inherit;
 }
 
-/* Counts, ages, diffstats: digits line up. */
 .k-num {
   font-variant-numeric: tabular-nums;
 }
 
-/* Section labels (--type-label, #649): sentence case, never uppercase. */
 .k-caption {
   font: var(--type-label);
   font-stretch: 85%;
@@ -138,7 +133,6 @@ kbd {
   font-stretch: 112%;
 }
 
-/* A button that reads as an inline link. */
 .k-link {
   padding: 0;
   border: 0;
@@ -188,16 +182,14 @@ kbd {
   white-space: nowrap;
 }
 
-/* List grammar shared by tickets, reviews and inbox (DESIGN §6.8): lamp | id | title | meta.
-   Rows live in VirtualList: no borders, no per-row effects, cheap to paint. */
 .k-listpane {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  container-type: inline-size; /* rows drop low-value chips in narrow panes */
+  container-type: inline-size;
   outline: none;
-  position: relative; /* places the `?` key panel (ListKeys) */
+  position: relative;
   background: var(--k-ground);
   color: var(--k-fg);
 }
@@ -219,7 +211,6 @@ kbd {
   font-weight: 400;
   color: var(--k-fg-subtle);
 }
-/* Split view (Tickets, Reviews): list left, the selection's detail right, the 1px splitter gap between. */
 .k-split {
   flex: 1;
   min-height: 0;
@@ -232,8 +223,6 @@ kbd {
   container-type: inline-size;
   background: var(--ground);
 }
-/* The detail sits a step down on the list, so list and detail read as two surfaces (#381); the
-   raised fill of its badges and buttons still steps up from it. */
 .k-split-side {
   flex: 0 0 clamp(320px, 44%, 640px);
   min-width: 0;
@@ -261,7 +250,6 @@ kbd {
   height: var(--k-control-height-sm);
 }
 
-/* Toolbar selects keep their label for screen readers only. */
 .k-toolbar .k-select label {
   position: absolute;
   width: 1px;
@@ -271,7 +259,7 @@ kbd {
 }
 
 .k-filter {
-  width: 240px; /* flex-basis stays auto: shrinks from 240px in a row toolbar, keeps its height in a column */
+  width: 240px;
   min-width: 96px;
   height: var(--k-control-height-sm);
   padding: 0 var(--k-space-3);
@@ -330,7 +318,7 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--k-font-size-sm);
-  color: var(--ink-2); /* keys are neutral (#552): colour in a list means state, selection or project */
+  color: var(--ink-2);
 }
 
 .k-row-meta {
@@ -349,12 +337,10 @@ kbd {
   font: var(--type-lane);
   font-weight: 700;
   color: var(--ink-1);
-  /* A band with a rule under it, so a group start never reads as a row (#381). */
   background: var(--ground);
   box-shadow: inset 0 -1px 0 var(--rule-1);
 }
 
-/* What a group or section holds, in plain words after its count (#397); it gives way first. */
 .k-group-hint {
   min-width: 0;
   overflow: hidden;
@@ -377,7 +363,6 @@ kbd {
   color: var(--ink-2);
 }
 
-/* Detail panes (ticket, review): label/value meta grid that stacks in narrow panes. */
 .k-detail {
   container-type: inline-size;
 }
@@ -410,8 +395,6 @@ kbd {
   }
 }
 
-/* Section titles of detail panes and settings: chrome, so a rule above each one separates the pane's
-   own sections from the headings inside HtmlContent (which never grow past this size). */
 .k-section-title {
   margin: var(--k-space-6) 0 var(--k-space-3);
   padding-top: var(--k-space-4);
@@ -420,7 +403,6 @@ kbd {
   font-weight: var(--k-weight-strong);
 }
 
-/* Floating surfaces answer the action that opened them: one step, never looping (DESIGN §8). */
 @keyframes k-float-in {
   from {
     opacity: 0;
@@ -434,7 +416,6 @@ kbd {
   }
 }
 
-/* Toasts arrive from the screen edge they stack on. */
 @keyframes k-toast-in {
   from {
     opacity: 0;
@@ -442,7 +423,6 @@ kbd {
   }
 }
 
-/* The Info drawer slides 12px in with a fade (DIRECTION §6.5). */
 @keyframes k-drawer-in {
   from {
     opacity: 0;
@@ -450,7 +430,6 @@ kbd {
   }
 }
 
-/* Loaders: mounted only while their operation is in flight, so the loop stops with it. */
 @keyframes k-spin {
   to {
     rotate: 1turn;
@@ -463,19 +442,16 @@ kbd {
   }
 }
 
-/* A settings row opened from ⌘K or search: an accent wash that fades. */
 @keyframes k-revealed {
   from {
     background: color-mix(in srgb, var(--k-accent) 22%, transparent);
   }
 }
 
-/* app.animations = "reduced" (auto under safe graphics): fades and loaders stay, nothing moves or pulses. */
 :root[data-motion='reduced'] {
   --k-shift: 0;
 }
 
-/* app.animations = "off", and the OS preference: every transition and animation ends at once. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --k-duration-fast: 0ms;
@@ -510,7 +486,6 @@ kbd {
   scroll-behavior: auto !important;
 }
 
-/* motion.ts morph() names the two pages k-page and the shared track k-morph, and sets --k-morph to 260 or 200ms; k-morph is cropped, never scaled, so its stroke keeps its drawn width. */
 ::view-transition-group(*) {
   animation-duration: var(--k-morph);
   animation-timing-function: var(--k-ease-overlay);

@@ -1,11 +1,5 @@
 name: nightly
 
-# Every night (and on a manual run): the newest main commit that changes more than docs (every main commit passed the
-# required `gate` on its PR), or the `sha` input (release.yml passes its release commit), unless the `nightly` tag is
-# already on it or past it, built as the macOS Apple silicon dmg + updater bundle (ad-hoc signed, not notarized, like
-# release.yml's) and the Linux deb + AppImage for amd64 and arm64 (native runners), the updater bundles signed
-# with the TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) secrets, then published to the rolling "nightly" prerelease by
-# scripts/publish-nightly.sh. scripts/nightly-local.sh is the same publish from the maintainer's Mac.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -18,11 +12,11 @@ on:
 
 concurrency:
   group: nightly
-  cancel-in-progress: false # a cancelled publish would leave the release half updated
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: read # the ghcr.io/injustfr/kelta-ci image
+  packages: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -71,7 +65,6 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    # The prebuilt image (ci-image.yml, amd64 + arm64) has the system packages and the Rust toolchain.
     container:
       image: ghcr.io/injustfr/kelta-ci:latest
       credentials:
@@ -90,14 +83,13 @@ jobs:
           appstreamcli validate --no-net packaging/linux/dev.kelta.Kelta.metainfo.xml
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          shared-key: release # nightly and release share their release builds
+          shared-key: release
           cache-on-failure: true
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
-      # The signing key only reaches this step.
       - env:
           KELTA_VERSION: ${{ needs.prep.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -127,7 +119,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
         with:
           toolchain: 1.99.0
-      # Shared with release.yml's macOS job: both build the host target into target/release.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: release-host
@@ -144,7 +135,6 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: bash packaging/build.sh
-      # Versioned name: the new bundle is uploaded beside the old one before latest.json points at it.
       - run: |
           mkdir dist && cp target/release/bundle/dmg/*.dmg dist/
           for ext in tar.gz tar.gz.sig; do
@@ -164,11 +154,11 @@ jobs:
     needs: [prep, linux, macos]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # the release and the `nightly` tag
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0 # release notes: the history since the previous nightly
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: nightly-*

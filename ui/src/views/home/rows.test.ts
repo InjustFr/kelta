@@ -172,7 +172,7 @@ describe('the badge equals the decisions waiting (#651)', () => {
     expect(queue.length).toBe(c.needs + c.turn + c.failed);
     await nextAttention();
     if (queue.length === 0) expect(hud.text).toBe('nothing waiting');
-    else expect(hud.text).toMatch(new RegExp(`, \\d+ of ${queue.length}$`)); // the cycle position carries over from earlier tests
+    else expect(hud.text).toMatch(new RegExp(`, \\d+ of ${queue.length}$`));
   });
 });
 

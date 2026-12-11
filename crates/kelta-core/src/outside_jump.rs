@@ -1,6 +1,3 @@
-//! Jump to a Claude session Kelta did not start (#346): select its tmux pane, then focus the terminal
-//! window that owns it (Hyprland, Sway; the owning app on macOS), found by walking its parent PIDs.
-
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::time::Duration;
@@ -29,7 +26,6 @@ fn parse_ps(out: &str) -> HashMap<u32, (u32, String)> {
         .collect()
 }
 
-/// `pid` then its parents, up to (not including) init.
 fn ancestors(procs: &HashMap<u32, (u32, String)>, pid: u32) -> Vec<u32> {
     let mut chain = vec![pid];
     let mut cur = pid;
@@ -48,7 +44,6 @@ fn app_bundle(comm: &str) -> Option<&str> {
     comm.find(".app/").map(|i| &comm[..i + 4])
 }
 
-/// What the session runs in, for the UI's note: the first parent that is not a shell.
 fn terminal_of(procs: &HashMap<u32, (u32, String)>, chain: &[u32]) -> String {
     chain
         .iter()
@@ -63,7 +58,6 @@ fn terminal_of(procs: &HashMap<u32, (u32, String)>, chain: &[u32]) -> String {
         .to_owned()
 }
 
-/// The tmux pane whose shell is one of the session's parents: `(pane id, session:window.pane)`.
 fn tmux_pane(panes: &str, chain: &[u32]) -> Option<(String, String)> {
     panes.lines().find_map(|l| {
         let mut f = l.split('\t');
@@ -73,7 +67,6 @@ fn tmux_pane(panes: &str, chain: &[u32]) -> Option<(String, String)> {
     })
 }
 
-/// A client to show the pane in: one on its session, else any (`false`: it must switch to it).
 fn tmux_client(clients: &str, session: &str) -> Option<(u32, String, bool)> {
     let all: Vec<(u32, &str, &str)> = clients
         .lines()
@@ -86,7 +79,6 @@ fn tmux_client(clients: &str, session: &str) -> Option<(u32, String, bool)> {
     Some((pick.0, pick.1.to_owned(), pick.2 == session))
 }
 
-/// Hyprland (`hyprctl clients -j`): the address of the window of the closest parent.
 fn hypr_window(clients: &str, chain: &[u32]) -> Option<String> {
     let list: Vec<Value> = serde_json::from_str(clients).ok()?;
     chain.iter().find_map(|p| {
@@ -96,7 +88,6 @@ fn hypr_window(clients: &str, chain: &[u32]) -> Option<String> {
     })
 }
 
-/// Sway (`swaymsg -t get_tree`): the con id of the window of the closest parent.
 fn sway_window(tree: &str, chain: &[u32]) -> Option<i64> {
     fn views<'a>(n: &'a Value, out: &mut Vec<&'a Value>) {
         if n["pid"].is_u64() {
@@ -116,7 +107,6 @@ fn sway_window(tree: &str, chain: &[u32]) -> Option<i64> {
     })
 }
 
-/// `program args` in the login environment: its stdout when it succeeds within 3 s.
 async fn out(env: &LoginEnv, program: &str, args: &[&str]) -> Option<String> {
     let bin = crate::spawn_env::resolve_program(program, env.path(), &std::env::temp_dir()).ok()?;
     let child = kelta_proto::term::async_command(bin)
@@ -129,12 +119,10 @@ async fn out(env: &LoginEnv, program: &str, args: &[&str]) -> Option<String> {
         .kill_on_drop(true)
         .spawn()
         .ok()?;
-    // one-shot: a hung compositor or tmux server must not hold the jump.
     let o = tokio::time::timeout(Duration::from_secs(3), child.wait_with_output()).await.ok()?.ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-/// Focuses the window owning one of `chain`; false when this desktop offers no way to.
 async fn focus_window(env: &LoginEnv, procs: &HashMap<u32, (u32, String)>, chain: &[u32]) -> bool {
     let set = |k: &str| env.get(k).is_some_and(|v| !v.is_empty());
     if set("HYPRLAND_INSTANCE_SIGNATURE") {
@@ -154,7 +142,6 @@ async fn focus_window(env: &LoginEnv, procs: &HashMap<u32, (u32, String)>, chain
         return out(env, "swaymsg", &[&format!("[con_id={id}]"), "focus"]).await.is_some();
     }
     if cfg!(target_os = "macos") {
-        // shortcut: activates the app, not the one window, as the ticket asks; AX would need a permission.
         let app = chain.iter().find_map(|p| procs.get(p).and_then(|(_, c)| app_bundle(c)));
         return match app {
             Some(app) => out(env, "open", &["-a", app]).await.is_some(),
@@ -165,9 +152,6 @@ async fn focus_window(env: &LoginEnv, procs: &HashMap<u32, (u32, String)>, chain
 }
 
 impl Core {
-    /// Brings forward the tmux pane, then the window, a Claude session Kelta did not start runs in, or a
-    /// Kelta session whose Claude runs in an external terminal or tmux (#347).
-    /// `None` when it did; else where it runs (terminal or tmux pane, may be empty) for the UI's note.
     pub async fn outside_jump(&self, id: &str) -> Result<Option<String>, KeltaError> {
         let outside = self.outside.lock().get(id).map(|s| s.pid);
         let pid = match outside {
@@ -188,7 +172,6 @@ impl Core {
         let procs = parse_ps(&out(env, "ps", &["-wwAo", "pid=,ppid=,comm="]).await.unwrap_or_default());
         let mut chain = ancestors(&procs, pid);
         let mut place = terminal_of(&procs, &chain);
-        // shortcut: the default tmux server only; other sockets and other multiplexers get the note.
         if let Some(panes) = out(env, "tmux", &["list-panes", "-a", "-F", PANE_FMT]).await
             && let Some((pane, label)) = tmux_pane(&panes, &chain)
         {
@@ -231,7 +214,6 @@ mod tests {
         assert_eq!(terminal_of(&procs, &[4242]), "");
         assert_eq!(app_bundle(&procs[&1000].1), Some("/Applications/Visual Studio Code.app"));
         assert_eq!(app_bundle("claude"), None);
-        // A parent loop does not hang.
         let looped = parse_ps("5 6 a\n6 5 b\n");
         assert_eq!(ancestors(&looped, 5), [5, 6]);
     }

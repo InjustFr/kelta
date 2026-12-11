@@ -1,8 +1,3 @@
-//! Action executor (PLUGINS §3.1) shared by triggers and commands, contributed/configured palette
-//! commands (`commands`, `command_run`), and the in-app `prompt` confirmations. Actions of plugin
-//! triggers/commands are permission-checked against the plugin's effective grants; config-defined
-//! ones are not (repo-local exec keys are already inert until trusted, SETTINGS §4).
-
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -33,27 +28,21 @@ use crate::template::Vars;
 use crate::util::{signal_group, truncate};
 
 tokio::task_local! {
-    /// Chain of the action being executed: events published while it runs carry it.
     pub(crate) static CHAIN: TriggerChain;
 }
 
-/// Command id prefix answering a `prompt` action (`kelta.prompt:<token>`).
 pub const PROMPT_COMMAND_PREFIX: &str = "kelta.prompt:";
-/// UI action id carried by prompt toasts (registered by the UI: answers through `command_run`).
 pub const PROMPT_UI_ACTION: &str = "trigger.prompt";
 const MAX_NESTED: u8 = 4;
 const RUN_OUTPUT_CAP: usize = 64 * 1024;
-/// Patchable keys of blocking pre-events (v0.1).
 pub const PATCHABLE: &[&str] = &["branch", "template_id", "claude.prompt"];
 
-/// Veto/patch collected while a blocking trigger runs.
 #[derive(Debug, Default)]
 pub struct BlockState {
     pub veto: Option<String>,
     pub patch: Map<String, Value>,
 }
 
-/// Execution context of one trigger run or command run.
 #[derive(Clone)]
 pub(crate) struct ActionCx {
     pub key: String,
@@ -61,9 +50,7 @@ pub(crate) struct ActionCx {
     pub session: Option<SessionId>,
     pub event: Option<BusEvent>,
     pub vars: Vars,
-    /// Chain carried by events published by these actions.
     pub chain: TriggerChain,
-    /// `None` = config-defined (not permission-gated).
     pub granted: Option<Granted>,
     pub plugin: Option<Arc<Entry>>,
     pub allow_send_keys: bool,
@@ -90,14 +77,12 @@ impl ActionCx {
     }
 }
 
-/// A `prompt` waiting for its "Yes".
 #[derive(Clone)]
 pub(crate) struct PendingPrompt {
     pub yes: Vec<ActionDef>,
     pub cx: ActionCx,
 }
 
-/// A palette command with its plugin (if contributed).
 #[derive(Clone)]
 pub(crate) struct CommandEntry {
     pub def: CommandDef,
@@ -119,7 +104,6 @@ fn parse_json_line(stdout: &str) -> Option<Value> {
     })
 }
 
-/// Keep only the v0.1 patchable keys (`branch`, `template_id`, `claude.prompt`), flattened.
 pub fn filter_patch(patch: &Value) -> Map<String, Value> {
     let mut out = Map::new();
     for key in PATCHABLE {
@@ -136,7 +120,6 @@ fn tail(s: &str) -> String {
 }
 
 impl PluginHost {
-    /// Publish a bus event; events published while an action runs carry the trigger chain.
     pub(crate) fn publish(&self, mut ev: BusEvent) {
         if let Ok(chain) = CHAIN.try_with(Clone::clone) {
             ev.chain = chain;
@@ -146,7 +129,6 @@ impl PluginHost {
         }
     }
 
-    /// Run actions in order. Returns `(ok, details)`.
     pub(crate) async fn run_actions(
         &self,
         actions: &[ActionDef],
@@ -467,7 +449,6 @@ impl PluginHost {
                     .fetch_with_secrets(cx.plugin.as_deref(), cx.project.as_ref(), req, secret_headers)
                     .await
                     .inspect_err(|e| {
-                        // missing plugin secret: tell the user where to set it (PLUGINS §5)
                         if e.code == ErrorCode::NeedsAuth {
                             core.toast(Toast::error(truncate(&e.message, 300)));
                         }
@@ -557,7 +538,6 @@ impl PluginHost {
                 if ok { Ok(details.join("; ")) } else { Err(KeltaError::upstream(details.join("; "))) }
             }
             ActionDef::FixChecks => {
-                // It types into Claude, as `send_keys` does.
                 cx.require(Permission::TerminalWrite)?;
                 let review = cx
                     .event
@@ -570,7 +550,6 @@ impl PluginHost {
                 core.work_fix_checks(&review).await
             }
             ActionDef::RunWorkflow { workflow, ticket } => {
-                // It spawns Claude and types the workflow's prompt into it.
                 cx.require(Permission::SessionsSpawn)?;
                 cx.require(Permission::TerminalWrite)?;
                 let ticket = match ticket {
@@ -588,7 +567,6 @@ impl PluginHost {
         }
     }
 
-    /// `"claude"` / `"editor"` → that session of the event's project (same work item first).
     fn resolve_session(&self, cx: &ActionCx, s: &str) -> Result<SessionId, KeltaError> {
         let core = self.core_or_err()?;
         let want = match s {
@@ -610,8 +588,6 @@ impl PluginHost {
             .ok_or_else(|| KeltaError::not_found(format!("no {kind} session in this project")))
     }
 
-    /// The ticket of the context; for `pr.*` events the first linked ticket on the project tracker.
-    /// `key` (a `ticket` template) overrides the context's ticket.
     fn ticket_ref(&self, cx: &ActionCx, key: Option<String>) -> Result<TicketRef, KeltaError> {
         let ctx_key = cx.vars.get("ticket.key").and_then(Value::as_str);
         let key = key
@@ -636,8 +612,6 @@ impl PluginHost {
         Ok(TicketRef { account: AccountId::new(account), key, id })
     }
 
-    /// Config `[[commands]]` + plugin `contributes.commands` (keybindings applied) + ticket/review/work
-    /// actions (`<plugin>/<id>`, `when = ticket|review|work`) + one `<plugin>/open:<screen>` per screen.
     pub(crate) fn command_defs(&self, project: Option<&ProjectId>) -> Vec<CommandEntry> {
         let mut out: Vec<CommandEntry> = self
             .settings(project)
@@ -675,8 +649,6 @@ impl PluginHost {
                     });
                 }
             }
-            // `Open <screen>` in the palette: the user opens it, as from the screen picker, so the
-            // plugin's grants do not apply (`plugin: None`); the explicit plugin keeps it to its own screens.
             for s in &m.contributes.screens {
                 out.push(CommandEntry {
                     def: CommandDef {
@@ -768,9 +740,6 @@ impl PluginHost {
 }
 
 impl PluginHost {
-    /// `http` action / `net.fetch` with `secret_headers` resolved host-side (PLUGINS §5): a plugin
-    /// names one of its own `x-kelta-secret` settings and never sees the value; user config
-    /// (`plugin = None`) gives a SecretRef. A 401 invalidates the refs used.
     pub(crate) async fn fetch_with_secrets(
         &self,
         plugin: Option<&Entry>,
@@ -811,7 +780,6 @@ impl PluginHost {
         Ok(resp)
     }
 
-    /// The value the plugin wrote to `key` through `settings.set` (reserved `kv` entry).
     pub(crate) async fn plugin_set_setting(
         &self,
         plugin: &PluginId,
@@ -822,9 +790,6 @@ impl PluginHost {
     }
 }
 
-/// SecretRef and header format of one `secret_headers` entry. A plugin may only name its own
-/// `x-kelta-secret` settings: a raw ref (`gh-cli`) would let it send any user secret to its host.
-/// Nor a value it wrote itself (`plugin_set`): `settings.set` before a schema flip to secret (#331).
 fn secret_ref(
     plugin: Option<&Entry>,
     settings: &Settings,
@@ -867,8 +832,6 @@ fn secret_ref(
             let plugin = entry.manifest().map_or(entry.id.as_str(), |m| m.name.as_str());
             KeltaError::needs_auth(format!("{plugin}: set \"{title}\" in Settings → Plugins"))
         })?;
-    // shortcut: matched by value, so the user re-entering the plugin's exact value stays refused;
-    // upgrade by clearing the mark on user settings writes if that ever bites.
     if plugin_set.get(name).and_then(Value::as_str) == Some(r) {
         return Err(KeltaError::new(
             ErrorCode::PermissionDenied,
@@ -917,7 +880,6 @@ pub(crate) struct ProcOutput {
     pub stderr: String,
 }
 
-/// Background exec (no shell), own process group, capped output, timeout → group SIGKILL.
 pub(crate) async fn run_process(
     command: &str,
     args: &[String],
@@ -956,7 +918,6 @@ pub(crate) async fn run_process(
         let (stdout, stderr, status) = tokio::join!(capped(out), capped(err), child.wait());
         status.map(|s| (s, stdout, stderr))
     };
-    // one-shot: `run` action timeout
     match tokio::time::timeout(timeout, run).await {
         Ok(Ok((status, stdout, stderr))) => Ok(ProcOutput {
             code: status.code().unwrap_or(-1),
@@ -973,8 +934,6 @@ pub(crate) async fn run_process(
     }
 }
 
-/// First `RUN_OUTPUT_CAP + 1` bytes (so `truncate` marks overflow); the rest is drained and dropped
-/// so the child never blocks on a full pipe and memory stays bounded.
 async fn capped<R: AsyncRead + Unpin>(r: Option<R>) -> Vec<u8> {
     let Some(mut r) = r else { return Vec::new() };
     let mut out = Vec::new();
@@ -989,7 +948,6 @@ mod tests {
 
     #[tokio::test]
     async fn run_output_is_capped_while_streaming() {
-        // ~1 MiB of output: only the cap is kept.
         let o = run_process(
             "sh",
             &["-c".into(), "head -c 1048576 /dev/zero | tr '\\0' a".into()],

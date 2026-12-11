@@ -1,5 +1,3 @@
-// Terminal view configuration derived from `[terminal]` settings and the resolved theme.
-
 import type { CursorStyle, OptionAsMeta, Renderer, ShiftEnter, TerminalSettings } from '$lib/gen';
 
 import type { Colors, ThemeMode } from './theme';
@@ -12,7 +10,6 @@ export interface TerminalConfig {
   renderer: Renderer;
   cursorStyle: CursorStyle;
   cursorBlink: boolean;
-  /** xterm scrollback lines (`terminal.view_scrollback`). */
   scrollback: number;
   optionAsMeta: OptionAsMeta;
   copyOnSelect: boolean;
@@ -24,7 +21,6 @@ export interface TerminalConfig {
   theme: ThemeMode | Colors;
 }
 
-/** Bundled symbols font (`@font-face` in styles/base.css): last, so it only fills prompt icons the user's font lacks. */
 const SYMBOLS_FONT = 'Kelta Symbols';
 
 export const DEFAULT_CONFIG: TerminalConfig = {
@@ -71,7 +67,6 @@ export function configFromSettings(
   };
 }
 
-/** Normalizes the font family list for CSS (`A, B` → `"A", "B"` is not needed; xterm takes CSS). */
 export function fontStack(family: string): string {
   return family
     .split(',')
