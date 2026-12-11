@@ -9,7 +9,7 @@
   import { workflowRunDetail } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
-  import { GLOBAL, projects, work, workflowRuns } from '$lib/stores';
+  import { GLOBAL, projects, ui, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
   import ClaudeAnswer from '$lib/ui/ClaudeAnswer.svelte';
   import { confirmSentence } from '$lib/ui/InlineConfirm.svelte';
@@ -180,7 +180,12 @@
     kelta && pageKey !== null && ((session?.lifecycle === 'live' && phase !== 'failed') || kept === pageKey),
   );
   const parked = $derived(kelta && !inPlace && session?.lifecycle === 'dormant');
-  let inTerm = $state(false);
+  let inTerm = $state(untrack(() => tabId === GLOBAL && ui.pageTerm));
+  $effect(() => {
+    if (tabId !== GLOBAL) return;
+    ui.pageTerm = inTerm;
+    return () => (ui.pageTerm = false);
+  });
   const status = $derived(inPlace && isPaused ? t('Paused') : plainStatus);
   const turnHeading = $derived(isPaused ? t('Paused') : word || t('Claude answered'));
   const announced = $derived(word || (waiting ? t('Claude answered') : ''));
@@ -262,7 +267,8 @@
     return () => (current = false);
   });
   $effect(() => {
-    if (focused && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (focused && root && !untrack(() => inTerm) && !root.contains(document.activeElement))
+      root.focus({ preventScroll: true });
   });
   let shownId: string | undefined;
   $effect.pre(() => {
@@ -279,7 +285,8 @@
   $effect(() => {
     void review;
     untrack(() => {
-      if (focused && document.activeElement === document.body) root?.focus({ preventScroll: true });
+      if (focused && !inTerm && document.activeElement === document.body)
+        root?.focus({ preventScroll: true });
     });
   });
   $effect(() => {

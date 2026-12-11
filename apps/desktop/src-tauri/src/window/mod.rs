@@ -402,6 +402,9 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 if let Some(b) = app.try_state::<Arc<TauriBridge>>() {
                     b.clear_subscribers(window.label());
                 }
+                if let Some(c) = core(app) {
+                    c.detach_views_of(window.label());
+                }
             }
             // Focus is any-of over the windows (`window_state`).
             WindowEvent::Focused(focused) => {
@@ -438,10 +441,12 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 b.clear_subscribers(MAIN_WINDOW);
             }
             // Detached windows keep showing their sessions (background mode).
-            if let Some(c) = core(app)
-                && app.webview_windows().keys().all(|l| l == MAIN_WINDOW)
-            {
-                c.detach_all_views();
+            if let Some(c) = core(app) {
+                if app.webview_windows().keys().all(|l| l == MAIN_WINDOW) {
+                    c.detach_all_views();
+                } else {
+                    c.detach_views_of(MAIN_WINDOW);
+                }
             }
         }
         _ => {}

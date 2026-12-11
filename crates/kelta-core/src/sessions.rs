@@ -2168,13 +2168,7 @@ impl Core {
             return;
         }
         tracing::warn!(session = %id, "ack timeout: the page does not answer, reloaded");
-        let screens = self.plugins.open_screens();
         self.bridge.reload_webview(true, owner.as_deref());
-        if screens > 0 {
-            self.emit(UiEvent::Toast {
-                toast: Toast::warn("A plugin screen stopped responding and was closed"),
-            });
-        }
     }
 
     async fn page_alive(&self, window: Option<&str>) -> bool {

@@ -11,6 +11,40 @@ export interface Station {
   state: StationState;
 }
 
+const PAGE_KEY = 'kelta.page.v1';
+
+interface SavedPage {
+  id: string;
+  title: string;
+  term: boolean;
+}
+
+function readPage(): SavedPage | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PAGE_KEY) ?? 'null') as SavedPage | null;
+  } catch {
+    return null;
+  }
+}
+
+/** The open page when this one was loaded: sessionStorage survives a reload, not a restart. */
+export const pageAtLoad = readPage();
+
+export function savePage(): void {
+  try {
+    if (ui.page) sessionStorage.setItem(PAGE_KEY, JSON.stringify({ ...ui.page, term: ui.pageTerm }));
+    else sessionStorage.removeItem(PAGE_KEY);
+  } catch {
+    // storage unavailable: a reload opens on the Home list
+  }
+}
+
+export function restorePage(): void {
+  if (!pageAtLoad) return;
+  ui.page = { id: pageAtLoad.id, title: pageAtLoad.title };
+  ui.pageTerm = pageAtLoad.term;
+}
+
 export function openPage(r: Pick<BaseRow, 'id' | 'key' | 'title'>): void {
   ui.page = { id: r.id, title: r.key ? `${r.key} ${r.title}` : r.title };
 }

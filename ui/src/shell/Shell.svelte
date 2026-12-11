@@ -12,7 +12,6 @@
   import { keyManager } from '$lib/keys';
   import { setLinuxSuper } from '$lib/ui/keymap.svelte';
   import {
-    bootstrap,
     GLOBAL,
     layout,
     projects,
@@ -54,7 +53,7 @@
   import JumpHud from './JumpHud.svelte';
   import StopConfirm from './StopConfirm.svelte';
   import GlobalHost from './GlobalHost.svelte';
-  import { noteFocus, placeAtLoad, placeLoaded, restorePlace } from './jumplist';
+  import { noteFocus } from './jumplist';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
@@ -80,6 +79,7 @@
   } from './nav';
   import { ctxHot, itemCost, overBudget, usd } from './usage';
   import { refreshNow } from '../views/inbox/now';
+  import { restorePage, savePage } from '../views/session/page';
   import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
@@ -225,17 +225,6 @@
     if (project && tab && pane) noteFocus({ project, tab: tab.id, pane: pane.id });
   });
 
-  let placeBack = placeAtLoad === null;
-  let booted = $state(false);
-  void bootstrap().then(() => (booted = true));
-  $effect(() => {
-    if (detached || placeBack || !booted) return;
-    const loc = placeAtLoad;
-    if (!loc || !placeLoaded(loc)) return;
-    placeBack = true;
-    untrack(() => restorePlace(loc));
-  });
-
   // ---- global views ----------------------------------------------------------------------------
 
   // The view shown is the active tab of the built-in GLOBAL layout (`null` = the project): the core
@@ -253,10 +242,19 @@
       placeRestored = true;
       // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
       const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved; // the Workflows board is Home now (#658)
-      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView))
-        return openView(start as GlobalView);
+      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView)) {
+        openView(start as GlobalView);
+        if (start === 'overview') restorePage();
+        return;
+      }
     }
     if (saved !== view) layout.update(GLOBAL, (l) => ({ ...l, active_tab: view }));
+  });
+
+  $effect(() => {
+    void ui.page;
+    void ui.pageTerm;
+    if (!detached && placeRestored) savePage();
   });
 
   // `app.tracker_views` turned off (DIRECTION §3): a hidden view gives way to the project.

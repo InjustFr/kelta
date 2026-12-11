@@ -1091,7 +1091,7 @@ Parse/validation error → keep last good config, toast `file:line:col message`,
 
 ### 12.4 Webview crash / hang
 - WebContent termination (Linux `web-process-terminated`, macOS `webViewWebContentProcessDidTerminate`) → reload; views re-attach.
-- `AckTimeout` on any session while the window is visible ⇒ the core pings the window that attached the view (`ui.ping` → `ui_pong`, 2 s). A page that answers loses that one view (`session.view_dropped`: a shown pane attaches again). One that does not answer is reloaded with `?safe=1` (plugin screens not auto-remounted, toast "A plugin screen stopped responding and was closed" when one was open), at most every 5 minutes. A page that starts loading has its window's views detached. One `warn` line per timeout names the session and what was done.
+- `AckTimeout` on any session while the window is visible ⇒ the core pings the window that attached the view (`ui.ping` → `ui_pong`, 2 s). A page that answers loses that one view (`session.view_dropped`: a shown pane attaches again). One that does not answer is reloaded with `?safe=1`, at most every 5 minutes. A page that starts loading has its window's views detached. One `warn` line per timeout names the session and what was done.
 - **Launch crash guard (Linux):** `<data>/launch-guard` written in `pre_init`, removed on `app_ready`. If present at next launch → start once with `linux.graphics` safe profile + banner; twice → print `kelta --safe-graphics` and diagnostics hint to stderr.
 
 ---

@@ -1,30 +1,48 @@
-// A page reload (the desktop reloads a page that stopped answering, #936) comes back where it was.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, waitForAttached } from './helpers';
+import { boot, dispatch, SESSIONS } from './helpers';
 
-const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
+async function openPage(page: Page): Promise<void> {
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+}
 
-test('a reload on a session page comes back to it, terminal attached', async ({ page }) => {
-  await boot(page);
-  const second = panes(page).nth(1);
-  const id = await second.getAttribute('data-pane-id');
-  await second.getByTestId('pane-header').click();
-  await expect
-    .poll(() => page.evaluate(() => window.__kelta!.stores.layout.get('shop')?.tabs.length))
-    .toBeTruthy();
-  const focused = (): Promise<string | null | undefined> =>
-    page.evaluate(() => {
-      const l = window.__kelta!.stores.layout.get('shop');
-      return l?.tabs.find((t) => t.id === l.active_tab)?.focused_pane;
-    });
-  await expect.poll(focused).toBe(id);
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('kelta.place.v1'))).toContain(id!);
-
+const reload = async (page: Page): Promise<void> => {
   await page.reload();
   await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
-  await waitForAttached(page, 2);
+};
 
-  await expect.poll(focused).toBe(id);
-  expect(await page.evaluate(() => window.__kelta!.stores.ui.view)).toBeNull();
+test('a reload on a session page comes back to it, its terminal attached', async ({ page }) => {
+  await boot(page);
+  await openPage(page);
+  await reload(page);
+
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await expect(page.getByTestId('home-row')).toHaveCount(0);
+  await expect(page.getByTestId('session-centre').getByTestId('terminal-pane')).toHaveAttribute(
+    'data-attached',
+    'true',
+  );
+});
+
+test('a reload gives the terminal of the page its focus back', async ({ page }) => {
+  await boot(page);
+  await openPage(page);
+  await page.keyboard.press('t');
+  await expect(page.locator('[data-testid="session-page"] .xterm-helper-textarea')).toBeFocused();
+  await reload(page);
+
+  await expect(page.locator('[data-testid="session-page"] .xterm-helper-textarea')).toBeFocused();
+});
+
+test('closing the page clears what a reload restores', async ({ page }) => {
+  await boot(page);
+  await openPage(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
+  await reload(page);
+
+  await expect(page.getByTestId('session-page')).toHaveCount(0);
 });
