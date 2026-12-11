@@ -1114,6 +1114,22 @@ export function createMockTransport(options: MockOptions = {}): {
     nvim_kept: 0,
     run,
   });
+  const startClaude = (w: WorkItem, newTab = false): WorkItem => {
+    if (w.session_ids.some((sid) => liveSession(sid)?.kind.type === 'claude')) return clone(w);
+    const s = spawn(w.project_id, { type: 'claude' }, null, w.worktree);
+    updateSession(session(s.id), { work_item_id: w.id });
+    w.session_ids = [...w.session_ids.filter((sid) => liveSession(sid)), s.id];
+    const l = openPane(layoutOf(w.project_id), {
+      content: { kind: 'terminal', session_id: s.id },
+      placement: newTab ? 'new_tab' : 'split_right',
+      focus: true,
+      tab_title: newTab ? (w.title ?? w.branch) : null,
+      work_item_id: w.id,
+    }).layout;
+    backendLayoutChange(w.project_id, l);
+    emit({ type: 'work.updated', work: clone(w) });
+    return clone(w);
+  };
   const liveSession = (id: string): SessionInfo | null =>
     state.sessions.find((x) => x.id === id && x.lifecycle === 'live') ?? null;
   const claudeName = (task: string, key: string, title: string, projectName: string): string => {
@@ -2092,6 +2108,15 @@ export function createMockTransport(options: MockOptions = {}): {
         nvim_kept: 0,
         ticket_source: plan.ticket_source ?? null,
       };
+      const max = (state.settings.value as unknown as Settings).claude.max_live;
+      const live = state.sessions.filter((x) => x.kind.type === 'claude' && x.lifecycle === 'live').length;
+      if ('claude.max_live' in state.settings.sources && max > 0 && live >= max) {
+        const pos = Math.max(0, ...state.work.map((x) => (x.state.kind === 'queued' ? x.state.pos + 1 : 0)));
+        item.state = { kind: 'queued', pos };
+        state.work.push(item);
+        emit({ type: 'work.updated', work: clone(item) });
+        return clone(item);
+      }
       const kinds: SessionKind[] =
         plan.template_id === 'claude'
           ? [{ type: 'claude' }]
@@ -2387,26 +2412,9 @@ export function createMockTransport(options: MockOptions = {}): {
       const w = work(id);
       if (w.state.kind !== 'queued') throw err('conflict', 'work item is not queued');
       w.state = { kind: 'active' };
-      emit({ type: 'work.updated', work: clone(w) });
-      return clone(w);
+      return startClaude(w, true);
     },
-    work_start_claude: ({ id }) => {
-      const w = work(id);
-      if (w.session_ids.some((sid) => liveSession(sid)?.kind.type === 'claude')) return clone(w);
-      const s = spawn(w.project_id, { type: 'claude' }, null, w.worktree);
-      updateSession(session(s.id), { work_item_id: w.id });
-      w.session_ids = [...w.session_ids.filter((sid) => liveSession(sid)), s.id];
-      const l = openPane(layoutOf(w.project_id), {
-        content: { kind: 'terminal', session_id: s.id },
-        placement: 'split_right',
-        focus: true,
-        tab_title: null,
-        work_item_id: w.id,
-      }).layout;
-      backendLayoutChange(w.project_id, l);
-      emit({ type: 'work.updated', work: clone(w) });
-      return clone(w);
-    },
+    work_start_claude: ({ id }) => startClaude(work(id)),
     work_queue_front: ({ id }) => {
       const w = work(id);
       if (w.state.kind !== 'queued') throw err('conflict', 'work item is not queued');

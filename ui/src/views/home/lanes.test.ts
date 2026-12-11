@@ -611,14 +611,26 @@ describe('detailOf', () => {
   });
 
   it('an armed item says how it merges, even while Claude works', () => {
-    const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
+    const item = {
+      auto_finish: true,
+      pr_url: null,
+      branch: 'b',
+      project_id: 'shop',
+      state: { kind: 'pr_open' },
+    } as WorkItem;
     const session = { claude: { activity: 'Editing src/a.rs' } } as SessionInfo;
     expect(detailOf(row({ state: 'turn', item }))).toBe('Merging when CI passes');
     expect(detailOf(row({ state: 'working', item, session }))).toBe('Merging when CI passes');
   });
 
   it('the page status drops the state word for the merging clause only', () => {
-    const item = { auto_finish: true, pr_url: null, branch: 'b', project_id: 'shop' } as WorkItem;
+    const item = {
+      auto_finish: true,
+      pr_url: null,
+      branch: 'b',
+      project_id: 'shop',
+      state: { kind: 'pr_open' },
+    } as WorkItem;
     const merging = detailOf(row({ state: 'turn', item }));
     expect(statusOf('Your turn', merging, item)).toBe('Merging when CI passes');
     expect(statusOf('Needs you', 'Run rm?', item)).toBe('Needs you, Run rm?');
@@ -673,5 +685,24 @@ describe('a plain Claude session has no status words (#902)', () => {
     expect(wordOf(r)).toBe('Your turn');
     expect(kindOf(r)).toBe('turn');
     expect(wordOf(row({ state: 'finished', session, run: run('Deploy') }))).toBe('Finished');
+  });
+});
+
+describe('rows of work waiting for Claude (#944)', () => {
+  const waiting = (kind: 'starting' | 'queued') =>
+    ({
+      id: 'w',
+      state: 'working',
+      run: null,
+      session: null,
+      item: { id: 'w', state: kind === 'queued' ? { kind, pos: 0 } : { kind } },
+    }) as HomeRow;
+
+  it('say why Claude is not there and count in no bucket', () => {
+    expect([wordOf(waiting('queued')), wordOf(waiting('starting'))]).toEqual([
+      'Waiting for a Claude slot',
+      'Starting',
+    ]);
+    expect(Object.values(counts([waiting('queued'), waiting('starting')])).every((n) => n === 0)).toBe(true);
   });
 });

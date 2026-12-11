@@ -3253,5 +3253,10 @@
   "Back to Home": "Zurück zu Home",
   "Leave the terminal": "Terminal verlassen",
   "Focus terminal": "Ins Terminal",
-  "Resume it to keep working here.": "Fortsetzen, um hier weiterzuarbeiten."
+  "Resume it to keep working here.": "Fortsetzen, um hier weiterzuarbeiten.",
+  "Waiting for a Claude slot": "Wartet auf einen Claude-Platz",
+  "Waiting for a Claude slot in {project}": "Wartet auf einen Claude-Platz in {project}",
+  "{live} of {max} Claude sessions are running": "{live} von {max} Claude-Sitzungen laufen",
+  "Kelta is making the worktree.": "Kelta legt den Worktree an.",
+  "Starting Claude in {project}": "Claude wird in {project} gestartet"
 }

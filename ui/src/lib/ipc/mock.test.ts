@@ -356,6 +356,12 @@ describe('mock transport', () => {
     });
     const started = await call('work_start', { plan });
     expect(started.session_ids.length).toBeGreaterThan(0);
+    (s.settings.value as unknown as { claude: { max_live: number } }).claude.max_live = 1;
+    s.settings.sources['claude.max_live'] = 'global';
+    const waiting = await call('work_start', { plan });
+    expect([waiting.state.kind, waiting.session_ids]).toEqual(['queued', []]);
+    const now = await call('work_start_now', { id: waiting.id });
+    expect([now.state.kind, now.session_ids.length]).toEqual(['active', 1]);
     const plain = await call('session_spawn', {
       req: { ...(args.session_spawn!.req as object), project_id: 'shop', kind: { type: 'claude' } } as never,
     });

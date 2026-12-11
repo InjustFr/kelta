@@ -11,7 +11,7 @@
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { detailOf } from '../home/lanes';
-  import { canDrop, dropQuestion, dropRow, isRunRow, openRow, type BaseRow } from '../home/rows';
+  import { bareWork, canDrop, dropQuestion, dropRow, isRunRow, openRow, type BaseRow } from '../home/rows';
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
@@ -43,6 +43,7 @@
         : t('Kelta did not start this session'),
   );
   const droppable = $derived(canDrop(row));
+  const noTerminal = $derived(bareWork(row));
   const chord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   const confirming = $derived(inlineConfirm.pending === row.id);
 
@@ -91,7 +92,7 @@
     if (!keys) return;
     const off = pageKeys({
       'decision.choose.1': retry,
-      'decision.choose.2': () => void openRow(row),
+      ...(noTerminal ? {} : { 'decision.choose.2': () => void openRow(row) }),
     });
     return () => {
       off();
@@ -120,9 +121,11 @@
       title={blocked ?? undefined}
       onclick={retry}><span class="num">1</span>{retryLabel(row)}</Button
     >
-    <Button size="sm" data-testid="failed-terminal" onclick={() => void openRow(row)}
-      ><span class="num">2</span>{t('Open terminal')}</Button
-    >
+    {#if !noTerminal}
+      <Button size="sm" data-testid="failed-terminal" onclick={() => void openRow(row)}
+        ><span class="num">2</span>{t('Open terminal')}</Button
+      >
+    {/if}
     {#if droppable}
       <Button size="sm" variant="ghost" {chord} data-testid="failed-drop" onclick={drop}>{t('Drop')}</Button>
       {#if confirming}<InlineConfirm question={dropQuestion(row)} {chord} />{/if}

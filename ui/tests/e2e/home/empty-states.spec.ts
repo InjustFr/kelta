@@ -33,6 +33,8 @@ async function emptyHome(page: Page): Promise<void> {
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
     mock.state.sessions.length = 0;
+    for (const w of mock.state.work)
+      mock.emit({ type: 'work.updated', work: { ...w, state: { kind: 'finished' } } });
     mock.emit({ type: 'outside.removed', id: 'out-1' });
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
@@ -132,6 +134,8 @@ test('the last row dropped under a focused listbox: focus moves to the first con
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
     mock.state.sessions.length = 0;
+    for (const w of mock.state.work)
+      mock.emit({ type: 'work.updated', work: { ...w, state: { kind: 'finished' } } });
     mock.emit({ type: 'outside.removed', id: 'out-1' });
     mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.run_id === 'wf_f6a7b8c9');
     mock.emit({ type: 'workflow.updated', run: {} as never });

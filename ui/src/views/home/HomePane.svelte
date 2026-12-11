@@ -37,7 +37,7 @@
   import NewWorkForm from '../capture/NewWorkForm.svelte';
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
-  import { blockedReason } from '../work/actions';
+  import { blockedReason, runWorkAction } from '../work/actions';
   import { armMerge, disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
@@ -52,6 +52,7 @@
     rowsOf,
     shownState,
     stateTime,
+    uncounted,
     type Lane,
   } from './lanes';
   import {
@@ -62,11 +63,11 @@
     dropped,
     dropRow,
     homeRows,
-    isIdle,
     kindOf,
     openRow,
     sectionOf,
     terminalRows,
+    waitingOf,
     type HomeRow,
   } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
@@ -146,7 +147,10 @@
     const watched = rows.filter((r) => r.terminal != null || r.id === panelId);
     seen = [...seen.filter((r) => !watched.some((w) => w.id === r.id)), ...watched];
     const gone = seen.filter(
-      (r) => held!.includes(r.id) && !dropped.has(r.id) && !rows.some((x) => x.id === r.id),
+      (r) =>
+        held!.includes(r.id) &&
+        !dropped.has(r.id) &&
+        !rows.some((x) => x.id === r.id || (r.item && x.item?.id === r.item.id)),
     );
     return lanes(
       [
@@ -172,9 +176,7 @@
     settled
       .map((l) => {
         const narrowed = (rs: HomeRow[]) =>
-          home.filter
-            ? rs.filter((r) => r.terminal == null && !isIdle(r) && bucketOf(r) === home.filter)
-            : rs;
+          home.filter ? rs.filter((r) => !uncounted(r) && bucketOf(r) === home.filter) : rs;
         return {
           ...l,
           words: phrases(counts(rowsOf(l)))
@@ -344,6 +346,7 @@
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
       },
       'lane.approve': () => {
+        if (cur && curItem && waitingOf(cur) === 'queued') return void runWorkAction('start_now', curItem);
         if (!curItem || approveBlocked) return;
         if (cur && kindOf(cur) === 'review') void armMerge(curItem, t('Approve and merge'));
         else void dispatch('work.merge', { id: curItem.id });
@@ -382,6 +385,7 @@
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => kindOf(r)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
+    ...(cur && waitingOf(cur) === 'queued' ? [{ ids: ['lane.approve'], label: t('Start now') }] : []),
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null

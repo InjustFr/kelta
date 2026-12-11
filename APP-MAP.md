@@ -135,6 +135,7 @@ Root: `shell/Shell.svelte` (`#shell`). It mounts everything below. Tests: `ui/te
 | **A row**: key, title, line track, status word and detail, age, hover tip | `views/home/LaneRow.svelte` `#home-row` | which rows exist: `views/home/rows.ts` (`homeRows`); words: `lanes.ts` (`wordOf`) |
 | The row's track with the dot | `lib/ui/LineTrack.svelte` `#line-track` | position: `lanes.ts` (`trackOf`) |
 | The project's thick line in the left gutter | `lib/ui/LineTrunk.svelte` `#line-trunk` | |
+| **A row of work with no Claude session yet**: "Waiting for a Claude slot, 2 of 3", "Starting", or a failed start; in no headline count. **A** starts a waiting one now | `views/home/rows.ts` (`workRows`, `waitingOf`, `queuePlace`), `views/home/lanes.ts` (`wordOf`, `detailOf`), `views/home/HomePane.svelte` (`lane.approve`) | |
 | **Drop** a row (⌘⌫) and its confirm | `views/home/rows.ts` (`dropRow`, `canDrop`) | |
 | Empty Home: **Add a project to start.**, **Add project...**, **Set up with Claude** | `views/home/HomePane.svelte` (`firstRun`) | |
 | Empty Home with projects: **New work** button and the sample lane | `#home-new-work`, `#home-specimen` | |
@@ -174,7 +175,7 @@ The same form shows in two places: the ⌘N overlay (`views/capture/CaptureOverl
 | **Start** (⌘↩ Claude in a new worktree; ⌘⇧↩ files a ticket and hands it to a workflow) | `-start` |
 | Key hint line | `-keys` |
 | Error and **Open sources** | `-error`, `-sources` |
-| **Starting…** and the log of what was started | `-pending`, `-log`, `-log-line` |
+| **Starting…** and the log of what was started ("Started Claude in {project}", or "Waiting for a Claude slot in {project}" with **Start now**) | `-pending`, `-log`, `-log-line`, `-log-start`; words in `views/capture/startLine.ts` |
 
 ## Session page
 
@@ -227,6 +228,7 @@ The same form shows in two places: the ⌘N overlay (`views/capture/CaptureOverl
 | Reply box with option buttons | | `lib/ui/ClaudeAnswer.svelte` `#claude-answer`, `#claude-menu`, `#claude-reply`; MCP question buttons in `views/work/AskBar.svelte` `#ask` |
 | Workflow run | **Now: {step}**, **Activity** timeline by step, **The run asks**, **What the run returned**, **Log** | `views/session/RunCentre.svelte` `#run-now`, `#run-timeline`, `#run-step`, `#run-question`, `#run-result`, `#run-log`; data in `views/session/run.ts` |
 | Failed | **Why it failed**, **Retry**, **Open terminal**, **Drop**, **Failing checks**, **Log** | `views/session/FailedCentre.svelte` `#failed-centre`, `#failed-retry`, `#failed-terminal`, `#failed-drop`, `#failed-log` |
+| Waiting for a slot, or Starting | **Waiting for a Claude slot**, "{live} of {max} Claude sessions are running", **Start now**, **Finish…** | `views/session/WaitingCentre.svelte` `#waiting-centre`, `#waiting-why`, `#waiting-start`, `#waiting-cancel` (opens the finish dialog) |
 | Parked | **Parked.** and **Resume** | `views/session/SessionPage.svelte` `#session-resume` |
 | Terminal in place | The live terminal | `views/terminal/TerminalPane.svelte` |
 | Ready for review | **The change** (the diff) | `views/session/DiffView.svelte` `#diff-view` |
