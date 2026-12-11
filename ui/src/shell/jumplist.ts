@@ -19,6 +19,18 @@ export const JUMP_CAP = 100;
 // shortcut: localStorage, the contract has no command for the ui_state table (like the render probe);
 // move it there when one lands.
 const KEY = 'kelta.jumplist.v1';
+const PLACE_KEY = 'kelta.place.v1';
+
+function loadPlace(): JumpLoc | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as JumpLoc | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where focus rested when this page was loaded: sessionStorage survives a reload, not a restart. */
+export const placeAtLoad = loadPlace();
 
 const same = (a: JumpLoc | undefined, b: JumpLoc): boolean =>
   !!a && a.project === b.project && a.tab === b.tab && a.pane === b.pane;
@@ -74,6 +86,11 @@ function save(): void {
 }
 
 function recordJump(loc: JumpLoc): void {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(loc));
+  } catch {
+    // storage unavailable: a reload opens where the core left the window
+  }
   if (jumplist.record(loc)) save();
 }
 
@@ -118,6 +135,23 @@ export function backTarget(here: JumpLoc | null): JumpLoc | null {
   return null;
 }
 
+function land(loc: JumpLoc): void {
+  // GLOBAL is no project: landing on its tab shows that view.
+  if (loc.project === GLOBAL) return openView(loc.tab as GlobalView);
+  void activateProject(loc.project);
+  focusPaneById(loc.project, loc.tab, loc.pane);
+}
+
+/** False while the layout of `loc`'s project is still loading. */
+export function placeLoaded(loc: JumpLoc): boolean {
+  return loc.project === GLOBAL || !projects.byId(loc.project)?.open || !!layout.get(loc.project);
+}
+
+/** After a reload: back to `loc` when it still exists. */
+export function restorePlace(loc: JumpLoc): void {
+  if (alive(loc)) land(loc);
+}
+
 /** `nav.back` / `nav.forward`: the previous / next place that still exists. */
 export function navStep(delta: 1 | -1): void {
   flushJump();
@@ -125,11 +159,7 @@ export function navStep(delta: 1 | -1): void {
   for (let loc = jumplist.step(delta); loc; loc = jumplist.step(delta)) {
     if (!alive(loc)) continue;
     save();
-    // GLOBAL is no project: landing on its tab shows that view.
-    if (loc.project === GLOBAL) return openView(loc.tab as GlobalView);
-    void activateProject(loc.project);
-    focusPaneById(loc.project, loc.tab, loc.pane);
-    return;
+    return land(loc);
   }
   jumplist.at = from; // no live place that way: stay put, not on a dead entry
   save();

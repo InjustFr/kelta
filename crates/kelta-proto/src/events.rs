@@ -139,6 +139,12 @@ pub enum UiEvent {
     /// It ended (`SessionEnd`) or its process is gone.
     #[serde(rename = "outside.removed")]
     OutsideRemoved { id: String },
+    /// Liveness probe of a page: it answers with `ui_pong` and the same `nonce`.
+    #[serde(rename = "ui.ping")]
+    Ping { nonce: u64 },
+    /// The core dropped the page's terminal view of a session (its acks stopped): a shown view attaches again.
+    #[serde(rename = "session.view_dropped")]
+    SessionViewDropped { id: SessionId },
     /// A desktop notification was clicked (#647, desktop shell → UI): open what raised it.
     #[serde(rename = "notification.clicked")]
     NotificationClicked {
@@ -171,6 +177,8 @@ impl UiEvent {
             Self::QuitRequested { .. } => "app.quit_requested",
             Self::OutsideUpdated { .. } => "outside.updated",
             Self::OutsideRemoved { .. } => "outside.removed",
+            Self::Ping { .. } => "ui.ping",
+            Self::SessionViewDropped { .. } => "session.view_dropped",
             Self::NotificationClicked { .. } => "notification.clicked",
         }
     }

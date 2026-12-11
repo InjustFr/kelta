@@ -2,7 +2,8 @@
 
 import { t } from '$lib/i18n/index.svelte';
 import type { UiEvent } from '$lib/gen';
-import { connectUiEvents, onAnyUiEvent } from '$lib/ipc/events';
+import { uiPong } from '$lib/ipc/commands';
+import { connectUiEvents, onAnyUiEvent, onUiEvent } from '$lib/ipc/events';
 
 import { AttentionStore } from './attention.svelte';
 import { LayoutStore } from './layout.svelte';
@@ -87,6 +88,7 @@ export function bootstrap(): Promise<BootstrapResult> {
   if (started) return started;
   started = (async () => {
     onAnyUiEvent(applyUiEvent);
+    onUiEvent('ui.ping', (ev) => void uiPong({ nonce: ev.nonce }).catch(() => {}));
     const tasks: [string, Promise<unknown>][] = [
       ['events_subscribe', connectUiEvents()],
       [

@@ -108,6 +108,9 @@ fn on_page_load(w: WebviewWindow, p: PageLoadPayload<'_>) {
         && let Some(b) = w.app_handle().try_state::<Arc<TauriBridge>>()
     {
         b.clear_subscribers(w.label());
+        if let Some(c) = core(w.app_handle()) {
+            c.detach_views_of(w.label());
+        }
     }
 }
 

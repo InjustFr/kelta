@@ -121,6 +121,10 @@ pub(crate) struct SpawnParams {
 }
 
 impl PluginHost {
+    pub fn open_screens(&self) -> usize {
+        self.screens.lock().len()
+    }
+
     pub(crate) fn open_screen(
         &self,
         plugin: &PluginId,

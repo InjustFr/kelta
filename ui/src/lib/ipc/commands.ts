@@ -219,6 +219,7 @@ export interface Commands {
   session_write: { args: { id: SessionId; data: Uint8Array }; result: null };
   session_resize: { args: { id: SessionId; cols: number; rows: number }; result: null };
   session_ack: { args: { id: SessionId; generation: number; bytes: number }; result: null };
+  ui_pong: { args: { nonce: number }; result: null };
   session_kill: { args: { id: SessionId; force: boolean }; result: null };
   session_stop: { args: { id: SessionId }; result: null };
   session_restart: { args: { id: SessionId }; result: SessionInfo };
@@ -514,6 +515,7 @@ export const COMMAND_NAMES = [
   'session_write',
   'session_resize',
   'session_ack',
+  'ui_pong',
   'session_kill',
   'session_stop',
   'session_restart',
@@ -737,6 +739,7 @@ export const sessionSpawnTemplate = wrap('session_spawn_template');
 export const sessionDetach = wrap('session_detach');
 export const sessionResize = wrap('session_resize');
 export const sessionAck = wrap('session_ack');
+export const uiPong = wrap('ui_pong');
 export const sessionKill = wrap('session_kill');
 export const sessionStop = wrap('session_stop');
 export const sessionRestart = wrap('session_restart');

@@ -3594,6 +3594,16 @@ export const uiEventSessionRemoved: UiEvent = {
   "type": "session.removed"
 };
 
+export const uiEventPing: UiEvent = {
+  "nonce": 7,
+  "type": "ui.ping"
+};
+
+export const uiEventSessionViewDropped: UiEvent = {
+  "id": "01928f6e-2b4c-7a10-9c3d-5e6f70819204",
+  "type": "session.view_dropped"
+};
+
 export const uiEventAttentionChanged: UiEvent = {
   "level": "needs_input",
   "needs_input_count": 1,
@@ -4175,6 +4185,8 @@ export const fixtures: Readonly<Record<string, unknown>> = {
   "ctl_response_error": ctlResponseError,
   "ui_event_session_updated": uiEventSessionUpdated,
   "ui_event_session_removed": uiEventSessionRemoved,
+  "ui_event_ping": uiEventPing,
+  "ui_event_session_view_dropped": uiEventSessionViewDropped,
   "ui_event_attention_changed": uiEventAttentionChanged,
   "ui_event_project_updated": uiEventProjectUpdated,
   "ui_event_project_removed": uiEventProjectRemoved,

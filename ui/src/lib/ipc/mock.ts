@@ -1633,6 +1633,7 @@ export function createMockTransport(options: MockOptions = {}): {
       return null;
     },
     session_ack: () => null,
+    ui_pong: () => null,
     session_kill: ({ id }) => {
       session(id);
       state.sessions = state.sessions.filter((s) => s.id !== id);

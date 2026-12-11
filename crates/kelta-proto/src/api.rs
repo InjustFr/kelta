@@ -559,8 +559,8 @@ pub trait UiBridge: Send + Sync {
     fn main_window_visible(&self) -> bool {
         self.window_state().visible
     }
-    /// Hang/crash recovery (§12.4).
-    fn reload_webview(&self, safe: bool);
+    /// Hang/crash recovery (§12.4): reloads the window `label`, the main one when `None`.
+    fn reload_webview(&self, safe: bool, label: Option<&str>);
     /// WebKit helper pids for `perf_snapshot` (macOS WebContent etc.); default none.
     fn webview_pids(&self) -> Vec<u32> {
         Vec::new()

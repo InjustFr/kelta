@@ -12,17 +12,22 @@ export interface FrameDriver {
   cancel(handle: unknown): void;
 }
 
-/** rAF when the page is visible, a one-shot timeout otherwise (rAF is paused in hidden pages). */
+export const FRAME_FALLBACK_MS = 250;
+
+/** rAF raced by a timeout: a frame armed in a page that then hides or is occluded never fires, and acks must not starve. */
 export const browserDriver: FrameDriver = {
   request(callback) {
-    if (
-      typeof requestAnimationFrame === 'function' &&
-      !(typeof document !== 'undefined' && document.hidden)
-    ) {
-      return { raf: requestAnimationFrame(callback) };
+    if (typeof requestAnimationFrame !== 'function' || (typeof document !== 'undefined' && document.hidden)) {
+      return { timeout: setTimeout(callback, 16) };
     }
-    // one-shot: rAF does not fire in hidden pages and acks must not starve
-    return { timeout: setTimeout(callback, 16) };
+    const handle: { raf?: number; timeout?: ReturnType<typeof setTimeout> } = {};
+    const run = (): void => {
+      browserDriver.cancel(handle);
+      callback();
+    };
+    handle.raf = requestAnimationFrame(run);
+    handle.timeout = setTimeout(run, FRAME_FALLBACK_MS);
+    return handle;
   },
   cancel(handle) {
     const h = handle as { raf?: number; timeout?: ReturnType<typeof setTimeout> };

@@ -12,6 +12,7 @@
   import { keyManager } from '$lib/keys';
   import { setLinuxSuper } from '$lib/ui/keymap.svelte';
   import {
+    bootstrap,
     GLOBAL,
     layout,
     projects,
@@ -24,7 +25,7 @@
     type GlobalView,
   } from '$lib/stores';
   import { findTab } from '$lib/layout';
-  import { configFromSettings, terminalPool } from '$lib/terminal';
+  import { configFromSettings, terminalPool, type TerminalView } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
   import type { RunState } from '$lib/state';
   import { resolveTheme } from '$lib/theme';
@@ -53,7 +54,7 @@
   import JumpHud from './JumpHud.svelte';
   import StopConfirm from './StopConfirm.svelte';
   import GlobalHost from './GlobalHost.svelte';
-  import { noteFocus } from './jumplist';
+  import { noteFocus, placeAtLoad, placeLoaded, restorePlace } from './jumplist';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
@@ -224,6 +225,17 @@
     if (project && tab && pane) noteFocus({ project, tab: tab.id, pane: pane.id });
   });
 
+  let placeBack = placeAtLoad === null;
+  let booted = $state(false);
+  void bootstrap().then(() => (booted = true));
+  $effect(() => {
+    if (detached || placeBack || !booted) return;
+    const loc = placeAtLoad;
+    if (!loc || !placeLoaded(loc)) return;
+    placeBack = true;
+    untrack(() => restorePlace(loc));
+  });
+
   // ---- global views ----------------------------------------------------------------------------
 
   // The view shown is the active tab of the built-in GLOBAL layout (`null` = the project): the core
@@ -309,6 +321,9 @@
       prefixHint = hint;
     });
     const offRemoved = onUiEvent('session.removed', (ev) => terminalPool.release(ev.id));
+    const offDropped = onUiEvent('session.view_dropped', (ev) => {
+      void terminalPool.get<TerminalView>(ev.id)?.dropped();
+    });
     const offQuit = onUiEvent('app.quit_requested', (ev) => {
       askQuit(ev).catch((err: unknown) => toasts.error(err, t('Quitting failed')));
     });
@@ -393,6 +408,7 @@
       stopKeys();
       offPrefix();
       offRemoved();
+      offDropped();
       offQuit();
       offOpen();
       offClick();

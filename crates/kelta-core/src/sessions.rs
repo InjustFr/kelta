@@ -32,6 +32,14 @@ use crate::spawn_env::{self, EnvInputs};
 use crate::status::{self, Decision, Heuristic, NotifyKind, SessState};
 use crate::store::q;
 
+const PING_DEADLINE: Duration = Duration::from_secs(2);
+const RELOAD_INTERVAL: Duration = Duration::from_secs(300);
+
+pub(crate) struct Ping {
+    window: Option<String>,
+    tx: tokio::sync::oneshot::Sender<()>,
+}
+
 /// No `SessionStart` within this delay → hooks inactive, heuristic status.
 pub const HOOKS_GRACE: Duration = Duration::from_secs(10);
 /// Heuristic: quiet after output → Done.
@@ -1298,6 +1306,7 @@ impl Core {
         for p in changed {
             self.layout_changed(&p);
         }
+        self.view_owners.lock().remove(id);
         self.emit(UiEvent::SessionRemoved { id: id.clone() });
         self.refresh_attention();
     }
@@ -2032,7 +2041,7 @@ impl Core {
                 self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
             }
             TerminalEvent::Exited { code, signal } => self.on_exited(id, code, signal),
-            TerminalEvent::AckTimeout { .. } => self.on_ack_timeout(),
+            TerminalEvent::AckTimeout { generation } => self.on_ack_timeout(id, generation),
             TerminalEvent::MemoryCapReached { cap_mb } => self.emit(UiEvent::Toast {
                 toast: Toast {
                     action: Some(ToastAction {
@@ -2109,20 +2118,86 @@ impl Core {
         Some(info)
     }
 
-    fn on_ack_timeout(&self) {
+    fn on_ack_timeout(&self, id: &SessionId, generation: u32) {
         let w = self.bridge.window_state();
         if !(w.exists && w.visible) {
             return;
         }
-        {
-            let mut last = self.last_reload.lock();
-            if last.is_some_and(|t| t.elapsed() < Duration::from_secs(30)) {
-                return;
+        let me = self.me.clone();
+        let id = id.clone();
+        self.rt.spawn(async move {
+            if let Some(core) = me.upgrade() {
+                core.handle_ack_timeout(&id, generation).await;
             }
-            *last = Some(Instant::now());
+        });
+    }
+
+    async fn handle_ack_timeout(&self, id: &SessionId, generation: u32) {
+        let owner = self.view_owners.lock().get(id).cloned();
+        if self.page_alive(owner.as_deref()).await {
+            self.terminal.detach(id, generation);
+            self.emit(UiEvent::SessionViewDropped { id: id.clone() });
+            tracing::warn!(session = %id, "ack timeout: the page answers, its view was dropped");
+            return;
         }
-        self.bridge.reload_webview(true);
-        self.emit(UiEvent::Toast { toast: Toast::warn("A plugin screen stopped responding and was closed") });
+        let reload = {
+            let mut last = self.last_reload.lock();
+            let due = last.is_none_or(|t| t.elapsed() >= RELOAD_INTERVAL);
+            if due {
+                *last = Some(tokio::time::Instant::now());
+            }
+            due
+        };
+        if !reload {
+            tracing::warn!(session = %id, "ack timeout: the page does not answer, not reloaded again so soon");
+            return;
+        }
+        tracing::warn!(session = %id, "ack timeout: the page does not answer, reloaded");
+        let screens = self.plugins.open_screens();
+        self.bridge.reload_webview(true, owner.as_deref());
+        if screens > 0 {
+            self.emit(UiEvent::Toast {
+                toast: Toast::warn("A plugin screen stopped responding and was closed"),
+            });
+        }
+    }
+
+    async fn page_alive(&self, window: Option<&str>) -> bool {
+        let nonce = self.ping_nonce.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.pings.lock().insert(nonce, Ping { window: window.map(str::to_owned), tx });
+        self.emit(UiEvent::Ping { nonce });
+        let answered = matches!(tokio::time::timeout(PING_DEADLINE, rx).await, Ok(Ok(())));
+        self.pings.lock().remove(&nonce);
+        answered
+    }
+
+    /// `ui_pong`: the page of `window` answers the probe `nonce`.
+    pub fn ui_pong(&self, nonce: u64, window: &str) {
+        let mut pings = self.pings.lock();
+        if pings.get(&nonce).is_some_and(|p| p.window.as_deref().is_none_or(|w| w == window))
+            && let Some(p) = pings.remove(&nonce)
+        {
+            let _ = p.tx.send(());
+        }
+    }
+
+    /// `window` attached the terminal view of `id`.
+    pub fn note_view_owner(&self, id: &SessionId, window: &str) {
+        self.view_owners.lock().insert(id.clone(), window.to_owned());
+    }
+
+    /// The page of `window` is loading again: its views are dead, a reload starts clean.
+    pub fn detach_views_of(&self, window: &str) {
+        let ids: Vec<SessionId> = {
+            let mut owners = self.view_owners.lock();
+            let ids = owners.iter().filter(|(_, w)| w.as_str() == window).map(|(id, _)| id.clone()).collect();
+            owners.retain(|_, w| w != window);
+            ids
+        };
+        for id in &ids {
+            self.terminal.detach(id, kelta_proto::api::ANY_VIEW);
+        }
     }
 
     fn on_exited(&self, id: &SessionId, code: Option<i32>, signal: Option<i32>) {

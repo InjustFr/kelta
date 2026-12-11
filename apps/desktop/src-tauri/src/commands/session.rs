@@ -39,12 +39,21 @@ pub async fn session_spawn_template(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_attach(
     core: State<'_, Arc<Core>>,
+    window: tauri::WebviewWindow,
     id: SessionId,
     cols: u16,
     rows: u16,
     channel: Channel<InvokeResponseBody>,
 ) -> Res<AttachInfo> {
-    core.session_attach(&id, cols, rows, Box::new(ChannelSink(channel))).await
+    let info = core.session_attach(&id, cols, rows, Box::new(ChannelSink(channel))).await?;
+    core.note_view_owner(&id, window.label());
+    Ok(info)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ui_pong(core: State<'_, Arc<Core>>, window: tauri::WebviewWindow, nonce: u64) -> Res<()> {
+    core.ui_pong(nonce, window.label());
+    Ok(())
 }
 
 #[tauri::command(rename_all = "snake_case")]
