@@ -70,7 +70,9 @@ fn files(wt: &Path) -> BTreeSet<(String, Vec<u8>)> {
 }
 
 fn squash_merge(wt: &Path) -> bool {
-    let Some(tree) = try_git(wt, &["merge-tree", "--write-tree", "origin/main", "HEAD"]) else { return false };
+    let Some(tree) = try_git(wt, &["merge-tree", "--write-tree", "origin/main", "HEAD"]) else {
+        return false;
+    };
     let c = git(wt, &["commit-tree", tree.lines().next().unwrap(), "-p", "origin/main", "-m", "squash"]);
     git(wt, &["push", "-q", "origin", &format!("{c}:refs/heads/main")]);
     true
@@ -136,7 +138,9 @@ async fn one_case(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
                 }
             }
             5 | 6 => {
-                if try_git(&wt, &["push", "-q", "-f", "origin", &format!("HEAD:refs/heads/{branch}")]).is_some() {
+                if try_git(&wt, &["push", "-q", "-f", "origin", &format!("HEAD:refs/heads/{branch}")])
+                    .is_some()
+                {
                     log.push("push".into());
                 }
             }
@@ -194,7 +198,8 @@ async fn one_case(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
         }
     }
     unsaved.retain(|u| {
-        u != "staged.txt" || try_git(&wt, &["diff", "--cached", "--name-only"]).is_some_and(|s| s.contains("staged.txt"))
+        u != "staged.txt"
+            || try_git(&wt, &["diff", "--cached", "--name-only"]).is_some_and(|s| s.contains("staged.txt"))
     });
     let mut it = fx.store.get_item(&item.id).await.unwrap().unwrap();
     if r.one_in(2) {
@@ -209,7 +214,10 @@ async fn one_case(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
         force: false,
         transition_to: None,
     };
-    log.push(format!("Finish (remove worktree {}, delete branch {})", opts.remove_worktree, opts.delete_branch));
+    log.push(format!(
+        "Finish (remove worktree {}, delete branch {})",
+        opts.remove_worktree, opts.delete_branch
+    ));
     let (tips, before) = (tips(&fx.repo, &wt, &branch), files(&wt));
     let checked_out = git(&wt, &["rev-parse", "HEAD"]);
     let refs_before = git(&fx.repo, &["for-each-ref", "refs/heads"]);
@@ -242,10 +250,16 @@ async fn one_case(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
     }
     for t in &tips {
         if !still_has(&fx.repo, &wt, t) {
-            return Err(format!("commit {t} is on no branch any more: {}", git(&fx.repo, &["log", "-1", "--format=%s", t])));
+            return Err(format!(
+                "commit {t} is on no branch any more: {}",
+                git(&fx.repo, &["log", "-1", "--format=%s", t])
+            ));
         }
     }
-    if out.is_ok() && !opts.delete_branch && try_git(&fx.repo, &["rev-parse", "--verify", "-q", &branch]).is_none() {
+    if out.is_ok()
+        && !opts.delete_branch
+        && try_git(&fx.repo, &["rev-parse", "--verify", "-q", &branch]).is_none()
+    {
         return Err("the branch is gone, the user kept it".into());
     }
     Ok(())

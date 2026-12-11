@@ -85,6 +85,10 @@ impl Core {
         id.as_str() == ProjectId::HOME || self.cfg.project(id).is_some()
     }
 
+    pub(crate) fn project_kept(&self, id: &ProjectId) -> bool {
+        self.project_exists(id) || self.cfg.project_unreadable(id)
+    }
+
     pub fn active_project(&self) -> ProjectId {
         self.projects.lock().active.clone().unwrap_or_else(ProjectId::home)
     }

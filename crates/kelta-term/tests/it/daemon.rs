@@ -5,7 +5,7 @@ use std::time::Duration;
 use crate::common::*;
 use kelta_proto::api::TerminalHost;
 use kelta_proto::ids::SessionId;
-use kelta_proto::term::{KillSignal, TerminalLimits};
+use kelta_proto::term::{KillSignal, TerminalEvent, TerminalLimits};
 use kelta_term::PtyTerminalHost;
 use kelta_term::daemon::{self, DaemonTerminalHost};
 
@@ -120,6 +120,21 @@ fn launches_the_keltad_binary() {
         DaemonTerminalHost::connect_or_launch(&sock, exe, &log, &log.with_extension("history")).unwrap();
     assert!(again.stats().sessions.iter().any(|s| s.id.as_str() == "s3"));
     assert!(std::fs::read_to_string(&log).unwrap().contains("keltad started"));
+}
+
+#[test]
+fn a_killed_keltad_loses_its_sessions_instead_of_ending_them() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sock = tmp.path().join("run/keltad.sock");
+    let log = tmp.path().join("logs/keltad.log");
+    let exe = Path::new(env!("CARGO_BIN_EXE_keltad"));
+    let h = DaemonTerminalHost::connect_or_launch(&sock, exe, &log, &log.with_extension("history")).unwrap();
+    let ev = Arc::new(Events::default());
+    h.spawn(spec("s4", "/bin/sleep", &["60"], 80, 24, ev.clone())).unwrap();
+    assert!(daemon::kill_keltad(&sock).is_some());
+    wait_until(T, || ev.all().iter().any(|e| matches!(e, TerminalEvent::Lost)).then_some(()))
+        .expect("the lost connection is reported as Lost");
+    assert!(ev.exited().is_none());
 }
 
 const FAKE_SOCK_ENV: &str = "KELTA_TEST_FAKE_KELTAD_SOCK";

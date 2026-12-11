@@ -130,7 +130,7 @@ impl Conn {
         if !self.closing.load(Ordering::SeqCst) {
             tracing::warn!(sessions = lost.len(), "keltad connection lost");
             for (id, h) in lost {
-                let _ = ev_tx.send((h, id, TerminalEvent::Exited { code: None, signal: None }));
+                let _ = ev_tx.send((h, id, TerminalEvent::Lost));
             }
         }
     }

@@ -726,7 +726,7 @@ impl ConfigService {
         for (stem, path) in paths {
             let old = prev.projects.get(&stem);
             let mut file = self.load_file(&path, FileKind::Project, Some(&stem), old.map(|e| &e.file), ov);
-            if !file.exists {
+            if !file.exists && file.valid {
                 continue;
             }
             let Some(mut cfg) =
@@ -908,5 +908,9 @@ impl SettingsSource for ConfigService {
 
     fn projects(&self) -> Vec<Arc<ProjectConfig>> {
         self.inner.read().projects.values().map(|e| e.config.clone()).collect()
+    }
+
+    fn project_unreadable(&self, id: &ProjectId) -> bool {
+        self.inner.read().rejected.keys().any(|p| p.file_stem().and_then(|s| s.to_str()) == Some(id.as_str()))
     }
 }

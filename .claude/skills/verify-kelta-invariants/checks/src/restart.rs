@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -33,7 +34,33 @@ fn start_keltad(root: &Path) -> JoinHandle<()> {
 }
 
 fn open_app(root: &Path) -> App {
-    let term = DaemonTerminalHost::connect(&Dirs::under(root).keltad_socket()).unwrap();
+    open_app_at(root, &Dirs::under(root).keltad_socket())
+}
+
+fn relay(front: &Path, real: &Path) -> Arc<Mutex<Vec<UnixStream>>> {
+    let l = daemon::bind(front).unwrap();
+    let real = real.to_path_buf();
+    let cut = Arc::new(Mutex::new(Vec::new()));
+    let keep = cut.clone();
+    std::thread::spawn(move || {
+        for app in l.incoming().map_while(Result::ok) {
+            let keltad = UnixStream::connect(&real).unwrap();
+            for (mut from, mut to) in [
+                (app.try_clone().unwrap(), keltad.try_clone().unwrap()),
+                (keltad.try_clone().unwrap(), app.try_clone().unwrap()),
+            ] {
+                std::thread::spawn(move || {
+                    let _ = std::io::copy(&mut from, &mut to);
+                });
+            }
+            keep.lock().unwrap().extend([app, keltad]);
+        }
+    });
+    cut
+}
+
+fn open_app_at(root: &Path, sock: &Path) -> App {
+    let term = DaemonTerminalHost::connect(sock).unwrap();
     let mut deps = CoreDeps::new(Dirs::under(root), CliArgs::default(), FakeUiBridge::new());
     deps.terminal = Some(term.clone());
     deps.secrets = Some(FakeSecrets::new());
@@ -160,7 +187,10 @@ fn compare(app: &App, mine: &BTreeMap<SessionId, Mine>) -> Result<(), String> {
             return Err(format!("session {id} ({:?} of {}) is gone", want.kind, want.project));
         };
         if (&s.project_id, &s.kind, &s.name) != (&want.project, &want.kind, &want.name) {
-            return Err(format!("session {id} came back as {:?} {:?} {:?}, was {want:?}", s.project_id, s.kind, s.name));
+            return Err(format!(
+                "session {id} came back as {:?} {:?} {:?}, was {want:?}",
+                s.project_id, s.kind, s.name
+            ));
         }
         let want_life = if want.running { Lifecycle::Live } else { Lifecycle::Dormant };
         if s.lifecycle != want_life {
@@ -171,7 +201,8 @@ fn compare(app: &App, mine: &BTreeMap<SessionId, Mine>) -> Result<(), String> {
             return Err(format!("session {id}: pane shown {shown}, expected {}", want.in_layout));
         }
     }
-    let extra: Vec<_> = app.core.session_list(None).into_iter().filter(|s| !mine.contains_key(&s.id)).collect();
+    let extra: Vec<_> =
+        app.core.session_list(None).into_iter().filter(|s| !mine.contains_key(&s.id)).collect();
     if let Some(s) = extra.first() {
         return Err(format!("session {} ({:?}) is back although the user closed it", s.id, s.kind));
     }
@@ -298,7 +329,7 @@ async fn a_claude(root: &Path) -> (App, SessionId, JoinHandle<()>) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn finding_a_broken_project_file_at_start_keeps_the_sessions() {
+async fn a_broken_project_file_at_start_keeps_the_sessions() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let (app, id, keltad) = a_claude(root).await;
@@ -313,21 +344,36 @@ async fn finding_a_broken_project_file_at_start_keeps_the_sessions() {
     let app = open_app(root);
     let running = app.term.stats().sessions.len();
     app.quit_keeping_sessions().await;
+    std::fs::write(&file, b"\xff").unwrap();
+    let app = open_app(root);
+    app.quit_keeping_sessions().await;
     std::fs::write(&file, good).unwrap();
     let app = open_app(root);
     let after = app.lifecycle(&id);
     let still = eventually(|| app.term.stats().sessions.is_empty()).await;
     app.quit_stopping_sessions(keltad).await;
-    assert_eq!(after, Some(Lifecycle::Live), "file repaired, session gone ({running} in keltad just after the start, process ended: {still})");
+    assert_eq!(
+        after,
+        Some(Lifecycle::Live),
+        "file repaired, session gone ({running} in keltad just after the start, process ended: {still})"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn finding_the_daemon_dying_keeps_the_sessions() {
+async fn the_daemon_dying_keeps_the_sessions() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    let (app, id, keltad) = a_claude(root).await;
-    let killer = DaemonTerminalHost::connect(&Dirs::under(root).keltad_socket()).unwrap();
-    killer.shutdown();
+    write_project(root, "shop");
+    let keltad = start_keltad(root);
+    let real = Dirs::under(root).keltad_socket();
+    let front = root.join("relay.sock");
+    let cut = relay(&front, &real);
+    let app = open_app_at(root, &front);
+    let id = app.core.session_spawn(request(&ProjectId::new("shop"), SessionKind::Claude)).await.unwrap().id;
+    for s in cut.lock().unwrap().iter() {
+        let _ = s.shutdown(std::net::Shutdown::Both);
+    }
+    DaemonTerminalHost::connect(&real).unwrap().shutdown();
     assert!(eventually(|| app.lifecycle(&id) == Some(Lifecycle::Exited)).await);
     app.quit_keeping_sessions().await;
     tokio::task::spawn_blocking(move || keltad.join()).await.unwrap().unwrap();
@@ -336,4 +382,17 @@ async fn finding_the_daemon_dying_keeps_the_sessions() {
     let after = app.lifecycle(&id);
     app.quit_stopping_sessions(keltad).await;
     assert_eq!(after, Some(Lifecycle::Dormant), "the Claude session is not offered again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_project_loses_its_sessions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (app, id, keltad) = a_claude(root).await;
+    app.quit_keeping_sessions().await;
+    std::fs::remove_file(project_file(root, "shop")).unwrap();
+    let app = open_app(root);
+    let after = app.lifecycle(&id);
+    app.quit_stopping_sessions(keltad).await;
+    assert_eq!(after, None, "the project is gone, its session is still offered");
 }

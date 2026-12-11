@@ -202,6 +202,9 @@ pub trait SettingsSource: Send + Sync {
     fn effective(&self, project: Option<&ProjectId>) -> Arc<Settings>;
     fn project(&self, id: &ProjectId) -> Option<Arc<ProjectConfig>>;
     fn projects(&self) -> Vec<Arc<ProjectConfig>>;
+    fn project_unreadable(&self, _id: &ProjectId) -> bool {
+        false
+    }
 }
 
 #[async_trait]

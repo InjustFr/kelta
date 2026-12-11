@@ -24,7 +24,11 @@ fn run(sid: &str) -> RunClaim {
 }
 
 fn session(fx: &Fx, sid: &str) {
-    fx.core.insert_session(SessionInfo { id: SessionId::new(sid), name: sid.into(), ..samples::session_info() });
+    fx.core.insert_session(SessionInfo {
+        id: SessionId::new(sid),
+        name: sid.into(),
+        ..samples::session_info()
+    });
 }
 
 fn worktree(fx: &Fx, branch: &str) -> PathBuf {
@@ -39,9 +43,9 @@ fn ticket(n: u32) -> TicketRef {
 
 fn still_bobs(w: &WorkItem) -> bool {
     w.state != WorkState::Finished
-        && w.run.as_ref().is_some_and(|r| {
-            r.state == RunState::Running && r.session_id == Some(SessionId::new("bob"))
-        })
+        && w.run
+            .as_ref()
+            .is_some_and(|r| r.state == RunState::Running && r.session_id == Some(SessionId::new("bob")))
 }
 
 #[tokio::test]
@@ -51,7 +55,8 @@ async fn sweep_keeps_the_claim_taken_while_it_waits() {
         session(&fx, s);
     }
     let w = fx.service();
-    let other = w.claim(&project(), ticket(141), Some(worktree(&fx, "feat/other")), None, run("zoe")).await.unwrap();
+    let other =
+        w.claim(&project(), ticket(141), Some(worktree(&fx, "feat/other")), None, run("zoe")).await.unwrap();
     let old = worktree(&fx, "feat/old");
     let anns = w.claim(&project(), ticket(142), Some(old.clone()), None, run("ann")).await.unwrap();
     assert!(other.id < anns.id, "the sweep reads the other ticket first");
@@ -67,14 +72,23 @@ async fn sweep_keeps_the_claim_taken_while_it_waits() {
         async move { w.finish_stale_claims().await }
     });
     gate.reached().await;
-    let bobs = w.claim(&project(), ticket(142), Some(worktree(&fx, "feat/new")), None, run("bob")).await.unwrap();
+    let bobs =
+        w.claim(&project(), ticket(142), Some(worktree(&fx, "feat/new")), None, run("bob")).await.unwrap();
     assert!(still_bobs(&bobs));
     gate.open();
     sweep.await.unwrap().unwrap();
 
     let now = fx.store.get_item(&bobs.id).await.unwrap().unwrap();
-    let report = w.report("SHOP-142", Some("Code".into()), RunState::Running, None, None, Some(&SessionId::new("bob"))).await;
-    assert!(still_bobs(&now), "Bob's claim was ended: {:?} {:?}; report_progress says {:?}", now.state, now.run, report.err());
+    let report = w
+        .report("SHOP-142", Some("Code".into()), RunState::Running, None, None, Some(&SessionId::new("bob")))
+        .await;
+    assert!(
+        still_bobs(&now),
+        "Bob's claim was ended: {:?} {:?}; report_progress says {:?}",
+        now.state,
+        now.run,
+        report.err()
+    );
 }
 
 #[tokio::test]
@@ -91,7 +105,8 @@ async fn release_keeps_the_claim_taken_meanwhile() {
         async move { w.release("SHOP-142", None, Some(&SessionId::new("ann"))).await }
     });
     gate.reached().await;
-    let bobs = w.claim(&project(), ticket(142), Some(worktree(&fx, "feat/new")), None, run("bob")).await.unwrap();
+    let bobs =
+        w.claim(&project(), ticket(142), Some(worktree(&fx, "feat/new")), None, run("bob")).await.unwrap();
     assert!(still_bobs(&bobs));
     gate.open();
     release.await.unwrap().unwrap();
@@ -162,7 +177,11 @@ async fn one_day(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
                 let got = claim(s).await;
                 log.push(format!("{s} claims {key}: {}", got.is_ok()));
                 if got.is_ok() != told.may_claim(t, s) {
-                    return Err(format!("{s} claiming {key} got {:?}, holder {:?}", got.err(), told.holder.get(&t)));
+                    return Err(format!(
+                        "{s} claiming {key} got {:?}, holder {:?}",
+                        got.err(),
+                        told.holder.get(&t)
+                    ));
                 }
                 if got.is_ok() {
                     told.claimed(t, s);
@@ -173,7 +192,11 @@ async fn one_day(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
                 let got = w.report(&key, None, RunState::Running, None, None, Some(&me)).await;
                 log.push(format!("{s} reports on {key}: {}", got.is_ok()));
                 if got.is_ok() != (told.holder.contains_key(&t) && told.may_take(t, s)) {
-                    return Err(format!("{s}'s report got {:?}, holder {:?}", got.err(), told.holder.get(&t)));
+                    return Err(format!(
+                        "{s}'s report got {:?}, holder {:?}",
+                        got.err(),
+                        told.holder.get(&t)
+                    ));
                 }
                 if got.is_ok() {
                     told.holder.insert(t, s);
@@ -184,7 +207,11 @@ async fn one_day(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
                 let got = w.release(&key, None, Some(&me)).await;
                 log.push(format!("{s} releases {key}: {}", got.is_ok()));
                 if got.is_ok() != (told.holder.contains_key(&t) && told.may_take(t, s)) {
-                    return Err(format!("{s}'s release got {:?}, holder {:?}", got.err(), told.holder.get(&t)));
+                    return Err(format!(
+                        "{s}'s release got {:?}, holder {:?}",
+                        got.err(),
+                        told.holder.get(&t)
+                    ));
                 }
                 if got.is_ok() {
                     told.holder.remove(&t);
@@ -214,11 +241,18 @@ async fn one_day(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
         for t in TICKETS {
             let held: Vec<&WorkItem> = rows
                 .iter()
-                .filter(|w| w.state != WorkState::Finished && w.ticket.as_ref().is_some_and(|x| x.key == format!("SHOP-{t}")))
+                .filter(|w| {
+                    w.state != WorkState::Finished
+                        && w.ticket.as_ref().is_some_and(|x| x.key == format!("SHOP-{t}"))
+                })
                 .collect();
             let owner = held.first().and_then(|w| w.run.as_ref()?.session_id.clone());
             if held.len() > 1 || owner != told.holder.get(&t).map(|s| SessionId::new(*s)) {
-                return Err(format!("SHOP-{t} has {} open rows, held by {owner:?}; sessions were told {:?}", held.len(), told.holder.get(&t)));
+                return Err(format!(
+                    "SHOP-{t} has {} open rows, held by {owner:?}; sessions were told {:?}",
+                    held.len(),
+                    told.holder.get(&t)
+                ));
             }
         }
     }

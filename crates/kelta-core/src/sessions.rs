@@ -102,6 +102,7 @@ pub struct SessionEntry {
     pub kill_requested: bool,
     pub restarting: bool,
     pub parking: bool,
+    pub lost: bool,
     pub restoring: bool,
     pub http_ref: bool,
     pub heuristic: bool,
@@ -319,7 +320,7 @@ impl Core {
             if restore == RestorePolicy::None
                 || mode == RestoreMode::None
                 || row.lifecycle == "exited"
-                || !self.project_exists(&row.project_id)
+                || !self.project_kept(&row.project_id)
             {
                 self.delete_row(&row.id);
                 continue;
@@ -388,6 +389,7 @@ impl Core {
                 kill_requested: false,
                 restarting: false,
                 parking: false,
+                lost: false,
                 restoring: false,
                 http_ref: false,
                 heuristic: false,
@@ -505,7 +507,7 @@ impl Core {
     pub(crate) fn persist_session(&self, id: &SessionId) {
         let row = {
             let s = self.sessions.lock();
-            s.get(id).map(|e| e.row(lifecycle_str(e.info.lifecycle)))
+            s.get(id).map(|e| e.row(if e.lost { "dormant" } else { lifecycle_str(e.info.lifecycle) }))
         };
         match row {
             Some(Ok(r)) => self.store.exec("session_put", move |c| q::session_put(c, &r)),
@@ -934,6 +936,7 @@ impl Core {
                 kill_requested: false,
                 restarting: false,
                 parking: false,
+                lost: false,
                 restoring: s.get(&id).is_some_and(|e| e.restoring),
                 http_ref,
                 heuristic: false,
@@ -1890,6 +1893,12 @@ impl Core {
                 self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
             }
             TerminalEvent::Exited { code, signal } => self.on_exited(id, code, signal),
+            TerminalEvent::Lost => {
+                if let Some(e) = self.sessions.lock().get_mut(id) {
+                    e.lost = true;
+                }
+                self.on_exited(id, None, None);
+            }
             TerminalEvent::AckTimeout { generation } => self.on_ack_timeout(id, generation),
             TerminalEvent::MemoryCapReached { cap_mb } => self.emit(UiEvent::Toast {
                 toast: Toast {
@@ -2190,7 +2199,8 @@ impl Core {
             .values()
             .filter(|e| e.info.lifecycle != Lifecycle::Dormant)
             .map(|e| {
-                let keep = e.info.lifecycle == Lifecycle::Live && e.restore != RestorePolicy::None;
+                let keep =
+                    (e.info.lifecycle == Lifecycle::Live || e.lost) && e.restore != RestorePolicy::None;
                 (e.info.id.clone(), keep && (restoring || !persistent))
             })
             .collect();
