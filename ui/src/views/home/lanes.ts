@@ -6,7 +6,18 @@ import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
 import { questionOf } from '../work/phase';
-import { DECISION_WORD, inLane, isIdle, isPlain, isRunRow, kindOf, sectionOf, type HomeRow } from './rows';
+import {
+  DECISION_WORD,
+  inLane,
+  isIdle,
+  isPlain,
+  isRunRow,
+  kindOf,
+  queuePlace,
+  sectionOf,
+  waitingOf,
+  type HomeRow,
+} from './rows';
 
 const STATE_LINE: Record<RunState, LineState> = {
   needs: 'needs',
@@ -26,6 +37,8 @@ export const shownState = (r: Pick<HomeRow, 'state' | 'item'>): RunState =>
 export const wordOf = (r: Pick<HomeRow, 'state' | 'item' | 'session' | 'run' | 'terminal'>): string => {
   if (kindOf(r) === 'review') return DECISION_WORD.review;
   if (isIdle(r)) return '';
+  const waiting = waitingOf(r);
+  if (waiting) return waiting === 'queued' ? msg('Waiting for a Claude slot') : msg('Starting');
   return isPlain(r) && r.state === 'needs' ? msg('Asks you') : STATE_WORD[shownState(r)];
 };
 
@@ -61,12 +74,15 @@ export function detailOf(
   r: Pick<HomeRow, 'id' | 'state' | 'run' | 'session' | 'item' | 'sending'>,
 ): string | null {
   if (r.sending) return t('Sending…');
+  const place = waitingOf(r) === 'queued' && r.item ? queuePlace(r.item) : null;
+  if (place) return t('{i} of {n}', place);
   if (r.item?.auto_finish && (r.state === 'turn' || r.state === 'working')) return mergingWord(r.item);
   if (r.state === 'working') return r.session?.claude?.activity ?? null;
   if (r.state === 'needs' && r.session) return questionOf(r.session)?.question ?? null;
   if (r.state === 'turn' && r.item && reviewing(r.item, 'turn')) return shipBlock(r.item);
   if (r.state !== 'failed' && r.state !== 'finished') return null;
   if (r.run && isRunRow(r)) return reasonOfRun(r.run);
+  if (!r.session && r.item?.state.kind === 'failed') return r.item.state.message;
   return r.session ? reasonOf(r.session) : null;
 }
 
@@ -89,7 +105,7 @@ export function counts(
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
-    if (r.terminal != null || isIdle(r)) continue;
+    if (r.terminal != null || isIdle(r) || waitingOf(r)) continue;
     const b = bucketOf(r);
     if (b !== 'done' || (r.run && !isStopped(r))) c[b]++;
   }

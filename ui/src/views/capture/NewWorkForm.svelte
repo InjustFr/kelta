@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
-  import type { ProjectId, SessionId, Ticket, WorkflowInfo } from '$lib/gen';
+  import type { ProjectId, SessionId, Ticket, WorkflowInfo, WorkItemId } from '$lib/gen';
   import { stateOf, type RunState } from '$lib/state';
   import {
     openExternal,
@@ -12,6 +12,7 @@
     trackerCreate,
     workPlan,
     workStart,
+    workStartNow,
     workflowRun,
     workflowsIn,
   } from '$lib/ipc/commands';
@@ -31,6 +32,7 @@
   import { homeRows } from '../home/rows';
   import { openContent } from '../work/nav';
   import { captureProject, projectPick } from './lane.svelte';
+  import { startLine } from './startLine';
 
   interface Props {
     prefix: 'capture' | 'home-capture';
@@ -79,9 +81,15 @@
   $effect(() => {
     if (text.trim() !== '' && failure === emptyMsg) failure = null;
   });
-  let log = $state<{ icon: string; text: string; open: (() => void) | null; session: SessionId | null }[]>(
-    [],
-  );
+  let log = $state<
+    {
+      icon: string;
+      text: string;
+      open: (() => void) | null;
+      session: SessionId | null;
+      item?: { id: WorkItemId; project: string };
+    }[]
+  >([]);
 
   const hasRepo = $derived((projects.byId(projectId)?.repos.length ?? 0) > 0);
   const projectName = $derived(projects.byId(projectId)?.name ?? projectId);
@@ -204,6 +212,7 @@
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
+      let started: { id: WorkItemId; project: string } | undefined;
       if ((projects.byId(projectId)?.repos.length ?? 0) > 0) {
         const plan = await workPlan({
           project_id: projectId,
@@ -223,6 +232,7 @@
           focusPaneById(projectId, before.id, pane.id);
         }
         sessionId = item.session_ids[0] ?? null;
+        started = { id: item.id, project: name };
       } else {
         // No repo (Home): no worktree to make, Claude starts in the project folder.
         const created = await sessionSpawnTemplate({
@@ -247,9 +257,10 @@
         ...log,
         {
           icon: ICON_FOR.claude,
-          text: t('Started Claude in {project}', { project: name }),
+          text: startLine(null, name).text,
           open: id ? () => open(id) : null,
           session: id,
+          item: started,
         },
       ];
     } catch (err) {
@@ -261,6 +272,14 @@
       text = text ? `${text}\n${task}` : task;
     } finally {
       pending -= 1;
+    }
+  }
+
+  async function startNow(id: WorkItemId): Promise<void> {
+    try {
+      work.upsert(await workStartNow({ id }));
+    } catch (err) {
+      toasts.error(err, t('Start now'));
     }
   }
 
@@ -360,14 +379,27 @@
   {#if log.length > 0}
     <ul class="log" data-testid="{prefix}-log" aria-live="polite">
       {#each log as entry, i (i)}
+        {@const item = entry.item ? work.get(entry.item.id) : null}
+        {@const line = item ? startLine(item, entry.item!.project) : null}
+        {@const sid = entry.session ?? item?.session_ids[0] ?? null}
         <li data-testid="{prefix}-log-line">
           <Icon name={entry.icon} size={14} />
-          {#if entry.open}
+          {#if sid}
+            <button type="button" class="k-link" onclick={() => open(sid)}>{line?.text ?? entry.text}</button>
+          {:else if entry.open}
             <button type="button" class="k-link" onclick={entry.open}>{entry.text}</button>
           {:else}
-            {entry.text}
+            {line?.text ?? entry.text}
           {/if}
-          {#if entry.session}<StateIcon state={stateOfId(entry.session)} label />{/if}
+          {#if line?.queued && item}
+            <button
+              type="button"
+              class="k-link"
+              data-testid="{prefix}-log-start"
+              onclick={() => void startNow(item.id)}>{t('Start now')}</button
+            >
+          {/if}
+          {#if sid}<StateIcon state={stateOfId(sid)} label />{/if}
         </li>
       {/each}
     </ul>

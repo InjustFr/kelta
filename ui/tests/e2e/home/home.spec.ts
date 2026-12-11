@@ -1971,3 +1971,50 @@ test('at 1100px the column collapses: the projects list sits under the lanes and
     .click();
   await expect(page.locator('#capture-project')).toHaveValue('billing');
 });
+
+test('work waiting for a Claude slot has a row at once, says so in New work, and Start now starts it (#944)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    (
+      window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+    ).claude.max_live = 1;
+    window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+  });
+  const field = page.locator('#home-capture-text');
+  await field.fill('Speed up search');
+  await page.keyboard.press('Control+Enter');
+  const line = page.getByTestId('home-capture-log-line');
+  await expect(line).toContainText('Waiting for a Claude slot in');
+  const queued = lane(page, 'shop').locator('[data-testid="home-row"]', {
+    hasText: 'Waiting for a Claude slot',
+  });
+  await expect(queued).toHaveCount(1);
+  await expect(queued).toContainText('Speed up search');
+  await page.getByTestId('home-capture-log-start').click();
+  await expect(line).toContainText('Started Claude in');
+  await expect(lane(page, 'shop').getByText('Waiting for a Claude slot')).toHaveCount(0);
+  await expect(
+    lane(page, 'shop').locator('[data-testid="home-row"]', { hasText: 'Speed up search' }),
+  ).toHaveCount(1);
+});
+
+test('a waiting row opens a page that says why, with Start now (#944)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    (
+      window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+    ).claude.max_live = 1;
+    window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+  });
+  await page.locator('#home-capture-text').fill('Index the docs');
+  await page.keyboard.press('Control+Enter');
+  const queued = lane(page, 'shop').locator('[data-testid="home-row"]', {
+    hasText: 'Waiting for a Claude slot',
+  });
+  await queued.click();
+  await expect(page.getByTestId('waiting-why')).toContainText('Claude sessions are running');
+  await page.getByTestId('waiting-start').click();
+  await expect(page.getByTestId('waiting-centre')).toHaveCount(0);
+});

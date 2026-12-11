@@ -38,7 +38,7 @@
   import NewWorkForm from '../capture/NewWorkForm.svelte';
   import { openPage } from '../session/page';
   import { shipBlock } from '../session/review.svelte';
-  import { blockedReason } from '../work/actions';
+  import { blockedReason, runWorkAction } from '../work/actions';
   import { armMerge, disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
@@ -68,6 +68,7 @@
     openRow,
     sectionOf,
     terminalRows,
+    waitingOf,
     type HomeRow,
   } from './rows';
   import SinceYouLooked from './SinceYouLooked.svelte';
@@ -356,6 +357,7 @@
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
       },
       'lane.approve': () => {
+        if (cur && curItem && waitingOf(cur) === 'queued') return void runWorkAction('start_now', curItem);
         if (!curItem || approveBlocked) return;
         if (cur && kindOf(cur) === 'review') void armMerge(curItem, t('Approve and merge'));
         else void dispatch('work.merge', { id: curItem.id });
@@ -395,6 +397,7 @@
     ...(decision?.footerKeys() ?? []),
     ...(visible.some((r) => kindOf(r)) ? [{ ids: ['decision.next'] }] : []),
     ...(curItem && !blockedReason('review_diff', curItem) ? [{ ids: ['lane.diff'] }] : []),
+    ...(cur && waitingOf(cur) === 'queued' ? [{ ids: ['lane.approve'], label: t('Start now') }] : []),
     ...(curItem && !approveBlocked && !blockedReason('merge', curItem) ? [{ ids: ['lane.approve'] }] : []),
     ...(dropTarget && canDrop(dropTarget) ? [{ ids: ['lane.drop'] }] : []),
     ...(toasts.undoId !== null

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
+import type { ProjectInfo, SessionInfo, WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo, sessionInfo, toolInfos } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -22,7 +22,7 @@ import '../../shell/actions';
 import { hud } from '../../shell/hud.svelte';
 import { FINISHED_LIST_MS } from '$lib/state';
 import { prOf } from '../work/live';
-import { counts, trackOf } from './lanes';
+import { counts, detailOf, trackOf, wordOf } from './lanes';
 import {
   canDrop,
   decisions,
@@ -36,6 +36,7 @@ import {
   nextAttention,
   projectOfCwd,
   terminalRows,
+  waitingOf,
 } from './rows';
 
 let mock: MockControls;
@@ -72,6 +73,7 @@ describe('nextAttention (⌘J)', () => {
 
   it('says so when nothing waits', async () => {
     sessions.byId = {};
+    work.byId = {};
     workflowRuns.list = [];
     await nextAttention();
     expect(hud.text).toBe('nothing waiting');
@@ -638,5 +640,51 @@ describe('the decision queue (#656)', () => {
     await reviews.load({ kind: 'all' }, 'authored');
     mutate();
     expect(kindOf(homeRows().find((r) => r.id.endsWith('0008'))!)).toBeNull();
+  });
+});
+
+describe('work waiting for Claude (#944)', () => {
+  const item = () => work.all[0]!;
+  const as = (state: WorkItem['state']): WorkItem => {
+    const w = { ...item(), state, session_ids: [] };
+    for (const x of Object.values(sessions.byId)) if (x.work_item_id === w.id) delete sessions.byId[x.id];
+    return w;
+  };
+  const mine = (id: string) => homeRows().filter((r) => r.id === id || r.item?.id === id);
+
+  it('a queued then starting then running item is one row throughout, and counts nowhere', () => {
+    const w = as({ kind: 'queued', pos: 0 });
+    work.upsert(w);
+    expect(mine(w.id).map((r) => [r.id, waitingOf(r), wordOf(r)])).toEqual([
+      [w.id, 'queued', 'Waiting for a Claude slot'],
+    ]);
+    expect(Object.values(counts(mine(w.id))).reduce((a, b) => a + b, 0)).toBe(0);
+    work.upsert({ ...w, state: { kind: 'starting' } });
+    expect(mine(w.id).map((r) => [waitingOf(r), wordOf(r)])).toEqual([['starting', 'Starting']]);
+    const claude = { ...sessionInfo, id: 's-new', work_item_id: w.id, lifecycle: 'live' as const };
+    sessions.byId[claude.id] = claude;
+    work.upsert({ ...w, state: { kind: 'active' }, session_ids: [claude.id] });
+    expect(mine(w.id).map((r) => r.id)).toEqual([claude.id]);
+  });
+
+  it('a queued row says its place when several wait', () => {
+    const a = as({ kind: 'queued', pos: 0 });
+    const b = { ...a, id: 'q2', state: { kind: 'queued' as const, pos: 1 } };
+    work.upsert(a);
+    work.upsert(b);
+    expect(detailOf(mine('q2')[0]!)).toBe('2 of 2');
+    expect(detailOf(mine(a.id)[0]!)).toBe('1 of 2');
+  });
+
+  it('a failed start keeps its row with its message', () => {
+    const w = as({ kind: 'failed', step: 'worktree', message: 'no space left' });
+    work.upsert(w);
+    const row = mine(w.id)[0]!;
+    expect([row.id, row.state, kindOf(row), detailOf(row)]).toEqual([
+      w.id,
+      'failed',
+      'failed',
+      'no space left',
+    ]);
   });
 });

@@ -85,6 +85,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const mock = window.__keltaMock!;
         for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
         mock.state.sessions.length = 0;
+        for (const w of mock.state.work)
+          mock.emit({ type: 'work.updated', work: { ...w, state: { kind: 'finished' } } });
         mock.emit({ type: 'outside.removed', id: 'out-1' });
         mock.state.workflowRuns.length = 0;
         mock.emit({ type: 'workflow.updated', run: {} as never });

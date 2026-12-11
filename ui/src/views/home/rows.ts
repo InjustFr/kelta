@@ -28,7 +28,8 @@ import { flushJump } from '../../shell/jumplist';
 import { sessionTitle } from '../../shell/labels';
 import { closePaneAndStop, railProjects, revealSession } from '../../shell/nav';
 import { jumpOutside } from '../inbox/now';
-import { prOf, sessionWorkTitle } from '../work/live';
+import { openContent } from '../work/nav';
+import { prOf, sessionWorkTitle, workTitle } from '../work/live';
 import { shipState } from '../work/phase';
 
 /** Group order: what needs you first. */
@@ -212,6 +213,48 @@ export function newestRuns(runs: readonly WorkflowRecentRun[]): WorkflowRecentRu
   });
 }
 
+export const waitingOf = (r: Pick<BaseRow, 'session' | 'run' | 'item'>): 'starting' | 'queued' | null => {
+  const k = r.session || r.run ? null : r.item?.state.kind;
+  return k === 'starting' || k === 'queued' ? k : null;
+};
+
+export function queuePlace(item: WorkItem): { i: number; n: number } | null {
+  const pos = (w: WorkItem) => (w.state.kind === 'queued' ? w.state.pos : 0);
+  const queue = work.all
+    .filter((w) => w.state.kind === 'queued')
+    .sort((a, b) => pos(a) - pos(b) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  const i = queue.findIndex((w) => w.id === item.id);
+  return i < 0 || queue.length < 2 ? null : { i: i + 1, n: queue.length };
+}
+
+function workRows(listed: readonly SessionInfo[]): BaseRow[] {
+  return work.all
+    .filter(
+      (w) =>
+        ['starting', 'queued', 'failed'].includes(w.state.kind) &&
+        isOpen(w.project_id) &&
+        !listed.some((s) => s.work_item_id === w.id),
+    )
+    .map((w) => {
+      const key = w.ticket?.key ?? null;
+      const name = workTitle(w);
+      const at = Date.parse(w.created_at);
+      return {
+        id: w.id,
+        state: w.state.kind === 'failed' ? ('failed' as const) : ('working' as const),
+        title: key && name.startsWith(key) ? name.slice(key.length).trim() || name : name,
+        key,
+        project: projects.byId(w.project_id),
+        started: at,
+        since: at,
+        session: null,
+        outside: null,
+        run: null,
+        item: w,
+      };
+    });
+}
+
 /** `asked` keeps every run as its own row (the palette finds every run). A live run that is the sole run of the listed Needs-you session Kelta spawned to host it is that session's decision: one row (#612, #651); an orchestrator's several runs stay listed (#919). Its ended runs stay their own rows (#814). */
 export function homeRows(now = Date.now(), asked = false): BaseRow[] {
   const listed = listedSessions(sessions.all, isOpen, now);
@@ -244,6 +287,7 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
         item: (s.work_item_id && work.get(s.work_item_id)) || null,
       };
     }),
+    ...workRows(listed),
     ...sessions.elsewhere.map((o) => ({
       id: o.id,
       state: stateOfOutside(o),
@@ -299,9 +343,12 @@ export function dropBlocked(r: {
   id: string;
   session: SessionInfo | null;
   run: Pick<WorkflowRecentRun, 'run_id' | 'status'> | null;
+  item?: Pick<WorkItem, 'state'> | null;
 }): string | null {
   if (r.run && isRunRow(r)) return r.run.status == null ? t('Stop the run first, then drop it') : null;
-  return r.session ? null : t('Only a Claude session Kelta started can be dropped');
+  return r.session || r.item?.state.kind === 'failed'
+    ? null
+    : t('Only a Claude session Kelta started can be dropped');
 }
 
 export const canDrop = (r: Parameters<typeof dropBlocked>[0]): boolean => !dropBlocked(r);
@@ -352,6 +399,8 @@ async function closeSession(s: SessionInfo): Promise<void> {
 // revealSession leaves the view (activateProject) and focuses the session's pane.
 export async function openRow(r: HomeRow | BaseRow): Promise<void> {
   if (r.session) await revealSession(r.session.id);
+  else if (r.item && !r.run && !r.outside)
+    await openContent(r.item.project_id, { kind: 'work_item', id: r.item.id }, { placement: 'new_tab' });
   else await jumpOutside(r.run?.session_uuid ?? r.id);
 }
 

@@ -34,6 +34,7 @@
     homeRows,
     isRunRow,
     openRow,
+    waitingOf,
     type BaseRow,
   } from '../home/rows';
   import { ciGlyph } from '../work/common';
@@ -63,6 +64,7 @@
   import { endSteer, pendingOf, steerUi } from './steer.svelte';
   import { successorOf } from './steer';
   import StripMap from './StripMap.svelte';
+  import WaitingCentre from './WaitingCentre.svelte';
   import YourTurn from './YourTurn.svelte';
 
   let { content, tabId, visible, focused }: PaneProps<'work_item'> = $props();
@@ -156,6 +158,7 @@
     ),
   );
   const stoppable = $derived(!!row && canStopRow(row));
+  const unslotted = $derived(row ? waitingOf(row) : null);
 
   const droppable = $derived(!!row && canDrop(row));
   const queue = $derived(decisions());
@@ -324,7 +327,7 @@
     else if (inPlace) {
       pick = 'centre';
       inTerm = true;
-    } else if (row) void openRow(row);
+    } else if (row && !unslotted) void openRow(row);
   }
   function back(): void {
     const id = row?.id;
@@ -453,7 +456,7 @@
             { ids: ['page.leave'], keep: true },
             ...(inPlace || parked
               ? [{ ids: ['page.terminal'], label: parked ? t('Resume') : t('Focus terminal') }]
-              : phase !== 'failed' && row
+              : phase !== 'failed' && row && !unslotted
                 ? [{ ids: ['page.terminal'] }]
                 : []),
             ...(stoppable ? [{ ids: ['session.stop'] }] : []),
@@ -569,7 +572,7 @@
             icon={ICON_FOR.shell}
             title={tip(t('Open terminal'), 'page.terminal')}
             data-testid="session-terminal"
-            disabled={!row}
+            disabled={!row || !!unslotted}
             onclick={openTerminal}>{t('Open terminal')}</Button
           >
         {/if}
@@ -671,6 +674,8 @@
           <p class="said">{t('Resume it to keep working here.')}</p>
           <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
           {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
+        {:else if unslotted && item}
+          <WaitingCentre {item} />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}
