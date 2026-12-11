@@ -1,5 +1,3 @@
-//! Tracker domain types (ARCHITECTURE §8.1). The `Tracker` trait lives in [`crate::api`].
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

@@ -4,14 +4,12 @@
   interface Props {
     name: IconName | (string & {});
     size?: number;
-    /** Accessible label; when omitted the icon is decorative (aria-hidden). */
     label?: string;
     class?: string;
   }
 
   let { name, size = 16, label, class: className = '' }: Props = $props();
 
-  // A Lucide icon outside the startup sprite loads on first use; `<use>` is rebuilt once its symbol is in.
   let loaded = $state(0);
   $effect(() => void ensureIcon(name)?.then(() => loaded++));
 </script>

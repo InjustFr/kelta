@@ -2,14 +2,12 @@
   import { currentPlatform, formatChord } from './format';
 
   interface Props {
-    /** Chord like `cmd+shift+k` / `ctrl+shift+k`, or a single key. */
     chord: string;
     platform?: 'macos' | 'linux';
   }
 
   let { chord, platform }: Props = $props();
   const os = $derived(platform ?? currentPlatform());
-  // One quiet mark per chord: macOS writes it as one word (⌘⇧K), Linux joins the keys (Ctrl+Shift+K).
   const text = $derived(formatChord(chord, os).join(os === 'macos' ? '' : '+'));
 </script>
 

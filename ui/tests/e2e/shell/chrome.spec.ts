@@ -1,4 +1,3 @@
-// The view header and the sidebar footer replace the top bar and the status bar (#574, DIRECTION §4, §8).
 import { expect, test } from '@playwright/test';
 
 import { boot, customChrome, dispatch } from './helpers';
@@ -24,7 +23,6 @@ test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘�
   await expect(page.getByTestId('workspace')).toBeVisible();
 });
 
-// Terminal rows are list rows: they do not count as chrome.
 test('boot screen: at most 6 chrome controls, list rows aside', async ({ page }) => {
   await boot(page);
   const n = await page.evaluate(

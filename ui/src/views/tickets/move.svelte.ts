@@ -1,6 +1,3 @@
-// Ticket moves (SPEC §3.4): optimistic board move with rollback, ambiguous-transition picker,
-// NeedsFields form and the "no transition" toast.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { Column, JsonValue, Ticket, Transition } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
@@ -30,7 +27,6 @@ export class MoveController {
     this.dialog = null;
   }
 
-  /** Board/list move to a column of `sourceId`'s board: optimistic, rolled back by the store on any error. */
   async moveToColumn(ticket: Ticket, column: Column, sourceId: string | null = null): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
@@ -45,7 +41,6 @@ export class MoveController {
     }
   }
 
-  /** "Move to…" from the detail: applies one transition (shows the form when fields are needed). */
   async moveViaTransition(
     ticket: Ticket,
     transition: Transition,
@@ -59,7 +54,7 @@ export class MoveController {
         ipc.trackerTransition({ ticket: ticket.ref, transition_id: transition.id, fields: fields ?? null }),
       );
       tickets.patch(updated);
-      void tickets.loadTransitions(ticket.ref); // the legal moves changed with the status
+      void tickets.loadTransitions(ticket.ref);
       this.dialog = null;
       if (!quiet)
         toasts.info(t('Moved {key} to {status}', { key: ticket.ref.key, status: transition.to.name }));
@@ -72,14 +67,8 @@ export class MoveController {
     }
   }
 
-  /**
-   * Status picker move, one ticket or a selection, in order.
-   * shortcut: stops at the first ticket that fails or asks for fields (its dialog opens), the rest
-   * stay where they are and a toast says how many moved; a bulk fields form would lift this.
-   */
   async moveAll(moves: { ticket: Ticket; transition: Transition }[]): Promise<void> {
     let done = 0;
-    // A bulk move toasts once at the end, not per ticket.
     const quiet = moves.length > 1;
     for (const m of moves) {
       if (!(await this.moveViaTransition(m.ticket, m.transition, undefined, quiet))) break;
@@ -178,7 +167,6 @@ export class MoveController {
       });
       return;
     }
-    // The tracker's own words (workflow validator, 422...) and the way out: its web UI.
     toasts.push({
       level: 'error',
       text: t('Moving {key} failed: {message}', { key: ticket.ref.key, message: e.message }),

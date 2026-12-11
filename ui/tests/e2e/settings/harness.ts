@@ -1,5 +1,3 @@
-// Mounts the L4 views on their own against the in-memory IPC mock, so the specs do not depend on
-// the shell. `?view=settings|diagnostics|project_new&section=<id>`.
 import '../../../src/styles/tokens.css';
 import '../../../src/styles/base.css';
 

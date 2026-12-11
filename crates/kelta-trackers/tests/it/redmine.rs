@@ -1,5 +1,3 @@
-//! Redmine against fixtures: list/paging, detail with allowed_statuses, status PUT, 422, notes.
-
 use crate::support::*;
 use kelta_proto::error::ErrorCode;
 use kelta_proto::settings::{TrackerBinding, TrackerView};
@@ -104,7 +102,7 @@ async fn detail_keeps_textile_preformatted_and_only_notes_become_comments() {
     assert_eq!(d.body_format, BodyFormat::Textile);
     assert!(d.body_md.starts_with("h1. Steps"));
     assert!(d.body_html.starts_with("<pre>"));
-    assert_eq!(d.comments.len(), 2); // the journal without notes is skipped
+    assert_eq!(d.comments.len(), 2);
     assert_eq!(d.comments[0].author.name, "Carol Client");
     assert!(d.comments[1].body_html.contains("&lt;b&gt;now&lt;/b&gt;"), "{}", d.comments[1].body_html);
     assert_eq!(d.parent.unwrap().key, "4500");
@@ -285,7 +283,7 @@ async fn who_sets_assigned_to_id_and_overrides_the_legacy_field() {
     v.who = Some(Who::Unassigned);
     assert!(issues_query(&server, &t, &v).await.contains("assigned_to_id=%21*"));
     v.who = Some(Who::Anyone);
-    v.assigned_to = None; // legacy would say `me`
+    v.assigned_to = None;
     assert!(!issues_query(&server, &t, &v).await.contains("assigned_to_id"));
     v.who = None;
     assert!(issues_query(&server, &t, &v).await.contains("assigned_to_id=me"));
@@ -311,7 +309,6 @@ async fn current_iteration_filters_on_the_projects_current_version() {
     v.project_id = Some("client-site".into());
     v.current_iteration = true;
     assert!(issues_query(&server, &t, &v).await.contains("fixed_version_id=8"));
-    // Without a project there is no version to pick: no filter.
     v.project_id = None;
     assert!(!issues_query(&server, &t, &v).await.contains("fixed_version_id"));
 }
@@ -342,7 +339,6 @@ async fn who_on_a_saved_query_filters_the_returned_page() {
     assert_eq!(keys(t.list(&v, None).await.unwrap().items), ["1"]);
     v.who = Some(Who::Unassigned);
     assert_eq!(keys(t.list(&v, None).await.unwrap().items), ["3"]);
-    // A saved query ignores `fixed_version_id`: the current version is applied to the returned page.
     mount_json(&server, "/projects/p/versions.json", json!({"versions": [{"id": 8, "status": "open"}]}))
         .await;
     v.who = None;
@@ -484,7 +480,6 @@ async fn tickets_carry_rank_status_date_estimate_due_and_resolved_sprint() {
     );
     assert_eq!(items[3].sprint.as_ref().unwrap().ends_at.as_deref(), Some("2999-01-01"));
     assert!(items[5].sprint.is_none() && items[5].estimate.is_none() && items[5].due.is_none());
-    // One lookup per distinct version, not per issue.
     assert_eq!(count(&server, "GET", "/versions/1.json").await, 1);
 }
 

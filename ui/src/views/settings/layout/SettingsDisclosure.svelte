@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Collapsed settings (a section's Advanced block, an account's or a source's rarely changed keys):
-  // a chevron summary with an optional count; closed by default.
   import Icon from '$lib/ui/Icon.svelte';
   import type { Snippet } from 'svelte';
   import type { HTMLDetailsAttributes } from 'svelte/elements';

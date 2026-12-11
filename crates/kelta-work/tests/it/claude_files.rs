@@ -1,5 +1,3 @@
-//! Generated Claude files: PLUGINS §8 settings (exact), mcp.json, argv; paths with spaces.
-
 use std::path::Path;
 
 use kelta_proto::dirs::Dirs;
@@ -15,7 +13,6 @@ fn mac_like_dirs() -> Dirs {
     d
 }
 
-/// PLUGINS §8, written out literally.
 fn expected_command_settings(ctl: &str) -> serde_json::Value {
     let cmd = format!("'{ctl}' hook");
     let h = json!({ "type": "command", "command": cmd, "async": true, "timeout": 5 });
@@ -42,7 +39,6 @@ fn settings_match_plugins_8_exactly() {
     let got = claude::settings_json(&dirs, &ClaudeSettings::default(), None);
     let ctl = "/Users/ada/Library/Application Support/dev.kelta.Kelta/bin/current/kelta-ctl";
     assert_eq!(got, expected_command_settings(ctl));
-    // POSIX single-quoting survives a quote in the path.
     let mut odd = dirs.clone();
     odd.bin = "/Users/o'neil/data dir/bin".into();
     assert_eq!(claude::hook_command(&odd), "'/Users/o'\\''neil/data dir/bin/current/kelta-ctl' hook");
@@ -61,7 +57,6 @@ fn http_transport_and_extra_hooks() {
     );
     let got = claude::settings_json(&dirs, &cfg, Some((51234, "0192f0c1-0000-7000-8000-000000000001")));
     let hooks = &got["hooks"];
-    // SessionStart always uses the command hook.
     assert_eq!(hooks["SessionStart"][0]["hooks"][0]["type"], "command");
     let stop = &hooks["Stop"];
     assert_eq!(
@@ -114,7 +109,6 @@ fn argv_with_spaces() {
     };
     let argv = claude::argv(&spec);
     insta::assert_json_snapshot!("claude_argv_new", argv);
-    // Each path is one argv element (no shell involved).
     assert!(argv.contains(&"/tmp/kelta 501/s/6f1d2c3b/claude-settings.json".to_owned()));
 
     let resume = LaunchSpec {
@@ -140,7 +134,6 @@ fn files_written_private() {
     let back: serde_json::Value =
         serde_json::from_slice(&std::fs::read(run.join("claude-settings.json")).unwrap()).unwrap();
     assert_eq!(back, settings);
-    // Without MCP the stale file is removed.
     claude::write_files(&run, &settings, None, "ctx").unwrap();
     assert!(!run.join("mcp.json").exists());
 }

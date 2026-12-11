@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The shell root: sidebar, view header, layout renderer, palette, project switcher,
-  // sheets, dialogs and toasts (SPEC §1, BUILD_PLAN §2.4).
   import { listen } from '@tauri-apps/api/event';
   import { onMount, tick, untrack } from 'svelte';
 
@@ -96,14 +94,11 @@
   let prefixArmed = $state(false);
   let prefixHint = $state(false);
 
-  // ---- theme ---------------------------------------------------------------------------------
-
   const themeSetting = $derived(settings.value()?.app.theme ?? 'system');
   const resolvedTheme = $derived(settings.theme);
   const resolved = $derived(resolveTheme(settings.value(), resolvedTheme));
   const terminalConfig = $derived(configFromSettings(settings.value()?.terminal, resolved.terminal));
 
-  // Interface language (#344): `t()` reads it, so the switch applies without a restart.
   $effect(() => {
     void setLocale(settings.value()?.app.language);
   });
@@ -114,7 +109,6 @@
     else root.dataset.theme = themeSetting;
   });
 
-  // app.animations (#398): auto turns to reduced in safe graphics mode, which only the desktop knows.
   let safeGraphics = $state(false);
   appInfo()
     .then((i) => (safeGraphics = i.safe_graphics))
@@ -123,24 +117,18 @@
 
   let themeKeys: string[] = [];
   $effect(() => {
-    // Themes recolour the terminal only (DIRECTION §6.2): their --k-term-* go inline on <html>; UI tokens stay tokens.css light / dark.
     const vars = Object.entries(resolved.vars).filter(([key]) => key.startsWith('--k-term-'));
     const style = document.documentElement.style;
     for (const key of themeKeys) if (!vars.some(([k]) => k === key)) style.removeProperty(key);
     for (const [key, value] of vars) style.setProperty(key, value);
     themeKeys = vars.map(([key]) => key);
-    // project colours paint theme slots as var(--k-ansi-N)
     resolved.terminal.ansi.forEach((c, i) => style.setProperty(`--k-ansi-${i}`, c));
   });
 
   $effect(() => {
-    // The Rust model answers OSC 4/10/11/12 queries from this palette: push it at startup and on
-    // every theme change.
     const palette = terminalPalette(resolved.terminal);
     terminalSetPalette({ palette }).catch(() => {});
   });
-
-  // ---- terminal views --------------------------------------------------------------------------
 
   terminalPool.configure({
     config: () => terminalConfig,
@@ -160,11 +148,9 @@
     terminalPool.setCapacity(settings.value()?.terminal.max_live_views ?? 2);
   });
 
-  // ---- encrypted secrets file ------------------------------------------------------------------
-
   const unlockOnce = startupUnlock();
   $effect(() => {
-    if (!detached) unlockOnce(settings.value()); // asked once, in the main window
+    if (!detached) unlockOnce(settings.value());
   });
 
   const queue = $derived(decisions());
@@ -191,10 +177,7 @@
     untrack(() => announce(q, away, page, visible));
   });
 
-  // ---- layouts ---------------------------------------------------------------------------------
-
   $effect(() => {
-    // Layouts of every open project are loaded ahead of time so a project switch is warm.
     if (detached) return;
     for (const p of projects.openProjects) {
       if (!layout.get(p.id)) void layout.ensure(p.id).catch(() => {});
@@ -203,18 +186,13 @@
   if (!detached) void loadGlobalLayout().catch(() => {});
 
   $effect(() => {
-    // A detached window (#342) goes away once its tab is back in the main window or closed, after
-    // its own save of that change landed.
     const l = detached ? layout.get(detached.project_id) : null;
     if (detached && l && !findTab(l, detached.tab_id)?.detached) {
       void layout.flush(detached.project_id).finally(closeDetachedWindow);
     }
   });
 
-  // ---- jumplist -------------------------------------------------------------------------------
-
   $effect(() => {
-    // Every focus change, wherever it came from; `nav.back` landing on an entry records nothing.
     const project = projects.activeId;
     if (ui.view) {
       noteFocus({ project: GLOBAL, tab: ui.view, pane: ui.view });
@@ -225,23 +203,16 @@
     if (project && tab && pane) noteFocus({ project, tab: tab.id, pane: pane.id });
   });
 
-  // ---- global views ----------------------------------------------------------------------------
-
-  // The view shown is the active tab of the built-in GLOBAL layout (`null` = the project): the core
-  // polls it like a visible pane and keeps it, so Kelta reopens on it. Restored once the projects
-  // and that layout are known, saved on every change after.
   let placeRestored = false;
   $effect(() => {
-    if (detached) return; // the main window's place, never a detached window's
+    if (detached) return;
     const view = ui.view;
     const global = layout.get(GLOBAL);
-    // tabs: seeded by `loadGlobalLayout`, which carries the pre-#270 place
     if (!projects.loaded || !global?.tabs.length || !settings.value()) return;
     const saved = global.active_tab;
     if (!placeRestored) {
       placeRestored = true;
-      // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
-      const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved; // the Workflows board is Home now (#658)
+      const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved;
       if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView)) {
         openView(start as GlobalView);
         if (start === 'overview') restorePage();
@@ -257,34 +228,26 @@
     if (!detached && placeRestored) savePage();
   });
 
-  // `app.tracker_views` turned off (DIRECTION §3): a hidden view gives way to the project.
   $effect(() => {
     if (ui.view && viewHidden(ui.view)) ui.view = null;
   });
 
-  // ---- keys ------------------------------------------------------------------------------------
-
   $effect(() => {
-    // Rebind when `[keys]` or the tool keybindings change.
     setLinuxSuper(settings.value()?.keys.linux_modifier === 'super');
     void tools.byProject;
     keyManager.refresh();
   });
 
-  // Kept here, not in the sidebar: ⌘B unmounts it. The tool list behind the tool keys and the palette.
   $effect(() => {
     const p = railToolsOf();
     if (!detached && tools.byProject[p] === undefined) void tools.load(p);
   });
 
-  // Runs a Claude session started before this window listened (once per session; events keep them current).
   $effect(() => {
     if (detached) return;
     for (const s of sessions.all)
       if (s.kind.type === 'claude' && s.lifecycle === 'live') void sessions.loadRuns(s.id);
   });
-
-  // ---- overlays ----------------------------------------------------------------------------------
 
   $effect(() => {
     if (ui.overlay === 'palette' || ui.overlay === 'switcher')
@@ -300,9 +263,8 @@
       ui.sheets.length > 0 ||
       confirms.current !== null ||
       prompts.current !== null ||
-      ui.settings !== null; // Esc out of Settings gives the keyboard back too
+      ui.settings !== null;
     if (overlayWasOpen && !open) {
-      // Give the keyboard back to the focused terminal.
       queueMicrotask(() => {
         const pane = focusedPane();
         const id = focusedSessionId();
@@ -326,8 +288,6 @@
       askQuit(ev).catch((err: unknown) => toasts.error(err, t('Quitting failed')));
     });
     const offOpen = onUiEvent('ui.open', (ev) => {
-      // The backend asks for a pane: the layout store applies it to a loaded layout; an unloaded
-      // layout is fetched first. Focus requests also bring the project to the front.
       const id = ev.project_id;
       if (!layout.get(id)) {
         layout
@@ -347,7 +307,6 @@
           .then((b) => b.runScenario(cmd.payload))
           .catch((err: unknown) => toasts.error(err, t('Bench scenario failed')));
       else if (cmd.cmd === 'start') {
-        // The backend asked for the Start sheet (guessed project or plan preview).
         if (cmd.resolved) void startWorkOnTicket(cmd.resolved, cmd.project, { preview: true });
       } else if (cmd.cmd === 'new') {
         const project = cmd.project ?? projects.activeId;
@@ -379,8 +338,6 @@
       settings.systemDark = e.matches;
     };
     mql?.addEventListener('change', onScheme);
-    // Kept here, not in the sidebar footer: ⌘B unmounts it. The background update check finishes after the
-    // first read, so the backend says when (no Tauri in the mock).
     const refreshUpdates = (): void => void updates.refresh().catch(() => {});
     const unlistenUpdate = detached ? null : listen('kelta://update', refreshUpdates).catch(() => () => {});
     const onFocus = (): void => {
@@ -394,7 +351,6 @@
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
 
-    // Cached review requests feed the Inbox badge (no network before first paint: cache only).
     if (!detached) {
       void reviews.load({ kind: 'all' }, 'review_requested', false);
       void refreshNow();
@@ -425,21 +381,18 @@
     tickets: ICON_FOR.ticket,
     reviews: ICON_FOR.pullRequest,
   };
-  // Queue, Tickets and Reviews follow the project scope; while one is set the header says so and clears it.
   const SCOPED: GlobalView[] = ['now', 'tickets', 'reviews'];
   const scoped = $derived(
     ui.view && !ui.settings && SCOPED.includes(ui.view) && listScope.project
       ? (projects.byId(listScope.project)?.name ?? null)
       : null,
   );
-  // The session tab header (#576, DIRECTION §5.2).
   const tab = $derived(!ui.settings && !ui.view && active ? currentTab(active.id) : null);
   const tabItem = $derived(tab ? workItemOfTab(tab) : null);
   const claude = $derived(
     tab ? (liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null) : null,
   );
   const usage = $derived(claude?.claude?.usage ?? null);
-  // The budget is per work item: compare the item's whole spend, else this session's.
   const overBudgetNow = $derived(
     !!usage &&
       !!active &&
@@ -470,7 +423,6 @@
     {/if}
     <div class="main">
       {#if detached}
-        <!-- A detached window (#342): its tab alone, under the native title bar. -->
         {#if ui.settings}
           <GlobalHost view="settings" />
         {:else}
@@ -577,7 +529,6 @@
   </div>
 
   {#if (ui.overlay === 'palette' || ui.overlay === 'switcher') && Palette}
-    <!-- ⌘K's palette, or ui.pickProject's project picker; the key remounts it when one swaps for the other. -->
     {#key ui.overlay}
       <Palette
         initialQuery={ui.paletteQuery}

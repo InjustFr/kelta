@@ -1,10 +1,3 @@
-//! Bus listener (one task, event-driven): `claude.file_edited` → editor reload/open
-//! (`editor.follow_claude_edits`), `session.exited` → release the HTTP consumer of a Claude session,
-//! `pr.merged` / `pr.closed` → Merged / PrClosed work items (FLOW §4.6).
-//! (`editor.follow_claude_edits`), `claude.hook` → work item signals (FLOW §2.3),
-//! `session.exited` → release the HTTP consumer of a Claude session, start queued work (#141) and
-//! orphan the session's running ticket claims (#235).
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Weak;
@@ -17,8 +10,6 @@ use tokio::sync::broadcast;
 use crate::WorkService;
 
 pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEvent>) {
-    // Last hook task per session: the next one waits for it, so a prompt never lands before an
-    // earlier Stop's slow git read.
     let mut last_hook: HashMap<SessionId, tokio::task::JoinHandle<()>> = HashMap::new();
     loop {
         let ev = match rx.recv().await {
@@ -35,7 +26,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                 ) else {
                     continue;
                 };
-                // Editor RPC is bounded (connect 2 s, call 5 s); keep the listener responsive.
                 tokio::spawn(async move {
                     if let Err(e) = svc.follow_edit(&sid, &path).await {
                         tracing::debug!(error = %e.message, "follow_claude_edits failed");
@@ -49,7 +39,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                     continue;
                 };
                 let merged = ev.name == bus::PR_MERGED;
-                // Waits on the item lock and the tracker; keep the listener responsive.
                 tokio::spawn(async move {
                     if let Err(e) = svc.pr_ended(&review, merged).await {
                         tracing::warn!(error = %e.message, "pr end not applied");
@@ -66,7 +55,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                 let stop = ev.payload.get("event").and_then(|e| e.as_str()) == Some("Stop");
                 // Esc ends a turn without a Stop; Claude still reports itself idle.
                 let idle = hook.notification_type.as_deref() == Some("idle_prompt");
-                // Hooks read git status: off the listener task, in order per session.
                 let prev = last_hook.remove(&sid);
                 let key = sid.clone();
                 let task = tokio::spawn(async move {
@@ -82,7 +70,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                     if idle && let Err(e) = svc.flush_pending(&sid).await {
                         tracing::warn!(error = %e.message, "held prompt on idle failed");
                     }
-                    // Claude may have finished (or aborted) a rebase it was asked to resolve.
                     if stop
                         && let Some(item) = svc.for_session(&sid).await
                         && item.rebase.is_some()
@@ -90,7 +77,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                     {
                         tracing::debug!(error = %e.message, "rebase re-read on Stop failed");
                     }
-                    // Usage may have changed (a 5h window reset): re-check a held queue.
                     if stop {
                         svc.kick_queue();
                     }
@@ -108,7 +94,6 @@ pub(crate) async fn run(me: Weak<WorkService>, mut rx: broadcast::Receiver<BusEv
                         }
                     });
                 }
-                // A Claude slot may have freed.
                 svc.kick_queue();
             }
             _ => {}

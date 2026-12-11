@@ -1,5 +1,3 @@
-//! `tracker` commands — tickets (owner: L3, ARCHITECTURE §6).
-
 use std::sync::Arc;
 
 use kelta_core::Core;
@@ -42,7 +40,6 @@ pub async fn tracker_transitions(core: State<'_, Arc<Core>>, ticket: TicketRef) 
     core.tracker_transitions(&ticket).await
 }
 
-/// `NeedsFields` errors carry `detail.fields`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn tracker_transition(
     core: State<'_, Arc<Core>>,
@@ -53,8 +50,6 @@ pub async fn tracker_transition(
     core.tracker_transition(&ticket, &transition_id, fields, None).await
 }
 
-/// Column → transition; ambiguous → `Conflict` with `detail.candidates`. `source_id` picks the
-/// columns (default: the board of the project bound to the ticket's account).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn tracker_move(
     core: State<'_, Arc<Core>>,
@@ -179,7 +174,6 @@ pub async fn tracker_sources(
     core.tracker_sources(&account_id, &query).await
 }
 
-/// My Next up list, snoozes and seen tickets (#145): Kelta-local, never a tracker call.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn next_up_list(core: State<'_, Arc<Core>>) -> Res<NextUp> {
     core.next_up_list().await
@@ -195,19 +189,16 @@ pub async fn next_up_remove(core: State<'_, Arc<Core>>, ticket: TicketRef) -> Re
     core.next_up_remove(ticket).await
 }
 
-/// Clears the tickets' `New` badge.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ticket_seen(core: State<'_, Arc<Core>>, tickets: Vec<TicketRef>) -> Res<()> {
     core.ticket_seen(tickets).await
 }
 
-/// My local tags on tickets and pull requests (#349); never sent to a tracker or code host.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn tags_get(core: State<'_, Arc<Core>>) -> Res<LocalTags> {
     core.tags_get().await
 }
 
-/// Replaces the whole set; returns it as stored (trimmed names, unknown tags dropped).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn tags_set(core: State<'_, Arc<Core>>, tags: LocalTags) -> Res<LocalTags> {
     core.tags_set(tags).await

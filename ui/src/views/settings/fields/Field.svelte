@@ -1,7 +1,4 @@
 <script lang="ts">
-  // One settings key, bound to a dotted path in the edited layer: label, source badge, restart /
-  // exec markers, reset-at-this-layer, inline errors from Rust and the type-specific control, laid out
-  // by SettingsRow (a group by SettingsGroup; its advanced children render in the section's block).
   import { t } from '$lib/i18n/index.svelte';
   import type { JsonValue } from '$lib/gen';
   import { settings as store } from '$lib/stores';
@@ -37,11 +34,8 @@
   interface Props {
     path: string;
     node: SchemaNode;
-    /** Heading level of groups (visual nesting). */
     depth?: number;
-    /** Override the derived title. */
     title?: string;
-    /** Shown but not editable: another setting turns it off. */
     disabled?: boolean;
   }
 
@@ -73,13 +67,11 @@
   const visible = $derived(editor.layer !== 'repo' || repoRelevant(path));
   const globalOnly = $derived(editor.globalOnly(path));
   const inherited = $derived(editor.inherited(path));
-  // The inherited value greyed in an empty box: numbers and plain text (a toggle, a menu or a list has no placeholder).
   const hint = $derived(
     inherited != null && !isTemplate && (kind === 'int' || kind === 'float' || kind === 'string'),
   );
   const overrides = $derived(editor.overrides(path));
 
-  /** A value as text: the placeholder, an override chip, a global-only row. */
   function shown(v: JsonValue | undefined): string {
     if (v === undefined || v === null) return t('Not set.');
     const toggle = TOGGLE_VALUES[path];

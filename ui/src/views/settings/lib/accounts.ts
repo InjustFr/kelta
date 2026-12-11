@@ -1,6 +1,3 @@
-// Account wizard model (SETTINGS §2 `[accounts.<id>]`): per-kind defaults and validation, and
-// the JSON written to `accounts.<id>` (defaults are omitted so the file stays minimal).
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { AccountKind, JsonValue } from '$lib/gen';
 
@@ -8,11 +5,9 @@ export interface KindInfo {
   kind: AccountKind;
   label: string;
   blurb: string;
-  /** `base_url` must be provided. */
   baseUrlRequired: boolean;
   baseUrlDefault: string | null;
   baseUrlPlaceholder: string;
-  /** Default SecretRef source when the account is created. */
   secretDefault: 'keyring' | 'gh-cli' | 'glab-cli';
   authOptions: readonly ('basic' | 'bearer' | 'api_key' | 'token')[];
   codeHost: boolean;
@@ -107,7 +102,6 @@ export interface AccountDraft {
   kind: AccountKind;
   base_url: string;
   flavor: 'auto' | 'cloud' | 'dc';
-  /** `oauth` is set by "Sign in with GitHub / GitLab", never picked by hand. */
   auth: '' | 'basic' | 'bearer' | 'api_key' | 'token' | 'oauth';
   email: string;
   user: string;
@@ -125,14 +119,12 @@ export function slugify(text: string): string {
     .slice(0, 40);
 }
 
-/** `base`, else `base-2`, `base-3`… : the first one not in `taken`. */
 export function uniqueId(base: string, taken: readonly string[]): string {
   let id = base;
   for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
   return id;
 }
 
-/** Suggested id: `jira-acme` from the kind and the host of the base URL. */
 export function suggestId(kind: AccountKind, baseUrl: string, taken: readonly string[]): string {
   let host: string;
   try {
@@ -199,7 +191,6 @@ export function needsEmail(d: AccountDraft): boolean {
   return d.flavor === 'auto' && /atlassian\.net/.test(d.base_url);
 }
 
-/** The value stored at `accounts.<id>` (defaults and empty fields omitted). */
 export function buildAccount(d: AccountDraft): JsonValue {
   const info = kindInfo(d.kind);
   const out: { [k: string]: JsonValue } = { kind: d.kind };
@@ -216,7 +207,6 @@ export function buildAccount(d: AccountDraft): JsonValue {
   return out;
 }
 
-/** Host `oauth.client_ids` is keyed by, for kinds with browser sign-in (mirrors kelta-http `oauth::client_host`). */
 export function oauthHost(kind: AccountKind, baseUrl: string): string | null {
   if (kind !== 'github' && kind !== 'gitlab') return null;
   try {
@@ -227,7 +217,6 @@ export function oauthHost(kind: AccountKind, baseUrl: string): string | null {
   }
 }
 
-/** Where browser sign-in stores the token: the draft's own keyring:/file: ref, else `keyring:<id>`. */
 export function oauthSecretRef(d: AccountDraft): string {
   return /^(keyring|file):./.test(d.secret) ? d.secret : `keyring:${d.id}`;
 }
@@ -238,7 +227,6 @@ export interface SecretAdvice {
   snippets: string[];
 }
 
-/** What to show when a secret backend is unavailable (SPEC §5 "Secret Service missing"). */
 export function backendAdvice(backend: string): SecretAdvice | null {
   switch (backend) {
     case 'secret-service':

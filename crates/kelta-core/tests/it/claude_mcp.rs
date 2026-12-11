@@ -1,7 +1,3 @@
-//! Kelta's MCP in Claude Code: startup offer, install / remove, silent re-registration in
-//! `~/.claude.json` of a fake home, with a fake `claude` that logs any call (none is expected: the
-//! token must not reach an argv, #294).
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -13,7 +9,6 @@ fn config(root: &Path) -> std::path::PathBuf {
     root.join("home/.claude.json")
 }
 
-/// A `claude` that logs each call to `claude.log`.
 fn fake_claude(root: &Path) {
     let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\n", root.join("claude.log").display());
     // Written by a child `sh` (see `bin_dir`): no write fd of ours leaks into a concurrent fork.
@@ -25,7 +20,6 @@ fn fake_claude(root: &Path) {
     assert!(ok.success());
 }
 
-/// The registered `(url, Authorization)`.
 fn registered(root: &Path) -> (String, String) {
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(config(root)).unwrap()).unwrap();
     let e = &v["mcpServers"]["kelta"];
@@ -51,7 +45,6 @@ async fn offer_install_and_silent_reregistration() {
     let h = start(root, Settings::defaults(), vec![]);
     fake_claude(root);
 
-    // Found, not registered: the offer, with Install and Never.
     h.core.claude_mcp_startup().await;
     let toast = h.ui.events().into_iter().find_map(|e| match e {
         UiEvent::Toast { toast } => Some(toast),
@@ -63,12 +56,10 @@ async fn offer_install_and_silent_reregistration() {
     assert_eq!(h.core.claude_mcp_status().await, Some(false));
     h.ui.take_events();
 
-    // Never is the `claude.mcp_offer` setting.
     h.cfg.update(|s| s.claude.mcp_offer = false);
     h.core.claude_mcp_startup().await;
     assert_eq!(offers(&h), 0);
 
-    // Install: user scope, global endpoint, install token, written without running `claude`.
     h.core.claude_mcp_install().await.unwrap();
     let port = h.core.server().http_port().unwrap();
     let (url, auth) = registered(root);
@@ -89,12 +80,10 @@ async fn offer_install_and_silent_reregistration() {
     assert_eq!(ping(token).await.unwrap().status(), 200);
     assert_eq!(ping("other").await.unwrap().status(), 401);
 
-    // Up to date: left as it is.
     let before = std::fs::read(config(root)).unwrap();
     h.core.claude_mcp_startup().await;
     assert_eq!(std::fs::read(config(root)).unwrap(), before);
 
-    // Stale port: updated without asking, keeping the token Claude Code holds.
     std::fs::write(
         config(root),
         r#"{"numStartups":3,"mcpServers":{"kelta":{"type":"http","url":"http://127.0.0.1:1/mcp","headers":{"Authorization":"Bearer old"}}}}"#,
@@ -106,22 +95,18 @@ async fn offer_install_and_silent_reregistration() {
     assert_eq!(registered(root), (url.clone(), "Bearer old".to_owned()));
     assert_eq!(ping("old").await.unwrap().status(), 200);
 
-    // The token lives in the registration only: no Keychain access at all (#275).
     assert!(h.secrets.resolved().is_empty(), "{:?}", h.secrets.resolved());
     assert!(h.secrets.invalidated().is_empty());
 
-    // Remove: unregistered (other keys kept), endpoint closed.
     h.core.claude_mcp_remove().await.unwrap();
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(config(root)).unwrap()).unwrap();
     assert_eq!(v, serde_json::json!({"mcpServers": {}, "numStartups": 3}));
     assert_eq!(h.core.claude_mcp_status().await, Some(false));
     assert_eq!(h.core.server().http_port(), None);
-    // Nothing written to, read from or deleted in the Keychain.
     assert!(h.secrets.resolved().is_empty(), "{:?}", h.secrets.resolved());
     let r = kelta_proto::secret::SecretRef::new("keyring:kelta-mcp");
     let ctx = kelta_proto::secret::SecretCtx::default();
     assert!(kelta_proto::api::SecretResolver::resolve(&*h.secrets, &r, &ctx).await.is_err());
-    // The token never reached an argv: `claude` did not run.
     assert!(log(root).is_empty(), "{:?}", log(root));
 }
 
@@ -131,9 +116,6 @@ async fn concurrent_installs_then_remove_close_the_endpoint() {
     let root = tmp.path();
     let h = start(root, Settings::defaults(), vec![]);
     fake_claude(root);
-    // Toast Install and the Settings button at once: one server reference, one token. The unguarded
-    // check-then-take window has no await, so only two threads released together hit it; rounds make
-    // a regression show on every run (#321).
     let rt = tokio::runtime::Handle::current();
     for round in 0..20 {
         let gate = std::sync::Barrier::new(2);
@@ -164,14 +146,11 @@ async fn no_offer_without_claude() {
     assert!(h.core.claude_mcp_install().await.is_err());
 }
 
-/// Whether `kelta` is in the config.
 fn has_entry(root: &Path) -> bool {
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(config(root)).unwrap()).unwrap();
     v["mcpServers"].get("kelta").is_some()
 }
 
-/// A write by a concurrent Claude Code save is repaired by the check armed 5 s after the install;
-/// Remove cancels it.
 #[tokio::test(start_paused = true)]
 async fn recheck_restores_a_dropped_entry_and_remove_cancels_it() {
     let tmp = tempfile::tempdir().unwrap();
@@ -182,9 +161,8 @@ async fn recheck_restores_a_dropped_entry_and_remove_cancels_it() {
     let before = registered(root);
 
     std::fs::write(config(root), r#"{"mcpServers":{}}"#).unwrap();
-    settle().await; // the timer task starts its sleep before the clock moves
+    settle().await;
     tokio::time::advance(Duration::from_secs(6)).await;
-    // The check reads and writes through the blocking pool: let it finish.
     for _ in 0..200 {
         if has_entry(root) {
             break;
@@ -194,11 +172,10 @@ async fn recheck_restores_a_dropped_entry_and_remove_cancels_it() {
     }
     assert_eq!(registered(root), before);
 
-    // Re-armed by nothing: a second drop is not repaired once Remove ran.
     h.core.claude_mcp_install().await.unwrap();
     h.core.claude_mcp_remove().await.unwrap();
     std::fs::write(config(root), r#"{"mcpServers":{}}"#).unwrap();
-    settle().await; // the timer task starts its sleep before the clock moves
+    settle().await;
     tokio::time::advance(Duration::from_secs(6)).await;
     for _ in 0..20 {
         settle().await;
@@ -225,7 +202,6 @@ async fn setup_registers_the_mcp_then_starts_claude_in_home() {
     assert_eq!(layout.active_tab.as_ref(), Some(&tab.id), "the setup tab takes the focus");
 }
 
-/// #496: the setup session has its own `mcp.json`, so it gets the session tools.
 #[tokio::test]
 async fn the_setup_session_gets_its_own_mcp_json() {
     let tmp = tempfile::tempdir().unwrap();

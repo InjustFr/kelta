@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The work session page (#657): where one piece of work stands, over Home; the terminal is its drill-down.
   import { tick, untrack } from 'svelte';
 
   import type { PaneProps } from '$app/registry';

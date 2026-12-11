@@ -26,7 +26,6 @@ beforeEach(async () => {
   await Promise.all([work.load(), sessions.load()]);
 });
 
-/** The kelta-tools item: PR #13 open, Claude done with hook status. */
 const pr = (): WorkItem => mock.state.work[2] as WorkItem;
 const claudeOf = (w: WorkItem): SessionInfo =>
   mock.state.sessions.find((s) => w.session_ids.includes(s.id) && s.kind.type === 'claude')!;
@@ -63,7 +62,7 @@ describe('FixSheet', () => {
     boxes[0]!.focus();
     await fireEvent.keyDown(boxes[0]!, { key: 'j' });
     expect(document.activeElement).toBe(boxes[1]);
-    await fireEvent.click(boxes[1]!); // Space on a native checkbox
+    await fireEvent.click(boxes[1]!);
     expect(boxes[1]!.checked).toBe(false);
     await fireEvent.keyDown(boxes[1]!, { key: 'Enter', metaKey: true });
     await waitFor(() => expect(onclose).toHaveBeenCalled());
@@ -79,15 +78,14 @@ describe('FixSheet', () => {
   it('ticks only what is new since the last send; the rest is under "Seen before"', async () => {
     const saved = samples.feedback.threads[0]!.last_comment_at;
     samples.feedback.threads[0]!.last_comment_at = '2026-10-09T13:00:00Z';
-    work.upsert({ ...pr(), feedback_at: '2026-10-09T14:00:00+02:00' }); // = 12:00Z, the review's time
+    work.upsert({ ...pr(), feedback_at: '2026-10-09T14:00:00+02:00' });
     try {
       const onclose = mountSheet();
       await waitFor(() => expect(screen.getAllByTestId('fix-item')).toHaveLength(3));
       const boxes = screen.getAllByTestId('fix-item') as HTMLInputElement[];
-      // Thread (new), review (seen, after its heading), failed check (always).
       expect(boxes.map((b) => b.checked)).toEqual([true, false, true]);
       expect(screen.getAllByText('Seen before')).toHaveLength(1);
-      await fireEvent.click(boxes[0]!); // untick the new thread: still counts toward the watermark
+      await fireEvent.click(boxes[0]!);
       await fireEvent.keyDown(boxes[0]!, { key: 'Enter', metaKey: true });
       await waitFor(() => expect(onclose).toHaveBeenCalled());
       expect(sent()!.threads).toEqual([]);
@@ -110,7 +108,7 @@ describe('FixSheet', () => {
     await fireEvent.keyDown(screen.getByLabelText('Prompt'), { key: 'Enter', metaKey: true });
     await waitFor(() => expect(onclose).toHaveBeenCalled());
     expect(sent()).toBeTruthy();
-    expect(toasts.list.some((t) => t.toast.text.startsWith('Sent '))).toBe(false); // core toasts the hold
+    expect(toasts.list.some((t) => t.toast.text.startsWith('Sent '))).toBe(false);
   });
 
   it('stays enabled when hooks are inactive (core copies the prompt)', async () => {

@@ -34,7 +34,6 @@ const shift = { shiftKey: true };
 const ctrl = { ctrlKey: true };
 const up = { type: 'keyup' };
 
-// [name, event, flags, expected bytes (null = xterm's legacy bytes are right)]
 const CASES: [string, KittyKeyEvent, number, string | null][] = [
   ['flags 0: legacy', key('Escape'), 0, null],
   ['alternate keys alone change nothing', key('Escape'), REPORT_ALTERNATE_KEYS | REPORT_TEXT, null],

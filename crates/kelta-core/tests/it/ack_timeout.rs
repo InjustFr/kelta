@@ -1,6 +1,3 @@
-//! A view that stops acknowledging output (#936): a page that answers keeps its window and loses the
-//! view, a dead one is reloaded at most every 5 minutes, a reload detaches its own window's views.
-
 use std::sync::Arc;
 use std::time::Duration;
 

@@ -12,13 +12,10 @@
 
   let props: SettingsSectionProps = $props();
 
-  // Kelta's MCP in Claude Code (user scope): undefined = loading, null = Claude Code not found.
   let installed = $state<boolean | null | undefined>(undefined);
   let busy = $state(false);
-  // Kelta's hook relay in Claude Code's user settings (#345), same states.
   let hooks = $state<boolean | null | undefined>(undefined);
   let hooksBusy = $state(false);
-  // Mode of sessions whose profile sets none (#277): undefined = loading, null = Claude's default.
   let mode = $state<PermissionMode | null | undefined>(undefined);
 
   $effect(() => {

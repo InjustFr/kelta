@@ -1,4 +1,3 @@
-// Settings > Tools quick form: command-line splitting, tool ids and tool keybinding conflicts.
 import { t } from '$lib/i18n/index.svelte';
 import { ACTIONS, RESERVED_CHORDS } from '$lib/gen/actions';
 import { findConflicts } from '$lib/keys';
@@ -6,7 +5,6 @@ import { formatChord } from '$lib/ui/format';
 
 import { slugify, uniqueId } from './accounts';
 
-/** Shell-like split: whitespace separates, single/double quotes group, backslash escapes. Null on an unclosed quote. */
 export function splitArgv(line: string): string[] | null {
   const out: string[] = [];
   let cur: string | null = null;
@@ -36,15 +34,10 @@ export function splitArgv(line: string): string[] | null {
   return out;
 }
 
-/** Slug of `name`, suffixed `-2`, `-3`… past the ids already taken. */
 export function uniqueToolId(name: string, taken: readonly string[]): string {
   return uniqueId(slugify(name) || 'tool', taken);
 }
 
-/**
- * Why tool `selfId`'s `chord` will not fire, or null: an action (`bindings`, effective chords per
- * action), a reserved chord or another tool already owns it.
- */
 export function toolKeyConflict(
   chord: string,
   selfId: string,

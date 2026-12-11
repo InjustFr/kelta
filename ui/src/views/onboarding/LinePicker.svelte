@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Settings › Projects and the new-project sheet offer the six lines (#650). Unset, a new project gets
-  // the next line in creation order. A stored hex or
-  // `theme:<slot>` moves to its nearest line at startup; until then its snapped line shows pressed.
   import { t } from '$lib/i18n/index.svelte';
   import { LineSwatch } from '$lib/ui';
   import { LINES, lineLabel, storedLine } from '$lib/theme/projectColor';

@@ -8,7 +8,6 @@
   let { size = 16, label }: Props = $props();
 </script>
 
-<!-- Only mounted while an operation is in flight: the open `working` ring turns until it unmounts (DESIGN §8). -->
 <span
   class="k-spinner"
   role="status"

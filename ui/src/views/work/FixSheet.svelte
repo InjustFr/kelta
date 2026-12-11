@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Fix with Claude (FLOW §4.2): the PR's review feedback, what is new since the last send checked,
-  // an editable prompt, and one `⌘↵` that writes feedback.md to the private run dir and resumes the
-  // item's previous Claude (held until its Stop while it works).
   import { t, tn } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -40,14 +37,12 @@
   const item = $derived(work.get(id));
   const claude = $derived(liveClaude(id));
   const hooksInactive = $derived(claude !== null && claude.status_source !== 'hook');
-  // Held by core until Claude's next Stop.
   const busy = $derived(claude !== null && claudeBusy(claude));
 
   let feedback = $state<Feedback | null>(null);
   let loadError = $state<KeltaError | null>(null);
   let withoutFeedback = $state(false);
   let checked = $state<Record<string, boolean>>({});
-  /** New since the last send, fixed at load: the rest lists under "Seen before". */
   let fresh = $state<Record<string, boolean>>({});
   let prompt = $state(untrack(() => promptTemplate('feedback')));
   let sending = $state(false);
@@ -107,7 +102,6 @@
       const files = feedback ? [{ name: 'feedback.md', content: feedbackMarkdown(chosen) }] : [];
       const threads = chosen.flatMap((e) => (e.threadId ? [e.threadId] : []));
       const deferred = sendDeferred(id);
-      // Every entry shown, ticked or not: a deliberately unticked thread does not nag again.
       const feedback_at = newestAt(entries);
       work.upsert(await ipc.workSend({ id, prompt, files, threads, feedback_at }));
       void work.refreshStatus();

@@ -1,4 +1,3 @@
-// Review and ship on the session page (#669): the diff, request changes, approve and cancel the merge.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, callsOf, clippedText, cssColor, dispatch, SESSIONS } from '../shell/helpers';

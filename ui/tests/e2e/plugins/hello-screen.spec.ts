@@ -1,5 +1,3 @@
-// L8 acceptance on the mock IPC: installing examples/plugins/hello-screen shows its permissions,
-// opens its screen in a sandboxed iframe, and a call outside its grants is denied.
 import { expect, test } from '@playwright/test';
 
 import type * as HarnessModule from './harness';

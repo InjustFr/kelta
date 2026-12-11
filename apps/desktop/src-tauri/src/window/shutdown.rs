@@ -1,7 +1,3 @@
-//! The quit runs `Core::shutdown` off the main thread, which keeps pumping events: the window getters
-//! the shutdown's traffic triggers (#932) are answered instead of waiting for it. A watchdog thread
-//! ends the process when the shutdown still has not finished after `BUDGET`.
-
 use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,7 +7,6 @@ use std::time::Duration;
 use kelta_core::Core;
 use tauri::AppHandle;
 
-/// Longer than the 3 s nvim save plus the 2 s kill grace.
 pub const BUDGET: Duration = Duration::from_secs(8);
 #[cfg(target_os = "macos")]
 const SAMPLE_BUDGET: Duration = Duration::from_secs(3);
@@ -26,7 +21,6 @@ fn claim() -> bool {
     !STARTED.swap(true, Ordering::SeqCst)
 }
 
-/// What the getters of `TauriBridge` do once the quit started: no call that waits for the main thread.
 pub fn window_getter<T: Default>(ask: impl FnOnce() -> T) -> T {
     if started() { T::default() } else { ask() }
 }
@@ -40,8 +34,6 @@ pub enum End {
     Terminate,
 }
 
-/// Quits through `Core::shutdown` without blocking the main thread, then ends the process. The
-/// first request wins: a second one while the shutdown runs does nothing.
 pub fn begin(app: &AppHandle, core: Arc<Core>, end: End) {
     if !claim() {
         return;
@@ -64,8 +56,6 @@ pub fn begin(app: &AppHandle, core: Arc<Core>, end: End) {
     );
 }
 
-/// The shutdown of an exit that did not come through `begin` (the last window closed, `NSApp
-/// terminate:`): it blocks the main thread, so only the watchdog covers it.
 pub fn block_on_shutdown(core: Arc<Core>) {
     if !claim() {
         return;
@@ -144,7 +134,6 @@ fn sample(logs: &Path) {
 #[cfg(not(target_os = "macos"))]
 fn sample(_logs: &Path) {}
 
-/// `_exit`: the atexit handlers of a half-torn-down webview app are what could hang again.
 pub fn exit_now() -> ! {
     // SAFETY: `_exit` takes no pointer and never returns.
     unsafe { libc::_exit(0) }

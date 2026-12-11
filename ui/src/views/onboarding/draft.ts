@@ -1,6 +1,3 @@
-// "New project" draft model: validation, slugs and the minimal tracker binding built from a
-// detected hint. The authoritative validation is the backend's; this keeps the sheet honest.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { AccountKind, ProjectDraft, RepoDraft, TrackerBinding, TrackerView } from '$lib/gen';
 
@@ -20,7 +17,6 @@ export interface DraftIssues {
   id?: string;
   name?: string;
   repos?: string;
-  /** Per-repo messages keyed by index. */
   repo: Record<number, string>;
 }
 
@@ -47,12 +43,10 @@ export function hasIssues(i: DraftIssues): boolean {
   return !!(i.id || i.name || i.repos || Object.keys(i.repo).length > 0);
 }
 
-/** Makes `index` the only primary repo. */
 export function setPrimary(repos: readonly RepoDraft[], index: number): RepoDraft[] {
   return repos.map((r, i) => ({ ...r, primary: i === index }));
 }
 
-/** Removes a repo, keeping a primary if the removed one was it. */
 export function removeRepo(repos: readonly RepoDraft[], index: number): RepoDraft[] {
   const next = repos.filter((_, i) => i !== index);
   if (next.length > 0 && !next.some((r) => r.primary)) next[0] = { ...next[0]!, primary: true };
@@ -71,7 +65,6 @@ export function newRepo(n: number, primary: boolean): RepoDraft {
   };
 }
 
-/** First view of a tracker binding, per account kind. `hint` is the detected key / repo. */
 export function defaultView(kind: AccountKind | string, hint: string | null): TrackerView {
   const base: TrackerView = {
     id: 'mine',
@@ -95,7 +88,6 @@ export function defaultView(kind: AccountKind | string, hint: string | null): Tr
     current_iteration: false,
     account: null,
   };
-  // who: 'mine' replaces the provider assignee fields (jql clause, assigned_to, scope).
   switch (kind) {
     case 'jira':
       return {
@@ -116,7 +108,6 @@ export function defaultView(kind: AccountKind | string, hint: string | null): Tr
   }
 }
 
-/** A binding with no source yet; Rust fills its default `status_map`. */
 export function emptyBinding(account: string): TrackerBinding {
   return { account, views: [], columns: [], repo_rules: [] } as unknown as TrackerBinding;
 }

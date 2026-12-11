@@ -1,8 +1,3 @@
-//! `settings` commands — settings layers, validation, repo trust, account test (owner: L4, ARCHITECTURE §6).
-//!
-//! Reads go straight to the in-memory `ConfigService`; writes (small, fsynced files) run on the
-//! blocking pool. Nothing here ever handles a secret value: accounts only carry `SecretRef`s.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -13,7 +8,6 @@ use tauri::State;
 
 use super::{Res, unpanic};
 
-/// Run a blocking config operation off the async workers.
 async fn blocking<T, F>(f: F) -> Res<T>
 where
     T: Send + 'static,
@@ -93,7 +87,6 @@ pub async fn settings_write_raw(
     blocking(move || cfg.layer_write_raw(layer, project_id.as_ref(), repo_id.as_deref(), &text)).await
 }
 
-/// Open the layer file in `$VISUAL` / `$EDITOR` (default `nvim`) in a new tab.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn settings_open_file(
     core: State<'_, Arc<Core>>,
@@ -154,7 +147,6 @@ pub async fn settings_open_file(
     Ok(info)
 }
 
-/// The live example under a template setting (#479): `template` rendered for the sample ticket KEL-214.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn template_preview(
     core: State<'_, Arc<Core>>,
@@ -175,7 +167,6 @@ pub async fn repo_trust(
     core.config().repo_trust(&project_id, &repo_id, trust, sha256.as_deref()).await
 }
 
-/// The account's provider `me()` through the core; provider failures are data, not errors.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn account_test(core: State<'_, Arc<Core>>, account_id: AccountId) -> Res<AccountTestResult> {
     let core = core.inner().clone();

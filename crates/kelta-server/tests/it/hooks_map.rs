@@ -1,5 +1,3 @@
-//! `hooks::map` over the hook fixtures: every row of ARCHITECTURE §7.6.
-
 use std::path::PathBuf;
 
 use kelta_proto::hooks::HookPayload;
@@ -20,7 +18,6 @@ fn table_over_fixtures() {
         ("hook_session_end", SessionStatus::Exited, "SessionEnd"),
         ("hook_post_tool_use_edit", SessionStatus::Unknown, "PostToolUse"),
     ];
-    // Statusline frames are not hooks: `ingest` routes them to the session usage, `map` ignores them.
     for name in ["hook_statusline", "hook_statusline_api_key"] {
         assert!(map(&fixtures::load::<HookPayload>(name).unwrap()).is_none(), "{name}");
     }
@@ -64,13 +61,11 @@ fn other_notifications_and_events_are_ignored() {
         let p = HookPayload { tool_name: Some(tool.into()), ..edit.clone() };
         assert!(map(&p).unwrap().file_edited.is_some(), "{tool}");
     }
-    // Any tool maps (NeedsInput → Working in core, #278); only edit tools report a file.
     let p = HookPayload { tool_name: Some("Bash".into()), ..edit.clone() };
     let c = map(&p).unwrap();
     assert_eq!((c.status, c.file_edited), (SessionStatus::Unknown, None));
     let failure = HookPayload { hook_event_name: "PostToolUseFailure".into(), ..p.clone() };
     assert!(map(&failure).is_none());
-    // A subagent's tool is told apart: it doesn't mean the main thread resumed.
     let mut p = p;
     p.extra.insert("agent_id".into(), "a1".into());
     assert_eq!(map(&p).unwrap().raw_event, "PostToolUse:subagent");

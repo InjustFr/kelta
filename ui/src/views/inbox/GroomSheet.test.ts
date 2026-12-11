@@ -1,4 +1,3 @@
-// Grooming pass (#145) against the mock transport: New first, n/N/l triage, j/k skip.
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +43,7 @@ describe('GroomSheet', () => {
 
     await press('N');
     await waitFor(() => expect(shown()).not.toBe(second));
-    expect(puts().at(-1)!.rank).toBe(-1); // on top of 4610
+    expect(puts().at(-1)!.rank).toBe(-1);
 
     const third = shown();
     await press('l');

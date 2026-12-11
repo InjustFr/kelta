@@ -2,12 +2,4 @@
 import type { ErrorCode } from "./ErrorCode";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-/**
- * The error returned by every fallible service method and Tauri command.
- */
-export type KeltaError = { code: ErrorCode, message: string, 
-/**
- * Structured detail, e.g. `{"fields": [...]}` for `NeedsFields`, `{"candidates": [...]}` for an
- * ambiguous `tracker_move`, `{"files": [...]}` for `Dirty`, `{"permission": "..."}` for `PermissionDenied`.
- */
-detail: JsonValue | null, retry_after_ms: number | null, };
+export type KeltaError = { code: ErrorCode, message: string, detail: JsonValue | null, retry_after_ms: number | null, };

@@ -1,8 +1,6 @@
 <script module lang="ts">
-  /** One footer entry: the action ids whose chords show (several: a `first–last` range when `range`), and its word. `keep`: never the one hidden when the line runs out. */
   export interface FooterKey {
     ids: readonly string[];
-    /** Literal chords shown in place of the ids' own (keys that are no action, like the ones of a field). */
     chords?: readonly string[];
     label?: string;
     range?: boolean;
@@ -11,8 +9,6 @@
 </script>
 
 <script lang="ts">
-  // The context footer (#661): a 28px line with only the keys valid for what has focus. The one place keycaps live
-  // besides tooltips and menus; Home, Workflows and (#657, #658) the work pages share it.
   import { actionMeta } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import { Kbd } from '$lib/ui';

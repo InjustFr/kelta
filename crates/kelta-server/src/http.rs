@@ -1,11 +1,3 @@
-//! Lazy loopback HTTP server (ARCHITECTURE §2, §11.1): axum on `127.0.0.1:<random>`, started by
-//! the first consumer and stopped when the consumer count drops to 0 (no idle timer).
-//!
-//! Routes: `POST /hook/<sid>` (http hook transport, hook token), `POST /mcp/<sid>` (MCP, MCP token),
-//! `POST /mcp` (MCP for Claude sessions Kelta did not spawn, install token).
-//! Every request must carry `Host: 127.0.0.1:<port>`. (Web-tool proxies run on their own loopback
-//! listener per instance, in kelta-plugins.)
-
 use std::sync::{Arc, Weak};
 
 use axum::Router;
@@ -26,7 +18,6 @@ use tokio::sync::oneshot;
 use crate::auth::{TokenKind, TokenTable, bearer};
 use crate::{mcp, serve};
 
-/// Request body cap for `/hook` and `/mcp`.
 const BODY_LIMIT: usize = CTL_MAX_LINE;
 
 struct Running {
@@ -34,7 +25,6 @@ struct Running {
     shutdown: oneshot::Sender<()>,
 }
 
-/// Refcounted server state.
 #[derive(Default)]
 pub(crate) struct HttpState {
     refs: usize,
@@ -44,7 +34,6 @@ pub(crate) struct HttpState {
 struct Ctx {
     core: Weak<dyn CoreApi>,
     tokens: Arc<TokenTable>,
-    /// Exact expected `Host` value (`127.0.0.1:<port>`).
     host: String,
 }
 
@@ -52,7 +41,6 @@ pub(crate) fn port(state: &Mutex<HttpState>) -> Option<u16> {
     state.lock().running.as_ref().map(|r| r.port)
 }
 
-/// Take a consumer reference, starting the server if it is not running (on `preferred` when free).
 pub(crate) fn ensure(
     state: &Mutex<HttpState>,
     core: Weak<dyn CoreApi>,
@@ -87,7 +75,6 @@ pub(crate) fn ensure(
     Ok(port)
 }
 
-/// Drop a consumer reference; stop the server at 0.
 pub(crate) fn release(state: &Mutex<HttpState>) {
     let mut st = state.lock();
     st.refs = st.refs.saturating_sub(1);
@@ -98,7 +85,6 @@ pub(crate) fn release(state: &Mutex<HttpState>) {
     }
 }
 
-/// Stop regardless of the refcount (server dropped).
 pub(crate) fn stop(state: &Mutex<HttpState>) {
     let mut st = state.lock();
     st.refs = 0;
@@ -117,7 +103,6 @@ fn router(ctx: Arc<Ctx>) -> Router {
         .layer(middleware::from_fn_with_state(ctx, host_guard))
 }
 
-/// DNS-rebinding guard: `Host` (or the HTTP/2 authority) must be exactly `127.0.0.1:<port>`.
 async fn host_guard(State(ctx): State<Arc<Ctx>>, req: Request, next: Next) -> Response {
     let host = match req.headers().get(header::HOST) {
         Some(h) => h.to_str().ok().map(str::to_owned),
@@ -127,7 +112,6 @@ async fn host_guard(State(ctx): State<Arc<Ctx>>, req: Request, next: Next) -> Re
         tracing::warn!("http: request with an unexpected Host header rejected");
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
     }
-    // A stalled body would hold a connection slot forever (#293).
     let (parts, body) = req.into_parts();
     let body =
         match tokio::time::timeout(serve::REQUEST_TIMEOUT, axum::body::to_bytes(body, BODY_LIMIT)).await {

@@ -1,4 +1,3 @@
-// The plain session page (#902): Write to Claude with Send note, Redirect and Pause, a right column, the idle panel.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, dispatch, hostClaude, SESSIONS } from '../shell/helpers';

@@ -1,7 +1,4 @@
 <script lang="ts">
-  // `by_id` lists (tools, triggers, session_templates, editor.presets, commands): shows the merged
-  // list with the layer each entry comes from, and lets the edited layer override, disable,
-  // remove or add entries. Only the edited layer's own list is ever written.
   import { t } from '$lib/i18n/index.svelte';
   import type { JsonValue } from '$lib/gen';
   import Badge from '$lib/ui/Badge.svelte';

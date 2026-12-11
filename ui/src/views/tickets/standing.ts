@@ -1,6 +1,3 @@
-// Where a ticket stands (#400): its place on Now's stage track (#399) and one line on the situation,
-// from its live work item when there is one, else from its linked PR and its tracker status.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { Review, TicketItem, WorkItem } from '$lib/gen';
 import { sessions, tickets, work } from '$lib/stores';
@@ -27,14 +24,9 @@ import { mainPr, prLabel } from './prs';
 
 export interface Standing {
   stage: Stage;
-  /** The situation in a sentence. */
   where: string;
 }
 
-/**
- * `work`: the ticket's unfinished work item, its phase and PR (as Now reads them).
- * `waiting`: the ticket sits in a status its source lists as waiting for a deploy (#391).
- */
 export function standing(
   item: Pick<TicketItem, 'ticket' | 'prs'>,
   work: { item: WorkItem; phase: Phase; pr: Review | null } | null,
@@ -44,7 +36,6 @@ export function standing(
   if (item.ticket.status.category === 'done') return { stage: stage(DEPLOY, 'done'), where: t('Done.') };
   if (work) {
     const { phase } = work;
-    // As in Now: Claude needs you and Fix keep their place even in a waiting status.
     const deploying = waiting && phase.section !== 'needs_you' && phase.section !== 'fix';
     const yours = zoneOf(phase.section) === 'yours';
     return {
@@ -59,11 +50,9 @@ export function standing(
   return byPr(item, waiting, deploy);
 }
 
-/** Without a work item: the linked PR, else the tracker's word for it (#400). */
 function byPr(item: Pick<TicketItem, 'prs'>, waiting: boolean, deploy: string): Standing {
   const pr = mainPr(item.prs);
   const live = pr && pr.state !== 'closed' ? pr : null;
-  // No branch or PR seen: the track takes the tracker's word for the stages before.
   if (waiting) return { stage: { ...stage(DEPLOY, 'wait'), unconfirmed: !live }, where: deploy };
   if (!live) return { stage: stage(TICKET, 'wait'), where: t('Not started in Kelta.') };
   if (live.state === 'merged') return { stage: stage(MERGE, 'wait'), where: t('The PR is merged.') };
@@ -80,7 +69,6 @@ function byPr(item: Pick<TicketItem, 'prs'>, waiting: boolean, deploy: string): 
   return { stage: stage(REVIEW, 'wait'), where: t('Waiting on a reviewer.') };
 }
 
-/** Assigned to me: its assignee is the one on my tickets (every source) of that tracker. */
 export function assignedToMe(item: Pick<TicketItem, 'ticket'>): boolean {
   const a = item.ticket.assignee;
   return (
@@ -91,10 +79,7 @@ export function assignedToMe(item: Pick<TicketItem, 'ticket'>): boolean {
   );
 }
 
-/** `standing` from the stores: the ticket's live work item and its source's waiting statuses; without
- *  work, a Claude session Kelta did not start on the ticket (#345) puts it with Claude. */
 export function standingNow(item: TicketItem): Standing {
-  // The ticket sits at its least advanced item (#456).
   const at = (w: WorkItem): number => workStage(w, phaseNow(w), prOf(w), false).at;
   const lagging = ticketWork(item.ticket.ref).reduce<WorkItem | null>(
     (a, w) => (!a || at(w) < at(a) ? w : a),
@@ -122,7 +107,6 @@ export function standingNow(item: TicketItem): Standing {
   );
 }
 
-/** The PR state a row's second line shows (`#2291 checks failed`); `bad` when a check failed. */
 export function prState(item: Pick<TicketItem, 'prs'>): { text: string; bad: boolean } | null {
   const pr = mainPr(item.prs);
   if (!pr) return null;

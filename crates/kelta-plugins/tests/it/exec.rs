@@ -1,5 +1,3 @@
-//! `exec.run` (PLUGINS §7) and the login PATH of plugin-run processes (`run` action, `exec.run`).
-
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -83,7 +81,6 @@ async fn exec_run_relative_command_stays_inside_the_plugin_dir() {
 
     let e = exec(&env, &i, json!({ "command": "./bin/out.sh" })).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument, "symlink leaving the plugin dir: {e:?}");
-    // A path is checked as written: a grant for `./bin/x.sh` is not one for another `x.sh`.
     for other in ["../x.sh", "./bin/../../x.sh", "/bin/x.sh", "./bin/rm"] {
         let e = exec(&env, &i, json!({ "command": other })).await.unwrap_err();
         assert_eq!(e.detail.unwrap()["permission"], format!("exec:{other}"), "{other}");
@@ -123,7 +120,6 @@ async fn run_action_and_exec_run_use_the_login_path() {
         "not on the dev PATH"
     );
 
-    // The plugin cannot point a granted name at another program through `PATH`.
     let shadow = env.tmp.path().join("shadow-bin");
     executable(&shadow.join("kelta-login-only"), "#!/bin/sh\necho shadow\n");
     let shadowed = json!({ "command": "kelta-login-only", "env": { "PATH": shadow } });

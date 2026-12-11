@@ -54,7 +54,6 @@ export default {
     label: msg('Let Claude move and edit any ticket'),
     help: msg('Off: Claude can only read the board.'),
   },
-  // Advanced (sections.ts ADVANCED): launch options and offers
   'claude.binary': { label: msg('Claude Code command'), help: msg('Found in your login PATH.') },
   'claude.extra_args': { label: msg('Extra arguments'), help: msg('Added before the prompt.') },
   'claude.extra_hooks': {

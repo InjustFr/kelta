@@ -91,7 +91,7 @@ describe('ViewHeader', () => {
   it('Linux custom decorations: Minimize, Maximize and Close window at the right end, after the slot', async () => {
     customChrome('Linux x86_64');
     render(ViewHeader, { icon: 'radar', title: 'Overview', children });
-    await waitFor(() => expect(win.setTitle).toHaveBeenCalled()); // the first import of the mocked module settles first
+    await waitFor(() => expect(win.setTitle).toHaveBeenCalled());
     const close = await screen.findByRole('button', { name: 'Close window' });
     const act = screen.getByRole('button', { name: 'Act' });
     expect(act.compareDocumentPosition(screen.getByRole('button', { name: 'Minimize' }))).toBe(

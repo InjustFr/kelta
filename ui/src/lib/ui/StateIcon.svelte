@@ -4,12 +4,9 @@
 
   import Icon from './Icon.svelte';
 
-  // State icon (DIRECTION §7): its mark colour; the word is beside it or is its accessible name.
   interface Props {
     state: RunState | null;
-    /** Shows the state word beside the icon, which is then decorative. */
     label?: boolean;
-    /** Accessible name when no word sits beside the icon, in place of the generic state word. */
     name?: string;
     size?: number;
   }
@@ -32,7 +29,6 @@
     gap: var(--k-s1);
     min-width: 0;
   }
-  /* state colours are marks, never text (§6.2): only the icon takes it, the word keeps the row's colour */
   .k-state :global(.k-icon) {
     color: var(--c);
   }

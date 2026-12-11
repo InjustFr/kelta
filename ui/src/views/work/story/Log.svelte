@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Kelta's start steps: folded, unless one failed (then Retry and Skip step sit on it).
   import { t } from '$lib/i18n/index.svelte';
 
   import type { WorkItem } from '$lib/gen';

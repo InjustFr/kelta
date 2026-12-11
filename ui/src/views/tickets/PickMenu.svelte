@@ -4,8 +4,6 @@
 
   import { Menu, type MenuItem } from '$lib/ui';
 
-  // A menu with a filter that asks `load` for its items as the filter changes (TICKETS.md T8: the
-  // assignee and priority pickers). The last answer wins; a failure shows the tracker's message.
   interface Props {
     label: string;
     placeholder: string;
@@ -27,7 +25,6 @@
   $effect(() => {
     const q = query.trim();
     const mine = ++seq;
-    // one-shot: debounce typing (not the first load), last request wins
     const timer = setTimeout(
       () => {
         load(q).then(
@@ -43,18 +40,15 @@
           },
         );
       },
-      // untracked: each answer writes `items`, and tracking it would reload forever
       untrack(() => items) === null ? 0 : 200,
     );
     return () => clearTimeout(timer);
   });
 
-  // The Menu focuses itself on mount; the filter takes the keyboard right after.
   $effect(() => {
     if (input) queueMicrotask(() => input?.focus());
   });
 
-  /** Text editing stays in the filter; arrows, Enter and Esc go on to the menu. */
   function filterKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key.length === 1 || /^(Backspace|Delete|ArrowLeft|ArrowRight|Home|End)$/.test(e.key))
@@ -87,7 +81,6 @@
 </Menu>
 
 <style>
-  /* Same filter as the status picker (MoveMenu). */
   .filter {
     display: block;
     width: 100%;

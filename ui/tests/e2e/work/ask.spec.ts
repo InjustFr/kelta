@@ -1,6 +1,3 @@
-// MCP `ask` (#356) on the IPC mock: the question's options as buttons on the ticket row, in Now and
-// in the answer panel; the Tickets list shows the question above them, the ticket detail its body too (#375); a button types the option and Enter; a prompt open in the session disables them; typing
-// in the terminal clears the question too; long options wrap one per row and a multi-line question keeps its lines (#645).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
@@ -31,13 +28,11 @@ async function ask(
   );
 }
 
-// ~296 characters each: before #645 the buttons were one line, cut at the panel edge.
 const LONG = Array.from(
   { length: 8 },
   (_, i) => `Option ${i + 1}: ${'a long candidate answer that keeps going '.repeat(7).trim()}`,
 );
 
-/** Each option is shown whole: full label, no horizontal clip, inside the answer panel, fully in view once scrolled to. */
 async function expectWhole(scope: Locator): Promise<void> {
   await expect(scope.locator('[data-testid="ask"] .label')).toHaveText(LONG);
   const panel = scope.getByTestId('claude-answer');
@@ -74,14 +69,12 @@ test('Now and the ticket row show the options; a button answers and clears the q
   await ask(page);
 
   await dispatch(page, 'inbox.open');
-  // The row's bar (the selected row's brief has its own, #414).
   const bar = page.locator(`.askline [data-testid="ask"][data-session-id="${SID}"]`);
   await expect(bar.getByRole('button')).toHaveText(['Alpha', 'Beta', 'Gamma']);
   await expect(page.locator('[data-row="w:0199a6b2-0000-7000-8000-00000000a001"]')).toContainText(
     'Which candidate?',
   );
 
-  // A permission prompt in the same session: Enter would answer it, so the buttons wait.
   await ask(page, 'needs_input');
   for (const b of await bar.getByRole('button').all()) await expect(b).toBeDisabled();
   await ask(page, 'working');
@@ -118,7 +111,6 @@ test('typing in the terminal clears the question', async ({ page }) => {
 });
 
 test('the Queue brief answers the question with 1 and the row leaves Your move (#414)', async ({ page }) => {
-  // The retry-queue spike's Claude asks (live, hooks on, inside its `ask` call).
   const spikeClaude = '0199a6b2-0000-7000-8000-000000000012';
   const row = '[data-row="w:0199a6b2-0000-7000-8000-00000000a005"]';
   await page.setViewportSize({ width: 1280, height: 1200 });
@@ -140,7 +132,7 @@ test('the Queue brief answers the question with 1 and the row leaves Your move (
   await now.locator(row).click();
   const ask = page.getByTestId('now-brief').getByTestId('ask');
   await expect(ask).toContainText('backoff constant');
-  await expect(ask.getByRole('button', { name: 'Keep 3' })).toHaveAttribute('title', '1'); // the key is in the tooltip
+  await expect(ask.getByRole('button', { name: 'Keep 3' })).toHaveAttribute('title', '1');
 
   await page.keyboard.press('1');
   await expect

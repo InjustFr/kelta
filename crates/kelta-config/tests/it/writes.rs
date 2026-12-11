@@ -47,10 +47,8 @@ fn reset_removes_only_that_key() {
     let text = read(&e.dirs.global_config());
     assert!(!text.contains("font_size"));
     assert!(text.contains("# terminal block\n[terminal]\nrenderer = \"auto\""), "{text}");
-    // resetting the last key of a table drops the table, null means reset
     svc.layer_set(Layer::Global, None, None, "notifications.enabled", json!(null)).unwrap();
     assert!(!read(&e.dirs.global_config()).contains("[notifications]"));
-    // unknown / absent keys are a no-op
     svc.layer_reset(Layer::Global, None, None, "terminal.nothing").unwrap();
 }
 
@@ -88,13 +86,11 @@ fn raw_write_validates_first() {
     assert_eq!(eff.value["terminal"]["font_size"], 18);
     assert_eq!(read(&e.dirs.global_config()), ok, "raw text is stored verbatim");
 
-    // issues come back with positions through layer_validate too
     let issues = svc.layer_validate(Layer::Global, "[terminal]\nfont_size = 1\n").unwrap();
     assert_eq!(issues.len(), 1);
     assert_eq!((issues[0].line, issues[0].path.as_str()), (Some(2), "terminal.font_size"));
     assert!(svc.layer_validate(Layer::Global, "[terminal]\nfont_size = 12\n").unwrap().is_empty());
     assert!(svc.layer_validate(Layer::Default, "").is_err());
-    // a bad project colour and project `tools` do not block the editor: they come back as warnings
     let text = "[project]\nid = \"shop\"\ncolor = \"red\"\n\n[[tools]]\nid = \"t\"\nlabel = \"T\"\ncommand = \"t\"\n";
     let r = svc.layer_validate(Layer::Project, text).unwrap();
     let got: Vec<_> = r.iter().map(|i| (i.path.as_str(), i.line, i.severity)).collect();
@@ -108,7 +104,6 @@ fn raw_write_validates_first() {
 #[test]
 fn editor_and_load_agree_on_soft_issues() {
     let e = env();
-    // (project `tools` is moved to the global file on load, so only the colour stays to compare)
     let text = "[project]\nid = \"shop\"\ncolor = \"red\"\n\n[terminal]\nfont_size = 15\n";
     std::fs::write(e.dirs.projects_dir().join("shop.toml"), text).unwrap();
     let svc = e.load();
@@ -150,7 +145,6 @@ fn no_temp_files_and_echo_is_suppressed() {
     let svc = e.load();
     let seen: Arc<Mutex<Vec<SettingsDiff>>> = Arc::default();
     let s2 = seen.clone();
-    // register callbacks without starting a watcher thread dependency on timing
     svc.watch(Box::new(move |d| s2.lock().unwrap().push(d)));
     svc.layer_set(Layer::Global, None, None, "terminal.font_size", json!(16)).unwrap();
     {
@@ -160,7 +154,6 @@ fn no_temp_files_and_echo_is_suppressed() {
         assert_eq!(v[0].paths, vec!["terminal.font_size".to_owned()]);
         assert!(v[0].requires_restart.is_empty());
     }
-    // what the watcher would deliver after our own write: content hash already known
     assert!(svc.reload().is_none(), "echo of our own write must not notify");
     assert_eq!(seen.lock().unwrap().len(), 1);
     let leftovers: Vec<_> = std::fs::read_dir(&e.dirs.config)
@@ -169,7 +162,6 @@ fn no_temp_files_and_echo_is_suppressed() {
         .filter(|f| f.file_name().to_string_lossy().contains("tmp"))
         .collect();
     assert!(leftovers.is_empty());
-    // setting the same value again writes nothing and notifies nothing
     svc.layer_set(Layer::Global, None, None, "terminal.font_size", json!(16)).unwrap();
     assert_eq!(seen.lock().unwrap().len(), 1);
 }
@@ -230,15 +222,12 @@ fn project_layer_writes() {
     assert_eq!(svc.effective(Some(&p)).terminal.font_size, 11.0);
     assert_eq!(svc.effective(None).terminal.font_size, 13.0);
     assert!(read(&e.dirs.projects_dir().join("shop.toml")).contains("[terminal]\nfont_size = 11"));
-    // global-only keys are refused at the project layer
     let err = svc.layer_set(Layer::Project, Some(&p), None, "window.decorations", json!("none")).unwrap_err();
     assert!(err.message.contains("global only"), "{}", err.message);
-    // missing project
     let err = svc
         .layer_set(Layer::Project, Some(&ProjectId::new("ghost")), None, "app.theme", json!("dark"))
         .unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
-    // the Runtime layer is read-only
     assert!(svc.layer_set(Layer::Runtime, None, None, "app.theme", json!("dark")).is_err());
 }
 
@@ -316,7 +305,6 @@ fn project_crud_with_trash() {
     assert_eq!(svc.project_create(&draft(&e, "Bad Id")).unwrap_err().code, ErrorCode::InvalidArgument);
     assert_eq!(svc.project_create(&draft(&e, "home")).unwrap_err().code, ErrorCode::InvalidArgument);
 
-    // comments survive an update
     let commented = text.replace("name = \"Shop\"", "name = \"Shop\" # display name");
     std::fs::write(&file, commented).unwrap();
     svc.reload();
@@ -336,7 +324,6 @@ fn project_crud_with_trash() {
     };
     let cfg = svc.project_update(&ProjectId::new("shop"), &patch).unwrap();
     assert_eq!(cfg.name, "Shop 2");
-    // the board goes to the global `[[sources]]`, never to `[project.tracker]`
     assert!(cfg.tracker.is_none());
     let sources = svc.effective(None).sources.clone();
     assert_eq!(sources.len(), 1);
@@ -347,12 +334,10 @@ fn project_crud_with_trash() {
     assert!(!text.contains("tracker"), "{text}");
     svc.project_update(&ProjectId::new("shop"), &ProjectPatch { remove_tracker: true, ..Default::default() })
         .unwrap();
-    // the source stays, feeding no project
     let sources = svc.effective(None).sources.clone();
     assert_eq!(sources.len(), 1);
     assert!(sources[0].projects.is_empty());
 
-    // removal moves the file to .trash
     svc.project_remove(&ProjectId::new("shop")).unwrap();
     assert!(!file.exists());
     let trashed: Vec<_> =
@@ -360,7 +345,6 @@ fn project_crud_with_trash() {
     assert_eq!(trashed.len(), 1);
     assert!(svc.projects().is_empty());
     assert_eq!(svc.project_remove(&ProjectId::new("shop")).unwrap_err().code, ErrorCode::NotFound);
-    // and a fresh service does not resurrect it
     assert!(e.load().projects().is_empty());
 }
 
@@ -382,7 +366,6 @@ fn project_update_rejects_broken_results() {
 
 #[test]
 fn concurrent_sets_all_land() {
-    // same table, many rounds: a read taken before the write gate loses an update
     let edits = [
         ("terminal.font_size", json!(15)),
         ("terminal.cursor_style", json!("bar")),
@@ -415,8 +398,6 @@ fn new_project_failing_merged_validation_is_rejected() {
     assert_eq!(svc.project_create(&d).unwrap_err().code, ErrorCode::InvalidArgument);
     assert!(!e.dirs.projects_dir().join("shop.toml").exists());
 }
-
-// ---- ticket sources (#238) ------------------------------------------------------------------
 
 fn board(columns: &str) -> String {
     format!(
@@ -463,7 +444,6 @@ fn migration_moves_trackers_to_sources_once() {
         assert!(svc.project(&ProjectId::new(id)).unwrap().tracker.is_none());
     }
 
-    // a re-run (next launch) changes nothing
     let svc = e.load();
     assert_eq!(svc.migrate_project_trackers().unwrap(), 0);
     assert_eq!(read(&e.dirs.global_config()), global);
@@ -485,7 +465,6 @@ fn migration_leaves_an_account_less_block_in_place() {
     assert_eq!(read(&e.dirs.projects_dir().join("old.toml")), before);
     assert!(svc.project(&ProjectId::new("old")).unwrap().tracker.is_some());
     assert_eq!(trashed(&e).len(), 1, "{:?}", trashed(&e));
-    // next launch: nothing left to move, no new copies
     let svc = e.load();
     assert_eq!(svc.migrate_project_trackers().unwrap(), 0);
     assert_eq!(trashed(&e).len(), 1);
@@ -496,7 +475,6 @@ fn legacy_blocks_read_as_sources_in_both_the_typed_and_the_ui_value() {
     let e = env();
     e.global(GLOBAL);
     e.project("web", &board(""));
-    // no binding account: the view's own account is the source's (#264), as core and the UI see it
     e.project(
         "api",
         "[project.tracker]\nviews = [{ id = \"team\", label = \"Team\", jql = \"x\", account = \"jira-two\" }]\n",
@@ -513,7 +491,6 @@ fn legacy_blocks_read_as_sources_in_both_the_typed_and_the_ui_value() {
     assert_eq!(ui, serde_json::to_value(&svc.effective(None).sources).unwrap(), "the UI reads the same list");
     let web = svc.effective(Some(&ProjectId::new("web")));
     assert_eq!(web.sources, svc.effective(None).sources);
-    // the account-less view block moves too; the block with no account anywhere stays, unused
     assert_eq!(svc.migrate_project_trackers().unwrap(), 2);
     assert!(svc.project(&ProjectId::new("old")).unwrap().tracker.is_some());
     assert_eq!(svc.effective(None).sources.len(), 2);
@@ -526,7 +503,6 @@ fn migration_after_a_crash_between_writes_only_strips() {
     let svc = e.load();
     svc.migrate_project_trackers().unwrap();
     let global = read(&e.dirs.global_config());
-    // the global file was written, the project file was not stripped
     e.project("web", &board(""));
     let svc = e.load();
     assert_eq!(svc.migrate_project_trackers().unwrap(), 1);
@@ -555,7 +531,6 @@ fn migration_failure_leaves_project_files_untouched() {
     assert!(r.is_err());
     assert_eq!(read(&e.dirs.global_config()), GLOBAL);
     assert_eq!(read(&e.dirs.projects_dir().join("web.toml")), before);
-    // the read path still sees the block
     assert!(svc.project(&ProjectId::new("web")).unwrap().tracker.is_some());
 }
 
@@ -577,7 +552,6 @@ fn project_create_with_a_tracker_joins_an_equal_source() {
     assert_eq!(s.len(), 1, "{s:?}");
     assert_eq!(s[0].projects, [ProjectId::new("shop"), ProjectId::new("blog")]);
     assert_eq!(s[0].binding_for(&ProjectId::new("blog")), t);
-    // an update replaces that source's board and this project's routes
     let mut t2 = t.clone();
     t2.repo_rules.clear();
     t2.columns.clear();

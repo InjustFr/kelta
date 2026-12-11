@@ -1,13 +1,3 @@
-//! # kelta-core (L3)
-//!
-//! Composition root and `CoreApi` implementation: ProjectRegistry, SessionRegistry, layouts, Store
-//! (SQLite + migrations, `WorkStore`/`GrantStore`/`TrustStore`), EventBus, attention, Scheduler,
-//! ProviderRegistry + aggregation + caches + seen_reviews, notifier, clipboard, ctl dispatch,
-//! perf snapshot.
-//!
-//! Every lane service is constructed with `Weak<dyn CoreApi>` and consumed only through the scaffold
-//! signatures. [`Core::start_with`] lets tests inject the `kelta_proto_testing` fakes.
-
 pub mod attention;
 pub mod bus;
 mod claude_host;
@@ -78,7 +68,6 @@ use kelta_secrets::{SECRETS_FILE, Secrets, SecretsOptions};
 use kelta_server::Server;
 use kelta_term::PtyTerminalHost;
 use kelta_term::daemon::DaemonTerminalHost;
-/// For the app's `main` (keltad calls it from kelta-term).
 pub use kelta_term::limit_malloc_arenas;
 use kelta_work::{WorkHost, WorkService};
 use parking_lot::Mutex;
@@ -88,15 +77,12 @@ use crate::clipboard::{ClipboardBackend, SystemClipboard};
 use crate::rt::Rt;
 use crate::store::Store;
 
-/// Inputs of [`Core::start`].
 pub struct CoreConfig {
     pub dirs: Dirs,
     pub cli: CliArgs,
     pub bridge: Arc<dyn UiBridge>,
 }
 
-/// Settings + project-file CRUD as core consumes them. Implemented by `ConfigService`; tests
-/// provide an in-memory implementation.
 pub trait ConfigBackend: SettingsSource {
     fn project_create(&self, draft: &ProjectDraft) -> Result<Arc<ProjectConfig>, KeltaError>;
     fn project_update(&self, id: &ProjectId, patch: &ProjectPatch) -> Result<Arc<ProjectConfig>, KeltaError>;
@@ -119,7 +105,6 @@ impl ConfigBackend for ConfigService {
     }
 }
 
-/// Injection points of [`Core::start_with`]; `None` = the real implementation.
 pub struct CoreDeps {
     pub dirs: Dirs,
     pub cli: CliArgs,
@@ -131,11 +116,8 @@ pub struct CoreDeps {
     pub code_hosts: Option<Arc<dyn ProviderFactory>>,
     pub login_env: Option<LoginEnv>,
     pub clipboard: Option<Arc<dyn ClipboardBackend>>,
-    /// Use an in-memory database instead of `<data>/kelta.db`.
     pub in_memory_store: bool,
-    /// Install the stable `kelta-ctl` copy at startup (off in tests).
     pub install_ctl: bool,
-    /// Bind the ctl socket and run `WorkService::startup` (off in tests).
     pub start_services: bool,
 }
 
@@ -159,7 +141,6 @@ impl CoreDeps {
     }
 }
 
-/// The application core. Commands reach services through the accessors.
 pub struct Core {
     me: Weak<Core>,
     dirs: Dirs,
@@ -182,7 +163,6 @@ pub struct Core {
     pub(crate) projects: Mutex<projects::ProjectsState>,
     pub(crate) layouts: Mutex<std::collections::HashMap<ProjectId, kelta_proto::model::Layout>>,
     pub(crate) sessions: Mutex<std::collections::BTreeMap<SessionId, sessions::SessionEntry>>,
-    /// shortcut: sid8s handed out are never freed (8 bytes per spawn), prune on remove if spawns reach 1e5+.
     pub(crate) sid8_taken: Mutex<std::collections::HashSet<String>>,
     pub(crate) attention: Mutex<attention::AttentionState>,
     pub(crate) providers: providers::ProviderRegistry,
@@ -190,46 +170,30 @@ pub struct Core {
     pub(crate) feeds: feeds::Feeds,
     pub(crate) exits: tokio::sync::Notify,
     pub(crate) quitting: AtomicBool,
-    /// The quit stops keltad and its sessions instead of leaving them running (#305).
     pub(crate) quit_stop: AtomicBool,
     pub(crate) quit_step: std::sync::atomic::AtomicUsize,
     pub(crate) http_refs: std::sync::atomic::AtomicU32,
     pub(crate) last_reload: Mutex<Option<tokio::time::Instant>>,
-    /// Window label of the page that attached each session's terminal view.
     pub(crate) view_owners: Mutex<std::collections::HashMap<SessionId, String>>,
     pub(crate) pings: Mutex<std::collections::HashMap<u64, sessions::Ping>>,
     pub(crate) ping_nonce: std::sync::atomic::AtomicU64,
     pub(crate) claude_ver: Mutex<Option<kelta_proto::ipc::ToolVersion>>,
-    /// Device-flow sign-ins between start and finish, by user code.
     pub(crate) oauth: Mutex<std::collections::HashMap<String, oauth::Pending>>,
-    /// Device-flow sign-ins being polled, by user code; `oauth_device_cancel` notifies.
     pub(crate) oauth_polling: Mutex<std::collections::HashMap<String, Arc<tokio::sync::Notify>>>,
-    /// Running refines (Tickets T10): their MCP sid → the ticket `get_ticket` returns.
     pub(crate) refines: Mutex<std::collections::HashMap<SessionId, TicketRef>>,
-    /// Config workflow runs on a PR (#355): `account:repo#number` → the run's session.
     pub(crate) pr_runs: Mutex<std::collections::HashMap<String, SessionId>>,
-    /// The registration Kelta serves while the global `/mcp` holds an HTTP server reference (Claude Code
-    /// registration, ticket #234); locked for a whole install / remove so concurrent ones take one reference
-    /// and one token (#294).
     pub(crate) claude_mcp_ref: tokio::sync::Mutex<Option<claude_mcp::Registration>>,
-    /// Held across `adopt_claiming_session`'s check and adoption: lanes sharing one `/mcp/<sid>` claim at once (#494).
     pub(crate) adopt_lock: tokio::sync::Mutex<()>,
-    /// Re-checks a registration just written, in case a concurrent Claude Code save dropped it (#322).
     pub(crate) claude_mcp_recheck: rt::OneShot,
-    /// The last Claude permission mode a session switched to (#277), persisted in `ui_state`.
     pub(crate) claude_mode: Mutex<Option<kelta_proto::settings::PermissionMode>>,
-    /// Claude sessions Kelta did not start, by Claude session id (#345).
     pub(crate) outside: Mutex<std::collections::BTreeMap<String, kelta_proto::model::OutsideSession>>,
-    /// Workflow board reads (#564), shared with its blocking scan.
     pub(crate) board: Arc<Mutex<workflow_board::Cache>>,
-    /// Startup toasts held until `app_ready`: the bridge drops events while no window listens.
     boot_toast: Mutex<Vec<Toast>>,
     started: AtomicBool,
     start_services: bool,
     install_ctl: bool,
 }
 
-/// `terminal.session_host`: keltad (sessions survive quit) or PTYs in this process.
 fn terminal_host(dirs: &Dirs, settings: &Settings) -> Arc<dyn TerminalHost> {
     let limits = TerminalLimits::from_settings(&settings.terminal);
     if settings.terminal.session_host == SessionHost::Daemon {
@@ -260,12 +224,10 @@ fn terminal_host(dirs: &Dirs, settings: &Settings) -> Arc<dyn TerminalHost> {
 }
 
 impl Core {
-    /// Construct every service (each lane service receives `Weak<dyn CoreApi>`).
     pub fn start(cfg: CoreConfig) -> Result<Arc<Core>, KeltaError> {
         Self::start_with(CoreDeps::new(cfg.dirs, cfg.cli, cfg.bridge))
     }
 
-    /// [`Core::start`] with injectable services (tests).
     pub fn start_with(deps: CoreDeps) -> Result<Arc<Core>, KeltaError> {
         let CoreDeps {
             dirs,
@@ -313,7 +275,6 @@ impl Core {
                 }
             }
         };
-        // Repo trust lives in SQLite (D10): load it before anything reads the repo layers.
         futures::executor::block_on(config.set_trust_store(store.clone()));
         let (bus, _) = broadcast::channel(BUS_CAPACITY);
         let http = HttpClient::new(&kelta_http::default_user_agent());
@@ -332,7 +293,6 @@ impl Core {
             let grant_store: Arc<dyn GrantStore> = store.clone();
             let refresher: Weak<dyn scheduler::Refresher> = weak.clone();
             let plugins = PluginHost::new(api.clone(), dirs.clone(), grant_store);
-            // plugin_tracker / plugin_codehost accounts are served by provider plugins (KPP)
             let kpp = |inner: &Arc<dyn ProviderFactory>| -> Arc<dyn ProviderFactory> {
                 Arc::new(kelta_plugins::kpp::KppFactory::new(inner.clone(), Arc::downgrade(&plugins)))
             };
@@ -403,8 +363,6 @@ impl Core {
         Ok(core)
     }
 
-    /// Synchronous startup: state from SQLite (before window creation), config watch, Dormant
-    /// sessions; async services are queued until the runtime is reachable.
     fn boot(self: &Arc<Self>) -> Result<(), KeltaError> {
         self.migrate_trackers();
         if let Err(e) = self.config.migrate_project_lines() {
@@ -442,7 +400,6 @@ impl Core {
         });
         self.sync_plugin_schemas();
         apply_ticket_key_regex(&self.cfg.effective(None));
-        // The migration runs once (it empties the project files), so this toast shows once.
         if self.config.tools_migrated() > 0 {
             let mut t = Toast::info("Tools moved to your global settings");
             t.action = Some(ToastAction {
@@ -461,9 +418,6 @@ impl Core {
         Ok(())
     }
 
-    /// `[project.tracker]` → global `[[sources]]` (#238), before the first ticket subscription. It
-    /// empties the project files, so the toast shows once (at `app_ready`); a failure keeps them
-    /// (read path).
     fn migrate_trackers(&self) {
         let toast = match self.config.migrate_project_trackers() {
             Ok(0) => return,
@@ -485,7 +439,6 @@ impl Core {
         self.boot_toast.lock().push(toast);
     }
 
-    /// Async startup (runs once the runtime is reachable).
     async fn start_async(self: Arc<Self>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
@@ -501,7 +454,6 @@ impl Core {
                 tracing::warn!(error = %e, "work startup hook failed");
             }
             self.unlink_finished_work().await;
-            // Merges and closes that happened while Kelta was closed (FLOW §3.6).
             let weak = self.me.clone();
             self.rt.spawn(async move {
                 if let Some(core) = weak.upgrade()
@@ -534,8 +486,6 @@ impl Core {
         ));
         self.eager_restore().await;
     }
-
-    // ---- accessors used by commands -------------------------------------------------------------
 
     pub fn dirs(&self) -> &Dirs {
         &self.dirs
@@ -570,32 +520,25 @@ impl Core {
     pub fn plugins(&self) -> &Arc<PluginHost> {
         &self.plugins
     }
-    /// The SQLite store (also `WorkStore`/`GrantStore`/`TrustStore`).
     pub fn store(&self) -> &Arc<Store> {
         &self.store
     }
-    /// `TrustStore` view of the store (repo trust, used by settings commands).
     pub fn trust_store(&self) -> Arc<dyn TrustStore> {
         self.store.clone()
     }
-    /// The settings source core reads (the `ConfigService` in production).
     pub fn settings_source(&self) -> Arc<dyn SettingsSource> {
         self.cfg.clone()
     }
     pub fn login_env(&self) -> &LoginEnv {
         &self.login_env
     }
-    /// Hand the enabled plugins' settings schema fragments to kelta-config (Plugin-defaults
-    /// layer). Called at boot and after plugin install / uninstall / enable.
     pub fn sync_plugin_schemas(&self) {
         self.config.set_plugin_schemas(self.plugins.fragments());
     }
-    /// Scheduler state (subscriptions, armed deadline, paused accounts).
     pub fn scheduler_snapshot(&self) -> scheduler::SchedulerSnapshot {
         self.scheduler.snapshot()
     }
 
-    /// `app_info`.
     pub fn app_info(&self) -> AppInfo {
         AppInfo {
             version: kelta_proto::VERSION.to_owned(),
@@ -606,13 +549,10 @@ impl Core {
             runtime_dir: self.dirs.runtime.clone(),
             claude: self.claude_ver.lock().clone(),
             safe_graphics: self.cli.safe_graphics,
-            // The desktop shell resolves `auto` against the compositor.
             decorations: self.cfg.effective(None).window.decorations,
         }
     }
 
-    /// `app_ready`: binds the runtime, kicks deferred startup work (the desktop shell clears its
-    /// launch crash guard).
     pub async fn app_ready(&self, t_ms: f64) -> Result<(), KeltaError> {
         self.rt.capture();
         tracing::info!(t_ms, "app ready");
@@ -625,13 +565,11 @@ impl Core {
         Ok(())
     }
 
-    /// `open_external` (http/https/mailto only).
     pub async fn open_external(&self, url: &str) -> Result<(), KeltaError> {
         self.rt.capture();
         ctl::open_external(url).await
     }
 
-    /// `notify_test`: bypasses the rules, reports the daemon error.
     pub async fn notify_test(&self) -> Result<(), KeltaError> {
         self.rt.capture();
         self.bridge.notify(Notification {
@@ -648,7 +586,6 @@ impl Core {
         self.bridge.emit(ev);
     }
 
-    /// Settings hot reload: terminal limits, providers, subscriptions, projects.
     pub(crate) fn on_settings_changed(&self, diff: SettingsDiff) {
         let settings = self.cfg.effective(None);
         self.terminal.set_limits(TerminalLimits::from_settings(&settings.terminal));
@@ -668,29 +605,23 @@ impl Core {
         self.resubscribe();
     }
 
-    /// Window focus / visibility changed (bus `app.focus_changed` or `app_ready`).
     pub fn on_window_changed(&self) {
         let w = self.bridge.window_state();
         self.scheduler.window_changed(w);
     }
 
-    /// The step the quit has reached, readable from any thread without a lock (the quit watchdog).
     pub fn quit_step(&self) -> &'static str {
         sessions::QUIT_STEPS[self.quit_step.load(std::sync::atomic::Ordering::Relaxed)]
     }
 
-    /// The quit ends keltad and its sessions (the user chose Stop).
     pub fn quit_stops_sessions(&self) -> bool {
         self.quit_stop.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// Ends keltad by its pid, without its protocol or an async runtime. Its pid when it was ended.
     pub fn kill_keltad(&self) -> Option<i32> {
         kelta_term::daemon::kill_keltad(&self.dirs().keltad_socket())
     }
 
-    /// Called by the desktop shell on quit: nvim mksession, persist Dormant sessions, SIGHUP →
-    /// 2 s → SIGKILL.
     pub async fn shutdown(&self) -> Result<(), KeltaError> {
         self.rt.capture();
         self.quit_flow().await
@@ -703,7 +634,6 @@ impl CoreApi for Core {
         self.login_env.path().map(str::to_owned)
     }
     fn claude_config_dir(&self, project: Option<&ProjectId>) -> Option<std::path::PathBuf> {
-        // Same layering as `assemble_env`; the per-request env is not stored, so it is not seen here.
         let s = self.cfg.effective(project);
         let env = self.login_env.vars.iter().chain(&s.terminal.env).chain(&s.env);
         spawn_env::claude_config_dir(&env.map(|(k, v)| (k.clone(), v.clone())).collect())
@@ -769,7 +699,6 @@ impl CoreApi for Core {
     }
     fn project_add(&self, path: &Path) -> Result<(ProjectInfo, ProjectDraft), KeltaError> {
         let draft = self.project_detect(path)?;
-        // Claude adds projects mid-setup: keep the user on the setup tab instead of jumping to each one.
         let prev = self.active_project();
         let created = self.project_create(&draft)?;
         self.project_activate(&prev)?;
@@ -852,7 +781,6 @@ impl CoreApi for Core {
         self.work.for_session(id).await
     }
     async fn ticket_for_session(&self, id: &SessionId) -> Option<TicketRef> {
-        // A refine run, a session linked to a ticket (a workflow run, #233), else its work item's.
         let refine = self.refines.lock().get(id).cloned();
         let linked = refine.or_else(|| self.sessions.lock().get(id).and_then(|e| e.ticket.clone()));
         match linked {
@@ -913,7 +841,6 @@ impl CoreApi for Core {
         run: kelta_proto::model::RunClaim,
         adopt: bool,
     ) -> Result<WorkItem, KeltaError> {
-        // #494: a holder's re-claim never adopts, so an `adopt: false` orchestrator's lanes keep its Claude out.
         let reclaim = self.work.held_by(&ticket, run.session_id.as_ref()).await?.is_some();
         let w = self.work.claim(project, ticket, worktree, branch, run).await?;
         Ok(if adopt && !reclaim { self.adopt_claiming_session(w).await } else { w })
@@ -1011,14 +938,12 @@ impl CoreApi for Core {
     }
 }
 
-/// `reviews.ticket_key_regex` → kelta-codehosts (process-wide; an invalid pattern keeps the previous).
 fn apply_ticket_key_regex(settings: &Settings) {
     if let Err(e) = kelta_codehosts::set_ticket_key_regex(&settings.reviews.ticket_key_regex) {
         tracing::warn!(error = %e, "reviews.ticket_key_regex ignored");
     }
 }
 
-/// kelta-work's view of the HTTP server and the blocking trigger runner (weak: no cycle).
 struct CoreWorkHost(Weak<Core>);
 
 #[async_trait]

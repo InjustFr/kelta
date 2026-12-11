@@ -1,7 +1,3 @@
-//! `kelta-plugin.toml` / `.json` parsing and validation (PLUGINS §4): JSON Schema (generated from
-//! the proto types), id rules, semver `version`, `kelta_api` requirement, platforms, permissions,
-//! activation events, contributed ids, safe relative paths and template placeholders.
-
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
@@ -21,14 +17,11 @@ use crate::util::sha256_hex;
 pub const MANIFEST_TOML: &str = "kelta-plugin.toml";
 pub const MANIFEST_JSON: &str = "kelta-plugin.json";
 
-/// A parsed, schema-valid manifest.
 #[derive(Debug, Clone)]
 pub struct ParsedManifest {
     pub manifest: PluginManifest,
-    /// SHA-256 of the manifest file bytes (grants are keyed by it).
     pub sha256: String,
     pub path: PathBuf,
-    /// Non-fatal: the plugin is listed but not activated (incompatible API, platform, missing files).
     pub problems: Vec<String>,
 }
 
@@ -36,12 +29,10 @@ static VALIDATOR: LazyLock<Result<jsonschema::Validator, String>> = LazyLock::ne
     jsonschema::validator_for(&kelta_proto::schema::plugin_manifest_schema()).map_err(|e| e.to_string())
 });
 
-/// Manifest file inside `dir` (TOML preferred).
 pub fn manifest_path(dir: &Path) -> Option<PathBuf> {
     [MANIFEST_TOML, MANIFEST_JSON].iter().map(|n| dir.join(n)).find(|p| p.is_file())
 }
 
-/// Invalid-manifest error carrying every message in `detail.errors`.
 pub fn invalid(errors: Vec<String>) -> KeltaError {
     let first = errors.first().cloned().unwrap_or_else(|| "invalid manifest".into());
     let msg = if errors.len() > 1 {
@@ -52,7 +43,6 @@ pub fn invalid(errors: Vec<String>) -> KeltaError {
     KeltaError::invalid(msg).with_detail(serde_json::json!({ "errors": errors }))
 }
 
-/// Parse manifest bytes (`json = true` for `.json`). Errors are human-readable lines.
 pub fn parse(bytes: &[u8], json: bool) -> Result<PluginManifest, Vec<String>> {
     let text = std::str::from_utf8(bytes).map_err(|_| vec!["manifest is not UTF-8".to_owned()])?;
     let value: Value = if json {
@@ -78,7 +68,6 @@ pub fn parse(bytes: &[u8], json: bool) -> Result<PluginManifest, Vec<String>> {
     if errors.is_empty() { Ok(manifest) } else { Err(errors) }
 }
 
-/// Parse + validate the manifest in `dir`, compute its hash and the non-fatal problems.
 pub fn load_dir(dir: &Path) -> Result<ParsedManifest, KeltaError> {
     let path = manifest_path(dir)
         .ok_or_else(|| KeltaError::not_found(format!("no {MANIFEST_TOML} in {}", dir.display())))?;
@@ -99,7 +88,6 @@ pub fn load_dir(dir: &Path) -> Result<ParsedManifest, KeltaError> {
     Ok(ParsedManifest { manifest, sha256: sha256_hex(&bytes), path, problems })
 }
 
-/// `kelta_api` and `platforms` checks (the plugin is shown with the reason, not loaded).
 pub fn compatibility_problems(m: &PluginManifest) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(req) = semver::VersionReq::parse(&m.kelta_api)
@@ -127,7 +115,6 @@ fn is_command_id(s: &str) -> bool {
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'))
 }
 
-/// Relative path that stays inside the plugin dir (no `..`, not absolute, no backslashes).
 pub fn is_safe_relative(p: &str) -> bool {
     if p.is_empty() || p.contains('\\') || p.contains('\0') {
         return false;
@@ -143,7 +130,6 @@ fn check_strings(v: &Value, ctx: &str, errors: &mut Vec<String>) {
             }
         }
         Value::Array(a) => a.iter().for_each(|x| check_strings(x, ctx, errors)),
-        // `secret_headers` formats use `{secret}`, filled host-side, not the template vars.
         Value::Object(m) => {
             m.iter().filter(|(k, _)| *k != "secret_headers").for_each(|(_, x)| check_strings(x, ctx, errors))
         }
@@ -151,7 +137,6 @@ fn check_strings(v: &Value, ctx: &str, errors: &mut Vec<String>) {
     }
 }
 
-/// Validate one tool definition (shared with config tools).
 pub fn validate_tool(t: &ToolDef, ctx: &str, errors: &mut Vec<String>) {
     if !is_local_id(&t.id) {
         errors.push(format!("{ctx}: invalid tool id `{}` (expected [a-z0-9-]+)", t.id));
@@ -187,7 +172,6 @@ fn validate_actions(actions: &[ActionDef], ctx: &str, errors: &mut Vec<String>) 
     }
 }
 
-/// Validate one trigger definition (shared with config triggers).
 pub fn validate_trigger(t: &TriggerDef, ctx: &str, errors: &mut Vec<String>) {
     if !is_command_id(&t.id) {
         errors.push(format!("{ctx}: invalid trigger id `{}`", t.id));
@@ -205,7 +189,6 @@ pub fn validate_trigger(t: &TriggerDef, ctx: &str, errors: &mut Vec<String>) {
     validate_actions(&t.r#do, &format!("{ctx}: trigger `{}`", t.id), errors);
 }
 
-/// Semantic validation (after the schema). Returns every error.
 pub fn validate(m: &PluginManifest) -> Vec<String> {
     let mut errors = Vec::new();
     if !PluginId::is_valid(m.id.as_str()) {

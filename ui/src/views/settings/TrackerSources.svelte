@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Settings → Sources → Board: the account and the views of one source (`[sources.tracker]`).
-  // Whose tickets, current iteration, a Jira view's board and statuses, removal, the status colours, the
-  // waiting and in-flight statuses and the ticket fields save at once to the global `[[sources]]`.
   import { msg, t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -30,7 +27,6 @@
     { value: 'unassigned', label: t('Unassigned') },
     { value: 'anyone', label: t('Team') },
   ]);
-  // Whole phrases: the iteration word takes a different gender / case per language.
   const CURRENT_ONLY: Record<string, string> = {
     sprint: msg('Current sprint only'),
     cycle: msg('Current cycle only'),
@@ -38,8 +34,6 @@
     version: msg('Current version only'),
     iteration: msg('Current iteration only'),
   };
-  // A view without `who` keeps its own query (jql, assigned_to, scope): say so rather than guess,
-  // and keep the choice for any view with a query so trying a who can be undone.
   const hasQuery = (v: TrackerView) =>
     !!(v.jql || v.query_id != null || v.assigned_to || v.scope || v.search);
   const whoOptions = (v: TrackerView) =>
@@ -51,11 +45,8 @@
   const patch = (id: string, p: Partial<TrackerView>) =>
     save((views) => views.map((v) => (v.id === id ? { ...v, ...p } : v)));
 
-  // Jira: boards per account (from the source picker's discovery) and the statuses of the source's
-  // columns, which follow its board. A failed load only leaves the choice empty.
   let boards = $state<Record<string, SourceHit[]>>({});
   let columns = $state<Column[]>([]);
-  // Strings, so a save that leaves them alone does not reload anything.
   const jiraAccounts = $derived(
     source
       ? [...new Set(source.tracker.views.map((v) => viewAccount(source.tracker, v)))]
@@ -77,7 +68,6 @@
       }
     });
   });
-  // The columns follow the binding's own columns, the views' boards and their JQL's project.
   const columnsKey = $derived(
     JSON.stringify([source?.tracker.columns, source?.tracker.views.map((v) => [v.board_id, v.jql])]),
   );
@@ -88,11 +78,9 @@
       .then((cols) => (columns = cols))
       .catch(() => (columns = []));
   });
-  // Done statuses never reach an open view: offer the others.
   const statusNames = $derived([
     ...new Set(columns.filter((c) => c.category !== 'done').flatMap((c) => c.match_names)),
   ]);
-  // Every status of the board, plus the coloured ones it no longer lists (so they can be cleared).
   const colorNames = $derived([
     ...new Set([...columns.flatMap((c) => c.match_names), ...Object.keys(source?.status_colors ?? {})]),
   ]);
@@ -102,7 +90,6 @@
       return { ...s, status_colors: color ? { ...rest, [name]: color } : rest };
     });
 
-  // Waiting (#391) and in-flight (#492) statuses: the board's statuses, plus the listed ones it no longer has (so they can be cleared).
   const STATUS_LISTS = [
     {
       key: 'waiting_statuses',
@@ -131,7 +118,6 @@
       return { ...s, [key]: on ? [...rest, name] : rest };
     });
 
-  // Ticket fields (#351): the tracker's own list where it has one (`null`: it has none, an id is typed).
   let offered = $state<SourceField[] | null>(null);
   const viewsKey = $derived(JSON.stringify([source?.tracker.account, source?.tracker.views]));
   $effect(() => {
@@ -156,7 +142,6 @@
     const own = (boards[account] ?? []).map((h) => ({ value: String(h.view.board_id), label: h.label }));
     const id = v.board_id == null ? '' : String(v.board_id);
     const known = id === '' || own.some((o) => o.value === id);
-    // Without a jql or project of its own the board is the view's only scope: it cannot be cleared.
     const scoped = !!(v.jql?.trim() || v.project_id?.trim() || v.project?.trim());
     return [
       ...(scoped || id === '' ? [{ value: '', label: t('Any board') }] : []),
@@ -164,14 +149,12 @@
       ...own,
     ];
   };
-  // The view's own statuses stay listed, so one the board no longer has can still be cleared.
   const statusOptions = (v: TrackerView) => [...new Set([...statusNames, ...(v.statuses ?? [])])];
   const toggleStatus = (v: TrackerView, name: string, on: boolean) => {
     const next = on ? [...(v.statuses ?? []), name] : (v.statuses ?? []).filter((n) => n !== name);
     void patch(v.id, { statuses: next.length > 0 ? next : null });
   };
 
-  /** A view can hold a hand-written query: removal is confirmed (it writes the TOML at once). */
   async function remove(v: TrackerView): Promise<void> {
     const answer = await confirms.ask({
       title: t('Remove {name}?', { name: v.label }),
@@ -332,7 +315,6 @@
     {/if}
     {#if offered}
       {#if addable.length > 0}
-        <!-- keyed: the choice goes back to the placeholder once added -->
         {#key chosen.length}<Select
             value=""
             label={t('Add a field')}

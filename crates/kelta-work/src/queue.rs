@@ -1,8 +1,3 @@
-//! Claude slots and the run queue (#141): start work past `claude.max_live` live Claude processes
-//! stops after the worktree steps with the item `Queued`; a freed slot (session exit, saga end, app
-//! start) runs the rest of the saga for the lowest `pos`. Event-armed, plus one one-shot wake at the
-//! reset of a 5h window that holds the queue (§13).
-
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -13,8 +8,6 @@ use kelta_proto::model::{Lifecycle, SessionInfo, SessionKind, WorkItem, WorkStat
 
 use crate::WorkService;
 
-/// Dequeue policy: one more Claude may start while a slot is free (`max_live` 0 = no cap) and the
-/// 5h usage is under the hold threshold (if any).
 pub(crate) fn may_start(
     live: usize,
     max_live: u32,
@@ -26,9 +19,6 @@ pub(crate) fn may_start(
     slot && !held
 }
 
-/// Claude slots in use (#141, #500): live Claude sessions plus the `starting` items (a saga holds its
-/// slot before its Claude spawns; that Claude is not counted twice). `own` (a step retry on an Active
-/// item) does not compete for its slot.
 pub fn live_claudes(
     sessions: &[SessionInfo],
     starting: &HashSet<WorkItemId>,
@@ -42,7 +32,6 @@ pub fn live_claudes(
         + starting.len()
 }
 
-/// Queued items in start order (lowest `pos` first, then the oldest).
 pub(crate) fn queue_order(items: &[WorkItem]) -> Vec<WorkItemId> {
     let mut q: Vec<(i32, &str, &WorkItemId)> = items
         .iter()
@@ -56,8 +45,6 @@ pub(crate) fn queue_order(items: &[WorkItem]) -> Vec<WorkItemId> {
 }
 
 impl WorkService {
-    /// Take a Claude slot for `id` (true when it holds one already). A taken slot counts until
-    /// the item's saga ends, so items between the gate and their Claude spawn are not overbooked.
     pub(crate) fn admit(&self, core: &Arc<dyn CoreApi>, id: &WorkItemId) -> bool {
         let settings = core.settings(None);
         let sessions = core.session_list(None);
@@ -66,7 +53,6 @@ impl WorkService {
             return true;
         }
         let live = live_claudes(&sessions, &starting, Some(id));
-        // Windows already reset are stale (same rule as the UI's `latestWindow`).
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let windows: Vec<_> = sessions
             .iter()
@@ -86,9 +72,6 @@ impl WorkService {
         ok
     }
 
-    /// No session event marks a 5h window reset: re-check the held queue once it has passed.
-    /// shortcut: one wake at a time, a later hold with an earlier reset waits for the armed one or
-    /// the next event; key the wake by deadline if accounts with different windows ever share a queue.
     fn wake_at(&self, secs: i64) {
         use std::sync::atomic::Ordering::SeqCst;
         let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
@@ -97,7 +80,6 @@ impl WorkService {
         }
         let me = self.me.clone();
         rt.spawn(async move {
-            // one-shot: sleeps to the held window's `resets_at`, re-armed only by a later refusal (§13).
             tokio::time::sleep(std::time::Duration::from_secs(secs.max(0) as u64)).await;
             if let Some(me) = me.upgrade() {
                 me.hold_wake.store(false, SeqCst);
@@ -106,7 +88,6 @@ impl WorkService {
         });
     }
 
-    /// The saga of `id` ended (or never ran): free its slot and let the next queued item have it.
     pub(crate) fn release_slot(&self, id: &WorkItemId) {
         if self.starting.lock().remove(id) {
             self.kick_queue();
@@ -122,7 +103,6 @@ impl WorkService {
         Ok(max.max().map_or(0, |p| p + 1))
     }
 
-    /// Re-check the queue off the caller's task (bus listener, saga end, app start).
     pub(crate) fn kick_queue(&self) {
         let (Some(me), Ok(rt)) = (self.me.upgrade(), tokio::runtime::Handle::try_current()) else { return };
         rt.spawn(async move {
@@ -132,7 +112,6 @@ impl WorkService {
         });
     }
 
-    /// Start queued items, oldest first, while slots are free.
     pub(crate) async fn dequeue(&self) -> Result<(), KeltaError> {
         let core = self.api()?;
         for id in queue_order(&self.store.list_items(None).await?) {
@@ -152,7 +131,6 @@ impl WorkService {
         Ok(())
     }
 
-    /// Run the rest of the saga of a queued item that holds a slot (`force`: take one over the cap).
     async fn run_queued(&self, id: &WorkItemId, force: bool) -> Result<WorkItem, KeltaError> {
         let lock = self.item_lock(id);
         let _guard = if force { lock.try_lock().map_err(|_| self.busy(id))? } else { lock.lock().await };
@@ -170,13 +148,11 @@ impl WorkService {
         self.run_saga_locked(id).await
     }
 
-    /// `work_start_now`: start a queued item now, over the cap.
     pub async fn start_now(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {
         self.ensure_listener();
         self.run_queued(id, true).await
     }
 
-    /// `work_queue_front`: the queued item starts next.
     pub async fn queue_front(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {
         let items = self.store.list_items(None).await?;
         let first = items.iter().filter_map(|w| match w.state {

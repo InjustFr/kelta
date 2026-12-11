@@ -8,9 +8,9 @@ describe('batch start', () => {
   it('splits a batch into now and queued by free Claude slots', () => {
     expect(startsNow(5, 2, 4)).toBe(2);
     expect(startsNow(5, 4, 4)).toBe(0);
-    expect(startsNow(5, 6, 4)).toBe(0); // over cap (Start now)
+    expect(startsNow(5, 6, 4)).toBe(0);
     expect(startsNow(1, 0, 4)).toBe(1);
-    expect(startsNow(5, 9, 0)).toBe(5); // 0 = no cap
+    expect(startsNow(5, 9, 0)).toBe(5);
   });
 
   it('Space toggles a mark, in marking order', () => {

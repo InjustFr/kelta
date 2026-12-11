@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The 12×4 project swatch (#650): the project's line as a stroke, never a fill or a text colour.
   import { projectLine } from '$lib/theme/projectColor';
 
   let { color }: { color: string | null | undefined } = $props();

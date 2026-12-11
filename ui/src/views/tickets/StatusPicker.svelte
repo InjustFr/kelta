@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
 
-  import type { ProjectId, Ticket, Transition } from '$lib/gen';
+  import type { Ticket, Transition } from '$lib/gen';
   import { tickets as store } from '$lib/stores';
   import { ticketKey } from '$lib/stores/tickets.svelte';
 
@@ -9,14 +9,8 @@
   import MoveMenu from './MoveMenu.svelte';
   import { MoveController } from './move.svelte';
 
-  // The one status picker (TICKETS.md T2): list `m`, status chips, detail, work bar, palette.
-  // Fed by `tracker_transitions` per ticket; several tickets move by target status name (ids differ
-  // between workflows). Stays mounted until the move and its dialogs (pick, fields) are over.
   interface Props {
     tickets: readonly Ticket[];
-    /** Part of the picker's contract; transitions are per ticket, so the move does not need it. */
-    projectId?: ProjectId | null;
-    /** Opens under this element or at this point; none = top-anchored like the palette. */
     anchor?: HTMLElement | { x: number; y: number } | null;
     onclose: () => void;
   }
@@ -40,10 +34,8 @@
   const lists = $derived(slots.map((s) => s?.data ?? null));
   const ready = $derived(lists.every((l) => l !== null));
 
-  /** Status names match across trackers whatever their case ("In progress", "In Progress"). */
   const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-  /** One transition per target name that every ticket can reach (or already sits in). */
   const shared = $derived.by((): Transition[] | null => {
     if (!ready) return null;
     const flat = lists.flatMap((l) => l ?? []);

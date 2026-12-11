@@ -1,6 +1,3 @@
-//! App side: a `TerminalHost` forwarding every call to keltad. It holds no terminal model (the
-//! memory stays in keltad), only the routing of frames to views and events to core.
-
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -25,9 +22,7 @@ use serde_json::Value;
 use super::{Call, Out, PROTOCOL_VERSION, Req, SpawnSpec, decode, encode, peer_uid, pidfile, read_msg};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
-/// How long a replaced keltad gets to close its socket after SIGTERM.
 const STOP_TIMEOUT: Duration = Duration::from_secs(2);
-/// Stop (#550): how long keltad gets to exit after `Shutdown`, then after SIGTERM.
 const QUIT_WAIT: Duration = Duration::from_secs(1);
 const THREAD_STACK: usize = 256 * 1024;
 
@@ -42,14 +37,12 @@ struct View {
 
 struct Conn {
     w: Mutex<UnixStream>,
-    /// For close(): a call stuck writing to a hung keltad holds `w`.
     sock: UnixStream,
     seq: AtomicU64,
     pending: Mutex<HashMap<u64, SyncSender<Reply>>>,
     views: Mutex<HashMap<SessionId, View>>,
     events: Mutex<HashMap<SessionId, Arc<dyn TerminalEvents>>>,
     dead: AtomicBool,
-    /// Closed on purpose: no synthetic exits.
     closing: AtomicBool,
 }
 
@@ -80,7 +73,6 @@ impl Conn {
         }
     }
 
-    /// Wait (≤ `d`) until keltad closed this connection: read_loop marks it dead, then drops every pending sender.
     fn wait_closed(&self, d: Duration) -> bool {
         let (tx, rx) = mpsc::sync_channel(1);
         let seq = self.next_seq();
@@ -97,7 +89,6 @@ impl Conn {
         if v.sink.send(frame.to_vec()) {
             return;
         }
-        // The view went away: detach in keltad too (once its generation is known).
         let generation = v.generation;
         views.remove(id);
         drop(views);
@@ -145,7 +136,6 @@ impl Conn {
     }
 }
 
-/// Protocol handshake on a fresh connection, before any reader thread owns the stream.
 fn hello(s: &UnixStream) -> Result<(), KeltaError> {
     s.set_read_timeout(Some(CALL_TIMEOUT))?;
     (&*s).write_all(&encode(&Call { seq: 1, req: Req::Hello { v: PROTOCOL_VERSION } }, &[])?)?;
@@ -170,8 +160,6 @@ fn keltad_pid(sock: &Path) -> Option<i32> {
     from_file.filter(is_keltad).or_else(from_lsof)
 }
 
-/// SIGKILLs the keltad whose pidfile sits next to `sock`: no connection, no async runtime, no
-/// lsof (the quit watchdog's last resort). `None` when there is none or the pid is not a keltad.
 pub fn kill_keltad(sock: &Path) -> Option<i32> {
     let pid: i32 = std::fs::read_to_string(pidfile(sock)).ok()?.trim().parse().ok().filter(is_keltad)?;
     rustix::process::kill_process(rustix::process::Pid::from_raw(pid)?, rustix::process::Signal::KILL)
@@ -218,8 +206,6 @@ fn argv0(pid: i32) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
-/// SIGTERM the old keltad (`pid`, from [`keltad_pid`]), then wait (bounded) until it closes `s`.
-/// No pid, or ESRCH: it exited after refusing our Hello, nothing to stop (#312).
 fn stop_peer(pid: Option<i32>, s: &UnixStream) -> Result<(), KeltaError> {
     let Some(pid) = pid.and_then(rustix::process::Pid::from_raw) else { return Ok(()) };
     match rustix::process::kill_process(pid, rustix::process::Signal::TERM) {
@@ -230,30 +216,24 @@ fn stop_peer(pid: Option<i32>, s: &UnixStream) -> Result<(), KeltaError> {
     // macOS fails setsockopt with EINVAL once the peer has closed (#309): nothing left to wait for.
     if s.set_read_timeout(Some(STOP_TIMEOUT)).is_ok() {
         let mut buf = [0u8; 256];
-        // EOF once it is gone; a timeout or error ends the wait too (the redial then tells).
         while matches!((&*s).read(&mut buf), Ok(n) if n > 0) {}
     }
     Ok(())
 }
 
-/// `TerminalHost` backed by keltad.
 pub struct DaemonTerminalHost {
     sock: PathBuf,
-    /// keltad binary + its log file; `None` = never launch (tests).
     launch: Option<(PathBuf, PathBuf, PathBuf)>,
     conn: Mutex<Option<Arc<Conn>>>,
 }
 
 impl DaemonTerminalHost {
-    /// Connect to a running keltad.
     pub fn connect(sock: &Path) -> Result<Arc<Self>, KeltaError> {
         let h = Self { sock: sock.to_path_buf(), launch: None, conn: Mutex::new(None) };
         h.conn()?;
         Ok(Arc::new(h))
     }
 
-    /// Connect, starting `exe --socket <sock> --history <history>` (stderr appended to `log`) when
-    /// none answers.
     pub fn connect_or_launch(
         sock: &Path,
         exe: &Path,
@@ -269,11 +249,9 @@ impl DaemonTerminalHost {
         Ok(Arc::new(h))
     }
 
-    /// Drop the connection (sessions keep running in keltad).
     pub fn close(&self) {
         if let Some(c) = self.conn.lock().take() {
             c.closing.store(true, Ordering::SeqCst);
-            // Not through `w`: a call stuck writing to a hung keltad holds it.
             let _ = c.sock.shutdown(std::net::Shutdown::Both);
         }
     }
@@ -287,7 +265,6 @@ impl DaemonTerminalHost {
                     std::fs::create_dir_all(dir)?;
                 }
                 let log = std::fs::OpenOptions::new().create(true).append(true).open(log)?;
-                // keltad forks into the background once its socket is bound, so it is ready here.
                 let status = kelta_proto::term::command(exe)
                     .arg("--socket")
                     .arg(&self.sock)
@@ -305,7 +282,6 @@ impl DaemonTerminalHost {
             }
             (Err(e), None) => return Err(e.into()),
         };
-        // The socket sits in our 0700 dir; still check who answers.
         let uid = peer_uid(&s)?;
         if uid != kelta_proto::dirs::my_uid() {
             return Err(KeltaError::permission_denied(format!("keltad socket is served by uid {uid}")));
@@ -313,7 +289,6 @@ impl DaemonTerminalHost {
         Ok(s)
     }
 
-    /// The live connection, (re)connecting when keltad went away.
     fn conn(&self) -> Result<Arc<Conn>, KeltaError> {
         let mut slot = self.conn.lock();
         if let Some(c) = slot.as_ref().filter(|c| !c.dead.load(Ordering::SeqCst)) {
@@ -321,8 +296,6 @@ impl DaemonTerminalHost {
         }
         let mut s = self.dial()?;
         if let Err(e) = hello(&s) {
-            // A keltad of another protocol (left by a previous Kelta) refuses us. Stop it rather
-            // than run kept sessions in-process beside it: its PTYs get SIGHUP, core restores them.
             if e.code != ErrorCode::Unsupported || self.launch.is_none() {
                 return Err(e);
             }
@@ -344,8 +317,6 @@ impl DaemonTerminalHost {
             dead: AtomicBool::new(false),
             closing: AtomicBool::new(false),
         });
-        // Events run on their own thread: core handlers may call back into this host, which
-        // would deadlock on the reader thread that delivers the replies.
         let (ev_tx, ev_rx) = mpsc::channel::<EventJob>();
         std::thread::Builder::new().name("keltad-events".into()).stack_size(THREAD_STACK).spawn(
             move || {
@@ -363,8 +334,6 @@ impl DaemonTerminalHost {
         Ok(c)
     }
 
-    /// The current connection, never redialing: a call about sessions keltad runs needs that keltad (a new one runs none), and the quit must never launch one (#550).
-    // shortcut: on a dead connection to a keltad still running, kill / text_tail / stats fail instead of reconnecting, so sessions core saw exit with the connection stay in keltad until the next start's adopt sweep; redial without launching if that shows up.
     fn live(&self) -> Result<Arc<Conn>, KeltaError> {
         let c = self.conn.lock().clone();
         c.filter(|c| !c.dead.load(Ordering::SeqCst))
@@ -380,7 +349,6 @@ impl DaemonTerminalHost {
         Ok(serde_json::from_value(c.call_seq(seq, &req, raw)?)?)
     }
 
-    /// Fire-and-forget on the current connection only (never relaunches keltad).
     fn notify(&self, req: Req) {
         if let Ok(c) = self.live() {
             let _ = c.send(0, &req, &[]);
@@ -418,8 +386,6 @@ impl TerminalHost for DaemonTerminalHost {
             && e.code == ErrorCode::Timeout
             && prev.is_none()
         {
-            // keltad may still finish the spawn: queued behind it, the kill leaves no session without a handler.
-            // With a handler already there, that id runs: keltad refuses the spawn, the kill would end it.
             let _ = c.send(0, &Req::Kill { id: id.clone(), signal: KillSignal::Kill }, &[]);
         }
         if r.is_err() {
@@ -441,7 +407,6 @@ impl TerminalHost for DaemonTerminalHost {
     ) -> Result<AttachInfo, KeltaError> {
         let c = self.conn()?;
         let token = c.next_seq();
-        // Registered first: the snapshot frame arrives before the reply.
         c.views.lock().insert(id.clone(), View { token, generation: None, sink });
         let r = c
             .call_seq(token, &Req::Attach { id: id.clone(), cols, rows }, &[])
@@ -454,7 +419,6 @@ impl TerminalHost for DaemonTerminalHost {
                     v.generation = Some(info.generation);
                 }
             }
-            // the view closed during the snapshot
             Ok(info) => {
                 drop(views);
                 let _ = c.send(0, &Req::Detach { id: id.clone(), generation: info.generation }, &[]);
@@ -493,7 +457,6 @@ impl TerminalHost for DaemonTerminalHost {
         Self::call_on::<Value>(&*self.live()?, Req::Kill { id: id.clone(), signal }, &[]).map(drop)
     }
 
-    // shortcut: palette and limits are not replayed when keltad is relaunched after a crash; the next settings / theme change resends them.
     fn set_palette(&self, palette: TerminalPalette) {
         self.notify(Req::SetPalette { palette });
     }
@@ -522,14 +485,9 @@ impl TerminalHost for DaemonTerminalHost {
         true
     }
 
-    /// Stop (#305): keltad SIGKILLs its sessions and exits. One still there `QUIT_WAIT` later (hung,
-    /// or older than `Req::Shutdown`), or one we hold no connection to, is ended by its pid as the
-    /// protocol replacement finds it (#550): SIGTERM, then SIGKILL. Its PTYs close, so its sessions
-    /// get SIGHUP. Never launches keltad.
     fn shutdown(&self) {
         let c = self.live().ok();
         let exited = c.as_ref().is_some_and(|c| {
-            // A call stuck writing to a hung keltad holds the writer: skip the request, the kill below ends it.
             let sent = c.w.try_lock().is_some_and(|mut w| {
                 w.set_write_timeout(Some(QUIT_WAIT)).is_ok()
                     && encode(&Call { seq: 0, req: Req::Shutdown }, &[])
@@ -541,7 +499,6 @@ impl TerminalHost for DaemonTerminalHost {
             use rustix::process::{Pid, Signal, kill_process};
             let signal = |s| Pid::from_raw(pid).is_some_and(|p| kill_process(p, s).is_ok());
             signal(Signal::TERM);
-            // Only a stopped keltad, or one that ignores SIGTERM, needs more; our connection's EOF tells.
             let sigkill = !c.as_ref().is_some_and(|c| c.wait_closed(QUIT_WAIT))
                 && is_keltad(&pid)
                 && signal(Signal::KILL);
@@ -556,7 +513,6 @@ impl TerminalHost for DaemonTerminalHost {
         events: Arc<dyn TerminalEvents>,
     ) -> Result<Option<BTreeMap<String, String>>, KeltaError> {
         let c = self.conn()?;
-        // Registered first: events flow as soon as keltad re-routes them.
         c.events.lock().insert(id.clone(), events);
         let seq = c.next_seq();
         let env = c
@@ -615,7 +571,6 @@ mod tests {
         old.wait().unwrap();
     }
 
-    /// #312: the old keltad can exit before its pid is looked up (no pid) or before the kill (ESRCH).
     #[test]
     fn stop_peer_accepts_a_keltad_gone_before_the_kill() {
         let tmp = tempfile::tempdir().unwrap();
@@ -629,7 +584,6 @@ mod tests {
         stop_peer(Some(pid), &s).unwrap();
     }
 
-    /// #309: lsof also lists sockets of other keltads whose deleted files had the same inode.
     #[test]
     fn lsof_holders_keeps_only_sockets_bound_to_the_path() {
         let linux = "p10\nn/tmp/a/run/keltad.sock type=STREAM\np20\nf3\nn/tmp/b/run/keltad.sock type=STREAM\n\
@@ -639,14 +593,11 @@ mod tests {
         assert_eq!(lsof_holders(macos, Path::new("/tmp/b/keltad.sock")), [7]);
     }
 
-    /// #299: a spawn keltad does not answer in time fails with Timeout, rolls its handler back, and
-    /// the kill queued behind it leaves no running session behind.
     #[test]
     fn a_timed_out_spawn_is_killed_and_rolled_back() {
         timed_out_spawn(false);
     }
 
-    /// #313: a timed-out spawn of an id that already runs leaves that session running.
     #[test]
     fn a_timed_out_spawn_spares_the_running_session() {
         timed_out_spawn(true);
@@ -659,8 +610,6 @@ mod tests {
         std::thread::spawn(move || {
             serve(l, PtyTerminalHost::new(TerminalLimits::default()), Duration::from_secs(60))
         });
-        // A peer between the client and keltad: it answers Hello, then holds the Spawn (and the
-        // Kill that follows the timeout) until CALL_TIMEOUT has passed, and only then runs both.
         let fake = tmp.path().join("fake.sock");
         let fl = UnixListener::bind(&fake).unwrap();
         let peer = std::thread::spawn(move || {
@@ -669,7 +618,6 @@ mod tests {
             let ok = Out::Reply { seq: 1, result: Ok(Value::from(PROTOCOL_VERSION)) };
             a.write_all(&encode(&ok, &[]).unwrap()).unwrap();
             let spawn = read_msg(&mut a).unwrap().unwrap();
-            // No kill after the timeout is the failure under test: fail on the poll below, not here.
             a.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             let kill = read_msg(&mut a).ok().flatten();
             let mut b = UnixStream::connect(&real).unwrap();
@@ -679,7 +627,6 @@ mod tests {
                 b.write_all(&body).unwrap();
             }
             b.write_all(&sync).unwrap();
-            // keltad answers in order: the Spawn and the Kill are handled once the Stats reply is in.
             let mut r = BufReader::new(b.try_clone().unwrap());
             loop {
                 let body = read_msg(&mut r).unwrap().unwrap();
@@ -692,14 +639,12 @@ mod tests {
         let c = DaemonTerminalHost::connect(&fake).unwrap();
         let id = SessionId::new("hung");
         if running {
-            // The session this client already runs under that id.
             let prev: Arc<dyn TerminalEvents> = Arc::new(NoEvents);
             d.spawn(cat(&id, Arc::new(NoEvents))).unwrap();
             c.conn().unwrap().events.lock().insert(id.clone(), prev.clone());
             assert_eq!(c.spawn(cat(&id, Arc::new(NoEvents))).unwrap_err().code, ErrorCode::Timeout);
             assert!(Arc::ptr_eq(&c.conn().unwrap().events.lock()[&id], &prev), "handler not rolled back");
             let _b = peer.join().unwrap();
-            // A kill would end it within moments (the poll below): it must stay.
             for _ in 0..10 {
                 std::thread::sleep(Duration::from_millis(50));
                 let e = d.spawn(cat(&id, Arc::new(NoEvents))).unwrap_err();
@@ -711,7 +656,6 @@ mod tests {
         assert_eq!(c.spawn(cat(&id, Arc::new(NoEvents))).unwrap_err().code, ErrorCode::Timeout);
         assert!(!c.conn().unwrap().events.lock().contains_key(&id), "handler not rolled back");
         let _b = peer.join().unwrap();
-        // The kill is only a signal: the exit is noticed later, so poll until a new spawn is accepted.
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         loop {
             match d.spawn(cat(&id, Arc::new(NoEvents))) {

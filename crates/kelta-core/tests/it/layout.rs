@@ -1,6 +1,3 @@
-//! Layout persistence: optimistic `rev` conflicts, backend `layout_open`, a session in at most
-//! one pane, removal of killed sessions.
-
 use crate::common::*;
 use kelta_proto::ErrorCode;
 use kelta_proto::api::CoreApi;
@@ -34,7 +31,6 @@ async fn save_conflicts_on_stale_rev() {
         assert_eq!(h.core.layout_get(&ProjectId::new("ghost")).unwrap_err().code, ErrorCode::NotFound);
         h.core.store().flush().await.unwrap();
     }
-    // persisted (rev and tabs), sessions that no longer exist are pruned
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
     let l = h.core.layout_get(&shop).unwrap();
     assert!(l.rev >= 2);
@@ -88,18 +84,14 @@ async fn backend_open_moves_sessions_and_kill_removes_panes() {
     let l = h.core.layout_get(&shop).unwrap();
     assert_eq!(l.rev, 2);
     assert!(h.ui.event_names().iter().filter(|n| **n == "layout.changed").count() >= 2);
-    // the UI's copy at rev 1 is stale now
     let mut stale = l.clone();
     stale.rev = 1;
     assert_eq!(h.core.layout_save(stale).unwrap_err().code, ErrorCode::Conflict);
-    // Focused placement focuses the existing pane, no new tab
     let p3 = h.core.layout_open(&shop, open(tickets, Placement::Focused)).await.unwrap();
     assert_eq!(p3.pane_id, p2.pane_id);
-    // the session moves to blog: vacated in shop
     h.core.layout_open(&blog, open(term, Placement::NewTab)).await.unwrap();
     assert!(kelta_core::layout::layout_sessions(&h.core.layout_get(&shop).unwrap()).is_empty());
     assert_eq!(kelta_core::layout::layout_sessions(&h.core.layout_get(&blog).unwrap()), vec![s.id.clone()]);
-    // kill → removed from the registry and the layout
     h.core.session_kill(&s.id, false).await.unwrap();
     assert!(h.core.session_get(&s.id).is_none());
     assert!(h.core.layout_get(&blog).unwrap().tabs.is_empty());
@@ -129,7 +121,6 @@ async fn global_views_layout_survives_a_restart() {
     );
 }
 
-/// A tab with one pane that has no session (startup prunes dead sessions' panes).
 fn tab(id: &str) -> Tab {
     let root = LayoutNode::Pane { id: id.into(), content: PaneContent::Inbox { density: None } };
     Tab {
@@ -143,7 +134,6 @@ fn tab(id: &str) -> Tab {
     }
 }
 
-/// Before #270 a project could be `global`: its row then held the project's tabs, merged with the views'.
 #[tokio::test]
 async fn a_pre_270_project_named_global_keeps_its_tabs_apart_from_the_views() {
     let global = ProjectId::new(ProjectId::GLOBAL);
@@ -164,7 +154,6 @@ async fn a_pre_270_project_named_global_keeps_its_tabs_apart_from_the_views() {
         .await
         .unwrap();
     for _ in 0..2 {
-        // once: a second start changes nothing
         let h = start(tmp.path(), Settings::defaults(), vec![project("global-project", tmp.path())]);
         let views = h.core.layout_get(&global).unwrap();
         assert_eq!(
@@ -175,7 +164,6 @@ async fn a_pre_270_project_named_global_keeps_its_tabs_apart_from_the_views() {
         assert_eq!((tab_ids(&own), own.active_tab.as_ref().map(|t| t.as_str())), (vec!["t1"], Some("t1")));
         h.core.store().flush().await.unwrap();
     }
-    // A row that never had a view goes whole: the views seed as on a first start.
     let tmp = tempfile::tempdir().unwrap();
     seed(tmp.path(), vec![tab("t1"), tab("t2")], "t2").core.store().flush().await.unwrap();
     let h = start(tmp.path(), Settings::defaults(), vec![project("global-project", tmp.path())]);

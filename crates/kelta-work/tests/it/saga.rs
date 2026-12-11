@@ -1,5 +1,3 @@
-//! Start-work saga against FakeCore + FakeTracker + a temp git repo.
-
 use std::sync::Arc;
 
 use crate::common::{Fx, git, has_git, project};
@@ -57,7 +55,6 @@ async fn plan_templating_and_unicode_slug() {
     assert!(plan.side_effects.assign_me);
     assert!(!plan.side_effects.run_setup);
 
-    // Unicode title, bug type, 40-char cut at a word boundary.
     let mut d = fx.tracker.ticket("SHOP-141").unwrap();
     d.ticket.r#ref.key = "SHOP-9".into();
     d.ticket.title = "Ünïcödé façade — naïve Straße: handle très long titles gracefully please".into();
@@ -91,7 +88,6 @@ async fn start_work_end_to_end() {
     let fx = Fx::new();
     let w = fx.service();
     let plan = w.plan(&project(), ticket("SHOP-141")).await.unwrap();
-    // The default profile forces no mode: the last one a session switched to applies (#277).
     assert_eq!(plan.claude.permission_mode, None);
     fx.core.respond("claude_permission_mode", serde_json::json!("auto"));
     let item = w.start(plan.clone()).await.unwrap();
@@ -99,14 +95,12 @@ async fn start_work_end_to_end() {
     assert_eq!(item.steps.len(), WORK_STEPS.len());
     assert!(item.steps.iter().all(|s| s.status == StepStatus::Done), "{:?}", item.steps);
 
-    // git: worktree on the new branch, .kelta/ excluded, .env copied.
     assert!(item.worktree.join("README.md").exists());
     assert_eq!(git(&item.worktree, &["rev-parse", "--abbrev-ref", "HEAD"]), "feat/SHOP-141-add-login-form");
     let exclude = std::fs::read_to_string(fx.repo.join(".git/info/exclude")).unwrap();
     assert!(exclude.lines().any(|l| l == ".kelta/"));
     assert_eq!(std::fs::read_to_string(item.worktree.join(".env")).unwrap(), "SECRET=1\n");
 
-    // Sessions: editor + claude, both linked to the work item.
     let claude = fx.spawned_of(|k| *k == SessionKind::Claude);
     let editor = fx.spawned_of(|k| matches!(k, SessionKind::Editor { .. }));
     assert_eq!((claude.len(), editor.len()), (1, 1));
@@ -115,7 +109,6 @@ async fn start_work_end_to_end() {
     assert_eq!(claude[0].work_item_id.as_ref(), Some(&item.id));
     assert_eq!(item.nvim_socket.as_ref().map(|s| s.ends_with("nvim.sock")), Some(true));
 
-    // Claude argv / files.
     let calls = fx.core.calls();
     let spawn_claude =
         calls.iter().find(|c| c.method == "session_spawn" && c.args["kind"]["type"] == "claude").unwrap();
@@ -132,11 +125,9 @@ async fn start_work_end_to_end() {
     let ticket_md = std::fs::read_to_string(run.join("ticket.md")).unwrap();
     assert!(ticket_md.starts_with("# SHOP-141: Add login form"));
     assert!(run.join("context.md").exists());
-    // Not wired to the HTTP server: no MCP config.
     assert!(!args.contains(&"--mcp-config".to_owned()));
     assert_eq!(spawn_claude.args["cwd"], serde_json::json!(item.worktree));
 
-    // Ordering: progress tab → editor spawn → claude spawn → panes (root replaced) → effects.
     let order: Vec<&str> = calls
         .iter()
         .filter(|c| matches!(c.method, "layout_open" | "session_spawn"))
@@ -166,7 +157,6 @@ async fn start_work_end_to_end() {
     assert_eq!(opened[0].1.placement, Placement::NewTab);
     assert_eq!(item.tab_id.as_ref().map(|t| t.as_str()), Some("tab-1"));
 
-    // Tracker side effects: assign me, transition To Do → In Progress (after the spawns).
     let tcalls = fx.tracker.calls();
     assert!(tcalls.contains(&"assign:SHOP-141".to_owned()), "{tcalls:?}");
     assert!(tcalls.contains(&"transition:SHOP-141:t3".to_owned()), "{tcalls:?}");
@@ -186,12 +176,10 @@ async fn start_work_end_to_end() {
     let transitioned = names.iter().position(|n| n == "ticket.transitioned").unwrap();
     assert!(transitioned < started);
 
-    // Listing / for_session / plan resume.
     assert_eq!(w.list(Some(&project())).await.unwrap().len(), 1);
     assert_eq!(w.for_session(&claude[0].id).await.map(|i| i.id), Some(item.id.clone()));
     let again = w.plan(&project(), ticket("SHOP-141")).await.unwrap();
     assert_eq!(again.existing.as_ref(), Some(&item.id));
-    // Starting the "Resume" plan focuses instead of duplicating.
     let resumed = w.start(again).await.unwrap();
     assert_eq!(resumed.id, item.id);
     assert_eq!(fx.spawned_of(|k| *k == SessionKind::Claude).len(), 1);
@@ -268,7 +256,6 @@ async fn ticket_with_work_item_in_another_project_resumes_there() {
 #[tokio::test]
 async fn crash_after_every_step_resumes_without_duplicates() {
     need_git!();
-    // Each step gets its own fixture; the replays are independent, so they run concurrently.
     let fxs: Vec<Fx> = std::thread::scope(|s| {
         let hs: Vec<_> = WORK_STEPS.iter().map(|_| s.spawn(Fx::new)).collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
@@ -288,7 +275,6 @@ async fn crash_and_resume(step: &str, fx: &Fx) {
     let expect = if step == "persist" { WorkState::Active } else { WorkState::Starting };
     assert_eq!(items[0].state, expect, "{step}");
 
-    // "Restart": a fresh service over the same store/core resumes the saga.
     let w2 = fx.service();
     let done = w2.resume(&items[0].id).await.unwrap();
     assert_eq!(done.state, WorkState::Active, "{step}: {:?}", done.steps);
@@ -348,7 +334,6 @@ async fn retry_side_effects_redoes_failures_but_never_the_comment() {
     let effects = item.steps.iter().find(|s| s.step == "tracker_side_effects").unwrap();
     assert!(effects.detail.as_deref().unwrap_or_default().contains("transition failed"), "{effects:?}");
 
-    // #466: the item that entered the start step retries its effects there.
     w.retry_step(&item.id, "tracker_side_effects").await.unwrap();
     let t = fx.tracker.calls();
     let count = |p: &str| t.iter().filter(|c| c.starts_with(p)).count();
@@ -431,7 +416,6 @@ async fn setup_blocking_orders_claude_after_setup_and_skip_continues() {
         async move { w.start(plan).await }
     });
     let setup = fx.wait_session(|s| s.kind == SessionKind::Setup).await;
-    // Claude must not start while setup runs (setup_blocking = true).
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     assert!(fx.spawned_of(|k| *k == SessionKind::Claude).is_empty());
     let spawn = fx.core.calls().into_iter().find(|c| c.method == "session_spawn").unwrap();
@@ -442,12 +426,10 @@ async fn setup_blocking_orders_claude_after_setup_and_skip_continues() {
     assert_eq!(item.state, WorkState::Failed { step: "setup".into(), message: item_msg(&item) });
     assert!(fx.spawned_of(|k| *k == SessionKind::Claude).is_empty());
 
-    // "Continue anyway".
     let item = w.retry_step(&item.id, "skip:setup").await.unwrap();
     assert_eq!(item.state, WorkState::Active, "{:?}", item.steps);
     assert_eq!(item.steps.iter().find(|s| s.step == "setup").unwrap().status, StepStatus::Skipped);
     assert_eq!(fx.spawned_of(|k| *k == SessionKind::Claude).len(), 1);
-    // Setup pane was split below the progress pane.
     let opened = fx.core.opened();
     assert!(opened.iter().any(|(_, r)| r.placement == Placement::SplitDown
         && r.content == PaneContent::Terminal { session_id: setup.clone() }));
@@ -576,9 +558,7 @@ async fn review_locally() {
     assert!(item.worktree.join("feature.txt").exists(), "worktree at the PR head");
     let shell = fx.spawned_of(|k| *k == SessionKind::Shell);
     assert_eq!(shell.len(), 1);
-    // shell commands quote placeholders: a PR's base branch name cannot run as shell code
     assert_eq!(fx.core.written_text(&shell[0].id), "git diff --stat origin/'main'...HEAD\r");
-    // No tracker side effects for reviews.
     assert!(fx.tracker.calls().is_empty());
     let placements: Vec<Placement> = fx.core.opened().iter().map(|(_, r)| r.placement).collect();
     assert!(placements.contains(&Placement::SplitRight) && placements.contains(&Placement::SplitDown));
@@ -625,12 +605,10 @@ async fn same_branch_name_in_two_repos_gets_two_items() {
     assert_ne!(api.id, web.id);
     assert_eq!((api.repo_id.as_str(), web.repo_id.as_str()), ("api", "web"));
     assert_ne!(api.worktree, web.worktree);
-    // Same repo, same branch: resumes the existing item.
     let plan = w.plan(&p.id, src("web")).await.unwrap();
     assert_eq!(plan.existing.as_ref(), Some(&web.id));
     assert_eq!(w.start(plan).await.unwrap().id, web.id);
     assert_eq!(fx.store_items().await.len(), 2);
-    // Planned in api, switched to web in the picker: web's item, not the plan's stale api one (#319).
     let mut plan = w.plan(&p.id, src("api")).await.unwrap();
     assert_eq!(plan.existing.as_ref(), Some(&api.id));
     plan.repo_id = "web".into();
@@ -648,7 +626,6 @@ async fn resume_respawns_exited_claude_fresh_when_the_conversation_is_gone() {
     let first = fx.spawned_of(|k| *k == SessionKind::Claude)[0].id.clone();
     fx.core.exit_session(&first, 0);
     assert!(!fx.context_md().contains("Commits on the branch"), "nothing ahead at start");
-    // Since the last session: one commit, one uncommitted file.
     std::fs::write(item.worktree.join("done.txt"), "x\n").unwrap();
     git(&item.worktree, &["add", "done.txt"]);
     git(&item.worktree, &["commit", "-q", "-m", "since last session"]);
@@ -676,7 +653,6 @@ async fn resume_respawns_exited_claude_fresh_when_the_conversation_is_gone() {
     let new_tabs = fx.core.opened().iter().filter(|(_, r)| r.placement == Placement::NewTab).count();
     assert_eq!(new_tabs, 2, "tab recreated");
 
-    // `--resume` refused: fast non-zero exit → a fresh Claude with a new uuid in the same pane.
     fx.core.exit_session(&second, 1);
     for _ in 0..300 {
         if claude_args(&fx).len() == 3 {
@@ -706,7 +682,6 @@ async fn a_fast_failing_resume_keeps_an_existing_conversation() {
     let item = w.start(w.plan(&project(), ticket("SHOP-141")).await.unwrap()).await.unwrap();
     let first = fx.spawned_of(|k| *k == SessionKind::Claude)[0].id.clone();
     let uuid = item.claude_uuid.clone().unwrap();
-    // Claude's transcript for the item's conversation is on disk.
     let cfg = fx.tmp.path().join("claude-config");
     let transcript = cfg.join("projects/-some-cwd").join(format!("{uuid}.jsonl"));
     std::fs::create_dir_all(transcript.parent().unwrap()).unwrap();
@@ -736,7 +711,6 @@ async fn a_fast_failing_resume_keeps_an_existing_conversation() {
     assert_eq!(fx.store_items().await[0].claude_uuid.as_deref(), Some(uuid.as_str()));
     assert!(!fx.core.toasts().iter().any(|t| t.text.contains("not found")));
 
-    // The restore path asks the same question; once the transcript is gone the conversation is gone.
     assert!(w.refused_resume_kept(&second, Some(1)).await);
     std::fs::remove_file(&transcript).unwrap();
     assert!(!w.refused_resume_kept(&second, Some(1)).await);
@@ -749,7 +723,6 @@ async fn resume_with_a_prompt_respawns_a_dormant_claude_with_resume() {
     let w = fx.service();
     let item = w.start(w.plan(&project(), ticket("SHOP-141")).await.unwrap()).await.unwrap();
     let first = fx.spawned_of(|k| *k == SessionKind::Claude)[0].id.clone();
-    // A parked item after a restart: its Claude is Dormant.
     let mut dormant = kelta_proto::api::CoreApi::session_get(fx.core.as_ref(), &first).unwrap();
     dormant.lifecycle = kelta_proto::model::Lifecycle::Dormant;
     fx.core.insert_session(dormant);
@@ -781,7 +754,6 @@ async fn claude_restore_request_regenerates_files() {
     let plan = w.plan(&project(), ticket("SHOP-141")).await.unwrap();
     let item = w.start(plan).await.unwrap();
     let sid = fx.spawned_of(|k| *k == SessionKind::Claude)[0].id.clone();
-    // Reboot wipes the runtime dir.
     std::fs::remove_dir_all(fx.dirs.runtime.join("s")).unwrap();
     let req = w.claude_restore_request(&sid, false, None).await.unwrap().unwrap();
     assert_eq!(req.args[..2], ["--resume".to_owned(), item.claude_uuid.clone().unwrap()]);
@@ -836,7 +808,6 @@ async fn concurrent_starts_for_one_ticket_make_one_item() {
 async fn a_stale_remote_branch_of_the_same_name_does_not_seed_a_new_item() {
     need_git!();
     let fx = Fx::new();
-    // An earlier item's branch was merged and deleted locally; origin kept it.
     let b = "feat/SHOP-141-add-login-form";
     git(&fx.repo, &["checkout", "-q", "-b", b]);
     git(&fx.repo, &["commit", "-q", "--allow-empty", "-m", "old merged work"]);
@@ -893,15 +864,12 @@ async fn scratch_item_from_a_task() {
     let argv: Vec<String> = serde_json::from_value(claude.unwrap().args["args"].clone()).unwrap();
     assert_eq!(argv.last().map(String::as_str), Some(task));
 
-    // Same first line again: refused with a reason, never adopted.
     let e = w.plan(&project(), scratch(task)).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict);
     assert!(e.message.contains("wip/fix-the-login-flake"), "{}", e.message);
-    // An existing branch without an item is refused too.
     git(&fx.repo, &["branch", "wip/taken"]);
     let e = w.plan(&project(), scratch("Taken")).await.unwrap_err();
     assert!(e.message.contains("already exists"), "{}", e.message);
-    // An edited branch name wins over the task; nothing to slug is invalid.
     let named = WorkSource::Branch { name: "spike/x".into(), task: Some("Try x".into()), repo: None };
     assert_eq!(w.plan(&project(), named).await.unwrap().branch, "spike/x");
     let e = w.plan(&project(), scratch("  \n ")).await.unwrap_err();
@@ -916,13 +884,11 @@ async fn create_ticket_files_then_links_a_scratch_item() {
     let fx = Fx::new();
     let w = fx.service();
     let a = w.start(w.plan(&project(), scratch("Explore caching")).await.unwrap()).await.unwrap();
-    // Refused before the tracker is called: no orphan ticket.
     let e = w.create_ticket(&a.id, "nope", "Explore caching", "", false).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::NotFound);
     let e = w.create_ticket(&a.id, "mine", "  ", "", false).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument);
     assert!(fx.tracker.calls().is_empty(), "{:?}", fx.tracker.calls());
-    // A ship holds the item lock: refused before the tracker call, so a retry cannot double-file.
     std::fs::write(a.worktree.join("a.txt"), "x\n").unwrap();
     git(&a.worktree, &["add", "a.txt"]);
     git(&a.worktree, &["commit", "-q", "-m", "a"]);
@@ -945,7 +911,6 @@ async fn create_ticket_files_then_links_a_scratch_item() {
     let created = fx.tracker.ticket(&key).unwrap();
     assert_eq!((created.ticket.title.as_str(), created.body_md.as_str()), ("Explore caching", "The task"));
     assert_eq!(fx.tracker.calls(), vec!["create:mine".to_owned(), format!("get:{key}")]);
-    // Already linked: refused before creating a second ticket.
     let e = w.create_ticket(&a.id, "mine", "Again", "", false).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict);
     assert_eq!(fx.tracker.calls().len(), 2);
@@ -957,7 +922,6 @@ async fn start_another_pr_adds_an_item_with_its_own_branch_and_worktree() {
     let fx = Fx::new();
     let w = fx.service();
     let first = w.start(w.plan(&project(), ticket("SHOP-141")).await.unwrap()).await.unwrap();
-    // Start work keeps resuming the first item.
     assert_eq!(w.plan(&project(), ticket("SHOP-141")).await.unwrap().existing, Some(first.id.clone()));
 
     let plan = w.plan_with_repo(&project(), ticket("SHOP-141"), None, true, None).await.unwrap();
@@ -1007,7 +971,6 @@ async fn link_scratch_item_to_a_ticket() {
     let w = fx.service();
     let WorkSource::Ticket { ticket: t } = ticket("SHOP-141") else { unreachable!() };
 
-    // Without side effects: only the ticket is read; the branch stays.
     let a = w.start(w.plan(&project(), scratch("Explore caching")).await.unwrap()).await.unwrap();
     let linked = w.link(&a.id, t.clone(), false).await.unwrap();
     assert_eq!(linked.kind, kelta_proto::model::WorkKind::Ticket);
@@ -1017,7 +980,6 @@ async fn link_scratch_item_to_a_ticket() {
     assert_eq!(fx.tracker.calls(), vec!["get:SHOP-141".to_owned()]);
     let e = w.link(&a.id, t.clone(), false).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict, "already linked");
-    // The next resume's CONTEXT.md points at ticket.md: it must exist in the item's run dir.
     let spawn = fx
         .core
         .calls()
@@ -1028,7 +990,6 @@ async fn link_scratch_item_to_a_ticket() {
     let ticket_md = std::path::Path::new(&settings).with_file_name("ticket.md");
     let md = std::fs::read_to_string(&ticket_md).unwrap();
     assert!(md.starts_with("# SHOP-141"), "{md}");
-    // Resumed after its Claude exited: context.md names the linked ticket and its ticket.md.
     assert!(!fx.context_md().contains("- Ticket:"), "a scratch start has no ticket line");
     fx.core.exit_session(&fx.spawned_of(|k| *k == SessionKind::Claude)[0].id, 0);
     w.resume(&a.id).await.unwrap();
@@ -1039,7 +1000,6 @@ async fn link_scratch_item_to_a_ticket() {
         "{ctx}"
     );
 
-    // With a PR and side effects: on_start (assign + In Progress) then on_pr (In Review).
     let b = w.start(w.plan(&project(), scratch("Speed up search")).await.unwrap()).await.unwrap();
     let mut done = fx.store.get_item(&a.id).await.unwrap().unwrap();
     done.state = WorkState::Finished;
@@ -1074,7 +1034,6 @@ async fn start_claude_gives_an_item_without_one_a_claude_in_its_tab() {
     need_git!();
     let fx = Fx::new();
     let w = fx.service();
-    // Editor only: the item starts without a Claude.
     let mut plan = w.plan(&project(), ticket("SHOP-141")).await.unwrap();
     plan.template_id = "editor".into();
     let item = w.start(plan).await.unwrap();
@@ -1088,7 +1047,6 @@ async fn start_claude_gives_an_item_without_one_a_claude_in_its_tab() {
             .collect()
     };
 
-    // None ever ran: a fresh conversation, split next to the editor.
     let with = w.start_claude(&item.id).await.unwrap();
     let uuid = with.claude_uuid.clone().unwrap();
     assert_eq!(claude_args(&fx)[0][..2], ["--session-id".to_owned(), uuid.clone()]);
@@ -1096,12 +1054,10 @@ async fn start_claude_gives_an_item_without_one_a_claude_in_its_tab() {
     assert!(with.session_ids.contains(&first));
     assert_eq!(fx.core.opened().last().unwrap().1.placement, Placement::SplitRight);
 
-    // Alive: only focused.
     w.start_claude(&item.id).await.unwrap();
     assert_eq!(claude_args(&fx).len(), 1);
     assert_eq!(fx.core.opened().last().unwrap().1.placement, Placement::Focused);
 
-    // Closed: the item's conversation resumes in a new Claude.
     fx.core.exit_session(&first, 0);
     let again = w.start_claude(&item.id).await.unwrap();
     assert_eq!(claude_args(&fx)[1][..2], ["--resume".to_owned(), uuid]);

@@ -1,21 +1,14 @@
-//! A tiny fr/de table for the text the core and the desktop shell emit outside the webview (OS
-//! notification titles, the native macOS menu), #344. The webview translates the rest with its own catalogs.
-//! shortcut: toast and error messages built by the core are not covered; upgrade by sending message ids.
-
 use std::sync::OnceLock;
 
 use crate::settings::Language;
 
 static OS_LANGUAGE: OnceLock<String> = OnceLock::new();
 
-/// The desktop shell records the OS language tag ("fr-FR", "de_DE.UTF-8") once at startup; `System` is
-/// English until then (and in tests).
 pub fn set_os_language(tag: String) {
     let _ = OS_LANGUAGE.set(tag);
 }
 
 impl Language {
-    /// `System` replaced by the OS language when Kelta has it, else English.
     pub fn resolve(self) -> Language {
         if self != Language::System {
             return self;
@@ -28,7 +21,6 @@ impl Language {
     }
 }
 
-/// (English, French, German); `{}` is filled by the caller.
 const TABLE: &[(&str, &str, &str)] = &[
     ("Needs you: {}", "Vous attend : {}", "Braucht Sie: {}"),
     ("Your turn: {}", "À vous : {}", "Sie sind dran: {}"),
@@ -49,7 +41,6 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("Window", "Fenêtre", "Fenster"),
 ];
 
-/// The `en` message in `lang` (English when `lang` is `System`/`En` or the message is unknown).
 pub fn tr(lang: Language, en: &'static str) -> &'static str {
     let Some(row) = TABLE.iter().find(|r| r.0 == en) else { return en };
     match lang.resolve() {

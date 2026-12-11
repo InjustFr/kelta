@@ -1,5 +1,3 @@
-// Tickets list on the IPC mock (TICKETS.md T2/T3): the split view following the selection, the status
-// picker in the reading pane, and a multi-select move.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -9,12 +7,11 @@ test.beforeEach(({ page }) => withTracker(page));
 const row = (page: Page, key: string) => page.locator(`[data-key="jira-acme:${key}"]`);
 const group = (page: Page, status: string) => page.locator(`[data-group="${status}"] .count`);
 
-/** Status order on the mock (#400): To Do (SHOP-151, SHOP-155), In Progress (SHOP-142), In Review (SHOP-120), Blocked (SHOP-160). */
 async function openTickets(page: Page, select = 'SHOP-142'): Promise<void> {
   await boot(page);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: 'List' }).click();
-  await page.getByRole('tab', { name: /^Team/ }).click(); // the Tickets view opens on Mine
+  await page.getByRole('tab', { name: /^Team/ }).click();
   await row(page, select).locator('.k-row-key').click();
   await expect(row(page, select)).toHaveAttribute('aria-current', 'true');
 }
@@ -23,17 +20,16 @@ test('split view follows the selection; Space toggles, g focuses, Esc returns', 
   await openTickets(page);
   const detail = page.getByTestId('ticket-detail');
   await expect(detail.getByRole('heading', { level: 1 })).toHaveText('Rate-limit login attempts');
-  await page.keyboard.press('j'); // the In Review header
+  await page.keyboard.press('j');
   await page.keyboard.press('j');
   await expect(detail.getByRole('heading', { level: 1 })).toHaveText('Upgrade payment SDK');
-  await page.keyboard.press('g'); // Enter is the next step (#417)
+  await page.keyboard.press('g');
   await expect(detail).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tickets-pane')).toBeFocused();
   await page.keyboard.press('Space');
   await expect(detail).toHaveCount(0);
   await page.keyboard.press('Shift+Enter');
-  // The standalone pane, in the ticket's project: the Tickets view closes (FLOW §3.3).
   await expect(page.getByTestId('workspace').getByTestId('ticket-detail')).toHaveCount(1);
   await expect(page.getByTestId('tickets-pane')).toBeHidden();
 });
@@ -98,7 +94,6 @@ test('a background run claim shows on the ticket row and follows report_progress
       },
       [state, phase, note] as const,
     );
-  // The row's line track (#650): working while it runs, needs-you once it is blocked (amber; red is a failed run, #651).
   const mark = row(page, 'SHOP-160').locator('[data-testid="line-track"]');
   const run = page.getByTestId('ticket-detail').locator('[data-run]');
 
@@ -111,7 +106,6 @@ test('a background run claim shows on the ticket row and follows report_progress
   await expect(run).toContainText('kelta-ticket-pass · Review');
   await expect(run).toHaveAttribute('title', '2 unresolved review findings');
 
-  // Now lists the blocked run under Needs you, with its note.
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   const nowRow = page.getByTestId('inbox-pane').locator('[data-row="w:wi-run-160"]');
   await expect(nowRow).toContainText('2 unresolved review findings');
@@ -140,7 +134,6 @@ test("a source's chosen tracker fields show as chips on the row and in the detai
   await expect(row(page, 'SHOP-155').locator('[data-field]')).toHaveCount(0);
   const detail = page.getByTestId('ticket-detail');
   await expect(detail.locator('dd[data-field]')).toHaveText(['Yes', 'EU']);
-  // the chips stay inside the title cell (they give way with the title, never past it)
   for (const width of [1440, 900]) {
     await page.setViewportSize({ width, height: 900 });
     const out = await row(page, 'SHOP-142')

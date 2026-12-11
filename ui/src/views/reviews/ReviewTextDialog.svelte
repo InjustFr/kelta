@@ -6,7 +6,6 @@
     title: string;
     label: string;
     submitLabel: string;
-    /** Submit is disabled while the text is empty. */
     required?: boolean;
     danger?: boolean;
     onsubmit: (text: string) => Promise<void>;
@@ -25,7 +24,6 @@
       await onsubmit(text);
       onclose();
     } catch {
-      // The caller reports the error with a toast; keep the dialog open to retry.
     } finally {
       busy = false;
     }

@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# BUILD_PLAN §1.5: no periodic timers or ad hoc threads outside allowlisted modules.
-# Portable between BSD and GNU userland (grep -E, awk, find only).
-# Usage: check-no-timers.sh [root]   (default: the repo; scripts/check-no-timers.test.sh passes a fixture)
 set -euo pipefail
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}"
 
 fail=0
 report() { printf 'check-no-timers: %s\n' "$*" >&2; fail=1; }
 
-# ---- Frontend: setInterval and recursive requestAnimationFrame -------------
 ts_dirs=()
 for d in ui/src packages/plugin-sdk/src; do [ -d "$d" ] && ts_dirs+=("$d"); done
 
@@ -43,12 +39,9 @@ if [ ${#ts_dirs[@]} -gt 0 ]; then
   done <<<"$ts_files"
 fi
 
-# ---- Rust: interval / sleep / thread::spawn ---------------------------------
 rs_dirs=()
 for d in crates apps; do [ -d "$d" ] && rs_dirs+=("$d"); done
 
-# Bare `interval(` / `time::interval(` catch `use tokio::time::{interval, ..}` and `use tokio::time;`.
-# shortcut: bare `spawn(`/`sleep(` from `use std::thread::{..}` are not caught (too many false hits), add if it happens.
 pattern='tokio::time::interval(_at)?|(^|[^A-Za-z0-9_:.])(time::)?interval(_at)?[[:space:]]*[(]|std::thread::(spawn|sleep)|thread::(spawn|sleep)[[:space:]]*[(]'
 
 if [ ${#rs_dirs[@]} -gt 0 ]; then

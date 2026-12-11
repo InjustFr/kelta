@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Settings › Advanced: Performance, Health and Linux graphics (Linux only) (DIRECTION §9).
   import type { SettingsSectionProps } from '$app/registry';
 
   import { PAGE_PARTS, SECTION_BLURB } from '../lib/sections';

@@ -52,7 +52,7 @@ names=() results=() secs=()
 failed=0
 record() { names+=("$1"); results+=("$2"); secs+=("$3"); }
 skip() { printf '\n##### %s: skipped (%s)\n' "$1" "$2" >&2; record "$1" "skipped ($2)" "-"; }
-run() { # run <name> <command...>
+run() {
   local name="$1" t0=$SECONDS
   shift
   if [ "$failed" = 1 ] && [ "$keep_going" = 0 ]; then record "$name" "not run" "-"; return 0; fi
@@ -66,7 +66,7 @@ e2e() {
   E2E_PORT="$(free_port)" CI=1 pnpm --filter @kelta/ui run e2e
 }
 
-qa_args=()  # empty: the full qa.sh (linux-check after a change qa.sh had nothing to run for)
+qa_args=()
 case "$rust,$ui" in
   none,0) skip qa "nothing affected" ;;
   none,1) qa_args=(ui) ;;
@@ -77,11 +77,9 @@ case "$rust,$ui" in
 esac
 e2e_pid=
 if [ "$e2e" = 1 ]; then
-  # e2e runs on the Vite dev server, not ui/dist: it overlaps qa once the dependencies are installed.
   run pnpm-install pnpm install --frozen-lockfile
   if [ "$failed" = 0 ] || [ "$keep_going" = 1 ]; then
     e2e_log="${log%.log}-e2e.log"
-    # e2e usually ends before qa: time it in its own shell, not when qa is done and it is waited on.
     (t0=$SECONDS; trap 'echo $((SECONDS - t0)) >"$e2e_log.secs"' EXIT; e2e) >"$e2e_log" 2>&1 &
     e2e_pid=$!
   fi

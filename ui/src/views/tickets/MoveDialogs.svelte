@@ -16,7 +16,6 @@
   const missing = $derived(fields.filter((f) => f.required && (values[f.id] ?? '').trim() === ''));
 
   $effect(() => {
-    // Reset the form whenever a new fields dialog opens.
     if (dialog?.kind === 'fields') {
       values = Object.fromEntries(dialog.fields.map((f) => [f.id, f.options[0]?.value ?? '']));
       touched = false;

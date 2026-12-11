@@ -1,7 +1,3 @@
-// Chord parsing, key matching and conflict detection (SPEC §4). No DOM state, no stores. Letters and
-// punctuation match the character the active layout types (AZERTY Z is Z, not W); digits and named
-// keys match `KeyboardEvent.code` (physical keys) so the AZERTY top row still gives `ctrl+1`.
-
 import { currentPlatform } from '$lib/ui/format';
 import { macKeymap } from '$lib/ui/keymap.svelte';
 
@@ -12,15 +8,12 @@ export interface Chord {
   alt: boolean;
   shift: boolean;
   meta: boolean;
-  /** `KeyboardEvent.code` (physical key), e.g. `KeyK`, `Digit1`, `Enter`. */
   code: string;
 }
 
 export interface Conflict {
   chord: string;
-  /** Action ids bound to the chord (more than one = clash between bindings). */
   actions: string[];
-  /** The chord is reserved for terminals (plain Ctrl+letter, Alt/Meta chords, Shift+Tab, …). */
   reserved: boolean;
 }
 
@@ -39,7 +32,6 @@ const MODIFIER_NAMES: Record<string, 'ctrl' | 'alt' | 'shift' | 'meta' | 'mod'> 
   mod: 'mod',
 };
 
-/** Named (non letter/digit) keys → `KeyboardEvent.code`. */
 const NAMED_CODES: Record<string, string> = {
   enter: 'Enter',
   return: 'Enter',
@@ -111,7 +103,6 @@ const CODE_NAMES: Record<string, string> = {
   BracketRight: ']',
 };
 
-/** Physical code of a key name (`k`, `1`, `f5`, `pagedown`, `]`), or null when unknown. */
 export function keyNameToCode(name: string): string | null {
   const n = name.toLowerCase();
   if (/^[a-z]$/.test(n)) return `Key${n.toUpperCase()}`;
@@ -120,7 +111,6 @@ export function keyNameToCode(name: string): string | null {
   return NAMED_CODES[n] ?? null;
 }
 
-/** Canonical key name of a physical code (`KeyK` → `k`), the inverse of `keyNameToCode`. */
 export function codeToKeyName(code: string): string {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
@@ -128,11 +118,9 @@ export function codeToKeyName(code: string): string {
   return CODE_NAMES[code] ?? code.toLowerCase();
 }
 
-/** Parses `ctrl+shift+k` / `cmd+opt+left` / `mod+t`. Returns null when invalid. */
 export function parseChord(text: string, platform: Platform = currentPlatform()): Chord | null {
   const raw = text.trim().toLowerCase();
   if (raw === '') return null;
-  // A chord ending in "+" (e.g. "ctrl++") cannot be expressed: use `plus`.
   const parts = raw.split('+').map((p) => p.trim());
   if (parts.some((p) => p === '')) return null;
   const chord: Chord = { ctrl: false, alt: false, shift: false, meta: false, code: '' };
@@ -140,14 +128,14 @@ export function parseChord(text: string, platform: Platform = currentPlatform())
     const mod = MODIFIER_NAMES[part];
     const isLast = i === parts.length - 1;
     if (mod) {
-      if (isLast) return null; // chord without a key
+      if (isLast) return null;
       if (mod === 'mod') {
         if (macKeymap(platform)) chord.meta = true;
         else chord.ctrl = true;
       } else chord[mod] = true;
       continue;
     }
-    if (!isLast) return null; // key must come last
+    if (!isLast) return null;
     const code = keyNameToCode(part);
     if (!code) return null;
     chord.code = code;
@@ -155,7 +143,6 @@ export function parseChord(text: string, platform: Platform = currentPlatform())
   return chord.code ? chord : null;
 }
 
-/** Canonical text of a chord (`ctrl+alt+shift+meta+<key>`), stable for map lookups. */
 export function chordToString(chord: Chord): string {
   const mods = [
     chord.ctrl ? 'ctrl' : '',
@@ -166,14 +153,8 @@ export function chordToString(chord: Chord): string {
   return [...mods, codeToKeyName(chord.code)].join('+');
 }
 
-/** Unshifted character each physical key types on the active layout, learned from plain presses. */
 const layoutChars = new Map<string, string>();
 
-/**
- * Code of the QWERTY key that types the same letter or punctuation as the pressed key on the active
- * layout (AZERTY Z, code `KeyW` → `KeyZ`). Digits, named keys and characters with no QWERTY key
- * (Cyrillic, `é`) keep the physical code. Falls back to `key` for virtual keyboards that omit `code`.
- */
 export function eventCode(
   event: Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'> & {
     getModifierState?: (key: string) => boolean;
@@ -192,8 +173,6 @@ export function eventCode(
   if (plain && key.length === 1) layoutChars.set(event.code, key.toLowerCase());
   // Ctrl/Shift only change a letter's case; macOS Option composes another character.
   const letter = /^[a-z]$/i.test(key) && !(event.altKey && currentPlatform() === 'macos');
-  // Shift changes punctuation (`,` → `?`): use the unshifted character once the key has been seen
-  // without modifiers, the physical position until then.
   const char = letter
     ? key.toLowerCase()
     : (layoutChars.get(event.code) ?? (!event.shiftKey && !event.altKey ? key : ''));
@@ -211,21 +190,12 @@ export function matchChord(chord: Chord, event: KeyboardEvent): boolean {
   );
 }
 
-/** The chord an event represents (`null` for bare modifier presses). */
 export function chordFromEvent(event: KeyboardEvent): Chord | null {
   const code = eventCode(event);
   if (code === '' || /^(Control|Alt|Shift|Meta|OS)(Left|Right)$/.test(code)) return null;
   return { ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey, code };
 }
 
-// ---- reserved chords (SPEC §4) --------------------------------------------------------------
-
-/**
- * Whether a chord is reserved for terminals. `reserved` mixes exact chords (`shift+tab`,
- * `ctrl+space`, `ctrl+\`) and classes: `ctrl+<letter>` (plain Ctrl+letter), `alt+*` (not Ctrl+Alt+Shift), `meta+*`,
- * `super+*`, `ctrl+alt+*` (without Shift). On macOS, and on Linux with `keys.linux_modifier = "super"`, Cmd/Super (meta)
- * chords never reach the PTY, so they are not reserved.
- */
 export function isReservedChord(
   chord: Chord,
   reserved: readonly string[],
@@ -240,7 +210,6 @@ export function isReservedChord(
           return true;
         break;
       case 'alt+*':
-        // Ctrl+Alt+Shift is Kelta's (#541 defaults): terminals give it no meaning.
         if (chord.alt && !(chord.ctrl && chord.shift)) return true;
         break;
       case 'meta+*':
@@ -259,10 +228,6 @@ export function isReservedChord(
   return false;
 }
 
-/**
- * Conflicts between bindings (action id → chords) and the reserved chord list: chords bound to
- * several actions, and chords that are reserved for terminals. Invalid chords are ignored.
- */
 export function findConflicts(
   bindings: Record<string, readonly string[]>,
   reserved: readonly string[],

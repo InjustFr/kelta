@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Plugin screen host (SPEC §3.6, ARCHITECTURE §11.3): a sandboxed iframe created when the pane is
-  // shown and destroyed when hidden (unless the screen is keep_alive). Each iframe gets a fresh
-  // screen instance from plugin_screen_open, closed again with the iframe.
   import { t } from '$lib/i18n/index.svelte';
   import { onMount, untrack } from 'svelte';
 
@@ -17,7 +14,6 @@
 
   let { content, projectId, visible }: PaneProps<'plugin_screen'> = $props();
 
-  // Primitive copies so layout.changed (new content objects) does not reopen the screen.
   const pluginId = $derived(content.plugin_id);
   const screenId = $derived(content.screen_id);
   const pluginName = $derived(plugins.plugins.data?.find((p) => p.id === pluginId)?.name ?? pluginId);
@@ -37,7 +33,6 @@
 
   onMount(() => {
     if (plugins.plugins.fetchedAt === null) void plugins.load();
-    // The instance opened with the pane (backend open_screen) is replaced by our own per iframe.
     void ipc.pluginScreenClose({ instance_id: content.instance_id }).catch(() => {});
   });
 

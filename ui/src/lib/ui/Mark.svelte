@@ -1,4 +1,3 @@
-<!-- The K-junction mark (#649): a 4px ink trunk with two 45° branches (teal up, violet down), then the name. Lit (#820): the upper branch turns amber while decisions wait. -->
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
 

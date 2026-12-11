@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Sign in with GitHub / GitLab" (OAuth device flow). The backend keeps the device code and
-  // writes the token to `secretRef`; this component only ever sees the user code and the URL.
   import { t } from '$lib/i18n/index.svelte';
   import type { AccountKind, OAuthDevicePrompt } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
@@ -11,9 +9,7 @@
   interface Props {
     kind: AccountKind;
     baseUrl: string;
-    /** `keyring:` or `file:` ref that receives the token. */
     secretRef: string;
-    /** Called once the token is stored. */
     onsigned: () => void;
   }
 
@@ -27,7 +23,6 @@
   let gone = false;
   $effect(() => () => {
     gone = true;
-    // the wizard closed mid sign-in: stop the backend polling until the code expires
     if (prompt) void ipc.oauthDeviceCancel({ user_code: prompt.user_code }).catch(() => {});
   });
 
@@ -112,7 +107,6 @@
     gap: var(--k-space-3);
   }
 
-  /* The one thing to read across to the browser: large mono, digits and dash evenly spaced. */
   .code {
     font-family: var(--k-font-mono);
     font-size: var(--k-font-size-xl);

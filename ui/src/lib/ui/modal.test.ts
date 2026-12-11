@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { focusModal, modalKeydown } from './modal';
 import ModalHarness from './ModalHarness.test.svelte';
 
-// FLOW §7.1: the same keyboard rules for every Dialog and Sheet.
 describe.each(['dialog', 'sheet'] as const)('%s keyboard', (kind) => {
   function mount() {
     const onsubmit = vi.fn();
@@ -51,7 +50,6 @@ describe.each(['dialog', 'sheet'] as const)('%s keyboard', (kind) => {
   });
 });
 
-// FLOW §4.6: a destructive footer action (Force remove) is never reached by ⌘↵ or first focus.
 it('⌘↵ and first focus skip a danger-only footer', () => {
   const el = document.createElement('div');
   el.tabIndex = -1;

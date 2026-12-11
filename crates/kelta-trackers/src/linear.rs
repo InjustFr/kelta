@@ -25,7 +25,6 @@ use serde_json::{Value, json};
 use crate::common::{self, COMMENT_LIMIT, category_from_name, columns_from_binding, s};
 
 const PAGE_SIZE: u32 = 50;
-/// Pages a caller can follow from one list; a safety net against runaway pagination.
 pub const MAX_PAGES: u32 = 20;
 
 const USER: &str = "id name displayName avatarUrl";
@@ -72,7 +71,6 @@ fn user_from(v: &Value) -> Option<User> {
     }))
 }
 
-/// Linear's `IssueFilter` for a view. `who` wins over the legacy `scope` (`all` drops the assignee filter).
 fn filter_of(view: &TrackerView) -> Value {
     let mut f = json!({});
     match view.who {
@@ -182,7 +180,6 @@ impl LinearTracker {
                         )
                 })
             }),
-            // The parent issue, else the project (named by its name: it has no key).
             parent: v
                 .get("parent")
                 .filter(|p| !p.is_null())
@@ -222,14 +219,12 @@ impl LinearTracker {
         self.ticket_from(&r["issue"]).ok_or_else(|| KeltaError::upstream("linear issueUpdate without issue"))
     }
 
-    /// `list`, narrowed to the tickets matching `text` when set.
     async fn issues(
         &self,
         view: &TrackerView,
         cursor: Option<Cursor>,
         text: Option<&str>,
     ) -> Result<Page<Ticket>, KeltaError> {
-        // `After("<pages fetched>:<endCursor>")` keeps the page cap across calls.
         let (pages, after) = match cursor {
             None => (0, None),
             Some(Cursor::After(c)) => {
@@ -285,7 +280,6 @@ impl Tracker for LinearTracker {
             comment: true,
             transitions_need_fetch: true,
             projects_v2: false,
-            // core-filled per source
             block: false,
         }
     }
@@ -337,7 +331,6 @@ impl Tracker for LinearTracker {
             let m = |f: &str| json!({f: {"containsIgnoreCase": query}});
             (json!({"or": [m("name"), m("key")]}), m("name"))
         };
-        // shortcut: first page only, type-ahead reaches the rest; paginate if users hit the cap
         let d = self
             .gql(
                 "query($teams: TeamFilter, $projects: ProjectFilter) { \

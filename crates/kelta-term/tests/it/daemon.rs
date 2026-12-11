@@ -1,6 +1,3 @@
-//! keltad end to end: sessions keep running across client reconnects, the launcher starts the
-//! real binary.
-
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,7 +43,6 @@ fn attach_after_client_reconnect() {
     .expect("output through keltad");
     assert!(a.stats().sessions.iter().any(|s| s.id == id && s.attached));
 
-    // The app quits: the session keeps running in keltad.
     a.close();
     drop(a);
     let b = DaemonTerminalHost::connect(&sock).unwrap();
@@ -68,15 +64,13 @@ fn attach_after_client_reconnect() {
     .expect("input and output after reconnect");
     assert!(b.text_tail(&id, 10).unwrap().contains("MARK-TWO"));
 
-    // Exit events go to the adopting client only.
     b.kill(&id, KillSignal::Kill).unwrap();
     ev_b.wait_exit(T);
     assert!(ev_a.exited().is_none());
     assert!(b.adopt(&id, ev_b.clone()).unwrap().is_none(), "exited sessions are not adopted");
-    b.kill(&id, KillSignal::Kill).unwrap(); // closes it
+    b.kill(&id, KillSignal::Kill).unwrap();
     assert!(b.stats().sessions.is_empty());
 
-    // No client, no session: keltad leaves after its grace.
     drop(b);
     daemon.join().unwrap();
     assert!(!sock.exists());
@@ -109,7 +103,6 @@ fn unreachable_keltad_is_an_adopt_error_not_a_stopped_session() {
     let h = DaemonTerminalHost::connect(&sock).unwrap();
     h.close();
     std::fs::remove_file(&sock).unwrap();
-    // core kills what it did not adopt: "could not ask" must not read as "not running".
     assert!(h.adopt(&SessionId::new("s4"), Arc::new(Events::default())).is_err());
 }
 
@@ -123,22 +116,16 @@ fn launches_the_keltad_binary() {
     let ev = Arc::new(Events::default());
     h.spawn(spec("s3", "/bin/sh", &["-c", "exit 7"], 80, 24, ev.clone())).unwrap();
     assert_eq!(ev.wait_exit(T), (Some(7), None));
-    // A second launcher finds the running daemon.
     let again =
         DaemonTerminalHost::connect_or_launch(&sock, exe, &log, &log.with_extension("history")).unwrap();
     assert!(again.stats().sessions.iter().any(|s| s.id.as_str() == "s3"));
     assert!(std::fs::read_to_string(&log).unwrap().contains("keltad started"));
-    // keltad exits on its own 30 s after both clients and the exited session are gone.
 }
 
 const FAKE_SOCK_ENV: &str = "KELTA_TEST_FAKE_KELTAD_SOCK";
 
-/// Set (with `FAKE_SOCK_ENV`) when the fake keltad should write its pidfile like a current keltad.
 const FAKE_PIDFILE_ENV: &str = "KELTA_TEST_FAKE_KELTAD_PIDFILE";
 
-/// Not a test: the keltad of another protocol `refused_hello_replaces_the_old_keltad` runs as a
-/// process named `keltad`. Like keltad.rs: binds, forks (the parent exits), setsid. Refuses every
-/// Hello and keeps the connection open.
 #[test]
 #[ignore = "child process of refused_hello_replaces_the_old_keltad"]
 fn fake_old_keltad() {
@@ -161,7 +148,6 @@ fn fake_old_keltad() {
     }
     let mut open = Vec::new();
     for mut s in l.incoming().map_while(Result::ok) {
-        // The test's readiness probe connects and leaves without a message.
         let Ok(Some(body)) = read_msg(&mut s) else { continue };
         let (call, _) = decode::<Call>(&body).unwrap();
         let reply =
@@ -175,7 +161,6 @@ fn replaces_the_old_keltad(pidfile: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let sock = tmp.path().join("run/keltad.sock");
     let log = tmp.path().join("logs/keltad.log");
-    // The app only signals a process named keltad.
     let fake = tmp.path().join("keltad");
     std::os::unix::fs::symlink(std::env::current_exe().unwrap(), &fake).unwrap();
     let mut cmd = std::process::Command::new(&fake);
@@ -203,7 +188,6 @@ fn replaces_the_old_keltad(pidfile: bool) {
     // The old keltad was stopped, not left running beside the new one.
     // SAFETY: signal 0 only probes.
     assert!(wait_until(T, || (unsafe { libc::kill(old_pid, 0) } != 0).then_some(())).is_some());
-    // The new keltad answers.
     let ev = Arc::new(Events::default());
     h.spawn(spec("s5", "/bin/sh", &["-c", "exit 3"], 80, 24, ev.clone())).unwrap();
     assert_eq!(ev.wait_exit(T), (Some(3), None));
@@ -215,7 +199,6 @@ fn refused_hello_replaces_the_old_keltad() {
     replaces_the_old_keltad(true);
 }
 
-/// A keltad installed before the pidfile existed: found through the socket it holds.
 #[test]
 fn refused_hello_replaces_an_old_keltad_without_pidfile() {
     replaces_the_old_keltad(false);

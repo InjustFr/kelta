@@ -13,16 +13,9 @@ use hyper_util::service::TowerToHyperService;
 use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, watch};
 
-/// Connections served at once per listener; the next ones wait in the accept backlog.
 pub(crate) const MAX_CONNS: usize = 64;
-/// Time a connection gets to send a request head (the http server also bounds the body with it).
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Serve `app` (HTTP/1.1, upgrades allowed) until `shutdown` resolves: at most `max` connections
-/// at once, each closed when it does not send a full request head within `timeout`, idle
-/// keep-alive included. Shutdown closes the listener at once; open connections finish their
-/// current request. An upgraded connection (IDE bridge WebSocket, past the token check) frees
-/// its slot.
 pub(crate) async fn serve(
     listener: TcpListener,
     app: Router,
@@ -31,7 +24,6 @@ pub(crate) async fn serve(
     shutdown: impl Future<Output = ()>,
 ) {
     let permits = Arc::new(Semaphore::new(max));
-    // Dropped on shutdown: every connection then shuts down gracefully.
     let (_stop, stop_rx) = watch::channel(());
     tokio::pin!(shutdown);
     loop {
@@ -44,12 +36,11 @@ pub(crate) async fn serve(
             (permit, res) = accepted => match (permit, res) {
                 (Ok(p), Ok((s, _))) => (p, s),
                 (_, Err(e)) => {
-                    // EMFILE and friends: back off instead of spinning.
                     tracing::warn!(error = %e, "loopback accept failed");
                     tokio::time::sleep(Duration::from_millis(50)).await;
                     continue;
                 }
-                (Err(_), _) => break, // the semaphore is never closed
+                (Err(_), _) => break,
             },
         };
         let svc = TowerToHyperService::new(app.clone());
@@ -102,7 +93,6 @@ mod tests {
         TcpStream::connect(("127.0.0.1", port)).await.unwrap()
     }
 
-    /// Read until EOF; panics past `limit`.
     async fn read_all(s: &mut TcpStream, limit: Duration) -> String {
         let mut out = Vec::new();
         let _ = tokio::time::timeout(limit, s.read_to_end(&mut out)).await.expect("connection still open");

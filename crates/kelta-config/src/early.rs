@@ -1,5 +1,3 @@
-//! Reads needed before any GTK/WebKit init (single-threaded `platform::pre_init`).
-
 use std::path::Path;
 
 use kelta_proto::settings::{GdkBackend, GraphicsProfile, LinuxGraphics};
@@ -12,9 +10,6 @@ fn pick<T>(t: &toml::Table, key: &str, default: T, parse: impl Fn(&str) -> Optio
     t.get(key).and_then(toml::Value::as_str).and_then(parse).unwrap_or(default)
 }
 
-/// `[linux.graphics]` from `<config_dir>/config.toml` with a minimal, lenient parse: every field
-/// that does not parse falls back to its default, a missing or broken file yields the defaults.
-/// Never panics and never validates anything else in the file.
 pub fn linux_graphics(config_dir: &Path) -> LinuxGraphics {
     let d = LinuxGraphics::default();
     let Ok(text) = std::fs::read_to_string(config_dir.join("config.toml")) else { return d };

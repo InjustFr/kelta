@@ -1,7 +1,3 @@
-//! Saved workflows run on a ticket (#233): discovery, the pre-claim, the background Claude session
-//! and the workflow taking the claim over through `args.run`. Config workflows (#355): a prompt on a
-//! ticket, a PR or with no ticket, and a second run opening the first.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -30,7 +26,6 @@ fn workflow(dir: &Path, file: &str, meta: &str) {
     .unwrap();
 }
 
-/// Project `shop` (a real git repo, the ticket's project) with repo and home workflows.
 fn env(root: &Path) -> (H, PathBuf) {
     let mut s = Settings::defaults();
     s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
@@ -204,7 +199,6 @@ async fn a_run_started_from_capture_stays_in_the_project_the_ticket_was_filed_in
         on: WorkflowOn::Ticket,
         ..WorkflowDef::default()
     }];
-    // Two projects on one account, `alpha` first: a fresh ticket is in no feed cache, so the rules alone pick it.
     let mut alpha = project("alpha", tmp.path());
     alpha.tracker = Some(samples::tracker_binding());
     let mut shop = project("shop", tmp.path());
@@ -213,7 +207,6 @@ async fn a_run_started_from_capture_stays_in_the_project_the_ticket_was_filed_in
     std::fs::remove_dir_all(shop_repo.join(".git")).unwrap();
     git(&shop_repo, &["init", "-q", "-b", "main"]);
     git(&shop_repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
-    // No repository: cannot host a run.
     let mut bare = project("bare", tmp.path());
     bare.tracker = Some(samples::tracker_binding());
     bare.repos.clear();
@@ -241,7 +234,6 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     let (h, repo) = env(tmp.path());
     let shop = ProjectId::new("shop");
     let t = samples::ticket_ref();
-    // The pane Louis is in keeps the focus.
     let shell = h
         .core
         .session_spawn(SpawnRequest {
@@ -317,13 +309,11 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     assert_eq!(layout.tabs[1].title, "kelta-ticket-pass · SHOP-142");
     assert_eq!(layout.active_tab, active, "focus stays where it was");
 
-    // Held by a live run: that run is returned, nothing spawned.
     let spawned = h.term.spawned_ids().len();
     let again = h.core.workflow_run(t.clone(), "shared").await.unwrap();
     assert!(again.running);
     assert_eq!(again.session.id, info.id);
     assert_eq!(h.term.spawned_ids().len(), spawned);
-    // A blocked run keeps its session and its claim: it still opens.
     core.work_report("SHOP-142", None, RunState::Blocked, Some("question".into()), None, Some(&info.id))
         .await
         .unwrap();
@@ -333,7 +323,6 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     let err = h.core.workflow_run(t.clone(), "nope").await.unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
 
-    // The workflow takes the claim over with `args.run` from its own worktree: same work item.
     let wt = tmp.path().join("runs/ticket-142");
     git(&repo, &["worktree", "add", "-q", "-b", "feat/ticket-142", wt.to_str().unwrap()]);
     let lane = RunClaim {
@@ -351,7 +340,6 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     assert_eq!(took.worktree.canonicalize().unwrap(), wt.canonicalize().unwrap());
     assert_eq!(took.session_ids, vec![info.id.clone()]);
 
-    // Opening the item moves the run's Claude into the item's tab and closes the run's.
     h.core.work().resume(&took.id).await.unwrap();
     let l = h.core.layout_get(&shop).unwrap();
     assert!(l.tabs.iter().all(|t| t.title != "kelta-ticket-pass · SHOP-142"), "the run's tab is gone");
@@ -359,8 +347,6 @@ async fn run_claims_then_starts_claude_in_a_background_tab() {
     assert!(kelta_core::layout::sessions_in(&tab.root).contains(&info.id));
 }
 
-/// #493/#494: a run has its own `mcp.json` (its MCP calls carry the session); its first MCP claim gives
-/// its Claude to the item and links the session back, a second claim only records it.
 #[tokio::test]
 async fn a_run_that_claims_through_mcp_gives_its_claude_to_the_item_once() {
     let tmp = tempfile::tempdir().unwrap();
@@ -406,7 +392,6 @@ async fn a_run_that_claims_through_mcp_gives_its_claude_to_the_item_once() {
     let tab = l.tabs.iter().find(|t| t.work_item_id.as_ref() == Some(&w.id)).unwrap();
     assert!(kelta_core::layout::sessions_in(&tab.root).contains(&sid));
 
-    // At most one item per run: the next claim only records the session.
     let next = |key: &str| TicketRef { key: key.into(), id: key.into(), ..samples::ticket_ref() };
     let second = core.work_claim(&shop, next("SHOP-143"), None, None, claim(&sid), true).await.unwrap();
     assert_eq!(second.run.unwrap().session_id, Some(sid.clone()));
@@ -415,7 +400,6 @@ async fn a_run_that_claims_through_mcp_gives_its_claude_to_the_item_once() {
     assert!(first.session_ids.contains(&sid), "still the run's");
 }
 
-/// #497: `adopt: false` keeps the run's Claude out of the item; a later claim with `adopt` adopts it.
 #[tokio::test]
 async fn a_global_run_that_claims_with_adopt_false_keeps_its_claude_out() {
     let tmp = tempfile::tempdir().unwrap();
@@ -430,18 +414,14 @@ async fn a_global_run_that_claims_with_adopt_false_keeps_its_claude_out() {
         core.work_claim(&shop, samples::ticket_ref(), Some(wt), None, claim.clone(), false).await.unwrap();
     assert_eq!(w.run.as_ref().unwrap().session_id.as_ref(), Some(&sid));
     assert!(w.session_ids.is_empty() && w.claude_uuid.is_none());
-    // A holder's re-claim never adopts (#494), so the lanes of an `adopt: false` orchestrator keep out.
     let again = core.work_claim(&shop, samples::ticket_ref(), None, None, claim.clone(), true).await.unwrap();
     assert_eq!(again.id, w.id);
     assert!(again.session_ids.is_empty(), "a holder's re-claim never adopts");
-    // Another ticket's claim with `adopt` gives the run's Claude to that item.
     let next = TicketRef { key: "SHOP-143".into(), id: "SHOP-143".into(), ..samples::ticket_ref() };
     let second = core.work_claim(&shop, next, None, None, claim, true).await.unwrap();
     assert_eq!(second.session_ids, vec![sid]);
 }
 
-/// #494: the adoption decision reads the store (so it holds after a restart): a session whose previous item
-/// is Finished is adopted by its next claim; the same session re-claiming a ticket gets its item back.
 #[tokio::test]
 async fn a_session_is_adopted_again_once_its_item_is_finished_and_reclaims_without_conflict() {
     let tmp = tempfile::tempdir().unwrap();
@@ -464,7 +444,6 @@ async fn a_session_is_adopted_again_once_its_item_is_finished_and_reclaims_witho
     assert_eq!(h.core.session_get(&sid).unwrap().work_item_id, Some(b.id));
 }
 
-/// #494: lanes sharing one `/mcp/<sid>` claim at once; the session still lands in one live item.
 #[tokio::test]
 async fn concurrent_claims_from_one_session_adopt_it_once() {
     let tmp = tempfile::tempdir().unwrap();
@@ -482,7 +461,6 @@ async fn concurrent_claims_from_one_session_adopt_it_once() {
     assert_eq!(adopted, 1, "one session, at most one live item");
 }
 
-/// A live session in a tab of its own, as `⌘T` makes: a plain Claude when `kind` is, else a shell.
 async fn plain_tab(h: &H, kind: SessionKind, cwd: Option<PathBuf>) -> SessionId {
     let shop = ProjectId::new("shop");
     let program = (kind == SessionKind::Claude).then(|| "claude".to_owned());
@@ -522,7 +500,6 @@ async fn plain_tab(h: &H, kind: SessionKind, cwd: Option<PathBuf>) -> SessionId 
     info.id
 }
 
-/// #494: a plain Claude tab that claims through MCP becomes the item's Claude, with no run list.
 #[tokio::test]
 async fn a_plain_claude_that_claims_becomes_the_items_claude() {
     let tmp = tempfile::tempdir().unwrap();
@@ -544,7 +521,6 @@ async fn a_plain_claude_that_claims_becomes_the_items_claude() {
     assert!(kelta_core::layout::sessions_in(&tab.root).contains(&plain), "the pane moved into the item");
 }
 
-/// #502: Make this a work item with a ticket gives the item an MCP `claim_ticket` from the session makes.
 #[tokio::test]
 async fn session_claim_gives_the_same_item_state_as_an_mcp_claim() {
     let tmp = tempfile::tempdir().unwrap();
@@ -576,7 +552,6 @@ async fn session_claim_gives_the_same_item_state_as_an_mcp_claim() {
     assert_eq!(made.run.as_ref().unwrap().state, RunState::Running);
     let core: &dyn CoreApi = h.core.as_ref();
     assert_eq!(core.ticket_for_session(&b).await.map(|t| t.key), Some("SHOP-143".into()));
-    // Opening the item: the session beside the editor on the worktree.
     h.core.work().resume(&made.id).await.unwrap();
     let l = h.core.layout_get(&shop).unwrap();
     let tab = l.tabs.iter().find(|t| t.work_item_id.as_ref() == Some(&made.id)).unwrap();
@@ -588,7 +563,6 @@ async fn session_claim_gives_the_same_item_state_as_an_mcp_claim() {
         .find(|s| matches!(s.kind, SessionKind::Editor { .. }) && s.lifecycle == Lifecycle::Live)
         .expect("a live editor in the item's tab");
     assert_eq!(editor.cwd.canonicalize().unwrap(), made.worktree.canonicalize().unwrap());
-    // One session, one item; only a live Claude.
     let again = h.core.session_claim(&b, None, made.worktree.clone()).await.unwrap_err();
     assert_eq!(again.code, ErrorCode::Conflict);
     let shell = plain_tab(&h, SessionKind::Shell, None).await;
@@ -596,7 +570,6 @@ async fn session_claim_gives_the_same_item_state_as_an_mcp_claim() {
     assert_eq!(refused.code, ErrorCode::InvalidArgument);
 }
 
-/// #502: without a ticket it is a scratch item on the worktree's branch, never the base.
 #[tokio::test]
 async fn session_claim_without_a_ticket_makes_a_scratch_item_that_adopts_the_session() {
     let tmp = tempfile::tempdir().unwrap();
@@ -611,14 +584,11 @@ async fn session_claim_without_a_ticket_makes_a_scratch_item_that_adopts_the_ses
     assert_eq!(w.session_ids, vec![c.clone()]);
     assert!(w.claude_uuid.is_some());
     assert_eq!(h.core.session_get(&c).unwrap().work_item_id, Some(w.id.clone()));
-    // Link to ticket works on it as on any scratch item.
     let linked = h.core.work().link(&w.id, samples::ticket_ref(), false).await.unwrap();
     assert_eq!((linked.kind, linked.branch.as_str()), (WorkKind::Ticket, "wip/spike"));
-    // The base branch is refused: Ship would push it.
     let d = plain_tab(&h, SessionKind::Claude, Some(repo.clone())).await;
     let err = h.core.session_claim(&d, None, repo.clone()).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidArgument);
-    // Same with a ticket: no claim is made on the base.
     let err = h.core.session_claim(&d, Some(samples::ticket_ref()), repo).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidArgument);
     assert_eq!(h.core.work_list(None).await.unwrap().len(), 1);
@@ -633,7 +603,6 @@ async fn a_failed_spawn_leaves_no_live_claim() {
     assert!(h.core.workflow_run(t.clone(), "kelta-ticket-pass").await.is_err());
     let items = h.core.work_list(None).await.unwrap();
     assert!(items.iter().all(|w| w.run.as_ref().is_some_and(|r| r.state == RunState::Done)), "{items:?}");
-    // The ticket is free again.
     h.core.workflow_run(t, "kelta-ticket-pass").await.unwrap();
 }
 
@@ -681,14 +650,12 @@ async fn a_pr_workflow_runs_in_the_bound_repo_once_per_pr() {
         "describe label · acme/shop-api#87"
     );
 
-    // A second run on the PR opens the first.
     let n = h.term.spawned_ids().len();
     let again = h.core.workflow_run_on(shop.clone(), "describe", Some(r.clone())).await.unwrap();
     assert!(again.running);
     assert_eq!(again.session.id, start.session.id);
     assert_eq!(h.term.spawned_ids().len(), n);
 
-    // A ticket workflow is not a PR one.
     let err = h.core.workflow_run_on(shop, "brief", Some(r)).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
 }
@@ -716,7 +683,6 @@ async fn emit_with_project_starts_a_global_run_through_a_trigger() {
     };
     let err = h.core.ctl(emit("nope")).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
-    // Core's startup task subscribes the trigger engine to the bus with no readiness signal: re-emit until it hears one.
     let mut run = None;
     for i in 0..300 {
         if i % 20 == 0 {
@@ -745,7 +711,6 @@ async fn a_pr_workflow_runs_in_its_work_items_worktree_unless_the_def_sets_a_cwd
         .await
         .unwrap();
     let plan = StartWorkPlan { worktree_path: tmp.path().join("wt/review-87"), ..plan };
-    // The saga fetches the PR head from `origin`: the repo is its own remote.
     git(&repo, &["remote", "add", "origin", repo.to_str().unwrap()]);
     git(&repo, &["update-ref", "refs/pull/87/head", "HEAD"]);
     let item = h.core.work_start(plan).await.unwrap();
@@ -753,7 +718,6 @@ async fn a_pr_workflow_runs_in_its_work_items_worktree_unless_the_def_sets_a_cwd
     assert_ne!(item.worktree, repo);
 
     std::fs::create_dir_all(tmp.path().join("home/x")).unwrap();
-    // `cwd` in the def beats the work item's worktree; `~` expands to the home dir.
     let at = h.core.workflow_run_on(shop.clone(), "describe-at", Some(r.clone())).await.unwrap();
     assert_eq!(spawned(&h, &at.session).1, tmp.path().join("home/x"));
     h.core.session_kill(&at.session.id, true).await.unwrap();
@@ -763,8 +727,6 @@ async fn a_pr_workflow_runs_in_its_work_items_worktree_unless_the_def_sets_a_cwd
     assert_eq!(spawned(&h, &start.session).1, item.worktree, "the PR's work item wins over the bound repo");
 }
 
-/// #666 over #494: a quick-capture Claude (a scratch item from its task) that then claims a ticket gives its
-/// session to the ticket's item, and the scratch item ends: one item, one PR, one set of outcomes.
 #[tokio::test]
 async fn a_task_session_that_claims_a_ticket_moves_to_the_ticket_item() {
     use kelta_proto::model::{Placement, TemplateCtx, WorkState};
@@ -793,13 +755,10 @@ async fn a_task_session_that_claims_a_ticket_moves_to_the_ticket_item() {
     let old = items.iter().find(|i| i.id == scratch.id).unwrap();
     assert_eq!(old.state, WorkState::Finished);
     assert!(!old.session_ids.contains(&sid));
-    // The handover is not an outcome: no "Finished, no changes" next to the ticket item's own.
     let since = h.core.work_since().await.unwrap();
     assert!(since.events.iter().all(|e| e.work_item_id != scratch.id), "{since:?}");
 }
 
-/// #666: only the item `task_item` makes is taken over. A Claude in a #502 scratch item (like a New-work
-/// item: it tracks its own branch) that claims a ticket stays in it: the claim does not adopt the session.
 #[tokio::test]
 async fn a_claim_does_not_end_a_scratch_item_that_tracks_its_own_branch() {
     use kelta_proto::model::WorkState;
@@ -820,7 +779,6 @@ async fn a_claim_does_not_end_a_scratch_item_that_tracks_its_own_branch() {
     assert_eq!((kept.id, kept.state), (own.id, WorkState::Active));
 }
 
-/// #925: a session still linked to a finished item (an old adopting claim) is unlinked at startup, and the item lets go of it.
 #[tokio::test]
 async fn startup_unlinks_a_session_from_a_finished_item() {
     let tmp = tempfile::tempdir().unwrap();
@@ -840,7 +798,6 @@ async fn startup_unlinks_a_session_from_a_finished_item() {
     assert!(item.session_ids.is_empty() && item.claude_uuid.is_none());
 }
 
-/// #925: only the session Kelta spawned for a run hosts it; a tab the user opened does not.
 #[tokio::test]
 async fn a_run_session_hosts_its_run_and_a_plain_claude_does_not() {
     let tmp = tempfile::tempdir().unwrap();

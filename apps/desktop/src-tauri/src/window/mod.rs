@@ -1,7 +1,3 @@
-//! Window management (owner: L10, ARCHITECTURE §2, §12.4, §14): window creation (decorations,
-//! app_id, geometry restore), detached tab windows (#342), macOS app menu, close → background / quit,
-//! reopen, second instance, webview crash/hang reload.
-
 pub mod bench;
 pub mod bridge;
 pub mod shutdown;
@@ -29,17 +25,13 @@ use crate::platform::decorations;
 use crate::platform::geometry::{self, Geometry};
 use bridge::TauriBridge;
 
-/// Main window label (capabilities are granted to it and the detached windows only).
 pub const MAIN_WINDOW: &str = "main";
 
-/// Label prefix of the windows that each show one detached tab (#342).
 pub const DETACHED_PREFIX: &str = "detached-";
 
-/// Decorations the main window was last built with (reported by `app_info`).
 static EFFECTIVE_DECORATIONS: parking_lot::Mutex<Option<decorations::Effective>> =
     parking_lot::Mutex::new(None);
 
-/// `app_info.decorations`: what the window was built with (`None` before the first window).
 pub fn effective_decorations() -> Option<Decorations> {
     EFFECTIVE_DECORATIONS.lock().map(|e| match e {
         decorations::Effective::Native => Decorations::Native,
@@ -65,7 +57,6 @@ fn background_mode(app: &AppHandle) -> bool {
     })
 }
 
-/// Called from the Tauri `setup` hook after `Core::start`.
 pub fn setup(app: &mut tauri::App, core: Arc<Core>) -> Result<(), Box<dyn std::error::Error>> {
     let _ = &core;
     bench::started();
@@ -77,7 +68,6 @@ pub fn setup(app: &mut tauri::App, core: Arc<Core>) -> Result<(), Box<dyn std::e
         // (no Core::shutdown). Route our own item through app.exit instead.
         app.on_menu_event(|app, ev| match ev.id().as_ref() {
             "quit" if !quit_asks(app) => quit(app),
-            // Like the title-bar button of the focused window: CloseRequested → the UI's close handler.
             "close_window" => {
                 let windows = app.webview_windows();
                 let focused = windows.values().find(|w| w.is_focused().unwrap_or(false));
@@ -108,7 +98,6 @@ pub fn setup(app: &mut tauri::App, core: Arc<Core>) -> Result<(), Box<dyn std::e
     Ok(())
 }
 
-/// The UI re-subscribes after every load; channels of the window's previous page are dead.
 fn on_page_load(w: WebviewWindow, p: PageLoadPayload<'_>) {
     if matches!(p.event(), PageLoadEvent::Started)
         && let Some(b) = w.app_handle().try_state::<Arc<TauriBridge>>()
@@ -120,7 +109,6 @@ fn on_page_load(w: WebviewWindow, p: PageLoadPayload<'_>) {
     }
 }
 
-/// Creates the main window (also used to bring it back after a background-mode close).
 fn create(app: &AppHandle) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
     let core = core(app).ok_or("core not started")?;
     let s = core.config().effective(None);
@@ -139,7 +127,6 @@ fn create(app: &AppHandle) -> Result<WebviewWindow, Box<dyn std::error::Error>> 
         b = b.disable_drag_drop_handler();
     }
 
-    // macOS custom chrome: the system traffic lights over the context bar's 72px inset, no title bar.
     #[cfg(target_os = "macos")]
     if eff == decorations::Effective::Custom {
         b = b.decorations(true).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
@@ -167,8 +154,6 @@ fn detached_label(tab: &TabId) -> String {
     format!("{DETACHED_PREFIX}{id}")
 }
 
-/// Shows the window of a detached tab, creating it where it was last (same rules as the main
-/// window's geometry). The page learns its tab from `window.__KELTA_DETACHED__`.
 pub(crate) fn open_detached(
     app: &AppHandle,
     project: &ProjectId,
@@ -189,8 +174,6 @@ pub(crate) fn open_detached(
         .min_inner_size(geometry::MIN_WIDTH, geometry::MIN_HEIGHT)
         .initialization_script(format!("window.__KELTA_DETACHED__ = {shows};"))
         .on_page_load(on_page_load);
-    // See the main window: macOS keeps drag and drop to the page and gets file drops from platform::webview (#480, #549),
-    // Linux takes file drops (#524).
     #[cfg(target_os = "macos")]
     {
         b = b.disable_drag_drop_handler();
@@ -213,7 +196,6 @@ pub(crate) fn open_detached(
     Ok(())
 }
 
-/// Reopens the windows of the tabs that were detached at the last quit.
 fn restore_detached(app: &AppHandle) {
     let Some(c) = core(app) else { return };
     for p in c.project_list().into_iter().filter(|p| p.open) {
@@ -226,7 +208,6 @@ fn restore_detached(app: &AppHandle) {
     }
 }
 
-/// Monitor rectangles in logical pixels.
 fn monitors(app: &AppHandle) -> Vec<(f64, f64, f64, f64)> {
     app.available_monitors()
         .unwrap_or_default()
@@ -239,8 +220,6 @@ fn monitors(app: &AppHandle) -> Vec<(f64, f64, f64, f64)> {
         .collect()
 }
 
-/// Quits through `Core::shutdown` (Cmd+Q, `app_quit`). The detached windows close with it and
-/// their tabs stay detached: they come back on the next launch.
 pub(crate) fn quit(app: &AppHandle) {
     quit_ending(app, shutdown::End::Exit);
 }
@@ -253,8 +232,6 @@ fn quit_ending(app: &AppHandle, end: shutdown::End) {
     }
 }
 
-/// A user quit with sessions keltad would keep (#305): true when the UI now asks keep / stop and
-/// quits through `app_quit`; `app.quit_sessions = "stop"` marks the quit to stop them.
 fn quit_asks(app: &AppHandle) -> bool {
     let Some(c) = core(app) else { return false };
     match c.quit_plan() {
@@ -263,7 +240,6 @@ fn quit_asks(app: &AppHandle) -> bool {
             c.stop_sessions_on_quit();
             false
         }
-        // The bridge raises the window first (background mode) and queues the event until the page listens.
         QuitPlan::Ask { live, busy } => {
             let Some(b) = app.try_state::<Arc<TauriBridge>>() else { return false };
             b.emit(UiEvent::QuitRequested { live, busy });
@@ -295,7 +271,6 @@ fn save_main_geometry(app: &AppHandle) {
     }
 }
 
-/// On quit: the main window's geometry and the open detached windows' (the closed ones are dropped).
 fn save_geometries(app: &AppHandle) {
     save_main_geometry(app);
     let Some(c) = core(app) else { return };
@@ -316,13 +291,11 @@ fn save_geometries(app: &AppHandle) {
     geometry::save_detached(data, &map);
 }
 
-/// `prev`: the last saved geometry, kept as the normal rect of a maximized window.
 fn geometry_of(win: &Window, prev: Option<Geometry>) -> Option<Geometry> {
     let (Ok(pos), Ok(size), Ok(f)) = (win.outer_position(), win.inner_size(), win.scale_factor()) else {
         return None;
     };
     let maximized = win.is_maximized().unwrap_or(false);
-    // A maximized window reports the maximized rect: keep the previous normal rect.
     Some(match (maximized, prev) {
         (true, Some(p)) => Geometry { maximized: true, ..p },
         _ => {
@@ -339,7 +312,6 @@ fn geometry_of(win: &Window, prev: Option<Geometry>) -> Option<Geometry> {
     })
 }
 
-/// Shows and focuses the window, recreating it after a background-mode close.
 pub(crate) fn raise(app: &AppHandle) {
     let Some(w) = app.get_webview_window(MAIN_WINDOW) else {
         if let Err(e) = create(app) {
@@ -355,7 +327,6 @@ pub(crate) fn raise(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
-/// `kelta-ctl toggle`: hide when focused, otherwise raise.
 pub(crate) fn toggle(app: &AppHandle) {
     match app.get_webview_window(MAIN_WINDOW) {
         Some(w) if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) => {
@@ -365,8 +336,6 @@ pub(crate) fn toggle(app: &AppHandle) {
     }
 }
 
-/// Target of `reload_webview(safe)`: `?safe=1` for the safe reload, no query otherwise. `None`
-/// means a plain `reload()` is enough.
 pub(crate) fn reload_url(current: Option<Url>, safe: bool) -> Option<Url> {
     let mut url = current?;
     let has_safe = url.query_pairs().any(|(k, _)| k == "safe");
@@ -392,12 +361,10 @@ pub(crate) fn reload_url(current: Option<Url>, safe: bool) -> Option<Url> {
     Some(url)
 }
 
-/// Window events (close → background/quit per `window.close_behavior`).
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     if window.label() != MAIN_WINDOW {
         match event {
-            // A detached window: its page reattached its tab before closing.
             WindowEvent::Destroyed => {
                 if let Some(b) = app.try_state::<Arc<TauriBridge>>() {
                     b.clear_subscribers(window.label());
@@ -406,7 +373,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                     c.detach_views_of(window.label());
                 }
             }
-            // Focus is any-of over the windows (`window_state`).
             WindowEvent::Focused(focused) => {
                 if let Some(c) = core(app) {
                     c.publish(BusEvent::new(
@@ -423,7 +389,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         // The UI's close handler decides (`close_requested`): Tauri already prevents the close
         // while it listens, and finishes it itself unless the handler prevents the default.
         WindowEvent::CloseRequested { .. } => save_main_geometry(app),
-        // Scheduler intervals and triggers follow focus (`app.focus_changed`).
         WindowEvent::Focused(focused) => {
             if let Some(c) = core(app) {
                 c.publish(BusEvent::new(bus::APP_FOCUS_CHANGED, serde_json::json!({ "focused": focused })));
@@ -432,7 +397,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 crate::platform::update::auto_check(app);
             }
         }
-        // The webview is gone: its event channels are dead; commands queue until the next one.
         WindowEvent::Destroyed => {
             if bench::enabled() {
                 bench::mark("window_closed", 1.0);
@@ -440,7 +404,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             if let Some(b) = app.try_state::<Arc<TauriBridge>>() {
                 b.clear_subscribers(MAIN_WINDOW);
             }
-            // Detached windows keep showing their sessions (background mode).
             if let Some(c) = core(app) {
                 if app.webview_windows().keys().all(|l| l == MAIN_WINDOW) {
                     c.detach_all_views();
@@ -453,10 +416,8 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// App run-loop events (macOS Dock reopen, background mode keeps the app alive, exit → shutdown).
 pub fn on_run_event(app: &AppHandle, event: &RunEvent) {
     match event {
-        // No window left and no explicit quit: stay alive in background mode.
         RunEvent::ExitRequested { code: None, api, .. } if background_mode(app) => api.prevent_exit(),
         RunEvent::ExitRequested { .. } => save_geometries(app),
         RunEvent::Exit => {
@@ -470,7 +431,6 @@ pub fn on_run_event(app: &AppHandle, event: &RunEvent) {
     }
 }
 
-/// Paths a second `kelta [args]` launch asks to open, made absolute against its cwd.
 fn second_instance_paths(argv: &[String], cwd: &str) -> Vec<PathBuf> {
     CliArgs::parse(argv.get(1..).unwrap_or_default())
         .open
@@ -479,9 +439,7 @@ fn second_instance_paths(argv: &[String], cwd: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-/// A second `kelta [args]` launch forwarded by tauri-plugin-single-instance.
 pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
-    // The second process wrote the crash guard in pre_init and exits without a page load: drop it.
     crate::platform::launch_succeeded();
     raise(app);
     let Some(c) = core(app) else { return };
@@ -489,7 +447,6 @@ pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
     if paths.is_empty() {
         return;
     }
-    // Core's ctl `open` detects/creates/activates the project, then tells the UI to focus it.
     tauri::async_runtime::spawn(async move {
         for path in paths {
             if let Err(e) = c.ctl(CtlCommand::Open { path }).await {

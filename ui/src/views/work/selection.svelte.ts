@@ -1,5 +1,3 @@
-// The ticket currently selected in a ticket view (list, board, detail, inbox). `work.start` acts on it.
-
 import type { ProjectId, TicketRef } from '$lib/gen';
 
 export const selection = $state<{ ticket: TicketRef | null; projectId: ProjectId | null }>({

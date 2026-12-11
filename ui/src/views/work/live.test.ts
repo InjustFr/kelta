@@ -39,7 +39,6 @@ describe('workTitle', () => {
     await waitFor(() => expect(tickets.details).not.toEqual({}));
     const title = (await tickets.loadDetail(w.ticket!)).data!.ticket.title;
     expect(workTitle(w)).toBe(title);
-    // one fetch from workTitle (the second call found it pending) + the one above
     expect(mock.calls.filter((c) => c.cmd === 'tracker_get')).toHaveLength(2);
   });
 

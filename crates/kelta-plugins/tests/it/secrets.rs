@@ -1,7 +1,3 @@
-//! `secret_headers` (PLUGINS §5): a plugin names its own `x-kelta-secret` setting, the host resolves
-//! it and injects the header; user config gives a SecretRef. FakeCore records the outgoing headers
-//! at the `CoreApi::http_fetch` boundary (it has no network).
-
 use crate::common;
 
 use std::sync::Arc;
@@ -124,7 +120,6 @@ async fn net_fetch_injects_secrets_and_rejects_non_secret_settings_and_raw_refs(
     let got = env.host.call(&s.instance_id, PluginMethod::SettingsGet, json!({}), o.clone()).await.unwrap();
     assert!(got.get("unset_token").is_none(), "unset secret must not read as set: {got}");
 
-    // A 401 drops the cached secret.
     env.core.respond("http_fetch", json!({ "status": 401, "headers": {}, "body": "", "body_base64": false }));
     fetch(json!({ "A": "qa_token" })).await.unwrap();
     assert_eq!(secrets.invalidated(), ["env:QA_TOKEN"]);
@@ -157,7 +152,6 @@ async fn user_config_trigger_resolves_a_secret_ref() {
     assert_eq!(sent_headers(&env)["Authorization"], "cfg-tok");
 }
 
-/// Plugin `flip` (v1: plain `token`) with a wired settings writer; returns the env, the secrets and the manifest.
 async fn flip_setup() -> (common::Env, Arc<FakeSecrets>, String) {
     let env = common::Env::new().with_settings(|_| {});
     let secrets = FakeSecrets::with(&[("gh-cli", "gh-secret"), ("env:TOK", "user-tok")]);
@@ -189,8 +183,6 @@ async fn flip_setup() -> (common::Env, Arc<FakeSecrets>, String) {
     (env, secrets, manifest)
 }
 
-/// #331: v1 has `token` as a plain string and the screen `settings.set`s it to a raw ref; v2 flips
-/// it to `x-kelta-secret`. The plugin must not get the ref it chose resolved, the user's value must.
 #[tokio::test]
 async fn a_value_the_plugin_set_itself_is_not_resolved_after_a_schema_flip() {
     let (env, secrets, manifest) = flip_setup().await;
@@ -200,7 +192,6 @@ async fn a_value_the_plugin_set_itself_is_not_resolved_after_a_schema_flip() {
         let (host, i, o) = (env.host.clone(), s.instance_id.clone(), o.clone());
         async move { host.call(&i, m, params, o).await }
     };
-    // Concurrent sets must not lose the `token` mark (no shared read-modify-write).
     let (a, b) = tokio::join!(
         call(PluginMethod::SettingsSet, json!({ "key": "token", "value": "gh-cli" })),
         call(PluginMethod::SettingsSet, json!({ "key": "other", "value": "x" })),
@@ -208,7 +199,6 @@ async fn a_value_the_plugin_set_itself_is_not_resolved_after_a_schema_flip() {
     a.unwrap();
     b.unwrap();
 
-    // The mark is out of the plugin's reach.
     let e = call(PluginMethod::KvDelete, json!({ "key": "$kelta/settings.set/token" })).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument, "{e:?}");
     assert_eq!(call(PluginMethod::KvList, json!({})).await.unwrap(), json!([]));
@@ -222,7 +212,6 @@ async fn a_value_the_plugin_set_itself_is_not_resolved_after_a_schema_flip() {
     assert!(e.message.contains("written by plugin flip itself"), "{e:?}");
     assert!(secrets.resolved().is_empty(), "{:?}", secrets.resolved());
 
-    // The user sets the value in Settings → Plugins: it resolves.
     let mut st = (*env.core.settings(None)).clone();
     st.plugins.settings.insert("flip".into(), json!({ "token": "env:TOK" }));
     env.core.set_settings(st);
@@ -230,7 +219,6 @@ async fn a_value_the_plugin_set_itself_is_not_resolved_after_a_schema_flip() {
     assert_eq!(sent_headers(&env)["A"], "user-tok");
 }
 
-/// #331: uninstalling must not drop the `settings.set` marks while the value stays in settings.
 #[tokio::test]
 async fn uninstall_and_reinstall_with_a_flipped_schema_does_not_launder_the_ref() {
     let (env, secrets, manifest) = flip_setup().await;

@@ -1,5 +1,3 @@
-//! `FakeTerminalHost`: in-memory sessions with scripted frames and events.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -13,7 +11,6 @@ use kelta_proto::term::{
     KillSignal, PtySpawnSpec, SessionTermStats, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats,
 };
 
-/// What the fake recorded for one spawned session.
 pub struct FakeSpawned {
     pub spec: PtySpawnSpec,
     pub written: Vec<u8>,
@@ -29,11 +26,8 @@ pub struct FakeSpawned {
 #[derive(Default)]
 pub struct FakeTerminalHost {
     sessions: Mutex<HashMap<SessionId, FakeSpawned>>,
-    /// Frames (already tagged) sent on attach.
     scripts: Mutex<HashMap<SessionId, Vec<Vec<u8>>>>,
-    /// Text returned by `text_tail`.
     tails: Mutex<HashMap<SessionId, String>>,
-    /// On-disk history log contents (`history_*`).
     history: Mutex<HashMap<SessionId, String>>,
     palette: Mutex<Option<TerminalPalette>>,
     limits: Mutex<Option<TerminalLimits>>,
@@ -45,7 +39,6 @@ impl FakeTerminalHost {
         Arc::new(Self::default())
     }
 
-    /// Frames sent to the sink on every attach (e.g. a Snapshot frame).
     pub fn script(&self, id: &SessionId, frames: Vec<Vec<u8>>) {
         self.scripts.lock().insert(id.clone(), frames);
     }
@@ -62,12 +55,10 @@ impl FakeTerminalHost {
         self.history.lock().contains_key(id)
     }
 
-    /// Next `spawn` fails with this error.
     pub fn fail_next_spawn(&self, e: KeltaError) {
         *self.spawn_error.lock() = Some(e);
     }
 
-    /// Push a frame to the attached view (returns false if none / closed).
     pub fn push_frame(&self, id: &SessionId, frame: Vec<u8>) -> bool {
         let mut s = self.sessions.lock();
         let Some(sess) = s.get_mut(id) else { return false };
@@ -80,7 +71,6 @@ impl FakeTerminalHost {
         ok
     }
 
-    /// Deliver a terminal event through the spec's `TerminalEvents`.
     pub fn emit(&self, id: &SessionId, ev: TerminalEvent) {
         let events = self.sessions.lock().get(id).map(|s| s.spec.events.clone());
         if let Some(events) = events {
@@ -261,7 +251,6 @@ impl TerminalHost for FakeTerminalHost {
     }
 }
 
-/// A `FrameSink` recording frames into a shared vector.
 #[derive(Clone, Default)]
 pub struct RecordingSink {
     pub frames: Arc<Mutex<Vec<Vec<u8>>>>,
@@ -277,7 +266,6 @@ impl RecordingSink {
         self.frames.lock().clone()
     }
 
-    /// Make subsequent sends return false.
     pub fn close(&self) {
         *self.closed.lock() = true;
     }
@@ -293,7 +281,6 @@ impl FrameSink for RecordingSink {
     }
 }
 
-/// A `TerminalEvents` recording every event.
 #[derive(Default)]
 pub struct RecordingTerminalEvents {
     pub events: Mutex<Vec<(SessionId, TerminalEvent)>>,

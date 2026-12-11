@@ -1,6 +1,3 @@
-//! `perf_snapshot` (ARCHITECTURE §13): own process + WebKit helpers (Linux: `WebKit*` children;
-//! macOS: bridge-provided pids), per-session model memory, live views, armed timers, HTTP server.
-
 use kelta_proto::ipc::{PerfSnapshot, ProcMem, ProcRole, SessionMem};
 
 use crate::Core;
@@ -20,7 +17,6 @@ fn role_for(name: &str) -> ProcRole {
 
 #[cfg(target_os = "macos")]
 mod os {
-    /// `ri_phys_footprint` in KiB.
     pub fn footprint_kb(pid: u32) -> u64 {
         // SAFETY: `info` is a plain C struct sized for RUSAGE_INFO_V4; the kernel fills it.
         unsafe {
@@ -48,7 +44,6 @@ mod os {
 
 #[cfg(not(target_os = "macos"))]
 mod os {
-    /// `Pss` of `/proc/<pid>/smaps_rollup` in KiB.
     pub fn footprint_kb(pid: u32) -> u64 {
         std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup"))
             .ok()
@@ -66,7 +61,6 @@ mod os {
         std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim().to_owned()).unwrap_or_default()
     }
 
-    /// Children of `me` whose comm starts with `WebKit`.
     pub fn webkit_children(me: u32) -> Vec<u32> {
         let Ok(rd) = std::fs::read_dir("/proc") else { return Vec::new() };
         rd.flatten()
@@ -83,7 +77,6 @@ mod os {
 }
 
 impl Core {
-    /// `perf_snapshot`.
     pub fn perf_snapshot(&self) -> PerfSnapshot {
         let me = std::process::id();
         let mut processes = vec![ProcMem {

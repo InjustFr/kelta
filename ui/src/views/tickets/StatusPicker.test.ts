@@ -24,7 +24,7 @@ beforeEach(() => {
 
 function mount(list: Ticket[]) {
   const onclose = vi.fn();
-  render(StatusPicker, { props: { tickets: list, projectId: 'shop', anchor: { x: 10, y: 10 }, onclose } });
+  render(StatusPicker, { props: { tickets: list, anchor: { x: 10, y: 10 }, onclose } });
   return onclose;
 }
 
@@ -57,7 +57,6 @@ describe('StatusPicker', () => {
     await labels();
     await fireEvent.input(filter(), { target: { value: 'blk' } });
     expect(await labels()).toEqual(['Blocked 1']);
-    // Enter's target is lit before it is pressed.
     await waitFor(() => expect(screen.getByRole('menuitem').classList.contains('active')).toBe(true));
     await fireEvent.keyDown(filter(), { key: 'Enter' });
     await waitFor(() =>
@@ -73,7 +72,7 @@ describe('StatusPicker', () => {
   });
 
   it('moves a selection only to statuses every ticket can reach, by name, skipping those already there', async () => {
-    mount([ticket('SHOP-151'), ticket('4567')]); // Jira To Do + Redmine In Progress
+    mount([ticket('SHOP-151'), ticket('4567')]);
     expect(await labels()).toEqual(['In progress 1']);
     expect(screen.getByRole('menu', { name: 'Move 2 tickets' })).toBeTruthy();
     await fireEvent.keyDown(filter(), { key: '1' });
@@ -130,7 +129,7 @@ describe('StatusPicker', () => {
     const move = new MoveController();
     await move.moveAll([
       { ticket: ticket('#12'), transition: done },
-      { ticket: ticket('4567'), transition: done }, // Redmine refuses
+      { ticket: ticket('4567'), transition: done },
       { ticket: ticket('SHOP-155'), transition: done },
     ]);
     expect(transitionCalls()).toHaveLength(2);
@@ -141,7 +140,7 @@ describe('StatusPicker', () => {
   });
 
   it('a refused move toasts the tracker message with Open in browser', async () => {
-    mount([ticket('4567')]); // Redmine refuses In Progress -> Resolved
+    mount([ticket('4567')]);
     expect(await labels()).toEqual(['New 1', 'Resolved 2']);
     await fireEvent.keyDown(filter(), { key: '2' });
     await waitFor(() => expect(toasts.list.length).toBe(1));
@@ -159,7 +158,7 @@ describe('StatusPicker', () => {
   it('keeps the fields form open until the move is done, then closes', async () => {
     const onclose = mount([ticket('SHOP-151')]);
     await labels();
-    await fireEvent.keyDown(filter(), { key: '3' }); // Jira Done asks for a resolution
+    await fireEvent.keyDown(filter(), { key: '3' });
     await fireEvent.input(await screen.findByLabelText('Resolution'), { target: { value: 'Fixed' } });
     expect(onclose).not.toHaveBeenCalled();
     const btn = await screen.findByRole('button', { name: 'Move' });

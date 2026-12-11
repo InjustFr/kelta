@@ -1,7 +1,3 @@
-//! Tickets/reviews: Scope::All de-dup + project tagging + "Other", provider_cache
-//! stale-while-revalidate, per-account errors, seen_reviews first-poll silence, authored PR
-//! change events, tracker_move resolution.
-
 use std::sync::Arc;
 
 use crate::common::*;
@@ -99,7 +95,6 @@ async fn all_scope_dedups_and_tags_projects() {
         ],
     );
     let page = e.h.core.tracker_list(Scope::All, None, None, None, None, true).await.unwrap();
-    // shop and blog share the same view → one provider call
     assert_eq!(e.tracker.calls().iter().filter(|c| c.starts_with("list:")).count(), 1);
     assert_eq!(page.items.len(), 3);
     for item in &page.items {
@@ -119,7 +114,6 @@ async fn all_scope_dedups_and_tags_projects() {
             .await
             .unwrap();
     assert_eq!(shop.items.len(), 1);
-    // linked tickets from branch + title
     assert_eq!(bound.review.linked_tickets, vec!["SHOP-140"]);
 }
 
@@ -147,7 +141,6 @@ async fn default_lists_add_tickets_done_this_week() {
     let keys: Vec<&str> = page.items.iter().map(|i| i.ticket.r#ref.key.as_str()).collect();
     assert_eq!(keys, ["SHOP-141", "SHOP-142", "SHOP-143"], "open first page + done in the last 7 days");
 
-    // the closed list fails: Done keeps the last page's tickets instead of going empty
     e.tracker.pass_next();
     e.tracker.fail_next(kelta_proto::KeltaError::upstream("502"));
     let page = e.h.core.tracker_list(shop, None, None, None, None, true).await.unwrap();
@@ -164,10 +157,8 @@ async fn cache_serves_first_then_revalidates_when_stale() {
     let lists = || e.tracker.calls().iter().filter(|c| c.starts_with("list:")).count();
     let p1 = e.h.core.tracker_list(shop.clone(), None, None, None, None, false).await.unwrap();
     assert_eq!((lists(), p1.stale), (1, false));
-    // fresh cache: no network
     let p2 = e.h.core.tracker_list(shop.clone(), None, None, None, None, false).await.unwrap();
     assert_eq!((lists(), p2.stale, p2.items.len()), (1, false, 3));
-    // age the cache row → served stale + background refresh + tickets.changed
     let key = e.h.core.ticket_queries(&shop, None, None)[0].cache_key.clone();
     let row = e.h.core.store().call(move |c| q::cache_get(c, &key)).await.unwrap().unwrap();
     let old = ProviderCacheRow { fetched_at: "2020-01-01T00:00:00Z".into(), ..row };
@@ -185,7 +176,6 @@ async fn cache_serves_first_then_revalidates_when_stale() {
     settle().await;
     assert!(e.h.ui.event_names().contains(&"tickets.changed"));
 
-    // a failing account keeps serving the cache and reports the error
     e.tracker.fail_next(kelta_proto::KeltaError::needs_auth("401"));
     let p4 = e.h.core.tracker_list(shop, None, None, None, None, true).await.unwrap();
     assert!(p4.stale);
@@ -198,7 +188,6 @@ async fn cache_serves_first_then_revalidates_when_stale() {
     )));
 }
 
-/// Backdate a cache row so it reads `secs` old.
 async fn age_cache(e: &Env, key: &str, secs: i64) {
     let key = key.to_owned();
     let row = e.h.core.store().call(move |c| q::cache_get(c, &key)).await.unwrap().unwrap();
@@ -218,7 +207,6 @@ async fn revalidation_follows_the_polling_policy() {
     load().await.unwrap();
     let n = lists();
 
-    // background (600 s): a tickets.changed reload of a 5 min old list stays on the cache
     e.h.ui.set_window_state(WindowState { exists: true, visible: true, focused: false });
     age_cache(&e, &key, 300).await;
     assert!(!load().await.unwrap().stale);
@@ -227,13 +215,11 @@ async fn revalidation_follows_the_polling_policy() {
     age_cache(&e, &key, 700).await;
     assert!(load().await.unwrap().stale, "older than the background interval: revalidates");
 
-    // focused (120 s), `poll_secs` 600 wins
     e.h.ui.set_window_state(WindowState { exists: true, visible: true, focused: true });
     e.h.cfg.update(|s| s.accounts.get_mut("jira-acme").unwrap().poll_secs = Some(600));
     age_cache(&e, &key, 300).await;
     assert!(!load().await.unwrap().stale, "poll_secs respected");
 
-    // focused 30 s, the Redmine floor (60 s) wins
     e.h.cfg.update(|s| {
         s.polling.focused_secs = 30;
         let a = s.accounts.get_mut("jira-acme").unwrap();
@@ -257,7 +243,6 @@ async fn first_review_poll_is_silent() {
         assert!(bus_names(&mut rx).iter().all(|ev| ev.name != "pr.review_requested"));
         assert!(e.h.ui.notifications().is_empty());
 
-        // a new request on the next poll fires once (host spells the repo with another case)
         e.host.reviews.lock().push(review("Acme/Shop-API", 88, ReviewKind::ReviewRequested));
         e.h.core.review_page(Scope::All, ReviewKind::ReviewRequested, true).await.unwrap();
         let evs: Vec<BusEvent> =
@@ -268,12 +253,10 @@ async fn first_review_poll_is_silent() {
         assert_eq!(e.h.ui.notifications().len(), 1);
         assert!(e.h.ui.events().iter().any(|ev| matches!(ev, UiEvent::ReviewsChanged { new_keys, .. } if new_keys.len() == 1 && new_keys[0].number == 88)));
         assert!(e.h.ui.events().iter().any(|ev| matches!(ev, UiEvent::ReviewsChanged { scope: Scope::Project { id }, .. } if id.as_str() == "shop")));
-        // nothing new → nothing fired
         e.h.core.review_page(Scope::All, ReviewKind::ReviewRequested, true).await.unwrap();
         assert!(bus_names(&mut rx).iter().all(|ev| ev.name != "pr.review_requested"));
         e.h.core.store().flush().await.unwrap();
     }
-    // next start: #89 appeared while closed → the first poll fills silently again
     let e = env(
         tmp.path(),
         vec![
@@ -305,7 +288,6 @@ async fn mine_lists_the_prs_waiting_on_me_first() {
     answered.last_comment_at = Some("2026-10-02T09:00:00Z".into());
     let mut red = at(3, "03");
     red.ci = CiState::Failure;
-    // Someone else's PR assigned to me: changes requested / red CI wait on its author, not on me.
     let mut theirs = at(6, "10");
     theirs.assigned = true;
     theirs.author_to_act = true;
@@ -374,7 +356,6 @@ async fn authored_changes_emit_pr_events() {
     e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     assert!(pr_names(&mut rx).is_empty(), "failure → failure on the same head publishes nothing");
     assert_eq!(e.h.ui.notifications().len(), 3);
-    // Ready for review and a new reviewer are changes of their own (#461).
     let changes = |rx: &mut _| -> Vec<serde_json::Value> {
         bus_names(rx)
             .into_iter()
@@ -431,11 +412,9 @@ async fn who_override_view_account_and_sources() {
     let hits = e.h.core.tracker_sources(&jira, "sh").await.unwrap();
     assert_eq!(hits.len(), 2);
     assert!(hits.iter().all(|h| h.view.account.as_ref() == Some(&jira)), "the core stamps the account");
-    // a provider without discovery leaves the account status alone
     e.tracker.fail_next(kelta_proto::KeltaError::unsupported("no sources"));
     assert_eq!(e.h.core.tracker_sources(&jira, "sh").await.unwrap_err().code, ErrorCode::Unsupported);
     assert!(!e.h.ui.events().iter().any(|ev| matches!(ev, UiEvent::AccountStatusChanged { .. })));
-    // a view's own account wins over the binding's, and move finds the project through it
     {
         let mut ps = e.h.cfg.projects.write();
         let mut p = (*ps[0]).clone();
@@ -486,7 +465,6 @@ async fn transitions_are_cached_until_a_move() {
 async fn tracker_move_resolves_columns() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
-    // shop overrides the board columns
     {
         let mut ps = e.h.cfg.projects.write();
         let mut shop = (*ps[0]).clone();
@@ -521,7 +499,6 @@ async fn tracker_move_resolves_columns() {
     }
     e.h.core.project_activate(&ProjectId::new("shop")).unwrap();
     let t = e.tracker.ticket("SHOP-142").unwrap().ticket.r#ref;
-    // the boards still on disk as `[project.tracker]` are sources (read path)
     let source_of = |p: &str| {
         e.h.core.sources().into_iter().find(|s| s.projects.contains(&ProjectId::new(p))).unwrap().id
     };
@@ -540,11 +517,8 @@ async fn tracker_move_resolves_columns() {
     assert!(err.detail.unwrap()["url"].as_str().unwrap().ends_with("SHOP-142"));
 
     let mut rx = e.h.core.subscribe();
-    // names win over categories
     let moved = e.h.core.tracker_move(&t, "named", None).await.unwrap();
     assert_eq!(moved.status.name, "In Review");
-    // two sources on one account: an explicit source picks its own columns (blog's has no
-    // `late`; shop's has no provider column `3` = In Progress)
     let err = e.h.core.tracker_move(&t, "late", Some(&blog_src)).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
     assert_eq!(e.h.core.tracker_move(&t, "3", None).await.unwrap_err().code, ErrorCode::NotFound);
@@ -553,11 +527,9 @@ async fn tracker_move_resolves_columns() {
     let moved = e.h.core.tracker_move(&t, "todo", None).await.unwrap();
     assert_eq!(moved.status.category, StatusCategory::Todo);
     assert!(bus_names(&mut rx).iter().any(|ev| ev.name == "ticket.transitioned"));
-    // blog (no override) uses the provider's columns
     let blog_cols = e.h.core.tracker_columns(&blog_src).await.unwrap();
     assert_eq!(blog_cols.len(), 4);
     assert_eq!(e.h.core.tracker_columns("nope").await.unwrap_err().code, ErrorCode::NotFound);
-    // NeedsFields propagates with its detail
     e.tracker.require_fields("t5");
     let err = e.h.core.tracker_transition(&t, "t5", None, None).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::NeedsFields);
@@ -586,7 +558,6 @@ async fn unchanged_gate_skips_requested_but_authored_still_polls() {
     assert_eq!(*e.host.calls.lock(), 2, "and leaves it to the requested feed");
 }
 
-/// A ticket-less work item on shop's bound repo.
 fn work_item(branch: &str, pr_url: Option<&str>) -> WorkItem {
     WorkItem {
         repo_id: "main".into(),
@@ -633,7 +604,6 @@ async fn a_ticket_claimed_by_a_run_carries_its_work_item_id() {
 async fn a_ticket_claimed_by_key_before_it_is_listed_carries_its_work_item_id() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
-    // `claim_ticket{key, account}` for a ticket Kelta has not listed: the ref's id is the key
     let it = WorkItem {
         kind: WorkKind::Ticket,
         ticket: Some(TicketRef {
@@ -646,7 +616,6 @@ async fn a_ticket_claimed_by_key_before_it_is_listed_carries_its_work_item_id() 
     };
     let id = it.id.clone();
     e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
-    // the list carries SHOP-143 under its provider id
     let page = e.h.core.tracker_list(Scope::All, None, None, None, None, true).await.unwrap();
     let listed = page.items.iter().find(|i| i.ticket.r#ref.key == "SHOP-143").unwrap();
     assert_ne!(listed.ticket.r#ref.id, "SHOP-143");
@@ -707,16 +676,13 @@ async fn merge_while_kelta_was_closed_lands_as_merged_on_next_launch() {
         e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
         e.h.core.shutdown().await.unwrap();
     }
-    // Merged on the host while Kelta was closed: no longer in the authored open list.
     let host = ListHost::new(vec![]);
     host.ended.lock().push((pr.clone(), PrState::Merged));
     let e = env_with(tmp.path(), host);
     let mut rx = e.h.core.subscribe();
-    // What start_async runs at launch (start_services is off in tests, like work.startup).
     e.h.core.check_work_prs().await.unwrap();
     let got = wait_work(&e, |w| w.id == item.id && w.state != WorkState::PrOpen).await;
     assert_eq!(got.state, WorkState::Merged { detail: None });
-    // The next check (Now open) publishes nothing new: once per PR.
     e.h.core.check_work_prs().await.unwrap();
     let merged = bus_names(&mut rx).into_iter().filter(|ev| ev.name == bus::PR_MERGED).count();
     assert_eq!(merged, 1);
@@ -725,14 +691,13 @@ async fn merge_while_kelta_was_closed_lands_as_merged_on_next_launch() {
 #[tokio::test]
 async fn pr_merged_carries_the_project_whatever_the_repo_case() {
     let tmp = tempfile::tempdir().unwrap();
-    // Bound as `acme/shop-api`; the host reports `Acme/Shop-API`.
     let pr = review("Acme/Shop-API", 90, ReviewKind::Authored);
     let e = env(tmp.path(), vec![pr.clone()]);
     e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     e.host.reviews.lock().clear();
     e.host.ended.lock().push((pr, PrState::Merged));
     let mut rx = e.h.core.subscribe();
-    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap(); // live diff
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     settle().await;
     let merged: Vec<_> = bus_names(&mut rx).into_iter().filter(|ev| ev.name == bus::PR_MERGED).collect();
     assert_eq!(merged.len(), 1);
@@ -747,11 +712,11 @@ async fn closed_pr_leaving_the_authored_list_is_pr_closed() {
     let item = work_item("feat/y", Some(&pr.url));
     let it = item.clone();
     e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
-    e.h.core.check_work_prs().await.unwrap(); // listed: open, nothing to do
+    e.h.core.check_work_prs().await.unwrap();
     e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     e.host.reviews.lock().clear();
     e.host.ended.lock().push((pr, PrState::Closed));
-    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap(); // live diff
+    e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     let got = wait_work(&e, |w| w.id == item.id && w.state != WorkState::PrOpen).await;
     assert_eq!(got.state, WorkState::PrClosed);
 }
@@ -772,12 +737,10 @@ async fn authored_pr_on_an_item_branch_is_joined_once() {
     }
     let got = wait_work(&e, |w| w.id == item.id && w.pr_url.is_some()).await;
     assert_eq!((got.pr_url.as_deref(), got.state), (Some(pr.url.as_str()), WorkState::PrOpen));
-    // on_pr ran once: one move to In Review.
     let moves = e.tracker.calls().iter().filter(|c| c.starts_with("transition:SHOP-142")).count();
     assert_eq!(moves, 1, "{:?}", e.tracker.calls());
 }
 
-/// #666: PR opened, CI and merged are recorded whatever `app.tracker_views` says.
 #[tokio::test]
 async fn work_item_outcomes_are_recorded_with_tracker_views_off() {
     let tmp = tempfile::tempdir().unwrap();
@@ -791,7 +754,7 @@ async fn work_item_outcomes_are_recorded_with_tracker_views_off() {
     let item = work_item("wip/fix-login", None);
     let it = item.clone();
     e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
-    e.h.core.check_work_prs().await.unwrap(); // startup: starts the work listener
+    e.h.core.check_work_prs().await.unwrap();
     e.h.core.review_page(Scope::All, ReviewKind::Authored, true).await.unwrap();
     wait_work(&e, |w| w.id == item.id && w.pr_url.is_some()).await;
     e.host.reviews.lock()[0].ci = CiState::Success;
@@ -814,19 +777,15 @@ async fn approving_in_kelta_stamps_the_reviewed_head_hosts_do_not_report() {
     let head = e.h.core.review_get(&r).await.unwrap().review.head_sha;
     assert_eq!(e.h.core.review_get(&r).await.unwrap().review.reviewed_head, None);
     e.h.core.review_approve(&r, &head).await.unwrap();
-    // The PR moves on: "Updated since your review", on any host.
     e.host.reviews.lock()[0].head_sha = "f".repeat(40);
     assert_eq!(e.h.core.review_get(&r).await.unwrap().review.reviewed_head, Some(head.clone()));
     let page = e.h.core.review_page(Scope::All, ReviewKind::ReviewRequested, true).await.unwrap();
     assert_eq!(page.items[0].review.reviewed_head, Some(head));
 }
 
-/// shop: views `mine` + `sprint` on jira-acme (same tickets) and `team` (who: mine) on linear-team,
-/// which also holds an unassigned TEAM-9; blog: `mine`.
 fn union_env(root: &std::path::Path) -> (Env, AccountId) {
     let e = env(root, vec![]);
     let linear = AccountId::new("linear-team");
-    // same key as a jira ticket (kept apart: dedup is per account) + one only linear has
     let tickets =
         [("SHOP-141", "SHOP-141"), ("SHOP-142", "TEAM-7"), ("SHOP-143", "TEAM-9")].map(|(k, as_key)| {
             let mut d = e.tracker.ticket(k).unwrap();
@@ -883,12 +842,10 @@ async fn union_of_views_dedups_across_views_and_accounts() {
     let lin = |k| ("linear-team", k, vec!["shop"], vec!["team"]);
     assert_eq!(got, [jira("SHOP-141"), jira("SHOP-142"), jira("SHOP-143"), lin("SHOP-141"), lin("TEAM-7")]);
     assert!(page.next.is_none() && page.errors.is_empty());
-    // an explicit view stays a single query
     let shop = Scope::Project { id: "shop".into() };
     let team =
         e.h.core.tracker_list(shop.clone(), None, Some("team".into()), None, None, true).await.unwrap();
     assert!(team.items.iter().all(|i| i.ticket.r#ref.account == linear && i.view_ids == ["team"]));
-    // who overrides every view of the union, under its own cache keys
     let keys = |who| -> Vec<String> {
         e.h.core.ticket_queries(&shop, None, who).into_iter().map(|q| q.cache_key).collect()
     };
@@ -896,7 +853,6 @@ async fn union_of_views_dedups_across_views_and_accounts() {
     assert_eq!(mine.len(), 3);
     assert!(mine.iter().all(|q| q.view.who == Some(Who::Mine)));
     assert!(keys(None).iter().all(|k| !keys(Some(Who::Anyone)).contains(k)));
-    // `kelta start <bare key>` finds the account that has the key, even unassigned (off every list)
     use kelta_proto::ctl::CtlCommand;
     for (key, account) in [("SHOP-143", "jira-acme"), ("TEAM-7", "linear-team"), ("TEAM-9", "linear-team")] {
         let plan =
@@ -906,7 +862,6 @@ async fn union_of_views_dedups_across_views_and_accounts() {
         let plan = plan.unwrap();
         assert_eq!(plan["source"]["ticket"]["account"], account, "{plan}");
     }
-    // without --project: the same default as the Start sheet (SPEC §3.1)
     let plan =
         e.h.core
             .ctl(CtlCommand::Start { ticket: "TEAM-7".into(), project: None, resolved: None })
@@ -917,7 +872,6 @@ async fn union_of_views_dedups_across_views_and_accounts() {
         (&"linear-team".into(), &"shop".into())
     );
     e.h.core.project_close(&ProjectId::new("blog"), true).unwrap();
-    // an explicit --project that cannot host the start is refused, never swapped for another
     let e2 = e
         .h
         .core
@@ -935,7 +889,6 @@ async fn all_scope_pages_each_query_and_search_reaches_past_the_first_page() {
     let keys = |p: &kelta_proto::tracker::TicketPage| -> Vec<String> {
         p.items.iter().map(|i| i.ticket.r#ref.key.clone()).collect()
     };
-    // a tracker search that fails falls back to the cached first page
     e.tracker.fail_next(kelta_proto::error::KeltaError::upstream("down"));
     let hits = e.h.core.tracker_search(shop.clone(), "LOGIN").await.unwrap();
     assert_eq!(hits.iter().map(|i| i.ticket.r#ref.key.as_str()).collect::<Vec<_>>(), ["SHOP-141"]);
@@ -958,7 +911,6 @@ async fn all_scope_pages_each_query_and_search_reaches_past_the_first_page() {
         b.views.push(sprint);
         ps[0] = Arc::new(p);
     }
-    // two queries (mine, sprint): the cursor carries one provider cursor per query
     let mut seen = Vec::new();
     let mut page = e.h.core.tracker_list(Scope::All, None, None, None, None, true).await.unwrap();
     loop {
@@ -1043,7 +995,6 @@ async fn visible_list_refreshes_after_a_saga_transition() {
     };
     e.h.core.layout_open(&ProjectId::new("shop"), req).await.unwrap();
     e.h.core.tracker_list(shop.clone(), None, None, None, None, true).await.unwrap();
-    // the saga moves the ticket through the provider itself, then publishes the bus event
     let t = e.tracker.ticket("SHOP-141").unwrap().ticket.r#ref;
     let moved = e.tracker.transition(&t, "t3", None).await.unwrap();
     e.h.core.publish(BusEvent::new(
@@ -1068,9 +1019,7 @@ async fn sources_removed_unknown_views_and_unlisted_keys() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
     let shop = Scope::Project { id: "shop".into() };
-    // a view id that no longer exists falls back to the union, not to another source
     assert_eq!(e.h.core.ticket_queries(&shop, Some("gone"), None).len(), 1);
-    // a key outside every list resolves by GET; a miss leaves the account status alone
     {
         let mut ps = e.h.cfg.projects.write();
         let mut p = (*ps[0]).clone();
@@ -1085,7 +1034,6 @@ async fn sources_removed_unknown_views_and_unlisted_keys() {
     assert_eq!(hits[0].project_ids, [ProjectId::from("shop")]);
     assert!(e.h.core.tracker_search(shop.clone(), "SHOP-999").await.unwrap().is_empty());
     assert!(!e.h.ui.events().iter().any(|ev| matches!(ev, UiEvent::AccountStatusChanged { .. })));
-    // removing the last source stops the project's queries (no implicit "mine" view)
     {
         let mut ps = e.h.cfg.projects.write();
         let mut p = (*ps[0]).clone();
@@ -1098,12 +1046,10 @@ async fn sources_removed_unknown_views_and_unlisted_keys() {
 #[tokio::test]
 async fn tickets_carry_work_item_and_key_matched_prs_and_caps() {
     let tmp = tempfile::tempdir().unwrap();
-    // The work item's PR, also in the authored feed (enriched, listed once).
     let mut own = review("acme/shop-api", 90, ReviewKind::Authored);
     own.url = "https://github.com/acme/shop-api/pull/90".into();
     own.ci = CiState::Failure;
     own.linked_tickets = vec!["SHOP-142".into()];
-    // Someone else's PR naming the ticket (lower case) in its title.
     let mut other = review("acme/shop-api", 95, ReviewKind::ReviewRequested);
     other.url = "https://github.com/acme/shop-api/pull/95".into();
     other.linked_tickets = vec!["shop-142".into(), "SHOP-143".into()];
@@ -1114,7 +1060,6 @@ async fn tickets_carry_work_item_and_key_matched_prs_and_caps() {
     let it = item.clone();
     e.h.core.store().call(move |c| q::work_put(c, &it)).await.unwrap();
     let shop = || Scope::Project { id: "shop".into() };
-    // Before any review poll: only the work item's PR, from its URL and the repo binding.
     let page = e.h.core.tracker_list(shop(), None, None, None, None, true).await.unwrap();
     let prs = |p: &kelta_proto::tracker::TicketPage, key: &str| {
         p.items.iter().find(|i| i.ticket.r#ref.key == key).unwrap().prs.clone()
@@ -1140,7 +1085,6 @@ async fn tickets_carry_work_item_and_key_matched_prs_and_caps() {
     assert!(prs(&page, "SHOP-141").is_empty());
     let detail = e.h.core.tracker_get(&kelta_proto::samples::ticket_ref()).await.unwrap();
     assert_eq!(detail.prs, linked);
-    // Sub-tasks come back as list rows: project, PRs and caps filled like the list's.
     let [child] = detail.children.as_slice() else { panic!("one sub-task") };
     assert_eq!(child.ticket.r#ref.key, "SHOP-143");
     assert_eq!(child.project_ids, vec![ProjectId::new("shop")]);
@@ -1163,7 +1107,6 @@ fn hash_keys_resolve_against_the_pr_repo_and_merged_items_win() {
     );
     assert!(ticket_prs("acme/other#12", None, None, one, &[]).is_empty());
     assert!(ticket_prs("SHOP-12", None, None, one, &[]).is_empty());
-    // A merged work item keeps its PR, unbound repo → no account (browser only).
     let mut w = work_item("feat/x", Some("https://git.example/a/b/-/merge_requests/44/"));
     w.state = WorkState::Merged { detail: None };
     let got = ticket_prs("X-1", Some(&w), None, &[], &[]);
@@ -1185,7 +1128,6 @@ async fn a_nudge_is_refused_for_24_hours_even_after_a_restart() {
     let e = env(tmp.path(), vec![pr]);
     let err = e.h.core.review_nudge(&r, &["anna".into()], None).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidArgument, "{err:?}");
-    // An older nudge no longer counts.
     let rr = r.clone();
     e.h.core.store().call(move |c| q::nudge_put(c, &rr, "2026-01-01T00:00:00Z")).await.unwrap();
     e.h.core.review_nudge(&r, &[], Some("ping")).await.unwrap();
@@ -1197,7 +1139,6 @@ async fn refine_feeds_claude_the_ticket_and_serves_get_ticket_over_mcp() {
     use std::os::unix::fs::PermissionsExt;
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
-    // Fake Claude: echoes the first stdin line, its args, then calls MCP get_ticket.
     let fake = tmp.path().join("fake-claude");
     std::fs::write(
         &fake,
@@ -1216,7 +1157,6 @@ async fn refine_feeds_claude_the_ticket_and_serves_get_ticket_over_mcp() {
     assert!(out.contains("args: -p ") && out.contains("--allowedTools mcp__kelta__get_ticket"), "{out}");
     assert!(out.contains("Acceptance criteria"), "the prompt asks for the criteria: {out}");
     assert!(out.contains("# SHOP-142: ") && out.contains("\"isError\":false"), "get_ticket answered: {out}");
-    // A session id set, so the outside relay never reports a Refine run, with or without MCP.
     assert!(out.contains("sid: refine-"), "{out}");
     e.h.cfg.update(|s| s.claude.mcp = false);
     let out = e.h.core.tracker_refine(&t, None).await.unwrap();
@@ -1253,7 +1193,6 @@ async fn writes_patch_the_cached_list() {
     let page = core.ticket_list(Scope::All, None, None, false).await.unwrap();
     let before = lists();
     let r = |key: &str| page.items.iter().find(|i| i.ticket.r#ref.key == key).unwrap().ticket.r#ref.clone();
-    // SHOP-141 To Do → In Progress (FakeTracker transition ids are `t<status id>`).
     core.ticket_transition(&r("SHOP-141"), "t3", None, None).await.unwrap();
     core.ticket_close(&r("SHOP-142")).await.unwrap();
     let page = core.ticket_list(Scope::All, None, None, false).await.unwrap();
@@ -1277,7 +1216,6 @@ async fn ticket_pages_carry_the_team_people_and_waits_name_merged_people() {
     assert_eq!(names, [("Bob", WaitWhy::Review), ("Bob", WaitWhy::Author)]);
     let (host_calls, tracker_calls) = (*e.host.calls.lock(), e.tracker.calls().len());
 
-    // Any tab's page names the Team list's people, from caches only.
     let mine = e.h.core.tracker_list(shop, None, None, Some(Who::Mine), None, false).await.unwrap();
     let people = &mine.people;
     assert!(people.iter().any(|p| p.ids.iter().any(|i| i.id == "bob" && i.code_host && !p.matched)));
@@ -1321,7 +1259,6 @@ async fn ticket_by_key_on_an_account_loads_only_that_accounts_lists() {
     assert!(other.calls().is_empty(), "the other account stays cold: {:?}", other.calls());
 }
 
-/// shop (a source feeds it, bound to acme/shop-api) + lab (no source, bound to acme/lab).
 fn team_env(root: &std::path::Path, reviews: Vec<Review>) -> Env {
     let mut ps = projects(root);
     let mut lab = project("lab", root);
@@ -1378,7 +1315,6 @@ async fn team_is_polled_only_while_a_reviews_pane_is_shown() {
 async fn a_failing_side_keeps_the_account_status_until_it_recovers() {
     let tmp = tempfile::tempdir().unwrap();
     let e = env(tmp.path(), vec![]);
-    // github-work is both a tracker and a code host
     e.factory.trackers.lock().insert(AccountId::new("github-work"), e.tracker.clone() as Arc<dyn Tracker>);
     let pr = review("acme/shop", 999, ReviewKind::ReviewRequested).r#ref;
     let ticket =
@@ -1417,12 +1353,9 @@ async fn review_by_ref_reads_the_cache_then_fetches_when_cold_and_none_on_error(
     );
     let e = env(tmp.path(), vec![cached.clone(), cold.clone()]);
     e.h.core.review_page(Scope::All, ReviewKind::ReviewRequested, true).await.unwrap();
-    // Cached: the host no longer has it, so only the cache can answer.
     e.host.reviews.lock().retain(|r| r.r#ref != cached.r#ref);
     assert_eq!(e.h.core.review(&cached.r#ref).await.map(|r| r.r#ref), Some(cached.r#ref.clone()));
-    // Cold (its kind was never listed): fetched from the host.
     assert_eq!(e.h.core.review(&cold.r#ref).await.map(|r| r.r#ref), Some(cold.r#ref.clone()));
-    // Neither cached nor on the host: the failed fetch is None.
     let gone = ReviewRef { number: 999, ..cold.r#ref };
     assert_eq!(e.h.core.review(&gone).await, None);
 }
@@ -1467,14 +1400,12 @@ async fn outside_sessions_follow_their_hooks_and_link_a_listed_ticket() {
         .await;
     let s = updates(&e.h).pop().unwrap();
     assert_eq!((s.status, s.title.as_str()), (SessionStatus::NeedsInput, "fix login"));
-    // A tool ran: answered. The same state again emits nothing.
     e.h.core.outside_hook(hook("PostToolUse", serde_json::json!({"tool_name": "Bash"})), me).await;
     assert_eq!(updates(&e.h).pop().unwrap().status, SessionStatus::Working);
     e.h.core.outside_hook(hook("PostToolUse", serde_json::json!({"tool_name": "Bash"})), me).await;
     assert!(updates(&e.h).is_empty());
     assert_eq!(e.h.core.outside_list().len(), 1);
 
-    // A session whose process is gone is dropped on the next list.
     let mut gone = hook("SessionStart", serde_json::json!({}));
     gone.session_id = Some("u2".into());
     e.h.core.outside_hook(gone, Some(999_999_999)).await;

@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Settings › Health (#411): every problem Kelta knows of right now, each with its fix.
   import { t } from '$lib/i18n/index.svelte';
   import { dispatch } from '$lib/actions';
   import { toasts } from '$lib/stores';

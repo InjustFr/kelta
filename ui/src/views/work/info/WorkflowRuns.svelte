@@ -1,7 +1,4 @@
 <script lang="ts">
-  // A session's Claude `Workflow` runs (#272, #392), live from its hooks, in the Info drawer (#582). Phases
-  // with their agents, the selected agent's transcript tail, totals and result once the run ends, and the
-  // work items the session claimed (ticket, branch, PR).
   import { locale, t, tn } from '$lib/i18n/index.svelte';
   import type { ClaudeRun, SessionId, TranscriptLine } from '$lib/gen';
   import { claudeRunTail } from '$lib/ipc/commands';
@@ -17,13 +14,11 @@
   const runs = $derived([...(sessions.runs[sessionId] ?? [])].reverse());
   const claimed = $derived(work.all.filter((w) => ownsSession(w, session)));
 
-  // A restored pane can show before anything else asked for the session's runs.
   $effect(() => void sessions.loadRuns(sessionId));
 
   let selected = $state<{ run: string; agent: string } | null>(null);
   let tail = $state<TranscriptLine[] | string | null>(null);
 
-  // The tail is read on select and again on each update of its run (no polling).
   const selectedRun = $derived(selected ? runs.find((r) => r.run_id === selected!.run) : undefined);
   $effect(() => {
     const sel = selected;

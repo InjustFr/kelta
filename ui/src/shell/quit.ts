@@ -1,7 +1,3 @@
-// Quit dialog (#305): the backend sends `app.quit_requested` when keltad would keep sessions
-// running past the quit. The answer quits through `app_quit`; "Don't ask again" stores it in
-// `app.quit_sessions`, which skips the dialog from then on. Cancel stays open.
-
 import { t, tn } from '$lib/i18n/index.svelte';
 import { appQuit, settingsSet } from '$lib/ipc/commands';
 import { toasts } from '$lib/stores';
@@ -11,7 +7,7 @@ import { confirms } from './confirm.svelte';
 let asking = false;
 
 export async function askQuit({ live, busy }: { live: number; busy: string[] }): Promise<void> {
-  if (asking) return; // Cmd+Q again while the dialog is open
+  if (asking) return;
   asking = true;
   try {
     const { id, checked } = await confirms.askChecked({

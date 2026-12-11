@@ -7,10 +7,8 @@ const FOLDER = msg('Branch folder');
 export const PR = msg('Pull request');
 const MERGE = msg('After merge');
 const LIMITS = msg('Limits');
-/** Group headings in the order work happens; Worktree.svelte links to each. */
 export const STAGES = [STARTING, FOLDER, PR, MERGE, LIMITS] as const;
 
-/** Ticket and pull request keys: Work items leaves them out while `app.tracker_views` is off (DIRECTION §3). */
 export const TRACKER_KEYS: readonly string[] = [
   'work.on_start.assign_me',
   'work.on_start.transition_to',
@@ -31,7 +29,6 @@ export const TRACKER_KEYS: readonly string[] = [
 const BOARD_WINS = msg("A source's status map, when set, overrides this move.");
 
 export default {
-  // roots and intermediate groups: not shown as rows, required by the COPY_DONE test
   worktree: { label: msg('Branch folders') },
   work: { label: msg('Work items') },
   tickets: { label: msg('Tickets') },
@@ -173,7 +170,6 @@ export default {
     ),
   },
 
-  // Advanced (sections.ts ADVANCED)
   'work.on_start.transition_to': { label: msg('Ticket move when work starts'), help: BOARD_WINS },
   'work.on_start.comment': { label: msg('Comment when work starts') },
   'work.on_pr.transition_to': { label: msg('Ticket move when a pull request opens'), help: BOARD_WINS },

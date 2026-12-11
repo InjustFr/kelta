@@ -58,7 +58,6 @@ describe('WorkflowRuns (Info drawer section)', () => {
       agent_id: 'a2',
     });
 
-    // An update of the run reads the tail again; the final record brings the totals.
     applyUiEvent({
       type: 'workflow.updated',
       run: run({
@@ -85,7 +84,6 @@ describe('WorkflowRuns (Info drawer section)', () => {
   });
 
   it('loads the runs core saw once per session, and drops them with the session', async () => {
-    // Not `sid`: the pane rendered above already loaded its runs.
     const other = mock.state.sessions[1]!.id;
     mock.state.claudeRuns.push(run({ session_id: other }));
     await sessions.loadRuns(other);

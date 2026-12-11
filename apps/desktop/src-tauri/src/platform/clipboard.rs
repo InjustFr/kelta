@@ -35,7 +35,6 @@ fn selection(kind: ClipboardKind) -> gdk::Atom {
 
 impl ClipboardBackend for GtkClipboard {
     fn read(&self, kind: ClipboardKind) -> Result<String, KeltaError> {
-        // The reply is delivered on the GTK thread: waiting for it there would deadlock.
         if glib::MainContext::default().is_owner() {
             return Err(KeltaError::internal("clipboard read on the GTK main thread"));
         }
@@ -62,7 +61,6 @@ impl ClipboardBackend for GtkClipboard {
 mod tests {
     use super::*;
 
-    /// Test dispatcher: queues on the GLib context, which the test owns so the jobs never run on the caller.
     fn inline() -> Dispatch {
         Box::new(|job| {
             glib::MainContext::default().invoke(job);

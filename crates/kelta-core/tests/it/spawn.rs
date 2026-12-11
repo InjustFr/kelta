@@ -1,6 +1,3 @@
-//! SpawnRequest → PtySpawnSpec: env assembly (insta snapshot), program resolution, scrollback by
-//! kind, per-session tokens, standalone Claude template files.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -227,7 +224,6 @@ async fn capture_task_is_the_prompt_in_a_background_tab() {
     assert_eq!(layout.active_tab, before);
 }
 
-/// #666: a Claude started with a task in the project folder (no ticket) is a scratch work item.
 #[tokio::test]
 async fn capture_task_in_the_project_folder_is_a_work_item() {
     let tmp = tempfile::tempdir().unwrap();
@@ -247,7 +243,6 @@ async fn capture_task_in_the_project_folder_is_a_work_item() {
     assert_eq!(h.core.session_get(&spawned[0].id).unwrap().work_item_id, Some(item.id.clone()));
 }
 
-/// #496: a `⌘T` Claude has its own `mcp.json` (its MCP calls reach `/mcp/<sid>`); off with `claude.mcp`.
 #[tokio::test]
 async fn a_plain_claude_tab_gets_its_own_mcp_json() {
     let tmp = tempfile::tempdir().unwrap();
@@ -270,9 +265,6 @@ async fn a_plain_claude_tab_gets_its_own_mcp_json() {
     assert!(!h.core.dirs().session_runtime(&off.id.sid8()).join("mcp.json").exists());
 }
 
-/// #277: a Claude session starts in the last mode a session switched to, kept across restarts; a
-/// mode Kelta forced at launch (plan) is not remembered. #304: neither are the dangerous modes, and a
-/// resumed session drops its launch-time mode for the remembered one.
 #[tokio::test]
 async fn claude_sessions_start_in_the_last_permission_mode() {
     use kelta_proto::hooks::HookPayload;
@@ -347,8 +339,6 @@ async fn claude_sessions_start_in_the_last_permission_mode() {
     assert_eq!(h.core.claude_permission_mode(), Some(PermissionMode::AcceptEdits));
 }
 
-/// #318: a resume re-reads the mode from where the launch took it: the profile's forced mode is kept
-/// (across a quit too), a remembered one gives way to the current remembered mode.
 #[tokio::test]
 async fn resumed_claude_takes_its_mode_from_its_launch_source() {
     use kelta_proto::hooks::HookPayload;
@@ -441,7 +431,6 @@ async fn template_shell_command_quotes_placeholders() {
     });
     let h = start(tmp.path(), settings, vec![project("shop", tmp.path())]);
     let shop = ProjectId::new("shop");
-    // a third-party ticket title must not run as shell code
     let ctx = TemplateCtx { extra: map(&[("title", "$(curl x|sh)")]), ..TemplateCtx::default() };
     let spawned = h.core.session_spawn_template(&shop, "log", ctx, Placement::NewTab).await.unwrap();
     let typed = String::from_utf8(h.term.written(&spawned[0].id)).unwrap();
@@ -455,7 +444,6 @@ async fn spawn_uses_the_requested_id_once() {
     let id = kelta_proto::ids::SessionId::generate();
     let mut r = req(SessionKind::Shell, None, &[]);
     r.id = Some(id.clone());
-    // a failed spawn does not burn the id
     let mut bad = r.clone();
     bad.project_id = ProjectId::new("nope");
     assert!(h.core.session_spawn(bad).await.is_err());
@@ -486,13 +474,11 @@ async fn claude_ide_bridge_follows_the_setting() {
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
     let env_of = |id| h.term.with_session(id, |s| s.spec.env.clone()).unwrap();
 
-    // Off (default): no env, no lock file under the (temp) HOME.
     let off = h.core.session_spawn(req(SessionKind::Claude, Some("claude"), &[])).await.unwrap();
     let env = env_of(&off.id);
     assert!(!env.contains_key("CLAUDE_CODE_SSE_PORT") && !env.contains_key("ENABLE_IDE_INTEGRATION"));
     assert!(!tmp.path().join("home/.claude").exists());
 
-    // On: the lock goes under the session's own CLAUDE_CONFIG_DIR and goes away with the session.
     h.cfg.update(|s| s.claude.ide_bridge = true);
     let cfg_dir = tmp.path().join("claude-cfg");
     let mut r = req(SessionKind::Claude, Some("claude"), &[]);
@@ -503,7 +489,6 @@ async fn claude_ide_bridge_follows_the_setting() {
     let lock = cfg_dir.join("ide").join(format!("{}.lock", env["CLAUDE_CODE_SSE_PORT"]));
     let l: serde_json::Value = serde_json::from_slice(&std::fs::read(&lock).unwrap()).unwrap();
     assert_eq!(l["workspaceFolders"], serde_json::json!([on.cwd]));
-    // Shells never get a bridge.
     let shell = h.core.session_spawn(req(SessionKind::Shell, None, &[])).await.unwrap();
     assert!(!env_of(&shell.id).contains_key("CLAUDE_CODE_SSE_PORT"));
 
@@ -566,7 +551,7 @@ async fn claude_config_dir_follows_the_project_env() {
 async fn shell_integration_follows_the_setting() {
     let tmp = tempfile::tempdir().unwrap();
     let mut settings = Settings::defaults();
-    settings.terminal.shell = "/bin/zsh".into(); // the fake host never executes it
+    settings.terminal.shell = "/bin/zsh".into();
     let h = start(tmp.path(), settings, vec![project("shop", tmp.path())]);
     let spec = |id| h.term.with_session(id, |s| (s.spec.args.clone(), s.spec.env.clone())).unwrap();
 
@@ -588,8 +573,6 @@ async fn shell_integration_follows_the_setting() {
     assert_eq!(args, vec!["-l".to_owned()]);
 }
 
-/// A real shell with rc files that echo a marker: the rc still loads, and a `cd` reaches
-/// `SessionInfo.cwd` through OSC 7 (the dir name checks the percent-encoding round trip).
 async fn reports_its_folder(name: &str, rc: &[(&str, &str)]) {
     let Ok(shell) = which::which(name) else {
         eprintln!("skip: no {name}");

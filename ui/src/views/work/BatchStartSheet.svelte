@@ -23,12 +23,10 @@
   );
   let model = $state(profile?.model ?? 'opus');
   let effort = $state<ClaudeEffort>(profile?.effort ?? 'high');
-  // '' = each ticket in its usual project (SPEC §3.1); a guessed one is skipped.
   let forced = $state('');
   const projectOptions = [
     { value: '', label: t('Usual project for each ticket') },
     ...railProjects()
-      // Home is never a work_plan choice: forcing it would fall back to the usual project
       .filter((p) => !p.builtin && p.repos.length > 0)
       .map((p) => ({ value: p.id, label: p.name })),
   ];
@@ -51,7 +49,6 @@
     ['low', 'medium', 'high', 'xhigh', 'max'] as const
   ).map((v) => ({ value: v, label: t(v) }));
 
-  // In order: the queue keeps the order the tickets were marked in.
   async function startAll(): Promise<void> {
     onclose();
     batch.clear();
@@ -61,7 +58,6 @@
       try {
         const plan = await workPlan({
           project_id: forced || null,
-          // a plain copy: the marks are $state proxies, which the mock IPC cannot clone
           source: { kind: 'ticket', ticket: { ...m.ref } },
         });
         if (!forced && plan.project_guessed) {

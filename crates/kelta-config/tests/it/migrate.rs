@@ -1,5 +1,3 @@
-//! Tools are personal (#243): project-layer `[[tools]]` move to the global file once, losing nothing.
-
 use crate::common::{env, read};
 use kelta_proto::api::SettingsSource;
 use kelta_proto::ids::ProjectId;
@@ -35,7 +33,6 @@ command = "lazydocker"
 args = ["-f", "{repo.path}/docker-compose.yml"]
 "#,
     );
-    // an identical copy in a second project is deduped against the one migrated from `shop`
     e.project("blog", "[[tools]]\nid = \"sl-web\"\nlabel = \"sl web\"\ncommand = \"sl\"\nargs = [\"web\"]\ncwd = \"{worktree|project.root}\"\n");
     let shop_before = read(&e.dirs.projects_dir().join("shop.toml"));
 
@@ -53,7 +50,6 @@ args = ["-f", "{repo.path}/docker-compose.yml"]
     let global = read(&e.dirs.global_config());
     assert!(global.starts_with("# my tools"), "global comments are kept: {global}");
 
-    // the originals are in .trash, the project files have no tools and keep the rest
     let trash: Vec<String> = std::fs::read_dir(e.dirs.projects_dir().join(".trash"))
         .unwrap()
         .flatten()
@@ -65,7 +61,6 @@ args = ["-f", "{repo.path}/docker-compose.yml"]
     assert!(!shop.contains("[[tools]]") && shop.contains("[[project.repos]]"), "{shop}");
     assert_eq!(svc.effective(Some(&ProjectId::new("shop"))).tools, tools);
 
-    // a second load changes nothing
     let svc = e.load();
     assert_eq!(svc.tools_migrated(), 0);
     assert_eq!(read(&e.dirs.global_config()), global);
@@ -138,7 +133,7 @@ fn an_invalid_project_does_not_stall_the_line_migration() {
         let text = format!("[project]\nid = \"{id}\"\nname = \"{id}\"\n{extra}");
         std::fs::write(e.dirs.projects_dir().join(format!("{id}.toml")), text).unwrap();
     };
-    write("a", "default_template = \"nope\"\n"); // sorts first, fails to load
+    write("a", "default_template = \"nope\"\n");
     write("b", "color = \"theme:blue\"\n");
     let svc = e.load();
     assert_eq!(svc.migrate_project_lines().unwrap(), 1);

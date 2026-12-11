@@ -1,6 +1,3 @@
-//! Ticket sources (#238): startup migration of `[project.tracker]`, source-based ticket queries,
-//! `Scope::Source`, and the derived `ProjectInfo.tracker`.
-
 use std::sync::Arc;
 
 use crate::common::*;
@@ -33,7 +30,6 @@ fn source(id: &str, projects: &[&str], views: Vec<TrackerView>) -> Source {
     s
 }
 
-/// shop (open) and blog (closed); sources: product (shop, blog), shop-only, closed (blog), team (none).
 fn env(root: &std::path::Path) -> (H, Arc<FakeTracker>) {
     let mut s = Settings::defaults();
     s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
@@ -87,7 +83,6 @@ async fn queries_read_sources_by_scope() {
         ]
     );
     let shop = views(&h, Scope::Project { id: "shop".into() });
-    // `mine` is shared by product and shop-only: one query, union of projects and sources
     assert_eq!(
         shop,
         [
@@ -95,7 +90,6 @@ async fn queries_read_sources_by_scope() {
             ("bugs".into(), strs(&["shop"]), strs(&["shop-only"])),
         ]
     );
-    // every source, including one feeding only a closed project and one feeding none
     let all: Vec<String> = views(&h, Scope::All).into_iter().map(|v| v.0).collect();
     assert_eq!(all, ["mine", "bugs", "blog", "team"]);
     assert!(views(&h, Scope::Source { id: "nope".into() }).is_empty());
@@ -127,7 +121,6 @@ async fn a_fetch_emits_tickets_changed_for_the_source_scope() {
     let (h, tracker) = env(tmp.path());
     let team = Scope::Source { id: "team".into() };
     h.core.tracker_list(team.clone(), None, None, None, None, false).await.unwrap();
-    // age the cache row → served stale + background refresh + tickets.changed
     let key = h.core.ticket_queries(&team, None, None)[0].cache_key.clone();
     let row = h.core.store().call(move |c| q::cache_get(c, &key)).await.unwrap().unwrap();
     let old = ProviderCacheRow { fetched_at: "2020-01-01T00:00:00Z".into(), ..row };
@@ -150,7 +143,6 @@ async fn a_fetch_emits_tickets_changed_for_the_source_scope() {
 async fn now_lists_my_tickets_of_a_source_feeding_no_project() {
     let tmp = tempfile::tempdir().unwrap();
     let (h, _) = env(tmp.path());
-    // Now's Up next reads `tracker_list(All, None, Mine)`
     let all = h.core.tracker_list(Scope::All, None, None, Some(Who::Mine), None, true).await.unwrap();
     assert!(all.items.iter().any(|i| i.source_ids.contains(&"team".to_owned())));
     let team =
@@ -181,7 +173,6 @@ async fn a_tickets_pane_narrowed_to_a_source_polls_only_that_source() {
     show_global(&h.core, Some(pane(Some("team"))));
     settle().await;
     assert_eq!(h.core.scheduler_snapshot().subscriptions, 1);
-    // a source that no longer exists falls back to the pane's own scope
     show_global(&h.core, Some(pane(Some("gone"))));
     settle().await;
     assert_eq!(h.core.scheduler_snapshot().subscriptions, 4);
@@ -203,7 +194,6 @@ async fn tracker_list_returns_the_scope_and_view_it_resolved_the_pane_to() {
     let src = |id: &str| Scope::Source { id: id.into() };
     assert_eq!(list(Some("shop-only"), Some("bugs")).await, (src("shop-only"), Some("bugs".into())));
     assert_eq!(list(Some("shop-only"), Some("blog")).await, (src("shop-only"), None), "not a view of it");
-    // `closed` does not feed shop, `gone` does not exist: the pane's scope, every view
     assert_eq!(list(Some("closed"), Some("blog")).await, (shop.clone(), None));
     assert_eq!(list(Some("gone"), Some("mine")).await, (shop.clone(), None));
     assert_eq!(list(None, Some("mine")).await, (shop.clone(), Some("mine".into())));
@@ -227,7 +217,6 @@ async fn work_plan_routes_a_ticket_by_its_source_and_remembers_the_source() {
     let tmp = tempfile::tempdir().unwrap();
     let mut s = Settings::defaults();
     s.accounts.insert("jira-acme".into(), account(AccountKind::Jira));
-    // blog listed first (the source's projects lead the choices) and the route sends Stories there.
     let mut product = source("product", &["blog", "shop"], vec![view("mine", "assignee = currentUser()")]);
     product.routes = vec![SourceRoute {
         r#match: RepoMatch { kind: Some("Story".into()), ..RepoMatch::default() },
@@ -239,7 +228,6 @@ async fn work_plan_routes_a_ticket_by_its_source_and_remembers_the_source() {
         ],
     }];
     s.claude.prompt_templates.insert("ticket".into(), "/pass {ticket.key} {options}".into());
-    // a second source on the same account, feeding shop only
     s.sources = vec![product, source("tech", &["shop"], vec![view("bugs", "type = Bug")])];
     let factory = Arc::new(Factory::default());
     factory
@@ -251,19 +239,16 @@ async fn work_plan_routes_a_ticket_by_its_source_and_remembers_the_source() {
     for p in ["shop", "blog"] {
         h.core.project_open(&ProjectId::new(p)).unwrap();
     }
-    // Uncached ticket: the route comes from the tracker.
     let ticket = kelta_proto::tracker::TicketRef {
         key: "SHOP-141".into(),
         id: "10141".into(),
         ..samples::ticket_ref()
     };
-    // no row (CLI): the first source using the account
     let plan =
         h.core.work_plan(None, WorkSource::Ticket { ticket: ticket.clone() }, None, false).await.unwrap();
     assert_eq!(plan.ticket_source.as_deref(), Some("product"));
     assert_eq!(plan.project_id, ProjectId::new("blog"));
     assert_eq!(plan.project_choices, [ProjectId::new("blog"), ProjectId::new("shop")]);
-    // the route's options (#357): none picked yet, then the last picks are pre-selected
     let o = plan.options.clone().unwrap();
     assert_eq!((o.key.as_str(), o.prompt.as_str()), ("route:product:0", "/pass SHOP-141 {options}"));
     assert_eq!(plan.claude.prompt, "/pass SHOP-141 ");
@@ -271,21 +256,17 @@ async fn work_plan_routes_a_ticket_by_its_source_and_remembers_the_source() {
     let plan2 =
         h.core.work_plan(None, WorkSource::Ticket { ticket: other("SHOP-142") }, None, false).await.unwrap();
     let picked = vec!["--mode=skip".into(), "--auto".into()];
-    // the saga may fail later in this bare repo: the picks are kept first
     let _ = h.core.work_start(StartWorkPlan { options: Some(PlanOptions { picked, ..o }), ..plan2 }).await;
     let plan3 =
         h.core.work_plan(None, WorkSource::Ticket { ticket: other("SHOP-143") }, None, false).await.unwrap();
     assert_eq!(plan3.options.unwrap().picked, ["--auto", "--mode=skip"]);
     assert_eq!(plan3.claude.prompt, "/pass SHOP-143 --auto --mode=skip");
-    // the clicked row's source wins over that guess (#264)
     let plan =
         h.core.work_plan(None, WorkSource::Ticket { ticket }, Some("tech".into()), false).await.unwrap();
     assert_eq!(plan.ticket_source.as_deref(), Some("tech"));
     assert_eq!(plan.project_id, ProjectId::new("shop"));
     assert_eq!((plan.options, plan.claude.prompt.as_str()), (None, "/pass SHOP-141 "), "no route here");
 }
-
-// ---- startup migration on a real config dir -----------------------------------------------
 
 fn boot(root: &std::path::Path) -> (Arc<Core>, Arc<FakeUiBridge>) {
     let ui = FakeUiBridge::new();
@@ -326,7 +307,6 @@ fn startup_moves_project_trackers_to_sources_once() {
         std::fs::write(dirs.projects_dir().join(format!("{id}.toml")), text).unwrap();
     }
     let (core, ui) = boot(tmp.path());
-    // the window does not exist yet: the toast waits for `app_ready`
     assert!(toasts(&ui).is_empty());
     tokio::runtime::Runtime::new().unwrap().block_on(core.app_ready(0.0)).unwrap();
     assert_eq!(toasts(&ui), ["Ticket sources moved out of your projects"]);
@@ -338,7 +318,6 @@ fn startup_moves_project_trackers_to_sources_once() {
         let text = std::fs::read_to_string(dirs.projects_dir().join(format!("{id}.toml"))).unwrap();
         assert!(!text.contains("tracker"), "{text}");
     }
-    // the next launch has nothing to move
     let (core, ui) = boot(tmp.path());
     tokio::runtime::Runtime::new().unwrap().block_on(core.app_ready(0.0)).unwrap();
     assert!(toasts(&ui).is_empty());
@@ -348,7 +327,6 @@ fn startup_moves_project_trackers_to_sources_once() {
 #[test]
 fn unopenable_state_database_toasts_at_app_ready() {
     let tmp = tempfile::tempdir().unwrap();
-    // A directory where the database file should be: SQLite cannot open it.
     std::fs::create_dir_all(Dirs::under(tmp.path()).db_path()).unwrap();
     let ui = FakeUiBridge::new();
     let mut deps = kelta_core::CoreDeps::new(Dirs::under(tmp.path()), CliArgs::default(), ui.clone());
@@ -396,7 +374,6 @@ async fn a_source_label_marks_tickets_blocked_and_block_round_trips() {
     assert!(h.core.tracker_set_blocked(&t, true).await.unwrap().blocked);
     assert!(tracker.calls().contains(&"set_blocked:SHOP-141:true".to_owned()));
     assert_eq!(blocked(&list("labelled").await), ["SHOP-141"]);
-    // Another source on the same tracker keeps Jira's default, the flag: the label means nothing there.
     assert!(blocked(&list("flagged").await).is_empty());
 
     assert!(!h.core.tracker_set_blocked(&t, false).await.unwrap().blocked);
@@ -430,7 +407,6 @@ async fn a_source_field_reaches_the_list_call_and_the_detail() {
     let page = list("chosen").await;
     let f = &page.items[0].ticket.fields;
     assert_eq!((f.len(), f[0].label.as_str(), f[0].value.as_str()), (1, "QA", "customfield_1"));
-    // same view, other fields: its own query and cache entry
     let plain = list("plain").await;
     assert!(plain.items.iter().all(|i| i.ticket.fields.iter().all(|f| f.label != "QA")));
     let d = h.core.tracker_get(&page.items[0].ticket.r#ref).await.unwrap();

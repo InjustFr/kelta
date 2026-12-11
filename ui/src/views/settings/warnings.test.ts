@@ -1,5 +1,3 @@
-// Config warnings (#255): a bad project colour is shown on the colour field and in the raw editor,
-// and never disables Save.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -23,7 +21,6 @@ const COLOR: ValidationIssue = {
 
 beforeEach(async () => {
   const { transport } = createMockTransport();
-  // what the Rust validator answers for `color = "red"` in a project file
   setTransport({
     ...transport,
     invoke: <T>(cmd: string, args?: Record<string, unknown> | Uint8Array): Promise<T> =>

@@ -1,5 +1,3 @@
-// Attention per project + global needs-input count (rail dots, Inbox badge).
-
 import type { Attention, ProjectId, ProjectInfo, UiEvent } from '$lib/gen';
 
 import {

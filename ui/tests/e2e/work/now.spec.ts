@@ -1,5 +1,3 @@
-// Flow 1 on the IPC mock (FLOW §4.1): Now → Up next → start work → Claude stops with changes →
-// Ready for review row → Enter opens the delta zoomed in the work tab. Also the work menu from a terminal.
 import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -9,7 +7,6 @@ test.beforeEach(({ page }) => withTracker(page));
 const now = (page: Page) => page.getByTestId('inbox-pane');
 const selected = (page: Page) => now(page).locator('.row[aria-current="true"]');
 
-/** Moves the Now selection with j until `rowId` is selected. */
 async function select(page: Page, rowId: string): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
     if ((await selected(page).getAttribute('data-row')) === rowId) return;
@@ -19,23 +16,20 @@ async function select(page: Page, rowId: string): Promise<void> {
 }
 
 test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
-  // Two-line rows (#383): a taller window keeps every Now section rendered.
   await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   await expect(now(page)).toBeVisible();
   await expect(now(page).locator('[data-zone="yours"]')).toBeVisible();
-  // SHOP-142's Claude is working: the Claude working zone (#413).
   await expect(
     now(page).locator('.row.claude[data-row="w:0199a6b2-0000-7000-8000-00000000a001"]'),
   ).toBeVisible();
 
-  // Up next → s → start sheet → Ctrl+Enter: the work tab opens focused and Now closes.
   await select(page, 't:jira-acme:SHOP-151');
   await page.keyboard.press('s');
   const sheet = page.getByRole('dialog', { name: /Start work on SHOP-151/ });
   await expect(sheet).toBeVisible();
-  await page.keyboard.press('Enter'); // Start anyway: the mock has unfinished work (#354)
+  await page.keyboard.press('Enter');
   await expect(sheet.getByLabel('Branch', { exact: true })).toBeVisible();
   await page.keyboard.press('Control+Enter');
   await expect(sheet).toBeHidden();
@@ -45,7 +39,6 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
   await dispatch(page, 'info.toggle');
 
-  // Claude stops with changes: review_due (the backend's Stop hook) and a fresh diffstat.
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     const w = mock.state.work.find((x) => x.ticket?.key === 'SHOP-151')!;
@@ -67,7 +60,6 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   });
   await expect(header).toHaveAttribute('data-phase', 'to_review');
 
-  // Now: the item's next step is Review changes, with Claude's last message; Enter opens the delta.
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   const id = await page.evaluate(
     () => window.__kelta!.stores.work.all.find((w) => w.ticket?.key === 'SHOP-151')!.id,
@@ -78,28 +70,23 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(now(page)).toBeHidden();
   await expect.poll(async () => (await callsOf(page, 'work_diff')).length).toBe(1);
-  // The diff pane is zoomed in the work tab: the only visible pane.
   await expect(page.locator('[data-testid="pane"]:visible')).toHaveCount(1);
   await expect(header).toBeVisible();
 });
 
 test('the work menu opens from a terminal with the prefix; letters never move', async ({ page }) => {
   await boot(page);
-  // The shop tab hosts SHOP-142 (Claude + nvim); focus is in a terminal.
   await expect(page.getByTestId('view-header-branch')).toBeVisible();
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
-  await page.keyboard.press('Control+Shift+Space'); // the prefix, then `.`
+  await page.keyboard.press('Control+Shift+Space');
   await page.keyboard.press('.');
   const menu = page.getByRole('menu', { name: 'Work' });
   await expect(menu).toBeVisible();
-  // 9 runnable entries headed by object (incl. Start another PR, #456), and Mark reviewed under "Not available now" (#439).
   await expect(menu.getByRole('menuitem')).toHaveCount(10);
   await expect(menu.getByText('Ticket SHOP-142')).toBeVisible();
   await expect(menu.getByText('Not available now (1)')).toBeVisible();
   await expect(menu.locator('[aria-disabled="true"]')).toHaveCount(1);
-  // SHOP-142's Claude runs: Start Claude is ruled out for the phase, so not listed.
   await expect(menu.getByRole('menuitem', { name: /Start Claude/ })).toHaveCount(0);
-  // Continue rebase never applies here: unlisted, its key still flashes why.
   await expect(menu.getByRole('menuitem', { name: /Continue rebase/ })).toHaveCount(0);
   await page.keyboard.press('c');
   await expect(page.getByTestId('toasts')).toContainText('Continue rebase: Only while a rebase is stopped');
@@ -120,7 +107,7 @@ test('Start Claude gives a work item whose Claude is gone a new one in its tab',
     mock.emit({ type: 'session.updated', session: structuredClone(claude) });
   });
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
-  await page.keyboard.press('Control+Shift+Space'); // the prefix, then `.`
+  await page.keyboard.press('Control+Shift+Space');
   await page.keyboard.press('.');
   await page
     .getByRole('menu', { name: 'Work' })
@@ -133,7 +120,6 @@ test('Start Claude gives a work item whose Claude is gone a new one in its tab',
 test('Now open refreshes review items: a moved head reads Updated since your review', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });
   await boot(page);
-  // A local checkout of #309, which I approved at its current head.
   const id = await page.evaluate(() => {
     const mock = window.__keltaMock!;
     const pr = mock.state.reviews.find((r) => r.review.ref.number === 309)!;
@@ -157,12 +143,10 @@ test('Now open refreshes review items: a moved head reads Updated since your rev
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   const row = now(page).locator(`[data-row="w:${id}"]`);
   await expect(row).toContainText('Reviewed');
-  // #101's head moved after my review: back in Review requests.
   await expect(now(page).locator('[data-row^="r:"][data-row$="#101"]')).toContainText(
     'Updated since your review',
   );
 
-  // Someone pushes to #309 while Now is closed; opening Now asks the host again (`review_get`).
   await page.evaluate(() => {
     window.__kelta!.stores.ui.view = null;
     const pr = window.__keltaMock!.state.reviews.find((r) => r.review.ref.number === 309)!;
@@ -180,12 +164,11 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   page,
 }) => {
   await boot(page);
-  // Home's Needs you headline phrase counts outside sessions too.
   const badge = page.locator('[data-testid="home-headline"] [data-bucket="needs"]');
   const waiting = async (): Promise<number> =>
     (await badge.count()) ? Number((await badge.textContent())!.match(/\d+/)![0]) : 0;
   await page.getByTestId('header-home').click();
-  await expect(badge).toBeVisible(); // the mock's own Needs you rows, runs included, are in
+  await expect(badge).toBeVisible();
   const before = await waiting();
   const emit = (status: string) =>
     page.evaluate((s) => {
@@ -200,7 +183,6 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
         preview: null,
         updated_at: '2020-01-01T00:00:00Z',
       };
-      // What core lists too (Now's refresh reloads it).
       window.__keltaMock!.state.outside = [session];
       window.__keltaMock!.emit({ type: 'outside.updated', session });
     }, status);
@@ -215,13 +197,11 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
   await expect(now(page).locator('[data-row="o:u1"]')).toContainText('Claude needs you, outside Kelta');
   await dispatch(page, 'attention.prev');
   await expect(page.getByTestId('jump-hud')).toContainText(/^Needs you · SHOP-151, (\d+) of \1$/);
-  // #346: no window control in the mock, so the jump degrades to a toast saying where it runs.
   await expect(page.getByTestId('toasts')).toContainText('it runs in Terminal');
   expect((await callsOf(page, 'outside_jump')).map((c) => c.args)).toEqual([{ id: 'u1' }]);
 
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
   await page.getByRole('tab', { name: 'List' }).click();
-  // The Tickets row puts it with Claude, my move (#400), and says why in its tooltip.
   const ticket = page.locator('[data-key="jira-acme:SHOP-151"]');
   await expect(ticket.locator('[data-testid="line-track"]')).toHaveAttribute('data-state', 'needs');
   await expect(ticket).toHaveAttribute('title', /Claude needs you, outside Kelta/);
@@ -235,7 +215,7 @@ test('a Claude session Kelta did not start: Elsewhere, Claude needs you, Mod+J, 
 });
 
 test('at 872px of content the brief stays beside the list, not under it', async ({ page }) => {
-  await page.setViewportSize({ width: 936 + 176, height: 1000 }); // the sidebar takes 240px
+  await page.setViewportSize({ width: 936 + 176, height: 1000 });
   await boot(page);
   await page.keyboard.press('Control+Alt+Shift+Digit0');
   const list = await now(page).locator('.list').boundingBox();

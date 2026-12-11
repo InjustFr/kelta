@@ -15,7 +15,6 @@
   let props: SettingsSectionProps = $props();
 
   const editor = useEditor(() => ({ layer: props.layer, projectId: props.projectId, repoId: props.repoId }));
-  // Every other key does nothing while notifications are off (notifier.rs should_notify): shown disabled, not skipped, so search hits still land.
   const disabled = $derived(
     editor.valueOf('notifications.enabled') === false
       ? Object.keys(notificationsCopy).filter((p) => p !== 'notifications.enabled')

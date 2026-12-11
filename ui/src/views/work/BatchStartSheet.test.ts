@@ -35,12 +35,11 @@ beforeEach(async () => {
 
 describe('BatchStartSheet project', () => {
   it("usual mode starts a routed ticket in its route's project and skips a guess", async () => {
-    // jira-acme feeds shop and kelta-tools and routes stories to kelta-tools; redmine-corp feeds two
     const p = (id: string) => mock.state.projects.find((x) => x.id === id)!;
     const story = { match: { component: null, label: null, type: 'Story' }, repo: 'tools' };
     p('kelta-tools').tracker = { ...p('shop').tracker!, repo_rules: [story] };
     mock.state.projects.push({ ...p('billing'), id: 'ops', active: false });
-    mock.state.work = []; // no last pick
+    mock.state.work = [];
     render(BatchStartSheet, { props: { onclose: vi.fn() } });
     await fireEvent.click(screen.getByRole('button', { name: /Start 2/ }));
     await waitFor(() => expect(toasts.list.some((t) => t.toast.text.startsWith('Started'))).toBe(true));

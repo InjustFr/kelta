@@ -1,4 +1,3 @@
-// Quit dialog (#305): keltad keeps sessions running past the quit unless the user stops them.
 import { expect, type Page, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch } from './helpers';

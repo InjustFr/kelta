@@ -1,7 +1,3 @@
-//! `session_spawn_template` (SETTINGS `[[session_templates]]`, SPEC §3.2): spawn every leaf of a
-//! template and open them as one layout subtree. Standalone Claude sessions get the generated
-//! hooks file (PLUGINS §8) and a `--session-id` so they report status and can be resumed.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -19,8 +15,6 @@ use kelta_work::template::{Ctx, Mode, render, render_shell};
 use crate::Core;
 use crate::layout;
 
-/// The hooks Kelta registers for a Claude session (PLUGINS §8) + `claude.extra_hooks`, and the
-/// statusline relay (`kelta-ctl statusline`).
 pub fn claude_hooks_settings(ctl: &Path, extra: &BTreeMap<String, serde_json::Value>) -> serde_json::Value {
     use kelta_proto::hooks::names;
     let ctl = format!("'{}'", ctl.display().to_string().replace('\'', r"'\''"));
@@ -53,8 +47,6 @@ pub fn claude_hooks_settings(ctl: &Path, extra: &BTreeMap<String, serde_json::Va
     serde_json::json!({ "hooks": hooks, "statusLine": { "type": "command", "command": format!("{ctl} statusline") } })
 }
 
-/// Claude argv for a standalone/template session; `remembered` = the mode used when the profile
-/// forces none (none either: Claude's own default); `mcp_file` = the run's per-session `mcp.json` (#493).
 pub fn claude_args(
     claude: &ClaudeSettings,
     profile: Option<&str>,
@@ -94,8 +86,6 @@ pub fn claude_args(
     a
 }
 
-/// The `--permission-mode` a Claude from `profile` starts in: the profile's forced mode (a missing
-/// profile is the default one), else `remembered`.
 pub(crate) fn launch_mode(
     claude: &ClaudeSettings,
     profile: Option<&str>,
@@ -105,8 +95,6 @@ pub(crate) fn launch_mode(
     p.and_then(|p| p.permission_mode).or(remembered)
 }
 
-/// A started Claude's name (#653): the task's first words, at most 40 chars cut between words (a longer
-/// first word is cut), else the ticket's `KEY title`, else `fallback` ("Claude in <project>").
 pub fn claude_name(task: &str, key: &str, title: &str, fallback: &str) -> String {
     let mut name = String::new();
     for w in task.split_whitespace() {
@@ -145,7 +133,6 @@ fn leaves(n: &TemplateNode, out: &mut Vec<TemplateNode>) {
     }
 }
 
-/// Template tree → layout tree, consuming one pane content per leaf (`None` = leaf skipped).
 fn to_layout(n: &TemplateNode, contents: &mut std::vec::IntoIter<Option<PaneContent>>) -> Option<LayoutNode> {
     match n {
         TemplateNode::Split { split, ratios, children } => {
@@ -181,8 +168,6 @@ impl Core {
             .cloned()
     }
 
-    /// A standalone Claude session: the hooks file, a `--session-id`, and resume on restore; with `claude.mcp`,
-    /// a per-session `mcp.json` so its MCP calls reach `/mcp/<sid>` (#493, #496).
     pub(crate) async fn spawn_claude(
         &self,
         id: SessionId,
@@ -230,17 +215,14 @@ impl Core {
         };
         let info = self.spawn_session_with_id(id, req).await;
         if port.is_some() {
-            // The spawned session holds its own reference.
             self.server.release_http();
         }
-        // A Claude given a prompt is working on it from the start (#653), not Idle until UserPromptSubmit.
         match info {
             Ok(i) if prompt.is_some_and(|p| !p.trim().is_empty()) => self.start_working(&i.id),
             other => other,
         }
     }
 
-    /// Spawn one template leaf; returns the pane content (+ the session) or `None` when skipped.
     #[allow(clippy::too_many_arguments)]
     async fn spawn_leaf(
         &self,
@@ -362,7 +344,7 @@ impl Core {
                     .tool_open(project, &ToolId::new(tool), ctx.clone(), Placement::Focused)
                     .await?;
                 Ok(Some(match handle {
-                    ToolHandle::External => return Ok(None), // launched beside Kelta, no pane
+                    ToolHandle::External => return Ok(None),
                     ToolHandle::Pty { session_id } => {
                         let info = self.sessions.lock().get(&session_id).map(|e| e.info.clone());
                         (PaneContent::Terminal { session_id }, info)
@@ -375,7 +357,6 @@ impl Core {
         }
     }
 
-    /// `session_spawn_template`.
     pub async fn session_spawn_template(
         &self,
         project: &ProjectId,
@@ -413,7 +394,7 @@ impl Core {
             .with("base", repo.as_ref().map(|r| r.base.clone()).unwrap_or_else(|| "main".into()))
             .with("repo", repo_id.clone())
             .with("repo.id", repo_id)
-            .with("task", ctx.extra.get("task").cloned().unwrap_or_default()); // quick capture passes the task (#578); plain sessions render `{task}` empty
+            .with("task", ctx.extra.get("task").cloned().unwrap_or_default());
         for (k, v) in &ctx.extra {
             if ["key", "title", "url"].contains(&k.as_str()) {
                 vars.set(k, v.clone());
@@ -452,7 +433,6 @@ impl Core {
             content: first,
             placement,
             focus: true,
-            // A Claude's tab carries its Claude's name (#653); other templates keep their label.
             tab_title: Some(
                 spawned
                     .iter()
@@ -471,7 +451,6 @@ impl Core {
         Ok(spawned)
     }
 
-    /// Session ids of a template-spawned set (helper for callers wanting ids only).
     pub fn ids_of(sessions: &[SessionInfo]) -> Vec<SessionId> {
         sessions.iter().map(|s| s.id.clone()).collect()
     }
@@ -536,7 +515,6 @@ mod tests {
         assert!(a.windows(2).any(|w| w == ["--allowedTools", "mcp__kelta__*"]));
     }
 
-    /// #493: a run's per-session `--mcp-config` comes before the `--` prompt.
     #[test]
     fn claude_argv_mcp_config_before_the_prompt() {
         let c = ClaudeSettings { allowed_tools: vec!["mcp__kelta__*".into()], ..ClaudeSettings::default() };
@@ -550,7 +528,6 @@ mod tests {
         assert!(!a.contains(&"--mcp-config".to_owned()));
     }
 
-    /// #277: the default profile forces no mode, the remembered one applies; a profile mode wins.
     #[test]
     fn claude_argv_permission_mode() {
         let c = ClaudeSettings::default();

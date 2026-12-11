@@ -5,9 +5,7 @@
 
   import { viewKey } from './nav';
 
-  // The key that runs the last toast's action is printed on that toast's button (FLOW §7.1).
   const runLastKey = $derived(effectiveChords('toast.run_last', settings.value()?.keys ?? null)[0] ?? null);
-  // Info toasts belong to the view they were raised in: leaving it closes them.
   toasts.where = viewKey;
   $effect(() => {
     const view = viewKey();
@@ -19,7 +17,6 @@
 
 <div class="toasts" aria-live="polite" data-testid="toasts">
   {#each toasts.list as entry (entry.id)}
-    <!-- A toast slides in from the edge (Toast's CSS), fades out, and the stack closes up (#398). -->
     <div
       role="presentation"
       animate:glide

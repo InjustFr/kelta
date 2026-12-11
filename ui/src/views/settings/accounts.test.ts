@@ -1,4 +1,3 @@
-// Accounts wizard: "Sign in with GitHub" (device flow) against the mock transport.
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 

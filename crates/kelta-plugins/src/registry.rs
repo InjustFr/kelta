@@ -1,6 +1,3 @@
-//! Plugin discovery (`<data>/plugins/<id>/` + `plugins.dev_paths`) and the enable/disable state
-//! file (`<data>/plugins/.state.json`). Grants are not here: they live in the `GrantStore`.
-
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,19 +11,14 @@ use serde_json::Value;
 use crate::manifest::{self, ParsedManifest};
 use crate::util::io_err;
 
-/// One discovered plugin directory.
 #[derive(Debug)]
 pub struct Entry {
     pub id: PluginId,
-    /// Canonical plugin directory.
     pub dir: PathBuf,
     pub dev: bool,
     pub parsed: Option<ParsedManifest>,
-    /// Invalid-manifest errors (the plugin contributes nothing).
     pub errors: Vec<String>,
-    /// Non-fatal reasons the plugin is not loaded (API, platform, missing files, duplicate id).
     pub problems: Vec<String>,
-    /// Flat JSON Schema of `[contributes.settings]`.
     pub settings_schema: Option<Value>,
 }
 
@@ -39,18 +31,15 @@ impl Entry {
         self.parsed.as_ref().map(|p| p.sha256.as_str()).unwrap_or("")
     }
 
-    /// Valid and compatible (enabled state is checked separately).
     pub fn loadable(&self) -> bool {
         self.parsed.is_some() && self.errors.is_empty() && self.problems.is_empty()
     }
 
-    /// Every reason shown in `PluginInfo.problems`.
     pub fn all_problems(&self) -> Vec<String> {
         self.errors.iter().chain(self.problems.iter()).cloned().collect()
     }
 }
 
-/// A snapshot of every discovered plugin.
 #[derive(Debug, Default)]
 pub struct Registry {
     pub entries: Vec<Arc<Entry>>,
@@ -62,7 +51,6 @@ impl Registry {
     }
 }
 
-/// Load one plugin directory.
 pub fn load_entry(dir: &Path, dev: bool) -> Entry {
     let canonical = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let fallback_id = PluginId::new(dir.file_name().and_then(|n| n.to_str()).unwrap_or("unknown").to_owned());
@@ -135,7 +123,6 @@ fn read_settings_schema(dir: &Path, rel: &str) -> Result<Value, String> {
     Ok(v)
 }
 
-/// Scan the data dir and the dev paths. Dev paths win on duplicate ids (they are explicit).
 pub fn discover(plugins_dir: &Path, dev_paths: &[PathBuf]) -> Registry {
     let mut entries: Vec<Entry> = Vec::new();
     for p in dev_paths {
@@ -165,7 +152,6 @@ pub fn discover(plugins_dir: &Path, dev_paths: &[PathBuf]) -> Registry {
     Registry { entries: entries.into_iter().map(Arc::new).collect() }
 }
 
-/// Persistent enable/disable state.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {

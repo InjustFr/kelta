@@ -1,9 +1,6 @@
 <script module lang="ts">
   import { msg } from '$lib/i18n/index.svelte';
 
-  // shortcut: the core's toasts carry English text; the static ones below are translated by their exact
-  // text, dynamic ones and `KeltaError.message` show as sent (OS notifications and the macOS menu are
-  // translated in kelta-proto's i18n.rs). Upgrade by sending message ids from the core.
   export const CORE_TEXTS = [
     msg("Claude Code detected. Let your Claude sessions use Kelta's ticket tools?"),
     msg('Tools moved to your global settings'),
@@ -30,11 +27,8 @@
   interface Props {
     toast: Toast;
     ondismiss: () => void;
-    /** Called with the toast action (`command` is an ActionId or plugin command id). */
     onaction?: (action: NonNullable<Toast['action']>) => void;
-    /** Called for the toast's `secondary` action. */
     onsecondary?: () => void;
-    /** Chord that runs this toast's action (`toast.run_last`), printed on the button. */
     kbd?: string | null;
   }
 
@@ -71,7 +65,6 @@
     animation: k-toast-in var(--k-duration) var(--k-ease);
   }
 
-  /* Level marks: info = dot, warn and error = diamond. */
   .mark {
     flex: none;
     width: 7px;

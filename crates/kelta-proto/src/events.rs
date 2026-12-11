@@ -1,5 +1,3 @@
-//! UI events (ARCHITECTURE §6.2), bus events (§6.3, PLUGINS §6), toasts and notifications.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

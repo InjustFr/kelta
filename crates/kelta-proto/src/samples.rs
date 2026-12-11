@@ -1,7 +1,3 @@
-//! Deterministic sample values of every DTO and event. `xtask codegen` writes them to
-//! `crates/kelta-proto/fixtures/<name>.json`; tests round-trip each fixture through its Rust type
-//! (and `ui/src/lib/gen/fixtures.test.ts` through TypeScript).
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -26,12 +22,10 @@ use crate::term::{
 };
 use crate::tracker::*;
 
-/// One fixture: name (file stem), Rust type name, JSON value, and a round-trip function.
 pub struct Fixture {
     pub name: &'static str,
     pub type_name: &'static str,
     pub value: Value,
-    /// Deserialize into the Rust type and serialize back.
     pub roundtrip: fn(&Value) -> Result<Value, String>,
 }
 
@@ -49,8 +43,6 @@ macro_rules! fx {
         Fixture { name: $name, type_name: stringify!($t), value: val::<$t>(&$v), roundtrip: rt::<$t> }
     };
 }
-
-// ---- building blocks -------------------------------------------------------------------------
 
 pub const TS: &str = "2026-10-09T12:00:00Z";
 pub const SID: &str = "01928f6e-2b4c-7a10-9c3d-5e6f70819203";
@@ -377,7 +369,6 @@ pub fn work_item() -> WorkItem {
     }
 }
 
-/// Feedback on PR #74 (Fix with Claude).
 pub fn feedback() -> Feedback {
     Feedback {
         threads: vec![FeedbackThread {
@@ -735,7 +726,6 @@ pub fn ui_event_samples() -> Vec<(&'static str, UiEvent)> {
     ]
 }
 
-/// Every fixture.
 pub fn all() -> Vec<Fixture> {
     let mut v = vec![
         fx!(

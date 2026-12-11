@@ -1,8 +1,3 @@
-//! Web tool server processes (PLUGINS §2): spawned with `tokio::process` (no PTY) in their own
-//! process group, stdout/stderr captured into a 64 KiB ring, readiness read from the stdout stream
-//! (no polling: `port_open` tries `connect()` after each stdout line and on a short 100/200/400 ms…
-//! backoff armed by the open request), stop per `StopSpec`, then SIGKILL of the whole group.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -18,11 +13,9 @@ use tokio::sync::{mpsc, watch};
 
 use crate::util::{ByteRing, parse_signal, signal_group};
 
-/// Log ring size per instance.
 pub const LOG_CAP: usize = 64 * 1024;
 const MAX_LINE: usize = 16 * 1024;
 
-/// A fully expanded server launch.
 #[derive(Debug, Clone)]
 pub struct Launch {
     pub program: String,
@@ -34,12 +27,10 @@ pub struct Launch {
     pub port: u16,
 }
 
-/// A running server process.
 #[derive(Debug, Clone)]
 pub struct ServerProc {
     pub pid: u32,
     pub log: Arc<Mutex<ByteRing>>,
-    /// `Some(code)` once exited (`-1` = killed by a signal).
     pub exit: watch::Receiver<Option<i32>>,
 }
 
@@ -52,15 +43,12 @@ impl ServerProc {
         self.log.lock().tail_lines(lines)
     }
 
-    /// Wait until the process exits or `limit` elapses. True when it exited.
     pub async fn wait_exit(&self, limit: Duration) -> bool {
         let mut rx = self.exit.clone();
-        // one-shot: stop grace period armed by tool_close
         tokio::time::timeout(limit, rx.wait_for(Option::is_some)).await.is_ok()
     }
 }
 
-/// Reserve a free loopback port (`{port}`).
 pub fn free_port() -> Result<u16, KeltaError> {
     let l = std::net::TcpListener::bind(("127.0.0.1", 0))
         .map_err(|e| KeltaError::internal(format!("no free port: {e}")))?;
@@ -70,7 +58,6 @@ pub fn free_port() -> Result<u16, KeltaError> {
 fn ready_from_line(ready: &Ready, re: Option<&Regex>, line: &str) -> Option<String> {
     match ready {
         Ready::StdoutJson(key) => {
-            // The JSON object may be preceded by a log prefix on the same line.
             let start = line.find('{')?;
             let end = line.rfind('}')?;
             let v: serde_json::Value = serde_json::from_str(line.get(start..=end)?).ok()?;
@@ -123,8 +110,6 @@ fn failed(err: KeltaError, proc_: &ServerProc) -> KeltaError {
     err.with_detail(serde_json::json!({ "log": proc_.log_tail(40) }))
 }
 
-/// Spawn the server and wait for readiness. Returns the process and the ready URL (`None` for
-/// `port_open`: the caller builds `http://127.0.0.1:{port}/`).
 pub async fn start(launch: &Launch) -> Result<(ServerProc, Option<String>), KeltaError> {
     let re = match &launch.ready {
         Ready::StdoutRegex(r) => {
@@ -168,11 +153,9 @@ pub async fn start(launch: &Launch) -> Result<(ServerProc, Option<String>), Kelt
     let proc_ = ServerProc { pid, log, exit: exit_rx };
 
     let port_mode = matches!(launch.ready, Ready::PortOpen(_));
-    // one-shot: readiness deadline armed by tool_open
     let deadline = tokio::time::sleep(launch.ready_timeout);
     tokio::pin!(deadline);
     let mut backoff = Duration::from_millis(100);
-    // one-shot: port_open backoff step (re-armed only while waiting for readiness)
     let probe = tokio::time::sleep(backoff);
     tokio::pin!(probe);
     let mut exit = proc_.exit.clone();
@@ -216,8 +199,6 @@ pub async fn start(launch: &Launch) -> Result<(ServerProc, Option<String>), Kelt
     }
 }
 
-/// Stop per spec, then SIGKILL the group if it is still alive.
-/// A `stop = { command }` ready to run: argv, cwd and the server's own launch env.
 pub type StopArgv = (Vec<String>, PathBuf, BTreeMap<String, String>);
 
 pub async fn stop(proc_: &ServerProc, spec: &StopSpec, stop_argv: Option<StopArgv>) {
@@ -241,7 +222,6 @@ pub async fn stop(proc_: &ServerProc, spec: &StopSpec, stop_argv: Option<StopArg
                     .stdout(Stdio::null())
                     .stderr(Stdio::null());
                 if let Ok(mut child) = cmd.spawn() {
-                    // one-shot: stop command deadline
                     let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
                 }
             }

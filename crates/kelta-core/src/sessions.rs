@@ -1,7 +1,3 @@
-//! SessionRegistry (ARCHITECTURE §7.2, §7.5, §7.6): SpawnRequest → PtySpawnSpec, Dormant/lazy
-//! restore on attach, restore policies, quit flow, hooks-inactive one-shot + heuristic status,
-//! status/attention from `TerminalEvents` and hooks, OSC 52 policy, `seen` handling.
-
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
@@ -40,15 +36,10 @@ pub(crate) struct Ping {
     tx: tokio::sync::oneshot::Sender<()>,
 }
 
-/// No `SessionStart` within this delay → hooks inactive, heuristic status.
 pub const HOOKS_GRACE: Duration = Duration::from_secs(10);
-/// Heuristic: quiet after output → Done.
 pub const QUIET_AFTER_OUTPUT: Duration = Duration::from_secs(3);
-/// Quit: SIGHUP → this grace → SIGKILL.
 pub const QUIT_GRACE: Duration = Duration::from_secs(2);
-/// Quit (#550): a keltad call not answered within this skips every later keltad call of the quit.
 pub const QUIT_CALL_TIMEOUT: Duration = Duration::from_secs(1);
-/// What `Core::quit_step` names, in the order `quit_flow` reaches them (index 0 before it starts).
 pub(crate) const QUIT_STEPS: [&str; 11] = [
     "not started",
     "flush_cost",
@@ -63,19 +54,13 @@ pub(crate) const QUIT_STEPS: [&str; 11] = [
     "store_flush",
 ];
 
-/// A `--resume` Claude exiting non-zero this fast is retried with `--continue`.
 pub const RESUME_FAIL_WINDOW: Duration = Duration::from_secs(5);
-/// Persisted text tail (lines).
 pub const TEXT_TAIL_LINES: u32 = 200;
 
-/// [`Core::quit_plan`]: what a user quit (Cmd+Q, a window close that quits) does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QuitPlan {
-    /// Quit; keltad keeps the restorable sessions running (or nothing would survive anyway).
     Keep,
-    /// Quit and stop keltad and its sessions ([`Core::stop_sessions_on_quit`]).
     Stop,
-    /// Ask first: `live` sessions keltad would keep, the names of the busy ones.
     Ask { live: u32, busy: Vec<String> },
 }
 
@@ -83,9 +68,7 @@ pub enum QuitPlan {
 pub struct SessionTimers {
     pub hooks: OneShot,
     pub quiet: OneShot,
-    /// Auto-park (#142, `crate::park`).
     pub park: OneShot,
-    /// Publishes the latest activity once the 1 s throttle is up (#670).
     pub activity: OneShot,
 }
 
@@ -98,11 +81,8 @@ impl SessionTimers {
     }
 }
 
-/// Minimum gap between two OSC 9/777 or long-command notifications of one session.
 const PROGRAM_NOTIFY_INTERVAL: Duration = Duration::from_secs(5);
 
-/// A shell command at least this long notifies when it ends (#527).
-// shortcut: fixed threshold; make it a setting (Ghostty's notify-on-command-finish-after) if users ask.
 const LONG_COMMAND: Duration = Duration::from_secs(10);
 
 fn long_command(started: Instant, now: Instant) -> bool {
@@ -111,35 +91,25 @@ fn long_command(started: Instant, now: Instant) -> bool {
 
 pub struct SessionEntry {
     pub info: SessionInfo,
-    /// The original request (resolved cwd), replayed by restore policies.
     pub spec: SpawnRequest,
     pub restore: RestorePolicy,
     pub hook_token: String,
     pub mcp_token: Option<String>,
     pub ticket: Option<TicketRef>,
-    /// Persisted text tail (Dormant sessions).
     pub text_tail: Option<String>,
     pub spawned_at: Option<Instant>,
-    /// Spawned with `--resume` (fallback to `--continue` on a quick failure).
     pub resume_attempt: bool,
     pub kill_requested: bool,
     pub restarting: bool,
-    /// Park (#142) killed it: its exit makes it Dormant instead of Exited.
     pub parking: bool,
-    /// Live-claimed by `restore_session` but the PTY may not exist yet; attach waits on `exits`.
     pub restoring: bool,
     pub http_ref: bool,
-    /// Hooks inactive → heuristic status.
     pub heuristic: bool,
-    /// Last delivered OSC 9/777 notification (rate limit).
     pub last_program_notify: Option<Instant>,
     pub activity_at: Option<Instant>,
-    /// When the shell's current command started (OSC 133 C, #527).
     pub command_started: Option<Instant>,
     pub timers: Arc<SessionTimers>,
-    /// Claude `Workflow` runs seen in its hooks (#272).
     pub claude_runs: crate::claude_runs::Runs,
-    /// Its last Claude permission mode: the launch flag, then what its hooks report (#277).
     pub permission_mode: Option<kelta_proto::settings::PermissionMode>,
 }
 
@@ -188,7 +158,6 @@ fn lifecycle_str(l: Lifecycle) -> &'static str {
     }
 }
 
-/// Forwards `TerminalEvents` from reader threads to core.
 struct EventSink {
     core: Weak<Core>,
 }
@@ -201,7 +170,6 @@ impl TerminalEvents for EventSink {
     }
 }
 
-/// What to exec (restore policies rewrite the original request).
 pub struct Launch {
     pub program: Option<String>,
     pub args: Vec<String>,
@@ -215,7 +183,6 @@ pub enum SpawnMode {
     Restart,
 }
 
-/// Default restore policy when the request says `None` (ARCHITECTURE §7.5 "Next start").
 pub fn default_restore(
     kind: &SessionKind,
     requested: &RestorePolicy,
@@ -239,7 +206,6 @@ pub fn default_restore(
     }
 }
 
-/// Launch for a restore policy; `mode` = the `--permission-mode` a resumed Claude starts in.
 pub fn restore_launch(
     spec: &SpawnRequest,
     policy: &RestorePolicy,
@@ -310,7 +276,6 @@ fn answers_prompt(bytes: &[u8]) -> bool {
 fn interrupts(bytes: &[u8]) -> bool {
     match bytes {
         [0x1b] | [0x03] => true,
-        // shortcut: kitty Ctrl+C with Caps/Num Lock isn't matched, parse its mods if that bites.
         [0x1b, b'[', params @ .., b'u'] => {
             params == b"99;5" || (params.starts_with(b"27") && kitty_answer(params))
         }
@@ -339,10 +304,6 @@ fn tail_lines(text: &str, max: u32) -> String {
 }
 
 impl Core {
-    // =========================================================================================
-    // Startup / persistence
-    // =========================================================================================
-
     pub(crate) fn load_sessions(&self) -> Result<(), KeltaError> {
         let rows = self.store.call_blocking(|c| q::sessions(c))?;
         let mode = self.cfg.effective(None).app.restore_mode;
@@ -447,9 +408,6 @@ impl Core {
         Ok(())
     }
 
-    /// keltad: sessions that kept running while the app was closed come back Live (same process,
-    /// same hook token) instead of respawning from Dormant; what keltad holds that core does not
-    /// know any more is killed.
     pub(crate) fn adopt_live_sessions(&self) {
         if !self.terminal.persistent() {
             return;
@@ -474,14 +432,11 @@ impl Core {
                 e.info.lifecycle = Lifecycle::Live;
                 e.hook_token = hook.clone();
                 e.mcp_token = mcp.clone();
-                // Its hooks still reach this ctl socket, but its SessionStart (what sets the flag) is past.
-                // shortcut: a Claude whose hooks never worked loses the "Live status off" badge once adopted; persist the flag if that bites.
                 if let Some(c) = e.info.claude.as_mut() {
                     c.hooks_active = true;
                 }
             }
             self.server.register_session(&id, &hook, mcp.as_deref());
-            // It held an HTTP reference in the previous run (as `spawn_with` takes one): keep the server on its port.
             if let Some(port) = env.get("KELTA_MCP_URL").and_then(|u| crate::claude_mcp::registered_port(u)) {
                 held.push((id.clone(), port));
             }
@@ -490,14 +445,12 @@ impl Core {
         }
         if !held.is_empty() {
             let me = self.me.clone();
-            // boot may run outside the runtime: queued ahead of `start_async`, so it binds before any other consumer.
             self.rt.spawn(async move {
                 if let Some(core) = me.upgrade() {
                     core.hold_adopted_http(held).await;
                 }
             });
         }
-        // A failed adopt may be a slow reply for a session core keeps: never kill on a guess.
         if failed {
             return;
         }
@@ -508,7 +461,6 @@ impl Core {
         }
     }
 
-    /// Take back the HTTP consumer each adopted Claude held in the previous run, on its port when free.
     async fn hold_adopted_http(&self, held: Vec<(SessionId, u16)>) {
         let mut stale = Vec::new();
         for (id, port) in held {
@@ -521,7 +473,6 @@ impl Core {
             };
             let name = {
                 let mut s = self.sessions.lock();
-                // Exited, or respawned with its own reference, before this ran: give ours back.
                 s.get_mut(&id).filter(|e| e.info.lifecycle == Lifecycle::Live && !e.http_ref).map(|e| {
                     e.http_ref = true;
                     e.info.name.clone()
@@ -546,7 +497,6 @@ impl Core {
         self.forget_row(id);
     }
 
-    /// The session row only (the quit deletes history logs itself, bounded).
     fn forget_row(&self, id: &SessionId) {
         let id = id.clone();
         self.store.exec("session_delete", move |c| q::session_delete(c, &id));
@@ -564,7 +514,6 @@ impl Core {
         }
     }
 
-    /// `restore_mode = eager`: spawn every Dormant session at startup.
     pub(crate) async fn eager_restore(&self) {
         if self.cfg.effective(None).app.restore_mode != RestoreMode::Eager {
             return;
@@ -582,10 +531,6 @@ impl Core {
             }
         }
     }
-
-    // =========================================================================================
-    // Queries
-    // =========================================================================================
 
     pub fn list_sessions(&self, project: Option<&ProjectId>) -> Vec<SessionInfo> {
         let mut v: Vec<SessionInfo> = self
@@ -607,7 +552,6 @@ impl Core {
             .ok_or_else(|| KeltaError::not_found(format!("session {id}")))
     }
 
-    /// Sessions on screen: active project's active tab (main window visible) and every detached tab.
     pub fn visible_sessions(&self) -> HashSet<SessionId> {
         if !self.bridge.window_state().exists {
             return HashSet::new();
@@ -625,10 +569,8 @@ impl Core {
         self.visible_sessions().contains(id)
     }
 
-    /// Any Claude session Working/NeedsInput (quit confirmation, `app.confirm_quit_with_running`).
     pub fn quit_needs_confirm(&self) -> bool {
         let cfg = self.cfg.effective(None);
-        // Same rule as quit_flow: keltad keeps restorable sessions running, the rest are killed.
         let survives = self.quit_persistent() && cfg.app.restore_mode != RestoreMode::None;
         cfg.app.confirm_quit_with_running
             && self.sessions.lock().values().any(|e| {
@@ -639,10 +581,8 @@ impl Core {
             })
     }
 
-    /// What a user quit does with the sessions keltad would keep running (`app.quit_sessions`).
     pub fn quit_plan(&self) -> QuitPlan {
         let cfg = self.cfg.effective(None);
-        // Same rule as quit_flow: nothing survives without keltad or with restore_mode none.
         if !self.quit_persistent() || cfg.app.restore_mode == RestoreMode::None {
             return QuitPlan::Keep;
         }
@@ -663,17 +603,10 @@ impl Core {
         }
     }
 
-    /// The next quit ends every session and keltad instead of leaving them running.
     pub fn stop_sessions_on_quit(&self) {
         self.quit_stop.store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
-    // =========================================================================================
-    // Spawn
-    // =========================================================================================
-
-    /// Reserves `id`'s sid8 under one lock so concurrent spawns / templates never share a runtime
-    /// dir. False when the id or its sid8 is already in use.
     fn reserve_session_id(&self, id: &SessionId) -> bool {
         let mut taken = self.sid8_taken.lock();
         let sid8 = id.sid8();
@@ -706,7 +639,6 @@ impl Core {
         };
         let launch = Launch { program: req.program.clone(), args: req.args.clone(), resume_attempt: false };
         let res = self.spawn_with(id.clone(), req, launch, SpawnMode::New).await;
-        // A failed spawn frees its sid8 so the caller can retry with the same id.
         let unused = res.is_err() && !self.sessions.lock().contains_key(&id);
         if unused {
             self.sid8_taken.lock().remove(&id.sid8());
@@ -714,7 +646,6 @@ impl Core {
         res
     }
 
-    /// Spawn with a pre-chosen id (templates write per-session files first).
     pub(crate) async fn spawn_session_with_id(
         &self,
         id: SessionId,
@@ -765,7 +696,6 @@ impl Core {
             spec.rows = spec.rows.max(24);
         }
 
-        // Claude session uuid (resume needs it).
         let is_claude = matches!(spec.kind, SessionKind::Claude);
         let mut claude_uuid = None;
         if is_claude {
@@ -783,7 +713,6 @@ impl Core {
             }
         }
 
-        // Existing entry (restore / restart) keeps identity and metadata.
         let (ticket, prev_restore, created_at, name) = {
             let s = self.sessions.lock();
             match s.get(&id) {
@@ -812,7 +741,6 @@ impl Core {
         let ticket_key =
             ticket.as_ref().or_else(|| work.as_ref().and_then(|w| w.ticket.as_ref())).map(|t| t.key.clone());
 
-        // Lazy HTTP server for MCP / http hooks.
         let mut http_ref = false;
         let mut mcp_url = None;
         if is_claude && (settings.claude.mcp || settings.claude.hook_transport == HookTransport::Http) {
@@ -821,7 +749,6 @@ impl Core {
                     http_ref = true;
                     self.http_refs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     mcp_url = Some(format!("http://127.0.0.1:{port}/mcp/{id}"));
-                    // The port changes per server start: a restored Claude's `mcp.json` still names the old one.
                     if let Some(f) = launch.args.windows(2).find(|w| w[0] == "--mcp-config").map(|w| &w[1])
                         && Path::new(f).is_file()
                         && let Err(e) =
@@ -849,11 +776,9 @@ impl Core {
             mcp_token: mcp_token.as_deref(),
             mcp_url: mcp_url.as_deref(),
         });
-        // `kelta-ctl statusline` runs the user's own statusline after relaying Claude's JSON.
         if is_claude && let Some(cmd) = spawn_env::user_statusline(&env, &cwd) {
             env.insert("KELTA_USER_STATUSLINE".into(), cmd);
         }
-        // Kelta vars layer: the item's port block and compose namespace.
         env.extend(work.iter().flat_map(WorkItem::env));
         // Claude IDE bridge: the lock file goes where this claude process looks (its own env).
         if is_claude && settings.claude.ide_bridge {
@@ -885,7 +810,6 @@ impl Core {
                 return Err(e);
             }
         };
-        // #526: zsh/bash/fish report their folder (OSC 7) and command marks (OSC 133).
         if launch.program.is_none() && settings.terminal.shell_integration == ShellIntegration::Auto {
             let dir = self.dirs.data.join("shell");
             match spawn_env::write_shell_scripts(&dir) {
@@ -945,7 +869,6 @@ impl Core {
                 _ => kelta_proto::now_rfc3339(),
             },
         };
-        // #347: the pane runs a wrapper that opens the host and lives as long as Claude there.
         if host != ClaudeHost::Builtin {
             let dir = self.dirs.session_runtime(&id.sid8());
             let name = work.as_ref().map_or(spec.project_id.as_str(), |w| w.repo_id.as_str());
@@ -987,14 +910,12 @@ impl Core {
         };
         let previous = {
             let mut s = self.sessions.lock();
-            // killed/removed while this restore/restart awaited: do not resurrect it
             if mode != SpawnMode::New && !s.contains_key(&id) {
                 drop(s);
                 self.release_http_ref(http_ref);
                 self.server.ide_close(&id);
                 return Err(KeltaError::not_found(format!("session {id}")));
             }
-            // A restored or restarted Claude keeps its task list (#406).
             if let (Some(c), Some(prev)) =
                 (info.claude.as_mut(), s.get(&id).and_then(|e| e.info.claude.as_ref()))
             {
@@ -1053,7 +974,6 @@ impl Core {
         );
         if is_claude {
             self.arm_hooks_timer(&id);
-            // A parked item (#142) is back once its Claude runs again (resume, restart, send).
             if let Some(w) = info.work_item_id.clone() {
                 let work = self.work.clone();
                 self.rt.spawn(async move {
@@ -1074,7 +994,6 @@ impl Core {
         }
     }
 
-    /// Dormant → Live (lazy restore on attach, eager restore, `--continue` fallback).
     pub(crate) async fn restore_session(
         &self,
         id: &SessionId,
@@ -1085,11 +1004,9 @@ impl Core {
         let (spec, policy) = {
             let mut s = self.sessions.lock();
             let e = s.get_mut(id).ok_or_else(|| KeltaError::not_found(format!("session {id}")))?;
-            // the --continue fallback runs from Dormant too, so it never bypasses this guard
             if e.restoring || e.info.lifecycle == Lifecycle::Live {
                 return Ok(e.info.clone());
             }
-            // claim (a concurrent attach sees `restoring` and waits)
             e.info.lifecycle = Lifecycle::Live;
             e.restoring = true;
             let mut spec = e.spec.clone();
@@ -1110,11 +1027,6 @@ impl Core {
         res
     }
 
-    // =========================================================================================
-    // Terminal passthroughs
-    // =========================================================================================
-
-    /// Launch for a restore or restart under the same id.
     async fn relaunch(
         &self,
         id: &SessionId,
@@ -1125,22 +1037,16 @@ impl Core {
         use kelta_proto::settings::PermissionMode;
         let settings = self.cfg.effective(Some(&spec.project_id));
         let claude = &settings.claude;
-        // #304/#318: the new-session rule re-read from the launch profile, not the launch-time mode.
         let remembered = *self.claude_mode.lock();
         let mode = match (policy, crate::permission_mode::launched_with(&spec.args)) {
             (RestorePolicy::ClaudeResume { profile: Some(p), .. }, _) => {
                 crate::templates::launch_mode(claude, Some(p), remembered)
             }
-            // shortcut: no stored profile (raw spawn, older session), so a launch-time plan is kept and
-            // other modes follow the default profile; store the profile in that spawn if it matters.
             (_, Some(PermissionMode::Plan)) => Some(PermissionMode::Plan),
             _ => crate::templates::launch_mode(claude, None, remembered),
         }
         .map(|m| kelta_work::claude::enum_str(&m));
         let mut launch = restore_launch(spec, policy, &claude.binary, use_continue, mode.as_deref());
-        // A work item's Claude needs its per-session files regenerated (the runtime dir does not
-        // survive a reboot): kelta-work builds the full argv. With `use_continue` (resume refused)
-        // it starts a fresh `--session-id` Claude instead of `--continue` (#498).
         if matches!(policy, RestorePolicy::ClaudeResume { .. }) && spec.work_item_id.is_some() {
             match self.work.claude_restore_request(id, use_continue, None).await {
                 Ok(Some(req)) => {
@@ -1155,7 +1061,6 @@ impl Core {
         launch
     }
 
-    /// `session_attach`: Dormant sessions spawn here (lazy restore).
     pub async fn session_attach(
         &self,
         id: &SessionId,
@@ -1164,7 +1069,6 @@ impl Core {
         sink: Box<dyn FrameSink>,
     ) -> Result<AttachInfo, KeltaError> {
         self.rt.capture();
-        // a restore in flight (eager restore, double attach) → wait for its PTY
         let lifecycle = loop {
             let notified = self.exits.notified();
             tokio::pin!(notified);
@@ -1194,7 +1098,6 @@ impl Core {
         self.terminal.detach(id, generation);
     }
 
-    /// The window is gone: drop every view so sessions release their view-side memory (background mode).
     pub fn detach_all_views(&self) {
         let ids: Vec<SessionId> = self.sessions.lock().keys().cloned().collect();
         for id in &ids {
@@ -1206,7 +1109,6 @@ impl Core {
         let (info, timers, state) = {
             let s = self.sessions.lock();
             let e = s.get(id).ok_or_else(|| KeltaError::not_found(format!("session {id}")))?;
-            // Visibility doesn't matter to `Heuristic::Input`.
             (e.info.clone(), e.timers.clone(), e.state(false))
         };
         // Any input restarts the auto-park clock (#142); focus reports are the view, not Louis typing.
@@ -1257,10 +1159,6 @@ impl Core {
         self.terminal.ack(id, generation, bytes);
     }
 
-    // =========================================================================================
-    // Kill / remove / restart
-    // =========================================================================================
-
     pub(crate) fn kill_session(&self, id: &SessionId, force: bool) -> Result<(), KeltaError> {
         let lifecycle = {
             let mut s = self.sessions.lock();
@@ -1283,9 +1181,8 @@ impl Core {
         }
     }
 
-    /// `session_stop` (#654): Ctrl+C to the PTY (SIGINT to its foreground job; Claude ends its turn through `interrupts`), and the session reads Finished/Stopped until the next input.
     pub fn session_stop(&self, id: &SessionId) -> Result<(), KeltaError> {
-        self.write_session(id, b"\x03")?; // Conflict when not live
+        self.write_session(id, b"\x03")?;
         let info = {
             let mut s = self.sessions.lock();
             let Some(e) = s.get_mut(id) else { return Ok(()) };
@@ -1298,9 +1195,7 @@ impl Core {
 
     pub(crate) fn remove_session(&self, id: &SessionId) {
         let Some(entry) = self.sessions.lock().remove(id) else { return };
-        // A closed session's id may be spawned again (a parked item's Claude resumes under it).
         self.sid8_taken.lock().remove(&id.sid8());
-        // Close it in the host too (frees the model; keltad drops the route). NotFound when Dormant.
         let _ = self.terminal.kill(id, KillSignal::Kill);
         entry.timers.cancel();
         self.server.unregister_session(id);
@@ -1326,7 +1221,6 @@ impl Core {
         self.refresh_attention();
     }
 
-    /// Wait (≤ `QUIT_GRACE`) until the session left `Live`.
     pub(crate) async fn wait_exit(&self, ids: &[SessionId]) -> bool {
         let deadline = tokio::time::Instant::now() + QUIT_GRACE;
         loop {
@@ -1342,13 +1236,11 @@ impl Core {
             }
             tokio::select! {
                 _ = &mut notified => {}
-                // one-shot: quit / restart grace, armed by the kill request.
                 _ = tokio::time::sleep_until(deadline) => return false,
             }
         }
     }
 
-    /// `session_restart`: same id, same request (a work item's Claude gets its restore argv).
     pub async fn session_restart(&self, id: &SessionId) -> Result<SessionInfo, KeltaError> {
         self.rt.capture();
         let (spec, lifecycle, restore) = {
@@ -1381,10 +1273,6 @@ impl Core {
         self.spawn_with(id.clone(), spec, launch, SpawnMode::Restart).await
     }
 
-    // =========================================================================================
-    // Metadata
-    // =========================================================================================
-
     pub(crate) fn update_info(
         &self,
         id: &SessionId,
@@ -1401,7 +1289,6 @@ impl Core {
         Ok(info)
     }
 
-    /// Mark a just-spawned Claude Working through the normal status path (bus event, auto-park, attention).
     pub(crate) fn start_working(&self, id: &SessionId) -> Result<SessionInfo, KeltaError> {
         let visible = self.is_visible(id);
         let state = {
@@ -1441,7 +1328,6 @@ impl Core {
         })
     }
 
-    /// #925: a session still linked to a finished work item (left by an old adopting claim) is unlinked, and the item lets go of it.
     pub async fn unlink_finished_work(&self) {
         let items = match self.work.list(None).await {
             Ok(items) => items,
@@ -1491,7 +1377,6 @@ impl Core {
             (e.info.lifecycle, e.text_tail.clone())
         };
         if lifecycle == Lifecycle::Dormant {
-            // The on-disk history log is newer than the tail stored at quit (and survives a crash).
             let disk = self.terminal.history_tail(id, max_lines).unwrap_or_default();
             if !disk.is_empty() {
                 return Ok(disk);
@@ -1504,11 +1389,6 @@ impl Core {
         }
     }
 
-    // =========================================================================================
-    // Status / attention
-    // =========================================================================================
-
-    /// Fold a decision into the session and emit what changed.
     pub(crate) fn apply_decision(
         &self,
         id: &SessionId,
@@ -1519,7 +1399,6 @@ impl Core {
         let out = {
             let mut s = self.sessions.lock();
             let Some(e) = s.get_mut(id) else { return };
-            // An open `ask` question keeps the run needing input through Stop/Done and mark_seen (#356).
             if e.info.claude.as_ref().is_some_and(|c| c.question.is_some())
                 && !matches!(d.status, SessionStatus::Error | SessionStatus::Exited)
             {
@@ -1579,9 +1458,7 @@ impl Core {
         self.refresh_attention();
     }
 
-    /// Apply the notification rules for a session event.
     pub(crate) fn maybe_notify(&self, kind: NotifyKind, info: &SessionInfo, body: Option<&str>) {
-        // kelta-work sends "KEY ready to review" / "Claude replied" for hook-driven work item Claude.
         if kind == NotifyKind::ClaudeDone
             && info.work_item_id.is_some()
             && info.status_source == StatusSource::Hook
@@ -1619,7 +1496,6 @@ impl Core {
         });
     }
 
-    /// Desktop notification, falling back to an in-app toast when the daemon is missing.
     pub(crate) fn deliver(&self, n: Notification) {
         if let Err(e) = self.bridge.notify(n.clone()) {
             tracing::debug!(error = %e, "notification failed; toast instead");
@@ -1628,7 +1504,6 @@ impl Core {
                 None => n.title.clone(),
             };
             let mut toast = Toast::info(text);
-            // secondary, not action: an action would take toast.run_last (#482)
             toast.secondary = Some(ToastAction {
                 label: "Notification settings".into(),
                 command: "settings.open".into(),
@@ -1638,7 +1513,6 @@ impl Core {
         }
     }
 
-    /// `CoreApi::notify` (plugins, MCP `notify`): enabled + quiet hours.
     pub(crate) fn notify_rules(&self, n: Notification) -> Result<(), KeltaError> {
         let settings = self.cfg.effective(n.project_id.as_ref());
         let ns = &settings.notifications;
@@ -1647,7 +1521,6 @@ impl Core {
         {
             return Ok(());
         }
-        // About a session Louis is looking at right now: nothing to tell.
         let w = self.bridge.window_state();
         if ns.only_when_unfocused
             && w.exists
@@ -1661,7 +1534,6 @@ impl Core {
         Ok(())
     }
 
-    /// `session_apply_hook`.
     pub(crate) fn apply_hook(&self, id: &SessionId, change: StatusChange) -> Result<(), KeltaError> {
         if let Some(u) = &change.session_uuid {
             self.learn_claude_uuid(id, u);
@@ -1696,7 +1568,6 @@ impl Core {
         Ok(())
     }
 
-    /// Claude's task list from a hook (#406): published with the session and persisted.
     pub(crate) fn apply_tasks(&self, id: &SessionId, p: &kelta_proto::hooks::HookPayload) {
         if matches!(p.tool_name.as_deref(), Some("TodoWrite" | "TaskCreate" | "TaskUpdate")) {
             tracing::debug!(session = %id, input = ?p.tool_input, response = ?p.extra.get("tool_response"), "claude task hook");
@@ -1755,7 +1626,6 @@ impl Core {
         });
     }
 
-    /// Keep the last statusline snapshot; the growth of its cost since the previous one is unsaved spend.
     pub(crate) fn set_usage(&self, id: &SessionId, mut usage: ClaudeUsage) -> Result<(), KeltaError> {
         let info = {
             let mut s = self.sessions.lock();
@@ -1774,7 +1644,6 @@ impl Core {
         Ok(())
     }
 
-    /// Typed input after a stop means the session goes on: drops the `stopped` flag.
     fn clear_stopped(&self, id: &SessionId) {
         let info = {
             let mut s = self.sessions.lock();
@@ -1785,7 +1654,6 @@ impl Core {
         self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
     }
 
-    /// Any typed input answers an `ask` question, a button or the terminal alike.
     fn clear_question(&self, id: &SessionId) {
         let info = {
             let mut s = self.sessions.lock();
@@ -1798,7 +1666,6 @@ impl Core {
         self.emit(UiEvent::SessionUpdated { session: Box::new(info) });
     }
 
-    /// MCP `ask` (#356): keep the question until the next input (`write_session`) and ask for attention.
     pub(crate) fn ask(&self, id: &SessionId, q: ClaudeQuestion) -> Result<(), KeltaError> {
         let visible = self.is_visible(id);
         let preview = status::truncate_preview(&q.question);
@@ -1809,12 +1676,10 @@ impl Core {
             c.question = Some(Box::new(q));
             (e.state(visible), e.info.status_source)
         };
-        // The preview carries the question (notification body, row detail) and emits the change.
         self.apply_decision(id, status::asked(&state), source, Some(preview));
         Ok(())
     }
 
-    /// Move a session's unsaved Claude spend to its work item (`cost_usd`): SessionEnd and quit.
     pub(crate) async fn flush_cost(&self, id: &SessionId) -> Result<(), KeltaError> {
         let taken = self.sessions.lock().get_mut(id).and_then(|e| {
             let item = e.info.work_item_id.clone()?;
@@ -1823,7 +1688,6 @@ impl Core {
         });
         let Some((item, usd, info)) = taken.filter(|t| t.1 > 0.0) else { return Ok(()) };
         if let Err(e) = self.work.add_cost(&item, usd).await {
-            // Keep the spend for the next flush.
             if let Some(u) =
                 self.sessions.lock().get_mut(id).and_then(|e| e.info.claude.as_mut()?.usage.as_mut())
             {
@@ -1835,7 +1699,6 @@ impl Core {
         Ok(())
     }
 
-    /// Update the Claude uuid learned from a hook payload (resume policy follows it).
     pub(crate) fn learn_claude_uuid(&self, id: &SessionId, uuid: &str) {
         let changed = {
             let mut s = self.sessions.lock();
@@ -1871,7 +1734,6 @@ impl Core {
         });
     }
 
-    /// No SessionStart within the grace: hooks inactive → heuristic status.
     pub(crate) fn hooks_timeout(&self, id: &SessionId) {
         let info = {
             let mut s = self.sessions.lock();
@@ -1908,10 +1770,6 @@ impl Core {
         }
         self.apply_decision(id, d, StatusSource::Heuristic, None);
     }
-
-    // =========================================================================================
-    // Terminal events
-    // =========================================================================================
 
     pub(crate) fn on_terminal_event(&self, id: &SessionId, ev: TerminalEvent) {
         let Some((project, kind, heuristic, hooked)) = self
@@ -1976,7 +1834,6 @@ impl Core {
                 }
             }
             TerminalEvent::CommandFinished { code } => {
-                // Own statement: the sessions lock must be released before program_notify locks it.
                 let started = self.sessions.lock().get_mut(id).and_then(|e| e.command_started.take());
                 if started.is_some_and(|t| long_command(t, Instant::now())) {
                     let body = match code {
@@ -2051,8 +1908,6 @@ impl Core {
         }
     }
 
-    /// OSC 9/777 or a long shell command: attention like a bell, and a notification unless the pane
-    /// is visible (`should_notify`) or one went out less than PROGRAM_NOTIFY_INTERVAL ago.
     fn program_notify(&self, id: &SessionId, title: Option<String>, body: String) {
         let visible = self.is_visible(id);
         let Some((state, source, info)) =
@@ -2064,7 +1919,6 @@ impl Core {
         d.notify = None;
         self.apply_decision(id, d, source, None);
         let settings = self.cfg.effective(Some(&info.project_id));
-        // A log full of OSC 9 must not flood Notification Center: status above still updates.
         let recent = self
             .sessions
             .lock()
@@ -2094,7 +1948,6 @@ impl Core {
         }
     }
 
-    /// The updated session, or None when it is gone or the title did not change.
     fn update_title(&self, id: &SessionId, t: &str) -> Option<SessionInfo> {
         let info = {
             let mut s = self.sessions.lock();
@@ -2158,7 +2011,6 @@ impl Core {
         answered
     }
 
-    /// `ui_pong`: the page of `window` answers the probe `nonce`.
     pub fn ui_pong(&self, nonce: u64, window: &str) {
         let mut pings = self.pings.lock();
         if pings.get(&nonce).is_some_and(|p| p.window.as_deref().is_none_or(|w| w == window))
@@ -2168,12 +2020,10 @@ impl Core {
         }
     }
 
-    /// `window` attached the terminal view of `id`.
     pub fn note_view_owner(&self, id: &SessionId, window: &str) {
         self.view_owners.lock().insert(id.clone(), window.to_owned());
     }
 
-    /// The page of `window` is loading again: its views are dead, a reload starts clean.
     pub fn detach_views_of(&self, window: &str) {
         let ids: Vec<SessionId> = {
             let mut owners = self.view_owners.lock();
@@ -2206,7 +2056,6 @@ impl Core {
                 e.info.attention = Attention::None;
             }
             let http_ref = std::mem::take(&mut e.http_ref);
-            // Save spend no SessionEnd flushed (crash, SIGKILL) before Remove/restart drops the entry.
             let cost = e.info.work_item_id.clone().zip(
                 e.info
                     .claude
@@ -2220,7 +2069,6 @@ impl Core {
                 e.restarting = false;
                 Next::Nothing
             } else if e.parking {
-                // Parked (#142): Dormant as after a restart, the next attach resumes it.
                 e.parking = false;
                 e.info.lifecycle = Lifecycle::Dormant;
                 e.info.status = SessionStatus::Unknown;
@@ -2289,12 +2137,6 @@ impl Core {
         self.refresh_attention();
     }
 
-    // =========================================================================================
-    // Quit
-    // =========================================================================================
-
-    /// The next run adopts keltad's sessions: the host is keltad and the (restart-only)
-    /// `terminal.session_host` still says so, else kept sessions would run twice.
     fn quit_persistent(&self) -> bool {
         self.terminal.persistent() && self.cfg.effective(None).terminal.session_host == SessionHost::Daemon
     }
@@ -2305,9 +2147,6 @@ impl Core {
         self.quit_step.store(i.unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// A keltad call of the quit, off the async workers (#550). One not answered within
-    /// QUIT_CALL_TIMEOUT means keltad is hung: it and every later one are skipped (`None`), so the
-    /// quit never waits on keltad longer than that.
     async fn quit_call<R, F>(&self, gave_up: &mut Option<&'static str>, step: &'static str, f: F) -> Option<R>
     where
         R: Send + 'static,
@@ -2318,7 +2157,6 @@ impl Core {
         }
         self.quit_at(step);
         let t = self.terminal.clone();
-        // one-shot: bounds one keltad call of the quit (#550).
         match tokio::time::timeout(QUIT_CALL_TIMEOUT, self.rt.blocking(move || f(&*t))).await {
             Ok(r) => Some(r),
             Err(_) => {
@@ -2343,8 +2181,6 @@ impl Core {
         if let Err(e) = self.work.quit_hook().await {
             tracing::warn!(error = %e, "work quit hook failed");
         }
-        // keltad: kept sessions stay running and are adopted on the next start. Stopping them
-        // quits as without keltad: killed, restored per restore_mode.
         let stop = self.quit_stop.load(std::sync::atomic::Ordering::SeqCst);
         let persistent = self.quit_persistent() && !stop;
         let restoring = self.cfg.effective(None).app.restore_mode != RestoreMode::None;
@@ -2391,7 +2227,6 @@ impl Core {
             let sid = id.clone();
             let _ = self.quit_call(&mut gave_up, "kill", move |t| t.kill(&sid, KillSignal::Hup)).await;
         }
-        // No grace when the kills never went out.
         self.quit_at("wait_exit");
         if gave_up.is_none() && !self.wait_exit(&to_kill).await {
             for id in &to_kill {
@@ -2404,7 +2239,6 @@ impl Core {
             }
         }
         if persistent {
-            // close what keltad would otherwise hold for nobody (exited and killed sessions)
             let kept: HashSet<&SessionId> = live.iter().filter(|(_, k)| *k).map(|(id, _)| id).collect();
             let stats = self.quit_call(&mut gave_up, "stats", |t| t.stats()).await.unwrap_or_default();
             for s in stats.sessions {
@@ -2414,10 +2248,6 @@ impl Core {
                 }
             }
         }
-        // Sessions that do not survive the quit lose their history log; deleted after the kills
-        // because their readers wrote the screen at exit.
-        // shortcut: a reader still exiting after the SIGKILL fallback can leave an orphan log (the
-        // global cap removes it eventually); sweep logs without a session row at startup if they pile up.
         for (id, keep) in &live {
             if !keep {
                 let sid = id.clone();
@@ -2436,7 +2266,6 @@ impl Core {
             self.terminal.shutdown();
         }
         self.quit_at("ide_close_all");
-        // shortcut: sessions kept by keltad lose their IDE bridge at quit; re-open it on adoption if missed.
         self.server.ide_close_all();
         self.quit_at("store_flush");
         self.store.flush().await

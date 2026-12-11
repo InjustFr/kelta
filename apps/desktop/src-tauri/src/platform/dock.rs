@@ -1,12 +1,9 @@
-//! macOS Dock: Dock Quit (`terminate:`). Call on the main thread.
-
 use std::sync::OnceLock;
 
 use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{class, msg_send, sel};
 
-/// The answer to `applicationShouldTerminate:`. `Later` keeps the app running until the process ends itself.
 pub enum Reply {
     Cancel = 0,
     Now = 1,

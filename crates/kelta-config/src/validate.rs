@@ -1,9 +1,3 @@
-//! Per-layer validation: JSON Schema, layer scope, repo-local allowed keys, duplicate ids,
-//! template placeholders, project file rules and cross references of the merged result.
-//!
-//! Everything works on `serde_json::Value` and produces raw [`RawIssue`]s (path segments +
-//! message); [`position`] turns them into line/col [`ValidationIssue`]s against the TOML text.
-
 use std::collections::HashSet;
 
 use kelta_proto::settings::{Layer, REPO_ALLOWED_KEYS, Severity, ValidationIssue};
@@ -25,7 +19,6 @@ impl RawIssue {
     }
 }
 
-/// Convert raw issues to positioned issues (`doc` gives the line/col).
 pub fn position(text: &str, parsed: Option<&Parsed>, issues: Vec<RawIssue>) -> Vec<ValidationIssue> {
     issues.into_iter().map(|i| issue_at(text, parsed.map(|p| &p.doc), &i.path, i.message)).collect()
 }
@@ -61,7 +54,6 @@ fn schema_errors(
     out
 }
 
-/// JSON Schema validation of one layer document.
 pub fn schema_issues(layer: Layer, value: &Value) -> Vec<RawIssue> {
     let idx = index();
     let mut out = match layer {
@@ -83,7 +75,6 @@ pub fn schema_issues(layer: Layer, value: &Value) -> Vec<RawIssue> {
     out
 }
 
-/// Project files may only hold keys whose schema scope includes `project`.
 pub fn scope_issues(layer: Layer, value: &Value) -> Vec<RawIssue> {
     if layer != Layer::Project {
         return Vec::new();
@@ -105,7 +96,6 @@ pub fn scope_issues(layer: Layer, value: &Value) -> Vec<RawIssue> {
     out
 }
 
-/// `x-kelta-secret` fields hold a `SecretRef`, never a raw token (the message must not echo the value).
 pub fn secret_issues(value: &Value) -> Vec<RawIssue> {
     let idx = index();
     leaves(value)
@@ -122,16 +112,13 @@ pub fn secret_issues(value: &Value) -> Vec<RawIssue> {
 
 const SECRET_REF_EXPECTED: &str = "expected keyring:<name>, file:<name>, gh-cli, glab-cli, command:<argv> or env:<VAR> (secret values never go in config files)";
 
-/// A non-empty string that is not a `SecretRef`.
 fn raw_token(v: &Value) -> bool {
     matches!(v, Value::String(s) if !s.is_empty() && kelta_proto::secret::SecretRef::new(s.as_str()).parse().is_none())
 }
 
-/// Repo-local files accept only [`REPO_ALLOWED_KEYS`] (SETTINGS §4).
 pub fn repo_key_issues(value: &Value) -> Vec<RawIssue> {
     let mut out = Vec::new();
     for p in leaves(value) {
-        // an empty table such as `[worktree]` carries no key
         if matches!(get(value, &p), Some(Value::Object(m)) if m.is_empty()) {
             continue;
         }
@@ -149,7 +136,6 @@ pub fn repo_key_issues(value: &Value) -> Vec<RawIssue> {
     out
 }
 
-/// Tools belong to the user, not to a committed repo file: reported, ignored, rest of the file applies.
 pub const REPO_TOOLS_PERSONAL: &str = "`tools` is personal: add it in Settings → Tools";
 
 pub const PROJECT_TOOLS_GLOBAL: &str = "`tools` cannot be set per project (global only)";
@@ -164,9 +150,6 @@ pub const PIPELINE_REMOVED: &str = "`pipeline` steps are gone (#565): status mov
 
 pub const FOCUS_REMOVED: &str = "focus mode is gone (#646): `notifications.focus_allow_blocked` is ignored";
 
-/// Keys a hand-written file may get wrong without losing the rest of it: on load and in the settings
-/// editor the key is dropped and its issue becomes this warning (`*` matches any one segment). IPC
-/// writes stay strict ([`layer_issues`]).
 const SOFT_KEYS: &[(Layer, &[&str], &str)] = &[
     (Layer::Repo, &["tools"], REPO_TOOLS_PERSONAL),
     (Layer::Project, &["tools"], PROJECT_TOOLS_GLOBAL),
@@ -181,11 +164,7 @@ const SOFT_KEYS: &[(Layer, &[&str], &str)] = &[
     (Layer::Project, &["notifications", "focus_allow_blocked"], FOCUS_REMOVED),
 ];
 
-/// Load-time reading of a global, project or repo document: an issue under a [`SOFT_KEYS`] path drops
-/// that key from `value` and comes back as a warning (the rest of the file still applies).
-/// Returns `(errors, warnings)`.
 pub fn lenient_issues(layer: Layer, value: &mut Value, stem: Option<&str>) -> (Vec<RawIssue>, Vec<RawIssue>) {
-    // `#rgb` reads as `#rrggbb`
     if let Some(c) = value.pointer_mut("/project/color")
         && let Some(h) = c.as_str().and_then(|s| s.strip_prefix('#'))
         && h.len() == 3
@@ -193,7 +172,6 @@ pub fn lenient_issues(layer: Layer, value: &mut Value, stem: Option<&str>) -> (V
     {
         *c = Value::String(format!("#{}", h.chars().flat_map(|ch| [ch, ch]).collect::<String>()));
     }
-    // `notifications.claude_needs_input` reads as `claude_blocked` (#433); the new key wins
     if let Some(n) = value.get_mut("notifications").and_then(Value::as_object_mut)
         && let Some(v) = n.remove("claude_needs_input")
     {
@@ -204,14 +182,11 @@ pub fn lenient_issues(layer: Layer, value: &mut Value, stem: Option<&str>) -> (V
         let raw = layer_issues(layer, value, stem);
         let mut again = false;
         for (k, (_, pattern, message)) in SOFT_KEYS.iter().enumerate().filter(|(_, (l, ..))| *l == layer) {
-            // last first: dropping an array item leaves the earlier indices valid; one entry can raise
-            // several issues, and a second drop would remove the item that shifted into its place
             let mut dropped: HashSet<&[String]> = HashSet::new();
             for r in raw.iter().rev() {
                 let hit = r.path.len() >= pattern.len()
                     && pattern.iter().zip(&r.path).all(|(p, s)| *p == "*" || p == s);
                 let path = &r.path[..pattern.len().min(r.path.len())];
-                // schema problems hide the follow-up checks, so validate again after a drop
                 if hit && !dropped.contains(path) && crate::path::remove(value, path) {
                     dropped.insert(path);
                     warnings.push((k, RawIssue::new(path, *message)));
@@ -220,14 +195,12 @@ pub fn lenient_issues(layer: Layer, value: &mut Value, stem: Option<&str>) -> (V
             }
         }
         if !again {
-            // in SOFT_KEYS order, whichever drop revealed them
             warnings.sort_by_key(|(k, _)| *k);
             return (raw, warnings.into_iter().map(|(_, w)| w).collect());
         }
     }
 }
 
-/// [`position`] for non-blocking issues.
 pub fn position_warnings(text: &str, parsed: Option<&Parsed>, issues: Vec<RawIssue>) -> Vec<ValidationIssue> {
     position(text, parsed, issues)
         .into_iter()
@@ -235,7 +208,6 @@ pub fn position_warnings(text: &str, parsed: Option<&Parsed>, issues: Vec<RawIss
         .collect()
 }
 
-/// Duplicate or missing ids in keyed lists, per layer.
 pub fn id_issues(value: &Value) -> Vec<RawIssue> {
     let mut out = Vec::new();
     let mut paths: Vec<&String> = index().by_id_paths().iter().collect();
@@ -263,10 +235,6 @@ pub fn id_issues(value: &Value) -> Vec<RawIssue> {
     }
     out
 }
-
-// ---------------------------------------------------------------------------------------------
-// Templates
-// ---------------------------------------------------------------------------------------------
 
 const PLAIN_ROOTS: &[&str] = &[
     "worktree",
@@ -311,7 +279,6 @@ fn placeholder_known(name: &str, extra: &[&str]) -> bool {
     let mut parts = name.splitn(2, '.');
     let root = parts.next().unwrap_or_default();
     let sub = parts.next();
-    // open namespaces: plugin settings, trigger events, plugin dir
     if matches!(root, "settings" | "event" | "payload") && sub.is_some() {
         return true;
     }
@@ -328,7 +295,6 @@ fn placeholder_known(name: &str, extra: &[&str]) -> bool {
     }
 }
 
-/// First unknown placeholder of a template string, as an error message.
 pub fn template_error(s: &str, extra: &[&str]) -> Option<String> {
     let bytes = s.as_bytes();
     let mut i = 0;
@@ -364,8 +330,6 @@ pub fn template_error(s: &str, extra: &[&str]) -> Option<String> {
 }
 
 const EDITOR_EXTRA: &[&str] = &["sock", "path", "file", "line", "cwd", "sid8"];
-/// Prompt-template variables beyond the common ones, as the shipped defaults use them. `{options}`:
-/// where the start options go (#357), filled by `Core::work_plan`.
 const PROMPT_EXTRA: &[&str] = &["options", "task", "file", "args", "workflow", "onto", "step", "total"];
 
 fn check_str(out: &mut Vec<RawIssue>, path: &[String], v: Option<&Value>, extra: &[&str]) {
@@ -403,7 +367,6 @@ fn check_layout(out: &mut Vec<RawIssue>, path: &[String], node: &Value) {
     }
 }
 
-/// Unknown `{placeholders}` in the template-typed settings of one document.
 pub fn template_issues(value: &Value) -> Vec<RawIssue> {
     let mut out = Vec::new();
     let s = |p: &[&str]| -> Vec<String> { p.iter().map(|x| (*x).to_owned()).collect() };
@@ -466,11 +429,6 @@ pub fn template_issues(value: &Value) -> Vec<RawIssue> {
     out
 }
 
-// ---------------------------------------------------------------------------------------------
-// Project file
-// ---------------------------------------------------------------------------------------------
-
-/// `[a-z0-9-]{1,40}`.
 pub fn valid_slug(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 40
@@ -492,7 +450,6 @@ fn dup_ids(out: &mut Vec<RawIssue>, base: &[String], list: Option<&Value>, what:
     }
 }
 
-/// Rules of the `[project]` table; `stem` is the file stem when known.
 pub fn project_issues(value: &Value, stem: Option<&str>) -> Vec<RawIssue> {
     let mut out = Vec::new();
     let Some(project) = value.get("project") else {
@@ -547,8 +504,6 @@ pub fn project_issues(value: &Value, stem: Option<&str>) -> Vec<RawIssue> {
     out
 }
 
-/// Rules of the global `[[sources]]` (ids: `id_issues`). Unknown projects and accounts are not
-/// errors: queries ignore them, fetches report the account.
 pub fn source_issues(value: &Value) -> Vec<RawIssue> {
     let mut out = Vec::new();
     let Some(Value::Array(sources)) = value.get("sources") else { return out };
@@ -581,10 +536,6 @@ pub fn source_issues(value: &Value) -> Vec<RawIssue> {
     out
 }
 
-// ---------------------------------------------------------------------------------------------
-// Cross references of the merged document
-// ---------------------------------------------------------------------------------------------
-
 pub(crate) fn ids_of(v: Option<&Value>) -> HashSet<String> {
     v.and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|e| e.get("id").and_then(Value::as_str).map(str::to_owned)).collect())
@@ -608,8 +559,6 @@ fn collect_profiles(node: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<Str
     }
 }
 
-/// Unknown preset / template / profile ids in the merged document. A template in `pending` (defined
-/// only by a repo file that is not trusted yet) is not unknown: it appears once the file is trusted.
 pub fn cross_issues(
     merged: &Value,
     project_default_template: Option<&str>,
@@ -663,12 +612,10 @@ pub fn cross_issues(
     out
 }
 
-/// `plugins.<id>` tables validated against the plugin's flat settings schema.
 pub fn plugin_issues(merged: &Value, fragments: &[(kelta_proto::ids::PluginId, Value)]) -> Vec<RawIssue> {
     let mut out = Vec::new();
     for (id, schema) in fragments {
         let Some(table) = get(merged, &["plugins".to_owned(), id.as_str().to_owned()]) else { continue };
-        // `x-kelta-secret` keys of the fragment, as `secret_issues` does for the static schema.
         for (k, prop) in schema.get("properties").and_then(Value::as_object).into_iter().flatten() {
             if prop.get("x-kelta-secret").and_then(Value::as_bool) == Some(true)
                 && table.get(k).is_some_and(raw_token)
@@ -693,10 +640,8 @@ pub fn plugin_issues(merged: &Value, fragments: &[(kelta_proto::ids::PluginId, V
     out
 }
 
-/// All checks that depend on one layer document only.
 pub fn layer_issues(layer: Layer, value: &Value, stem: Option<&str>) -> Vec<RawIssue> {
     let mut out = schema_issues(layer, value);
-    // structural problems make the follow-up checks noisy; report them first and alone
     if !out.is_empty() {
         return out;
     }
@@ -774,7 +719,6 @@ mod tests {
         let paths = |v: &Value| -> Vec<String> {
             layer_issues(Layer::Global, v, None).iter().map(|i| join_path(&i.path)).collect()
         };
-        // unknown projects and accounts are fine
         assert!(
             paths(&src(json!({"projects": ["gone"], "routes": [{"project": "gone", "repo": "x"}]})))
                 .is_empty()
@@ -792,7 +736,6 @@ mod tests {
         assert_eq!(paths(&rules), ["sources.0.tracker.repo_rules"]);
         let route = src(json!({"routes": [{"project": "api", "repo": "x"}]}));
         assert_eq!(paths(&route), ["sources.0.routes.0.project"]);
-        // global only
         let proj = json!({"project": {"id": "x", "name": "X"}, "sources": [{"id": "a", "tracker": {"account": "j"}}]});
         let issues = layer_issues(Layer::Project, &proj, Some("x"));
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -821,7 +764,6 @@ mod tests {
     #[test]
     fn soft_keys_are_dropped_as_warnings() {
         let paths = |v: &[RawIssue]| -> Vec<String> { v.iter().map(|i| join_path(&i.path)).collect() };
-        // `tools` that fails the schema, next to a bad colour hidden behind it until the first drop
         let doc = json!({"project": {"id": "x", "color": "red"}, "tools": [{"id": 3}]});
         let mut v = doc.clone();
         let (errors, warnings) = lenient_issues(Layer::Project, &mut v, Some("x"));
@@ -832,7 +774,6 @@ mod tests {
         let (errors, warnings) = lenient_issues(Layer::Repo, &mut v, None);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(warnings, [RawIssue::new(&["tools".to_owned()], REPO_TOOLS_PERSONAL)]);
-        // global `tools` is no soft key: its errors stay errors
         let mut v = json!({"tools": [{"id": 3}]});
         let (errors, warnings) = lenient_issues(Layer::Global, &mut v, None);
         assert!(!errors.is_empty() && warnings.is_empty());
@@ -857,10 +798,8 @@ mod tests {
         let path: Vec<String> = ["sources", "0", "status_colors", "In QA"].map(str::to_owned).into();
         assert_eq!(warnings, [RawIssue::new(&path, STATUS_COLOR)]);
         assert_eq!(v, json!({"sources": [source(json!({"Ready": "#ff8800"}))]}));
-        // IPC writes stay strict
         let bad = json!({"sources": [source(json!({"Ready": "orange"}))]});
         assert_eq!(layer_issues(Layer::Global, &bad, None).len(), 1);
-        // status colours take no project line
         let line = json!({"sources": [source(json!({"Ready": "line:teal"}))]});
         assert_eq!(layer_issues(Layer::Global, &line, None).len(), 1);
     }
@@ -883,7 +822,6 @@ mod tests {
 
     #[test]
     fn a_source_field_with_two_issues_or_no_id_drops_only_itself() {
-        // empty id plus a misspelt key: two issues on one entry; a missing id: one
         let fields = json!([{"id": "", "lable": "x"}, {"id": "cf_1"}, {"label": "Verified"}]);
         let mut v = json!({"sources": [{"id": "a", "tracker": {"account": "j"}, "fields": fields}]});
         let (errors, warnings) = lenient_issues(Layer::Global, &mut v, None);
@@ -962,7 +900,6 @@ mod tests {
         d["editor"]["default"] = json!("ghost");
         d["work"]["review_template"] = json!("ghost");
         assert_eq!(cross_issues(&d, Some("ghost"), &none).len(), 3);
-        // Defined by an untrusted repo file: not an error until it is trusted.
         assert_eq!(cross_issues(&d, Some("ghost"), &HashSet::from(["ghost".to_owned()])).len(), 1);
     }
 }

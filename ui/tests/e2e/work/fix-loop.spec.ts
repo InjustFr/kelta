@@ -1,5 +1,3 @@
-// Fix-loop e2e on the IPC mock: Flow 2 (feedback into the previous Claude conversation, keyboard
-// only) and a conflicted rebase (stopped → abort, then resolved → force push confirmation).
 import { expect, test, type Page } from '@playwright/test';
 
 import { dispatch, withTracker } from '../shell/helpers';
@@ -9,7 +7,6 @@ test.beforeEach(({ page }) => withTracker(page));
 const HARNESS = '/tests/e2e/work/harness/index.html';
 const SUBMIT = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
 
-/** Boots the harness on the kelta-tools project, whose first tab is the gh-12 work item (PR #13). */
 async function boot(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -28,7 +25,6 @@ async function boot(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** Runs an entry of the work menu (⌘.). */
 async function fromMenu(page: Page, name: RegExp | string): Promise<void> {
   await dispatch(page, 'work.menu');
   await page.getByRole('menu', { name: 'Work' }).getByRole('menuitem', { name }).click();
@@ -49,7 +45,6 @@ test('Flow 2: Fix with Claude sends the checked feedback into the previous conve
   await expect(sheet.getByLabel('Prompt')).toBeFocused();
   await expect(sheet.getByTestId('fix-resumes')).toContainText('Resumes conversation');
 
-  // Keyboard: Tab into the list, j to the review summary, Space unchecks it.
   await items.first().focus();
   await page.keyboard.press('j');
   await expect(items.nth(1)).toBeFocused();
@@ -70,8 +65,6 @@ test('Flow 2: Fix with Claude sends the checked feedback into the previous conve
   expect(sent.threads).toEqual(['PRRT_kwDOA1']);
   expect(sent.prompt).toContain('{file}');
 
-  // Claude is now working: a second send is held until it stops, never refused. What the first send
-  // showed is listed under "Seen before", unticked; the failed check stays ticked.
   await fromMenu(page, /Fix with Claude/);
   await expect(items).toHaveCount(3);
   await expect(sheet.getByText('Seen before')).toHaveCount(2);
@@ -101,7 +94,6 @@ test('a conflicted rebase stops, aborts, then resolves into a confirmed force pu
   const brief = (await lastCall(page, 'work_send')) as { files: { name: string; content: string }[] };
   expect(brief.files[0]!.name).toBe('conflicts.md');
   expect(brief.files[0]!.content).toContain('- `src/output.rs`');
-  // Claude resolves and stops (Stop hook): idle again.
   await page.evaluate(() => {
     const m = window.__keltaMock!;
     const s = m.state.sessions.find((x) => x.kind.type === 'claude' && x.project_id === 'kelta-tools')!;

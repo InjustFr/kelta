@@ -63,11 +63,9 @@
   } from './sections';
 
   let { projectId, tabId, paneId, content, focused }: PaneProps<'reviews'> = $props();
-  /** The pane's project; `null` in the rail's Reviews view, where each PR uses its own project. */
   const home = $derived(projectId === GLOBAL ? null : projectId);
 
   const scope = $derived(content.scope);
-  /** Team spans the repos of the projects a ticket source feeds: in a project's pane, only when one feeds it. */
   const sourceList = $derived(settings.value()?.sources ?? []);
   const teamOffered = $derived(
     scope.kind !== 'project' || sourceList.some((s) => s.projects.includes(scope.id)),
@@ -78,7 +76,6 @@
     team: reviews.list(scope, 'team'),
     authored: reviews.list(scope, 'authored'),
   });
-  /** The lists this pane shows (#401: every section on one list). */
   const shown = $derived([lists.review_requested, lists.authored, ...(teamOffered ? [lists.team] : [])]);
   const noData = $derived(shown.every((l) => !l.data));
   const firstError = $derived(shown.find((l) => l.error)?.error ?? null);
@@ -101,17 +98,14 @@
     });
   });
 
-  // ---- filters ------------------------------------------------------------------------------
   let filter = $state('');
   let repo = $state('');
   let filterInput = $state<HTMLInputElement>();
-  /** The toolbar's tag chip (#349). shortcut: per mount, not persisted. */
   let tagFilter = $state<string | null>(null);
 
   const items = (k: ReviewKind): ReviewItem[] => lists[k].data?.items ?? [];
   const allItems = $derived([...items('review_requested'), ...items('team'), ...items('authored')]);
   const repos = $derived([...new Set(allItems.map((i) => i.review.ref.repo))].sort());
-  /** No source feeds a project (of the scope) bound to a repository: the team sections stay empty. */
   const noTeamReach = $derived(
     settings.value() !== null &&
       !sourceList.some((s) =>
@@ -147,13 +141,11 @@
       .includes(needle);
   }
 
-  // ---- sections (#401) --------------------------------------------------------------------------
   type Line =
     | { type: 'section'; id: string; section: SectionId; label: string; count: number; open: boolean }
     | { type: 'none'; id: string; text: string }
     | { type: 'row'; id: string; s: Stacked; section: SectionId };
 
-  /** Sections whose fold the user flipped from its default. */
   let flipped = $state<SectionId[]>([]);
   const isOpen = (id: SectionId): boolean =>
     activeFilters.length > 0 || !!SECTIONS.find((s) => s.id === id)?.folded === flipped.includes(id);
@@ -194,7 +186,6 @@
   });
   const itemRows = $derived(lines.filter((l): l is Extract<Line, { type: 'row' }> => l.type === 'row'));
 
-  // ---- selection ----------------------------------------------------------------------------
   let selId = $state<string | null>(null);
   const cur = $derived(itemRows.find((r) => r.id === selId) ?? itemRows[0] ?? null);
   let vlist = $state<{ scrollToIndex(i: number): void }>();
@@ -205,7 +196,6 @@
     if (cur) vlist?.scrollToIndex(lines.indexOf(cur));
   });
 
-  // `p` on a ticket in the Tickets view (`ui.select`) lands on its PR here, its section opened.
   $effect(() => {
     const want = ui.select;
     if (want?.view !== 'reviews' || home !== null) return;
@@ -217,7 +207,6 @@
     ui.select = null;
   });
 
-  /** Enter: the brief beside the list (under it in a narrow pane) takes the keyboard. */
   async function focusDetail(): Promise<void> {
     detailShown = true;
     await tick();
@@ -246,7 +235,6 @@
     void openFrom(projectId, item.project_ids, { kind: 'review_detail', review: item.review.ref });
   }
 
-  /** My PR's work item (by `pr_url`), for Merge when ready. */
   function workOf(item: ReviewItem): WorkItem | null {
     return work.all.find((w) => w.pr_url === item.review.url && w.state.kind !== 'finished') ?? null;
   }
@@ -259,7 +247,6 @@
     else toasts.info(t('Merge when ready: only for my PRs with a work item'));
   }
 
-  /** `v` (#417): my PR's work since my last look; someone's PR, its diff. */
   function viewChanges(item: ReviewItem): void {
     const w = item.review.kind === 'authored' ? workOf(item) : null;
     void (w ? runWorkAction('review_delta', w) : viewPrChanges(item.review.ref));
@@ -267,7 +254,6 @@
 
   const NOT_MINE = msg('Only on pull requests by others');
 
-  /** `c` (#417): a comment on someone's PR. */
   function comment(item: ReviewItem): void {
     if (item.review.kind === 'authored') toasts.info(`${t('Comment')}: ${t(NOT_MINE)}`);
     else ui.openSheet('reviews.comment', { review: item.review.ref });
@@ -279,7 +265,6 @@
 
   const selectedRect = () => root?.querySelector('.row.selected')?.getBoundingClientRect();
 
-  // ---- local tags (#349) ----------------------------------------------------------------------
   let tagMenu = $state<{ x: number; y: number; key: string } | null>(null);
 
   function openTags(item: ReviewItem): void {
@@ -287,7 +272,6 @@
     tagMenu = { x: (r?.left ?? 16) + 24, y: (r?.bottom ?? 40) + 2, key: reviewKey(item.review.ref) };
   }
 
-  // ---- nudge (my PRs) -------------------------------------------------------------------------
   let nudgeMenu = $state<{ x: number; y: number; item: ReviewItem } | null>(null);
 
   function openNudge(item: ReviewItem): void {
@@ -330,7 +314,6 @@
     }
   }
 
-  /** `?` opens the key panel, `?` again or its button the full key list (#437). */
   let keysPanel = $state(false);
   let keysOpen = $state(false);
   function allKeys(): void {
@@ -338,13 +321,11 @@
     keysOpen = true;
   }
   const hints = reviewsKeys();
-  /** Space shows or hides the detail (#440); per mount, like the Tickets split. */
   let detailShown = $state(true);
 
   function onkeydown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
     if (target.closest('input, textarea, select, [role="dialog"]')) return;
-    // `?`'s key panel goes with the next key (#437); Esc only closes it.
     if (keysPanel && e.key !== '?' && e.key !== 'Shift') {
       keysPanel = false;
       if (e.key === 'Escape') {
@@ -353,7 +334,6 @@
       }
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // The brief runs its own keys; Esc hands the keyboard back to the list.
     if (side?.contains(target)) {
       if (e.key === 'Escape') {
         root?.focus();
@@ -424,10 +404,8 @@
     e.preventDefault();
   }
 
-  // ---- the row's actions (#397): every key in the `⋯` menu (right click too) -----------------
   let more = $state.raw<{ x: number; y: number; actions: RowAction[]; lit?: boolean } | null>(null);
 
-  /** `⌘.` (#404), from the list or the brief: the selected row's menu, under its `⋯`. */
   function menuKey(): boolean {
     if (!cur) return false;
     more = {
@@ -500,7 +478,6 @@
   }
 </script>
 
-<!-- One list query per focus (not a get per row): it also brings back PRs updated after my review. -->
 <svelte:window onfocus={() => void reviews.load(scope, 'review_requested', true)} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -515,7 +492,6 @@
   use:onActions={menuKey}
   use:onRefresh={refresh}
 >
-  <!-- k-toolbar: its selects keep their label for screen readers only. -->
   <header class="bar k-toolbar">
     <TagFilter
       kind="prs"
@@ -532,7 +508,6 @@
       />
     {/if}
     {#if Number.isFinite(fetchedAt)}
-      <!-- shortcut: the age is computed on render (no timers), it ages with the next re-render. -->
       <span class="asof" data-testid="reviews-asof"
         >{t('Updated {ago}', { ago: relativeTime(fetchedAt) })}</span
       >
@@ -676,7 +651,6 @@
                     <span class="mapcell"
                       >{#if map}<ChangeMap {map} />{/if}</span
                     >
-                    <!-- Someone's PR: the button is what Enter runs. Mine: the Queue's step as words, it is acted on there. -->
                     <span class="next">
                       {#if mine}
                         {@const step = ownStep(rv)}
@@ -710,12 +684,9 @@
         {#if detailShown}
           <aside class="side" bind:this={side} aria-label={t('Review detail')}>
             {#if cur}
-              <!-- The PR's project runs its actions (fix, review locally); a PR no project binds uses the active one. -->
               {@const pid = home ?? cur.s.item.project_ids[0] ?? projects.activeId}
               {#if pid}
-                <!-- Keyed: the "PR changed" banner and an open dialog belong to one PR. -->
                 {#key cur.id}
-                  <!-- A crash in one PR's detail stays in the side panel; the list keeps working. -->
                   <svelte:boundary
                     onerror={(e) => console.error(`[kelta] review detail ${cur.id} crashed`, e)}
                   >
@@ -797,7 +768,7 @@
 <style>
   .pane {
     container: reviews / inline-size;
-    position: relative; /* places the key panel */
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -835,8 +806,6 @@
     font-size: var(--k-font-size-sm);
   }
 
-  /* The list, and the selected PR's brief beside it (as Now, #399): 340px, 300px below 1180px, under
-     the list below 900px. */
   .body {
     flex: 1;
     min-height: 0;
@@ -868,7 +837,6 @@
     background: var(--surface-3);
   }
 
-  /* number, title and state, the change map, the next step, the age, the row's menu: one grid for header and rows. */
   .grid {
     display: grid;
     grid-template-columns: 60px minmax(0, 1fr) 170px 110px 48px 24px;
@@ -982,7 +950,6 @@
     padding-block: var(--k-space-2);
   }
 
-  /* Yours (#419): their next step is in the Queue, so the words are quieter. */
   .row.dim .ttl {
     color: var(--ink-2);
   }
@@ -1014,7 +981,6 @@
     min-width: 0;
   }
 
-  /* Titles wrap to two lines instead of one cut line (as Now, #399). */
   .ttl {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -1069,7 +1035,6 @@
     max-width: 100%;
   }
 
-  /* The Queue's next-step look (InboxPane). */
   .act {
     max-width: 100%;
     padding: 3px var(--k-space-2);
@@ -1124,8 +1089,6 @@
     }
   }
 
-  /* Narrow: the brief stacks under the list, which keeps at least half the height. Pane widths: the
-     window minus the 64px compact rail (835 = a 900px window, 1115 = 1180px). */
   @container reviews (max-width: 835px) {
     .body {
       display: flex;

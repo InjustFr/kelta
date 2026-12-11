@@ -1,12 +1,5 @@
 name: release
 
-# Runs when a vX.Y.Z tag is pushed. The tag goes on the merged release PR (scripts/release.mjs: semantic-release reads
-# the conventional commits since the last tag, sets the version with scripts/set-version.py and prepends the notes to
-# CHANGELOG.md), so the tagged commit already carries the version: the run checks that, then builds it: deb + AppImage
-# for amd64 and arm64, the Apple silicon dmg (no Intel Macs), the signed updater bundles. The publish job creates the
-# GitHub release with all of them and latest.json at once, so releases/latest never lacks its manifest, then runs
-# nightly.yml on the release commit. A failed build leaves the tag without a release: re-run the failed jobs, or
-# run this workflow by hand with `tag` set to it.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
@@ -23,7 +16,7 @@ concurrency:
 
 permissions:
   contents: read
-  packages: read # the ghcr.io/injustfr/kelta-ci image
+  packages: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -57,7 +50,6 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    # The prebuilt image (ci-image.yml, amd64 + arm64) has the system packages and the Rust toolchain.
     container:
       image: ghcr.io/injustfr/kelta-ci:latest
       credentials:
@@ -76,14 +68,13 @@ jobs:
           appstreamcli validate --no-net packaging/linux/dev.kelta.Kelta.metainfo.xml
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          shared-key: release # nightly and release share their release builds
+          shared-key: release
           cache-on-failure: true
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
-      # The signing key only reaches this step.
       - env:
           KELTA_VERSION: ${{ needs.version.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -112,7 +103,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
         with:
           toolchain: 1.99.0
-      # The nightly's key: both build the Apple silicon host target into target/release.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: release-host
@@ -140,7 +130,6 @@ jobs:
             export APPLE_SIGNING_IDENTITY=-
           fi
           bash packaging/build.sh
-      # Versioned name, as the nightly's: latest.json lists it for darwin-aarch64 only.
       - run: |
           out=target/release/bundle
           mkdir dist && cp "$out"/dmg/*.dmg dist/
@@ -157,8 +146,8 @@ jobs:
     needs: [version, linux, macos]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # the release assets
-      actions: write # gh workflow run nightly.yml
+      contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
@@ -172,7 +161,6 @@ jobs:
           pattern: release-*
           path: dist
           merge-multiple: true
-      # Raised by 2 MB in 1.8.0 for the bundled Nerd Font symbols (#528, 1.2 MB woff2).
       - name: Size budgets
         run: |
           for f in dist/*.dmg; do [ "$(stat -c %s "$f")" -le 23068672 ] || { echo "$f over 22 MB"; exit 1; }; done

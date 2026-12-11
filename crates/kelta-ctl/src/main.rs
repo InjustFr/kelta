@@ -1,15 +1,3 @@
-//! kelta-ctl (L7): tiny CLI used by Claude hooks, compositor keybindings and scripts (SPEC §8).
-//!
-//! Depends only on std + serde + serde_json + rustix. Speaks the ctl socket wire format of
-//! `kelta_proto::ctl` (one JSON line per request/response) without linking kelta-proto.
-//!
-//! - `hook` reads ≤ 1 MiB of stdin, relays it with `KELTA_SESSION_ID` / `KELTA_HOOK_TOKEN` to
-//!   `KELTA_SOCK` and ALWAYS exits 0, silently. `hook --outside` (the user-scope hook, #345) relays it
-//!   as a session Kelta did not start, with its parent pid; inside a Kelta pane it does nothing.
-//! - `statusline` relays Claude's statusline JSON the same way without waiting for an answer, then
-//!   runs the user's own statusline (`KELTA_USER_STATUSLINE`) on the same stdin and prints its output.
-//! - Other commands print the JSON result on stdout (exit 0) or the JSON error on stderr (exit 1).
-
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -38,9 +26,7 @@ const USAGE: &str = "usage: kelta-ctl <command>
   version                                  print versions";
 
 const PROTOCOL: u32 = 1;
-/// Hook stdin cap (PLUGINS §8).
 const MAX_HOOK_STDIN: u64 = 1024 * 1024;
-/// Response line cap.
 const MAX_RESPONSE: u64 = 16 * 1024 * 1024;
 const HOOK_TIMEOUT: Duration = Duration::from_secs(2);
 /// Claude waits on the statusline: the relay never holds it longer than this.
@@ -51,7 +37,6 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("hook") => {
-            // Never fail Claude: every error is swallowed.
             let _ = if args.get(1).is_some_and(|a| a == "--outside") { outside_hook() } else { hook() };
             ExitCode::SUCCESS
         }
@@ -72,9 +57,6 @@ fn main() -> ExitCode {
     }
 }
 
-// ---- socket ------------------------------------------------------------------------------------
-
-/// `KELTA_SOCK`, else the default runtime location (ARCHITECTURE §2.1).
 fn socket_path() -> PathBuf {
     if let Some(p) = std::env::var_os("KELTA_SOCK").filter(|p| !p.is_empty()) {
         return PathBuf::from(p);
@@ -92,7 +74,6 @@ fn runtime_dir() -> PathBuf {
     PathBuf::from(format!("/tmp/kelta-{uid}"))
 }
 
-/// Send one request line and read one response line.
 fn request(req: &Value, timeout: Duration) -> Result<Value, String> {
     let path = socket_path();
     let mut stream = UnixStream::connect(&path)
@@ -123,8 +104,6 @@ fn envelope(cmd: &str, fields: Value) -> Value {
     Value::Object(m)
 }
 
-// ---- hook --------------------------------------------------------------------------------------
-
 fn hook() -> Result<(), String> {
     let session = std::env::var("KELTA_SESSION_ID").map_err(|_| "KELTA_SESSION_ID unset")?;
     let token = std::env::var("KELTA_HOOK_TOKEN").map_err(|_| "KELTA_HOOK_TOKEN unset")?;
@@ -136,7 +115,6 @@ fn hook() -> Result<(), String> {
     request(&req, HOOK_TIMEOUT).map(|_| ())
 }
 
-/// The user-scope hook: skipped in a Kelta pane, whose Claude reports through its own hooks.
 fn outside_hook() -> Result<(), String> {
     if std::env::var_os("KELTA_SESSION_ID").is_some_and(|s| !s.is_empty()) {
         return Ok(());
@@ -147,7 +125,6 @@ fn outside_hook() -> Result<(), String> {
     request(&envelope("outside_hook", json!({ "payload": payload, "pid": pid })), HOOK_TIMEOUT).map(|_| ())
 }
 
-/// ≤ 1 MiB of stdin, a JSON object.
 fn hook_stdin() -> Result<Value, String> {
     let mut input = Vec::new();
     std::io::stdin().lock().take(MAX_HOOK_STDIN + 1).read_to_end(&mut input).map_err(|e| e.to_string())?;
@@ -161,17 +138,13 @@ fn hook_stdin() -> Result<Value, String> {
     Ok(payload)
 }
 
-// ---- statusline --------------------------------------------------------------------------------
-
 fn statusline() -> ExitCode {
     let mut input = Vec::new();
     let _ = std::io::stdin().lock().take(MAX_HOOK_STDIN).read_to_end(&mut input);
-    // Never fail the user's statusline: a relay error is swallowed.
     let _ = relay_status(&input);
     let Some(cmd) = std::env::var("KELTA_USER_STATUSLINE").ok().filter(|c| !c.trim().is_empty()) else {
         return ExitCode::SUCCESS;
     };
-    // stdout is inherited: the user's output reaches Claude byte for byte.
     #[allow(clippy::disallowed_methods)] // allowlisted: runs in Claude's environment (a hook), already clean
     let child =
         std::process::Command::new("/bin/sh").arg("-c").arg(cmd).stdin(std::process::Stdio::piped()).spawn();
@@ -185,7 +158,6 @@ fn statusline() -> ExitCode {
     }
 }
 
-/// One `hook` frame named `Status`, fire-and-forget (Kelta's answer is not read).
 fn relay_status(input: &[u8]) -> Result<(), String> {
     let session = std::env::var("KELTA_SESSION_ID").map_err(|_| "KELTA_SESSION_ID unset")?;
     let token = std::env::var("KELTA_HOOK_TOKEN").map_err(|_| "KELTA_HOOK_TOKEN unset")?;
@@ -198,13 +170,10 @@ fn relay_status(input: &[u8]) -> Result<(), String> {
     ))
     .map_err(|e| e.to_string())?;
     line.push(b'\n');
-    // shortcut: connect() itself has no timeout (a full listen backlog would block on Linux); Kelta accepts in a loop.
     let mut stream = UnixStream::connect(socket_path()).map_err(|e| e.to_string())?;
     stream.set_write_timeout(Some(STATUSLINE_TIMEOUT)).map_err(|e| e.to_string())?;
     stream.write_all(&line).map_err(|e| e.to_string())
 }
-
-// ---- commands ----------------------------------------------------------------------------------
 
 fn absolute(p: &str) -> Result<PathBuf, String> {
     if p.is_empty() {
@@ -213,8 +182,6 @@ fn absolute(p: &str) -> Result<PathBuf, String> {
     std::path::absolute(Path::new(p)).map_err(|e| format!("{p}: {e}"))
 }
 
-/// `file[:line]` → (absolute file, line). A trailing `:<digits>` is a line unless the whole
-/// argument names an existing file.
 fn file_and_line(arg: &str) -> Result<(PathBuf, Option<u32>), String> {
     if let Some((file, line)) = arg.rsplit_once(':')
         && !file.is_empty()
@@ -226,7 +193,6 @@ fn file_and_line(arg: &str) -> Result<(PathBuf, Option<u32>), String> {
     Ok((absolute(arg)?, None))
 }
 
-/// Split `rest` into positionals and `--flag value` / `--flag=value` options.
 fn parse_opts(rest: &[String], known: &[&str]) -> Result<(Vec<String>, Map<String, Value>), String> {
     let mut pos = Vec::new();
     let mut opts = Map::new();
@@ -262,8 +228,6 @@ fn none(pos: &[String]) -> Result<(), String> {
     if pos.is_empty() { Ok(()) } else { Err(format!("unexpected argument {:?}", pos[0])) }
 }
 
-/// Show the repo config and its hash, ask for confirmation, return the hash. Kelta trusts the
-/// file only if it still hashes to this (SETTINGS §4): what is trusted is what was read here.
 fn review_trust(file: &Path) -> Result<String, String> {
     let text = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let hash = sha256_hex(&text);
@@ -286,7 +250,6 @@ fn review_trust(file: &Path) -> Result<String, String> {
     Ok(hash)
 }
 
-/// SHA-256 (FIPS 180-4), inline: kelta-ctl links only std + serde + serde_json + rustix.
 fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -334,7 +297,6 @@ fn sha256_hex(data: &[u8]) -> String {
     h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
-/// Build the request for a non-hook command.
 fn build(args: &[String]) -> Result<Value, String> {
     let cmd = args[0].as_str();
     let rest = &args[1..];

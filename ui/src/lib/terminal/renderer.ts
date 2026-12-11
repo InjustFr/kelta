@@ -7,7 +7,6 @@ import type { Renderer } from '$lib/gen';
 export type RendererChoice = 'webgl' | 'dom';
 export type RenderPlatform = 'macos' | 'linux';
 
-/** Hard cap of concurrent WebGL contexts. */
 export const MAX_WEBGL_CONTEXTS = 8;
 
 export function chooseRenderer(
@@ -30,7 +29,6 @@ export function chooseRenderer(
 
 let contexts = 0;
 
-/** Reserves a WebGL context slot. Returns false when the cap is reached. */
 export function acquireWebglContext(cap: number = MAX_WEBGL_CONTEXTS): boolean {
   if (contexts >= cap) return false;
   contexts += 1;
@@ -45,14 +43,12 @@ export function activeWebglContexts(): number {
   return contexts;
 }
 
-/** Test helper. */
 export function resetWebglContextsForTests(): void {
   contexts = 0;
 }
 
 let webglProbe: boolean | null = null;
 
-/** WebGL capability probe (cached): can a WebGL2 context be created at all? */
 export function webglSupported(): boolean {
   if (webglProbe !== null) return webglProbe;
   try {
@@ -67,10 +63,6 @@ export function webglSupported(): boolean {
   return webglProbe;
 }
 
-/**
- * Linux first-run probe verdict (§9.2): suggest WebGL when it renders ≥ 55 fps while DOM stays
- * under 45 fps in the scroll test.
- */
 export function probeVerdict(webglFps: number, domFps: number): 'suggest-webgl' | 'keep-dom' {
   return webglFps >= 55 && domFps < 45 ? 'suggest-webgl' : 'keep-dom';
 }

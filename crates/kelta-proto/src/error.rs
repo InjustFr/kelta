@@ -1,10 +1,6 @@
-//! `KeltaError`: the single error type crossing crate boundaries and the IPC wire
-//! (ARCHITECTURE §4, §12.1). `IpcError` on the wire == `KeltaError`.
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Error category. Serialized in `snake_case` (`"not_found"`, `"needs_auth"`, ...).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
@@ -53,14 +49,11 @@ impl std::fmt::Display for ErrorCode {
     }
 }
 
-/// The error returned by every fallible service method and Tauri command.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, thiserror::Error)]
 #[error("{code}: {message}")]
 pub struct KeltaError {
     pub code: ErrorCode,
     pub message: String,
-    /// Structured detail, e.g. `{"fields": [...]}` for `NeedsFields`, `{"candidates": [...]}` for an
-    /// ambiguous `tracker_move`, `{"files": [...]}` for `Dirty`, `{"permission": "..."}` for `PermissionDenied`.
     #[serde(default)]
     pub detail: Option<serde_json::Value>,
     #[serde(default)]
@@ -68,7 +61,6 @@ pub struct KeltaError {
     pub retry_after_ms: Option<u64>,
 }
 
-/// Crate-wide result alias.
 pub type Result<T, E = KeltaError> = std::result::Result<T, E>;
 
 impl KeltaError {

@@ -1,7 +1,3 @@
-// Live web tools, keyed by tool instance id. Web panes only carry the instance id, so the URL
-// and embed mode come from `tool_open` results (UI-opened tools) and from the backend's
-// `kelta.tool_handle` / `kelta.tool_exited` relays (`plugin.event` with the tool instance id).
-
 import type { EmbedMode, JsonValue, ProjectId, ToolHandle, ToolId, WebLifecycle } from '$lib/gen';
 import { onUiEvent } from '$lib/ipc/events';
 
@@ -42,7 +38,6 @@ export function forgetWebTool(instanceId: string): void {
   delete webTools[instanceId];
 }
 
-/** Applies a relayed `plugin.event`; returns false when it is not a web tool event. */
 export function applyWebToolEvent(instanceId: string, name: string, payload: JsonValue): boolean {
   const p = (payload ?? {}) as Record<string, JsonValue>;
   if (name === TOOL_HANDLE_EVENT) {

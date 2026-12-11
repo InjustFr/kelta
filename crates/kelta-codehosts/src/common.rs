@@ -1,5 +1,3 @@
-//! Helpers shared by the code hosts: remote URL parsing, linked ticket keys.
-
 use std::sync::OnceLock;
 
 use kelta_proto::error::{ErrorCode, KeltaError};
@@ -16,9 +14,6 @@ fn default_ticket_regex() -> Option<&'static Regex> {
     DEFAULT.get_or_init(|| Regex::new(&ReviewsSettings::default().ticket_key_regex).ok()).as_ref()
 }
 
-/// Process-wide `reviews.ticket_key_regex` (the `ProviderFactory` signature carries no settings;
-/// core calls this at startup and on settings reload). Invalid patterns are rejected and the
-/// previous one stays in effect.
 pub fn set_ticket_key_regex(pattern: &str) -> Result<(), KeltaError> {
     let re =
         Regex::new(pattern).map_err(|e| KeltaError::invalid(format!("reviews.ticket_key_regex: {e}")))?;
@@ -26,7 +21,6 @@ pub fn set_ticket_key_regex(pattern: &str) -> Result<(), KeltaError> {
     Ok(())
 }
 
-/// Ticket keys found in `parts` (branch, title, ...), in order of appearance, without duplicates.
 pub fn linked_tickets(parts: &[&str]) -> Vec<String> {
     let guard = TICKET_RE.read();
     let re: &Regex = match guard.as_ref() {
@@ -48,12 +42,9 @@ pub fn linked_tickets(parts: &[&str]) -> Vec<String> {
     out
 }
 
-/// Number of log lines kept per failed check (FLOW §4.2).
 pub const LOG_TAIL_LINES: usize = 80;
-/// Failed checks whose logs are fetched (each is one request).
 pub const MAX_LOGS: usize = 5;
 
-/// A job-log line without ANSI CSI / OSC sequences and `\r` progress overwrites.
 pub fn clean_log_line(line: &str) -> String {
     static RE: OnceLock<Option<Regex>> = OnceLock::new();
     let re = RE.get_or_init(|| Regex::new(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)").ok());
@@ -61,12 +52,10 @@ pub fn clean_log_line(line: &str) -> String {
     l.trim_end_matches('\r').rsplit('\r').next().unwrap_or("").to_owned()
 }
 
-/// The last `LOG_TAIL_LINES` of `lines`, joined.
 pub fn log_tail(lines: &[String]) -> String {
     lines[lines.len().saturating_sub(LOG_TAIL_LINES)..].join("\n")
 }
 
-/// FLOW §6 wording for a feedback read the host refused or could not serve.
 pub fn feedback_error(host: &str, what: &str, scope: &str) -> impl Fn(KeltaError) -> KeltaError {
     move |e| match e.code {
         ErrorCode::PermissionDenied => KeltaError::new(
@@ -80,8 +69,6 @@ pub fn feedback_error(host: &str, what: &str, scope: &str) -> impl Fn(KeltaError
     }
 }
 
-/// `owner/name` as an encoded URL path (`owner/name`): exactly two plain segments, never `.`/`..`.
-/// Repo strings come from the UI and are put into URLs.
 pub fn repo_path(repo: &str) -> Result<String, KeltaError> {
     match repo.split_once('/') {
         Some((a, b))

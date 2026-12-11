@@ -1,8 +1,3 @@
-// Schema-driven form model: turns the flattened settings JSON Schema (`schema/settings.schema.json`,
-// annotated with `x-kelta-*`) into field kinds. No per-key code lives in the renderer; the only
-// key-aware tables here are presentation hints (template placeholders, acronyms); the words per key
-// live in `../copy`.
-
 import type { JsonValue } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 
@@ -64,7 +59,6 @@ const X_KEYS = [
   'x-kelta-merge',
 ] as const;
 
-/** Removes the `null` alternative of an optional field (`T | null`). */
 export function resolve(node: SchemaNode): Resolved {
   let nullable = false;
   let cur: SchemaNode = node;
@@ -152,8 +146,6 @@ export function fieldKind(input: SchemaNode): FieldKind {
   }
 }
 
-/** Child property schemas of a group. With the group's `path`: keys meant for another OS drop out and the
- *  copy table's `order` comes first. Then scalars before nested structures, each A→Z. Deprecated keys still load, unshown. */
 export function childEntries(node: SchemaNode, path?: string): [string, SchemaNode][] {
   const props = resolve(node).node.properties ?? {};
   const copyOf = (key: string): CopyEntry | undefined =>
@@ -168,14 +160,12 @@ export function childEntries(node: SchemaNode, path?: string): [string, SchemaNo
     .sort(([ka, a], [kb, b]) => order(ka) - order(kb) || weight(a) - weight(b) || ka.localeCompare(kb));
 }
 
-/** Schema of a map's values / a list's items. */
 export function entrySchema(node: SchemaNode): SchemaNode | null {
   const r = resolve(node).node;
   if (r.items) return resolve(r.items).node;
   return valueSchema(r);
 }
 
-/** Variant alternatives: `[propertyName, propertySchema]` per alternative. */
 export function variantOptions(node: SchemaNode): [string, SchemaNode][] {
   const r = resolve(node).node;
   return (r.anyOf ?? r.oneOf ?? []).flatMap((a) => {
@@ -191,7 +181,6 @@ export interface EnumOption {
   description?: string;
 }
 
-/** `app.language` values, named in their own language. */
 export const LANGUAGE_NAMES: Record<string, string> = { en: 'English', fr: 'Français', de: 'Deutsch' };
 
 export function enumOptions(node: SchemaNode, path?: string): EnumOption[] {
@@ -209,13 +198,11 @@ export function enumOptions(node: SchemaNode, path?: string): EnumOption[] {
   });
 }
 
-/** Label of a settings key: its copy entry, else its name. */
 export function labelOf(path: string): string {
   const label = COPY[path]?.label;
   return label ? t(label) : titleOf(splitPath(path).at(-1) ?? path);
 }
 
-/** Help of a settings key: its copy entry, else its doc comment. */
 export function helpOf(path: string, node: SchemaNode): string {
   const help = COPY[path]?.help;
   return help ? t(help) : descriptionOf(node);
@@ -244,7 +231,6 @@ const ACRONYMS: Record<string, string> = {
   regex: 'regex',
 };
 
-/** `max_live_views` → "Max live views". */
 export function titleOf(key: string): string {
   const words = key.split(/[_\-\s]+/).filter(Boolean);
   const out = words.map((w, i) => ACRONYMS[w] ?? (i === 0 ? w[0]!.toUpperCase() + w.slice(1) : w));
@@ -256,8 +242,6 @@ export function descriptionOf(node: SchemaNode): string {
   return text && t(text);
 }
 
-// ---- annotations ------------------------------------------------------------------------------
-
 export interface PathInfo {
   scope: string[];
   exec: boolean;
@@ -267,7 +251,6 @@ export interface PathInfo {
   known: boolean;
 }
 
-/** Child schema of `node` for a path segment (property, map value, or union member). */
 function childOf(node: SchemaNode, seg: string): SchemaNode | null {
   const direct = node.properties?.[seg];
   if (direct) return direct;
@@ -280,7 +263,6 @@ function childOf(node: SchemaNode, seg: string): SchemaNode | null {
   return null;
 }
 
-/** Annotation lookup mirroring `kelta_config::schema::SchemaIndex::info`. */
 export function infoAt(root: SchemaNode, segs: readonly string[]): PathInfo {
   let scope = ['global', 'project'];
   let exec = false;
@@ -311,7 +293,6 @@ export function nodeAt(root: SchemaNode, segs: readonly string[]): SchemaNode | 
   return cur;
 }
 
-/** Repo-local allowed keys (SETTINGS §4); mirrors `kelta_proto::settings::REPO_ALLOWED_KEYS`. */
 export const REPO_ALLOWED_KEYS: readonly string[] = [
   'triggers',
   'session_templates',
@@ -329,12 +310,9 @@ export function repoAllows(path: string): boolean {
   return REPO_ALLOWED_KEYS.some((k) => path === k || path.startsWith(`${k}.`));
 }
 
-/** Allowed at the repo layer, or a parent of an allowed key (shown as a heading). */
 export function repoRelevant(path: string): boolean {
   return repoAllows(path) || REPO_ALLOWED_KEYS.some((k) => k.startsWith(`${path}.`));
 }
-
-// ---- template hints ---------------------------------------------------------------------------
 
 const TEMPLATE_PATTERNS: RegExp[] = [
   /^worktree\.(root|branch_template)$/,
@@ -348,15 +326,10 @@ export function isTemplatePath(path: string): boolean {
   return TEMPLATE_PATTERNS.some((p) => p.test(path));
 }
 
-// ---- toggle hints -----------------------------------------------------------------------------
-
-/** Two-value keys edited as a toggle: [value when on, value when off]. */
 export const TOGGLE_VALUES: Record<string, readonly [on: string, off: string]> = {
   'terminal.session_host': ['daemon', 'inprocess'],
   'terminal.shell_integration': ['auto', 'off'],
 };
-
-// ---- traversal --------------------------------------------------------------------------------
 
 export interface LeafField {
   segs: string[];
@@ -365,8 +338,6 @@ export interface LeafField {
   kind: FieldKind;
 }
 
-/** Flattens `roots` (top-level keys) into editable fields; groups are expanded, a root meant for another OS
- *  drops out, and the copy table's `order` runs across roots (a section's groups can mix several roots). */
 export function leafFields(schema: SchemaNode, roots: readonly string[]): LeafField[] {
   const out: LeafField[] = [];
   const visit = (segs: string[], node: SchemaNode): void => {
@@ -382,10 +353,9 @@ export function leafFields(schema: SchemaNode, roots: readonly string[]): LeafFi
     if (node && onThisPlatform(COPY[root])) visit([root], node);
   }
   const order = (path: string): number => COPY[path]?.order ?? Number.MAX_SAFE_INTEGER;
-  return out.sort((a, b) => order(a.path) - order(b.path)); // stable: unordered keys keep their place
+  return out.sort((a, b) => order(a.path) - order(b.path));
 }
 
-/** Default value of a field (schema default, or an empty value of its kind). */
 export function defaultOf(node: SchemaNode): JsonValue {
   const r = resolve(node).node;
   if (r.default !== undefined) return r.default;

@@ -1,45 +1,28 @@
-//! ActionId catalog with platform default chords (SPEC §4). Exported to `ui/src/lib/gen/actions.ts`.
-//!
-//! Chord syntax: lowercase modifiers `ctrl`, `shift`, `alt`/`opt`, `cmd`, `mod` joined with `+`, then a
-//! key named after `KeyboardEvent.code` semantics (`k`, `1`, `]`, `enter`, `left`, `pagedown`, `,`).
-
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-/// Action id: a built-in id from [`ACTIONS`] or `plugin.command.<command-id>`.
 pub type ActionId = String;
 
-/// Where an action may be triggered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionContext {
-    /// Anywhere, including terminals.
     Global,
-    /// Anywhere but a text field: ticket views and terminals (`work.start`, #441).
     NoTextField,
-    /// Anywhere but a terminal: a focused terminal keeps the chord (`session.stop`'s ⌘., #654).
     NoTerminal,
-    /// Editor pane.
     Editor,
-    /// Terminal pane.
     Terminal,
-    /// Inside a page (Home, Workflows, a work page: `[data-page]`), outside its text fields, menus and dialogs: plain keys (#661).
     Page,
-    /// Not bound in-app (compositor / `kelta-ctl`).
     External,
 }
 
-/// One catalog entry.
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionMeta {
     pub id: &'static str,
     pub label: &'static str,
     pub mac: &'static [&'static str],
-    /// Linux chords when the rule of [`ActionMeta::linux`] does not apply (Cmd+Ctrl chords); `None` derives them.
     #[serde(skip)]
     pub linux_override: Option<&'static [&'static str]>,
-    /// Key after the app-prefix.
     pub prefix: Option<&'static str>,
     pub context: ActionContext,
 }
@@ -69,9 +52,6 @@ macro_rules! a {
 }
 
 impl ActionMeta {
-    /// Linux default chords (`keys.linux_modifier = "ctrl_shift"`, #541): Cmd → Ctrl+Shift, so no default is a plain
-    /// Ctrl chord a terminal needs. Cmd+Shift+X takes Ctrl+Alt+Shift+X when an action has Cmd+X (#525), Cmd+Alt+X always.
-    /// With `"super"` the UI uses `mac` as is.
     pub fn linux(&self) -> Vec<String> {
         if let Some(chords) = self.linux_override {
             return chords.iter().map(|c| (*c).to_owned()).collect();
@@ -92,15 +72,11 @@ impl ActionMeta {
     }
 }
 
-/// Built-in actions. Plugin commands use ids `plugin.command.<command-id>`.
 pub const ACTIONS: &[ActionMeta] = &[
     a!("palette.open", "Find work", ["cmd+k"], Some(":"), Global),
     a!("project.switcher", "Switch project", ["cmd+p"], Some("p"), Global),
-    // The switcher filtered to closed projects (#363).
     a!("project.open", "Open project…", [], None, Global),
     a!("project.new", "Add project", [], None, Global),
-    // shortcut: `project.goto.N` selects sidebar tab N (any project); the id is misnamed but keeps
-    // `[keys.bindings]` overrides valid. Rename it with an alias in `lib/keys/manager.ts` if that matters.
     a!("project.goto.1", "Terminal 1", ["cmd+1"], Some("1"), Global),
     a!("project.goto.2", "Terminal 2", ["cmd+2"], Some("2"), Global),
     a!("project.goto.3", "Terminal 3", ["cmd+3"], Some("3"), Global),
@@ -110,7 +86,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("project.goto.7", "Terminal 7", ["cmd+7"], Some("7"), Global),
     a!("project.goto.8", "Terminal 8", ["cmd+8"], Some("8"), Global),
     a!("project.goto.9", "Terminal 9", ["cmd+9"], Some("9"), Global),
-    // Tool N of the rail's Tools section.
     a!("tool.goto.1", "Open tool 1", ["cmd+alt+1"], None, Global),
     a!("tool.goto.2", "Open tool 2", ["cmd+alt+2"], None, Global),
     a!("tool.goto.3", "Open tool 3", ["cmd+alt+3"], None, Global),
@@ -121,7 +96,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("tool.goto.8", "Open tool 8", ["cmd+alt+8"], None, Global),
     a!("tool.goto.9", "Open tool 9", ["cmd+alt+9"], None, Global),
     a!("overview.open", "Home", ["cmd+0"], Some("0"), Global),
-    // Only with app.tracker_views on (settings.hides); Linux derives ctrl+alt+shift+0 beside overview.open's cmd+0.
     a!("inbox.open", "Open Queue", ["cmd+shift+0"], None, Global),
     // `cmd+ctrl` has no Linux twin: `ctrl+<arrow>` is word motion in shells and editors.
     a!("project.next", "Next project", ["cmd+ctrl+]"], linux["ctrl+shift+pagedown"], Some(")"), Global),
@@ -132,7 +106,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("session.rename", "Rename session", [], None, Global),
     a!("session.restart", "Restart session", [], None, Global),
     a!("session.make_work", "Make this a work item", [], None, Global),
-    // #654: not in a terminal, where ⌘. reaches the program; Linux derives ctrl+shift+.
     a!("session.stop", "Stop session", ["cmd+."], Some("q"), NoTerminal),
     a!("pane.split_right", "Split right", ["cmd+d"], Some("%"), Global),
     a!("pane.split_down", "Split down", ["cmd+shift+d"], Some("\""), Global),
@@ -143,22 +116,18 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("pane.zoom", "Zoom pane", ["cmd+shift+enter"], Some("z"), Global),
     a!("pane.close", "Close pane", ["cmd+w"], Some("x"), Global),
     a!("pane.detach", "Move pane to new window", [], None, Global),
-    // Mod+J / Mod+Shift+J belong to the jump queue (ticket #136).
     a!("tickets.open", "Open tickets", ["cmd+shift+b"], Some("t"), Global),
     a!("tickets.board", "Open project board", [], None, Global),
     a!("tickets.groom", "Groom tickets", [], None, Global),
     a!("reviews.open", "Open pull requests", ["cmd+shift+r"], Some("r"), Global),
-    // Refreshes the Queue, Tickets or Pull requests list or detail in focus (#763); its cmd+r sends reviews.open to ctrl+alt+shift+r on Linux.
     a!("tickets.refresh", "Refresh", ["cmd+r"], None, Global),
     a!("scope.clear", "Show all projects", [], None, Global),
     a!("workflows.open", "Open Workflows", ["cmd+e"], Some("W"), Global),
-    // The active project's Tickets beside Reviews For me over Reviews Mine, in one tab (#374).
     a!("tickets.overview", "Open tickets and pull requests side by side", [], None, Global),
     a!("attention.next", "Next waiting", ["cmd+j"], Some("u"), Global),
     a!("attention.prev", "Previous waiting", ["cmd+shift+j"], Some("U"), Global),
     a!("nav.back", "Go back", ["cmd+ctrl+left"], linux["ctrl+alt+shift+["], Some("-"), Global),
     a!("nav.forward", "Go forward", ["cmd+ctrl+right"], linux["ctrl+alt+shift+]"], Some("="), Global),
-    // The one key map of Home and work pages (#661, DECISIONS Keys). Plain keys: the same on every platform.
     a!("lane.reply", "Write to Claude", ["r"], linux["r"], None, Page),
     a!("lane.diff", "Diff", ["d"], linux["d"], None, Page),
     a!("lane.approve", "Approve and merge", ["a"], linux["a"], None, Page),
@@ -190,7 +159,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("decision.choose.9", "Choose 9", ["9"], linux["9"], None, Page),
     a!("work.start", "Start or continue work", ["cmd+enter"], Some("s"), NoTextField),
     a!("toast.run_last", "Run last toast action", ["cmd+shift+o"], Some("o"), Global),
-    // Quick capture (DIRECTION §5.4, #578); Linux derives ctrl+shift+n.
     a!("capture.open", "New work", ["cmd+n"], Some("w"), Global),
     a!("editor.send_selection", "Send selection to Claude", ["cmd+shift+l"], Some("@"), Editor),
     a!("editor.quickfix_claude", "Quickfix: files Claude touched", [], None, Global),
@@ -204,7 +172,6 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("rail.toggle", "Toggle sidebar", ["cmd+b"], Some("b"), Global),
     a!("app.restart", "Restart Kelta", [], None, Global),
     a!("claude.setup", "Set up with Claude", [], None, Global),
-    // Work menu and its entries for the focused tab's work item (FLOW §2.5, §3.5).
     a!("work.menu", "Work menu", [], Some("."), Global),
     a!("work.next", "Work: Next action", [], Some("Enter"), Global),
     a!("info.toggle", "Info", ["cmd+i"], Some("i"), Global),
@@ -235,22 +202,16 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("window.toggle", "Toggle window (kelta-ctl toggle)", [], None, External),
 ];
 
-/// Prefix for actions generated from plugin/config commands.
 pub const PLUGIN_COMMAND_PREFIX: &str = "plugin.command.";
 
-/// Chords terminals use on Linux (SPEC §4 principles); used by `findConflicts`. `ctrl+<letter>` and
-/// `alt+<any>` are reserved as classes (see `RESERVED_CLASSES`). Kelta binds no plain `ctrl+<letter>` by
-/// default; one a user binds is left to a focused terminal (`keys.linux_terminal`).
 pub const RESERVED_CHORDS: &[&str] = &["shift+tab", "ctrl+space", "ctrl+\\"];
 
-/// Reserved chord classes: `ctrl+<letter>`, `alt+*`, `meta+*`, `ctrl+alt+*` (without Shift), `super+*`.
 pub const RESERVED_CLASSES: &[&str] = &["ctrl+<letter>", "alt+*", "meta+*", "ctrl+alt+*", "super+*"];
 
 pub fn find(id: &str) -> Option<&'static ActionMeta> {
     ACTIONS.iter().find(|a| a.id == id)
 }
 
-/// Default `keys.prefix_bindings` (platform independent).
 pub fn default_prefix_bindings() -> BTreeMap<String, String> {
     ACTIONS.iter().filter_map(|a| a.prefix.map(|p| (a.id.to_owned(), p.to_owned()))).collect()
 }
@@ -311,7 +272,6 @@ mod tests {
         assert_eq!(find("terminal.search").unwrap().mac, ["cmd+f"]);
         assert_eq!(find("capture.open").unwrap().mac, ["cmd+n"]);
         assert!(find("work.new").is_none());
-        // Every Mac chord has a Linux one holding Ctrl+Shift and no chord repeats a modifier.
         for a in ACTIONS {
             if a.context == ActionContext::Page && a.linux_override.is_some() {
                 assert_eq!(a.linux(), a.mac, "{}", a.id);
@@ -371,8 +331,6 @@ mod tests {
         assert_eq!(find("project.goto.1").unwrap().label, "Terminal 1");
     }
 
-    /// One action per chord on macOS, Linux `super` (the Mac set as is) and Linux `ctrl_shift` (#585). Global
-    /// actions fire in terminals and editors too, so a chord is unique across the catalog, whatever its context.
     #[test]
     fn no_chord_conflicts_on_any_platform() {
         fn norm(chord: &str) -> String {

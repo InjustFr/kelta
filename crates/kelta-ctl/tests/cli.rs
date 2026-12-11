@@ -1,5 +1,4 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
-//! kelta-ctl as a black box: `hook` never fails; other commands speak the ctl wire format.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
@@ -14,7 +13,6 @@ fn tmp() -> tempfile::TempDir {
 
 fn run(args: &[&str], env: &[(&str, &Path)], extra_env: &[(&str, &str)], stdin: &[u8]) -> Output {
     let mut c = Command::new(BIN);
-    // Strip the host's Kelta session env (tests often run inside a Kelta terminal).
     c.args(args)
         .env_remove("KELTA_SOCK")
         .env_remove("KELTA_SESSION_ID")
@@ -35,7 +33,6 @@ fn run(args: &[&str], env: &[(&str, &Path)], extra_env: &[(&str, &str)], stdin: 
     child.wait_with_output().unwrap()
 }
 
-/// A one-shot fake ctl server: accepts one connection, returns the request line, answers `reply`.
 fn fake_server(sock: &Path, reply: &'static str) -> std::thread::JoinHandle<String> {
     let listener = UnixListener::bind(sock).unwrap();
     std::thread::spawn(move || {
@@ -56,20 +53,15 @@ fn hook_exits_zero_in_every_failure_mode() {
     let missing = d.path().join("nope.sock");
     let env = [("KELTA_SOCK", missing.as_path())];
     let ids = [("KELTA_SESSION_ID", "s"), ("KELTA_HOOK_TOKEN", "t")];
-    // no socket
     let o = run(&["hook"], &env, &ids, br#"{"hook_event_name":"Stop"}"#);
     assert!(o.status.success());
     assert!(o.stdout.is_empty());
-    // no env
     assert!(run(&["hook"], &env, &[], br#"{"hook_event_name":"Stop"}"#).status.success());
-    // bad input
     assert!(run(&["hook"], &env, &ids, b"{not json").status.success());
     assert!(run(&["hook"], &env, &ids, b"[1,2]").status.success());
     assert!(run(&["hook"], &env, &ids, b"").status.success());
-    // oversized stdin (> 1 MiB)
     let big = vec![b' '; 2 * 1024 * 1024];
     assert!(run(&["hook"], &env, &ids, &big).status.success());
-    // socket path that is not a socket
     let file = d.path().join("file");
     std::fs::write(&file, "x").unwrap();
     assert!(
@@ -88,7 +80,6 @@ fn hook_exits_zero_when_server_rejects_or_hangs_up() {
         let (mut s, _) = listener.accept().unwrap();
         let mut buf = [0u8; 16];
         let _ = s.read(&mut buf);
-        // hang up without answering
     });
     let o = run(
         &["hook"],
@@ -129,7 +120,6 @@ fn outside_hook_relays_with_the_parent_pid_and_skips_kelta_panes() {
     let sock = d.path().join("c.sock");
     let env = [("KELTA_SOCK", sock.as_path())];
     let payload = br#"{"hook_event_name":"Stop","session_id":"u1"}"#;
-    // In a Kelta pane: nothing sent (the socket does not even exist).
     assert!(run(&["hook", "--outside"], &env, &[("KELTA_SESSION_ID", "s")], payload).status.success());
     let srv = fake_server(&sock, r#"{"ok":true,"result":null}"#);
     assert!(run(&["hook", "--outside"], &env, &[], payload).status.success());
@@ -158,10 +148,8 @@ fn commands_print_result_or_fail() {
     let req: serde_json::Value = serde_json::from_str(&srv.join().unwrap()).unwrap();
     assert_eq!(req["payload"]["n"], 1);
 
-    // not running
     let o = run(&["palette"], &[("KELTA_SOCK", d.path().join("none.sock").as_path())], &[], b"");
     assert_eq!(o.status.code(), Some(1));
-    // usage errors
     assert_eq!(run(&["emit", "pr.created"], &[], &[], b"").status.code(), Some(2));
     assert_eq!(run(&["frobnicate"], &[], &[], b"").status.code(), Some(2));
 }
@@ -183,7 +171,6 @@ fn start_task_sends_a_scratch_request() {
     assert_eq!(req["cmd"], "start_task");
     assert_eq!(req["task"], "Fix the login flake\nIt fails on CI");
     assert_eq!(req["project"], "shop");
-    // usage errors: empty task, task plus a ticket key
     assert_eq!(run(&["start", "--task", " "], &[], &[], b"").status.code(), Some(2));
     assert_eq!(run(&["start", "SHOP-1", "--task", "x"], &[], &[], b"").status.code(), Some(2));
     assert!(String::from_utf8_lossy(&run(&["--help"], &[], &[], b"").stdout).contains("start --task"));
@@ -209,13 +196,11 @@ fn statusline_relays_and_keeps_the_user_output() {
     let d = tmp();
     let sock = d.path().join("c.sock");
     let listener = UnixListener::bind(&sock).unwrap();
-    // statusline does not wait for an answer: only read the frame.
     let srv = std::thread::spawn(move || {
         let mut line = String::new();
         BufReader::new(listener.accept().unwrap().0).read_line(&mut line).unwrap();
         line
     });
-    // The user's statusline sees Claude's JSON on stdin and its stdout is passed through unchanged.
     let user = r#"printf '\033[2mOpus\033[0m %s\n' "$(wc -c | tr -d ' ')""#;
     let ids = [("KELTA_SESSION_ID", "sid-1"), ("KELTA_HOOK_TOKEN", "tok"), ("KELTA_USER_STATUSLINE", user)];
     let o = run(&["statusline"], &[("KELTA_SOCK", sock.as_path())], &ids, STATUS_JSON);
@@ -250,16 +235,12 @@ fn statusline_without_kelta_or_user_command_prints_nothing() {
     assert_eq!(o.stdout, b"mine\n");
 }
 
-/// Ticket #135: the relay adds < 50 ms to the user's statusline, even when Kelta never answers.
 #[test]
 fn statusline_round_trip_adds_under_50ms() {
     let d = tmp();
     let sock = d.path().join("c.sock");
     let listener = UnixListener::bind(&sock).unwrap();
-    let srv = std::thread::spawn(move || {
-        // Accept and hold every connection without answering.
-        listener.incoming().take(5).map(|s| s.unwrap()).collect::<Vec<_>>()
-    });
+    let srv = std::thread::spawn(move || listener.incoming().take(5).map(|s| s.unwrap()).collect::<Vec<_>>());
     let ids =
         [("KELTA_SESSION_ID", "s"), ("KELTA_HOOK_TOKEN", "t"), ("KELTA_USER_STATUSLINE", "cat >/dev/null")];
     let time = |f: &dyn Fn()| {
@@ -289,7 +270,6 @@ fn statusline_round_trip_adds_under_50ms() {
     assert!(added < std::time::Duration::from_millis(50), "statusline relay added {added:?}");
 }
 
-/// Ticket #327: escape codes in the repo config show as text in the prompt; the hash covers the raw bytes.
 #[test]
 fn trust_shows_escape_codes_and_hashes_raw_bytes() {
     let d = tmp();

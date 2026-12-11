@@ -1,6 +1,3 @@
-//! Manifest corpus: every file under fixtures/manifests/valid parses, every file under invalid fails
-//! with the message announced on its first line (`# expect: <substring>`).
-
 use crate::common;
 
 use std::path::Path;

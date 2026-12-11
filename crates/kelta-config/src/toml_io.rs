@@ -1,5 +1,3 @@
-//! TOML text ⇄ JSON values, error positions and atomic file IO.
-
 use std::io::Write;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -12,13 +10,11 @@ use toml_edit::{Document, Item, Table};
 
 use crate::path::join_path;
 
-/// A parsed TOML document with spans kept for error positions.
 pub struct Parsed {
     pub doc: Document<String>,
     pub value: Value,
 }
 
-/// 1-based line and column of a byte offset.
 pub fn line_col(text: &str, offset: usize) -> (u32, u32) {
     let offset = offset.min(text.len());
     let mut line = 1u32;
@@ -65,7 +61,6 @@ fn table_to_json(t: &Table) -> Value {
     Value::Object(m)
 }
 
-/// Convert any item to JSON (datetimes become strings).
 pub fn item_to_json(item: &Item) -> Value {
     match item {
         Item::None => Value::Null,
@@ -75,7 +70,6 @@ pub fn item_to_json(item: &Item) -> Value {
     }
 }
 
-/// Parse text; on syntax error return an issue with `line`/`col`.
 pub fn parse(text: &str) -> Result<Parsed, ValidationIssue> {
     match Document::parse(text.to_owned()) {
         Ok(doc) => {
@@ -124,7 +118,6 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// One path step; the second element is the span to report for the step.
     fn step(&self, seg: &str) -> Option<(Node<'a>, Option<Range<usize>>)> {
         match self {
             Node::Table(t) => {
@@ -146,7 +139,6 @@ impl<'a> Node<'a> {
     }
 }
 
-/// Span of the key (or element) addressed by `path`; falls back to the nearest ancestor.
 pub fn span_of(doc: &Document<String>, path: &[String]) -> Option<Range<usize>> {
     let mut node = Node::of_item(doc.as_item());
     let mut best: Option<Range<usize>> = None;
@@ -162,7 +154,6 @@ pub fn span_of(doc: &Document<String>, path: &[String]) -> Option<Range<usize>> 
     best.or_else(|| node.span())
 }
 
-/// Build a positioned issue for `path` in `doc`.
 pub fn issue_at(
     text: &str,
     doc: Option<&Document<String>>,
@@ -176,7 +167,6 @@ pub fn issue_at(
     ValidationIssue { path: join_path(path), message, line, col, severity: Severity::Error }
 }
 
-/// SHA-256 hex digest.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
@@ -188,7 +178,6 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Read a text file; `Ok(None)` when it does not exist.
 pub fn read_optional(path: &Path) -> Result<Option<String>, KeltaError> {
     match std::fs::read_to_string(path) {
         Ok(s) => Ok(Some(s)),
@@ -197,13 +186,11 @@ pub fn read_optional(path: &Path) -> Result<Option<String>, KeltaError> {
     }
 }
 
-/// Atomic write: temp file in the same directory, fsync, rename. Existing permissions are kept.
 pub fn write_atomic(path: &Path, text: &str) -> Result<(), KeltaError> {
     let dir = path.parent().ok_or_else(|| KeltaError::invalid("path has no parent directory"))?;
     std::fs::create_dir_all(dir)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tmp: PathBuf = dir.join(format!(".{name}.kelta-tmp-{}", std::process::id()));
-    // A hostile repo may pre-plant a symlink at the temp name: drop it, then create exclusively.
     let _ = std::fs::remove_file(&tmp);
     {
         let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;

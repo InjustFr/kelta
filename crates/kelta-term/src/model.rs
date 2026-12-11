@@ -30,7 +30,6 @@ const KEYBOARD_STACK_MAX_DEPTH: usize = 4096;
 /// urxvt mouse encoding (`?1015`), which alacritty does not track.
 const URXVT_MOUSE: u16 = 1015;
 
-/// Collects `Term` events; drained after every `advance`.
 #[derive(Clone, Default)]
 pub struct Listener {
     events: Arc<Mutex<Vec<Event>>>,
@@ -39,14 +38,12 @@ pub struct Listener {
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         match event {
-            // High-frequency renderer hints a headless model does not need.
             Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
             other => self.events.lock().push(other),
         }
     }
 }
 
-/// Dimensions for `Term::new` / `Term::resize`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
     pub cols: usize,
@@ -71,11 +68,9 @@ impl Dimensions for Size {
     }
 }
 
-/// State `Term` keeps private, mirrored by [`Shadowed`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shadow {
     pub active_charset: CharsetIndex,
-    /// Scroll region as `start..end` (0-based, end exclusive).
     pub scroll_top: usize,
     pub scroll_bottom: usize,
     pub title: Option<String>,
@@ -101,17 +96,14 @@ impl Shadow {
         }
     }
 
-    /// Scroll region covers the whole screen.
     pub fn full_region(&self, rows: usize) -> bool {
         self.scroll_top == 0 && self.scroll_bottom == rows
     }
 }
 
-/// Transparent `Handler` wrapper: every call is forwarded to `Term`; a few are mirrored.
 pub struct Shadowed<'a> {
     pub term: &'a mut Term<Listener>,
     pub shadow: &'a mut Shadow,
-    /// History log buffer (ARCHITECTURE §9.6): rows about to scroll into the primary history.
     pub log: &'a mut Option<String>,
 }
 
@@ -138,7 +130,6 @@ impl Shadowed<'_> {
         self.log.is_some() && self.shadow.scroll_top == 0 && !self.term.mode().contains(TermMode::ALT_SCREEN)
     }
 
-    /// Append screen rows `0..n` to the log.
     fn log_rows(&mut self, n: usize) {
         let Some(log) = self.log.as_mut() else { return };
         let g = self.term.grid();
@@ -147,7 +138,6 @@ impl Shadowed<'_> {
         }
     }
 
-    /// A linefeed at the bottom of the region scrolls one row out.
     fn log_linefeed(&mut self) {
         if self.logs_scroll() && self.term.grid().cursor.point.line.0 + 1 == self.shadow.scroll_bottom as i32
         {
@@ -397,7 +387,6 @@ impl Handler for Shadowed<'_> {
         self.term.report_private_mode(mode)
     }
     fn set_scrolling_region(&mut self, top: usize, bottom: Option<usize>) {
-        // Mirror of `Term::set_scrolling_region`.
         let rows = self.term.screen_lines();
         let b = bottom.unwrap_or(rows);
         if top < b {
@@ -511,16 +500,12 @@ impl Handler for Shadowed<'_> {
     }
 }
 
-/// What the model produced while parsing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Output {
-    /// Bytes to write back to the PTY (query replies).
     Reply(Vec<u8>),
-    /// An event for core.
     Event(TerminalEvent),
 }
 
-/// One session's terminal model.
 pub struct TermModel {
     term: Term<Listener>,
     processor: Processor,
@@ -530,20 +515,15 @@ pub struct TermModel {
     tail: Tail,
     history_limit: usize,
     kitty_keyboard: bool,
-    /// Last title sent to core (none yet = the next one is sent).
     title: Option<String>,
-    /// Lines for the on-disk history log, drained by the session (None = logging off).
     log: Option<String>,
 }
 
-/// Model configuration (D7: kitty keyboard per `terminal.keyboard_protocol`). OSC 52 stores and
-/// queries all reach core, which applies the session's project `terminal.osc52`.
 fn config(history: usize, kitty_keyboard: bool) -> Config {
     Config { scrolling_history: history, kitty_keyboard, osc52: Osc52::CopyPaste, ..Config::default() }
 }
 
 impl TermModel {
-    /// A model with the kitty keyboard protocol on (the `terminal.keyboard_protocol` default).
     pub fn new(cols: u16, rows: u16, history: usize) -> Self {
         let size = Size::new(cols, rows);
         let listener = Listener::default();
@@ -562,7 +542,6 @@ impl TermModel {
         }
     }
 
-    /// Parse PTY output; replies and events are appended to `out`.
     pub fn advance(&mut self, bytes: &[u8], palette: &Palette, out: &mut Vec<Output>) {
         let mut evs = Vec::new();
         self.tail.update(bytes);
@@ -580,7 +559,6 @@ impl TermModel {
             self.processor = Processor::new();
             rest = later;
         }
-        // Like BEL and titles: a flood of OSC 9 / 777 is one notification per chunk, the last.
         let notify = evs.iter().rposition(|e| matches!(e, TerminalEvent::Notify { .. }));
         out.extend(
             evs.into_iter()
@@ -591,18 +569,15 @@ impl TermModel {
         self.drain(palette, out);
     }
 
-    /// Parse without collecting replies/events (benches, tests).
     pub fn feed(&mut self, bytes: &[u8]) {
         let mut out = Vec::new();
         self.advance(bytes, &Palette::default(), &mut out);
     }
 
-    /// DEC 2026 synchronized-update deadline, if an update is pending.
     pub fn sync_deadline(&self) -> Option<Instant> {
         self.processor.sync_timeout().sync_timeout()
     }
 
-    /// End a synchronized update (deadline expired, snapshot, exit).
     pub fn flush_sync(&mut self, palette: &Palette, out: &mut Vec<Output>) {
         if self.processor.sync_timeout().sync_timeout().is_none() {
             return;
@@ -615,7 +590,6 @@ impl TermModel {
     fn drain(&mut self, palette: &Palette, out: &mut Vec<Output>) {
         let events = std::mem::take(&mut *self.events.lock());
         let start = out.len();
-        // A flood of BEL or titles (`cat /dev/urandom`) is one event per chunk.
         let (mut bell, mut title): (bool, Option<String>) = (false, None);
         for ev in events {
             match ev {
@@ -633,7 +607,6 @@ impl TermModel {
                 Event::ClipboardLoad(ty, _) => {
                     out.push(Output::Event(TerminalEvent::ClipboardLoad { kind: clipboard_kind(ty) }))
                 }
-                // TextAreaSizeRequest (CSI 14 t) needs pixel sizes the headless model does not know.
                 _ => {}
             }
         }
@@ -644,7 +617,6 @@ impl TermModel {
             self.title = Some(t.clone());
             out.push(Output::Event(TerminalEvent::Title(t)));
         }
-        // A flood of OSC 52 queries is one per kind per chunk, the last (order vs stores kept).
         let load = |o: &Output| match o {
             Output::Event(TerminalEvent::ClipboardLoad { kind }) => Some(*kind),
             _ => None,
@@ -658,7 +630,6 @@ impl TermModel {
         });
     }
 
-    /// Resize the model (reflow). Returns false when the size is unchanged.
     pub fn resize(&mut self, cols: u16, rows: u16) -> bool {
         let size = Size::new(cols, rows);
         if size.cols == self.term.columns() && size.rows == self.term.screen_lines() {
@@ -678,7 +649,6 @@ impl TermModel {
         u16::try_from(self.term.screen_lines()).unwrap_or(u16::MAX)
     }
 
-    /// Scrollback lines of the primary screen.
     pub fn history_size(&mut self) -> usize {
         if self.term.mode().contains(TermMode::ALT_SCREEN) {
             with_primary(&mut self.term, |g| g.history_size())
@@ -691,7 +661,6 @@ impl TermModel {
         self.history_limit
     }
 
-    /// Change the scrollback limit (shrinks history immediately when lowered).
     pub fn set_history_limit(&mut self, lines: usize) {
         if lines == self.history_limit {
             return;
@@ -701,7 +670,6 @@ impl TermModel {
         self.release_cache();
     }
 
-    /// Turn the kitty keyboard protocol on or off; turning it off clears the mode stacks.
     pub fn set_kitty_keyboard(&mut self, on: bool) {
         if on == self.kitty_keyboard {
             return;
@@ -717,7 +685,6 @@ impl TermModel {
         self.events.lock().clear();
     }
 
-    /// Kitty keyboard flags of the active screen (the `CSI ? u` value, 0 = legacy encoding).
     pub fn keyboard_flags(&self) -> u8 {
         let kitty = self.term.mode().intersection(TermMode::KITTY_KEYBOARD_PROTOCOL);
         // TermMode keeps the five flags contiguous, in protocol order, from DISAMBIGUATE_ESC_CODES.
@@ -727,7 +694,6 @@ impl TermModel {
     /// Free rows alacritty pre-allocated beyond the used history (it grows in steps of 1000 rows).
     pub fn release_cache(&mut self) {
         if self.term.mode().contains(TermMode::ALT_SCREEN) {
-            // The primary grid is inactive; its cache is released when the app leaves the alt screen.
             return;
         }
         self.term.grid_mut().truncate();
@@ -739,19 +705,16 @@ impl TermModel {
         }
     }
 
-    /// Turn the history log buffer on (empty) or off (dropping unsent lines).
     pub fn set_logging(&mut self, on: bool) {
         if on != self.log.is_some() {
             self.log = on.then(String::new);
         }
     }
 
-    /// Lines scrolled into history since the last drain (logging on).
     pub fn log_buf(&mut self) -> Option<&mut String> {
         self.log.as_mut()
     }
 
-    /// Append the non-blank rows of the primary screen to the log (exit: they never scroll out).
     pub fn log_screen(&mut self) {
         let Some(log) = self.log.as_mut() else { return };
         with_primary(&mut self.term, |g| {
@@ -766,14 +729,10 @@ impl TermModel {
         });
     }
 
-    /// Plain text of the last `max_lines` lines of the primary screen (wrapped lines joined,
-    /// trailing blank lines dropped).
     pub fn text_tail(&mut self, max_lines: usize) -> String {
         with_primary(&mut self.term, |g| grid_text(g, max_lines))
     }
 
-    /// ANSI repaint (ARCHITECTURE §9.3) of the current state with at most `max_history` lines
-    /// of scrollback, appended to `out`. Flushes a pending synchronized update first.
     pub fn snapshot_into(&mut self, max_history: usize, palette: &Palette, out: &mut Vec<u8>) -> Vec<Output> {
         let mut replies = Vec::new();
         self.flush_sync(palette, &mut replies);
@@ -788,14 +747,12 @@ impl TermModel {
         replies
     }
 
-    /// Snapshot payload (no frame tag).
     pub fn snapshot(&mut self, max_history: usize) -> Vec<u8> {
         let mut out = Vec::new();
         let _ = self.snapshot_into(max_history, &Palette::default(), &mut out);
         out
     }
 
-    /// Estimated model memory: `history × cols × 24 B` + both screens.
     pub fn memory_bytes(&mut self) -> u64 {
         let cols = self.term.columns() as u64;
         let rows = self.term.screen_lines() as u64;
@@ -850,12 +807,10 @@ pub fn with_primary<R>(term: &mut Term<Listener>, f: impl FnOnce(&Grid<Cell>) ->
     r
 }
 
-/// Text of the last `max_lines` logical rows of a grid.
 pub fn grid_text(g: &Grid<Cell>, max_lines: usize) -> String {
     let cols = g.columns();
     let top = -(g.history_size() as i32);
     let bottom = g.screen_lines() as i32;
-    // Last non-empty row.
     let mut last = bottom - 1;
     while last >= top && row_is_blank(&g[Line(last)], cols) {
         last -= 1;
@@ -869,7 +824,6 @@ pub fn grid_text(g: &Grid<Cell>, max_lines: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// Append a row's text: wrapped rows continue the line, others end it (trailing blanks trimmed).
 fn push_row(row: &Row<Cell>, cols: usize, out: &mut String) {
     for c in 0..cols {
         let cell = &row[alacritty_terminal::index::Column(c)];
@@ -941,7 +895,6 @@ mod tests {
                 "\x1b]10;rgb:d4d4/d4d4/d4d4\x07".to_owned(),
             ]
         );
-        // An application override wins over the pushed palette.
         let mut out = Vec::new();
         m.advance(b"\x1b]11;#ff0000\x07\x1b]11;?\x07", &pal, &mut out);
         assert_eq!(out, vec![Output::Reply(b"\x1b]11;rgb:ffff/0000/0000\x07".to_vec())]);
@@ -1017,7 +970,6 @@ mod tests {
                 Output::Event(TerminalEvent::Title("hello".into())),
             ]
         );
-        // Queries reach core too: it answers per project `terminal.osc52` (#262).
         let mut out = Vec::new();
         m.advance(b"\x1b]52;c;?\x07", &Palette::default(), &mut out);
         assert_eq!(out, vec![Output::Event(TerminalEvent::ClipboardLoad { kind: ClipboardKind::Clipboard })]);
@@ -1064,7 +1016,6 @@ mod tests {
     #[test]
     fn unterminated_osc_is_capped_and_text_resumes() {
         let mut m = TermModel::new(80, 24, 100);
-        // One chunk, then the same split in 64 KiB reads: the OSC never swallows what follows.
         let mut junk = b"\x1b]2;".to_vec();
         junk.resize(junk.len() + 8 * 1024 * 1024, b'x');
         m.feed(&junk);
@@ -1148,20 +1099,16 @@ mod tests {
         let log = |m: &mut TermModel| std::mem::take(m.log_buf().unwrap());
         m.feed(b"a\r\nb\r\nc\r\nd\r\n");
         assert_eq!(log(&mut m), "a\nb\n");
-        // Auto-wrap at the bottom scrolls rows out; wrapped rows join into one line.
         m.feed(b"0123456789ABCDEFGHIJKL");
         assert_eq!(log(&mut m), "c\nd\n");
         m.feed(b"\r\n\x1b[2J");
         assert_eq!(log(&mut m), "0123456789ABCDEFGHIJKL\n");
-        // Wide char that does not fit the last column wraps too; one that fits does not.
         m.feed(b"\x1b[H\x1b[3B12345678\xe4\xb8\xad");
         assert_eq!(log(&mut m), "");
         m.feed("\u{4e2d}".as_bytes());
         assert_eq!(log(&mut m), "\n");
-        // The alternate screen and a scroll region below the top never reach the history.
         m.feed(b"\x1b[?1049hx\r\ny\r\nz\r\nw\r\n\x1b[?1049l\x1b[2;3rq\r\nr\r\ns\r\n\x1b[r");
         assert_eq!(log(&mut m), "");
-        // CSI S and delete-lines at the top scroll out; exit logs the remaining screen.
         m.feed(b"\x1b[2J");
         log(&mut m);
         m.feed(b"\x1b[Hone\r\ntwo\r\nthree\x1b[1S\x1b[H\x1b[1M");

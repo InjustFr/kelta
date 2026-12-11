@@ -1,7 +1,3 @@
-//! Diagnostics probes (ARCHITECTURE §6 `diagnostics_run`): each probe is a small function that
-//! returns a [`Check`]. Parsing and decision logic is pure and unit-tested; the I/O wrappers only
-//! feed it.
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -15,10 +11,6 @@ fn check(id: &str, label: &str, status: CheckStatus, detail: impl Into<String>, 
     Check { id: id.into(), label: label.into(), status, detail: detail.into(), fix: fix.map(str::to_owned) }
 }
 
-// ---- pure helpers ------------------------------------------------------------------------------
-
-/// Extracts the first `x.y[.z]` token of a `--version` output (`claude 2.1.210 (Claude Code)`,
-/// `git version 2.50.1`, `NVIM v0.11.3`, `gh version 2.80.0 (2026-01-01)`).
 pub fn parse_version(output: &str) -> Option<String> {
     for line in output.lines() {
         for word in line.split(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == ',') {
@@ -44,7 +36,6 @@ fn numeric_parts(v: &str) -> Vec<u64> {
         .collect()
 }
 
-/// `version >= min` comparing numeric components (missing components are zero).
 pub fn version_at_least(version: &str, min: &str) -> bool {
     let (a, b) = (numeric_parts(version), numeric_parts(min));
     for i in 0..a.len().max(b.len()) {
@@ -56,7 +47,6 @@ pub fn version_at_least(version: &str, min: &str) -> bool {
     true
 }
 
-/// Finds `name` in `dirs` (an executable regular file).
 pub fn find_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     dirs.iter().map(|d| d.join(name)).find(|p| {
@@ -81,7 +71,6 @@ pub fn search_dirs(path_var: Option<&str>, home: Option<&Path>) -> Vec<PathBuf> 
     dirs
 }
 
-/// Socket path check: absolute, short enough for `sun_path`.
 pub fn socket_status(path: &Path) -> (CheckStatus, String) {
     let len = path.as_os_str().len();
     if len >= MAX_SOCKET_PATH {
@@ -93,9 +82,6 @@ pub fn socket_status(path: &Path) -> (CheckStatus, String) {
     }
 }
 
-// ---- probes ------------------------------------------------------------------------------------
-
-/// Graphics environment in effect (Linux); macOS reports the renderer.
 pub fn graphics() -> Check {
     #[cfg(target_os = "linux")]
     {
@@ -129,7 +115,6 @@ pub fn graphics() -> Check {
     }
 }
 
-/// WebKitGTK version (Linux) / WKWebView (macOS).
 pub fn webkit() -> Check {
     #[cfg(target_os = "linux")]
     {
@@ -158,7 +143,6 @@ pub fn webkit() -> Check {
     }
 }
 
-/// Notification daemon: `org.freedesktop.Notifications.GetServerInformation` over zbus (Linux).
 pub async fn notification_daemon() -> Check {
     #[cfg(target_os = "linux")]
     {
@@ -177,7 +161,6 @@ pub async fn notification_daemon() -> Check {
                 .map_err(|e| e.to_string())?;
             reply.body().deserialize::<(String, String, String, String)>().map_err(|e| e.to_string())
         };
-        // one-shot: bound the D-Bus round trip so diagnostics never hang
         match tokio::time::timeout(Duration::from_secs(2), probe).await {
             Ok(Ok((name, vendor, version, _spec))) => check(
                 "notifications",
@@ -199,7 +182,6 @@ pub async fn notification_daemon() -> Check {
     }
 }
 
-/// Secret backends as reported by the secrets crate.
 pub fn secret_backends(list: &[SecretBackendStatus]) -> Check {
     let primary = if cfg!(target_os = "macos") { "keychain" } else { "secret-service" };
     let label = if cfg!(target_os = "macos") { "Keychain" } else { "Secret Service" };
@@ -226,7 +208,6 @@ pub fn secret_backends(list: &[SecretBackendStatus]) -> Check {
     }
 }
 
-/// The encrypted secrets file, once it exists: warns while it is still locked this run.
 pub fn secret_file(list: &[SecretBackendStatus]) -> Option<Check> {
     let b = list.iter().find(|b| b.backend == "encrypted-file")?;
     let detail = b.detail.clone().unwrap_or_default();
@@ -240,18 +221,15 @@ pub fn secret_file(list: &[SecretBackendStatus]) -> Option<Check> {
     }
 }
 
-/// Runs `<path> --version` with a 3 s limit.
 async fn run_version(path: &Path) -> Option<String> {
     let mut cmd = kelta_proto::term::async_command(path);
     cmd.arg("--version");
     cmd.stdin(std::process::Stdio::null()).kill_on_drop(true);
-    // one-shot: a hung tool must not hang the diagnostics pane
     let out = tokio::time::timeout(Duration::from_secs(3), cmd.output()).await.ok()?.ok()?;
     let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
     parse_version(&text)
 }
 
-/// One tool probe (`claude`, `nvim`, `git`, `gh`, `glab`).
 pub async fn tool(
     name: &str,
     required: bool,
@@ -293,7 +271,6 @@ pub async fn tool(
     }
 }
 
-/// Hooks health: live sessions whose Claude hooks never reported (`hooks_active == false`).
 pub fn hooks(total: usize, inactive: usize) -> Check {
     if total == 0 {
         check("hooks", "Claude hooks", CheckStatus::Ok, "no Claude session running", None)
@@ -312,7 +289,6 @@ pub fn hooks(total: usize, inactive: usize) -> Check {
     }
 }
 
-/// Control and runtime socket paths.
 pub fn sockets(ctl: &Path, runtime: &Path) -> Check {
     let (status, detail) = socket_status(ctl);
     let fix = (status == CheckStatus::Fail).then_some("Use a shorter XDG_RUNTIME_DIR");

@@ -27,10 +27,8 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::common::{draft_title, linked_tickets, repo_path, s, user};
 
-/// Pull requests untouched for longer than this are not listed.
 const STALE_AFTER_DAYS: i64 = 90;
 const LIMIT: &str = "50";
-/// shortcut: at most this many result pages per list, upgrade when someone has more open PRs.
 const MAX_PAGES: u32 = 5;
 
 pub struct GiteaHost {
@@ -73,7 +71,6 @@ impl GiteaHost {
         Ok(format!("{}/repos/{}/pulls{tail}", self.api, repo_path(repo)?))
     }
 
-    /// Rows of a paged list, following `Link: rel="next"` up to [`MAX_PAGES`].
     async fn paged(&self, req: HttpRequest) -> Result<Vec<Value>, KeltaError> {
         let mut out = Vec::new();
         let mut next = Some(req);
@@ -180,13 +177,11 @@ impl CodeHost for GiteaHost {
     }
 
     async fn list_reviews(&self, q: &ReviewQuery) -> Result<Vec<Review>, KeltaError> {
-        // Mine also lists the PRs assigned to me (#374).
         let flags: &[&str] = if q.kind == ReviewKind::ReviewRequested {
             &["review_requested"]
         } else {
             &["created", "assigned"]
         };
-        // Day granularity keeps the URL (and so the cache entry) stable within a day.
         let cutoff = (OffsetDateTime::now_utc() - time::Duration::days(STALE_AFTER_DAYS))
             .replace_time(time::Time::MIDNIGHT);
         let lists = futures::future::try_join_all(flags.iter().map(|flag| {
@@ -210,7 +205,6 @@ impl CodeHost for GiteaHost {
                 Some((repo.to_owned(), i.get("number").and_then(Value::as_u64)?))
             })
             .collect();
-        // A self-assigned PR comes back from both searches.
         let mut seen = std::collections::HashSet::new();
         found.retain(|f| seen.insert(f.clone()));
         let found = found.into_iter();
@@ -269,11 +263,9 @@ impl CodeHost for GiteaHost {
             .ok_or_else(|| KeltaError::upstream("gitea pull request response without number"))?;
         review.r#ref = r.clone();
 
-        // Latest meaningful state per reviewer; a plain COMMENT never overrides an approval or a veto.
         let mut states: Vec<(User, MyReviewState)> = Vec::new();
         let reviews = reviews?;
         let reviews = reviews.as_slice();
-        // My PENDING review holds my draft line comments.
         let pending_comments = reviews
             .iter()
             .filter(|rv| s(rv, "state") == Some("PENDING"))
@@ -323,7 +315,6 @@ impl CodeHost for GiteaHost {
             );
         }
 
-        // CI and the file list are best effort (no CI configured, huge diffs).
         let mut checks = Vec::new();
         if !review.head_sha.is_empty() {
             let st = self

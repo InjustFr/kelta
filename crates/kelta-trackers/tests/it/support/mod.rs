@@ -1,4 +1,3 @@
-//! Shared test helpers: fixtures, accounts, wiremock mounting. No real network.
 #![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
 use std::path::PathBuf;
@@ -33,7 +32,6 @@ pub fn secrets() -> Arc<FakeSecrets> {
     FakeSecrets::with(&[("env:TOK", TOKEN)])
 }
 
-/// A context without client-side timers (safe under paused time) for account `id`.
 pub fn http(id: &str) -> HttpCtx {
     HttpCtx::new(HttpClient::with_timeout("kelta-test", None), AccountId::new(id), HttpPolicy::default())
 }
@@ -64,7 +62,6 @@ pub fn view(id: &str) -> TrackerView {
     TrackerView { id: id.into(), label: id.into(), ..TrackerView::default() }
 }
 
-/// Mount `fixture` as the JSON answer of `method path` (any query).
 pub async fn mount(server: &MockServer, m: &str, p: &str, status: u16, fixture_name: &str) {
     Mock::given(method(m))
         .and(path(p))
@@ -77,7 +74,6 @@ pub async fn mount(server: &MockServer, m: &str, p: &str, status: u16, fixture_n
         .await;
 }
 
-/// Bodies (parsed) of the requests the server received for `method path`.
 pub async fn bodies(server: &MockServer, m: &str, p: &str) -> Vec<Value> {
     server
         .received_requests()
@@ -93,7 +89,6 @@ pub async fn count(server: &MockServer, m: &str, p: &str) -> usize {
     bodies(server, m, p).await.len()
 }
 
-/// Mount Linear's single `/graphql` endpoint: each operation is told apart by its query text.
 pub async fn linear_mocks(server: &MockServer) {
     use wiremock::matchers::body_string_contains;
     for (needle, fixture_name) in [

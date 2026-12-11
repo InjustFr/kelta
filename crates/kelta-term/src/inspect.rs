@@ -1,5 +1,3 @@
-//! Comparable dump of a model's observable state (snapshot round-trip tests, debugging).
-
 use alacritty_terminal::grid::{Cursor, Dimensions, Grid};
 use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::TermMode;
@@ -60,19 +58,14 @@ impl CursorDump {
     }
 }
 
-/// Observable state of a model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dump {
     pub cols: usize,
     pub rows: usize,
-    /// Primary screen: history (oldest first, at most `max_history`) then the visible rows.
     pub primary: Vec<Vec<CellDump>>,
-    /// Alternate screen rows when it is active.
     pub alternate: Option<Vec<Vec<CellDump>>>,
-    /// Active grid cursor and saved cursor.
     pub cursor: CursorDump,
     pub saved_cursor: CursorDump,
-    /// Primary cursor while the alternate screen is active.
     pub primary_cursor: Option<CursorDump>,
     pub modes: u32,
     pub cursor_shape: String,
@@ -94,7 +87,6 @@ fn rows_of(g: &Grid<Cell>, from: i32, to: i32) -> Vec<Vec<CellDump>> {
         .collect()
 }
 
-/// Dump `m`, keeping at most `max_history` scrollback lines.
 pub fn dump(m: &mut TermModel, max_history: usize) -> Dump {
     let alt = m.term().mode().contains(TermMode::ALT_SCREEN);
     let term = m.term_mut();
@@ -132,7 +124,6 @@ pub fn dump(m: &mut TermModel, max_history: usize) -> Dump {
     }
 }
 
-/// First difference between two dumps, as a readable message (None when equal).
 pub fn diff(a: &Dump, b: &Dump) -> Option<String> {
     if a == b {
         return None;

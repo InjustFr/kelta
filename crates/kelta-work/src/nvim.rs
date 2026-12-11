@@ -16,7 +16,6 @@ use tokio::net::UnixStream;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// `nvim_exec_lua` body: `:edit` the file (fnameescape) and jump to the line.
 pub const LUA_EDIT: &str = r#"
 local file, line, focus = ...
 if type(line) ~= 'number' then line = nil end
@@ -35,7 +34,6 @@ end
 return vim.api.nvim_buf_get_name(0)
 "#;
 
-/// `nvim_exec_lua` body: current (or last) visual selection → `{path, l1, l2, text}`.
 pub const LUA_SELECTION: &str = r#"
 local mode = vim.fn.mode()
 local s, e, vmode
@@ -66,8 +64,6 @@ end
 return { path = vim.api.nvim_buf_get_name(0), l1 = l1, l2 = l2, text = text }
 "#;
 
-/// `nvim_exec_lua` body: close the diff tab of `proposed` (tab var `kelta_ide_diff`), then unless
-/// `close`, open `old` and `proposed` side by side in a new tab.
 pub const LUA_DIFF: &str = r#"
 local old, proposed, close = ...
 for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
@@ -87,7 +83,6 @@ vim.t.kelta_ide_diff = { file = proposed, buf = vim.api.nvim_get_current_buf() }
 return proposed
 "#;
 
-/// `nvim_exec_lua` body: replace the quickfix list with `files` (line 1 each), so `]q` / `[q` walk them.
 pub const LUA_QUICKFIX: &str = r#"
 local title, files = ...
 local items = {}
@@ -96,14 +91,12 @@ vim.fn.setqflist({}, ' ', { title = title, items = items })
 return #items
 "#;
 
-/// `nvim_exec_lua` body: re-place the review note signs from a `ReviewNotes` JSON (`kelta.lua`).
 pub const LUA_NOTES: &str = r#"
 local json = ...
 if _G.KeltaNotes then _G.KeltaNotes.apply(vim.json.decode(json)) end
 return true
 "#;
 
-/// `nvim_exec_lua` body: `:wall | mksession! <file>`.
 pub const LUA_MKSESSION: &str = r#"
 local file = ...
 pcall(vim.cmd, 'silent! wall')
@@ -111,7 +104,6 @@ vim.cmd('mksession! ' .. vim.fn.fnameescape(file))
 return file
 "#;
 
-/// A visual selection read from nvim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selection {
     pub path: String,
@@ -132,7 +124,6 @@ fn rpc_err(msg: impl Into<String>) -> KeltaError {
 
 impl NvimClient {
     pub async fn connect(socket: &Path) -> Result<Self, KeltaError> {
-        // one-shot: connect deadline for this RPC operation.
         let stream = tokio::time::timeout(CONNECT_TIMEOUT, UnixStream::connect(socket))
             .await
             .map_err(|_| KeltaError::timeout(format!("nvim socket {} did not answer", socket.display())))?
@@ -140,7 +131,6 @@ impl NvimClient {
         Ok(Self { stream, next_id: 1, buf: Vec::new() })
     }
 
-    /// Call `method` with `params`; returns the result or the nvim error as `Upstream`.
     pub async fn call(&mut self, method: &str, params: Vec<Value>) -> Result<Value, KeltaError> {
         let id = self.next_id;
         self.next_id += 1;
@@ -148,7 +138,6 @@ impl NvimClient {
             Value::Array(vec![Value::from(0), Value::from(id), Value::from(method), Value::Array(params)]);
         let mut out = Vec::new();
         rmpv::encode::write_value(&mut out, &msg).map_err(|e| rpc_err(e.to_string()))?;
-        // one-shot: per-call deadline.
         tokio::time::timeout(CALL_TIMEOUT, async {
             self.stream.write_all(&out).await.map_err(|e| rpc_err(e.to_string()))?;
             loop {
@@ -201,8 +190,6 @@ impl NvimClient {
         self.call("nvim_command", vec![Value::from(cmd)]).await.map(|_| ())
     }
 
-    /// Open `file` at `line`. With `focus = false` a modified current buffer is kept (file is
-    /// `:badd`-ed instead).
     pub async fn edit(&mut self, file: &Path, line: Option<u32>, focus: bool) -> Result<(), KeltaError> {
         let line = line.map(Value::from).unwrap_or(Value::Nil);
         self.exec_lua(LUA_EDIT, vec![Value::from(file.to_string_lossy().as_ref()), line, Value::from(focus)])
@@ -224,7 +211,6 @@ impl NvimClient {
         Ok(Selection { path: s("path"), l1: num("l1"), l2: num("l2"), text: s("text") })
     }
 
-    /// Modified buffers (`getbufinfo({'bufmodified': 1})`): Park keeps an nvim that has any.
     pub async fn unsaved(&mut self) -> Result<u32, KeltaError> {
         let v = self.call("nvim_eval", vec![Value::from("len(getbufinfo({'bufmodified': 1}))")]).await?;
         v.as_u64().map(|n| n as u32).ok_or_else(|| rpc_err(format!("unexpected getbufinfo reply {v}")))

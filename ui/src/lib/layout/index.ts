@@ -1,6 +1,3 @@
-// Pure layout tree operations (ARCHITECTURE §5.1). No Svelte, no IPC: every function returns a
-// new value and never mutates its input. Used by the layout store, the shell and the IPC mock.
-
 import { msg } from '$lib/i18n/index.svelte';
 import type {
   Layout,
@@ -16,7 +13,6 @@ import type {
 } from '$lib/gen';
 
 export type PaneNode = Extract<LayoutNode, { type: 'pane' }>;
-/** Child indices from the root to a node. `[]` is the root. */
 export type NodePath = readonly number[];
 export type Direction = 'left' | 'right' | 'up' | 'down';
 export interface Rect {
@@ -30,12 +26,10 @@ export interface PaneLocation {
   paneId: PaneId;
 }
 
-/** Minimum share of a split child (ARCH §5.1: each ratio ≥ 0.05). */
 export const MIN_RATIO = 0.05;
 const EPS = 1e-6;
 
 let idCounter = 0;
-/** Unique id for tabs and panes (`<prefix>-<random>`). */
 export function newId(prefix: 'tab' | 'pane'): string {
   idCounter += 1;
   const rand =
@@ -49,16 +43,10 @@ export function pane(content: PaneContent, id: PaneId = newId('pane')): PaneNode
   return { type: 'pane', id, content };
 }
 
-// ---- ratios ---------------------------------------------------------------------------------
-
 export function equalRatios(n: number): number[] {
   return n <= 0 ? [] : Array.from({ length: n }, () => 1 / n);
 }
 
-/**
- * Returns ratios that are finite, ≥ `min` each and sum to 1, keeping the given proportions as far as
- * possible. Invalid input (empty sum, NaN) falls back to equal shares.
- */
 export function normalizeRatios(ratios: readonly number[], min: number = MIN_RATIO): number[] {
   const n = ratios.length;
   if (n === 0) return [];
@@ -68,7 +56,6 @@ export function normalizeRatios(ratios: readonly number[], min: number = MIN_RAT
   const sum = clean.reduce((a, b) => a + b, 0);
   if (sum <= EPS) return equalRatios(n);
   let out = clean.map((r) => r / sum);
-  // Raise small entries to the floor and take the difference proportionally from the others.
   for (let guard = 0; guard < n; guard += 1) {
     const low = out.map((r) => r < floor - EPS);
     if (!low.some(Boolean)) break;
@@ -80,8 +67,6 @@ export function normalizeRatios(ratios: readonly number[], min: number = MIN_RAT
   const total = out.reduce((a, b) => a + b, 0);
   return out.map((r) => r / total);
 }
-
-// ---- traversal ------------------------------------------------------------------------------
 
 export function walk(
   node: LayoutNode,
@@ -126,7 +111,6 @@ export function findPane(root: LayoutNode, paneId: PaneId): { pane: PaneNode; pa
   return findPaneBy(root, (p) => p.id === paneId);
 }
 
-/** Deep structural equality of pane contents (key order independent). */
 export function contentEquals(a: PaneContent, b: PaneContent): boolean {
   return deepEqual(a, b);
 }
@@ -141,12 +125,9 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return ka.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
-/** Session id shown by a pane, if it is a terminal pane. */
 export function paneSession(p: PaneNode): SessionId | null {
   return p.content.kind === 'terminal' ? p.content.session_id : null;
 }
-
-// ---- immutable updates ----------------------------------------------------------------------
 
 export function replaceAt(root: LayoutNode, path: NodePath, replacement: LayoutNode): LayoutNode {
   if (path.length === 0) return replacement;
@@ -163,11 +144,6 @@ export function replacePaneContent(root: LayoutNode, paneId: PaneId, content: Pa
   return replaceAt(root, hit.path, { ...hit.pane, content });
 }
 
-/**
- * Splits `paneId` in direction `dir` (`row` = side by side, `column` = stacked) and inserts
- * `newPane` after it (or before with `before: true`). When the parent split already has the same
- * direction the new pane becomes a sibling and takes `ratio` of the target's share.
- */
 export function splitPane(
   root: LayoutNode,
   paneId: PaneId,
@@ -196,7 +172,6 @@ export function splitPane(
   return replaceAt(root, hit.path, { type: 'split', dir, ratios, children: pair });
 }
 
-/** Removes a pane. Returns `null` when the tree becomes empty. The result is normalized. */
 export function closePane(root: LayoutNode, paneId: PaneId): LayoutNode | null {
   const removed = removeNode(root, (n) => n.type === 'pane' && n.id === paneId);
   return removed ? normalizeTree(removed) : null;
@@ -218,10 +193,6 @@ function removeNode(node: LayoutNode, match: (n: LayoutNode) => boolean): Layout
   return { ...node, children, ratios };
 }
 
-/**
- * Canonical form: single-child splits collapse, nested splits with the same direction are flattened
- * (ratios multiplied through) and every ratio list is normalized.
- */
 export function normalizeTree(node: LayoutNode): LayoutNode {
   if (node.type === 'pane') return node;
   const baseRatios =
@@ -246,10 +217,6 @@ export function normalizeTree(node: LayoutNode): LayoutNode {
   return { type: 'split', dir: node.dir, children, ratios: normalizeRatios(ratios) };
 }
 
-/**
- * Moves the gutter between child `index` and `index + 1` of the split at `path` by `delta`
- * (fraction of the split size). Both neighbours stay ≥ MIN_RATIO.
- */
 export function resizeGutter(root: LayoutNode, path: NodePath, index: number, delta: number): LayoutNode {
   const node = nodeAt(root, path);
   if (!node || node.type !== 'split') return root;
@@ -264,9 +231,6 @@ export function resizeGutter(root: LayoutNode, path: NodePath, index: number, de
   return replaceAt(root, path, { ...node, ratios });
 }
 
-// ---- geometry -------------------------------------------------------------------------------
-
-/** Pane rectangles in the unit square (x right, y down). */
 export function paneRects(root: LayoutNode, rect: Rect = { x: 0, y: 0, w: 1, h: 1 }): Map<PaneId, Rect> {
   const out = new Map<PaneId, Rect>();
   const visit = (node: LayoutNode, r: Rect): void => {
@@ -291,7 +255,6 @@ export function paneRects(root: LayoutNode, rect: Rect = { x: 0, y: 0, w: 1, h: 
   return out;
 }
 
-/** Nearest pane in a direction (overlapping on the other axis), or null. */
 export function neighbor(root: LayoutNode, paneId: PaneId, direction: Direction): PaneId | null {
   const rects = paneRects(root);
   const from = rects.get(paneId);
@@ -333,8 +296,6 @@ export function neighbor(root: LayoutNode, paneId: PaneId, direction: Direction)
   }
   return best ? best.id : null;
 }
-
-// ---- tabs and layouts -----------------------------------------------------------------------
 
 export function emptyLayout(projectId: string): Layout {
   return { project_id: projectId, tabs: [], active_tab: null, rev: 0 };
@@ -387,7 +348,6 @@ export function closeTab(layout: Layout, tabId: TabId): Layout {
   return { ...layout, tabs, active_tab: active };
 }
 
-/** A tab showing only a list the global views now hold (#409): a project's Tickets or Board, its Reviews, an Inbox. */
 function listTabScope(tab: Tab): Scope | null {
   const c = tab.root.type === 'pane' ? tab.root.content : null;
   if (c?.kind === 'inbox') return { kind: 'all' };
@@ -395,12 +355,6 @@ function listTabScope(tab: Tab): Scope | null {
   return null;
 }
 
-/**
- * Closes a saved layout's list tabs (#409) and Settings panes, which open over the window now
- * (#410). `scope` is the last closed list tab's, for the global lists to show once; `null` when none
- * was closed. A Welcome pane becomes Overview (#587: the pane is gone, saved layouts still hold it).
- * The layout is returned as is when nothing changed.
- */
 export function dropListTabs(layout: Layout): { layout: Layout; scope: Scope | null } {
   let scope: Scope | null = null;
   let next = layout;
@@ -425,7 +379,6 @@ export function activateTab(layout: Layout, tabId: TabId): Layout {
   return findTab(layout, tabId) ? { ...layout, active_tab: tabId } : layout;
 }
 
-/** Focuses a pane; its tab becomes the active one unless it is detached (in its own window). */
 export function focusPane(layout: Layout, tabId: TabId, paneId: PaneId): Layout {
   const tab = findTab(layout, tabId);
   if (!tab || !findPane(tab.root, paneId)) return layout;
@@ -441,7 +394,6 @@ export function toggleZoom(layout: Layout, tabId: TabId, paneId?: PaneId): Layou
   });
 }
 
-/** Closes a pane inside a tab; the tab is removed when its last pane closes. */
 export function closePaneInLayout(layout: Layout, tabId: TabId, paneId: PaneId): Layout {
   const tab = findTab(layout, tabId);
   if (!tab) return layout;
@@ -450,7 +402,6 @@ export function closePaneInLayout(layout: Layout, tabId: TabId, paneId: PaneId):
   return updateTab(layout, tabId, (t) => fixTabRefs({ ...t, root }));
 }
 
-/** Keeps focused/zoomed pane ids valid after structural changes. */
 function fixTabRefs(tab: Tab): Tab {
   const ids = new Set(allPanes(tab.root).map((p) => p.id));
   const first = allPanes(tab.root)[0];
@@ -461,7 +412,6 @@ function fixTabRefs(tab: Tab): Tab {
   };
 }
 
-/** Where a session is shown in this layout (a session is in at most one pane). */
 export function findSession(layout: Layout, sessionId: SessionId): PaneLocation | null {
   return findContent(layout, (c) => c.kind === 'terminal' && c.session_id === sessionId);
 }
@@ -477,7 +427,6 @@ export function findContent(
   return null;
 }
 
-/** Every session id referenced by the layout. */
 export function layoutSessions(layout: Layout): SessionId[] {
   const out: SessionId[] = [];
   for (const tab of layout.tabs) {
@@ -498,7 +447,7 @@ export function defaultTitle(content: PaneContent): string {
     case 'plugin_screen':
       return content.screen_id;
     case 'tickets':
-      return msg('Tickets'); // list or board is a mode inside the pane, not a different feature
+      return msg('Tickets');
     case 'ticket_detail':
       return content.ticket.key;
     case 'reviews':
@@ -523,10 +472,6 @@ export function defaultTitle(content: PaneContent): string {
   }
 }
 
-/**
- * Applies an `OpenPaneRequest` (ARCH §5.1 Placement). Terminal contents keep the "at most one pane"
- * rule: an existing pane showing the session is focused (`focused`) or vacated (other placements).
- */
 export function openPane(
   layout: Layout,
   req: OpenPaneRequest,
@@ -581,18 +526,12 @@ export function openPane(
 
 export type DropZone = 'left' | 'right' | 'top' | 'bottom' | 'center';
 
-/** Where a dragged pane lands: a pane's side or centre, a tab (`paneId` unset), or a new tab (`tabId: null`). */
 export interface PaneDrop {
   tabId: TabId | null;
   paneId?: PaneId;
   zone?: DropZone;
 }
 
-/**
- * Moves a pane: split next to `to.paneId` on `to.zone`'s side, swapped with it on `center`, split right
- * of the focused pane of tab `to.tabId`, or alone in a new tab. The pane node (id, content) is kept, so
- * its view and session survive, and it ends focused.
- */
 export function movePane(layout: Layout, from: PaneLocation, to: PaneDrop): Layout {
   const src = findTab(layout, from.tabId);
   const hit = src ? findPane(src.root, from.paneId) : null;
@@ -628,10 +567,6 @@ export function movePane(layout: Layout, from: PaneLocation, to: PaneDrop): Layo
   return focusPane(placed, to.tabId, moved.id);
 }
 
-/**
- * Shows a tab in its own window (#342), or back in the main one where it becomes the active tab. A
- * detached active tab hands the main window to the nearest tab still in it.
- */
 export function setDetached(layout: Layout, tabId: TabId, detached: boolean): Layout {
   const index = layout.tabs.findIndex((t) => t.id === tabId);
   const tab = layout.tabs[index];
@@ -645,10 +580,6 @@ export function setDetached(layout: Layout, tabId: TabId, detached: boolean): La
   return { ...next, active_tab: nearest?.id ?? tabId };
 }
 
-/**
- * "Move to new window": detaches the pane's tab when the pane is alone in it, else a new tab holding
- * just the pane (the source tab stays in front). `tabId`: the tab to show in the new window.
- */
 export function detachPane(layout: Layout, from: PaneLocation): { layout: Layout; tabId: TabId | null } {
   const src = findTab(layout, from.tabId);
   if (!src || !findPane(src.root, from.paneId)) return { layout, tabId: null };
@@ -656,12 +587,11 @@ export function detachPane(layout: Layout, from: PaneLocation): { layout: Layout
     return { layout: setDetached(layout, from.tabId, true), tabId: from.tabId };
   }
   const moved = movePane(layout, from, { tabId: null });
-  const tabId = moved.active_tab; // movePane activates the new tab
+  const tabId = moved.active_tab;
   if (moved === layout || !tabId) return { layout, tabId: null };
   return { layout: setDetached({ ...moved, active_tab: layout.active_tab }, tabId, true), tabId };
 }
 
-/** Checks the structural invariants (used by tests and dev assertions). Returns problems found. */
 export function validateLayout(layout: Layout): string[] {
   const problems: string[] = [];
   const paneIds = new Set<string>();

@@ -1,6 +1,3 @@
-//! `project_detect` (SPEC §2): git roots, remotes → code-host hints, tracker hints. Reads the
-//! `.git` directory directly (no git process).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -31,7 +28,6 @@ pub fn common_dir(git_dir: &Path) -> PathBuf {
         .unwrap_or_else(|| git_dir.to_path_buf())
 }
 
-/// `[remote "<name>"] url = …` entries of `.git/config`, in file order.
 pub fn remotes(common: &Path) -> Vec<(String, String)> {
     let Ok(text) = std::fs::read_to_string(common.join("config")) else { return Vec::new() };
     let mut out = Vec::new();
@@ -52,7 +48,6 @@ pub fn remotes(common: &Path) -> Vec<(String, String)> {
     out
 }
 
-/// Default branch of `remote` (`refs/remotes/<remote>/HEAD`), else `main`/`master` if present.
 pub fn default_base(common: &Path, remote: &str) -> String {
     if let Ok(s) = std::fs::read_to_string(common.join("refs/remotes").join(remote).join("HEAD"))
         && let Some(r) = s.trim().strip_prefix(&format!("ref: refs/remotes/{remote}/"))
@@ -66,7 +61,6 @@ pub fn default_base(common: &Path, remote: &str) -> String {
     "main".into()
 }
 
-/// Local branch names (`refs/heads/**` + `packed-refs`).
 pub fn branch_names(common: &Path) -> Vec<String> {
     let mut out = BTreeSet::new();
     fn walk(base: &Path, dir: &Path, out: &mut BTreeSet<String>, depth: u32) {
@@ -97,8 +91,6 @@ pub fn branch_names(common: &Path) -> Vec<String> {
     out.into_iter().collect()
 }
 
-/// `(host, path)` of a remote URL: `git@github.com:acme/shop.git`, `https://gitlab.x/g/s/p.git`,
-/// `ssh://git@host:22/a/b.git`.
 pub fn parse_remote(url: &str) -> Option<(String, String)> {
     let url = url.trim();
     let (host, path) = if let Some((_, rest)) = url.split_once("://") {
@@ -120,7 +112,6 @@ fn host_of(url: &str) -> Option<String> {
     Some(host.strip_prefix("api.").map(str::to_owned).unwrap_or(host))
 }
 
-/// Configured account of `kind` whose base/web URL host matches `host` (`api.github.com` ≈ `github.com`).
 pub fn account_for_host(
     accounts: &BTreeMap<AccountId, AccountConfig>,
     kinds: &[AccountKind],
@@ -139,7 +130,6 @@ pub fn account_for_host(
         .map(|(id, _)| id.clone())
 }
 
-/// Slug `[a-z0-9-]{1,40}` from a folder name.
 pub fn slug(name: &str) -> String {
     let s: String = kelta_proto::settings::slug(name).chars().take(40).collect();
     let s = s.trim_end_matches('-').to_owned();
@@ -150,7 +140,6 @@ pub fn slug(name: &str) -> String {
     }
 }
 
-/// Jira-like keys (`SHOP-123`) in branch names → project key prefixes, most frequent first.
 pub fn jira_keys(branches: &[String]) -> Vec<String> {
     let Ok(re) = regex::Regex::new(r"([A-Z][A-Z0-9]+)-\d+") else { return Vec::new() };
     let mut count: BTreeMap<String, usize> = BTreeMap::new();
@@ -166,7 +155,6 @@ pub fn jira_keys(branches: &[String]) -> Vec<String> {
     v.into_iter().map(|(k, _)| k).collect()
 }
 
-/// Repositories under `path`: the folder itself if it is a work tree, else its direct children.
 pub fn find_repos(path: &Path) -> Vec<PathBuf> {
     if git_dir(path).is_some() {
         return vec![path.to_path_buf()];
@@ -178,7 +166,6 @@ pub fn find_repos(path: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Build a draft for `path`.
 pub fn detect(
     path: &Path,
     accounts: &BTreeMap<AccountId, AccountConfig>,

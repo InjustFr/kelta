@@ -1,8 +1,3 @@
-//! Kelta desktop shell: Tauri v2 over `kelta-core` (ARCHITECTURE §2, §3).
-//!
-//! Scaffold-owned composition (`run`, plugin registration, URI scheme, invoke handler).
-//! `commands/<domain>.rs`, `platform/` and `window/` are owned by lanes.
-
 pub mod commands;
 pub mod platform;
 pub mod window;
@@ -15,7 +10,6 @@ use tauri::Manager;
 
 use crate::window::bridge::TauriBridge;
 
-/// Tokio runtime per ARCHITECTURE §2: 2 workers, ≤ 8 blocking threads, 1 MiB stacks.
 fn build_runtime() -> std::io::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -26,17 +20,13 @@ fn build_runtime() -> std::io::Result<tokio::runtime::Runtime> {
         .build()
 }
 
-/// Past this size at launch, `kelta.log` becomes `kelta.log.1` (ARCHITECTURE §2.1: 5 MB × 2).
 const LOG_CAP: u64 = 5 * 1024 * 1024;
 
-/// `<logs>/kelta.log` beside `keltad.log` (macOS `~/Library/Logs/Kelta`), `info` by default
-/// (`KELTA_LOG`); debug builds also log to stderr.
 fn init_tracing(logs: &std::path::Path) {
     use tracing_subscriber::fmt::writer::MakeWriterExt;
     let filter = tracing_subscriber::EnvFilter::try_from_env("KELTA_LOG")
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     let path = logs.join("kelta.log");
-    // shortcut: rotated at launch only; rotate while running if one run can outgrow LOG_CAP.
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_CAP) {
         let _ = std::fs::rename(&path, logs.join("kelta.log.1"));
     }
@@ -59,7 +49,6 @@ fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
 }
 
-/// Entry point of the `kelta` binary.
 pub fn run() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let pre = platform::pre_init(&args);
@@ -87,14 +76,12 @@ pub fn run() -> ExitCode {
     tauri::async_runtime::set(runtime.handle().clone());
 
     let mut builder = tauri::Builder::default();
-    // An isolated instance (own runtime dir) must not forward to, or receive from, the user's Kelta.
     if std::env::var_os("KELTA_RUNTIME_DIR").is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             window::on_second_instance(app, argv, cwd);
         }));
     }
     let ctx = context();
-    // Only the release overlay configures `plugins.updater`: dev and debug builds never update.
     if platform::update::enabled(ctx.config(), cfg!(debug_assertions)) {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }

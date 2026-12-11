@@ -1,8 +1,3 @@
-//! Comment- and order-preserving edits of TOML documents (`toml_edit`).
-//!
-//! Only the touched key changes: replacing a value keeps its decor (comments), updating a table
-//! syncs key by key, setting an equal value is a no-op.
-
 use serde_json::{Map, Value};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, TableLike};
 
@@ -42,7 +37,6 @@ fn scalar_value(v: &Value) -> Result<toml_edit::Value, String> {
     })
 }
 
-/// Any JSON value as an inline TOML value (nulls inside objects are dropped).
 fn inline_value(v: &Value) -> Result<toml_edit::Value, String> {
     match v {
         Value::Array(a) => {
@@ -72,7 +66,6 @@ fn is_table_list(a: &[Value]) -> bool {
     !a.is_empty() && a.iter().all(Value::is_object)
 }
 
-/// A table of an array of tables: nested objects stay inline.
 fn aot_table(m: &Map<String, Value>) -> Result<Table, String> {
     let mut t = Table::new();
     for (k, v) in m {
@@ -94,7 +87,6 @@ fn aot(a: &[Value]) -> Result<ArrayOfTables, String> {
     Ok(out)
 }
 
-/// A standard table: nested objects become sub-tables, object lists become `[[arrays]]`.
 fn std_table(m: &Map<String, Value>) -> Result<Table, String> {
     let mut t = Table::new();
     let mut has_values = false;
@@ -183,7 +175,6 @@ fn apply_item(existing: &mut Item, new: &Value, inline: bool) -> Result<(), Stri
     Ok(())
 }
 
-/// Set `segs` to `value`, creating tables as needed. `null` is rejected (use [`remove_path`]).
 pub fn set_path(doc: &mut DocumentMut, segs: &[String], value: &Value) -> Result<(), String> {
     if segs.is_empty() {
         return Err("empty path".into());
@@ -222,7 +213,6 @@ fn set_in(t: &mut dyn TableLike, segs: &[String], value: &Value, inline: bool) -
     }
 }
 
-/// Remove a key; tables left empty are removed too. Returns whether anything was removed.
 pub fn remove_path(doc: &mut DocumentMut, segs: &[String]) -> bool {
     if segs.is_empty() {
         return false;
@@ -246,7 +236,6 @@ fn remove_in(t: &mut dyn TableLike, segs: &[String]) -> bool {
     removed
 }
 
-/// Drop empty tables / arrays / nulls recursively (used before writing project drafts).
 pub fn prune_empty(v: &Value) -> Value {
     match v {
         Value::Object(m) => {

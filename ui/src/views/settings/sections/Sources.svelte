@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Settings → Sources: the global `[[sources]]`, one card per board: label, board (account and
-  // views), columns, the projects it feeds and the routes of its tickets to a repo.
   import { t } from '$lib/i18n/index.svelte';
   import { tick } from 'svelte';
 
@@ -44,14 +42,12 @@
   const matchOf = (r: SourceRoute): MatchKey =>
     MATCH.find((m) => r.match[m.value] != null)?.value ?? 'component';
 
-  // Settings → Sources from a toast or a "Fed by" link: that source's card comes into view.
   let wanted = $state(takeSourceRequest());
-  // Settings already on Sources: the retarget does not remount this section.
   $effect(() => onSourceRequest(() => (wanted = takeSourceRequest())));
   $effect(() => {
     const req = wanted;
     if (!req || !all.some((s) => s.id === req.id)) return;
-    wanted = null; // once: later saves replace `all` and must not scroll back
+    wanted = null;
     void tick().then(() => {
       const card = document.querySelector(`[data-source-card="${CSS.escape(req.id)}"]`);
       card?.scrollIntoView?.({ block: 'start' });
@@ -64,7 +60,6 @@
       tracker: { ...x.tracker, [key]: (v ?? []) as unknown as Source['tracker']['columns'] },
     }));
 
-  /** Unticking a project drops its routes too (a route must name one of the source's projects). */
   const toggleProject = (s: Source, pid: string) =>
     editSource(s.id, (x) =>
       x.projects.includes(pid)

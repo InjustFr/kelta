@@ -1,5 +1,3 @@
-// Real transport over `@tauri-apps/api/core` (invoke + Channel).
-
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type { IpcChannel, IpcTransport } from './transport';

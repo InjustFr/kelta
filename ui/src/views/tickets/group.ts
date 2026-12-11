@@ -1,6 +1,3 @@
-// Tickets list grouping (TICKETS.md T5/T6): To start (Mine's default, #418), Flow, native status, priority, sprint, assignee,
-// source, parent or none; sort within groups; status age.
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import type {
   Column,
@@ -32,17 +29,13 @@ export const SORTS: readonly TicketSort[] = ['priority', 'updated', 'age', 'key'
 export interface TicketGroup {
   id: string;
   label: string;
-  /** The category that orders and colours the group; `done` starts collapsed. */
   category: StatusCategory | null;
   items: TicketItem[];
 }
 
-/** Attention order for groups: what moves first, done last. */
 const GROUP_ORDER: StatusCategory[] = ['in_progress', 'in_review', 'todo', 'unknown', 'done'];
-/** Workflow order for the move menu's flow strip. */
 const FLOW_ORDER: StatusCategory[] = ['todo', 'in_progress', 'in_review', 'done', 'unknown'];
 
-/** 2px category bar colour (DESIGN: the category colours, the native name labels). */
 export function categoryBar(c: StatusCategory): string {
   return c === 'in_progress'
     ? 'var(--ink-1)'
@@ -53,15 +46,11 @@ export function categoryBar(c: StatusCategory): string {
         : 'var(--rule-2)';
 }
 
-/** Statuses deduped by name, in workflow order (stable within a category). */
 export function flowOrder(statuses: Status[]): Status[] {
   const seen = new Map<string, Status>();
-  // "To Do" (the ticket) and "To do" (a transition) are one step; the first spelling wins.
   for (const s of statuses) if (!seen.has(s.name.toLowerCase())) seen.set(s.name.toLowerCase(), s);
   return [...seen.values()].sort((a, b) => FLOW_ORDER.indexOf(a.category) - FLOW_ORDER.indexOf(b.category));
 }
-
-// ---- flow ------------------------------------------------------------------------------------
 
 export type Flow = 'doing' | 'waiting' | 'ready' | 'backlog' | 'done';
 const FLOWS: readonly Flow[] = ['doing', 'waiting', 'ready', 'backlog', 'done'];
@@ -72,7 +61,6 @@ const FLOW_LABELS: Record<Flow, string> = {
   backlog: msg('Backlog'),
   done: msg('Done in the last 7 days'),
 };
-/** What each flow group holds, in one line under its header (#397). */
 export const FLOW_HINTS: Record<string, string> = {
   doing: msg('In progress, or work under way in Kelta'),
   waiting: msg('Waiting on you, a review, failed checks or a blocker'),
@@ -83,13 +71,11 @@ const BLOCKED = /block|on hold|waiting|impediment/i;
 const BACKLOG = /backlog|triage|icebox/i;
 const DAY = 86_400_000;
 
-/** What the flow grouping knows beyond the ticket: its local work item and whether Claude waits on me. */
 export interface FlowSignals {
   work: WorkItem | null;
   needsYou: boolean;
 }
 
-/** The flow group of a ticket; `null` = done more than 7 days ago (left out of Flow). */
 export function flowOf(item: TicketItem, s: FlowSignals, now: number): Flow | null {
   const t = item.ticket;
   if (t.status.category === 'done') return now - since(t) <= 7 * DAY ? 'done' : null;
@@ -114,8 +100,6 @@ export function flowOf(item: TicketItem, s: FlowSignals, now: number): Flow | nu
   return 'ready';
 }
 
-// ---- to start (#418) ------------------------------------------------------------------------
-
 export type ToStart = 'up_next' | 'ready' | 'queue' | 'blocked' | 'backlog' | 'done';
 const TO_STARTS: readonly ToStart[] = ['up_next', 'ready', 'queue', 'blocked', 'backlog', 'done'];
 const TO_START_LABELS: Record<ToStart, string> = {
@@ -133,17 +117,14 @@ export const TO_START_HINTS: Record<string, string> = {
   backlog: msg('Not planned yet'),
 };
 
-/** What To start knows beyond the ticket: its unfinished work item and its rank in my Next up list. */
 export interface ToStartSignals {
   work: WorkItem | null;
   rank: number | null;
 }
 
-/** The To start group of a ticket; `null` = done more than 7 days ago (left out). */
 export function toStartOf(item: TicketItem, s: ToStartSignals, now: number): ToStart | null {
   const t = item.ticket;
   if (t.status.category === 'done') return now - since(t) <= 7 * DAY ? 'done' : null;
-  // As in the Queue: started tickets leave Next up, blocked ones too.
   if (s.work && s.work.state.kind !== 'finished') return 'queue';
   if (t.blocked || BLOCKED.test(t.status.name)) return 'blocked';
   if (s.rank !== null) return 'up_next';
@@ -151,14 +132,10 @@ export function toStartOf(item: TicketItem, s: ToStartSignals, now: number): ToS
   return 'ready';
 }
 
-// ---- age and sort ----------------------------------------------------------------------------
-
-/** When the ticket entered its status (ms); providers without it fall back to `updated_at`. */
 function since(t: Ticket): number {
   return Date.parse(t.status_since ?? t.updated_at) || 0;
 }
 
-/** Whole days in the current status. */
 export function ageDays(t: Ticket, now: number): number {
   return Math.max(0, Math.floor((now - since(t)) / DAY));
 }
@@ -167,10 +144,8 @@ const byKey = (a: TicketItem, b: TicketItem): number =>
   a.ticket.ref.key.localeCompare(b.ticket.ref.key, undefined, { numeric: true });
 const byUpdated = (a: TicketItem, b: TicketItem): number =>
   Date.parse(b.ticket.updated_at) - Date.parse(a.ticket.updated_at);
-/** No priority sorts after every rank. */
 const rank = (i: TicketItem): number => i.ticket.priority_rank ?? 256;
 
-/** Sorted copy, blocked tickets last: priority (then updated), updated (newest), age (longest in status), key (natural). */
 export function sortTickets(items: readonly TicketItem[], sort: TicketSort): TicketItem[] {
   const cmp =
     sort === 'priority'
@@ -185,14 +160,6 @@ export function sortTickets(items: readonly TicketItem[], sort: TicketSort): Tic
 
 export const OTHER = '__other';
 
-// ---- grouping --------------------------------------------------------------------------------
-
-/**
- * Groups in display order, items kept in input order. `sources` maps a source id to its label and gives
- * the source order (a ticket sits under its first source); `flow` classifies for the Flow grouping,
- * `toStart` gives To start each ticket's work and Next up rank.
- * `columns` (in board order) order the Status groups; statuses matching no column by name follow them.
- */
 export function groupTickets(
   items: readonly TicketItem[],
   by: GroupBy,
@@ -219,7 +186,6 @@ export function groupTickets(
       if (!f) continue;
       g = [f, t(FLOW_LABELS[f]), f === 'done' ? 'done' : null, FLOWS.indexOf(f)];
     } else if (by === 'status') {
-      // By name only: a category match would slot "Open" into the board's Todo column.
       const lower = tk.status.name.toLowerCase();
       const at = columns.findIndex(
         (c) => c.name.toLowerCase() === lower || c.match_names.some((n) => n.toLowerCase() === lower),
@@ -235,7 +201,6 @@ export function groupTickets(
         rank(item),
       ];
     } else if (by === 'sprint') {
-      // Active sprints first, then the others, then no sprint. Keyed per account: ids repeat across trackers.
       g = [
         tk.sprint ? `${tk.ref.account}:${tk.sprint.id}` : '',
         tk.sprint?.name ?? t('No sprint'),
@@ -264,7 +229,6 @@ export function groupTickets(
     group.items.push(item);
     groups.set(id, group);
   }
-  // Up next keeps my order, whatever the sort.
   if (by === 'to_start') groups.get('up_next')?.items.sort((a, b) => ranks.get(a)! - ranks.get(b)!);
   return [...groups.values()]
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))

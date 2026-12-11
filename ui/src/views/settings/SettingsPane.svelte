@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Settings pane (Mod+,): section list with its search on top (typing "changed" lists Changed by you),
-  // the schema-generated forms and a raw "Edit settings file" mode per layer (#586: no toolbar).
   import { msg, t, tn } from '$lib/i18n/index.svelte';
   import {
     settingsSections,
@@ -68,7 +66,6 @@
 
   let sectionId = $state<string>('general');
   let query = $state('');
-  /** settings.open { key } (⌘K #478, a feature's link #477): opened once the search index is built. */
   let pendingKey = $state<string | null>(null);
   let Active = $state<Component<SettingsSectionProps> | null>(null);
   let sectionLoading = $state(false);
@@ -79,12 +76,8 @@
   const configurable = $derived(projects.list.filter((p) => !p.builtin));
 
   $effect(() => {
-    // section from the pane content (e.g. "Open Accounts settings"), also when settings.open
-    // retargets this open pane, with its TOML request
     const wanted = content.section as SettingsSectionId | null;
-    // untracked: a settings reload must not snap the pane back to the requested section
     if (wanted && untrack(() => sections.some((s) => s.id === wanted))) {
-      // a section drawn on another's page (Accounts on Integrations): that page, scrolled to it
       const page = pageOf(wanted);
       sectionId = page;
       if (page !== wanted) void tick().then(() => reveal(`[data-subsection="${CSS.escape(wanted)}"] > h2`));
@@ -111,10 +104,9 @@
   });
 
   $effect(() => {
-    // initial load only: layer / project / repo changes reload through editor.target()
     untrack(() => {
       void editor.load();
-      void health.refresh(); // the Health nav count
+      void health.refresh();
     });
   });
   const problemCount = $derived(health.problems.length);
@@ -133,7 +125,6 @@
     });
   });
 
-  // Parse / validation problems of the file being edited (last good config stays active).
   $effect(() => {
     const text = editor.doc?.text;
     if (!text) {
@@ -146,33 +137,29 @@
       .catch(() => (layerIssues = []));
   });
 
-  // ---- search (#469) ------------------------------------------------------------------------------
   const SHOWN = 12;
   let listEl = $state<HTMLElement>();
   let mainEl = $state<HTMLElement>();
   let active = $state(0);
-  let allFor = $state<string | null>(null); // the query "Show all" was pressed for
+  let allFor = $state<string | null>(null);
   const bindings = $derived.by(() => {
     const v = editor.valueOf('keys.bindings');
     return effectiveBindings(isRecord(v) ? (v as Record<string, string[]>) : {}, platform);
   });
   const index = $derived(editor.schema ? buildSearchIndex(editor.schema, sections, bindings) : []);
   $effect(() => {
-    // A cold open has no schema yet: the row opens once it is loaded (#477).
     const key = pendingKey;
     if (!key || index.length === 0) return;
     pendingKey = null;
     const entry = index.find((e) => e.kind === 'key' && e.path === key);
     untrack(() => {
-      // a key this repository file does not show would wait forever for its row: the search says so (#482)
       if (entry && (editor.layer !== 'repo' || repoRelevant(key))) open(entry);
       else {
-        query = key; // a key the forms do not show: the search says so
+        query = key;
         active = 0;
       }
     });
   });
-  /** Typing "changed" first lists Changed by you; the rest of the query narrows it (DIRECTION §8, #586). */
   const CHANGED = msg('changed');
   const changedQuery = $derived.by(() => {
     const [word = '', ...rest] = query.trim().split(/\s+/);
@@ -188,16 +175,14 @@
       : [],
   );
   const shown = $derived(allFor === query ? hits : hits.slice(0, SHOWN));
-  // ---- Changed by you (#474) ----------------------------------------------------------------------
   $effect(() => {
-    void settingsStore.lastChange; // any write (form, TOML, ⌘K, another window) re-reads the files
+    void settingsStore.lastChange;
     const list = configurable;
     void readLayerFiles(list).then((f) => {
       editor.files = f;
     });
   });
   const changedRows = $derived(changedSettings(index, editor.files));
-  /** Changed settings per file, for the Applies to picker and the banner (#475). */
   const perFile = $derived(
     changedRows.reduce<Record<string, number>>(
       (m, r) => ((m[fileKey(r.file)] = (m[fileKey(r.file)] ?? 0) + 1), m),
@@ -217,13 +202,12 @@
   });
 
   let stopReveal: (() => void) | null = null;
-  /** Scrolls to `selector` in the section once it is drawn (the section loads, then its data); event-driven, no timer. */
   function reveal(selector: string, then?: (el: HTMLElement) => void): void {
     stopReveal?.();
     const found = (): boolean => {
       const el = mainEl?.querySelector<HTMLElement>(selector);
       if (!el) return false;
-      el.closest('details')?.setAttribute('open', ''); // an Advanced key
+      el.closest('details')?.setAttribute('open', '');
       el.scrollIntoView?.({ block: 'center' });
       el.removeAttribute('data-revealed');
       void el.offsetWidth; // restarts the highlight on a row revealed before
@@ -245,11 +229,11 @@
   function open(h: SearchEntry): void {
     query = '';
     sectionId = pageOf(h.section);
-    editor.raw = !!h.toml; // TOML-only keys open Edit TOML
+    editor.raw = !!h.toml;
     if (h.toml) return;
     const sel =
       h.kind === 'key' && h.anchor
-        ? `[data-testid="${h.anchor}"]` // a key drawn as a widget (the theme picker)
+        ? `[data-testid="${h.anchor}"]`
         : h.kind === 'key'
           ? `[data-path="${CSS.escape(h.path!)}"]`
           : h.kind === 'action'
@@ -263,27 +247,23 @@
       h.kind === 'action'
         ? (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="record"]')?.click()
         : undefined;
-    // after tick: the results (which hold the same data-path) are gone
     if (sel) void tick().then(() => reveal(sel, record));
   }
 
-  /** A Changed by you row: the form on that row's file, then the row (#474). */
   function openChanged(r: ChangedRow): void {
     void editor.target(r.file);
     open(r);
   }
 
-  // An override chip or "Change in All projects" (#475): that file's form, then the row, highlighted.
   editor.show = (target, path) => {
     void editor.target(target);
     const entry = index.find((e) => e.kind === 'key' && e.path === path);
     if (entry) open(entry);
   };
 
-  /** Removes the row's key from its file through the form's write path (as #478's toggleSetting). */
   async function resetChanged(r: ChangedRow): Promise<void> {
     const ed = new SettingsEditor(r.file);
-    await ed.refreshDoc(); // a repo file's trust
+    await ed.refreshDoc();
     for (const p of r.resets)
       if (!(await ed.reset(p)))
         toasts.error(ed.errors[p] ?? '', t('Could not reset {name}', { name: r.label }));
@@ -291,7 +271,6 @@
     editor.files = await readLayerFiles(configurable);
   }
 
-  /** ↵ on a hit: a simple value focuses its control, anything else opens. */
   function activate(h: SearchHit): void {
     if (!isInline(h)) return open(h);
     const row = listEl?.querySelector(`[data-hit="${CSS.escape(h.id)}"]`);
@@ -301,8 +280,7 @@
   }
 
   function onSearchKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && query)
-      query = ''; // empty: GlobalHost closes Settings (data-esc-close)
+    if (e.key === 'Escape' && query) query = '';
     else if (e.key === 'ArrowDown')
       active = Math.min(active + 1, (changedOn ? changedHits : shown).length - 1);
     else if (e.key === 'ArrowUp') active = Math.max(active - 1, 0);
@@ -558,7 +536,6 @@
 </div>
 
 <style>
-  /* The row ⌘K or a search result opened: a short accent wash. */
   main :global([data-revealed]) {
     animation: k-revealed 1.6s var(--k-ease);
   }
@@ -657,12 +634,10 @@
     overflow-y: auto;
   }
 
-  /* Rows keep their height and the list scrolls: shrinking them cut sections off (#362). */
   nav > * {
     flex: none;
   }
 
-  /* Same grammar as list group headers (DESIGN §6.8): 13/600 muted, sentence case. */
   .nav-group {
     margin: var(--k-space-4) 0 var(--k-space-1);
     padding: 0 var(--k-space-4);
@@ -722,7 +697,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Narrow pane: a slimmer nav, so the rows keep their two columns longer. */
   @container settings (max-width: 760px) {
     .side {
       width: 150px;

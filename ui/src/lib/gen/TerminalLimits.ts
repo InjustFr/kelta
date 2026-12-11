@@ -3,27 +3,8 @@ import type { KeyboardProtocol } from "./KeyboardProtocol";
 import type { Osc52 } from "./Osc52";
 import type { ScrollbackSettings } from "./ScrollbackSettings";
 
-/**
- * Scrollback per kind + global memory cap (§9.5), and the keyboard protocol of the models.
- */
-export type TerminalLimits = { scrollback: ScrollbackSettings, memory_cap_mb: number, 
-/**
- * History lines sent with a snapshot (`terminal.view_scrollback`; 0 = default 1000).
- */
-view_scrollback: number, keyboard_protocol: KeyboardProtocol, 
+export type TerminalLimits = { scrollback: ScrollbackSettings, memory_cap_mb: number, view_scrollback: number, keyboard_protocol: KeyboardProtocol, 
 /**
  * `terminal.osc52`: `read-write` makes the models answer OSC 52 queries (write is the default).
  */
-osc52: Osc52, 
-/**
- * On-disk history log (`terminal.history_log`; ARCHITECTURE §9.6).
- */
-history_log: boolean, 
-/**
- * Per-session log cap in MiB (`terminal.history_log_mb`; 0 = default 16).
- */
-history_log_mb: number, 
-/**
- * Cap of all logs in MiB (`terminal.history_log_total_mb`; 0 = default 512).
- */
-history_log_total_mb: number, };
+osc52: Osc52, history_log: boolean, history_log_mb: number, history_log_total_mb: number, };

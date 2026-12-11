@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Settings > Tools quick form: appends a plain `[[tools]]` entry (Terminal = pty, App = external
-  // `open -a`) to the global layer (tools are personal). Everything else stays in the full editor below.
   import { t } from '$lib/i18n/index.svelte';
   import type { JsonValue, ToolInfo, ToolScope } from '$lib/gen';
   import Button from '$lib/ui/Button.svelte';
@@ -19,7 +17,6 @@
 
   interface Props {
     editor: SettingsEditor;
-    /** Merged tool list: global + plugin tools (ids are deduped against it and the global layer). */
     merged: readonly ToolInfo[] | undefined;
     bindings: Record<string, string[]>;
     open: boolean;
@@ -38,7 +35,6 @@
   let scope = $state<ToolScope>('work');
 
   const argv = $derived(splitArgv(commandLine));
-  // tool_list drops disabled stubs, so the edited layer's own ids count too (kelta-config rejects duplicates).
   const own = $derived.by(() => {
     const v = editor.layerValue('tools');
     return Array.isArray(v) ? v : [];
@@ -50,8 +46,6 @@
     ]),
   );
   const conflict = $derived(key ? toolKeyConflict(key, id, bindings, merged ?? [], platform) : null);
-  // The layer document must be loaded: the write replaces the layer's whole `tools` array.
-  // The merged list must be loaded too, or an inherited id would not be deduped.
   const ready = $derived(
     editor.doc !== null &&
       merged !== undefined &&

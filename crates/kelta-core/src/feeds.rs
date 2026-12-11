@@ -1,8 +1,3 @@
-//! Tickets and reviews (ARCHITECTURE §8.4, SPEC §2-3): `Scope::All` aggregation with de-dup,
-//! project tagging and the "Other" bucket, `provider_cache` stale-while-revalidate,
-//! `seen_reviews` diffing (silent first poll) → `pr.*` bus events, tracker/review command handlers
-//! incl. `tracker_move` column → transition resolution, scheduler subscriptions + refresher.
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -37,45 +32,31 @@ use crate::status::NotifyKind;
 use crate::store::q;
 use crate::team::{self, Ident};
 
-/// `tracker_transitions` of one ticket: (status id when fetched, fetched at, transitions).
 type CachedTransitions = (Option<String>, Instant, Vec<Transition>);
 
-/// Status and error of one account side.
 type SideStatus = (AccountStatus, Option<String>);
 
 #[derive(Default)]
 pub struct Feeds {
-    /// Accounts whose review-requested list was fetched once in this process.
     primed: Mutex<HashSet<AccountId>>,
-    /// Last authored reviews per account (baseline for `pr.*` change events).
     authored: Mutex<HashMap<AccountId, HashMap<ReviewRef, Review>>>,
-    /// Ticket queries by cache key.
     views: Mutex<HashMap<String, TicketQuery>>,
-    /// Background revalidations in flight (cache keys).
     inflight: Mutex<HashSet<String>>,
-    /// Status shown per account (last `AccountStatusChanged`).
     status: Mutex<HashMap<AccountId, AccountStatus>>,
-    /// Status and error per account side (`false` tracker, `true` code host).
     sides: Mutex<HashMap<(AccountId, bool), SideStatus>>,
-    /// Unfinished work items with an open PR → their project (keeps Authored subscribed, B7).
     pr_items: Mutex<HashMap<WorkItemId, ProjectId>>,
-    /// PRs whose merge / close was published in this process (live diff and check publish once).
     ended: Mutex<HashSet<ReviewRef>>,
     transitions: Mutex<HashMap<TicketRef, CachedTransitions>>,
-    /// Each account's own user per side (`false` tracker, `true` code host), asked once per process.
     mes: Mutex<HashMap<(AccountId, bool), User>>,
-    /// Cold-cache list fetches by cache key: concurrent misses share one provider call.
     fetches: Mutex<HashMap<String, Arc<FetchGate>>>,
 }
 
-/// Single-flight of one ticket list: `done` counts the fetches made under `lock`.
 #[derive(Default)]
 struct FetchGate {
     lock: tokio::sync::Mutex<()>,
     done: AtomicU64,
 }
 
-/// One tracker list query shared by the sources (and their projects) that use it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TicketQuery {
     pub account: AccountId,
@@ -90,7 +71,6 @@ fn hash16(s: &str) -> String {
     d.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
-/// The source lists tickets for `scope`: it feeds the project, is the source, or any for All.
 fn in_scope(s: &Source, scope: &Scope) -> bool {
     match scope {
         Scope::Project { id } => s.projects.contains(id),
@@ -99,7 +79,6 @@ fn in_scope(s: &Source, scope: &Scope) -> bool {
     }
 }
 
-/// The source's tracker, or one of its views, uses `account`.
 pub(crate) fn uses_account(s: &Source, account: &AccountId) -> bool {
     let b = &s.tracker;
     &b.account == account || b.views.iter().any(|v| v.account.as_ref() == Some(account))
@@ -122,10 +101,8 @@ fn review_kind_str(k: ReviewKind) -> &'static str {
     }
 }
 
-/// A PR's reviewers are nudged at most once per this long (`review_nudge`).
 const NUDGE_COOLDOWN: Duration = Duration::from_secs(24 * 3600);
 
-/// Seconds since an RFC 3339 timestamp (`u64::MAX`-ish when unparsable).
 pub fn age_of(ts: &str) -> Duration {
     use time::format_description::well_known::Rfc3339;
     match time::OffsetDateTime::parse(ts, &Rfc3339) {
@@ -157,7 +134,6 @@ fn pr_link(r: &Review, source: PrSource) -> PrLink {
         number: r.r#ref.number,
         title: r.title.clone(),
         branch: r.source_branch.clone(),
-        // The polled feeds only list open PRs.
         state: PrState::Open,
         draft: r.draft,
         ci: r.ci,
@@ -166,10 +142,6 @@ fn pr_link(r: &Review, source: PrSource) -> PrLink {
     }
 }
 
-/// A ticket's PRs (TICKETS.md T1), no network: its work item's `pr_url` (enriched from the feed
-/// when listed there), then open PRs of the polled feeds naming the ticket; de-duplicated by URL.
-/// `bound` is the code-host `(account, repo)` of the work item's repo; `repos` are the code-host
-/// repos of the ticket's projects, the only ones a bare-number key (Redmine `12` ~ `#12`) matches in.
 pub fn ticket_prs(
     key: &str,
     work: Option<&WorkItem>,
@@ -217,7 +189,6 @@ pub fn ticket_prs(
     out
 }
 
-/// Appends the items of `from` that `into` lacks, in order.
 fn union<T: PartialEq + Clone>(into: &mut Vec<T>, from: &[T]) {
     for x in from {
         if !into.contains(x) {
@@ -226,14 +197,12 @@ fn union<T: PartialEq + Clone>(into: &mut Vec<T>, from: &[T]) {
     }
 }
 
-/// Open work items by `(account, key)`: a claim by key carries `id == key`, a listed ticket its provider id.
 pub type WorkByTicket = HashMap<(AccountId, String), WorkItem>;
 
 fn work_of<'a>(work: &'a WorkByTicket, r: &TicketRef) -> Option<&'a WorkItem> {
     work.get(&(r.account.clone(), r.key.clone()))
 }
 
-/// Merge pages from several queries: de-dup by ref, union of project, source and view ids.
 pub fn merge_tickets(pages: Vec<(Vec<Ticket>, &TicketQuery)>, work: &WorkByTicket) -> Vec<TicketItem> {
     let mut out: Vec<TicketItem> = Vec::new();
     let mut index: HashMap<TicketRef, usize> = HashMap::new();
@@ -263,8 +232,6 @@ pub fn merge_tickets(pages: Vec<(Vec<Ticket>, &TicketQuery)>, work: &WorkByTicke
     out
 }
 
-/// A PR of Mine waits on me. Own PR: changes requested on its head, a thread whose last comment
-/// is not mine, or failing CI. Assigned PR (those concern its author): its head moved since my review.
 fn needs_me(r: &Review) -> bool {
     if r.assigned {
         return r.reviewed_head.as_ref().is_some_and(|h| *h != r.head_sha);
@@ -272,7 +239,6 @@ fn needs_me(r: &Review) -> bool {
     r.author_to_act || r.last_comment_at.is_some() || matches!(r.ci, CiState::Failure | CiState::Error)
 }
 
-/// De-dup reviews by ref and tag them with the projects binding `(account, repo)`; unbound → `[]`.
 pub fn merge_reviews(reviews: Vec<Review>, bindings: &[(AccountId, String, ProjectId)]) -> Vec<ReviewItem> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -291,8 +257,6 @@ pub fn merge_reviews(reviews: Vec<Review>, bindings: &[(AccountId, String, Proje
     out
 }
 
-/// Column → transition: names first (status or transition name, case-insensitive), else
-/// categories. None → `NotFound`; several → `Conflict` with `detail.candidates`.
 pub fn resolve_move(
     transitions: &[Transition],
     column: &str,
@@ -319,7 +283,6 @@ pub fn resolve_move(
     }
 }
 
-/// Default board columns by status category.
 pub fn default_columns() -> Vec<Column> {
     [
         ("todo", "To do", StatusCategory::Todo),
@@ -379,12 +342,6 @@ impl Core {
         self.cfg.effective(None)
     }
 
-    // =========================================================================================
-    // Account status
-    // =========================================================================================
-
-    /// `code_host`: which side of the account answered. A failing side keeps the account in its error
-    /// until that side recovers, whatever the other side says.
     fn note_account<T>(&self, account: &AccountId, code_host: bool, r: &Result<T, KeltaError>) {
         let mut status = account_status_of(&r.as_ref().map(|_| ()));
         let mut detail = r.as_ref().err().map(|e| e.message.clone());
@@ -424,10 +381,6 @@ impl Core {
         r
     }
 
-    // =========================================================================================
-    // Cache
-    // =========================================================================================
-
     async fn cache_get<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<(T, Duration)> {
         let k = key.to_owned();
         let row = self.store.call(move |c| q::cache_get(c, &k)).await.ok().flatten()?;
@@ -435,7 +388,6 @@ impl Core {
         Some((v, age_of(&row.fetched_at)))
     }
 
-    /// Several cache rows in one store round trip; a missing or unreadable row is skipped.
     async fn cache_get_many<T: serde::de::DeserializeOwned>(&self, keys: Vec<String>) -> Vec<T> {
         let rows = self
             .store
@@ -463,25 +415,15 @@ impl Core {
         Duration::from_secs(u64::from(p.focused_secs.max(p.min_secs).max(30)))
     }
 
-    /// How long `account`'s cached lists stay fresh: its scheduled poll interval for the current
-    /// window (+10 % for the scheduler's jitter), so revalidation never polls more often than it.
     fn fresh_for(&self, account: &AccountId) -> Duration {
         let p = self.policy_for(account, &self.accounts_settings());
-        // polling off (background 0, window closed): a list someone still loads goes stale at the focused cadence
         p.interval(self.bridge.window_state()).unwrap_or_else(|| p.focused_interval()).mul_f64(1.1)
     }
 
-    // =========================================================================================
-    // Tickets
-    // =========================================================================================
-
-    /// The ticket sources (config folds the deprecated `[project.tracker]` blocks in, #264).
     pub fn sources(&self) -> Vec<Source> {
         self.cfg.effective(None).sources.clone()
     }
 
-    /// A project's board: its first source's, with that source's routes for it as `repo_rules`.
-    // shortcut: a project fed by two sources sees only the first one's binding; slice 5 routes per ticket.
     pub(crate) fn project_binding(&self, project: &ProjectId) -> Option<TrackerBinding> {
         self.sources().iter().find(|s| s.projects.contains(project)).map(|s| s.binding_for(project))
     }
@@ -493,10 +435,6 @@ impl Core {
             .ok_or_else(|| KeltaError::not_found(format!("source {id}")))
     }
 
-    /// What a tickets pane lists (#264: the one narrowing rule; `tracker_list` returns it, the UI
-    /// renders it, `resubscribe` polls it): the source `source_id` names when it is in `scope` and
-    /// has views, else `scope`; `view_id` when a listed source has that view, else `None` (every
-    /// view; also when the asked source is gone, rather than another source's view).
     pub(crate) fn list_scope(
         &self,
         scope: &Scope,
@@ -517,7 +455,6 @@ impl Core {
         (scope, view.map(str::to_owned))
     }
 
-    /// `NotFound` for a project or source scope that does not exist.
     fn check_scope(&self, scope: &Scope) -> Result<(), KeltaError> {
         match scope {
             Scope::Project { id } if !self.project_exists(id) => {
@@ -528,19 +465,14 @@ impl Core {
         }
     }
 
-    /// The list queries behind a scope (one per distinct `(account, view)`): the sources listing the
-    /// project, that source, or every source. `view_id` None = every view of each source (the
-    /// union). `who` overrides `view.who`.
     pub fn ticket_queries(&self, scope: &Scope, view_id: Option<&str>, who: Option<Who>) -> Vec<TicketQuery> {
         let known: HashSet<ProjectId> = self.project_configs().iter().map(|p| p.id.clone()).collect();
         let sources = self.sources().into_iter().filter(|s| in_scope(s, scope));
         let mut out: Vec<TicketQuery> = Vec::new();
         for s in sources {
             let b = &s.tracker;
-            // unknown project ids (project removed) are ignored
             let projects: Vec<ProjectId> =
                 s.projects.iter().filter(|p| known.contains(*p)).cloned().collect();
-            // an unknown view id (source removed or renamed) falls back to the union
             let views: Vec<TrackerView> = match view_id.and_then(|v| b.views.iter().find(|x| x.id == v)) {
                 Some(v) => vec![v.clone()],
                 None => b.views.clone(),
@@ -581,20 +513,16 @@ impl Core {
     ) -> Result<Page<Ticket>, KeltaError> {
         let tracker = self.tracker_of(&q.account)?;
         let r = tracker.list(&q.view, cursor.clone()).await;
-        // `Invalid` is a view the provider cannot answer (e.g. Unassigned without a repo), not account health
         if !matches!(&r, Err(e) if e.code == ErrorCode::InvalidArgument) {
             self.note_account(&q.account, false, &r);
         }
         let mut page = r?;
         if cursor.is_none() {
-            // Open-only default lists never return done tickets: add the ones done in the last 7 days (Flow's Done).
-            // shortcut: first page of the provider's closed list, page on when 7 days of closures exceed it.
             if q.view.status.is_none() {
                 let closed = TrackerView { status: Some("closed".into()), ..q.view.clone() };
                 let week = Duration::from_secs(7 * 86_400);
                 let done = match tracker.list(&closed, None).await {
                     Ok(p) => p.items,
-                    // a failed closed list keeps the Done tickets of the last page instead of emptying Done
                     Err(_) => self
                         .cache_get::<Page<Ticket>>(&q.cache_key)
                         .await
@@ -662,7 +590,6 @@ impl Core {
             }
             return (Some(page.clone()), stale, None);
         }
-        // A fetch that ended after this call began (another caller's) answers it too.
         let _flight = gate.lock.lock().await;
         if gate.done.load(Ordering::Acquire) != seen
             && let Some((page, _)) = self.cache_get::<Page<Ticket>>(&q.cache_key).await
@@ -686,7 +613,6 @@ impl Core {
         items.into_iter().filter_map(|w| w.ticket.clone().map(|t| ((t.account, t.key), w))).collect()
     }
 
-    /// Every review list in the provider cache (both kinds, all code-host accounts); never fetches.
     pub(crate) async fn cached_reviews(&self) -> Vec<Review> {
         let keys = self
             .review_accounts(&Scope::All)
@@ -696,7 +622,6 @@ impl Core {
         self.cache_get_many::<Vec<Review>>(keys).await.into_iter().flatten().collect()
     }
 
-    /// Core-filled ticket fields: linked PRs and the tracker's caps.
     fn enrich(&self, i: &mut TicketItem, work: &WorkByTicket, reviews: &[Review], people: &[Person]) {
         let w = work_of(work, &i.ticket.r#ref);
         let repos = self.code_repos(&i.project_ids);
@@ -706,7 +631,6 @@ impl Core {
         i.waiting = team::ticket_waiting(i, reviews, people);
     }
 
-    /// Every account's own user (`me()`, once per process) and base URL: the identity merge's inputs.
     async fn team_context(&self) -> (Vec<Ident>, HashMap<AccountId, String>) {
         let accounts = self.accounts_settings().accounts.clone();
         let hosts = accounts
@@ -727,7 +651,6 @@ impl Core {
             if *host { self.code_host_of(a)?.me().await } else { self.tracker_of(a)?.me().await }
         }))
         .await;
-        // a failing account is asked again next time; its lists fail the same way
         for (key, me) in todo.into_iter().zip(got) {
             if let Ok(me) = me {
                 self.feeds.mes.lock().insert(key, me);
@@ -751,20 +674,17 @@ impl Core {
         team::people(team::seen(tickets, reviews), mes, &hosts)
     }
 
-    /// The scope's cached Team ticket lists; no list is fetched.
     async fn cached_tickets(&self, scope: &Scope) -> Vec<Ticket> {
         let keys =
             self.ticket_queries(scope, None, Some(Who::Anyone)).into_iter().map(|q| q.cache_key).collect();
         self.cache_get_many::<Page<Ticket>>(keys).await.into_iter().flat_map(|p| p.items).collect()
     }
 
-    /// The tickets of every list loaded since startup, from the cache; none is fetched.
     pub(crate) async fn listed_tickets(&self) -> Vec<Ticket> {
         let keys = self.feeds.views.lock().keys().cloned().collect();
         self.cache_get_many::<Page<Ticket>>(keys).await.into_iter().flat_map(|p| p.items).collect()
     }
 
-    /// `tracker_list`: `source_id` / `view_id` are the pane's raw picks, resolved by `list_scope`.
     pub async fn tracker_list(
         &self,
         scope: Scope,
@@ -782,7 +702,6 @@ impl Core {
             return Ok(TicketPage { scope, view_id, ..TicketPage::default() });
         }
         let single = queries.len() == 1;
-        // Several queries page together: their cursor is one provider cursor per query (cache key → cursor).
         let cursors: Option<BTreeMap<String, Cursor>> = match cursor.clone().filter(|_| !single) {
             None => None,
             Some(Cursor::Token(t)) => Some(
@@ -829,7 +748,6 @@ impl Core {
         let work = self.work_by_ticket().await;
         let reviews = self.cached_reviews().await;
         let mut items = merge_tickets(pages, &work);
-        // The scope's Team list joins in: the page's people feed the pane's person filter too.
         let team = self.cached_tickets(&scope).await;
         let people = self.people_of(items.iter().map(|i| &i.ticket).chain(&team), &reviews).await;
         for i in &mut items {
@@ -838,8 +756,6 @@ impl Core {
         Ok(TicketPage { items, next, stale, errors, people, scope, view_id })
     }
 
-    /// The ticket `key` names in the lists' first pages (cached, fetched when cold), with the
-    /// projects and sources of every list holding it; no work, PR or people enrichment.
     pub async fn tracker_find(&self, key: &str, account: Option<&AccountId>) -> Option<TicketItem> {
         let mut queries = self.ticket_queries(&Scope::All, None, None);
         queries.retain(|q| account.is_none_or(|a| &q.account == a));
@@ -854,8 +770,6 @@ impl Core {
         merge_tickets(pages, &HashMap::new()).into_iter().next()
     }
 
-    /// `tracker_search`: each list query of a scope searched by its tracker, plus its cached first page
-    /// filtered by key and title (all of it for an empty `text`).
     pub async fn tracker_search(&self, scope: Scope, text: &str) -> Result<Vec<TicketItem>, KeltaError> {
         self.rt.capture();
         self.check_scope(&scope)?;
@@ -888,7 +802,6 @@ impl Core {
         for i in &mut hits {
             self.enrich(i, &work, &reviews, &people);
         }
-        // a key outside every list (someone else's or nobody's ticket): resolve it by GET on each account
         if hits.iter().any(|h| h.ticket.r#ref.key.eq_ignore_ascii_case(key))
             || !key.contains(|c: char| c.is_ascii_digit())
             || key.contains(char::is_whitespace)
@@ -921,21 +834,18 @@ impl Core {
         Ok(hits)
     }
 
-    /// `tracker_sources`: ticket sources of an account matching `query`.
     pub async fn tracker_sources(
         &self,
         account: &AccountId,
         query: &str,
     ) -> Result<Vec<SourceHit>, KeltaError> {
         self.rt.capture();
-        // the core owns `view.account`: providers leave it None
         let r = self.tracker_of(account)?.sources(query).await.map(|mut hits| {
             for h in &mut hits {
                 h.view.account = Some(account.clone());
             }
             hits
         });
-        // `Unsupported` says nothing about the account's health
         if !matches!(&r, Err(e) if e.code == ErrorCode::Unsupported) {
             self.note_account(account, false, &r);
         }
@@ -945,7 +855,6 @@ impl Core {
     pub async fn tracker_get(&self, t: &TicketRef) -> Result<TicketDetail, KeltaError> {
         self.rt.capture();
         let r = self.tracker_of(&t.account)?.get(t).await;
-        // a missing or malformed key says nothing about the account's health
         if !matches!(&r, Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::InvalidArgument)) {
             self.note_account(&t.account, false, &r);
         }
@@ -960,10 +869,8 @@ impl Core {
         d.caps = self.tracker_of(&t.account)?.caps();
         let (listed, sources) = self.cached_ticket(t, true).await.unzip();
         let sources = sources.unwrap_or_default();
-        // `get` has no view: the chosen fields come from the list (#351)
         d.ticket.fields = listed.map(|x| x.fields).unwrap_or_default();
         self.fill_blocked(&mut d.ticket, &mut d.caps, &sources);
-        // Sub-tasks: the provider gives each ticket, the rest is ours (like a list row).
         let people = self.people_of(d.children.iter().map(|c| &c.ticket), &reviews).await;
         for c in &mut d.children {
             *c = TicketItem {
@@ -977,8 +884,6 @@ impl Core {
         Ok(d)
     }
 
-    /// A project fed by a source whose binding or one of its views uses a ticket's account (active
-    /// first, then open, then any).
     pub(crate) fn project_for_account(&self, account: &AccountId) -> Option<Arc<ProjectConfig>> {
         let sources: Vec<Source> = self.sources().into_iter().filter(|s| uses_account(s, account)).collect();
         let all: Vec<Arc<ProjectConfig>> = self
@@ -995,14 +900,11 @@ impl Core {
             .cloned()
     }
 
-    /// `tracker_columns`: the source's `tracker.columns` override, else the provider's, else by category.
     pub async fn tracker_columns(&self, source: &str) -> Result<Vec<Column>, KeltaError> {
         self.rt.capture();
         self.columns_of(&self.source(source)?.tracker).await
     }
 
-    /// `tracker_fields` (#351): the fields the source's views can show, each id once; `Unsupported`
-    /// when no view's tracker lists them (the settings then take a typed id).
     pub async fn tracker_fields(&self, source: &str) -> Result<Vec<SourceField>, KeltaError> {
         self.rt.capture();
         let b = self.source(source)?.tracker;
@@ -1081,8 +983,6 @@ impl Core {
         Ok(ticket)
     }
 
-    /// `tracker_move`: column → transition (by names, then categories); ambiguous → `Conflict`.
-    /// `source` picks the columns; `None` = the board of the project bound to the ticket's account.
     pub async fn tracker_move(
         &self,
         t: &TicketRef,
@@ -1146,7 +1046,6 @@ impl Core {
         Ok(())
     }
 
-    /// `tracker_append_body`: `markdown` after the ticket's current description.
     pub async fn tracker_append_body(&self, t: &TicketRef, markdown: &str) -> Result<(), KeltaError> {
         self.rt.capture();
         let markdown = markdown.trim();
@@ -1158,8 +1057,6 @@ impl Core {
         tracker.set_body(t, &format!("{}\n\n{markdown}", body.trim_end())).await
     }
 
-    /// `tracker_create` (quick capture, #584): files a ticket in the first view of `project`'s tracker,
-    /// like `work_create_ticket` without the link.
     pub async fn tracker_create(
         &self,
         project: &ProjectId,
@@ -1180,7 +1077,6 @@ impl Core {
         self.tracker_of(view.account.as_ref().unwrap_or(&binding.account))?.create(view, title, body_md).await
     }
 
-    /// Publish with the acting session (and its project) as event context.
     fn publish_from(&self, session: Option<&SessionId>, mut ev: BusEvent) {
         if let Some(sid) = session {
             ev = ev.with_session(sid.clone());
@@ -1206,7 +1102,6 @@ impl Core {
         Ok(ticket)
     }
 
-    /// The assignee picker's users (Tickets T8).
     pub async fn tracker_assignable_users(
         &self,
         t: &TicketRef,
@@ -1216,7 +1111,6 @@ impl Core {
         self.tracker_of(&t.account)?.assignable_users(t, query).await
     }
 
-    /// The priority picker's choices, highest first (Tickets T8).
     pub async fn tracker_priorities(&self, t: &TicketRef) -> Result<Vec<String>, KeltaError> {
         self.rt.capture();
         self.tracker_of(&t.account)?.priorities(t).await
@@ -1233,8 +1127,6 @@ impl Core {
         Ok(ticket)
     }
 
-    /// The blocked marker of a ticket (#348): the first of `source_ids` (with none, of the account's
-    /// sources) that sets one, else the provider's default.
     fn blocked_marker(
         &self,
         account: &AccountId,
@@ -1252,7 +1144,6 @@ impl Core {
             .unwrap_or_else(|| BlockedMarker::default_for(tracker.kind()))
     }
 
-    /// Core-filled blocked fields: `ticket.blocked` by the source's marker, and `caps.block`.
     fn fill_blocked(&self, ticket: &mut Ticket, caps: &mut TrackerCaps, source_ids: &[String]) {
         let Ok(tracker) = self.tracker_of(&ticket.r#ref.account) else { return };
         let m = self.blocked_marker(&ticket.r#ref.account, tracker.as_ref(), source_ids);
@@ -1260,8 +1151,6 @@ impl Core {
         caps.block = m.writable(tracker.kind());
     }
 
-    /// `tracker_set_blocked` (#348): a status marker moves the ticket (to a blocked status, or back
-    /// to in progress, else to do); a flag or label goes through the provider.
     pub async fn tracker_set_blocked(&self, t: &TicketRef, blocked: bool) -> Result<Ticket, KeltaError> {
         self.rt.capture();
         let tracker = self.tracker_of(&t.account)?;
@@ -1292,7 +1181,6 @@ impl Core {
         Ok(ticket)
     }
 
-    /// MCP `close_ticket`: the provider's close, then the cached rows like any write.
     pub async fn tracker_close(&self, t: &TicketRef) -> Result<Ticket, KeltaError> {
         self.rt.capture();
         let mut ticket = self.tracker_of(&t.account)?.close(t).await?;
@@ -1300,9 +1188,6 @@ impl Core {
         Ok(ticket)
     }
 
-    /// A ticket from the cached view pages (the first found). `sources`: read every view and return
-    /// the sources of all that list it (the views are a map: only the union is stable); else stop at
-    /// the first hit, its sources only.
     pub(crate) async fn cached_ticket(&self, t: &TicketRef, sources: bool) -> Option<(Ticket, Vec<String>)> {
         let keys: Vec<(String, Vec<String>, bool)> = self
             .feeds
@@ -1318,7 +1203,6 @@ impl Core {
             if let Some((page, _)) = self.cache_get::<Page<Ticket>>(&k).await
                 && let Some(x) = page.items.into_iter().find(|x| &x.r#ref == t)
             {
-                // the copy listed with chosen fields wins, whatever the map's order (#351)
                 let e = found.get_or_insert_with(|| (x.clone(), Vec::new()));
                 if chosen && !with_fields {
                     with_fields = true;
@@ -1333,13 +1217,9 @@ impl Core {
         found
     }
 
-    /// After a write, before its bus event: patch cached pages and notify views (the event's
-    /// [`Core::on_ticket_written`] refreshes the account; patching first keeps that fetch last).
     async fn after_ticket_write(&self, ticket: &mut Ticket) {
-        // the provider's raw `blocked` is not the source's marker (#348)
         let (listed, sources) = self.cached_ticket(&ticket.r#ref, true).await.unzip();
         let sources = sources.unwrap_or_default();
-        // a write answers without the chosen fields (no view): keep the listed ones until the refresh (#351)
         if let Some(x) = listed.filter(|_| ticket.fields.is_empty()) {
             ticket.fields = x.fields;
         }
@@ -1369,23 +1249,13 @@ impl Core {
         self.emit_tickets_changed(&projects, &sources);
     }
 
-    /// `ticket.transitioned` / `ticket.assigned` from anywhere (`tracker_*`, the work saga,
-    /// plugins): refresh the account's subscribed lists now instead of at the next poll.
-    // shortcut: only subscribed lists refresh, upgrade = patch cached rows like tracker_*
     pub(crate) fn on_ticket_written(&self, payload: &serde_json::Value) {
-        // a `TicketRef`, or a whole `Ticket` (plugin actions)
         let t = payload.get("ticket").map(|v| v.get("ref").unwrap_or(v));
         if let Some(Ok(t)) = t.cloned().map(serde_json::from_value::<TicketRef>) {
             self.scheduler.kick(Some(t.account));
         }
     }
 
-    // =========================================================================================
-    // Reviews
-    // =========================================================================================
-
-    /// Code-host accounts behind a scope: the repo bindings of the project (or of the source's
-    /// projects), or every configured one.
     pub fn review_accounts(&self, scope: &Scope) -> Vec<AccountId> {
         let hosts = |id: &ProjectId| -> Vec<AccountId> {
             let p = self.cfg.project(id);
@@ -1412,7 +1282,6 @@ impl Core {
         out
     }
 
-    /// The projects a scope narrows to (`None` = all).
     fn scope_projects(&self, scope: &Scope) -> Option<Vec<ProjectId>> {
         match scope {
             Scope::Project { id } => Some(vec![id.clone()]),
@@ -1435,8 +1304,6 @@ impl Core {
             .collect()
     }
 
-    /// Team's reach: the repo bindings of the projects `scope` narrows to that some ticket source
-    /// feeds ("Other projects" never count).
     pub fn team_repos(&self, scope: &Scope) -> Vec<(AccountId, String, ProjectId)> {
         let fed: HashSet<ProjectId> = self.sources().into_iter().flat_map(|s| s.projects).collect();
         let ids = self.scope_projects(scope);
@@ -1456,8 +1323,6 @@ impl Core {
     async fn fetch_reviews(&self, account: &AccountId, kind: ReviewKind) -> Result<Vec<Review>, KeltaError> {
         let host = self.code_host_of(account)?;
         let rs = &self.accounts_settings().reviews;
-        // Authored always includes drafts: reviewing on GitHub means a draft PR (B6). Team too: Reviews
-        // folds them into Team drafts (#401).
         let include_drafts = matches!(kind, ReviewKind::Authored | ReviewKind::Team) || rs.include_drafts;
         let query = ReviewQuery { kind, include_team: rs.include_team_requests, include_drafts };
         let r = if kind == ReviewKind::Team {
@@ -1487,21 +1352,17 @@ impl Core {
         match kind {
             ReviewKind::ReviewRequested => self.diff_requested(account, &list).await?,
             ReviewKind::Authored => {
-                // Assigned PRs are Mine rows only: no events, notifications or work-item joins.
                 let own: Vec<Review> = list.iter().filter(|r| !r.assigned).cloned().collect();
                 for gone in self.diff_authored(account, &own) {
                     self.pr_left_open(&gone).await;
                 }
                 self.join_work_prs(account, &own).await;
             }
-            // Team raises no events: For me and Mine already do for what concerns me.
             ReviewKind::Team => {}
         }
         Ok(list)
     }
 
-    /// `seen_reviews`: the first poll of an account in this process fills silently; afterwards a
-    /// new key (or a new head after my review) → `pr.review_requested` + notification.
     async fn diff_requested(&self, account: &AccountId, list: &[Review]) -> Result<(), KeltaError> {
         let primed = self.feeds.primed.lock().contains(account);
         let acc = account.clone();
@@ -1586,8 +1447,6 @@ impl Core {
         Ok(())
     }
 
-    /// Authored PRs: CI / decision / head changes → `pr.*` (silent first poll). Returns the PRs
-    /// that left the open list (merged or closed: the caller asks the host which).
     fn diff_authored(&self, account: &AccountId, list: &[Review]) -> Vec<ReviewRef> {
         let prev = {
             let mut m = self.feeds.authored.lock();
@@ -1672,8 +1531,6 @@ impl Core {
         gone
     }
 
-    /// A PR is not in the authored open list: one `get` tells merged / closed, published once
-    /// as `pr.merged` / `pr.closed` (kelta-work moves the work item, FLOW §4.6).
     async fn pr_left_open(&self, r: &ReviewRef) {
         if self.feeds.ended.lock().contains(r) {
             return;
@@ -1711,7 +1568,6 @@ impl Core {
         self.publish_ev(ev);
     }
 
-    /// The code-host repos of `projects`.
     fn code_repos(&self, projects: &[ProjectId]) -> Vec<String> {
         projects
             .iter()
@@ -1725,15 +1581,12 @@ impl Core {
             .collect()
     }
 
-    /// `(account, repo)` of the code host bound to a work item's repo.
     fn work_binding(&self, w: &WorkItem) -> Option<(AccountId, String)> {
         let p = self.cfg.project(&w.project_id)?;
         let ch = p.repos.iter().find(|r| r.id == w.repo_id)?.code_host.clone()?;
         Some((ch.account, ch.repo))
     }
 
-    /// Branch join (FLOW §3.1): an authored PR whose head is an active item's branch is that
-    /// item's PR (Claude ran `gh pr create`, or the web UI): `pr_url` backfill + `on_pr`, once.
     async fn join_work_prs(&self, account: &AccountId, list: &[Review]) {
         let items = self.store.call(|c| q::work_open(c)).await.unwrap_or_default();
         for w in items.iter().filter(|w| w.pr_url.is_none() && w.state == WorkState::Active) {
@@ -1749,9 +1602,6 @@ impl Core {
         }
     }
 
-    /// Keeps the set of unfinished work items with an open PR, or active and still waiting for theirs
-    /// (from `work.updated`); a change of their projects re-subscribes Authored. So the branch join and
-    /// the outcomes (#666) run with no pane open and whatever `app.tracker_views` says.
     pub(crate) fn note_work_pr(&self, w: &WorkItem) {
         let open = w.state != WorkState::Finished
             && !w.state.pr_done()
@@ -1769,10 +1619,6 @@ impl Core {
         }
     }
 
-    /// Startup and Now open (FLOW §3.6): every unfinished work item whose PR is not in its
-    /// account's authored open list gets one `get`, so a merge while Kelta was closed is seen;
-    /// then Released for merged items whose merge sha a local tag now contains (#666), then claims no
-    /// live run will release are finished (#444).
     pub async fn check_work_prs(&self) -> Result<(), KeltaError> {
         self.rt.capture();
         self.work.ensure_listener();
@@ -1786,13 +1632,12 @@ impl Core {
             if !open.contains_key(&account) {
                 match self.fetch_reviews(&account, ReviewKind::Authored).await {
                     Ok(list) => open.insert(account.clone(), list),
-                    Err(_) => continue, // account error already noted; the next check retries
+                    Err(_) => continue,
                 };
             }
             if open.get(&account).is_some_and(|l| l.iter().any(|r| &r.url == url)) {
                 continue;
             }
-            // shortcut: the PR number is the last URL segment (GitHub /pull/n, GitLab /merge_requests/n).
             let Some(number) = pr_number(url) else { continue };
             self.pr_left_open(&ReviewRef { account, repo, number }).await;
         }
@@ -1872,7 +1717,6 @@ impl Core {
         }
     }
 
-    /// `review_list` (page form).
     pub async fn review_page(
         &self,
         scope: Scope,
@@ -1921,7 +1765,6 @@ impl Core {
             all.iter_mut().for_each(|r| fill_reviewed_head(r, &stamps));
         }
         if kind == ReviewKind::Authored {
-            // Mine: the PRs waiting on me first (stable, so newest first within each half).
             all.sort_by_key(|r| !needs_me(r));
         }
         if kind == ReviewKind::Authored {
@@ -1949,7 +1792,6 @@ impl Core {
         res
     }
 
-    /// Heads Louis approved in Kelta (`seen_reviews.reviewed_sha`).
     async fn reviewed_stamps(&self) -> HashMap<(String, String, u64), String> {
         self.store.call(|c| q::reviewed_shas(c)).await.unwrap_or_default()
     }
@@ -1977,7 +1819,6 @@ impl Core {
         Ok(())
     }
 
-    /// Mark ready for review (`draft` false) or back to draft.
     pub async fn review_set_draft(&self, r: &ReviewRef, draft: bool) -> Result<(), KeltaError> {
         self.rt.capture();
         self.code_host_of(&r.account)?.set_draft(r, draft).await?;
@@ -1992,8 +1833,6 @@ impl Core {
         Ok(())
     }
 
-    /// Nudges the reviewers of my PR: re-requests `who` (its `waiting_on`; `comment` `None`) or
-    /// posts `comment`. One nudge per PR per 24 h, kept in `nudges` across restarts.
     pub async fn review_nudge(
         &self,
         r: &ReviewRef,
@@ -2018,8 +1857,6 @@ impl Core {
         Ok(())
     }
 
-    // ---- Next up (#145): local, no tracker call -------------------------------------------------
-
     pub async fn next_up_list(&self) -> Result<NextUp, KeltaError> {
         self.store.call(|c| q::next_up(c)).await
     }
@@ -2036,10 +1873,6 @@ impl Core {
         self.store.call(move |c| q::ticket_seen(c, &tickets)).await
     }
 
-    // =========================================================================================
-    // Subscriptions
-    // =========================================================================================
-
     fn policy_for(&self, account: &AccountId, s: &Settings) -> IntervalPolicy {
         let acc = s.accounts.get(account);
         // Bitbucket has no change gate and review polling costs ~50 requests (limit ~1000/h).
@@ -2051,8 +1884,6 @@ impl Core {
         IntervalPolicy::from_settings(&s.polling, floor, acc.and_then(|a| a.poll_secs))
     }
 
-    /// Recompute subscriptions: visible panes of the active and detached tabs + notification rules.
-    /// A global view on screen (the `global` layout's active tab, `None` = a project) is polled like a pane.
     pub(crate) fn resubscribe(&self) {
         let s = self.accounts_settings();
         let active = self.active_project();
@@ -2097,24 +1928,20 @@ impl Core {
         for c in &contents {
             match c {
                 PaneContent::Tickets { scope, view_id, who, source_id, .. } => {
-                    // the queries `tracker_list` loads for this pane
                     let (scope, view) = self.list_scope(scope, source_id.as_deref(), view_id.as_deref());
                     tickets(&scope, view.as_deref(), *who, &mut want)
                 }
                 PaneContent::Reviews { scope, .. } => {
                     reviews(self.review_accounts(scope), &both, &mut want);
-                    // Team only while a Reviews pane shows it (#401: every section is on one list).
                     reviews(self.team_accounts(scope), &[ReviewKind::Team], &mut want);
                 }
                 PaneContent::Inbox { .. } => {
-                    // Now reads `tracker_list(All, None, Mine)`: poll that cache key
                     tickets(&Scope::All, None, Some(Who::Mine), &mut want);
                     reviews(self.review_accounts(&Scope::All), &both, &mut want);
                 }
                 _ => {}
             }
         }
-        // Own work-item PRs stay visible whatever panes are shown (B7).
         let pr_projects: HashSet<ProjectId> = self.feeds.pr_items.lock().values().cloned().collect();
         let pr_accounts =
             self.review_bindings().into_iter().filter(|(_, _, p)| pr_projects.contains(p)).map(|(a, _, _)| a);
@@ -2129,7 +1956,6 @@ impl Core {
                 kinds.push(ReviewKind::Authored);
             }
             if !kinds.is_empty() {
-                // open projects' accounts + accounts bound to no project (§8.4)
                 let open = self.open_projects();
                 let (mut bound, mut live) = (HashSet::new(), HashSet::new());
                 for (a, _, p) in self.review_bindings() {
@@ -2159,9 +1985,6 @@ impl Core {
         };
         let host = self.code_host_of(&key.account)?;
         let has_cache = self.cache_get::<Vec<Review>>(&reviews_key(&key.account, kind)).await.is_some();
-        // The gate is stateful per account ("changed since the last call"): only the requested
-        // feed may consume it, or the authored poll could swallow a new review request.
-        // Authored always polls (CI / approvals do not move the notifications ETag anyway).
         if kind == ReviewKind::ReviewRequested
             && has_cache
             && self.feeds.primed.lock().contains(&key.account)
@@ -2182,10 +2005,6 @@ impl Refresher for Core {
     }
 }
 
-/// Hosts that report no `reviewed_head` (GitLab, Bitbucket, Gitea) read the head Louis approved in
-/// Kelta, so "Updated since your review" works there too.
-/// shortcut: a review made on the host's website does not move the stamp; stamp other review kinds
-/// (comment, request changes) too if that shows up.
 fn fill_reviewed_head(r: &mut Review, stamps: &HashMap<(String, String, u64), String>) {
     if r.reviewed_head.is_none() {
         let k = (r.r#ref.account.as_str().to_owned(), r.r#ref.repo.clone(), r.r#ref.number);

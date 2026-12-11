@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The Queue's first-run empty state (#422): the loop Kelta wants you to work in, each step checking
-  // itself off from real state. The current step carries its button.
   import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
   import { ui } from '$lib/stores';

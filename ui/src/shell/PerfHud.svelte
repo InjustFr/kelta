@@ -15,7 +15,6 @@
   let error = $state<string | null>(null);
   let loading = $state(false);
 
-  // On demand only: one snapshot when the HUD opens, another on "Refresh". No polling.
   async function refresh(): Promise<void> {
     loading = true;
     try {

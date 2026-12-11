@@ -1,8 +1,4 @@
 <script lang="ts">
-  // The one bar above a view (DIRECTION §4, #574): icon (or a state) + title, meta, at most two controls on the right.
-  // Custom decorations: it is also the window's title bar (Kelta's own controls and resize handles; the
-  // macOS traffic lights sit in the app header). Native decorations: its
-  // title is the window title.
   import { onMount, type Snippet } from 'svelte';
 
   import { t } from '$lib/i18n/index.svelte';

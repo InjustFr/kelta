@@ -1,4 +1,3 @@
-// The decision panel (#656): one decision at a time on Home, answered by digits, R and the undo toast.
 import { expect, test, type Page } from '@playwright/test';
 
 import type { SessionInfo } from '../../../src/lib/gen';
@@ -55,8 +54,6 @@ async function setPr(page: Page, patch: Record<string, unknown>): Promise<void> 
     mock.emit({ type: 'reviews.changed', scope: { kind: 'all' }, new_keys: [] });
   }, patch);
 }
-
-/** A click in the trunk gutter selects a row; one on its title opens it, and the 332px column moved the row centre onto the title. */
 
 const rowOf = (page: Page) => page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
 

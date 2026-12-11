@@ -1,7 +1,4 @@
 <script lang="ts">
-  // "Add a ticket source" (SPEC Design): search what an account offers (`tracker_sources`). With
-  // `sourceId` the picked view joins that source's board; without, the pick creates a source labelled
-  // after the board, feeding `projectId` when given. Opened as sheet `tracker.source_picker`.
   import { msg, t } from '$lib/i18n/index.svelte';
   import type { SheetProps } from '$app/registry';
   import type { SourceHit } from '$lib/gen';
@@ -29,7 +26,6 @@
   let { sourceId, projectId, onclose }: Props = $props();
 
   const all = $derived(settings.value()?.sources ?? []);
-  /** The source created by a first pick: later picks add to it. */
   let created = $state<string | null>(null);
   const target = $derived(all.find((s) => s.id === (sourceId ?? created)) ?? null);
   const binding = $derived(target?.tracker ?? null);
@@ -47,7 +43,6 @@
   const account = $derived(picked ?? binding?.account ?? accountIds[0] ?? '');
   let query = $state('');
   let hits = $state<SourceHit[]>([]);
-  // account the shown hits came from: `account` moves first while a new search is pending
   let hitsAccount = $state('');
   let busy = $state(false);
   let failure = $state<{ unsupported: boolean; message: string } | null>(null);
@@ -56,7 +51,6 @@
   let retry = $state(0);
   let seq = 0;
 
-  // once at mount, not in an $effect: load() writes the state value() reads, which would loop while it is pending
   if (settings.value() === null) void settings.load().catch(() => undefined);
 
   $effect(() => {
@@ -66,7 +60,6 @@
     failure = null;
     if (!acc) return;
     const mine = ++seq;
-    // one-shot: debounce typing, last request wins (same as TicketPicker)
     const timer = setTimeout(async () => {
       busy = true;
       try {

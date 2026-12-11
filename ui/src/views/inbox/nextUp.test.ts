@@ -43,10 +43,10 @@ describe('fractional ranks', () => {
 
   it('a drag lands the ticket at the place it was dropped on', () => {
     const ranks = [0, 1, 2, 3];
-    expect(droppedRank(ranks, 0, 3)).toBe(4); // first to last
-    expect(droppedRank(ranks, 3, 0)).toBe(-1); // last to first
-    expect(droppedRank(ranks, 0, 2)).toBe(2.5); // past the third: between 2 and 3
-    expect(droppedRank(ranks, 3, 1)).toBe(0.5); // between 0 and 1
+    expect(droppedRank(ranks, 0, 3)).toBe(4);
+    expect(droppedRank(ranks, 3, 0)).toBe(-1);
+    expect(droppedRank(ranks, 0, 2)).toBe(2.5);
+    expect(droppedRank(ranks, 3, 1)).toBe(0.5);
     expect(droppedRank(ranks, 2, 2)).toBeNull();
     expect(droppedRank(ranks, 1, 4)).toBeNull();
   });
@@ -61,7 +61,6 @@ describe('groomQueue', () => {
     const entries = {
       'jira:B': entry('B', 1),
       'jira:C': entry('C', null, '2026-10-17T12:00:00Z'),
-      // A snooze that ran out: back in the pass.
       'jira:D': entry('D', null, '2026-10-01T00:00:00Z'),
     };
     const got = groomQueue(
@@ -120,7 +119,6 @@ describe('against the mock transport', () => {
     expect(mock.calls.filter((c) => c.cmd === 'ticket_seen')).toHaveLength(1);
     expect(ticketPool().length).toBeGreaterThan(0);
     expect(ticketPool().some((t) => nextUp.isNew(t.ticket.ref))).toBe(false);
-    // Unassigned tickets are not baselined: assigned to me later, they are New.
     const loose = mock.state.tickets.find((t) => !t.ticket.assignee)!;
     expect(nextUp.isNew(loose.ticket.ref)).toBe(false);
     loose.ticket.assignee = { id: 'u-ada', name: 'Ada Lovelace', login: 'ada', avatar_url: null };
@@ -132,7 +130,6 @@ describe('against the mock transport', () => {
     expect(ids).toContain('up_next');
     expect(ids).not.toContain('new');
 
-    // Seen already set: no second baseline.
     await loadPool(true);
     expect(mock.calls.filter((c) => c.cmd === 'ticket_seen')).toHaveLength(1);
   });
@@ -147,12 +144,12 @@ describe('against the mock transport', () => {
 
     mine.next = { kind: 'offset', value: 50 };
     await nextUp.prune();
-    expect(listedKeys()).toEqual(['4590', '#15']); // closed one gone, missing one kept (a later page)
+    expect(listedKeys()).toEqual(['4590', '#15']);
 
     mine.next = null;
     mine.errors = [{ account_id: 'github-oss', error: { code: 'network', message: 'down' } as never }];
     await nextUp.prune();
-    expect(listedKeys()).toEqual(['4590', '#15']); // an account failed: kept
+    expect(listedKeys()).toEqual(['4590', '#15']);
 
     mine.errors = [];
     await nextUp.prune();

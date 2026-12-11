@@ -1,7 +1,3 @@
-//! ProviderRegistry: lazy per-account `Tracker`/`CodeHost` built through the two
-//! `ProviderFactory`s; rebuilt when the account config changes; dropped after 30 min unused
-//! (checked on the next access, no timer).
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,13 +9,10 @@ use kelta_proto::ids::AccountId;
 use kelta_proto::settings::AccountConfig;
 use parking_lot::Mutex;
 
-/// Idle providers are dropped after this long without access.
 pub const IDLE_DROP: Duration = Duration::from_secs(30 * 60);
 
 struct Entry {
     cfg: AccountConfig,
-    /// One per account: the tracker and code host share its token, so they share its quota, rate-limit
-    /// block, request permits and ETag cache.
     ctx: HttpCtx,
     tracker: Option<Arc<dyn Tracker>>,
     code_host: Option<Arc<dyn CodeHost>>,
@@ -116,12 +109,10 @@ impl ProviderRegistry {
         Ok(c)
     }
 
-    /// Drop providers whose account changed or disappeared (settings hot reload).
     pub fn invalidate_changed(&self, accounts: &BTreeMap<AccountId, AccountConfig>) {
         self.entries.lock().retain(|id, e| accounts.get(id) == Some(&e.cfg));
     }
 
-    /// Number of live provider entries (perf / tests).
     pub fn live(&self) -> usize {
         self.entries.lock().len()
     }

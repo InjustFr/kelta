@@ -1,4 +1,3 @@
-// Split, resize, zoom and close on the mock layout (ARCH §5.1).
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -34,14 +33,10 @@ test.describe('layout', () => {
       req: { kind: { type: string }; cwd: string };
     };
     expect(spawn.req.kind).toEqual({ type: 'shell' });
-    // The cwd follows the focused session.
     expect(spawn.req.cwd).toBe('/Users/ada/code/shop-api.worktrees/SHOP-142');
-    // The new pane sits right of the focused one and takes the focus.
     await expect(panes(page).nth(1)).toHaveAttribute('data-focused', 'true');
     await expect(panes(page).nth(0)).toHaveAttribute('data-focused', 'false');
-    // Existing views were not re-attached by the structural change (flat, keyed DOM).
     expect((await callsOf(page, 'session_attach')).length).toBe(3);
-    // The layout is persisted (debounced) with the optimistic rev.
     await expect.poll(async () => (await callsOf(page, 'layout_save')).length).toBeGreaterThan(0);
   });
 
@@ -55,7 +50,6 @@ test.describe('layout', () => {
         return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
       }),
     );
-    // The first pane was split vertically: same x, stacked.
     expect(boxes[0]!.x).toBe(boxes[1]!.x);
     expect(boxes[0]!.y).toBeLessThan(boxes[1]!.y);
   });
@@ -75,7 +69,6 @@ test.describe('layout', () => {
     const [a, b] = await paneWidths(page);
     expect(a! + b!).toBeCloseTo(w0! + w1!, 0);
 
-    // Dragging far beyond the edge clamps at 5 %.
     const g2 = (await gutter.boundingBox())!;
     await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2);
     await page.mouse.down();
@@ -88,7 +81,6 @@ test.describe('layout', () => {
     });
     expect(ratio[1]).toBeGreaterThanOrEqual(0.05 - 1e-6);
     expect(ratio[0]! + ratio[1]!).toBeCloseTo(1, 5);
-    // Resizing is saved (debounced one-shot), not per pointer move.
     await expect.poll(async () => (await callsOf(page, 'layout_save')).length).toBeGreaterThan(0);
     expect((await callsOf(page, 'layout_save')).length).toBeLessThanOrEqual(2);
   });
@@ -107,7 +99,6 @@ test.describe('layout', () => {
     await dispatch(page, 'pane.zoom');
     await expect(page.locator('[data-testid="pane"]:visible')).toHaveCount(1);
     await expect(page.getByTestId('gutter')).toHaveCount(0);
-    // Polled: the terminal refits after the zoom.
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -125,12 +116,10 @@ test.describe('layout', () => {
     await closing;
     await expect(panes(page)).toHaveCount(1);
     expect((await callLog(page)).filter((c) => c.cmd === 'session_kill')).toEqual([]);
-    // The closed pane's session is still a background session of the project.
     const alive = await page.evaluate(
       () => window.__kelta!.stores.sessions.forProject('shop').filter((s) => s.lifecycle === 'live').length,
     );
     expect(alive).toBe(4);
-    // The last pane of the tab closes the tab.
     const last = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await last;
@@ -165,7 +154,6 @@ test.describe('layout', () => {
           .map((s) => s.id),
       );
     const before = await live();
-    // Cancel (Escape) from the keyboard action: the pane stays open and focused.
     const closing = dispatch(page, 'pane.close');
     await expect(page.getByTestId('confirm-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -175,7 +163,6 @@ test.describe('layout', () => {
     await expect(panes(page).nth(0)).toHaveAttribute('data-focused', 'true');
     expect(await live()).toEqual(before);
 
-    // Kill from the pane menu Close: the pane closes and its session is stopped.
     await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await page
       .getByRole('menuitem')
@@ -185,7 +172,6 @@ test.describe('layout', () => {
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await callsOf(page, 'session_kill')).length).toBe(1);
 
-    // Move to background from the keyboard action: the tab closes, the session keeps running.
     const closeTab = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await closeTab;
@@ -247,10 +233,8 @@ test.describe('layout', () => {
     await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
     await dispatch(page, 'tab.prev');
     await expect(tabs.nth(0)).toHaveAttribute('aria-current', 'page');
-    // The Board tab has no process: it closes without a question.
     await tabs.nth(2).click({ button: 'middle' });
     await expect(tabs).toHaveCount(2);
-    // The Shell tab has two live sessions: confirmation first.
     await tabs.nth(1).click({ button: 'middle' });
     await expect(page.getByTestId('confirm-dialog')).toBeVisible();
     await page.getByTestId('confirm-keep').click();
@@ -259,7 +243,6 @@ test.describe('layout', () => {
   });
 });
 
-// The minimum window (#552): every place stays usable, nothing scrolls the shell sideways.
 for (const colorScheme of ['dark', 'light'] as const) {
   test.describe(`minimum window 640x400, ${colorScheme}`, () => {
     test.use({ viewport: { width: 640, height: 400 }, colorScheme });
@@ -298,7 +281,6 @@ for (const colorScheme of ['dark', 'light'] as const) {
         expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
         await expect(page.getByTestId('app-header'), name).toBeInViewport({ ratio: 1 });
         await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
-        // Reachable: the rows keep 32px, so a sidebar that does not fit scrolls (#630). Only the Terminals view has one.
         if (name === 'work tab') {
           await page.getByTestId('sidebar-settings').scrollIntoViewIfNeeded();
           await expect(page.getByTestId('sidebar-settings'), name).toBeInViewport({ ratio: 1 });
@@ -307,19 +289,17 @@ for (const colorScheme of ['dark', 'light'] as const) {
     });
 
     test('the usage note on: the sidebar scrolls to the Settings button (#630)', async ({ page }) => {
-      await page.setViewportSize({ width: 640, height: 240 }); // shorter than the fixed rows: the mock has fewer of them than a real session
+      await page.setViewportSize({ width: 640, height: 240 });
       await customChrome(page);
       await boot(page, 'macos');
       await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
       const settings = page.getByTestId('sidebar-settings');
-      expect((await page.getByTestId('sidebar-tab').first().boundingBox())!.height).toBe(32); // rows keep their height, the body scrolls
+      expect((await page.getByTestId('sidebar-tab').first().boundingBox())!.height).toBe(32);
       await settings.scrollIntoViewIfNeeded();
       await expect(settings).toBeInViewport({ ratio: 1 });
-      // The traffic lights sit over the app header's left 80px.
       expect(await page.getByTestId('app-header').evaluate((e) => getComputedStyle(e).paddingLeft)).toBe(
         '80px',
       );
-      // The edge stays on the sidebar's full height while its body scrolls.
       const [edge, sidebar] = await Promise.all(
         ['sidebar-edge', 'sidebar'].map((id) => page.getByTestId(id).boundingBox()),
       );

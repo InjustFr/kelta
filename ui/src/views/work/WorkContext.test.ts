@@ -40,11 +40,9 @@ beforeEach(async () => {
   layout.byProject = {};
   ui.sheets = [];
   Object.assign(workUi, { menu: null });
-  // Git status up front, as the shell loads it at startup; the header itself never asks.
   await Promise.all([work.load(), sessions.load(), projects.load(), work.refreshStatus(), settings.load()]);
 });
 
-/** Renders the sheet the last action opened (the shell's SheetHost does this in the app). */
 async function mountSheet(key: RegisteredSheetKey) {
   await waitFor(() => expect(ui.sheet?.key).toBe(key));
   const Sheet = (await sheetRegistry[key]()).default;
@@ -76,7 +74,7 @@ const glyphs = (chord: string): string => formatChord(chord).join(currentPlatfor
 
 describe('work tab header', () => {
   it('the stage strip: why and the line track; key, title and Actions live in the view header (#576), the strip in the Info drawer (#582)', async () => {
-    const w = item(0); // SHOP-142, Claude working
+    const w = item(0);
     mountHeader(w);
     const header = await screen.findByTestId('work-header');
     expect(header.dataset.phase).toBe('working');
@@ -121,12 +119,11 @@ describe('work tab header', () => {
   });
 
   it('To review: the primary opens the delta zoomed in the work tab, R marks reviewed', async () => {
-    const w = item(3); // SHOP-155, review_due
+    const w = item(3);
     mountHeader(w);
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).toBe('to_review'));
     await fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'work_diff')).toBe(true));
-    // No work tab for SHOP-155 in the fixtures: work_resume recreates it, the diff opens beside it.
     await waitFor(() =>
       expect(
         findContent(
@@ -149,7 +146,7 @@ describe('work tab header', () => {
   });
 
   it('⌘. o opens the PR', async () => {
-    const w = item(2); // gh-12, PR #13
+    const w = item(2);
     await reviews.load({ kind: 'all' }, 'authored', false);
     mountHeader(w);
     await fireEvent.keyDown(await openMenu(), { key: 'o' });
@@ -157,7 +154,7 @@ describe('work tab header', () => {
   });
 
   it('work menu: what can run now by object, then Not available now; hidden letters say why (#405)', async () => {
-    mountHeader(item(0)); // SHOP-142, Claude working: no next step
+    mountHeader(item(0));
     const menu = await openMenu();
     const entries = within(menu).getAllByRole('menuitem');
     const label = (e: HTMLElement) => e.querySelector('.label')?.textContent ?? '';
@@ -173,7 +170,6 @@ describe('work tab header', () => {
       'Rebase onto main',
       'Mark reviewed',
     ]);
-    // Headed by object (#439); only what could run soon is under "Not available now", its reason below.
     within(menu).getByText(`Ticket ${item(0).ticket!.key}`);
     within(menu).getByText(`Branch ${item(0).branch}`);
     const group = within(menu).getByText('Not available now (1)');
@@ -181,7 +177,6 @@ describe('work tab header', () => {
     expect(off).toHaveLength(1);
     expect(group.compareDocumentPosition(off[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(off[0]!.querySelector('.reason')?.textContent).toBe('Nothing to review');
-    // A letter not listed still answers with its reason, and the menu stays.
     await fireEvent.keyDown(menu, { key: 'c' });
     expect(toasts.list.at(-1)?.toast.text).toBe('Continue rebase: Only while a rebase is stopped');
     await fireEvent.keyDown(menu, { key: 'C' });
@@ -237,7 +232,7 @@ describe('work tab header', () => {
     mountHeader(w);
     const menu = await openMenu();
     const entries = within(menu).getAllByRole('menuitem');
-    expect(entries.length).toBe(11); // the 9 that can run, the enabled plugin's action, then 1 not available
+    expect(entries.length).toBe(11);
     const last = entries[9]!;
     expect(last.textContent).toContain('Deploy to QA');
     expect(last.textContent).toContain('QA');
@@ -282,14 +277,12 @@ describe('work tab header', () => {
     const title = within(dialog).getByLabelText('Title') as HTMLInputElement;
     await waitFor(() => expect(title.value).toBe('SHOP-142: Rate-limit login attempts'));
     await fireEvent.input(title, { target: { value: 'My PR' } });
-    // The fixture worktree is dirty: Ship anyway.
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Ship anyway' }));
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'work_create_pr')).toBe(true));
     expect(mock.calls.filter((c) => c.cmd === 'work_create_pr').at(-1)?.args).toMatchObject({
       id: w.id,
       draft: { title: 'My PR', draft: false },
     });
-    // PR open with unpushed commits: the next action is Push (another lane's).
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).toBe('unpushed'));
   });
 
@@ -320,7 +313,7 @@ describe('work tab header', () => {
   });
 
   it('rebase: stopped on conflicts → Continue → Rebased → Force push… (confirmed, lease)', async () => {
-    const w = item(2); // PR open, Claude idle
+    const w = item(2);
     mountHeader(w);
     await fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /Rebase onto main/ }));
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).toBe('rebase_stopped'));
@@ -328,7 +321,6 @@ describe('work tab header', () => {
     await fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /Continue rebase/ }));
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).toBe('rebased'));
     await fireEvent.click(screen.getByRole('button', { name: 'Force push…' }));
-    // The dialog is a sheet entry: it is mounted by the sheet host, here we assert what it asks.
     const { ui } = await import('$lib/stores');
     expect(ui.sheet?.key).toBe('work_dialog');
     expect(ui.sheet?.props).toMatchObject({ tone: 'danger', title: 'Force push' });
@@ -340,16 +332,15 @@ describe('work tab header', () => {
   });
 
   it('remote commits get "Rebase onto origin/<branch>", never Force push', async () => {
-    const w = item(2); // a reviewer's suggestion commit landed on the remote branch
+    const w = item(2);
     mock.state.remoteNew[w.id] = 2;
     await work.refreshStatus();
     const claude = mock.state.sessions.find((x) => w.session_ids.includes(x.id) && x.kind.type === 'claude')!;
-    claude.status = 'done'; // it was asking for permission: rebase would be refused
+    claude.status = 'done';
     mountHeader(w);
     await waitFor(() => expect(screen.getByTestId('work-header').dataset.phase).toBe('remote_new'));
     expect(screen.queryByRole('button', { name: 'Force push…' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: `Rebase onto origin/${w.branch}` }));
-    // The rebase onto the remote branch is followed by the normal rebase onto base (FLOW §4.4).
     await waitFor(() =>
       expect(
         mock.calls

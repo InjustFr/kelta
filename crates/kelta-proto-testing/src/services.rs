@@ -1,5 +1,3 @@
-//! `FakeSecrets`, `FakeSettings`, `FakeUiBridge`.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -14,7 +12,6 @@ use kelta_proto::ipc::WindowState;
 use kelta_proto::secret::{Secret, SecretBackendStatus, SecretCtx, SecretRef};
 use kelta_proto::settings::{ProjectConfig, ProjectFile, Settings};
 
-/// Map-backed secrets; every ref kind resolves from the map (keyed by the full ref string).
 #[derive(Default)]
 pub struct FakeSecrets {
     values: Mutex<HashMap<String, String>>,
@@ -40,7 +37,6 @@ impl FakeSecrets {
         self.values.lock().insert(r.to_owned(), value.to_owned());
     }
 
-    /// Refs resolved so far (never values).
     pub fn resolved(&self) -> Vec<String> {
         self.resolved.lock().clone()
     }
@@ -49,7 +45,6 @@ impl FakeSecrets {
         self.invalidated.lock().clone()
     }
 
-    /// Make every later `set` of `r` fail (a locked keychain).
     pub fn fail_set(&self, r: &str) {
         self.failing_sets.lock().push(r.to_owned());
     }
@@ -91,9 +86,6 @@ impl SecretResolver for FakeSecrets {
     }
 }
 
-/// Settings from TOML strings (global + optional project files). Projects use their
-/// `[project]` table; project overrides are applied by replacing whole top-level sections
-/// present in the project file (a simplification of the real layered merge).
 pub struct FakeSettings {
     global: Mutex<Arc<Settings>>,
     projects: Mutex<Vec<(Arc<ProjectConfig>, Arc<Settings>)>>,
@@ -107,14 +99,12 @@ impl FakeSettings {
         })
     }
 
-    /// Parse a global `config.toml` (missing keys = defaults).
     pub fn from_toml(text: &str) -> Result<Arc<Self>, KeltaError> {
         let s: Settings =
             toml::from_str(text).map_err(|e| KeltaError::invalid(format!("settings toml: {e}")))?;
         Ok(Arc::new(Self { global: Mutex::new(Arc::new(s)), projects: Mutex::new(Vec::new()) }))
     }
 
-    /// Add a project from a `projects/<id>.toml` text.
     pub fn add_project_toml(&self, text: &str) -> Result<(), KeltaError> {
         let file: ProjectFile =
             toml::from_str(text).map_err(|e| KeltaError::invalid(format!("project toml: {e}")))?;
@@ -158,7 +148,6 @@ impl SettingsSource for FakeSettings {
     }
 }
 
-/// Records everything core sends to the UI.
 pub struct FakeUiBridge {
     events: Mutex<Vec<UiEvent>>,
     attention_requests: Mutex<u32>,
@@ -169,7 +158,6 @@ pub struct FakeUiBridge {
 }
 
 impl FakeUiBridge {
-    /// Window exists, visible and focused.
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             events: Mutex::new(Vec::new()),
@@ -181,7 +169,6 @@ impl FakeUiBridge {
         })
     }
 
-    /// Make every later `notify` fail (no notification daemon).
     pub fn fail_notifications(&self) {
         *self.notify_fails.lock() = true;
     }
@@ -194,7 +181,6 @@ impl FakeUiBridge {
         self.events.lock().clone()
     }
 
-    /// Event `type` names in order.
     pub fn event_names(&self) -> Vec<&'static str> {
         self.events.lock().iter().map(UiEvent::name).collect()
     }

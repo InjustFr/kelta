@@ -1,5 +1,3 @@
-//! Filesystem locations (ARCHITECTURE §2.1) and CLI arguments shared by every crate.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -7,24 +5,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{KeltaError, Result};
 
-/// Resolved directories.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dirs {
-    /// `~/.config/kelta` (honours `XDG_CONFIG_HOME` on both platforms).
     pub config: PathBuf,
-    /// Linux `~/.local/share/kelta`; macOS `~/Library/Application Support/dev.kelta.Kelta`.
     pub data: PathBuf,
-    /// Linux `$XDG_STATE_HOME/kelta`; macOS = data.
     pub state: PathBuf,
-    /// Linux `<state>/logs`; macOS `~/Library/Logs/Kelta`.
     pub logs: PathBuf,
-    /// `$XDG_RUNTIME_DIR/kelta` (fallback `/tmp/kelta-<uid>`); macOS `/tmp/kelta-<uid>`.
     pub runtime: PathBuf,
-    /// `<data>/bin` (stable kelta-ctl copies).
     pub bin: PathBuf,
 }
 
-/// Explicit overrides (CLI `--config-dir`, tests).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DirsOverrides {
     pub config: Option<PathBuf>,
@@ -51,23 +41,19 @@ impl Os {
     }
 }
 
-/// App identifier.
 pub const APP_ID: &str = "dev.kelta.Kelta";
 
 impl Dirs {
-    /// Resolve from an environment map and overrides for the current OS and uid.
     pub fn resolve(env: &BTreeMap<String, String>, overrides: &DirsOverrides) -> Result<Self> {
         let uid = rustix::process::getuid().as_raw();
         Self::resolve_for(Os::current(), env, uid, overrides)
     }
 
-    /// Resolve from the process environment.
     pub fn from_process_env(overrides: &DirsOverrides) -> Result<Self> {
         let env: BTreeMap<String, String> = std::env::vars().collect();
         Self::resolve(&env, overrides)
     }
 
-    /// Pure resolution (testable).
     pub fn resolve_for(
         os: Os,
         env: &BTreeMap<String, String>,
@@ -98,13 +84,11 @@ impl Dirs {
             }
         };
         let data = overrides.data.clone().unwrap_or(data);
-        // `KELTA_RUNTIME_DIR` isolates a second instance (bench, tests) from the user's running one.
         let runtime = overrides.runtime.clone().or_else(|| get("KELTA_RUNTIME_DIR")).unwrap_or(runtime);
         let bin = data.join("bin");
         Ok(Self { config, data, state, logs, runtime, bin })
     }
 
-    /// Dirs rooted in one directory (tests).
     pub fn under(root: &Path) -> Self {
         Self {
             config: root.join("config"),
@@ -124,12 +108,10 @@ impl Dirs {
         self.runtime.join(crate::ctl::CTL_SOCKET_NAME)
     }
 
-    /// `<runtime>/keltad.sock` (session daemon).
     pub fn keltad_socket(&self) -> PathBuf {
         self.runtime.join("keltad.sock")
     }
 
-    /// `<runtime>/s/<sid8>/`.
     pub fn session_runtime(&self, sid8: &str) -> PathBuf {
         self.runtime.join("s").join(sid8)
     }
@@ -146,18 +128,15 @@ impl Dirs {
         self.data.join("plugins")
     }
 
-    /// `<data>/bin/current/kelta-ctl`.
     pub fn stable_ctl(&self) -> PathBuf {
         self.bin.join("current").join("kelta-ctl")
     }
 }
 
-/// Our real uid.
 pub fn my_uid() -> u32 {
     rustix::process::getuid().as_raw()
 }
 
-/// Create (or fix) a private runtime dir for a socket: a real directory owned by us, mode 0700.
 fn prepare_private_dir(dir: &Path) -> Result<()> {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     std::fs::create_dir_all(dir)?;
@@ -181,7 +160,6 @@ fn prepare_private_dir(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Remove a stale socket file; refuse when another live instance answers on it.
 fn clear_stale_socket(path: &Path) -> Result<()> {
     use std::os::unix::fs::FileTypeExt;
     let Ok(meta) = std::fs::symlink_metadata(path) else { return Ok(()) };
@@ -195,7 +173,6 @@ fn clear_stale_socket(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Bind a unix socket (mode 0600) in a private 0700 directory owned by us (ctl socket, keltad).
 pub fn bind_private_socket(path: &Path) -> Result<std::os::unix::net::UnixListener> {
     use std::os::unix::fs::PermissionsExt;
     if let Some(dir) = path.parent() {
@@ -210,19 +187,15 @@ pub fn bind_private_socket(path: &Path) -> Result<std::os::unix::net::UnixListen
     Ok(listener)
 }
 
-/// Parsed command line of the `kelta` binary.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CliArgs {
     pub safe_graphics: bool,
     pub config_dir: Option<PathBuf>,
-    /// `--set key=value` (repeatable).
     pub sets: Vec<String>,
-    /// Positional paths to open as projects.
     pub open: Vec<PathBuf>,
 }
 
 impl CliArgs {
-    /// Parse `kelta [--safe-graphics] [--config-dir DIR] [--set k=v]... [PATH]...` (argv[0] excluded).
     pub fn parse(args: &[String]) -> Self {
         let mut out = Self::default();
         let mut it = args.iter();

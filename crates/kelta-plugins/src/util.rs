@@ -1,5 +1,3 @@
-//! Small shared helpers: hashing, process-group signals, bounded byte ring, JSON paths.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::path::Path;
 
@@ -7,7 +5,6 @@ use kelta_proto::error::KeltaError;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Lower-case hex SHA-256.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     let mut out = String::with_capacity(64);
@@ -17,7 +14,6 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
-/// `io::Error` → `KeltaError::internal` with context.
 pub fn io_err(context: impl std::fmt::Display, e: std::io::Error) -> KeltaError {
     if e.kind() == std::io::ErrorKind::NotFound {
         KeltaError::not_found(format!("{context}: {e}"))
@@ -26,7 +22,6 @@ pub fn io_err(context: impl std::fmt::Display, e: std::io::Error) -> KeltaError 
     }
 }
 
-/// Parse a signal name (`TERM`, `SIGTERM`, `INT`, `HUP`, `KILL`, `QUIT`, `USR1`, `USR2`).
 pub fn parse_signal(name: &str) -> Option<rustix::process::Signal> {
     use rustix::process::Signal;
     let n = name.trim().to_ascii_uppercase();
@@ -43,8 +38,6 @@ pub fn parse_signal(name: &str) -> Option<rustix::process::Signal> {
     })
 }
 
-/// Send `sig` to the process group led by `pid` (children are spawned with `process_group(0)`).
-/// Falls back to the single process when the group is gone. Errors are ignored (already dead).
 pub fn signal_group(pid: u32, sig: rustix::process::Signal) {
     let Ok(raw) = i32::try_from(pid) else { return };
     let Some(pid) = rustix::process::Pid::from_raw(raw) else { return };
@@ -53,7 +46,6 @@ pub fn signal_group(pid: u32, sig: rustix::process::Signal) {
     }
 }
 
-/// Bounded byte ring (web tool logs, 64 KiB).
 #[derive(Debug)]
 pub struct ByteRing {
     buf: VecDeque<u8>,
@@ -84,7 +76,6 @@ impl ByteRing {
         String::from_utf8_lossy(&v).into_owned()
     }
 
-    /// Last `n` lines.
     pub fn tail_lines(&self, n: usize) -> String {
         let text = self.text();
         let lines: Vec<&str> = text.lines().collect();
@@ -101,7 +92,6 @@ impl ByteRing {
     }
 }
 
-/// Lookup a dotted path (`a.b.0.c`) in a JSON value. `None` when any segment is missing.
 pub fn json_path<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
     let mut cur = root;
     for seg in path.split('.') {
@@ -117,7 +107,6 @@ pub fn json_path<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
     Some(cur)
 }
 
-/// String form of a JSON scalar (`null` → empty; objects/arrays → compact JSON).
 pub fn json_to_string(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
@@ -128,13 +117,10 @@ pub fn json_to_string(v: &Value) -> String {
     }
 }
 
-/// `basename(argv0)`.
 pub fn basename(cmd: &str) -> &str {
     Path::new(cmd).file_name().and_then(|s| s.to_str()).unwrap_or(cmd)
 }
 
-/// Environment of a plugin-run process: the plugin's own variables, minus loader injection
-/// (`DYLD_*`, `LD_*`), with `PATH` always the login shell's so a granted name is the program it names.
 pub fn plugin_env(env: &mut BTreeMap<String, String>, login_path: Option<String>) {
     env.retain(|k, _| k != "PATH" && !k.starts_with("DYLD_") && !k.starts_with("LD_"));
     if let Some(p) = login_path {
@@ -142,8 +128,6 @@ pub fn plugin_env(env: &mut BTreeMap<String, String>, login_path: Option<String>
     }
 }
 
-/// A plugin's command: a name stays as is (login PATH lookup); a path runs that file of the plugin
-/// (relative to its directory: no `..`, absolute path or symlink leaving it), never one in the cwd.
 pub fn plugin_command(dir: &Path, command: &str) -> Result<String, KeltaError> {
     if !command.contains('/') {
         return Ok(command.to_owned());
@@ -153,7 +137,6 @@ pub fn plugin_command(dir: &Path, command: &str) -> Result<String, KeltaError> {
         .ok_or_else(|| KeltaError::invalid(format!("`{command}` is not a file inside the plugin directory")))
 }
 
-/// True for `127.0.0.1`, `::1`, `[::1]` and `localhost`.
 pub fn is_loopback_host(host: &str) -> bool {
     let h = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
     h == "localhost"
@@ -161,7 +144,6 @@ pub fn is_loopback_host(host: &str) -> bool {
         || h.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(false)
 }
 
-/// Truncate to at most `max` bytes on a char boundary, with an ellipsis.
 pub fn truncate(s: &str, max: usize) -> String {
     if s.len() <= max {
         return s.to_owned();

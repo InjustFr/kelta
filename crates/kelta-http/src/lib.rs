@@ -1,13 +1,3 @@
-//! # kelta-http
-//!
-//! Shared `reqwest` client, per-account [`HttpCtx`], Markdown → sanitized HTML, the
-//! [`provider::ProviderFactory`] trait and provider authentication helpers (ARCHITECTURE §8.3).
-//!
-//! [`HttpCtx`] adds, on top of the plain client: a per-account concurrency semaphore, `Retry-After`
-//! and rate-limit header handling, exponential backoff with jitter, an exact-URL ETag LRU,
-//! `401 → NeedsAuth` and `offline → Network`. Nothing here owns a timer: waits are one-shot sleeps
-//! armed by a rate-limit response (`// one-shot:` comments in `ctx.rs`).
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -23,7 +13,6 @@ pub use auth::{AuthScheme, Authed};
 pub use ctx::{HttpCtx, retry_after_ms, status_error};
 pub use provider::ProviderFactory;
 
-/// `kelta/<version>`.
 pub fn default_user_agent() -> String {
     format!("kelta/{}", env!("CARGO_PKG_VERSION"))
 }
@@ -37,7 +26,6 @@ pub fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
 }
 
-/// One shared client for the whole app (20 s timeout, pool idle 30 s).
 #[derive(Clone)]
 pub struct HttpClient {
     inner: reqwest::Client,
@@ -90,8 +78,6 @@ fn redirect_policy() -> reqwest::redirect::Policy {
     })
 }
 
-/// A redirect may carry the request's token headers: same host and port (http:80 → https:443 is
-/// fine), and never https → http.
 fn redirect_keeps_secrets_safe(from: &reqwest::Url, to: &reqwest::Url) -> bool {
     let (fp, tp) = (from.port_or_known_default(), to.port_or_known_default());
     let upgrade = from.scheme() == "http" && to.scheme() == "https" && fp == Some(80) && tp == Some(443);
@@ -100,16 +86,11 @@ fn redirect_keeps_secrets_safe(from: &reqwest::Url, to: &reqwest::Url) -> bool {
         && !(from.scheme() == "https" && to.scheme() != "https")
 }
 
-/// Per-account limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpPolicy {
-    /// Concurrent requests per account.
     pub max_concurrent: usize,
-    /// Upper bound for exponential backoff.
     pub max_backoff: Duration,
-    /// Backoff applied to secondary rate limits without a header.
     pub secondary_backoff: Duration,
-    /// ETag LRU capacity (exact URL).
     pub etag_capacity: usize,
 }
 
@@ -146,13 +127,11 @@ impl Method {
         }
     }
 
-    /// Safe to repeat after a transport failure or a 5xx.
     pub fn is_idempotent(self) -> bool {
         matches!(self, Self::Get | Self::Head | Self::Put | Self::Delete)
     }
 }
 
-/// A provider request (decoupled from reqwest so the transport can evolve).
 #[derive(Clone, PartialEq)]
 pub struct HttpRequest {
     pub method: Method,
@@ -160,13 +139,10 @@ pub struct HttpRequest {
     pub headers: Vec<(String, String)>,
     pub query: Vec<(String, String)>,
     pub json: Option<serde_json::Value>,
-    /// Use the ETag cache for this GET.
     pub etag: bool,
-    /// Safe to resend after a timeout or a 502-504: the method's own semantics, or a read sent as POST.
     pub idempotent: bool,
 }
 
-/// Header names whose values never appear in `Debug` output.
 fn is_secret_header(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     n == "authorization" || n == "private-token" || n == "x-redmine-api-key" || n.contains("token")
@@ -241,7 +217,6 @@ impl HttpRequest {
         self.etag = true;
         self
     }
-    /// A read sent as POST (GraphQL query, search body): retried like a GET.
     pub fn idempotent(mut self) -> Self {
         self.idempotent = true;
         self
@@ -250,13 +225,10 @@ impl HttpRequest {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HttpResponse<T> {
-    /// Wire status (`304` when served from the ETag cache).
     pub status: u16,
-    /// Lowercased header names.
     pub headers: BTreeMap<String, String>,
     pub body: T,
     pub etag: Option<String>,
-    /// 304 answered from the ETag cache: `body` is the cached body of the previous 200.
     pub not_modified: bool,
 }
 

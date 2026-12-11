@@ -1,5 +1,3 @@
-//! Behaviour of the kelta-proto-testing fakes other lanes build on.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;

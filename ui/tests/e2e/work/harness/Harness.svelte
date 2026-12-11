@@ -78,7 +78,6 @@
     height: 100vh;
   }
 
-  /* Stands in for the shell's context bar, which hosts the work segment. */
   .bar {
     display: flex;
     min-height: 30px;

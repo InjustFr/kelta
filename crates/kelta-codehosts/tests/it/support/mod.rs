@@ -1,4 +1,3 @@
-//! Shared test helpers: fixtures, accounts, wiremock mounting. No real network.
 #![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
 use std::path::PathBuf;
@@ -98,7 +97,6 @@ pub async fn count(server: &MockServer, m: &str, p: &str) -> usize {
     bodies(server, m, p).await.len()
 }
 
-/// Query strings of the requests for `method path`.
 pub async fn queries(server: &MockServer, m: &str, p: &str) -> Vec<String> {
     server
         .received_requests()

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The floating key panel: the prefix's which-key panel (WhichKey) and a list's `?` panel (#437).
-  // A `chord` key is drawn as Kbd parts: alternatives split by a space, a sequence by `then`.
   import type { Snippet } from 'svelte';
 
   import { t } from '$lib/i18n/index.svelte';
@@ -113,7 +111,6 @@
     color: var(--k-fg-subtle);
   }
 
-  /* The foot's buttons (a list's `? All keys`) take clicks; the rest lets them through. */
   .foot {
     display: flex;
     align-items: center;

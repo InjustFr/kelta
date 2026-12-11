@@ -1,6 +1,3 @@
-//! `kelta-plugin://` handler: never serves outside the plugin dir (`../`, encoded, symlinks), always
-//! sends the per-plugin CSP, serves MIME types, refuses disabled/unknown plugins.
-
 use crate::common;
 
 use axum::http::{Method, Request, StatusCode, header};

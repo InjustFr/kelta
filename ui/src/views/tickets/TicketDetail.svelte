@@ -58,15 +58,9 @@
   import TagMenu from '../tags/TagMenu.svelte';
   import StatusPicker from './StatusPicker.svelte';
 
-  // Ticket detail body (TICKETS.md T3): the standalone pane wraps it, the tickets list embeds it as
-  // its split view. It opens on where the ticket stands (#400): key, epic and title; status, type,
-  // points and the situation; the actions; the latest comment and what the spec leaves open; then the
-  // spec in foldable sections, the fields that have a value and the comments. Header and actions come
-  // from the list item at once; the description and comments load with `tracker_get`.
   interface Props {
     item: TicketItem;
     projectId: ProjectId | null;
-    /** Inside the tickets list: tighter padding, the list owns Esc. */
     embedded?: boolean;
   }
 
@@ -87,16 +81,13 @@
   const standing = $derived(standingNow(item));
   const where = $derived(standing.where);
   const liveItem = $derived(workItem && workItem.state.kind !== 'finished' ? workItem : null);
-  /** Start work's plan, for the sentence under the actions (#418). */
   let plan = $state<StartWorkPlan | null>(null);
-  // Booleans, not the objects: list refreshes and work updates must not plan again.
   const startable = $derived(!liveItem && ticket.status.category !== 'done');
   $effect(() => {
     void key;
     plan = null;
     if (!startable) return;
     const k = key;
-    // Once the selection settles: walking the split view with j/k plans where it lands, not on the way.
     const timer = setTimeout(() => {
       workPlan({
         project_id: null,
@@ -106,7 +97,6 @@
         .then((p) => {
           if (key === k) plan = p;
         })
-        // No sentence: Start work names the error when pressed.
         .catch(() => {});
     }, 300);
     return () => clearTimeout(timer);
@@ -115,7 +105,6 @@
     const e = settings.value(plan?.project_id)?.editor;
     return e?.presets.find((p) => p.id === e.default)?.label ?? null;
   });
-  /** What Start work will do, from its plan; with work, its stage and next step instead. */
   const preview = $derived.by(() => {
     if (liveItem) {
       const ph = phaseNow(liveItem);
@@ -126,7 +115,6 @@
     }
     return plan ? startPreview(plan, editor) : null;
   });
-  /** Tickets in any loaded list by URL: a raw link to one reads as its key and title. */
   const known = $derived(
     new Map(
       Object.values(tickets.lists)
@@ -143,7 +131,6 @@
       : null,
   );
   const latest = $derived(detail?.comments.at(-1) ?? null);
-  /** Type and points, as one line: `Story, 2 points`. */
   const kind = $derived(
     [
       ticket.kind,
@@ -158,7 +145,6 @@
 
   let root = $state<HTMLDivElement>();
   let bar = $state<{ openMore(): void }>();
-  /** `⌘.` (#404): the More menu, once the action bar is up. */
   function moreKey(): boolean {
     bar?.openMore();
     return !!bar;
@@ -168,34 +154,26 @@
   let picker = $state<HTMLElement | null>(null);
   let prMenu = $state<{ x: number; y: number; browser: boolean } | null>(null);
   let tagMenu = $state<{ x: number; y: number } | null>(null);
-  /** Resume work with several items on the ticket (#456): which one. */
   let resumeMenu = $state<{ x: number; y: number; items: WorkItem[] } | null>(null);
-  /** The assignee (`u`) or priority (`!`) picker, under its meta row (TICKETS.md T8). */
   let field = $state<{ kind: 'assignee' | 'priority'; x: number; y: number } | null>(null);
   let comment = $state('');
   let posting = $state(false);
 
-  // Keyed on the ticket key, not the `ref` object: list refreshes and patches make new objects.
   $effect(() => {
     void key;
     untrack(() => {
-      // A reused instance (split view following the selection) must not carry a draft across.
       comment = '';
       picker = null;
       prMenu = null;
       field = null;
       loadCurrent();
       ensureReviews();
-      // No `workflows_list` here: walking the split view with j/k would scan them per ticket; `w` loads.
     });
   });
 
-  // One `tracker_get` at a time: walking the split view with j/k loads where the selection lands,
-  // not every ticket passed on the way.
   let inflight = false;
   function loadCurrent(): void {
     const s = tickets.details[key];
-    // The standalone pane has just loaded it: no second `tracker_get` on mount.
     if (inflight || s?.loading || Date.now() - (s?.fetchedAt ?? 0) <= 2000) return;
     inflight = true;
     const loading = key;
@@ -246,7 +224,6 @@
     field = { kind, x: r?.left ?? 40, y: (r?.bottom ?? 40) + 2 };
   }
 
-  /** Names of the users the picker shows, for the toast. */
   let names: Record<string, string> = {};
   async function loadUsers(query: string): Promise<MenuItem[]> {
     const users = await trackerAssignableUsers({ ticket: ref, query });
@@ -260,7 +237,6 @@
     }));
   }
 
-  // One `tracker_priorities` per open picker: the filter narrows the list it returned.
   let priorities: Promise<string[]> | null = null;
   async function loadPriorities(query: string): Promise<MenuItem[]> {
     priorities ??= trackerPriorities({ ticket: ref }).catch((err: unknown) => {
@@ -284,7 +260,6 @@
 
   async function postComment(): Promise<void> {
     if (comment.trim() === '' || posting) return;
-    // The selection can move while the request is out: act on the ticket it was posted to.
     const r = ref;
     const k = key;
     posting = true;
@@ -339,13 +314,11 @@
   }
 
   function openPrFrom(browser: boolean): void {
-    // No project to open Kelta's review detail in: the browser.
     if (!openPrs(ref.key, item.prs, project ?? '', browser || !project)) return;
     const r = root?.querySelector('[data-action="pr"]')?.getBoundingClientRect();
     prMenu = { x: r?.left ?? 40, y: (r?.bottom ?? 40) + 2, browser };
   }
 
-  /** Runs an action, or says why it cannot run (a key press on an off action). */
   function run(action: TicketAction, browser = false): void {
     const reason = blockedReason(action, item, branch, workflows[key]);
     if (reason) return void toasts.info(reason);
@@ -357,7 +330,6 @@
           resumeMenu = { x: r?.left ?? 40, y: (r?.bottom ?? 40) + 2, items };
           break;
         }
-        // The backend picks the project (SPEC §3.1): the account's project is no pick.
         void startWorkOnTicket(ref, null, {
           source: item.source_ids[0] ?? null,
           ...(browser ? { preview: false } : {}),
@@ -410,7 +382,6 @@
     if ((e.target as HTMLElement).closest(own)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const action = TICKET_ACTIONS.find((a) => a.key === e.key);
-    // Shift variants: `S` starts with no sheet, `P` opens the PR in the browser.
     if (action) run(action.id);
     else if (e.key === 'S') run('start', true);
     else if (e.key === 'P') run('pr', true);
@@ -424,7 +395,6 @@
     if (project) void openContent(project, { kind: 'ticket_detail', ticket });
   }
 
-  /** The list's parent (with its title), else the detail's (Jira and Redmine sub-tasks). */
   const parent = $derived(
     ticket.parent ?? (detail?.parent ? { key: detail.parent.key, title: '', url: '' } : null),
   );
@@ -436,12 +406,10 @@
       openExternal({ url: parent.url }).catch((err) => toasts.error(err, t('Open in browser')));
   }
 
-  /** A focused sub-task row: `s` starts work on it (`S` with no sheet); its other keys do nothing. */
   function childKeys(e: KeyboardEvent, child: TicketItem): void {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.key !== 's' && e.key !== 'S')) return;
     e.preventDefault();
     const opts = e.key === 'S' ? { preview: false } : {};
-    // A sub-task starts where its parent is worked on (#198), else the backend picks.
     void startWorkOnTicket(child.ticket.ref, workItem?.project_id ?? null, opts);
   }
 
@@ -455,7 +423,6 @@
     }
   }
 
-  /** `YYYY-MM-DD` is a calendar day (no timezone shift); RFC 3339 a moment. */
   function day(s: string): Date {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
     return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(s);
@@ -470,7 +437,6 @@
   });
 
   const dateFmt = $derived(new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' }));
-  /** Before today's midnight (read once per ticket: no clock ticking in the pane). */
   const overdue = $derived(
     ticket.due !== null &&
       ticket.status.category !== 'done' &&
@@ -753,7 +719,6 @@
 {#if picker}
   <StatusPicker
     tickets={[ticket]}
-    {projectId}
     anchor={picker}
     onclose={() => {
       picker = null;
@@ -835,7 +800,6 @@
     color: var(--ink-1);
   }
 
-  /* Split view: list and detail share one pane, so mark which side has the keys (DESIGN §7). */
   .detail.embedded:focus-visible {
     box-shadow: inset 2px 0 0 var(--k-focus);
   }
@@ -882,7 +846,6 @@
     margin-top: var(--k-space-4);
   }
 
-  /* The latest comment and what is still open: where the ticket stands, before the spec. */
   .callout {
     max-width: var(--k-measure);
     padding: var(--k-space-2) var(--k-space-3);
@@ -902,7 +865,6 @@
     color: var(--ink-1);
   }
 
-  /* The spec: a section per heading, folded but the first. */
   details {
     max-width: var(--k-measure);
     border-top: 1px solid var(--rule-1);
@@ -927,7 +889,6 @@
     margin-bottom: var(--k-space-3);
   }
 
-  /* A raw ticket link as a chip: its key, then its title. */
   .spec :global(a.ref) {
     display: inline-flex;
     align-items: baseline;
@@ -955,7 +916,6 @@
     margin-bottom: var(--k-space-1);
   }
 
-  /* Acceptance criteria: Given / When / Then in the accent, the rest beside it. */
   .spec :global(dl.gwt) {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -1021,7 +981,6 @@
     display: inline-flex;
   }
 
-  /* A meta value that opens its picker: plain text until hovered. */
   .field {
     padding: 0;
     border: 0;
@@ -1054,7 +1013,6 @@
     padding: 0 var(--k-space-4) var(--k-space-4);
   }
 
-  /* One PR per line: label, title filling, then state words; wraps under the title when narrow. */
   .pr {
     display: flex;
     flex-wrap: wrap;
@@ -1112,7 +1070,6 @@
     background: var(--surface-3);
   }
 
-  /* The description is content inside the ticket: an indented block keeps its headings inside it. */
   section :global(.k-html.body) {
     padding-left: var(--k-space-4);
   }

@@ -103,7 +103,6 @@ describe('direct chords (Linux)', () => {
     const { manager, calls } = setup({
       keys: keys({ bindings: { 'plugin.command.acme/deploy': ['ctrl+shift+9'] } }),
     });
-    // 9 is project.goto.9 by default: first binding wins, so use another key.
     const { manager: m2, calls: c2 } = setup({
       keys: keys({ bindings: { 'plugin.command.acme/deploy': ['ctrl+shift+f9'] } }),
     });
@@ -153,7 +152,6 @@ describe('terminal passthrough', () => {
       events.push(press({ code: 'Enter', key: 'Enter' }));
       events.push(press({ code: 'Enter', key: 'Enter', shiftKey: true }));
       for (const e of events) {
-        // Ctrl+R / Ctrl+F reach the PTY inside terminals; outside they are webview defaults.
         const result = manager.handleKeyDown(e);
         const isWebviewDefault =
           !ctx.terminal && e.ctrlKey && !e.altKey && (e.code === 'KeyR' || e.code === 'KeyF');
@@ -206,7 +204,6 @@ describe('terminal passthrough', () => {
     expect(manager.handleKeyDown(ctrl('KeyC', 'c'))).toBe('pass');
     expect(manager.handleKeyDown(ctrl('KeyV', 'v'))).toBe('pass');
     expect(ids()).toEqual(['pane.split_right']);
-    // macOS is unaffected: Cmd chords never reach the PTY.
     const mac = setup({ platform: 'macos', ctx: TERMINAL });
     expect(mac.manager.handleKeyDown(press({ code: 'KeyD', key: 'd', metaKey: true }))).toBe('consumed');
   });
@@ -240,7 +237,6 @@ describe('terminal passthrough', () => {
     const { manager } = setup({ platform: 'macos', ctx: TERMINAL });
     const e = press({ code: 'KeyR', key: 'r', metaKey: true });
     expect(manager.handleKeyDown(e)).toBe('consumed');
-    // ...while Ctrl+R still reaches the PTY.
     expect(manager.handleKeyDown(press({ code: 'KeyR', key: 'r', ctrlKey: true }))).toBe('pass');
   });
 
@@ -266,7 +262,7 @@ describe('context-dependent actions', () => {
     setCtx(TERMINAL);
     expect(manager.handleKeyDown(copy())).toBe('consumed');
     const start = (): KeyboardEvent => press({ code: 'Enter', key: 'Enter', ctrlKey: true, shiftKey: true });
-    expect(manager.handleKeyDown(start())).toBe('consumed'); // terminal: the work tab's next step
+    expect(manager.handleKeyDown(start())).toBe('consumed');
     setCtx(GLOBAL);
     expect(manager.handleKeyDown(start())).toBe('consumed');
     setCtx({ ...GLOBAL, textInput: true });
@@ -426,7 +422,6 @@ describe('prefix state machine', () => {
     expect(manager.prefixArmed).toBe(true);
     vi.advanceTimersByTime(2);
     expect(manager.prefixArmed).toBe(false);
-    // The key after the timeout is an ordinary key again.
     expect(manager.handleKeyDown(next('p'))).toBe('pass');
     expect(ids()).toEqual([]);
   });
@@ -745,7 +740,6 @@ describe('Esc Esc in a tool terminal (#412)', () => {
     expect(manager.handleKeyDown(esc())).toBe('pass');
     expect(manager.handleKeyDown(esc())).toBe('consumed');
     expect(ids()).toEqual(['tools.hide']);
-    // A third Esc starts over.
     expect(manager.handleKeyDown(esc())).toBe('pass');
   });
 
@@ -787,7 +781,7 @@ describe('which-key panel', () => {
     vi.advanceTimersByTime(1);
     expect(manager.prefixHint).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
-    vi.advanceTimersByTime(5000); // past prefix_timeout_ms: still armed
+    vi.advanceTimersByTime(5000);
     expect(manager.prefixArmed).toBe(true);
     manager.handleKeyDown(key('p'));
     expect(ids()).toEqual(['project.switcher']);
@@ -851,11 +845,11 @@ describe('which-key panel', () => {
     expect(off.groups.map((g) => g.group)).toEqual(['goto', 'panes', 'tools']);
     const goto = off.groups.find((g) => g.group === 'goto')!.hints;
     expect(goto).toContainEqual({ key: 't', action: 'tickets.open', label: 'Tickets' });
-    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Terminal 1–9' }); // one line
+    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Terminal 1–9' });
     const keys = off.groups.flatMap((g) => g.hints.map((h) => h.key));
     expect(keys).not.toContain('ArrowLeft');
-    expect(keys).not.toContain('h'); // bound, not listed
-    expect(keys).not.toContain('['); // terminal.copy
+    expect(keys).not.toContain('h');
+    expect(keys).not.toContain('[');
 
     const on = manager.prefixHints(true);
     expect(on.groups.map((g) => g.group)).toEqual(['goto', 'work', 'panes', 'tools']);
@@ -937,7 +931,7 @@ describe('keys.linux_modifier (#541)', () => {
       await fire(ctrlShift('KeyC', 'C'));
       await fire(ctrlShift('KeyX', 'X'));
       await fire(ctrlShift('KeyV', 'V'));
-      await fire(meta('KeyC', 'c')); // not a field key in this mode
+      await fire(meta('KeyC', 'c'));
       expect(exec.mock.calls).toEqual([['copy'], ['cut'], ['insertText', false, 'clip']]);
       exec.mockClear();
       setLinuxSuper(true);

@@ -1,6 +1,3 @@
-//! Local tags (#349): my reminders on tickets and pull requests, one JSON value in `ui_state`.
-//! Never sent to a tracker or code host.
-
 use std::collections::HashSet;
 
 use kelta_proto::error::KeltaError;
@@ -17,7 +14,6 @@ impl Core {
         Ok(v.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
     }
 
-    /// Replaces the whole set; returns it as stored (see [`clean`]).
     pub async fn tags_set(&self, tags: LocalTags) -> Result<LocalTags, KeltaError> {
         let tags = clean(tags)?;
         let v = serde_json::to_string(&tags).map_err(|e| KeltaError::internal(format!("tags: {e}")))?;
@@ -26,8 +22,6 @@ impl Core {
     }
 }
 
-/// Names are trimmed, non-empty and unique, colours like a project's. An item keeps only defined
-/// tags, once each, in the definitions' order; an item left with none is dropped.
 fn clean(mut t: LocalTags) -> Result<LocalTags, KeltaError> {
     let mut names = HashSet::new();
     for tag in &mut t.tags {
@@ -54,7 +48,6 @@ fn clean(mut t: LocalTags) -> Result<LocalTags, KeltaError> {
     Ok(t)
 }
 
-/// The project colour pattern (`settings::COLOR_PATTERN`).
 fn color_ok(c: &str) -> bool {
     let hex = |h: &str| matches!(h.len(), 3 | 6) && h.chars().all(|c| c.is_ascii_hexdigit());
     let slot = |s: &str| {

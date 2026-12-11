@@ -1,6 +1,3 @@
-// Every kelta-proto JSON fixture (crates/kelta-proto/fixtures/*.json) must parse into the typed
-// copy in gen/fixtures.ts — those copies are annotated with the generated TS types, so equality here
-// plus svelte-check on fixtures.ts proves the JSON conforms to the TS types (serde ↔ ts-rs drift).
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';

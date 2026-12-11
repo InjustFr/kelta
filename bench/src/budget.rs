@@ -1,10 +1,7 @@
-//! Budgets (`budgets.toml`) and the baseline regression rule.
-
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-/// A metric may not exceed its baseline by more than this factor.
 pub const REGRESSION: f64 = 1.10;
 
 pub type Metrics = BTreeMap<String, f64>;
@@ -15,9 +12,7 @@ pub struct Limit {
     pub max_macos: Option<f64>,
 }
 
-/// `scenario -> metric -> limit`.
 pub type Budgets = BTreeMap<String, BTreeMap<String, Limit>>;
-/// `scenario -> metric -> value` (baseline.json).
 pub type Baseline = BTreeMap<String, Metrics>;
 
 #[derive(Debug, PartialEq)]
@@ -29,8 +24,6 @@ pub struct Row {
     pub failure: Option<String>,
 }
 
-/// Compares measured metrics with the budget and the baseline. A budgeted metric that was not
-/// measured is a failure; a measured metric without a budget is reported but never fails.
 pub fn evaluate(
     scenario: &str,
     metrics: &Metrics,

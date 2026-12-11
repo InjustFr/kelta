@@ -1,7 +1,3 @@
-//! Trigger matchers (PLUGINS §3): exact / `glob:` / `re:` / `!` negation, bools, numbers, any-of.
-//! No expression language. A missing path never matches; an array value matches when any of its
-//! elements matches.
-
 use globset::{Glob, GlobMatcher};
 use kelta_proto::error::KeltaError;
 use kelta_proto::ext::Matcher;
@@ -10,7 +6,6 @@ use serde_json::Value;
 
 use crate::util::json_path;
 
-/// A compiled matcher.
 #[derive(Debug, Clone)]
 pub enum Compiled {
     Exact(String),
@@ -22,7 +17,6 @@ pub enum Compiled {
     AnyOf(Vec<Compiled>),
 }
 
-/// Compile a glob where `*` matches any character (event names and values contain no paths).
 pub fn glob(pattern: &str) -> Result<GlobMatcher, KeltaError> {
     Glob::new(pattern)
         .map(|g| g.compile_matcher())
@@ -63,10 +57,8 @@ fn scalar_str(v: &Value) -> Option<String> {
 }
 
 impl Compiled {
-    /// Match one present value.
     pub fn matches(&self, v: &Value) -> bool {
         if let Value::Array(items) = v {
-            // A negation over a list means "no element matches".
             if let Compiled::Not(inner) = self {
                 return !items.iter().any(|i| inner.matches(i));
             }
@@ -84,7 +76,6 @@ impl Compiled {
     }
 }
 
-/// All `(path, matcher)` pairs must match the context. Missing paths never match.
 pub fn matches_all(ctx: &Value, matchers: &[(String, Compiled)]) -> bool {
     matchers
         .iter()
@@ -119,7 +110,6 @@ mod tests {
         assert!(m(json!(3)).matches(&json!(3)));
         assert!(m(json!(["needs_input", "waiting_user"])).matches(&json!("waiting_user")));
         assert!(!m(json!(["needs_input", "waiting_user"])).matches(&json!("done")));
-        // array values: any element
         assert!(m(json!("re:.+")).matches(&json!(["SHOP-1"])));
         assert!(!m(json!("re:.+")).matches(&json!([])));
         assert!(m(json!("!SHOP-2")).matches(&json!(["SHOP-1"])));

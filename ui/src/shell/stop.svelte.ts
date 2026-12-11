@@ -1,6 +1,3 @@
-// session.stop / run.stop (#654): the first press is Ctrl+C (no confirm); a second within 3 s, or Stop and close,
-// asks inline then kills the process group.
-
 import type { SessionId, SessionInfo, WorkflowBoardRun } from '$lib/gen';
 import { findSession } from '$lib/layout';
 import { sessionStop } from '$lib/ipc/commands';
@@ -14,21 +11,17 @@ import { closePaneAndStop, focusedSession } from './nav';
 
 export type Anchor = { x: number; y: number };
 
-/** A second stop within this window of the first asks to kill (compared by timestamps, no timer). */
 export const AGAIN_MS = 3000;
 
-/** Forgets the first stop and any open confirm (tests). */
 export function resetStop(): void {
   last = null;
   stopUi.confirm = null;
 }
 
-/** The kill path's inline confirm: where it was asked and for which session. */
 export const stopUi = $state<{ confirm: (Anchor & { id: SessionId }) | null }>({ confirm: null });
 
 let last: { id: SessionId; at: number; anchor: Anchor } | null = null;
 
-/** A stop happened within AGAIN_MS: the next `⌘.` belongs to that session, not to a row that took its place. */
 export const recentStop = (): boolean => !!last && Date.now() - last.at <= AGAIN_MS;
 
 export function anchorOf(el: Element | null | undefined): Anchor {
@@ -41,7 +34,7 @@ export function anchorOf(el: Element | null | undefined): Anchor {
 const fail = (err: unknown): void => void toasts.error(err, t('Stopping the session failed'));
 
 export async function stopSession(id: SessionId, at: Anchor, name?: string): Promise<void> {
-  if (stopUi.confirm) return; // only Enter or a click on Stop and close kills
+  if (stopUi.confirm) return;
   if (last?.id === id && recentStop()) return askStopAndClose(id, at);
   last = { id, at: Date.now(), anchor: at };
   await sessionStop({ id }).then(() => {
@@ -54,7 +47,6 @@ export function askStopAndClose(id: SessionId, at: Anchor): void {
   stopUi.confirm = { id, ...at };
 }
 
-/** Kills the session's process group and closes its pane (the confirm was given). */
 export async function confirmStop(): Promise<void> {
   const c = stopUi.confirm;
   stopUi.confirm = null;
@@ -70,7 +62,6 @@ export async function confirmStop(): Promise<void> {
 const sessionsOf = (run: Pick<WorkflowBoardRun, 'session_uuid'>): SessionInfo[] =>
   sessions.all.filter((s) => s.claude?.session_uuid === run.session_uuid);
 
-/** The live Kelta session a run belongs to, by its Claude session uuid: the only one `session_stop` can reach. */
 export const runSession = (run: Pick<WorkflowBoardRun, 'session_uuid'>): SessionInfo | null =>
   sessionsOf(run).find((s) => s.lifecycle === 'live') ?? null;
 
@@ -102,7 +93,6 @@ const isRunOf = (r: StopRow): boolean => !!r.run && (r.id === undefined || r.id 
 export const canStopRow = (r: StopRow): boolean =>
   isRunOf(r) ? r.run!.status == null : r.session?.lifecycle === 'live';
 
-/** Stops a list row's session or running run; false when there is nothing to stop. */
 export function stopRow(r: StopRow, at: Anchor, name?: string): boolean {
   if (!canStopRow(r)) return false;
   if (isRunOf(r)) void stopRun(r.run!, at, name);
@@ -110,8 +100,6 @@ export function stopRow(r: StopRow, at: Anchor, name?: string): boolean {
   return true;
 }
 
-/** Menu entries of a session on every surface: Stop (Ctrl+C) and Stop and close (asks).
- *  `withKey` false when `⌘.` would go to the session's terminal instead of stopping it. */
 export function stopItems(s: SessionInfo | null | undefined, separator = false, withKey = true): MenuItem[] {
   if (s?.lifecycle !== 'live') return [];
   return [
@@ -126,7 +114,6 @@ export function stopItems(s: SessionInfo | null | undefined, separator = false, 
   ];
 }
 
-/** Runs a `stopItems` entry; false for any other id. */
 export function runStopItem(id: string, sessionId: SessionId, at: Anchor): boolean {
   if (id === 'stop') void stopSession(sessionId, at);
   else if (id === 'stop_close') askStopAndClose(sessionId, at);
@@ -134,15 +121,12 @@ export function runStopItem(id: string, sessionId: SessionId, at: Anchor): boole
   return true;
 }
 
-/** `session.stop`: a named session, a list's selection, the focused pane's, else the one just stopped. */
 export async function stopAction(): Promise<void> {
   if (stopUi.confirm) return;
   if (askFocused(STOP_EVENT)) return;
-  // In a global view the focused pane belongs to a hidden project (commandCtx in palette/sources.ts).
   const s = ui.view ? null : focusedSession();
   if (s?.lifecycle === 'live')
     return stopSession(s.id, anchorOf(document.querySelector('[data-testid="pane"][data-focused="true"]')));
-  // Nothing live is selected: the first stop's row may have folded into Finished, a second press goes on with it.
   if (last && recentStop()) return stopSession(last.id, last.anchor);
   toasts.info(t('Focus a running session to stop it'));
 }

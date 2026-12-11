@@ -1,5 +1,3 @@
-//! Secret references and in-memory secrets (SETTINGS §5).
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

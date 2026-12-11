@@ -40,7 +40,6 @@ describe('askQuit', () => {
   it("stop with Don't ask again stores app.quit_sessions then quits stopping", async () => {
     const asked = askQuit({ live: 2, busy: [] });
     await vi.waitFor(() => expect(confirms.current?.checkbox).toBe("Don't ask again"));
-    // a second quit while the dialog is open does not queue another one
     await askQuit({ live: 2, busy: [] });
     confirms.checked = true;
     confirms.answer('stop');

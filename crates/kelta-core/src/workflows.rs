@@ -24,14 +24,11 @@ use crate::templates::write_private;
 pub(crate) const RUN_TEMPLATE: &str = "workflow-run";
 
 impl Core {
-    /// `workflows_list`: the workflows a run on `ticket` can use (its project as start work picks it).
     pub async fn workflows_list(&self, ticket: &TicketRef) -> Result<Vec<WorkflowInfo>, KeltaError> {
         let project = self.ticket_project(ticket).await?;
         Ok(self.workflows_in(&project))
     }
 
-    /// `workflows_in`: the workflows a ticket run in `project` can use (quick capture lists them before the
-    /// ticket exists). Repo workflows first: a home one with the same name is shadowed, then a config one.
     pub fn workflows_in(&self, project: &ProjectId) -> Vec<WorkflowInfo> {
         let home = self.home_dir();
         let repo = self.project_cwd(project, None);
@@ -56,21 +53,15 @@ impl Core {
         out
     }
 
-    /// The enabled `[[workflows]]` offered `on`.
     fn workflow_defs(&self, project: &ProjectId, on: WorkflowOn) -> Vec<WorkflowDef> {
         let s = self.cfg.effective(Some(project));
         s.workflows.iter().filter(|d| d.enabled && d.on == on).cloned().collect()
     }
 
-    /// `workflow_run`: claims the ticket for the run, then starts Claude in the project's primary repo
-    /// in a new tab that does not take focus, told to run `workflow` with `args.json` (a `*.js` one) or
-    /// given the config prompt. A run already holding the ticket is returned instead (`running`).
     pub async fn workflow_run(&self, ticket: TicketRef, workflow: &str) -> Result<WorkflowStart, KeltaError> {
         self.workflow_run_in(None, ticket, workflow).await
     }
 
-    /// `workflow_run` in `project` (quick capture: the project the ticket was just filed in), else where
-    /// start work would put the ticket.
     pub async fn workflow_run_in(
         &self,
         project: Option<&ProjectId>,
@@ -99,7 +90,6 @@ impl Core {
             name: Some(wf.name.clone()),
             run_id: Some(run_id.clone()),
             session_id: Some(sid.clone()),
-            // A prompt reports no phases.
             phase: def.is_none().then(|| "Starting".into()),
             ..RunClaim::default()
         };
@@ -109,21 +99,16 @@ impl Core {
         let info = match self.launch(&project, &ticket, &wf.name, def.as_ref(), &run_id, sid, &title).await {
             Ok(i) => i,
             Err(e) => {
-                // Adopted worktrees are never removed: this only ends the claim.
                 let _ = self.work.release(&ticket.key, None, Some(&owner)).await;
                 return Err(e);
             }
         };
         self.session_link(&info.id, None, Some(ticket))?;
-        // #491: the claimed item adopts the run's Claude; opening the item moves it into the item's tab.
         self.adopt_session(&item, &info).await;
         self.background_tab(&project, &info, title)?;
         Ok(WorkflowStart { session: info, running: false })
     }
 
-    /// `workflow_run_on`: the `[[workflows]]` entry `workflow` of `project`, `on = "pr"` on `review` or
-    /// `on = "global"` without one, in a background Claude tab. A run already on the PR is returned
-    /// instead (`running`).
     pub async fn workflow_run_on(
         &self,
         project: ProjectId,
@@ -166,7 +151,6 @@ impl Core {
         let prompt = render(&def.prompt, &vars, Mode::Lenient)?;
         let s = self.cfg.effective(Some(&project));
         let info = self.spawn_run(&project, self.fresh_session_id(), &title, cwd, Some(&prompt), &s).await?;
-        // shortcut: in memory, so a run started before a restart is not found; persist when that matters.
         if let Some(k) = key {
             self.pr_runs.lock().insert(k, info.id.clone());
         }
@@ -178,9 +162,6 @@ impl Core {
         self.sessions.lock().get(sid).map(|e| e.info.clone()).filter(|s| s.lifecycle == Lifecycle::Live)
     }
 
-    /// #491/#494: `item` adopts the Claude `info` (`WorkService::adopt_run`) and the session links back to
-    /// it (`SessionInfo.work_item_id` and its ticket: sidebar and Background rows, `open_in_editor`,
-    /// `get_ticket`). `None` when the adoption failed (logged).
     async fn adopt_session(&self, item: &WorkItem, info: &SessionInfo) -> Option<WorkItem> {
         match self.work.adopt_run(&item.id, info).await {
             Ok(w) => {
@@ -196,8 +177,6 @@ impl Core {
         }
     }
 
-    /// #666: a Claude started with a task outside a work item is the Claude of a scratch item on its folder.
-    /// Never fails the spawn.
     pub(crate) async fn task_work_item(
         &self,
         project: &ProjectId,
@@ -217,9 +196,6 @@ impl Core {
         }
     }
 
-    /// #494: the claiming session becomes the claimed item's Claude when it is a live Kelta Claude in no
-    /// unfinished work item, whatever started it (a run, a trigger, a plain tab). Read from the store, so
-    /// it holds after a restart; one session, at most one live item.
     pub(crate) async fn adopt_claiming_session(&self, item: WorkItem) -> WorkItem {
         let Some(info) = item
             .run
@@ -230,9 +206,7 @@ impl Core {
         else {
             return item;
         };
-        // shortcut: one lock for all sessions, adoptions are rare; shard per sid if it ever contends.
         let _guard = self.adopt_lock.lock().await;
-        // #666: a task item (quick capture) gives the session to the ticket it claims.
         self.work.end_task_item(&info.id).await;
         if self.work.for_session(&info.id).await.is_some_and(|w| w.state != WorkState::Finished) {
             return item;
@@ -240,9 +214,6 @@ impl Core {
         self.adopt_session(&item, &info).await.unwrap_or(item)
     }
 
-    /// #502 Make this a work item: the live Claude `sid`, in no unfinished work item, becomes the Claude of
-    /// a new item on `worktree`. With `ticket` it is the item an MCP `claim_ticket` from that session
-    /// makes (#494); without, a scratch item on the worktree's branch. The session keeps its cwd.
     pub async fn session_claim(
         &self,
         sid: &SessionId,
@@ -253,7 +224,6 @@ impl Core {
             .live_session(sid)
             .filter(|s| s.kind == SessionKind::Claude)
             .ok_or_else(|| KeltaError::invalid(format!("session {sid} is not a live Claude session")))?;
-        // Same lock as `adopt_claiming_session`: no MCP claim adopts the session between check and adoption.
         let _guard = self.adopt_lock.lock().await;
         if let Some(w) = self.work.for_session(sid).await.filter(|w| {
             w.state != WorkState::Finished && !(ticket.is_some() && kelta_work::is_task_scratch(w))
@@ -274,7 +244,6 @@ impl Core {
             .ok_or_else(|| KeltaError::internal(format!("work item {} did not adopt session {sid}", item.id)))
     }
 
-    /// The live session of a run holding `ticket`.
     async fn ticket_run(&self, ticket: &TicketRef) -> Result<Option<SessionInfo>, KeltaError> {
         let items = self.work.list(None).await?;
         Ok(items
@@ -288,7 +257,6 @@ impl Core {
             }))
     }
 
-    /// The worktree of the PR's work item, else the repo bound to its code host repo.
     async fn pr_cwd(&self, r: &ReviewRef, url: &str) -> Option<PathBuf> {
         let items = self.work.list(None).await.unwrap_or_default();
         let item = items.iter().find(|w| {
@@ -306,7 +274,6 @@ impl Core {
         Some(repo_path(&repo.path, &home)).filter(|p| p.is_dir())
     }
 
-    /// Writes `ticket.md` and `args.json` to the session's private run dir, then spawns Claude.
     #[allow(clippy::too_many_arguments)]
     async fn launch(
         &self,
@@ -385,7 +352,6 @@ impl Core {
         self.spawn_claude(sid, base, s, None, prompt).await
     }
 
-    /// The run's session in a new tab that does not take focus.
     fn background_tab(
         &self,
         project: &ProjectId,
@@ -403,7 +369,6 @@ impl Core {
     }
 }
 
-/// Appends the workflows of `dir` (sorted by file name) whose names are not listed yet.
 pub(crate) fn scan(dir: &Path, source: WorkflowSource, out: &mut Vec<WorkflowInfo>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let mut paths: Vec<_> =
@@ -420,17 +385,12 @@ pub(crate) fn scan(dir: &Path, source: WorkflowSource, out: &mut Vec<WorkflowInf
     }
 }
 
-/// `name` and `description` of the `export const meta = { … }` literal, read without running the JS:
-/// the first `name:` / `description:` string (`'`, `"` or a backtick string) at its top level.
-/// `None` without a `name`.
-/// shortcut: comments and `${…}` in the literal are read as plain text; a JS parser would lift this.
 pub fn parse_meta(src: &str) -> Option<(String, String)> {
     let at = src.find("export const meta")?;
     let body = &src[at..];
     let mut chars = body[body.find('{')? + 1..].chars();
     let (mut name, mut description) = (None, None);
     let mut depth = 0usize;
-    // The key just read at depth 0, and the key whose value comes next (after its `:`).
     let mut key = String::new();
     let mut want: Option<String> = None;
     while let Some(c) = chars.next() {
@@ -442,7 +402,7 @@ pub fn parse_meta(src: &str) -> Option<(String, String)> {
                         Some("name") if name.is_none() => name = Some(s),
                         Some("description") if description.is_none() => description = Some(s),
                         Some(_) => {}
-                        None => key = s, // a quoted key
+                        None => key = s,
                     }
                 }
             }
@@ -471,10 +431,6 @@ pub fn parse_meta(src: &str) -> Option<(String, String)> {
     Some((name?, description.unwrap_or_default()))
 }
 
-/// `meta.phases` as `(title, detail)` in file order (`name` / `description` stand in for a missing
-/// `title` / `detail`, as the older scripts write them); `None` without a `phases` array at the
-/// literal's top level; a phase without a title or name is skipped.
-/// shortcut: same plain-text reading as [`parse_meta`]; a JS parser would lift this.
 pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
     let at = src.find("export const meta")?;
     let body = &src[at..];
@@ -484,7 +440,6 @@ pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
     let mut want: Option<String> = None;
     let mut phases: Option<Vec<(String, String)>> = None;
     let mut inside = false;
-    // title, name, detail, description of the phase being read.
     let mut cur: [Option<String>; 4] = Default::default();
     while let Some(c) = chars.next() {
         match c {
@@ -504,7 +459,7 @@ pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
                         }
                     }
                     Some(_) => {}
-                    None => key = s, // a quoted key
+                    None => key = s,
                 }
             }
             '[' if depth == 0 && want.as_deref() == Some("phases") => {
@@ -552,8 +507,6 @@ pub fn parse_phases(src: &str) -> Option<Vec<(String, String)>> {
     phases
 }
 
-/// Whether the `export const meta` literal declares `kelta: { …, steer: true }` at its top level.
-/// shortcut: same plain-text reading as [`parse_meta`]; a JS parser would lift this.
 pub fn parse_steer(src: &str) -> bool {
     let Some(at) = src.find("export const meta") else { return false };
     let body = &src[at..];
@@ -608,7 +561,6 @@ pub fn parse_steer(src: &str) -> bool {
     false
 }
 
-/// The rest of a string literal opened by `quote` (escapes keep the escaped character).
 fn string(chars: &mut std::str::Chars<'_>, quote: char) -> String {
     let mut s = String::new();
     while let Some(c) = chars.next() {
@@ -657,7 +609,6 @@ mod tests {
             meta(src),
             Some(("kelta-ticket-pass".into(), "Pick {one}, implement: name: x, then merge".into()))
         );
-        // A nested `name` before the top-level one is not it.
         assert_eq!(
             meta("{ phases: [{ name: 'Pick' }], name: 'real', description: 'd' }"),
             Some(("real".into(), "d".into()))

@@ -1,6 +1,3 @@
-//! Layer reads and writes: `toml_edit` edits, raw writes with validation, project file CRUD
-//! (`.trash` on removal) and repo trust.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,17 +22,14 @@ use crate::service::{ConfigService, FileKind, FileLayer, Inner, Overrides, expan
 use crate::toml_io::{self, read_optional, sha256_hex, write_atomic};
 use crate::validate;
 
-/// Where a layer document lives.
 #[derive(Debug, Clone)]
 pub(crate) struct Target {
     pub path: PathBuf,
     pub kind: FileKind,
 }
 
-/// Project lines (#650), in assignment order (the UI's LINES, ui/src/lib/theme/projectColor.ts).
 const LINES: [&str; 6] = ["teal", "azure", "cobalt", "violet", "orchid", "silver"];
 
-/// A theme slot's nearest line (#650); the UI reads a slot not yet moved the same way (SLOT_LINE).
 fn slot_line(slot: &str) -> &'static str {
     match slot {
         "blue" => "azure",
@@ -43,14 +37,12 @@ fn slot_line(slot: &str) -> &'static str {
         "magenta" => "violet",
         "red" | "bright-red" | "bright-magenta" => "orchid",
         "yellow" | "bright-yellow" => "silver",
-        _ => "teal", // green, cyan and their bright twins
+        _ => "teal",
     }
 }
 
-/// The dark-theme colour of each LINES hue (ui/src/styles/tokens.css), the references of `hex_line`.
 const LINE_HEX: [&str; 6] = ["#2ec8b8", "#4aa8ff", "#6f86ff", "#9c7cff", "#d77be6", "#aeb9b3"];
 
-/// A Bezel swatch stored before #253 and the slot it was (the UI's LEGACY_SWATCHES).
 fn legacy_slot(hex: &str) -> Option<&'static str> {
     Some(match hex {
         "#3e7cb1" => "blue",
@@ -82,8 +74,6 @@ fn oklab(hex: &str) -> Option<[f64; 3]> {
     ])
 }
 
-/// A `#rrggbb` project colour's line (#650): a legacy Bezel swatch follows its slot, any other hex the
-/// nearest of the six lines in oklab, as the UI's projectLine reads it. None for anything but a hex.
 fn hex_line(hex: &str) -> Option<&'static str> {
     let hex = hex.to_ascii_lowercase();
     if let Some(slot) = legacy_slot(&hex) {
@@ -99,8 +89,6 @@ fn hex_line(hex: &str) -> Option<&'static str> {
         .map(|(l, _)| l)
 }
 
-/// The next project's line (#650): the least used hue, first in LINES order; a hue already taken
-/// comes back cased (a ground stripe down its middle), so the 7th project reuses teal.
 fn next_line<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
     let mut n = [0usize; LINES.len()];
     for c in taken {
@@ -120,7 +108,6 @@ fn ensure_newline(mut s: String) -> String {
     s
 }
 
-/// Only hand-written files are lenient about the colour: an IPC caller gets an error, nothing is written.
 fn check_color(doc: &DocumentMut) -> Result<(), KeltaError> {
     let color = ["project".to_owned(), "color".to_owned()];
     if validate::schema_issues(Layer::Project, &toml_io::item_to_json(doc.as_item()))
@@ -189,7 +176,6 @@ fn repo_json(r: &RepoDraft, force_primary: bool) -> Value {
     v
 }
 
-/// A fresh `projects/.trash/<id>-<secs>[-<n>].toml` path.
 fn trash_path(dirs: &Dirs, id: &str) -> Result<PathBuf, KeltaError> {
     let trash = dirs.projects_dir().join(".trash");
     std::fs::create_dir_all(&trash)?;
@@ -203,7 +189,6 @@ fn trash_path(dirs: &Dirs, id: &str) -> Result<PathBuf, KeltaError> {
     Ok(dest)
 }
 
-/// Add one project tool entry to the global list, unless it is an override or already there.
 fn merge_project_tool(tools: &mut Vec<Value>, entry: &Value, project: &str, name: &str) {
     let Some(m) = entry.as_object() else { return };
     if m.keys().all(|k| k == "id" || k == "enabled") {
@@ -236,10 +221,6 @@ fn repos_json(repos: &[RepoDraft]) -> Value {
 }
 
 impl ConfigService {
-    // -----------------------------------------------------------------------------------------
-    // targets
-    // -----------------------------------------------------------------------------------------
-
     pub(crate) fn resolve_target(
         &self,
         layer: Layer,
@@ -280,11 +261,6 @@ impl ConfigService {
         self.effective_doc(project)
     }
 
-    // -----------------------------------------------------------------------------------------
-    // reads
-    // -----------------------------------------------------------------------------------------
-
-    /// `settings_layer_get`.
     pub fn layer_get(
         &self,
         layer: Layer,
@@ -339,7 +315,6 @@ impl ConfigService {
         }
     }
 
-    /// `settings_validate`: validate a whole TOML document for a layer (no project context).
     pub fn layer_validate(&self, layer: Layer, text: &str) -> Result<Vec<ValidationIssue>, KeltaError> {
         if !matches!(layer, Layer::Global | Layer::Project | Layer::Repo) {
             return Err(KeltaError::invalid(format!("the {layer:?} layer is read-only")));
@@ -348,7 +323,6 @@ impl ConfigService {
             Ok(p) => p,
             Err(issue) => return Ok(vec![issue]),
         };
-        // same lenient reading as the load path: warnings are reported, never blocking
         let mut value = parsed.value.clone();
         let (mut raw, warnings) = validate::lenient_issues(layer, &mut value, None);
         if raw.is_empty() {
@@ -382,17 +356,11 @@ impl ConfigService {
         Ok(out)
     }
 
-    // -----------------------------------------------------------------------------------------
-    // writes
-    // -----------------------------------------------------------------------------------------
-
-    /// Validate `new_text` as the content of `target`, write it atomically and apply it.
     pub(crate) fn commit_text(&self, target: &Target, new_text: String) -> Result<(), KeltaError> {
         let g = self.gate.lock();
         self.commit_text_locked(&g, target, new_text)
     }
 
-    /// Same as [`Self::commit_text`] for callers that read the file under the gate (read-modify-write).
     fn commit_text_locked(
         &self,
         _gate: &MutexGuard<'_, ()>,
@@ -407,13 +375,11 @@ impl ConfigService {
             Some(f) if f.valid && f.exists => {}
             Some(f) => return Err(issues_error(&target.path, &f.issues)),
             None => {
-                // a brand-new project file that was rejected before it could join the state
                 return Err(KeltaError::invalid(format!("{} could not be loaded", target.path.display())));
             }
         }
         let unchanged = read_optional(&target.path)?.is_some_and(|t| t == new_text);
         if !unchanged {
-            // Follow a dotfiles symlink for user-owned files only; a repo could plant one to redirect writes.
             let path = match target.kind {
                 FileKind::Global | FileKind::Keybindings => {
                     std::fs::canonicalize(&target.path).unwrap_or_else(|_| target.path.clone())
@@ -426,7 +392,6 @@ impl ConfigService {
         Ok(())
     }
 
-    /// Parse the current file (empty document when it does not exist yet).
     fn read_doc(&self, target: &Target) -> Result<DocumentMut, KeltaError> {
         let text = read_optional(&target.path)?.unwrap_or_default();
         match text.parse::<DocumentMut>() {
@@ -453,7 +418,6 @@ impl ConfigService {
         }
     }
 
-    /// Writes under `keys.` go to `keybindings.toml` when that file exists.
     fn redirect(&self, target: Target, segs: Vec<String>) -> Result<(Target, Vec<String>), KeltaError> {
         if target.kind == FileKind::Global && segs.first().map(String::as_str) == Some("keys") {
             let kb = self.inner.read().keybindings.clone();
@@ -474,7 +438,6 @@ impl ConfigService {
         Ok((target, segs))
     }
 
-    /// Serialize an edited document; new global / project files get the Taplo `#:schema` line.
     fn finish_text(target: &Target, doc: &DocumentMut) -> String {
         let body = doc.to_string();
         let new_file = !target.path.exists();
@@ -489,7 +452,6 @@ impl ConfigService {
         }
     }
 
-    /// `settings_set`: write one dotted key at a layer (toml_edit, atomic). `null` resets the key.
     pub fn layer_set(
         &self,
         layer: Layer,
@@ -515,7 +477,6 @@ impl ConfigService {
         self.effective_for(project)
     }
 
-    /// `settings_reset`: remove one dotted key at a layer.
     pub fn layer_reset(
         &self,
         layer: Layer,
@@ -539,7 +500,6 @@ impl ConfigService {
         self.effective_for(project)
     }
 
-    /// `settings_write_raw`: validate then replace a layer file.
     pub fn layer_write_raw(
         &self,
         layer: Layer,
@@ -552,10 +512,6 @@ impl ConfigService {
         self.effective_for(project)
     }
 
-    // -----------------------------------------------------------------------------------------
-    // projects
-    // -----------------------------------------------------------------------------------------
-
     fn project_arc(&self, id: &str) -> Result<Arc<ProjectConfig>, KeltaError> {
         self.inner
             .read()
@@ -565,7 +521,6 @@ impl ConfigService {
             .ok_or_else(|| KeltaError::internal(format!("project `{id}` was written but did not load")))
     }
 
-    /// Writes `projects/<id>.toml`.
     pub fn project_create(&self, draft: &ProjectDraft) -> Result<Arc<ProjectConfig>, KeltaError> {
         let id = draft.suggested_id.as_str().to_owned();
         if !validate::valid_slug(&id) || ["home", "inbox", "global"].contains(&id.as_str()) {
@@ -650,8 +605,6 @@ impl ConfigService {
                 set(&mut doc, "repos", repos_json(repos))?;
             }
         }
-        // The board lives in `[[sources]]` (written first, so a failure keeps the old block);
-        // a deprecated `[project.tracker]` block is superseded either way.
         if patch.remove_tracker {
             self.update_sources(&g, |s| {
                 for src in s.iter_mut() {
@@ -696,7 +649,6 @@ impl ConfigService {
         self.project_arc(id.as_str())
     }
 
-    /// Moves the file to `projects/.trash/`.
     pub fn project_remove(&self, id: &ProjectId) -> Result<(), KeltaError> {
         let target = self.resolve_target(Layer::Project, Some(id), None)?;
         let g = self.gate.lock();
@@ -706,7 +658,6 @@ impl ConfigService {
         Ok(())
     }
 
-    /// Read-modify-write of the global `[[sources]]` under the gate; no write when `f` changes nothing.
     fn update_sources(
         &self,
         g: &MutexGuard<'_, ()>,
@@ -732,7 +683,6 @@ impl ConfigService {
         } else {
             let v = edit::prune_empty(&serde_json::to_value(&sources)?);
             edit::set_path(&mut doc, &segs, &v).map_err(KeltaError::invalid)?;
-            // `[sources.tracker]` and `[[sources.routes]]` read better than one long inline table
             let aot = doc.get_mut("sources").and_then(toml_edit::Item::as_array_of_tables_mut);
             for t in aot.into_iter().flat_map(|a| a.iter_mut()) {
                 if let Some(i) = t.get_mut("tracker")
@@ -752,11 +702,6 @@ impl ConfigService {
         self.commit_text_locked(g, &target, Self::finish_text(&target, &doc))
     }
 
-    /// Moves every loaded project's deprecated `[project.tracker]` to the global `[[sources]]`
-    /// (#238). Nothing is removed before its copy exists: each project file is copied to
-    /// `projects/.trash/<id>-tracker-<secs>.toml`, then the global file is written, then the blocks
-    /// are stripped. Idempotent: a block already in `[[sources]]` only joins it. Returns the
-    /// number of blocks moved.
     pub fn migrate_project_trackers(&self) -> Result<usize, KeltaError> {
         let g = self.gate.lock();
         let found: Vec<(PathBuf, ProjectConfig)> = self
@@ -764,7 +709,6 @@ impl ConfigService {
             .read()
             .projects
             .values()
-            // a block naming no account at all is no source: it stays, unused, until edited
             .filter(|e| e.config.tracker.as_ref().is_some_and(|t| t.source_account().is_some()))
             .map(|e| (e.file.path.clone(), (*e.config).clone()))
             .collect();
@@ -785,16 +729,12 @@ impl ConfigService {
         Ok(found.len())
     }
 
-    /// Project colours become stored lines (#650), once: a `theme:<slot>` takes its nearest hue, a hex its nearest
-    /// hue too (oklab, `hex_line`), a project without a colour the next line in creation order (file birth
-    /// time, else mtime, then id). A colour the load rejected (a warning on `project.color`) stays as it is. Returns the files rewritten.
     pub fn migrate_project_lines(&self) -> Result<usize, KeltaError> {
         let g = self.gate.lock();
         let mut taken: Vec<String> = Vec::new();
         let mut moves: Vec<(PathBuf, String)> = Vec::new();
         let mut bare = Vec::new();
         for (stem, e) in &self.inner.read().projects {
-            // an invalid file cannot be written (commit_text_locked refuses): skip it, or it stalls the rest
             if !e.file.valid || e.file.issues.iter().any(|i| i.path == "project.color") {
                 continue;
             }
@@ -837,13 +777,6 @@ impl ConfigService {
         Ok(moves.len())
     }
 
-    /// Tools are personal (#243): move every project file's `[[tools]]` to the global file, once.
-    /// A new id is appended unchanged, an identical entry or an `id`/`enabled`-only override is
-    /// dropped, a different definition under a taken id becomes `<id>-<project>`. The global file
-    /// is validated before it is written, then each project file is copied to `projects/.trash/`
-    /// and stripped. Returns the number of project entries moved.
-    /// Runs on the loaded layers (a project's `tools` is dropped from its value and left as a
-    /// warning on the file), so a load with nothing to migrate re-reads nothing.
     pub(crate) fn migrate_project_tools(&self) -> Result<usize, KeltaError> {
         let g = self.gate.lock();
         let mut projects = Vec::new();
@@ -851,7 +784,6 @@ impl ConfigService {
             if !e.file.issues.iter().any(|i| i.path == "tools") {
                 continue;
             }
-            // an unparsable file or a malformed `tools` is left alone: validation reports it
             let Ok(parsed) = toml_io::parse(&e.file.text) else { continue };
             let Some(Value::Array(entries)) = parsed.value.get("tools") else { continue };
             let name = parsed.value.pointer("/project/name").and_then(Value::as_str).unwrap_or(stem);
@@ -891,18 +823,11 @@ impl ConfigService {
         Ok(moved)
     }
 
-    // -----------------------------------------------------------------------------------------
-    // repo trust
-    // -----------------------------------------------------------------------------------------
-
-    /// Attach the persistent trust store and load the trusted hashes of every known repo file.
-    /// Core calls this once the store is open, and [`Self::refresh_trust`] after projects change.
     pub async fn set_trust_store(&self, store: Arc<dyn TrustStore>) {
         *self.trust_store.write() = Some(store);
         self.refresh_trust().await;
     }
 
-    /// Re-read trusted hashes for all repo config paths (new projects / repos) and re-apply.
     pub async fn refresh_trust(&self) {
         let store = self.trust_store.read().clone();
         let Some(store) = store else { return };
@@ -914,8 +839,6 @@ impl ConfigService {
         let _ = self.reload();
     }
 
-    /// `repo_trust`: trust the reviewed content of a repo's `.kelta/config.toml` (`sha256` = hash of
-    /// the text the user was shown), or revoke trust (`trust = false`).
     pub async fn repo_trust(
         &self,
         project: &ProjectId,
@@ -934,8 +857,6 @@ impl ConfigService {
         self.trust_file(&target.path, sha256).await
     }
 
-    /// Trust `file` if its current content hashes to `sha256` (`None` revokes). Shared by the
-    /// Settings banner and `kelta-ctl trust`; persisted in the trust store when attached.
     pub async fn trust_file(&self, file: &Path, sha256: Option<&str>) -> Result<TrustInfo, KeltaError> {
         let text = read_optional(file)?;
         let hash = sha256_hex(text.as_deref().unwrap_or("").as_bytes());
@@ -965,7 +886,6 @@ impl ConfigService {
         Ok(TrustInfo { path: file.to_path_buf(), hash, trusted: sha256.is_some() })
     }
 
-    /// Expanded path of a configured repo (`~` resolved).
     pub fn repo_path(&self, project: &ProjectId, repo_id: &str) -> Option<PathBuf> {
         let inner = self.inner.read();
         let e = inner.projects.get(project.as_str())?;

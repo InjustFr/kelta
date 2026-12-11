@@ -1,5 +1,3 @@
-//! `clipboard` commands — clipboard via arboard (CLIPBOARD + Linux PRIMARY) (owner: L3, ARCHITECTURE §6).
-
 use std::sync::Arc;
 
 use kelta_core::Core;

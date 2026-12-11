@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Web tool pane (SPEC §3.5, PLUGINS §2): iframe (direct or through the header-stripping proxy),
-  // or an "Open in browser" card for external tools. Exit → code + log tail + Relaunch. Closing the
-  // pane stops `on_close` tools.
   import { t } from '$lib/i18n/index.svelte';
   import { onDestroy } from 'svelte';
 
@@ -18,7 +15,6 @@
 
   const instanceId = $derived(content.tool_instance_id);
   const tool = $derived(webTools[instanceId] ?? null);
-  // Only http(s) is framed: the iframe allows same-origin, which must never be the app's or a plugin's.
   const framable = $derived(!!tool && /^https?:\/\//i.test(tool.url));
   let busy = $state(false);
 
@@ -33,7 +29,6 @@
     try {
       await ipc.toolClose({ instance_id: instanceId }).catch(() => {});
       forgetWebTool(instanceId);
-      // shortcut: relaunch opens a new tab (tool_open cannot target this pane); upgrade when it can.
       const handle = await ipc.toolOpen({
         project_id: tool.projectId,
         tool_id: tool.toolId,
@@ -62,7 +57,6 @@
   }
 
   onDestroy(() => {
-    // Unmounted by a tab switch → still in the layout; removed → the pane was closed.
     const id = instanceId;
     const l = layout.get(projectId);
     const stillThere = l?.tabs.some((t) =>

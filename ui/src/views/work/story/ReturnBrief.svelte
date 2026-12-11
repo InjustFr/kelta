@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Since you left (#248, in the Story panel since #423): where you left a work item, decided when the
-  // item is (re)focused; leaving it stamps `left_at` (no timers).
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -22,7 +20,6 @@
 
   let briefFor = $state<string | null>(null);
   let briefEl = $state<HTMLElement>();
-  // The strip takes the keyboard once per return, so `x` / `v` never land in the Claude or nvim pane.
   let briefFocus = false;
   $effect(() => {
     const id = workItemId;
@@ -46,7 +43,6 @@
     const el = briefEl;
     if (el && briefFocus) {
       briefFocus = false;
-      // After the Shell's own give-the-keyboard-back-to-the-terminal microtask (closing the switcher).
       setTimeout(() => el.focus());
     }
   });

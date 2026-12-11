@@ -15,25 +15,19 @@
   import { prState, type Standing } from './standing';
   import TagChips from '../tags/TagChips.svelte';
 
-  // One ticket row (#400): key, the title on up to two lines with the epic and the PR state under it,
-  // Now's stage track (#399) and the days in status. The status is the group's; actions live in the pane.
   interface Props {
     item: TicketItem;
     rowKey: string;
     selected: boolean;
     picked: boolean;
-    /** A multi-selection exists: the row says whether it is in it. */
     picking: boolean;
     standing: Standing;
     groupBy: GroupBy;
-    /** Started, under To start (#418): its next step lives in the Queue, the row steps back but keeps its track. */
     dim?: boolean;
-    /** The source label, when the list spans several sources. */
     source: string | null;
     showAssignee: boolean;
     onselect: (e: MouseEvent) => void;
     onopen: () => void;
-    /** The checkbox shown while a multi-selection exists. */
     onpick: () => void;
   }
 
@@ -53,12 +47,10 @@
     onpick,
   }: Props = $props();
 
-  /** Ages past two weeks stand out. */
   const STALE = 14;
   const tk = $derived(item.ticket);
   const pr = $derived(prState(item));
   const mark = $derived(stateOfStage(standing.stage));
-  /** No age without the tracker's status date, nor once done. */
   const days = $derived(tk.status_since && tk.status.category !== 'done' ? ageDays(tk, Date.now()) : null);
   /** The epic by name (#400), not by key; Redmine sends no title, so the key then. */
   const epic = $derived(groupBy !== 'parent' && tk.parent ? tk.parent.title || tk.parent.key : null);
@@ -147,10 +139,6 @@
 </button>
 
 <style>
-  /* Tracks: [pick] key | title | source | who | stage | age, placed from the end; source and who are
-     0px when the row has none. Each cell after the key carries its own left padding: an empty track
-     takes no gap. The key track fits the longest key in view (`--key-chars`, set by the list; a
-     mono ch is 0.6em). The list's header shares the last two tracks. */
   .tk {
     --tk-key: calc(var(--key-chars, 8) * 0.6 * var(--k-font-size-sm) + 12px);
     --tk-src: 0px;
@@ -196,7 +184,6 @@
     position: relative;
   }
 
-  /* Under the track, out of flow: the track stays centred on the row (#400). */
   .word {
     position: absolute;
     top: 100%;
@@ -239,7 +226,6 @@
     gap: 2px;
   }
 
-  /* Titles wrap to two lines (#400), as in Now. */
   .text {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -255,7 +241,6 @@
     font-weight: var(--k-weight-strong);
   }
 
-  /* The source's blocked marker (#348), ahead of the title. */
   .blocked {
     font-weight: normal;
     margin-right: var(--k-space-2);
@@ -302,7 +287,6 @@
     color: var(--fail);
   }
 
-  /* The source's chosen tracker fields (#351): they give way first, ellipsised. */
   .field {
     flex: 0 1 auto;
     min-width: 4ch;
@@ -347,7 +331,6 @@
     font-size: 10px;
   }
 
-  /* Narrow lists: source, who and the field chips drop, then the track goes under the title. */
   @container (width < 720px) {
     .tk.has-source,
     .tk.has-who {

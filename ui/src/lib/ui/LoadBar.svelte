@@ -1,8 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
 
-  // A list that is fetching (first load or refresh) says so on the edge under its toolbar (#398).
-  // Zero height in the flow: the bar overlays the list's first 2px, nothing shifts.
   let { active, label }: { active: boolean; label?: string } = $props();
 </script>
 
@@ -17,7 +15,6 @@
     height: 0;
   }
 
-  /* Mounted only while the load is in flight, after --k-delay-show: the loop stops with it. */
   .bar {
     position: absolute;
     inset: 0 0 auto;
@@ -27,7 +24,6 @@
     animation: k-show var(--k-duration) var(--k-ease) var(--k-delay-show) backwards;
   }
 
-  /* Still under reduced motion: a third of the bar, lit. */
   .bar::after {
     content: '';
     position: absolute;

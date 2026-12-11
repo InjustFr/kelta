@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Browse…" next to a path field: the system picker (tauri-plugin-dialog), starting at the
-  // field's path when it exists, else the home folder. Cancelling leaves the field alone.
   import { homeDir } from '@tauri-apps/api/path';
   import { open } from '@tauri-apps/plugin-dialog';
 
@@ -10,10 +8,8 @@
   import Button from '$lib/ui/Button.svelte';
 
   interface Props {
-    /** The field's current text. */
     value: string;
     onpick: (path: string) => void;
-    /** Pick a file with one of these extensions instead of a folder. */
     extensions?: string[];
     label?: string;
   }

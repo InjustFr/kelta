@@ -1,6 +1,3 @@
-// Pure reducers: (state, UiEvent) → state. No runes, no IPC, so they are trivially unit-tested.
-// The $state stores in this directory delegate every UiEvent to these functions.
-
 import type {
   AccountId,
   AccountStatus,
@@ -18,22 +15,16 @@ import type {
 } from '$lib/gen';
 import { openPane } from '$lib/layout';
 
-// ---- helpers --------------------------------------------------------------------------------
-
-/** What a lamp shows: an attention level, `working` derived from session status, or a parked work item (#142). */
 export type LampLevel = Attention | 'working' | 'parked';
 
-/** Precedence needs_input > error > working > done > activity (DESIGN §6.1). */
 export function lampOf(level: Attention, working: boolean): LampLevel {
   return working && level !== 'needs_input' && level !== 'error' ? 'working' : level;
 }
 
-/** Stable key for a `Scope` (`all`, `project:<id>` or `source:<id>`). */
 export function scopeKey(scope: Scope): string {
   return scope.kind === 'all' ? 'all' : `${scope.kind}:${scope.id}`;
 }
 
-/** Whether data loaded for `loaded` is affected by a change announced for `changed`. */
 export function scopeAffects(changed: Scope, loaded: Scope): boolean {
   if (changed.kind === 'all' || loaded.kind === 'all') return true;
   return changed.kind === loaded.kind && changed.id === loaded.id;
@@ -43,14 +34,11 @@ export function reviewKey(r: ReviewRef): string {
   return `${r.account}:${r.repo}#${r.number}`;
 }
 
-// ---- projects -------------------------------------------------------------------------------
-
 export function reduceProjects(list: readonly ProjectInfo[], ev: UiEvent): ProjectInfo[] {
   switch (ev.type) {
     case 'project.updated': {
       const index = list.findIndex((p) => p.id === ev.project.id);
       let next = index < 0 ? [...list, ev.project] : list.map((p, i) => (i === index ? ev.project : p));
-      // A single project is active at a time.
       if (ev.project.active)
         next = next.map((p) => (p.id !== ev.project.id && p.active ? { ...p, active: false } : p));
       return next;
@@ -67,8 +55,6 @@ export function reduceProjects(list: readonly ProjectInfo[], ev: UiEvent): Proje
       return list as ProjectInfo[];
   }
 }
-
-// ---- sessions -------------------------------------------------------------------------------
 
 export type SessionMap = Record<SessionId, SessionInfo>;
 
@@ -126,10 +112,6 @@ export function sessionsToMap(list: readonly SessionInfo[]): SessionMap {
   return out;
 }
 
-/**
- * Next session needing input after `afterId`, across projects (order: project order, then
- * creation time). Used by `attention.next`.
- */
 export function nextNeedingInput(
   sessions: readonly SessionInfo[],
   projectOrder: readonly ProjectId[],
@@ -147,14 +129,8 @@ export function nextNeedingInput(
   return candidates[(at + 1) % candidates.length] ?? null;
 }
 
-// ---- layout ---------------------------------------------------------------------------------
-
 export type LayoutMap = Record<ProjectId, Layout>;
 
-/**
- * `layout.changed` replaces the project layout (backend-initiated). `ui.open` applies the request to
- * the project's layout if it is loaded (the store then saves it).
- */
 export function reduceLayouts(map: LayoutMap, ev: UiEvent): LayoutMap {
   switch (ev.type) {
     case 'layout.changed':
@@ -175,8 +151,6 @@ export function reduceLayouts(map: LayoutMap, ev: UiEvent): LayoutMap {
   }
 }
 
-// ---- work -----------------------------------------------------------------------------------
-
 export type WorkMap = Record<WorkItemId, WorkItem>;
 
 export function reduceWork(map: WorkMap, ev: UiEvent): WorkMap {
@@ -192,8 +166,6 @@ export function reduceWork(map: WorkMap, ev: UiEvent): WorkMap {
       return map;
   }
 }
-
-// ---- attention ------------------------------------------------------------------------------
 
 export interface ProjectAttention {
   level: Attention;
@@ -251,12 +223,9 @@ export function reduceAttention(state: AttentionState, ev: UiEvent): AttentionSt
   }
 }
 
-// ---- accounts -------------------------------------------------------------------------------
-
 export interface AccountState {
   status: AccountStatus;
   detail: string | null;
-  /** `Date.now()` when the account entered this status. */
   since: number;
 }
 

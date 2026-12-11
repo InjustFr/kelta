@@ -1,5 +1,3 @@
-// Settings → Sources (each source's Board block, label, projects, routes), Settings → Projects'
-// "Fed by", and the hand-offs of settings.open.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,11 +41,9 @@ type SourceList = {
   waiting_statuses?: string[];
   in_flight_statuses?: string[];
 }[];
-/** The last `sources` list written to the global settings. */
 const lastSources = () => lastSettingsValue<SourceList>(mock);
 const shop = () => lastSources()?.find((s) => s.id === 'shop');
 
-/** Gives the shop source configured columns: Doing (In Progress, Code Review) and Done (Resolved). */
 async function shopColumns(): Promise<void> {
   const plain = JSON.parse(JSON.stringify(settings.value()!.sources)) as SourceList;
   const sources = plain.map((s) =>
@@ -97,7 +93,6 @@ describe('Board block of a source', () => {
       layer: 'global',
       path: 'sources',
     });
-    // a view with a query can go back to letting the query decide
     await fireEvent.change(within(views()[0]!).getByRole('combobox', { name: /^Whose tickets/ }), {
       target: { value: '' },
     });
@@ -125,7 +120,6 @@ describe('Board block of a source', () => {
     await fireEvent.change(board, { target: { value: '12' } });
     await waitFor(() => expect(shop()?.tracker.views.find((v) => v.id === id)?.board_id).toBe(12));
 
-    // Done statuses are not offered; ticking then unticking the only one clears the filter.
     await waitFor(() => expect(row.getByRole('switch', { name: 'Code Review' })).toBeTruthy());
     expect(row.queryByRole('switch', { name: 'Resolved' })).toBeNull();
     await fireEvent.click(row.getByRole('switch', { name: 'Code Review' }));
@@ -150,7 +144,6 @@ describe('Board block of a source', () => {
     await waitFor(() => expect(shop()?.fields).toEqual([{ id: 'customfield_10050', label: 'QA' }]));
     expect(within(group).queryByText('Unknown field')).toBeNull();
 
-    // A hand-written id the tracker does not have: a warning here, nothing on the rows.
     const plain = JSON.parse(JSON.stringify(settings.value()!.sources)) as SourceList;
     const sources = plain.map((s) => (s.id === 'shop' ? { ...s, fields: [{ id: 'nope', label: '' }] } : s));
     await ipc.settingsSet({ layer: 'global', path: 'sources', value: sources as unknown as JsonValue });
@@ -261,11 +254,9 @@ describe('Settings → Sources', () => {
     await waitFor(() => expect(shop()?.routes).toHaveLength(2));
     await fireEvent.click(card('shop').getByRole('button', { name: 'Move route 2 up' }));
     await waitFor(() => expect(shop()!.routes[1]!.match.label).toBe('web'));
-    // unticking a project drops its routes
     await fireEvent.click(card('shop').getByRole('button', { name: 'Billing' }));
     await waitFor(() => expect(shop()?.routes.map((r) => r.project)).toEqual(['shop']));
 
-    // columns render from the schema
     const columns = await card('shop').findByLabelText('Columns of Product board');
     const todo = [{ id: 'todo', label: 'To do', categories: ['todo'], names: [] }];
     await fireEvent.input(columns, { target: { value: JSON.stringify(todo) } });
@@ -286,8 +277,7 @@ describe('Settings → Sources', () => {
     mountSources();
     await waitFor(() => expect(seen).toHaveBeenCalled());
     expect((seen.mock.contexts[0] as HTMLElement).dataset.sourceCard).toBe('billing');
-    // a save replaces the sources list: it must not scroll back to the card
-    await new Promise((r) => setTimeout(r)); // the settings reload lands first: it would reset the typed label
+    await new Promise((r) => setTimeout(r));
     const label = card('shop').getByLabelText('Label');
     await fireEvent.input(label, { target: { value: 'Renamed' } });
     await fireEvent.change(label);
@@ -322,7 +312,6 @@ describe('Settings → Sources', () => {
   });
 
   it('a source that omits routes, projects or views still renders and edits (#281)', async () => {
-    // the TOML keeps only what the user wrote; core (and the mock) fill serde defaults
     const sparse: JsonValue[] = [
       {
         id: 'mine',

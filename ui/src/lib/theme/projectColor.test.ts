@@ -126,7 +126,6 @@ describe('projectLine hexes', () => {
 
 describe('pickerSlots', () => {
   const ALL = Object.keys(SLOTS);
-  // Nord-like: every bright slot repeats its base hex.
   const ansi = Array.from(
     { length: 16 },
     (_, i) =>

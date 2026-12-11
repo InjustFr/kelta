@@ -1,14 +1,7 @@
-//! Placeholder templates (SETTINGS §6), slugs and POSIX quoting helpers.
-//!
-//! Syntax: `{name}`, `{name|filter}` (filters `slug`, `shell`, `json`), `{a|b}` = first non-empty of
-//! `a` or `b`; `{{` / `}}` are literal braces. Values are substituted per string (callers render
-//! each argv element separately, so no shell parsing happens).
-
 use std::collections::BTreeMap;
 
 use kelta_proto::error::KeltaError;
 
-/// Placeholder values.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ctx {
     values: BTreeMap<String, String>,
@@ -34,24 +27,18 @@ impl Ctx {
     }
 }
 
-/// How unknown placeholders are treated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// Unknown placeholder → `InvalidArgument`.
     Strict,
-    /// Unknown placeholder → kept verbatim (`{run}` survives plan-time rendering).
     Lenient,
 }
 
 const FILTERS: &[&str] = &["slug", "shell", "json"];
 
-/// Render `template` with `ctx`.
 pub fn render(template: &str, ctx: &Ctx, mode: Mode) -> Result<String, KeltaError> {
     render_with(template, ctx, mode, false)
 }
 
-/// Render a command line typed into a shell: each value is POSIX-quoted unless its expression
-/// already ends with `|shell`, so a ticket title cannot run commands (SETTINGS §6).
 pub fn render_shell(template: &str, ctx: &Ctx, mode: Mode) -> Result<String, KeltaError> {
     render_with(template, ctx, mode, true)
 }
@@ -103,7 +90,6 @@ fn render_with(template: &str, ctx: &Ctx, mode: Mode, quote: bool) -> Result<Str
     Ok(out)
 }
 
-/// Evaluate one `{…}` expression; `None` = unknown placeholder.
 fn eval(expr: &str, ctx: &Ctx) -> Option<String> {
     let mut parts = expr.split('|').map(str::trim);
     let first = parts.next()?;
@@ -129,12 +115,10 @@ fn eval(expr: &str, ctx: &Ctx) -> Option<String> {
     known.then_some(value)
 }
 
-/// POSIX single-quote a string (`'` → `'\''`).
 pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// Split a command line into words (shell-words subset: single/double quotes, backslash escapes).
 pub fn shell_words(line: &str) -> Result<Vec<String>, KeltaError> {
     let mut words = Vec::new();
     let mut cur = String::new();
@@ -198,7 +182,6 @@ pub fn shell_words(line: &str) -> Result<Vec<String>, KeltaError> {
     Ok(words)
 }
 
-/// ASCII transliteration of common Latin letters with diacritics.
 fn translit(c: char) -> Option<&'static str> {
     Some(match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
@@ -228,7 +211,6 @@ fn translit(c: char) -> Option<&'static str> {
     })
 }
 
-/// `[a-z0-9-]` slug, cut at a word boundary to at most `max` chars.
 pub fn slugify(text: &str, max: usize) -> String {
     let mut out = String::with_capacity(text.len());
     let mut dash = false;
@@ -249,7 +231,6 @@ pub fn slugify(text: &str, max: usize) -> String {
     if max == 0 || out.len() <= max {
         return out;
     }
-    // ASCII only from here: byte slicing is safe.
     let cut = &out[..max];
     if out.as_bytes().get(max) == Some(&b'-') {
         return cut.trim_end_matches('-').to_owned();
@@ -260,7 +241,6 @@ pub fn slugify(text: &str, max: usize) -> String {
     }
 }
 
-/// Expand a leading `~` / `~/` with `home`.
 pub fn expand_home(path: &str, home: Option<&std::path::Path>) -> std::path::PathBuf {
     match (path, home) {
         ("~", Some(h)) => h.to_path_buf(),
@@ -269,7 +249,6 @@ pub fn expand_home(path: &str, home: Option<&std::path::Path>) -> std::path::Pat
     }
 }
 
-/// Trim `-`/`_`/`.`-only leftovers from each path component (empty placeholders like `{key}-{slug}`).
 pub fn tidy_path(p: &std::path::Path) -> std::path::PathBuf {
     let mut out = std::path::PathBuf::new();
     for c in p.components() {

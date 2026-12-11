@@ -1,5 +1,3 @@
-//! Ship preconditions and origin, merge detection (Merged + guarded Done move), Finish all merged.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,7 +47,6 @@ fn set_claude_status(fx: &Fx, item: &WorkItem, status: SessionStatus) {
     fx.core.insert_session(s);
 }
 
-/// The item with a PR (as if shipped earlier).
 async fn with_pr(fx: &Fx, item: &WorkItem, n: u64) -> Review {
     let mut review = samples::review();
     review.r#ref.number = n;
@@ -121,7 +118,6 @@ async fn create_pr_then_link_pr_is_a_no_op_also_when_the_repo_case_differs() {
     assert!(!linked, "create_pr linked it already");
     assert_eq!(same.id, item.id);
 
-    // Another URL and a repo name in other case: found by head branch in the bound repo.
     let mut upper = pr.clone();
     upper.r#ref.repo = pr.r#ref.repo.to_uppercase();
     upper.url = pr.url.replace(&pr.r#ref.repo, &upper.r#ref.repo);
@@ -139,7 +135,6 @@ async fn mcp_ship_holds_the_lock_and_names_it() {
     let w = fx.service();
     let item = started(&fx, &w, "SHOP-141").await;
     commit(&item, "a.txt");
-    // Claude ships while its own session is Working: allowed for origin=mcp.
     set_claude_status(&fx, &item, SessionStatus::Working);
     let task = tokio::spawn({
         let (w, id) = (w.clone(), item.id.clone());
@@ -153,7 +148,6 @@ async fn mcp_ship_holds_the_lock_and_names_it() {
     let out = task.await.unwrap().unwrap();
     assert_eq!(out.state, WorkState::PrOpen);
 
-    // A UI ship of the same item (PR found for the branch).
     set_claude_status(&fx, &item, SessionStatus::Done);
     commit(&item, "b.txt");
     let mut it = fx.store.get_item(&item.id).await.unwrap().unwrap();
@@ -275,7 +269,6 @@ async fn merge_moves_the_ticket_to_done_once_and_close_is_pr_closed() {
     let got = wait_state(&fx, &item, |s| matches!(s, WorkState::Merged { .. })).await;
     assert_eq!(got.state, WorkState::Merged { detail: None });
     assert_eq!(fx.tracker.ticket("SHOP-141").unwrap().ticket.status.name, "Done");
-    // Idempotent: a second pr.merged (check + live diff) moves nothing.
     publish_end(&fx, bus::PR_MERGED, &review);
     tokio::time::sleep(Duration::from_millis(100)).await;
     let moves = fx.tracker.calls().iter().filter(|c| c.starts_with("transition:SHOP-141:t5")).count();
@@ -295,7 +288,6 @@ async fn merge_moves_the_ticket_to_done_once_and_close_is_pr_closed() {
 async fn ambiguous_done_is_never_auto_picked() {
     need_git!();
     let fx = Fx::new();
-    // The only Done transition needs fields (resolution): not unambiguous.
     fx.tracker.require_fields("t5");
     let w = fx.service();
     w.ensure_listener();
@@ -323,7 +315,6 @@ async fn finish_merged_finishes_listed_clean_items_and_skips_dirty_ones() {
     w.ensure_listener();
     let clean = started(&fx, &w, "SHOP-141").await;
     let dirty = started(&fx, &w, "SHOP-143").await;
-    // Merged but not listed by the dialog (merged while it was open): left alone.
     let unlisted = started(&fx, &w, "SHOP-142").await;
     for (it, n) in [(&clean, 94), (&dirty, 95), (&unlisted, 96)] {
         commit(it, "a.txt");
@@ -362,7 +353,6 @@ async fn armed_merge_finishes_once_and_keeps_a_dirty_worktree_flagged() {
         git(&it.worktree, &["push", "-q", "-u", "origin", &it.branch]);
         reviews.push(with_pr(&fx, it, n).await);
     }
-    // A refusal surfaces the host's message and arms nothing.
     fx.host.fail_next(KeltaError::upstream("auto-merge is not allowed for this repository"));
     let e = w.arm_merge(&clean.id, MergeMethod::Squash, false).await.unwrap_err();
     assert!(e.message.contains("auto-merge is not allowed"));
@@ -394,7 +384,6 @@ async fn armed_merge_finishes_once_and_keeps_a_dirty_worktree_flagged() {
     let texts: Vec<String> = fx.core.toasts().into_iter().map(|t| t.text).collect();
     assert!(texts.iter().any(|t| t == "SHOP-141 merged · worktree removed · ticket → Done"), "{texts:?}");
 
-    // Idempotent across polls and a restart: nothing runs again.
     for r in &reviews {
         publish_end(&fx, bus::PR_MERGED, r);
     }
@@ -458,7 +447,6 @@ async fn finish_merged_keeps_a_branch_with_unpushed_commits_when_head_moved_away
     let mut it = fx.store.get_item(&item.id).await.unwrap().unwrap();
     it.state = WorkState::Merged { detail: None };
     fx.store.put_item(&it).await.unwrap();
-    // Follow-up never pushed, then HEAD moves to a clean branch: HEAD alone looks safe to delete.
     commit(&item, "b.txt");
     git(&item.worktree, &["checkout", "-q", "-b", "tmp", "origin/main"]);
     let opts = kelta_proto::model::FinishOpts {
@@ -478,7 +466,6 @@ fn comments_have(fx: &Fx, text: &str) -> bool {
     fx.tracker.ticket("SHOP-141").unwrap().comments.iter().any(|c| c.body_html.contains(text))
 }
 
-/// A PR for the ticket, not written on any item: `link_pr` joins it.
 fn pr_review(n: u64) -> Review {
     let mut review = samples::review();
     review.r#ref.number = n;
@@ -637,7 +624,6 @@ async fn resume_after_the_pr_opened_skips_the_start_effects() {
     w.start(plan).await.unwrap_err();
     let mut item = fx.store.list_items(None).await.unwrap().remove(0);
     let id = item.id.clone();
-    // Claude opened the PR before the crashed Start resumed: link_pr joins an Active item.
     item.state = WorkState::Active;
     fx.store.put_item(&item).await.unwrap();
     w.link_pr(&id, &pr_review(91)).await.unwrap();

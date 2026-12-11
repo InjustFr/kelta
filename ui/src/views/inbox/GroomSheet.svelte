@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Grooming pass (#145, palette `Groom`): one ticket at a time across every bound tracker, mine and
-  // unassigned, New ones first, triaged into my Next up list with single keys.
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -29,7 +27,6 @@
       Date.now(),
     ),
   );
-  /** Followed by key: `o` clears New and moves the ticket within the queue. */
   let curKey = $state<string | null>(null);
   const at = $derived(
     Math.max(
@@ -45,7 +42,6 @@
     curKey = t ? ticketKey(t.ticket.ref) : null;
   }
 
-  /** The ticket leaves the queue: show the one after it (or before, at the end). */
   function leave(): void {
     const next = queue[at + 1] ?? queue[at - 1];
     curKey = next ? ticketKey(next.ticket.ref) : null;

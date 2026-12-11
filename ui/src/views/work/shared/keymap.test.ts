@@ -10,7 +10,6 @@ const LISTS: Record<string, ListKey[]> = {
   reviews: reviewsKeys(),
 };
 
-/** A hint's keys: its alternatives, or a `then` sequence as one key. */
 const keysOf = (keys: string): string[] => (keys.includes(' then ') ? [keys] : keys.split(' '));
 
 describe('one verb per letter (#417)', () => {
@@ -24,7 +23,6 @@ describe('one verb per letter (#417)', () => {
           seen.add(key);
           if (key in VERB_OF && VERB_OF[key] !== verb) wrong.push(`${list}: ${key} = ${label}`);
         }
-        // A verb names a shared key: `c` tagged "comment" is fine, `p` tagged "comment" is not.
         if (verb && !keysOf(keys).some((k) => VERB_OF[k] === verb))
           wrong.push(`${list}: ${keys} is not ${verb}`);
       }

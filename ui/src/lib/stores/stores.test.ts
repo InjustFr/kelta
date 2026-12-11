@@ -345,7 +345,6 @@ describe('LayoutStore', () => {
         work_item_id: null,
       },
     });
-    // The Overview tab already exists: it is focused, and the change is saved.
     expect(store.get('home')?.active_tab).toBe('home-t2');
     expect(store.isDirty('home')).toBe(true);
   });
@@ -457,7 +456,6 @@ describe('TicketsStore', () => {
     const scope = { kind: 'all' as const };
     const first = await store.load(scope);
     const count = first.data!.items.length;
-    // A page that repeats page 1 (offset paging after the order shifted).
     store.lists = {
       ...store.lists,
       [ticketListKey(scope, null)]: {

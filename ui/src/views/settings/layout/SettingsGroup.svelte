@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The one settings group header: a 14/600 title (13/600 muted when nested), optional meta and
-  // actions on the same line, a one-line description, then rows or cards.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -8,11 +6,8 @@
     heading: string;
     headingId?: string;
     description?: string;
-    /** A group inside a group: smaller title, its body indented behind a rule. */
     nested?: boolean;
-    /** After the title (a badge). */
     meta?: Snippet;
-    /** Right of the title (a button). */
     actions?: Snippet;
     children?: Snippet;
   }

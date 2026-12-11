@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Changes since you looked (#425): the files of `reviewed..last` (a click or `]f` / `[f` opens the
-  // delta at that file), Review / Mark reviewed / a note to Claude, then the review notes (#133).
   import { msg, t, tn } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -39,7 +37,6 @@
   const working = $derived(claudeOf(item)?.status === 'working');
 
   let busy = $state(false);
-  // Delta files and review notes: re-read on every `work.updated` of the item (Stop, Mark reviewed, nvim).
   let files = $state<DeltaFile[]>([]);
   let notes = $state<ReviewNotes | null>(null);
   $effect(() => {
@@ -60,7 +57,6 @@
     });
   });
   const real = $derived(files.filter((f) => !f.generated));
-  // Lockfiles and generated files fold into one row, as in the delta chip.
   const generated = $derived.by(() => {
     const g = files.filter((f) => f.generated);
     return g.length === 0
@@ -78,7 +74,6 @@
     reviewDeltaFile(item, path).catch((err) => toasts.error(err, t('Review changes')));
   }
 
-  // `]f` / `[f`: the next / previous file, focused and opened.
   let fileList = $state<HTMLElement>();
   let bracket: string | null = null;
   function stepFile(dir: 1 | -1): void {
@@ -91,7 +86,6 @@
     openFile(row.dataset.path!);
   }
 
-  // `v` reviews the delta, `R` marks it reviewed, `]f` / `[f` walk the files; never from the note field.
   function sectionKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
     const prev = bracket;
@@ -135,7 +129,6 @@
     );
   }
 
-  // `s` sends the open notes, `x` resolves and `e` opens the focused one in nvim.
   function noteKey(e: KeyboardEvent, n: ReviewNote): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 's') void sendNotes();

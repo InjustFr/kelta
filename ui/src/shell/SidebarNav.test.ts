@@ -12,7 +12,6 @@ import { rowLabel } from './nav';
 import Sidebar from './Sidebar.svelte';
 import { updates } from './updates.svelte';
 
-/** Every open layout loaded (as the shell preloads them). */
 async function setup(tracker = true) {
   const created = createMockTransport({ settings: { 'app.tracker_views': tracker } });
   setTransport(created.transport);

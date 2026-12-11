@@ -1,15 +1,12 @@
-// docs/DESIGN.md mirrors tokens.css and ICON_FOR (#589): a value or an icon changed in one must change in the other.
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
 import { ICON_FOR } from '$lib/ui/icons';
 
-// vitest runs from ui/
 const css = readFileSync('src/styles/tokens.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const doc = readFileSync('../docs/DESIGN.md', 'utf8');
 
-/** `--name: value;` of one block, every custom property, whitespace collapsed as DESIGN.md writes it. */
 const decls = (block: string): Record<string, string> =>
   Object.fromEntries(
     [...block.matchAll(/(--[a-z][\w-]*):\s*([^;]+);/g)].map((m) => [

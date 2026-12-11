@@ -44,7 +44,6 @@ beforeEach(async () => {
   work.git = {};
   toasts.clear();
   localStorage.clear();
-  // Now lists my tickets only: SHOP-155 (a work item's ticket) must be mine for its title to resolve.
   const flaky = mock.state.tickets.find((t) => t.ticket.ref.key === 'SHOP-155');
   if (flaky) flaky.ticket.assignee = { id: 'u-ada', name: 'Ada Lovelace', login: 'ada', avatar_url: null };
   await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
@@ -71,14 +70,10 @@ const rowZone = (c: HTMLElement, id: string) => {
   return (['yours', 'claude', 'waiting'] as const).find((z) => cls?.contains(z));
 };
 const FLAKY = '0199a6b2-0000-7000-8000-00000000a004';
-/** SHOP-142, whose Claude is working in the mock. */
 const RATE_LIMIT = '0199a6b2-0000-7000-8000-00000000a001';
-/** wip/retry-queue-spike, whose Claude has a task list but no changes yet. */
 const SPIKE = '0199a6b2-0000-7000-8000-00000000a005';
-/** The spike's Claude: dormant, hooks on, Claude replied. */
 const SPIKE_CLAUDE = '0199a6b2-0000-7000-8000-000000000012';
 
-/** Patches the spike's Claude in the mock, which tells the stores. */
 function spikeClaude(patch: Partial<SessionInfo>): void {
   const s = mock.state.sessions.find((x) => x.id === SPIKE_CLAUDE)!;
   Object.assign(s, patch);
@@ -111,13 +106,11 @@ describe('Now', () => {
     expect(container.querySelector('[data-zone="claude"] .k-group-hint')?.textContent).toBe(
       'Your parallel capacity: back in minutes.',
     );
-    // A diff to review is my move; a Claude at work is Claude working.
     expect(rowZone(container, `w:${FLAKY}`)).toBe('yours');
     expect(rowZone(container, `w:${RATE_LIMIT}`)).toBe('claude');
     expect(screen.queryByRole('switch', { name: 'Compact' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull();
     expect(container.querySelector('.k-keyhints')).toBeNull();
-    // A work item shows once; its sessions are not listed as plain sessions.
     expect(container.querySelectorAll(`[data-row^="w:${FLAKY}"]`)).toHaveLength(1);
   });
 
@@ -151,13 +144,11 @@ describe('Now', () => {
     await screen.findByText('Flaky test in cart service');
     await nextWaitingTo(container, `w:${FLAKY}`);
     const pane = screen.getByTestId('inbox-pane');
-    // The row: its next step as a button, the next: note and the first line of Claude's message.
     const row = container.querySelector('.row[aria-current="true"]')!;
     expect(within(row as HTMLElement).getByRole('button', { name: 'Review changes' })).toBeTruthy();
     expect(row.textContent).toContain('next: check the retry path against staging');
     expect(row.querySelector('.meta.warn')?.textContent).toBe('tests: none');
     const brief = screen.getByTestId('now-brief');
-    // Key and project, title, the line track, why, then the actions (#438).
     const track = brief.querySelector('[data-testid="line-track"]')!;
     const where = brief.querySelector('.where')!;
     expect(where.textContent).toBeTruthy();
@@ -185,12 +176,10 @@ describe('Now', () => {
   it("the brief of a work row shows Claude's tasks and the changes so far; without tasks, nothing (#434)", async () => {
     const { container } = mountNow();
     await screen.findByText('Flaky test in cart service');
-    // The retry-queue spike: tasks, nothing changed yet.
     await nextWaitingTo(container, `w:${SPIKE}`);
     const spike = await screen.findByTestId('now-brief-progress');
     expect(spike.querySelector('h4')?.textContent).toMatch(/Tasks\s+2 of 4/);
     expect(spike.querySelector('.files')).toBeNull();
-    // No task list: no section.
     await nextWaitingTo(container, `w:${FLAKY}`);
     expect(screen.queryByTestId('now-brief-progress')).toBeNull();
     await nextWaitingTo(container, `w:${RATE_LIMIT}`);
@@ -221,7 +210,6 @@ describe('Now', () => {
     expect([...ask.querySelectorAll('button kbd')]).toEqual([]);
     expect(within(brief).getByTestId('now-reply')).toBeTruthy();
 
-    // A permission prompt in the same session: no buttons, no field, the digits do nothing.
     spikeClaude({ status: 'needs_input' });
     await waitFor(() => expect(within(brief).queryByTestId('ask')).toBeNull());
     expect(within(brief).queryByTestId('now-reply')).toBeNull();
@@ -233,7 +221,6 @@ describe('Now', () => {
     await within(brief).findByTestId('ask');
     await fireEvent.keyDown(pane, { key: '1' });
     await waitFor(() => expect(writesTo(SPIKE_CLAUDE)).toEqual(['\x1b[200~Keep 3\x1b[201~', '\r']));
-    // The question is answered and Claude works on: the row leaves Your move.
     await waitFor(() => expect(rowZone(container, `w:${SPIKE}`)).toBe('claude'));
   });
 
@@ -246,14 +233,12 @@ describe('Now', () => {
     const send = async (text: string) => {
       const input = await within(brief).findByTestId<HTMLInputElement>('now-reply');
       await fireEvent.input(input, { target: { value: text } });
-      // Typing keeps the list's keys out: `j` does not move the selection.
       await fireEvent.keyDown(input, { key: 'j' });
       await fireEvent.keyDown(input, { key: 'Enter' });
       return input;
     };
     const sends = () => mock.calls.filter((c) => c.cmd === 'work_send').map((c) => c.args);
 
-    // Your turn (Claude replied), dormant: resumed with the reply ("Sent to Claude."); working, it leaves Yours.
     expect(brief.textContent).toContain(t(STATE_WORD.turn));
     await send('Make it configurable');
     await waitFor(() =>
@@ -262,20 +247,17 @@ describe('Now', () => {
     await waitFor(() => expect(toastTexts()).toContain('Sent to Claude.'));
     await waitFor(() => expect(rowZone(container, `w:${SPIKE}`)).toBe('claude'));
 
-    // Hooks inactive: copied, with its message.
     toasts.clear();
     spikeClaude({ lifecycle: 'live', status: 'done', status_source: 'heuristic' });
     const input = await send('copied');
     await waitFor(() => expect(toastTexts().join()).toContain("This Claude isn't connected to Kelta"));
     await waitFor(() => expect(input.value).toBe(''));
-    // Hooks on but busy: held until its Stop, with its message.
     toasts.clear();
     spikeClaude({ status: 'running', status_source: 'hook' });
     await send('held');
     await waitFor(() => expect(toastTexts().join()).toContain('it gets your message when it stops'));
     expect(toastTexts()).not.toContain('Sent to Claude.');
 
-    // A question: the field types the answer instead.
     spikeClaude({
       status: 'working',
       claude: { ...mock.state.sessions.find((x) => x.id === SPIKE_CLAUDE)!.claude!, question: QUESTION },
@@ -342,20 +324,16 @@ describe('Now', () => {
     await screen.findByText('Flaky test in cart service');
     const pane = screen.getByTestId('inbox-pane');
     await fireEvent.keyDown(pane, { key: 'j' });
-    // `c` comments (nothing to comment on my work): it no longer continues a rebase.
     await fireEvent.keyDown(pane, { key: 'c' });
     expect(toastTexts().join()).not.toMatch(/rebase/);
-    // `e` unfolds Claude's message in the brief.
     await fireEvent.keyDown(pane, { key: 'e' });
     expect(
       await within(screen.getByTestId('now-brief')).findByRole('button', { name: 'Show less' }),
     ).toBeTruthy();
-    // `⌘R` reaches the pane as REFRESH_EVENT (`tickets.refresh`).
     pane.focus();
     const calls = mock.calls.length;
     expect(askFocused(REFRESH_EVENT)).toBe(true);
     await waitFor(() => expect(mock.calls.slice(calls).some((c) => c.cmd === 'review_list')).toBe(true));
-    // `⌘.` on a work row is the work menu, where Continue rebase keeps its `c` (it flashes why here).
     expect(askFocused(ACTIONS_EVENT)).toBe(true);
     const menu = await screen.findByRole('menu', { name: 'Work' });
     await fireEvent.keyDown(menu, { key: 'c' });
@@ -363,7 +341,6 @@ describe('Now', () => {
       expect(toastTexts().join()).toMatch(/Continue rebase: Only while a rebase is stopped/),
     );
     await fireEvent.keyDown(menu, { key: 'Escape' });
-    // `s` goes to the work item's tab: it leaves the Queue.
     await fireEvent.keyDown(pane, { key: 's' });
     await waitFor(() => expect(ui.view).toBeNull());
   });
@@ -392,7 +369,6 @@ describe('Now', () => {
     await fireEvent.keyDown(pane, { key: 'N' });
     expect(ui.overlay).toBe('capture');
     ui.closeOverlay();
-    // The invoice item: Claude waits on me, its editor is live, so it can be parked.
     const id = '0199a6b2-0000-7000-8000-00000000a002';
     const current = () =>
       container.querySelector('.row[aria-current="true"]')?.getAttribute('data-row') ?? '';
@@ -449,7 +425,6 @@ describe('Now', () => {
         ...mine,
         ticket: { ...mine.ticket, ref: { ...mine.ticket.ref, key: `MINE-${i}`, id: `m${i}` } },
       });
-      // Seen: unseen ones would list under New for you, not Up next.
       mock.state.nextUp.seen.push(`${mine.ticket.ref.account}:MINE-${i}`);
     }
     mountNow();
@@ -458,7 +433,6 @@ describe('Now', () => {
     const more = await screen.findByRole('button', { name: /more, show all$/ });
     const lists = mock.calls.filter((c) => c.cmd === 'tracker_list');
     expect(lists.length).toBeGreaterThan(0);
-    // Mine for Up next; unassigned only to resolve Next up items (#145).
     expect(lists.every((c) => ['mine', 'unassigned'].includes((c.args as { who: string }).who))).toBe(true);
     await loadGlobalLayout();
     persistPaneContent(GLOBAL, 'tickets', { who: 'anyone', person: 'u-bob' });
@@ -522,14 +496,12 @@ describe('Now', () => {
       { name: /Waiting to deploy/ },
     );
     expect(header.getAttribute('aria-expanded')).toBe('false');
-    // Keys typed on the header must not bubble into row actions (Enter would start the selected ticket).
     const calls = mock.calls.length;
     await fireEvent.keyDown(header, { key: 'Enter' });
     await fireEvent.keyDown(header, { key: 'R' });
     await new Promise((r) => setTimeout(r, 20));
     expect(mock.calls.length).toBe(calls);
     await fireEvent.click(header);
-    // The list is virtual: End selects the last row and scrolls to it.
     await fireEvent.keyDown(screen.getByTestId('inbox-pane'), { key: 'End' });
     const row = await waitFor(() => {
       const el = container.querySelector<HTMLElement>('.row[data-row$=":DEPLOY-1"]');
@@ -563,20 +535,18 @@ describe('Now', () => {
     expect(ui.sheet).toMatchObject({ key: 'tracker.source_picker', props: {} });
     unmount();
     ui.sheets = [];
-    localStorage.clear(); // the fixtures' shipped item set the flag
+    localStorage.clear();
     mock.state.tickets = [];
     mock.state.reviews = [];
     sessions.byId = {};
     work.byId = {};
     const first = mountNow();
-    // First run (#422): Your loop, its current step (the source) with the board picker.
     const loop = await screen.findByTestId('your-loop');
     expect(loop.querySelector('[aria-current="step"]')?.textContent).toContain('Connect a ticket source');
     expect(screen.queryByTestId('now-no-source')).toBeNull();
     await fireEvent.click(within(loop).getByRole('button', { name: 'Pick a board' }));
     expect(ui.sheet).toMatchObject({ key: 'tracker.source_picker', props: {} });
     first.unmount();
-    // Once a first item has shipped the loop never shows again.
     localStorage.setItem(LOOP_SHIPPED, '1');
     mountNow();
     expect(await screen.findByText('Add a ticket source: pick a board')).toBeTruthy();
@@ -607,12 +577,10 @@ describe('Next up (#145)', () => {
       );
     await waitFor(() => expect(order()).toEqual(keys));
     expect(rowZone(container, 'n:jira-acme:SHOP-151')).toBe('yours');
-    // Listed tickets leave Up next.
     expect(container.querySelector('[data-row="t:jira-acme:SHOP-151"]')).toBeNull();
 
     await nextWaitingTo(container, 'n:');
     const pane = screen.getByTestId('inbox-pane');
-    // #440: `b` marks the ticket for a batch start, Space hides and shows the brief.
     batch.clear();
     await fireEvent.keyDown(pane, { key: 'b' });
     expect(batch.list).toHaveLength(1);
@@ -626,7 +594,6 @@ describe('Next up (#145)', () => {
     await waitFor(() => expect(order()).toEqual(['SHOP-160', 'SHOP-151', '4610']));
     await fireEvent.keyDown(pane, { key: 'K' });
     await waitFor(() => expect(order()).toEqual(keys));
-    // #397: the mouse path, a drag of the first ticket onto the last.
     const at = (key: string) =>
       container.querySelector<HTMLElement>(`.row[data-row$=":${key}"][data-row^="n:"]`)!;
     expect(at('SHOP-151').getAttribute('draggable')).toBe('true');
@@ -645,7 +612,6 @@ describe('Next up (#145)', () => {
     batch.clear();
     ui.closeSheet();
 
-    // Closed in the tracker: gone from the list on the next refresh, and from the store.
     mock.state.tickets.find((t) => t.ticket.ref.key === 'SHOP-160')!.ticket.status.category = 'done';
     await refreshNow(true);
     await waitFor(() => expect(order()).toEqual(['SHOP-151', '4610']));
@@ -653,7 +619,6 @@ describe('Next up (#145)', () => {
   });
 });
 
-/** Moves the selection with j until the selected row id starts with `prefix`. */
 async function nextWaitingTo(container: HTMLElement, prefix: string): Promise<void> {
   const pane = screen.getByTestId('inbox-pane');
   for (let i = 0; i < 20; i += 1) {

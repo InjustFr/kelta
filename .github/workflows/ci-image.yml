@@ -1,8 +1,5 @@
 name: ci-image
 
-# Publishes docker/ubuntu-build.Dockerfile as ghcr.io/injustfr/kelta-ci:latest (amd64 for the runners, arm64
-# for scripts/linux-check.sh on Apple silicon). The Linux jobs of ci, nightly and release run in it, so no
-# job installs system packages on every run.
 on:
   push:
     branches: [main]

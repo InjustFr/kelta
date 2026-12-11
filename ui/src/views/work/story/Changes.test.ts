@@ -19,7 +19,7 @@ beforeEach(async () => {
   await Promise.all([work.load(), sessions.load(), projects.load()]);
 });
 
-const shop155 = (): WorkItem => mock.state.work[3] as WorkItem; // review due, delta in the fixtures
+const shop155 = (): WorkItem => mock.state.work[3] as WorkItem;
 const diffPaths = () =>
   mock.calls.filter((c) => c.cmd === 'work_diff').map((c) => (c.args as { path?: string }).path);
 
@@ -28,7 +28,7 @@ describe('Story › Changes', () => {
     render(Changes, { props: { item: shop155(), open: true } });
     const list = await screen.findByRole('list', { name: 'Changed files' });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(10); // 9 files and the folded lockfile row
+    expect(rows).toHaveLength(10);
     expect(rows[0]!.textContent).toMatch(/src\/payments\/retry\.ts\s*\+24 −40/);
     expect(rows[9]!.textContent).toMatch(/1 lockfile or generated file\s*\+1800 −0/);
 
@@ -37,7 +37,6 @@ describe('Story › Changes', () => {
     const diff = mock.calls.find((c) => c.cmd === 'work_diff')!.args as { delta?: boolean };
     expect(diff.delta).toBe(true);
 
-    // `]f` from the focused row opens the next file, `[f` the previous one.
     within(list).getByText('src/api/orders.ts').closest('button')!.focus();
     await fireEvent.keyDown(document.activeElement!, { key: ']' });
     await fireEvent.keyDown(document.activeElement!, { key: 'f' });
@@ -65,7 +64,7 @@ describe('Story › Changes', () => {
 
   it('while Claude works: Changes so far, no Mark reviewed', async () => {
     mock.state.work[0]!.delta = shop155().delta;
-    const busy = { ...(mock.state.work[0] as WorkItem) }; // Claude is working
+    const busy = { ...(mock.state.work[0] as WorkItem) };
     work.upsert(busy);
     render(Changes, { props: { item: busy, open: true } });
     await screen.findByRole('list', { name: 'Changed files' });

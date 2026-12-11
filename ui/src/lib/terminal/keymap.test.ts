@@ -80,7 +80,6 @@ describe('Option as Meta', () => {
     expect(optionMetaSequence(key('KeyB', { shiftKey: true }), 'left', true, false)).toBe('\x1bB');
     expect(optionMetaSequence(key('Digit3'), 'left', true, false)).toBe('\x1b3');
     expect(optionMetaSequence(key('Period'), 'left', true, false)).toBe('\x1b.');
-    // The right Option composes characters as usual.
     expect(optionMetaSequence(key('KeyB'), 'left', false, true)).toBeNull();
   });
 

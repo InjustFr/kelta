@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Link to ticket (FLOW §4.3 step 4): ticket picker, then one confirmation with the side-effects toggle.
   import { t } from '$lib/i18n/index.svelte';
   import type { SheetProps } from '$app/registry';
   import type { TicketItem, WorkItemId } from '$lib/gen';

@@ -1,5 +1,3 @@
-//! nvim msgpack-RPC against a real headless `nvim --listen` (skipped when nvim is absent).
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -98,7 +96,6 @@ async fn edit_checktime_selection_mksession() {
     assert_eq!(sel.text, "line2\nline3");
     assert_eq!(kelta_work::selection_ref(Path::new(&sel.path), &dir, sel.l1, sel.l2), "@a.txt#L2-3 ");
 
-    // Non-focus open keeps a modified buffer and only :badd's the file.
     c.command("normal! ggOchanged").await.unwrap();
     c.edit(&dir.join("b c#.txt"), None, false).await.unwrap();
     assert!(buf_name(&mut c).await.ends_with("a.txt"));
@@ -106,7 +103,6 @@ async fn edit_checktime_selection_mksession() {
     let session = dir.join("s.vim");
     c.mksession(&session).await.unwrap();
     assert!(std::fs::read_to_string(&session).unwrap().contains("a.txt"));
-    // An RPC error surfaces as Upstream.
     let e = c.command("definitely-not-a-command").await.unwrap_err();
     assert_eq!(e.code, kelta_proto::ErrorCode::Upstream);
 }
@@ -152,7 +148,6 @@ async fn service_editor_open_send_selection_follow_and_quit() {
     w.send_selection(&editor.id, &claude.id).await.unwrap();
     assert_eq!(core.written_text(&claude.id), "\x1b[200~@a.txt#L2-3 \x1b[201~");
 
-    // Not an editor → InvalidArgument; helix-like preset → Unsupported.
     let e = w
         .editor_open(EditorTarget::Session { id: claude.id.clone() }, Path::new("a.txt"), None)
         .await
@@ -165,7 +160,6 @@ async fn service_editor_open_send_selection_follow_and_quit() {
         .unwrap_err();
     assert_eq!(e.code, kelta_proto::ErrorCode::Unsupported);
 
-    // follow_claude_edits = reload: claude.file_edited → :checktime.
     std::fs::write(dir.join("a.txt"), "edited by claude\n").unwrap();
     core.publish(
         BusEvent::new("claude.file_edited", serde_json::json!({ "path": dir.join("a.txt"), "tool": "Edit" }))
@@ -181,7 +175,6 @@ async fn service_editor_open_send_selection_follow_and_quit() {
     }
     assert!(reloaded, "buffer reloaded after claude.file_edited");
 
-    // vim keys adapter: keystrokes written to the PTY.
     core.insert_session(session("vi", SessionKind::Editor { adapter: "vim".into() }, &dir, None));
     w.editor_open(EditorTarget::Session { id: SessionId::new("vi") }, Path::new("my file.rs"), Some(7))
         .await
@@ -267,7 +260,6 @@ async fn park_editor_keeps_an_nvim_with_unsaved_buffers() {
     assert_eq!(w.park_editor(&item, &editor).await.unwrap(), 0);
     assert!(std::fs::read_to_string(&saved).unwrap().contains("a.txt"), "session saved for the resume");
 
-    // Not checkable (no socket): an error, so the caller keeps it.
     let blind =
         session("bl", SessionKind::Editor { adapter: "nvim".into() }, &dir, Some(&dir.join("gone.sock")));
     assert!(w.park_editor(&item, &blind).await.is_err());

@@ -1,4 +1,3 @@
-// New work (#659) on the IPC mock: ⌘N from anywhere, ⌘↩ and ⌘⇧↩, several projects, the log, keys only.
 import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
@@ -320,7 +319,6 @@ test.describe('new work', () => {
     );
     await expect(text(page)).toHaveValue('x');
     expect(await callsOf(page, 'tracker_create')).toHaveLength(0);
-    // Home has no repo: no worktree, Claude starts in the project folder.
     await page.keyboard.press('Meta+Enter');
     await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
     const spawns = await callsOf(page, 'session_spawn_template');

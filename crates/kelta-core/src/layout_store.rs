@@ -1,7 +1,3 @@
-//! Layout persistence (ARCHITECTURE §5.1, §10): one `Layout` per project kept in memory, written
-//! through to `layouts`; optimistic `rev` (stale → `Conflict` with `detail.rev`); backend-initiated
-//! changes emit `layout.changed`.
-
 use std::collections::{HashMap, HashSet};
 
 use kelta_proto::error::KeltaError;
@@ -15,12 +11,8 @@ use crate::Core;
 use crate::layout;
 use crate::store::q;
 
-/// Where the tabs of a pre-#270 project with the (now reserved) id `global` go.
 const GLOBAL_PROJECT: &str = "global-project";
 
-/// Before #270 a project could have the id `global`, now the views' layout (the config refuses that id
-/// since): its tabs, any that is not a view's, move once to `global-project`, so they never mix with the
-/// views and come back if the project is renamed so. `true` when tabs moved.
 fn split_global_project(map: &mut HashMap<ProjectId, Layout>) -> bool {
     const VIEWS: [&str; 5] = ["tickets", "now", "reviews", "workflows", "overview"];
     let global = ProjectId::new(ProjectId::GLOBAL);
@@ -38,7 +30,6 @@ fn split_global_project(map: &mut HashMap<ProjectId, Layout>) -> bool {
     let active = l.active_tab.take_if(|a| !VIEWS.contains(&a.as_str()));
     l.rev += 1;
     if l.tabs.is_empty() {
-        // Never a view: the UI seeds the views as on a first start.
         map.remove(&global);
     }
     map.insert(moved.clone(), Layout { project_id: moved, tabs, active_tab: active, rev: 1 });
@@ -73,7 +64,6 @@ impl Core {
         Ok(())
     }
 
-    /// Drop terminal panes of sessions that no longer exist (startup).
     pub(crate) fn prune_layouts(&self, live: &HashSet<SessionId>) {
         let changed: Vec<ProjectId> = {
             let mut map = self.layouts.lock();
@@ -113,7 +103,6 @@ impl Core {
         }
     }
 
-    /// Persist + emit `layout.changed` (backend-initiated changes only) + visibility follow-ups.
     pub(crate) fn layout_changed(&self, project: &ProjectId) {
         self.persist_layout(project);
         if let Some(l) = self.layouts.lock().get(project).cloned() {
@@ -122,17 +111,14 @@ impl Core {
         self.on_visibility_changed();
     }
 
-    /// Visible panes changed (layout save, project switch): scheduler subscriptions follow.
     pub(crate) fn on_visibility_changed(&self) {
         self.resubscribe();
     }
 
-    /// A project's layout, or the global views' built-in one (`ProjectId::GLOBAL`).
     fn has_layout(&self, id: &ProjectId) -> bool {
         id.as_str() == ProjectId::GLOBAL || self.project_exists(id)
     }
 
-    /// `layout_get` (empty layout with `rev = 0` for a project never saved).
     pub fn layout_get(&self, project: &ProjectId) -> Result<Layout, KeltaError> {
         if !self.has_layout(project) {
             return Err(KeltaError::not_found(format!("project {project}")));
@@ -140,7 +126,6 @@ impl Core {
         Ok(self.layouts.lock().get(project).cloned().unwrap_or_else(|| layout::empty(project)))
     }
 
-    /// `layout_save`: optimistic concurrency on `rev`.
     pub fn layout_save(&self, mut l: Layout) -> Result<LayoutSaveResult, KeltaError> {
         if !self.has_layout(&l.project_id) {
             return Err(KeltaError::not_found(format!("project {}", l.project_id)));
@@ -162,12 +147,10 @@ impl Core {
         Ok(LayoutSaveResult { rev })
     }
 
-    /// `CoreApi::layout_open`: new tab / split / replace / focus existing, then `layout.changed`.
     pub(crate) fn open_pane(&self, project: &ProjectId, req: OpenPaneRequest) -> Result<PaneRef, KeltaError> {
         self.open_node(project, layout::pane(req.content.clone()), &req)
     }
 
-    /// Open a whole subtree (templates) at `req.placement`.
     pub(crate) fn open_node(
         &self,
         project: &ProjectId,
@@ -178,7 +161,6 @@ impl Core {
             return Err(KeltaError::not_found(format!("project {project}")));
         }
         if let PaneContent::Terminal { session_id } = &req.content {
-            // Moving a session to another project's layout vacates it there.
             let others: Vec<ProjectId> = self
                 .layouts
                 .lock()

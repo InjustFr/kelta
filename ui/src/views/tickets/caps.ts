@@ -1,6 +1,3 @@
-// Ticket actions (TICKETS.md T3 action bar, the detail's keys) and why one is off: the ticket's
-// tracker caps, a missing PR or a missing branch. The UI disables the action and shows the reason.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { TicketItem, WorkflowInfo } from '$lib/gen';
 
@@ -22,7 +19,6 @@ export type TicketAction =
   | 'tag'
   | 'another';
 
-/** Action bar order, with the key that runs each one in the detail. */
 export const TICKET_ACTIONS: readonly { id: TicketAction; key: string }[] = [
   { id: 'start', key: 's' },
   { id: 'move', key: 'm' },
@@ -39,13 +35,8 @@ export const TICKET_ACTIONS: readonly { id: TicketAction; key: string }[] = [
   { id: 'another', key: 'N' },
 ];
 
-/** Opens the detail's More menu (fallback label; the chord is work.menu's). */
 export const MORE_CHORD = 'mod+shift+.';
 
-/**
- * Why `action` cannot run on `item` (null = it can). `branch` is the ticket's branch, if any;
- * `workflows` its loaded workflows, or why there are none (`workflow.svelte.ts`).
- */
 export function blockedReason(
   action: TicketAction,
   item: TicketItem,

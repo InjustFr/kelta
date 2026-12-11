@@ -1,12 +1,3 @@
-//! Regenerates `fixtures/recordings/*.ansi` (ignored by default):
-//!
-//! ```text
-//! cargo test -p kelta-term --test it record:: -- --ignored --nocapture
-//! ```
-//!
-//! Synthetic streams cover every ARCHITECTURE §9.3 item explicitly; the others are captured from
-//! real programs in a PTY (`tui-sim`, `nvim --clean`, `fake-claude`).
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,8 +14,6 @@ fn write(name: &str, cols: u16, rows: u16, bytes: &[u8]) {
     println!("wrote {} ({} bytes)", p.display(), bytes.len());
 }
 
-/// SGR, colours, underline styles + colour, hyperlinks, wide/combining characters, wraps, tabs,
-/// charsets, history.
 fn coverage_text() -> Vec<u8> {
     let mut s = String::new();
     s.push_str("\x1b]2;coverage \u{2713}\x07\x1b]7;file://host/tmp/cov%20dir\x07");
@@ -48,7 +37,6 @@ fn coverage_text() -> Vec<u8> {
     s.push_str("wide 日本語 emoji 😀 combining e\u{301} a\u{308}\u{332} zwj \u{2764}\u{fe0f}\r\n");
     s.push_str("tabs\ta\tbb\tccc\x1b[41m\t\x1b[0mx\r\n");
     s.push_str("\x1b(0lqqqqk\x1b(B ascii \x1b)0\x0exqx\x0f back\r\n");
-    // A soft-wrapped logical line and a wide character that does not fit at the end of a row.
     s.push_str(&"wrap-".repeat(40));
     s.push_str("\r\n");
     s.push_str(&"x".repeat(79));
@@ -59,28 +47,23 @@ fn coverage_text() -> Vec<u8> {
     s.into_bytes()
 }
 
-/// Cursor state: DECSC with attributes and charsets, DECSTBM + origin, modes, shape, pending wrap.
 fn coverage_cursor() -> Vec<u8> {
     let mut s = String::new();
     for i in 0..30 {
         s.push_str(&format!("line {i}\r\n"));
     }
     s.push_str("\x1b]4;1;rgb:ff/80/00\x07\x1b]11;rgb:20/20/20\x07\x1b]10;#c0c0c0\x07");
-    // Saved cursor with pen, link and G0 = DEC graphics.
     s.push_str(
         "\x1b[5;7H\x1b[1;31;48;5;22m\x1b]8;id=s;https://saved\x1b\\\x1b(0\x1b7\x1b(B\x1b]8;;\x1b\\\x1b[0m",
     );
-    // Scroll region + origin mode, modes, keypad, shape.
     s.push_str("\x1b[3;20r\x1b[?6h\x1b[?1h\x1b=\x1b[?2004h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?1015h");
     s.push_str("\x1b[?25l\x1b[?1007l\x1b[5 q\x1b[20h");
-    // Pending wrap on the last column with a pen and G1 shifted in.
     s.push_str("\x1b[4;1H");
     s.push_str(&"P".repeat(80));
     s.push_str("\x1b[3;35m\x1b)0\x0e\x1b]2;cursor test\x07");
     s.into_bytes()
 }
 
-/// Alternate screen with main scrollback, mouse modes, saved cursors on both screens.
 fn coverage_alt() -> Vec<u8> {
     let mut s = String::new();
     for i in 0..60 {
@@ -98,7 +81,6 @@ fn coverage_alt() -> Vec<u8> {
     s.into_bytes()
 }
 
-/// Edge cases: scroll region scrolling, insert/delete lines, reverse index, erase with colours.
 fn coverage_edit() -> Vec<u8> {
     let mut s = String::new();
     for i in 0..40 {
@@ -124,7 +106,6 @@ fn record_synthetic() {
     write("coverage-edit", 80, 24, &coverage_edit());
 }
 
-/// Run a program in a PTY, send `inputs` (delay, bytes) and capture the raw output.
 fn capture(
     program: &str,
     args: &[&str],
@@ -177,7 +158,6 @@ fn capture(
 fn record_programs() {
     let sim = tui_sim();
     let sim = sim.to_str().unwrap();
-    // Captured mid-run (cursor hidden, last frame on screen).
     let ink = capture(
         sim,
         &["--ink", "--fps", "30", "--lines", "12", "--duration-ms", "60000"],
@@ -193,7 +173,6 @@ fn record_programs() {
         120,
         40,
         &[(300, b"jjk"), (600, b"\x1b[<0;10;5M\x1b[<0;10;5m"), (900, b"\x1b[200~pasted\x1b[201~")],
-        // Still on the alternate screen with mouse modes on when the capture stops.
         Duration::from_millis(1300),
     );
     write("lazygit-like", 120, 40, &alt);

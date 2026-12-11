@@ -59,7 +59,6 @@ pub fn read(p: &Path) -> String {
     std::fs::read_to_string(p).unwrap()
 }
 
-/// Minimal executor for futures that are ready without a reactor (in-memory stores).
 pub fn block_on<F: Future>(f: F) -> F::Output {
     let mut f = Box::pin(f);
     let mut cx = Context::from_waker(Waker::noop());

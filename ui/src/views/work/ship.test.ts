@@ -39,7 +39,6 @@ describe('Ship', () => {
     );
     first.unmount();
 
-    // The failed billing fixture has no commits ahead (and Claude asks for input: blocked first).
     sessions.apply({ type: 'session.removed', id: item(1).session_ids[0]! });
     render(ShipDialog, { props: { item: item(1), onclose: () => {} } });
     expect(await screen.findByText('No commits ahead of main.')).toBeTruthy();
@@ -86,7 +85,7 @@ describe('Ship', () => {
 
 describe('Finish', () => {
   it('a merged item is prefilled and its Done status is chosen, never guessed', async () => {
-    const w = item(5); // billing 4590: merged, "choose Done status"
+    const w = item(5);
     render(FinishDialog, { props: { item: w, onclose: () => {} } });
     expect(screen.getByTestId('finish-detail').textContent).toContain('choose Done status');
     expect(screen.getByRole('switch', { name: 'Remove the worktree' })).toHaveProperty('checked', true);
@@ -103,7 +102,6 @@ describe('Finish', () => {
   });
 
   it('Finish all merged lists clean items and skips dirty ones and Done choices', async () => {
-    // The shipped mock has SHOP-120 open on #305; here it is the clean merged one.
     const merged = { state: { kind: 'merged' as const, detail: null } };
     Object.assign(mock.state.work[6]!, merged);
     work.upsert({ ...mock.state.work[6]! });
@@ -120,7 +118,6 @@ describe('Finish', () => {
     );
     expect(work.get(mock.state.work[6]!.id)?.state.kind).toBe('finished');
     expect(work.get(mock.state.work[7]!.id)?.state.kind).toBe('merged');
-    // Exactly the listed items: the backend never finishes one the dialog did not show.
     expect(mock.calls.find((c) => c.cmd === 'work_finish_merged')?.args).toEqual({
       ids: [mock.state.work[6]!.id],
     });

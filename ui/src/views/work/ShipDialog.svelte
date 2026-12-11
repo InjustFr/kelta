@@ -30,7 +30,6 @@
   );
   const working = $derived(claudeBusy(item, (id) => sessions.get(id)));
   const nothing = $derived(git !== null && git.ahead === 0);
-  // Refusals first: they disable Ship (FLOW §4.5).
   const blocked = $derived(
     working
       ? t('Claude is working in this worktree. Ship when it stops.')
@@ -47,12 +46,10 @@
   async function load(id: string): Promise<void> {
     const [d, g] = await Promise.allSettled([workPrDraft({ id }), workStatus({ id })]);
     if (d.status === 'fulfilled') {
-      // Keep what was typed while the defaults loaded.
       title ||= d.value.title ?? '';
       body ||= d.value.body ?? '';
       draft = d.value.draft ?? false;
     }
-    // Unknown git state: let the backend decide (it refuses an empty Ship too).
     git = g.status === 'fulfilled' ? g.value : null;
     loading = false;
   }

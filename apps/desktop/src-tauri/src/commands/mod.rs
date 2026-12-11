@@ -1,7 +1,3 @@
-//! Tauri command registry (ARCHITECTURE §6). Domain files are owned by lanes; this file is
-//! scaffold-owned. Every command is `async`, takes snake_case arguments and returns
-//! `Result<T, KeltaError>` (the IPC error shape).
-
 use kelta_proto::error::KeltaError;
 use kelta_proto::ids::SessionId;
 use serde_json::Value;
@@ -24,7 +20,6 @@ pub mod tracker;
 pub mod trigger;
 pub mod work;
 
-/// Command result.
 pub type Res<T> = Result<T, KeltaError>;
 
 /// Run a command body as its own task: Tauri never answers an invoke whose future panicked, so
@@ -33,19 +28,13 @@ pub async fn unpanic<T: Send + 'static>(f: impl Future<Output = Res<T>> + Send +
     tokio::spawn(f).await.unwrap_or_else(|e| Err(KeltaError::internal(format!("command failed: {e}"))))
 }
 
-/// Header carrying the session id when `session_write` is invoked with a raw `Uint8Array` body.
 pub const SESSION_ID_HEADER: &str = "x-kelta-session-id";
 
-/// Decode `session_write` input. Accepted shapes:
-/// - raw body (`invoke('session_write', bytes, { headers: { 'x-kelta-session-id': id } })`)
-/// - JSON `{ id, data }` where `data` is a number array, an index-keyed object (a serialized
-///   `Uint8Array`) or a UTF-8 string.
 pub fn parse_session_write(request: &tauri::ipc::Request<'_>) -> Res<(SessionId, Vec<u8>)> {
     let header = request.headers().get(SESSION_ID_HEADER).and_then(|v| v.to_str().ok());
     parse_write_body(request.body(), header)
 }
 
-/// Pure part of [`parse_session_write`].
 pub fn parse_write_body(body: &InvokeBody, header_id: Option<&str>) -> Res<(SessionId, Vec<u8>)> {
     match body {
         InvokeBody::Raw(bytes) => {
@@ -90,10 +79,8 @@ fn bytes_from_iter<'a>(it: impl Iterator<Item = &'a Value>) -> Res<Vec<u8>> {
     it.map(byte).collect()
 }
 
-/// The invoke handler with every command of ARCHITECTURE §6.
 pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        // app
         app::app_info,
         app::app_ready,
         app::bench_mark,
@@ -120,7 +107,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         app::app_quit,
         app::app_close,
         app::window_detach,
-        // settings
         settings::settings_schema,
         settings::settings_effective,
         settings::settings_layer_get,
@@ -139,7 +125,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         secrets::oauth_device_finish,
         secrets::oauth_device_cancel,
         settings::account_test,
-        // projects
         project::project_list,
         project::project_detect,
         project::project_create,
@@ -149,10 +134,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         project::project_close,
         project::project_activate,
         project::project_reorder,
-        // layout
         layout::layout_get,
         layout::layout_save,
-        // sessions
         session::session_spawn,
         session::session_spawn_template,
         session::session_attach,
@@ -174,7 +157,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         session::workflow_runs_recent,
         session::workflow_run_detail,
         session::terminal_set_palette,
-        // tickets
         tracker::tracker_list,
         tracker::tracker_get,
         tracker::tracker_columns,
@@ -203,7 +185,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tracker::ticket_seen,
         tracker::tags_get,
         tracker::tags_set,
-        // reviews
         review::review_list,
         review::review_get,
         review::review_approve,
@@ -211,7 +192,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         review::review_request_changes,
         review::review_nudge,
         review::review_set_draft,
-        // work
         work::work_plan,
         work::work_start,
         work::work_list,
@@ -254,7 +234,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         editor::editor_send_selection,
         editor::editor_quickfix,
         editor::fs_exists,
-        // tools / plugins / triggers
         tool::tool_list,
         tool::tool_check,
         tool::tool_open,
@@ -302,7 +281,6 @@ mod tests {
             let p = format!("allow-{}", c.replace('_', "-"));
             assert!(perms.contains(&p.as_str()), "capabilities/main.json lacks {p}");
         }
-        // The main window and the detached tab windows (#342), never a plugin or tool webview.
         let detached = format!("{}*", crate::window::DETACHED_PREFIX);
         assert_eq!(cap["windows"], serde_json::json!([crate::window::MAIN_WINDOW, detached]));
     }

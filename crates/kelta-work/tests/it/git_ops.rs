@@ -1,5 +1,3 @@
-//! Finish (dirty/unpushed refusal, force), create PR, status, git timeouts / non-interactivity.
-
 use std::time::{Duration, Instant};
 
 use crate::common::{Fx, git, has_git, project};
@@ -29,7 +27,6 @@ async fn started(fx: &Fx, key: &str) -> (std::sync::Arc<WorkService>, WorkItem) 
     (w, item)
 }
 
-/// One commit ahead of the base (something to ship).
 fn commit(item: &WorkItem, file: &str) {
     std::fs::write(item.worktree.join(file), "x\n").unwrap();
     git(&item.worktree, &["add", file]);
@@ -44,7 +41,6 @@ fn opts(force: bool) -> FinishOpts {
 async fn finish_refuses_dirty_then_unpushed_then_force_removes() {
     need_git!();
     let fx = Fx::new();
-    // A non-ignored include file is copied but must not count as the user's work.
     std::fs::write(fx.repo.join("local.cfg"), "x=1\n").unwrap();
     std::fs::write(fx.repo.join(".worktreeinclude"), "local.cfg\n").unwrap();
     let (w, item) = started(&fx, "SHOP-141").await;
@@ -77,9 +73,7 @@ async fn finish_refuses_dirty_then_unpushed_then_force_removes() {
     assert_eq!(killed, 2);
     let names: Vec<String> = fx.core.published().into_iter().map(|e| e.name).collect();
     assert!(names.contains(&"worktree.removed".to_owned()) && names.contains(&"work.finished".to_owned()));
-    // status_map.done → transition to Done.
     assert_eq!(fx.tracker.ticket("SHOP-141").unwrap().ticket.status.name, "Done");
-    // Idempotent.
     assert_eq!(w.finish(&item.id, opts(false)).await.unwrap().state, WorkState::Finished);
 }
 
@@ -87,7 +81,6 @@ async fn finish_refuses_dirty_then_unpushed_then_force_removes() {
 async fn finish_clean_pushed_without_force() {
     need_git!();
     let fx = Fx::new();
-    // Our untracked include copy must not need --force.
     std::fs::write(fx.repo.join("local.cfg"), "x=1\n").unwrap();
     std::fs::write(fx.repo.join(".worktreeinclude"), "local.cfg\n").unwrap();
     let (w, item) = started(&fx, "SHOP-141").await;
@@ -118,7 +111,6 @@ async fn finish_keeps_an_adopted_worktree() {
     let mut t = samples::ticket_ref();
     t.key = "SHOP-141".into();
     let plan = w.plan(&project(), WorkSource::Ticket { ticket: t }).await.unwrap();
-    // The user's own worktree on the item's branch, with an ignored file Kelta knows nothing of.
     let own = fx.tmp.path().join("shop-x");
     git(&fx.repo, &["worktree", "add", "-q", "-b", &plan.branch, own.to_str().unwrap()]);
     std::fs::write(own.join(".env"), "SECRET=1\n").unwrap();
@@ -147,7 +139,6 @@ async fn status_ahead_behind_dirty() {
     git(&item.worktree, &["add", "a.txt"]);
     git(&item.worktree, &["commit", "-q", "-m", "a"]);
     std::fs::write(item.worktree.join("b.txt"), "b\n").unwrap();
-    // main moves on the remote.
     std::fs::write(fx.repo.join("main.txt"), "m\n").unwrap();
     git(&fx.repo, &["add", "main.txt"]);
     git(&fx.repo, &["commit", "-q", "-m", "m"]);
@@ -175,7 +166,6 @@ async fn create_pr_pushes_in_a_pane_creates_and_applies_on_pr() {
         .unwrap();
     assert_eq!(call.args["args"], serde_json::json!(["push", "-u", "origin", "--", item.branch]));
     assert_eq!(call.args["close_on_exit"], "on_success");
-    // Really push (the transient session is simulated), then report success.
     git(&item.worktree, &["push", "-q", "-u", "origin", &item.branch]);
     fx.core.exit_session(&push, 0);
     let out = task.await.unwrap().unwrap();
@@ -197,7 +187,6 @@ async fn create_pr_pushes_in_a_pane_creates_and_applies_on_pr() {
 async fn create_pr_links_existing_and_reports_push_failure() {
     need_git!();
     let fx = Fx::new();
-    // SHOP-142's branch already has PR #90 (Claude used `gh`).
     let (w, item) = started(&fx, "SHOP-142").await;
     assert_eq!(item.branch, "feat/SHOP-142-rate-limit-login");
     commit(&item, "a.txt");
@@ -236,7 +225,6 @@ async fn git_timeout_kills_hanging_fetch() {
     assert_eq!(e.code, ErrorCode::Timeout, "{e:?}");
     assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
 
-    // The saga treats a hanging fetch as offline and still starts from the local origin/main.
     fx.settings(|s| s.worktree.fetch_timeout_secs = 1);
     let t0 = Instant::now();
     let (_w, item) = started(&fx, "SHOP-141").await;
@@ -274,7 +262,6 @@ async fn unpushed_ignores_base_history_without_remote() {
     assert_eq!(kelta_work::git::unpushed_count(&repo, "main").await.unwrap(), 0);
     git(&repo, &["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "two"]);
     assert_eq!(kelta_work::git::unpushed_count(&repo, "main").await.unwrap(), 1);
-    // Missing base branch is ignored, not an error.
     assert_eq!(kelta_work::git::unpushed_count(&repo, "nope").await.unwrap(), 2);
 }
 
@@ -285,13 +272,11 @@ async fn finish_keeps_user_files_that_match_include_patterns() {
     std::fs::write(fx.repo.join("local.cfg"), "x=1\n").unwrap();
     std::fs::write(fx.repo.join(".worktreeinclude"), "local.*\n").unwrap();
     let (w, item) = started(&fx, "SHOP-141").await;
-    // Never copied by Kelta, same pattern: the user's file.
     std::fs::write(item.worktree.join("local.staging"), "mine\n").unwrap();
     let e = w.finish(&item.id, opts(false)).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Dirty);
     assert_eq!(e.detail.unwrap()["files"], serde_json::json!(["local.staging"]));
     assert!(item.worktree.join("local.staging").exists());
-    // A copy the user edited is theirs too.
     std::fs::remove_file(item.worktree.join("local.staging")).unwrap();
     std::fs::write(item.worktree.join("local.cfg"), "x=2\n").unwrap();
     let e = w.finish(&item.id, opts(false)).await.unwrap_err();
@@ -310,7 +295,6 @@ async fn finish_after_squash_merge_with_pruned_branch() {
     std::fs::write(item.worktree.join("b.txt"), "b\n").unwrap();
     git(&item.worktree, &["add", "b.txt"]);
     git(&item.worktree, &["commit", "-q", "-m", "b"]);
-    // Squash merge on the host: one new commit on main, head branch never on a remote ref.
     std::fs::write(fx.repo.join("a.txt"), "a\n").unwrap();
     std::fs::write(fx.repo.join("b.txt"), "b\n").unwrap();
     git(&fx.repo, &["add", "a.txt", "b.txt"]);
@@ -365,7 +349,6 @@ async fn ports_env_template_and_teardown() {
         s.worktree.env_template = ".env.kelta".into();
         s.worktree.teardown = "docker compose down".into();
     });
-    // Untracked template in the main checkout; the main `.env` (SECRET=1) must not win.
     std::fs::write(fx.repo.join(".env.kelta"), "PORT={port}\nDB={port.9}\n").unwrap();
     let (w, a) = started(&fx, "SHOP-141").await;
     let (_, b) = started(&fx, "SHOP-142").await;
@@ -399,7 +382,6 @@ async fn ports_env_template_and_teardown() {
             panic!("no teardown");
         }
     };
-    // A failed teardown stops the Finish before anything is removed.
     let task = finish(b.id.clone());
     fx.core.exit_session(&teardown(0).await, 1);
     let e = task.await.unwrap().unwrap_err();
@@ -409,7 +391,6 @@ async fn ports_env_template_and_teardown() {
     fx.core.exit_session(&teardown(1).await, 0);
     let done = task.await.unwrap().unwrap();
     assert_eq!((done.state, done.port_base), (WorkState::Finished, None));
-    // The freed block is reused.
     let c = w.start(w.plan(&project(), scratch()).await.unwrap()).await.unwrap();
     assert_eq!(c.port_base, Some(pb));
 }
@@ -432,7 +413,6 @@ async fn finish_rechecks_dirty_state_after_teardown() {
         panic!("no teardown");
     }
     .await;
-    // Claude commits while the teardown runs: the clean answer from before it is stale.
     commit(&item, "late.txt");
     fx.core.exit_session(&teardown, 0);
     let e = task.await.unwrap().unwrap_err();
@@ -471,10 +451,8 @@ async fn finish_compares_include_copies_to_their_copy_not_the_main_checkout() {
     std::fs::write(fx.repo.join("local.cfg"), "x=1\n").unwrap();
     std::fs::write(fx.repo.join(".worktreeinclude"), "local.cfg\n").unwrap();
     let (w, item) = started(&fx, "SHOP-141").await;
-    // The main checkout moves on: the untouched copy is still ours.
     std::fs::write(fx.repo.join("local.cfg"), "x=9\n").unwrap();
     let (w2, item2) = started(&fx, "SHOP-142").await;
-    // An edited copy force-added and committed on the branch is committed work, not an ignored edit.
     std::fs::write(item2.worktree.join("local.cfg"), "x=2\n").unwrap();
     git(&item2.worktree, &["add", "-f", "local.cfg"]);
     git(&item2.worktree, &["commit", "-q", "-m", "cfg"]);

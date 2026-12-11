@@ -1,6 +1,3 @@
-//! Notification rules (SPEC §7, SETTINGS [notifications]): per-kind toggles, focus/visibility,
-//! quiet hours (local time).
-
 use kelta_proto::ipc::WindowState;
 use kelta_proto::settings::NotificationSettings;
 
@@ -25,7 +22,6 @@ fn parse_hm(s: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
-/// `"HH:MM-HH:MM"` (may wrap over midnight); empty or invalid = never quiet.
 pub fn in_quiet_hours(spec: &str, minute_of_day: u32) -> bool {
     let Some((a, b)) = spec.split_once('-') else { return false };
     let (Some(start), Some(end)) = (parse_hm(a), parse_hm(b)) else { return false };
@@ -39,8 +35,6 @@ pub fn in_quiet_hours(spec: &str, minute_of_day: u32) -> bool {
     }
 }
 
-/// The notification rule: enabled, kind toggle, outside quiet hours, and (when
-/// `only_when_unfocused`) the window is unfocused/hidden or the related pane is not visible.
 pub fn should_notify(
     kind: NotifyKind,
     n: &NotificationSettings,
@@ -57,7 +51,6 @@ pub fn should_notify(
     !window.exists || !window.visible || !window.focused || !pane_visible
 }
 
-/// Minutes since local midnight.
 pub fn local_minute_of_day() -> u32 {
     let mut t: libc::time_t = 0;
     // SAFETY: `time` writes the current time into `t`; `localtime_r` fills `tm` (a plain C struct,

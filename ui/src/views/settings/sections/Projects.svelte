@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Projects: create from a folder, rename / recolour, remove (the config file moves to
-  // projects/.trash/), the sources feeding each, which file one project's settings edit (#586),
-  // the environment variables of the layer being edited, and the worktree settings (Work items).
   import { t, tn } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
@@ -38,7 +35,6 @@
   let saving = $state(false);
   let removing = $state<ProjectInfo | null>(null);
   let killSessions = $state(false);
-  // the file's own `project.color` warning: a bad colour is dropped on load, so `p.color` cannot tell
   let colorWarnings = $state<Record<string, string>>({});
 
   async function colorWarning(id: string): Promise<string> {

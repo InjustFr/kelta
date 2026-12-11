@@ -1,7 +1,3 @@
-//! Permission engine (PLUGINS §5, ARCHITECTURE §11.3). Effective grants = permissions declared by
-//! the current manifest ∩ permissions granted in the `GrantStore`, so a manifest update adding
-//! permissions leaves the new capabilities disabled until re-granted.
-
 use std::collections::BTreeSet;
 
 use axum::http::Uri;
@@ -13,14 +9,12 @@ use serde_json::Value;
 use crate::matcher;
 use crate::util::is_loopback_host;
 
-/// The effective permission set of one plugin.
 #[derive(Debug, Clone, Default)]
 pub struct Granted {
     set: BTreeSet<Permission>,
 }
 
 impl Granted {
-    /// `declared ∩ granted`.
     pub fn new(declared: &[String], grants: &[PluginGrant]) -> Self {
         let granted: BTreeSet<&str> = grants.iter().map(|g| g.permission.as_str()).collect();
         let set = declared
@@ -31,7 +25,6 @@ impl Granted {
         Self { set }
     }
 
-    /// Everything (config-defined actions are not permission-gated).
     pub fn from_permissions(perms: impl IntoIterator<Item = Permission>) -> Self {
         Self { set: perms.into_iter().collect() }
     }
@@ -48,12 +41,10 @@ impl Granted {
         if self.has(&p) { Ok(()) } else { Err(KeltaError::permission_denied(p.to_string())) }
     }
 
-    /// `exec:<argv0>` exactly: a name (run from the login PATH) or the very path the grant names.
     pub fn require_exec(&self, command: &str) -> Result<(), KeltaError> {
         self.require(Permission::Exec(command.to_owned()))
     }
 
-    /// `events:<glob>` covering `requested` (a name or a glob).
     pub fn covers_events(&self, requested: &str) -> bool {
         self.set.iter().any(|p| match p {
             Permission::Events(g) => g == requested || matcher::glob(g).is_ok_and(|m| m.is_match(requested)),
@@ -69,7 +60,6 @@ impl Granted {
         }
     }
 
-    /// `net:<host>` for an outbound URL: https only; http only for loopback hosts granted exactly.
     pub fn require_net(&self, url: &str) -> Result<(), KeltaError> {
         let uri: Uri = url.parse().map_err(|_| KeltaError::invalid(format!("invalid URL `{url}`")))?;
         let host = uri
@@ -112,7 +102,6 @@ fn param_str<'a>(params: &'a Value, key: &str) -> Option<&'a str> {
     params.get(key).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
-/// The permission gate for `plugin_call`: every method without its permission is `PermissionDenied`.
 pub fn check_method(method: PluginMethod, params: &Value, granted: &Granted) -> Result<(), KeltaError> {
     match method.required_permission() {
         MethodPermission::None => Ok(()),
@@ -147,7 +136,6 @@ pub fn check_method(method: PluginMethod, params: &Value, granted: &Granted) -> 
                     .ok_or_else(|| KeltaError::invalid("net.fetch: missing `url`"))?;
                 granted.require_net(url)
             }
-            // Own namespace always; `settings.read` only widens the result.
             PluginMethod::SettingsGet => Ok(()),
             other => Err(KeltaError::internal(format!("no dynamic permission rule for {other:?}"))),
         },
@@ -211,7 +199,6 @@ mod tests {
         assert!(!g.covers_events("*"));
         assert!(g.require_exec("kubectl").is_ok());
         assert!(g.require_exec("rm").is_err());
-        // A path needs a grant naming that path: a same-named file elsewhere is not `kubectl`.
         assert!(g.require_exec("/tmp/evil/kubectl").is_err());
         assert!(g.require_exec("./kubectl").is_err());
         assert!(granted(&["exec:./bin/x.sh"]).require_exec("./bin/x.sh").is_ok());

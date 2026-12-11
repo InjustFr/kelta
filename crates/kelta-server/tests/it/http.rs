@@ -1,5 +1,3 @@
-//! Lazy HTTP server: refcount, Host guard, bearer checks, http hooks, MCP over HTTP.
-
 use crate::common;
 
 use std::sync::Arc;
@@ -15,7 +13,6 @@ fn client() -> reqwest::Client {
     kelta_http::client_builder().no_proxy().build().unwrap()
 }
 
-/// Raw HTTP/1.1 request (full control of the Host header); returns the status code.
 async fn raw_status(port: u16, host: &str, path: &str, auth: Option<&str>, body: &str) -> u16 {
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let auth = auth.map(|a| format!("Authorization: Bearer {a}\r\n")).unwrap_or_default();
@@ -62,9 +59,7 @@ async fn server_is_lazy_and_stops_after_last_release() {
     let port = e.server.ensure_http().await.unwrap();
     assert_eq!(e.server.ensure_http().await.unwrap(), port);
     e.server.release_http();
-    // Still one consumer: reachable.
     assert_eq!(raw_status(port, &format!("127.0.0.1:{port}"), "/hook/x", None, "{}").await, 401);
-    // A half-sent request must not keep the listener alive (#293).
     let mut half = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     half.write_all(b"POST /hook/x HTTP/1.1\r\nHost: 127.0.0.1").await.unwrap();
     e.server.release_http();
@@ -78,13 +73,11 @@ async fn server_is_lazy_and_stops_after_last_release() {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
     assert!(closed, "port {port} still accepting after the last release");
-    // Restart on demand.
     let p2 = e.server.ensure_http().await.unwrap();
     assert_eq!(raw_status(p2, &format!("127.0.0.1:{p2}"), "/hook/x", None, "{}").await, 401);
     e.server.release_http();
 }
 
-/// #499: the server binds the previous run's port again when it is free, else any free port.
 #[tokio::test]
 async fn ensure_rebinds_the_preferred_port_when_free() {
     let e = common::env();
@@ -94,7 +87,6 @@ async fn ensure_rebinds_the_preferred_port_when_free() {
     assert_eq!(e.server.ensure_http_at(Some(port)).await.unwrap(), port);
     assert_eq!(raw_status(port, &format!("127.0.0.1:{port}"), "/hook/x", None, "{}").await, 401);
     e.server.release_http();
-    // Taken: another port.
     let taken = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let busy = taken.local_addr().unwrap().port();
     assert_ne!(e.server.ensure_http_at(Some(busy)).await.unwrap(), busy);
@@ -137,19 +129,16 @@ async fn bearer_is_required_per_session() {
     let host = format!("127.0.0.1:{port}");
     let hook = r#"{"hook_event_name":"Stop"}"#;
     let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
-    // hooks
     assert_eq!(raw_status(port, &host, "/hook/s", None, hook).await, 401);
     assert_eq!(raw_status(port, &host, "/hook/s", Some("mt"), hook).await, 401);
     assert_eq!(raw_status(port, &host, "/hook/other", Some("ht"), hook).await, 401);
     assert_eq!(raw_status(port, &host, "/hook/s", Some("ht"), "not json").await, 400);
-    // mcp
     assert_eq!(raw_status(port, &host, "/mcp/s", None, ping).await, 401);
     assert_eq!(raw_status(port, &host, "/mcp/s", Some("ht"), ping).await, 401);
     assert_eq!(raw_status(port, &host, "/mcp/nomcp", Some("ht2"), ping).await, 401);
     assert_eq!(raw_status(port, &host, "/mcp/nomcp", Some(""), ping).await, 401);
     assert_eq!(raw_status(port, &host, "/mcp/s", Some("mt"), ping).await, 200);
     assert!(e.fake.hooks().is_empty());
-    // GET (no server stream) needs the token too.
     let r = client().get(format!("http://127.0.0.1:{port}/mcp/s")).send().await.unwrap();
     assert_eq!(r.status(), 401);
     let r = client().get(format!("http://127.0.0.1:{port}/mcp/s")).bearer_auth("mt").send().await.unwrap();
@@ -193,7 +182,6 @@ async fn mcp_initialize_list_and_call() {
     e.server.register_session(&sid, "ht", Some("mt"));
     let port = e.server.ensure_http().await.unwrap();
 
-    // initialize
     let r = mcp(
         port,
         sid.as_str(),
@@ -209,12 +197,10 @@ async fn mcp_initialize_list_and_call() {
     assert_eq!(v["result"]["serverInfo"]["name"], "kelta");
     assert!(v["result"]["capabilities"]["tools"].is_object());
 
-    // initialized notification → 202
     let r =
         mcp(port, sid.as_str(), "mt", json!({"jsonrpc":"2.0","method":"notifications/initialized"})).await;
     assert_eq!(r.status(), 202);
 
-    // tools/list
     let v: Value = mcp(port, sid.as_str(), "mt", json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
         .await
         .json()
@@ -257,7 +243,6 @@ async fn mcp_initialize_list_and_call() {
         assert_eq!(t["inputSchema"]["type"], "object");
     }
 
-    // unknown method / tool
     let v: Value = mcp(port, sid.as_str(), "mt", json!({"jsonrpc":"2.0","id":3,"method":"nope"}))
         .await
         .json()
@@ -276,7 +261,6 @@ async fn mcp_initialize_list_and_call() {
     .unwrap();
     assert_eq!(v["error"]["code"], -32602);
 
-    // tools/call
     let (text, err) = call(port, sid.as_str(), "mt", "get_ticket", json!({})).await;
     assert!(!err, "{text}");
     assert!(text.contains("SHOP-142") && text.contains("Rate-limit login"), "{text}");
@@ -373,7 +357,6 @@ async fn add_review_comment_goes_to_the_pending_review_of_the_session_pr() {
     e.server.register_session(&sid, "ht", Some("mt"));
     let port = e.server.ensure_http().await.unwrap();
 
-    // checkout behind the PR head: refused, nothing posted
     let args = json!({"path": "src/prices.rs", "line": 12, "body": "stale"});
     let (text, err) = call(port, sid.as_str(), "mt", "add_review_comment", args).await;
     assert!(err && text.contains("behind"), "{text}");
@@ -459,7 +442,6 @@ async fn global_mcp_takes_the_install_token_only() {
     let port = e.server.ensure_http().await.unwrap();
     let host = format!("127.0.0.1:{port}");
     let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
-    // Closed until installed.
     assert_eq!(raw_status(port, &host, "/mcp", Some("it"), ping).await, 401);
     e.server.set_install_token(Some("it"));
     for bad in [None, Some("wrong"), Some("mt"), Some("ht"), Some("")] {
@@ -467,7 +449,6 @@ async fn global_mcp_takes_the_install_token_only() {
     }
     assert_eq!(raw_status(port, &host, "/mcp", Some("it"), ping).await, 200);
     assert_eq!(raw_status(port, &host, "/mcp/s", Some("it"), ping).await, 401);
-    // Remove revokes it.
     e.server.set_install_token(None);
     assert_eq!(raw_status(port, &host, "/mcp", Some("it"), ping).await, 401);
     e.server.release_http();
@@ -482,7 +463,6 @@ async fn global_mcp_serves_the_board_tools() {
     let port = e.server.ensure_http().await.unwrap();
     let account = samples::ticket_ref().account.to_string();
 
-    // No session tools without a session.
     assert_eq!(
         global_tools(port).await,
         [
@@ -518,12 +498,10 @@ async fn global_mcp_serves_the_board_tools() {
         global_call(port, "report_progress", json!({"key":"SHOP-142","phase":"Code","state":"failed"})).await;
     assert!(err && text.contains("needs a note"), "{text}");
 
-    // A stale revision writes nothing.
     let (text, err) =
         global_call(port, "get_ticket_by_key", json!({"key":"SHOP-141","account":account})).await;
     assert!(!err, "{text}");
     let rev = text.lines().find_map(|l| l.strip_prefix("Revision: ")).unwrap().to_owned();
-    // A key without its account: found in Kelta's lists by key, never through the enriched list.
     let r141 = kelta_proto::tracker::TicketRef {
         account: samples::ticket_ref().account,
         key: "SHOP-141".into(),
@@ -568,7 +546,6 @@ async fn global_mcp_serves_the_board_tools() {
     assert!(!err && text == "SHOP-141 is now Done.", "{text}");
     assert!(tracker.calls().contains(&"comment:SHOP-141".to_owned()));
 
-    // Read-only board tools when board writes are off.
     let mut s = kelta_proto::settings::Settings::defaults();
     s.claude.mcp_board_writes = false;
     e.fake.set_settings(s);
@@ -616,12 +593,10 @@ async fn a_holder_re_claims_an_unlisted_ticket_by_key() {
     };
     let args = json!({"key":"NEW-1","worktree":"/wt/new-1","branch":"feat/new-1"});
 
-    // No open item: the account is still asked for.
     e.fake.add_work_item(held("gh", kelta_proto::model::WorkState::Finished));
     let (text, err) = global_call(port, "claim_ticket", args.clone()).await;
     assert!(err && text.contains("pass its `account`"), "{text}");
 
-    // The holder's item gives the full ref and its project; the re-claim names the new worktree.
     e.fake.add_work_item(held("gh", kelta_proto::model::WorkState::Active));
     e.fake.respond("work_claim", serde_json::to_value(samples::work_item()).unwrap());
     let (text, err) = global_call(port, "claim_ticket", args.clone()).await;
@@ -632,7 +607,6 @@ async fn a_holder_re_claims_an_unlisted_ticket_by_key() {
     assert_eq!(call.args["project"], "shop");
     assert_eq!(call.args["worktree"], "/wt/new-1");
 
-    // Open items of two accounts: ask for the account, which then picks one.
     e.fake.add_work_item(held("other", kelta_proto::model::WorkState::Active));
     let (text, err) = global_call(port, "claim_ticket", args.clone()).await;
     assert!(err && text.contains("pass its `account`"), "{text}");
@@ -787,7 +761,6 @@ async fn link_pr_moves_the_ticket_to_the_status_given() {
         "review_list",
         json!([{ "review": pr, "project_ids": [samples::project_info().id], "waiting": [] }]),
     );
-    // A repeat call on a linked PR returns the same item: the fake answers every call alike.
     e.fake.respond("work_link_pr", json!([samples::work_item(), true]));
     let link = |status: Option<&str>| {
         let mut args = json!({ "key": "SHOP-141", "account": account, "pr": url });
@@ -803,24 +776,20 @@ async fn link_pr_moves_the_ticket_to_the_status_given() {
     assert!(!err && text.starts_with("Linked SHOP-141"), "{text}");
     assert_eq!((status().as_str(), moves()), ("To Do", 0), "no status: the ticket stays");
 
-    // A literal status name goes to the tracker transition as is.
     let (text, err) = link(Some("In Progress")).await;
     assert!(!err && text.ends_with("SHOP-141 is now In Progress."), "{text}");
     assert!(tracker.calls().contains(&"transition:SHOP-141:t3".to_owned()));
 
-    // A failed move keeps the link and warns; the retry moves it.
     tracker.fail_next(kelta_proto::error::KeltaError::upstream("tracker down"));
     let (text, err) = link(Some("review")).await;
     assert!(!err && text.starts_with("Linked SHOP-141"), "{text}");
     assert!(text.contains("Warning: SHOP-141 not moved to \"review\": tracker down"), "{text}");
     assert_eq!(status(), "In Progress");
 
-    // `review` is the project's status_map.review ("In Review").
     let (text, err) = link(Some("review")).await;
     assert!(!err && text.ends_with("SHOP-141 is now In Review."), "{text}");
     assert_eq!(e.fake.calls().iter().filter(|c| c.method == "work_link_pr").count(), 4);
 
-    // Board writes off: `status` is refused before anything is linked or moved.
     let mut s = kelta_proto::settings::Settings::defaults();
     s.claude.mcp_board_writes = false;
     e.fake.set_settings(s);
@@ -845,7 +814,6 @@ async fn global_mcp_sets_kelta_up() {
         serde_json::from_str::<Value>(&text).unwrap()
     };
 
-    // A fresh install: everything is missing.
     assert!(setup().await["missing"][0].as_str().unwrap().starts_with("No project"));
 
     let mut s = kelta_proto::settings::Settings::defaults();
@@ -863,7 +831,6 @@ async fn global_mcp_sets_kelta_up() {
     assert!(missing.contains(&format!("Project {} has no ticket source.", p.id).as_str()), "{missing:?}");
     assert_eq!(v["projects"][0]["id"], json!(p.id));
 
-    // Writes go through core's validated settings write, on the layer asked for.
     let (text, err) =
         global_call(port, "set_setting", json!({"path": "accounts.jira.secret", "value": "keyring:jira"}))
             .await;
@@ -889,7 +856,6 @@ async fn global_mcp_sets_kelta_up() {
         global_call(port, "set_setting", json!({"path": "accounts.jira.secret", "value": "x"})).await;
     assert!(err && text.starts_with("InvalidArgument:"), "{text}");
 
-    // The token is typed in Kelta: a toast opening Settings → Accounts.
     let (_, err) = global_call(port, "request_token", json!({"account": "nope"})).await;
     assert!(err);
     let (_, err) = global_call(port, "request_token", json!({"account": "jira"})).await;
@@ -930,11 +896,9 @@ async fn run_workflow_tool_starts_a_ticket_run_once() {
         (c.args["workflow"].as_str(), c.args["ticket"]["key"].as_str()),
         (Some("kelta-ticket-pass"), Some("SHOP-141"))
     );
-    // A live run on the ticket comes back (core's workflow_run dedupes; the fake answers as it does).
     e.fake.respond("workflow_start", json!({ "session": session, "running": true }));
     let (text, err) = call(port, sid.as_str(), "mt", "run_workflow", args).await;
     assert!(!err && serde_json::from_str::<Value>(&text).unwrap()["running"] == true, "{text}");
-    // No key: the global entry in the session's project, else in `project`.
     let (_, err) = call(port, sid.as_str(), "mt", "run_workflow", json!({ "workflow": "daily" })).await;
     assert!(!err);
     let c = starts().pop().unwrap();
@@ -953,7 +917,7 @@ async fn run_workflow_tool_starts_a_ticket_run_once() {
 #[tokio::test]
 async fn run_workflow_tool_refuses_over_max_live() {
     let e = common::env();
-    e.fake.insert_session(samples::session_info()); // one live Claude
+    e.fake.insert_session(samples::session_info());
     e.server.set_install_token(Some("it"));
     let port = e.server.ensure_http().await.unwrap();
     let mut s = kelta_proto::settings::Settings::defaults();
@@ -963,11 +927,10 @@ async fn run_workflow_tool_refuses_over_max_live() {
     let (text, err) = global_call(port, "run_workflow", args.clone()).await;
     assert!(err && text == "Busy: 1 of 1 Claude slots in use", "{text}");
     assert!(!e.fake.call_names().contains(&"workflow_start"), "nothing started");
-    s.claude.max_live = 0; // 0 = no cap
+    s.claude.max_live = 0;
     e.fake.set_settings(s.clone());
     let (text, err) = global_call(port, "run_workflow", args.clone()).await;
     assert!(!err, "{text}");
-    // Hidden and refused with board writes off.
     s.claude.mcp_board_writes = false;
     e.fake.set_settings(s);
     assert!(!global_tools(port).await.iter().any(|t| t == "run_workflow"));
@@ -979,10 +942,10 @@ async fn run_workflow_tool_refuses_over_max_live() {
 #[tokio::test]
 async fn run_workflow_returns_a_live_run_at_the_cap() {
     let e = common::env();
-    let session = samples::session_info(); // the run's live Claude fills the only slot
+    let session = samples::session_info();
     e.fake.insert_session(session.clone());
-    let run = kelta_proto::model::RunClaim { session_id: Some(session.id.clone()), ..Default::default() }; // state Running
-    e.fake.add_work_item(kelta_proto::model::WorkItem { run: Some(run), ..samples::work_item() }); // holds SHOP-142
+    let run = kelta_proto::model::RunClaim { session_id: Some(session.id.clone()), ..Default::default() };
+    e.fake.add_work_item(kelta_proto::model::WorkItem { run: Some(run), ..samples::work_item() });
     e.server.set_install_token(Some("it"));
     let port = e.server.ensure_http().await.unwrap();
     let mut s = kelta_proto::settings::Settings::defaults();
@@ -999,7 +962,6 @@ async fn run_workflow_returns_a_live_run_at_the_cap() {
     let v: Value = serde_json::from_str(&text).unwrap();
     assert_eq!((&v["session_id"], &v["running"]), (&json!(session.id), &json!(true)));
     assert!(!e.fake.call_names().contains(&"workflow_start"), "nothing started");
-    // Another ticket still meets the cap.
     let (text, err) = global_call(
         port,
         "run_workflow",
@@ -1013,7 +975,6 @@ async fn run_workflow_returns_a_live_run_at_the_cap() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn parallel_run_workflow_calls_respect_max_live() {
     let e = common::env();
-    // One live Claude whose id differs from the one the fake's start inserts (samples::session_info()).
     e.fake.insert_session(kelta_proto::model::SessionInfo {
         id: SessionId::new("other"),
         ..samples::session_info()
@@ -1021,7 +982,7 @@ async fn parallel_run_workflow_calls_respect_max_live() {
     e.server.set_install_token(Some("it"));
     let port = e.server.ensure_http().await.unwrap();
     let mut s = kelta_proto::settings::Settings::defaults();
-    s.claude.max_live = 2; // one slot left
+    s.claude.max_live = 2;
     e.fake.set_settings(s);
     let args = json!({ "workflow": "daily", "project": "shop" });
     let (a, b) = tokio::join!(

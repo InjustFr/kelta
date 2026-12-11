@@ -22,7 +22,7 @@ describe('fromVscode', () => {
         fg_muted: '#c4c5c3',
         fg_subtle: '#6272a4',
         fg_chrome: '#f8f8f2',
-        border: '#574b73', // #BD93F950 over the well
+        border: '#574b73',
         border_strong: '#191a21',
         danger: '#ff5555',
         warn: '#ffb86c',
@@ -68,9 +68,9 @@ describe('fromVscode', () => {
       accent: '#0969da',
     });
     expect(def.terminal).toMatchObject({
-      background: '#ffffff', // derived from the well
-      cursor: '#0969da', // editorCursor.foreground
-      selection: '#cee1f8', // #0969da33 over white
+      background: '#ffffff',
+      cursor: '#0969da',
+      selection: '#cee1f8',
     });
     expect(def.terminal.ansi?.[11]).toBe('#633c01');
   });
@@ -154,7 +154,7 @@ describe('fromVscodeColors', () => {
     const def = fromVscodeColors(
       {
         'editor.background': '#000',
-        'editor.foreground': '#FFFF', // #rgba, opaque
+        'editor.foreground': '#FFFF',
         'sideBar.background': '#ffffff80',
         'terminal.ansiRed': '#F00',
         'terminal.ansiGreen': '#0f08',

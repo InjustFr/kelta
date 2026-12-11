@@ -1,7 +1,3 @@
-//! JSON Schemas generated from the settings / extension structs (written by `xtask codegen` into
-//! `schema/*.schema.json`). Subschemas are inlined; only recursive types (`TemplateNode`,
-//! `Matcher`, `ActionDef`) keep `$defs` references.
-
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde_json::Value;

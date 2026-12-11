@@ -1,13 +1,9 @@
-//! The team behind a scope (SPEC §3.4a): people seen in cached tickets and PRs, identities
-//! merged across trackers and code hosts, and who each ticket or PR waits on. Pure functions.
-
 use std::collections::HashMap;
 
 use kelta_proto::codehost::{PrState, Review, ReviewKind};
 use kelta_proto::ids::AccountId;
 use kelta_proto::tracker::{Person, PersonId, StatusCategory, Ticket, TicketItem, User, WaitWhy, Waiting};
 
-/// One identity as a provider names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ident {
     pub account: AccountId,
@@ -16,7 +12,6 @@ pub struct Ident {
     pub name: String,
     pub avatar_url: Option<String>,
     pub email: Option<String>,
-    /// Seen on a code host (else on a tracker).
     pub code_host: bool,
 }
 
@@ -42,7 +37,6 @@ impl Ident {
     }
 }
 
-/// Who a scope's tickets and PRs mention: assignees, reporters, PR authors and asked reviewers.
 pub fn seen<'a>(tickets: impl IntoIterator<Item = &'a Ticket>, reviews: &[Review]) -> Vec<Ident> {
     let mut out = Vec::new();
     for t in tickets {
@@ -64,9 +58,6 @@ fn same(a: &Option<String>, b: &Option<String>) -> bool {
     matches!((a, b), (Some(a), Some(b)) if !a.is_empty() && a.eq_ignore_ascii_case(b))
 }
 
-/// Merge `seen` identities into people. `mes` are the accounts' own users (all become "You");
-/// `hosts` is each account's normalized base URL. Rules, in order, each exact: me; same host and
-/// login across a tracker and a code host; same email. Display names never merge people.
 pub fn people(seen: Vec<Ident>, mes: Vec<Ident>, hosts: &HashMap<AccountId, String>) -> Vec<Person> {
     let mut seen = seen;
     seen.sort_by(|a, b| (&a.account, &a.id, a.code_host).cmp(&(&b.account, &b.id, b.code_host)));
@@ -85,7 +76,6 @@ pub fn people(seen: Vec<Ident>, mes: Vec<Ident>, hosts: &HashMap<AccountId, Stri
             None => all.push((i, me)),
         }
     }
-    // a seen identity is me when an account's own user has its id or login
     for (x, is_me) in &mut all {
         *is_me |= mes.iter().any(|m| {
             m.account == x.account && m.code_host == x.code_host && (m.id == x.id || same(&m.login, &x.login))
@@ -123,7 +113,6 @@ pub fn people(seen: Vec<Ident>, mes: Vec<Ident>, hosts: &HashMap<AccountId, Stri
             .map(|(i, _)| i)
             .filter(|i| !i.code_host)
             .chain(members.iter().map(|(i, _)| i).filter(|i| i.code_host));
-        // the key follows the tracker identity, so a saved filter survives a code host merging in
         let first = &members.iter().map(|(i, _)| i).find(|i| !i.code_host).unwrap_or(&members[0].0);
         out.push(Person {
             key: if me { "me".into() } else { format!("{}:{}", first.account, first.id) },
@@ -179,10 +168,6 @@ fn wait(
     }
 }
 
-/// Who a PR waits on: the reviewers still asked (since `waiting_since`), then the author when
-/// changes were requested (since that review).
-// shortcut: one `since` for every reviewer, because `Review` keeps a single request time; carry one
-// per reviewer if the chip must age them apart.
 pub fn review_waiting(r: &Review, people: &[Person]) -> Vec<Waiting> {
     let mut out: Vec<Waiting> = r
         .waiting_on
@@ -208,9 +193,6 @@ fn assigned_wait(t: &Ticket, people: &[Person]) -> Option<Waiting> {
     Some(wait(people, &t.r#ref.account, false, &a.id, WaitWhy::Assigned, None)).filter(|w| w.person != "me")
 }
 
-/// A PR row's waits, then Assigned from its linked `tickets`. A review wait on me is dropped on
-/// someone else's PR: the tab says it.
-/// Tickets by key (a key can repeat across accounts): review rows look up their linked keys.
 pub fn by_key(tickets: &[Ticket]) -> HashMap<&str, Vec<&Ticket>> {
     let mut out: HashMap<&str, Vec<&Ticket>> = HashMap::new();
     for t in tickets {
@@ -241,7 +223,6 @@ pub fn review_row_waiting(
     w
 }
 
-/// A ticket's waits: its main open PR's, then Assigned (a ticket not done, on someone but me).
 pub fn ticket_waiting(item: &TicketItem, reviews: &[Review], people: &[Person]) -> Vec<Waiting> {
     let mut out = item
         .prs
@@ -320,7 +301,6 @@ mod tests {
         assert_eq!(p.len(), 1);
         assert!(p[0].matched);
         assert_eq!(p[0].name, "Anna", "the tracker's display name wins");
-        // another host, same login: two strangers
         let seen = vec![
             id("jira", "j2", Some("anna-dev"), "Anna", None, false),
             id("gh", "anna-dev", Some("anna-dev"), "anna-dev", None, true),
@@ -407,7 +387,6 @@ mod tests {
             let w = review_row_waiting(&r, &HashMap::new(), &people);
             let got: Vec<_> = w.iter().map(|w| (w.name.as_str(), w.why, w.since.as_deref())).collect();
             let mut want = vec![("bob", WaitWhy::Review, Some("2026-09-28T10:00:00Z"))];
-            // a wait on me is shown on my PRs only
             if kind == ReviewKind::Authored {
                 want.push(("You", WaitWhy::Review, Some("2026-09-28T10:00:00Z")));
             }
@@ -449,7 +428,6 @@ mod tests {
         let w = ticket_waiting(&pr_item(&r.url), std::slice::from_ref(&r), &people);
         let got: Vec<_> = w.iter().map(|w| (w.name.as_str(), w.why)).collect();
         assert_eq!(got, [("bob", WaitWhy::Review), ("You", WaitWhy::Review), ("Anna", WaitWhy::Assigned)]);
-        // assigned to me: no Assigned wait; to nobody waiting on a PR: assigned only
         let mut mine = pr_item("https://elsewhere");
         mine.ticket.assignee = Some(User { id: "louis".into(), ..User::default() });
         let mut me_people = team();
@@ -461,7 +439,6 @@ mod tests {
         });
         assert!(ticket_waiting(&mine, &[], &me_people).is_empty());
         assert_eq!(ticket_waiting(&pr_item("https://elsewhere"), &[], &people).len(), 1);
-        // done: nothing to wait for
         let mut done = pr_item("https://elsewhere");
         done.ticket.status.category = StatusCategory::Done;
         assert!(ticket_waiting(&done, &[], &people).is_empty());

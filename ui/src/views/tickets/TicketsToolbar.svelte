@@ -9,12 +9,7 @@
   import TagFilter from '../tags/TagFilter.svelte';
   import { GROUP_BYS, SORTS, type GroupBy } from './group';
 
-  // The Tickets toolbar (DESIGN §6.8), in two groups. Left, what you look at: project, source, then whose
-  // tickets (the project scope is in the top bar, #429). Right, how it is arranged: one View menu (person, sprint, grouping, sort), the list/board
-  // toggle and Refresh. The text filter is in the shared filter bar below (#370). The pane owns the
-  // state and the keys; this only shows them.
   interface Props {
-    /** Who tabs, person and arrangement need a source. */
     hasSource: boolean;
     who: { id: Who; label: string; title?: string }[];
     whoTab: Who | null;
@@ -25,28 +20,22 @@
     showSprint: boolean;
     currentSprint: boolean;
     onsprint: () => void;
-    /** Source button text; `null` hides it (no choice to offer). */
     sourceText: string | null;
     sourceBtn?: HTMLElement;
     sourceOpen: boolean;
     onsource: () => void;
-    /** Sort applies to the list only. */
     list: boolean;
     groupBy: GroupBy;
     ongroup: (g: GroupBy) => void;
     sort: TicketSort;
     onsort: (s: TicketSort) => void;
-    /** The detail column beside the list (Space); `null` when the pane has no room for it. */
     split: boolean | null;
     onsplit: () => void;
-    /** List/board toggle: one source. */
     canBoard: boolean;
     mode: TicketsMode;
     onmode: (m: TicketsMode) => void;
     onrefresh: () => void;
-    /** When the list was last fetched (#372). */
     fetchedAt: number | null;
-    /** The list's ticket keys and the tag chip picked (#349). */
     tagKeys: readonly string[];
     tag: string | null;
     ontag: (name: string | null) => void;
@@ -103,7 +92,6 @@
   });
 
   const hasPeople = $derived(people.length > 1);
-  /** What narrows the list from inside the menu: the button says so while the menu is closed. */
   const narrowed = $derived(
     [
       person ? people.find((p) => p.value === person)?.label : '',
@@ -237,7 +225,6 @@
     />
   {/if}
   {#if fetchedAt}
-    <!-- shortcut: the age is computed on render (no timers), it ages with the next re-render. -->
     <span class="asof" data-testid="tickets-asof">{t('Updated {ago}', { ago: relativeTime(fetchedAt) })}</span
     >
   {/if}
@@ -251,7 +238,6 @@
 </header>
 
 <style>
-  /* A narrow pane wraps the toolbar to a second line rather than hiding controls; labels never wrap. */
   .bar {
     position: relative;
     flex-wrap: wrap;
@@ -297,7 +283,6 @@
     color: var(--ink-1);
   }
 
-  /* The View menu narrows the list: one accent dot says so without opening it. */
   .dot {
     width: 6px;
     height: 6px;
@@ -326,7 +311,6 @@
     animation: k-float-in var(--k-duration) var(--k-ease);
   }
 
-  /* In the menu the selects are full width; their labels stay for screen readers only (.k-toolbar). */
   .pop :global(.k-select),
   .pop :global(.k-select select) {
     width: 100%;

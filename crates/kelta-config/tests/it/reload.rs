@@ -45,20 +45,16 @@ fn invalid_edit_keeps_last_good_reports_position_and_recovers() {
     assert_eq!(issues.len(), 1);
     assert_eq!((issues[0].issue.line, issues[0].issue.col), (Some(3), Some(12)));
     assert!(issues[0].display().contains("config.toml:3:12"), "{}", issues[0].display());
-    // the on-disk text is exposed for the editor, the value stays last good
     let doc = svc.layer_get(Layer::Global, None, None).unwrap();
     assert!(doc.text.contains("= ="));
     assert_eq!(doc.value["terminal"]["font_size"], 14);
-    // the same broken file is not re-reported
     assert!(svc.reload().is_none());
 
-    // a schema error keeps the previous value as well
     std::fs::write(e.dirs.global_config(), "[terminal]\nfont_size = 400\n").unwrap();
     svc.reload();
     assert_eq!(svc.effective(None).terminal.font_size, 14.0);
     assert!(svc.issues()[0].issue.message.contains("maximum"), "{:?}", svc.issues());
 
-    // fixing the file applies it and clears the issues
     std::fs::write(e.dirs.global_config(), "[terminal]\nfont_size = 20\n").unwrap();
     let diff = svc.reload().unwrap();
     assert_eq!(diff.paths, vec!["terminal.font_size".to_owned()]);
@@ -92,7 +88,6 @@ fn project_files_come_and_go_on_reload() {
     let diff = svc.reload().unwrap();
     assert_eq!(diff.layers, vec![Layer::Project]);
     assert_eq!(svc.projects().len(), 1);
-    // a broken project edit keeps the previous project config and values
     let file = e.dirs.projects_dir().join("shop.toml");
     let text = read(&file).replace("font_size = 12", "font_size = = 12");
     std::fs::write(&file, text).unwrap();
@@ -114,7 +109,6 @@ fn directory_watch_delivers_a_single_debounced_change() {
     svc.watch(Box::new(move |d| {
         let _ = tx.send(d);
     }));
-    // a burst of editor-style saves (write temp + rename) inside one settle window
     for size in 14..18 {
         let tmp = e.dirs.config.join("config.toml.swp");
         std::fs::write(&tmp, format!("[terminal]\nfont_size = {size}\n")).unwrap();
@@ -128,14 +122,12 @@ fn directory_watch_delivers_a_single_debounced_change() {
         "burst must collapse into one notification"
     );
 
-    // an invalid save is reported through the same path and the last good value stays
     std::fs::write(e.dirs.global_config(), "[terminal\nfont_size = 1\n").unwrap();
     let diff = rx.recv_timeout(Duration::from_secs(10)).expect("invalid save reported");
     assert!(diff.paths.is_empty());
     assert_eq!(svc.effective(None).terminal.font_size, 17.0);
     assert_eq!(svc.issues()[0].issue.line, Some(1));
 
-    // new project files are picked up by the directory watch
     e.project("shop", "");
     let diff = rx.recv_timeout(Duration::from_secs(10)).expect("project file seen");
     assert_eq!(diff.layers, vec![Layer::Project]);

@@ -264,7 +264,6 @@ describe('phaseOf: the 18 rows of FLOW §2.2', () => {
     expect(at({ ci: 'pending', decision: 'review_required' }).detail).toBe(
       `#${n} checks pending · review required`,
     );
-    // A changes-requested review on an older commit waits for re-review.
     const stale = at({ ci: 'failure', decision: 'changes_requested', head_sha: 'b', decision_head: 'a' });
     expect([stale.id, stale.label]).toEqual(['checks_failed', 'Checks failed · review required']);
   });
@@ -417,7 +416,6 @@ describe('New comments (#208): the Fix with Claude watermark', () => {
       'fix',
       '3 unresolved threads',
     ]);
-    // 10:30+02:00 is 08:30Z: older as an instant, though later as a string.
     const before = item({ ...withPr, feedback_at: '2026-10-10T10:30:00+02:00' });
     expect(phaseOf(before, claude('done'), commented, git()).id).toBe('new_comments');
   });

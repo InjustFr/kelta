@@ -1,6 +1,3 @@
-//! Index over the generated JSON Schemas: `x-kelta-*` annotations per dotted path, cached
-//! validators and the `by_id` merge paths.
-
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -9,21 +6,13 @@ use serde_json::Value;
 
 use crate::path::join_path;
 
-/// Annotations that apply to one settings path (inherited from the nearest ancestor where
-/// the schema says so).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeInfo {
-    /// `x-kelta-scope` (nearest annotation; default `["global","project"]`).
     pub scope: Vec<String>,
-    /// `x-kelta-exec` on the node or any ancestor.
     pub exec: bool,
-    /// `x-kelta-restart` on the node or any ancestor.
     pub restart: bool,
-    /// `x-kelta-secret` on the node itself.
     pub secret: bool,
-    /// `x-kelta-merge = "by_id"` on the node itself.
     pub by_id: bool,
-    /// The path exists in the schema.
     pub known: bool,
 }
 
@@ -43,7 +32,6 @@ pub struct SchemaIndex {
 
 static INDEX: OnceLock<SchemaIndex> = OnceLock::new();
 
-/// Process-wide schema index (the schemas are compiled in).
 pub fn index() -> &'static SchemaIndex {
     INDEX.get_or_init(SchemaIndex::build)
 }
@@ -109,12 +97,10 @@ impl SchemaIndex {
         self.project_validator.as_ref()
     }
 
-    /// Dotted paths of keyed lists that merge by `id`.
     pub fn by_id_paths(&self) -> &HashSet<String> {
         &self.by_id
     }
 
-    /// Top-level setting keys (sections).
     pub fn top_level_keys(&self) -> Vec<String> {
         self.settings
             .get("properties")
@@ -123,7 +109,6 @@ impl SchemaIndex {
             .unwrap_or_default()
     }
 
-    /// Schema node at a path (maps resolve to their value schema).
     pub fn node(&self, path: &[String]) -> Option<&Value> {
         let mut cur = &self.settings;
         for seg in path {

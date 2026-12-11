@@ -1,10 +1,3 @@
-// Terminal channel frames (ARCHITECTURE §6.1) and ack batching.
-//
-// Frame = tag byte + payload. Data: raw PTY bytes → `term.write(bytes, () => ack(n))`. Snapshot:
-// ANSI repaint → full reset then write, ack. Exit: i32 LE exit code (`-1` = signal). Keyboard: u8
-// kitty keyboard flags (a Snapshot resets them to 0), not acknowledged.
-// Acks are batched per animation frame (`session_ack` with the summed bytes).
-
 import { FRAME_DATA, FRAME_EXIT, FRAME_KEYBOARD, FRAME_SNAPSHOT } from '$lib/gen/constants';
 
 import { frames as sharedFrames, type FrameScheduler } from './raf';
@@ -36,7 +29,6 @@ export function decodeFrame(frame: Uint8Array): DecodedFrame {
   }
 }
 
-/** Sums acknowledged bytes and sends one `session_ack` per animation frame. */
 export class AckBatcher {
   #pending = 0;
   #generation: number | null = null;
@@ -48,15 +40,10 @@ export class AckBatcher {
     this.#scheduler = scheduler;
   }
 
-  /** Bytes not yet sent. */
   get pending(): number {
     return this.#pending;
   }
 
-  /**
-   * Generation of the current attachment. Acks that accumulate before the attach resolves are held
-   * and sent once it is known; `reset()` (detach) drops acks of the previous attachment.
-   */
   setGeneration(generation: number | null): void {
     this.#generation = generation;
     if (generation !== null && this.#pending > 0) this.#scheduler.schedule(this, () => this.flush());
@@ -75,7 +62,6 @@ export class AckBatcher {
     this.#send(this.#generation, bytes);
   }
 
-  /** Drops pending acks (detach, generation change). */
   reset(): void {
     this.#pending = 0;
     this.#generation = null;
@@ -83,7 +69,6 @@ export class AckBatcher {
   }
 }
 
-/** The part of xterm the frame handler needs (also satisfied by `@xterm/headless`). */
 export interface TermSink {
   write(data: Uint8Array | string, callback?: () => void): void;
 }
@@ -97,7 +82,6 @@ export interface FrameHandlerOptions {
   onData?: (bytes: number) => void;
 }
 
-/** Applies decoded frames to a terminal. Create one per attachment; `close()` ignores later frames. */
 export class FrameHandler {
   #opts: FrameHandlerOptions;
   #closed = false;

@@ -15,14 +15,11 @@
   import { selectTicket } from '../work/selection.svelte';
   import TicketDetail from './TicketDetail.svelte';
 
-  // Standalone ticket pane: loads the ticket, then hands it to the embeddable `TicketDetail`.
   let { projectId, content, focused }: PaneProps<'ticket_detail'> = $props();
 
   const ref = $derived(content.ticket);
   const slot = $derived(tickets.details[ticketKey(ref)]);
   const detail = $derived(slot?.data ?? null);
-  /** A detail opened on its own has no list item: build one from `tracker_get` (it carries prs and caps),
-   *  with the sources of a loaded list that has the ticket (its status colour follows them). */
   const listed = $derived(
     Object.values(tickets.lists)
       .flatMap((l) => l.data?.items ?? [])
@@ -47,14 +44,12 @@
     const r = ref;
     untrack(() => {
       void tickets.loadDetail(r);
-      // Opened: no longer New (#145).
       nextUp.markSeen(r);
     });
   });
 
   $effect(() => {
     if (!focused) return;
-    // A standalone ticket has no project of its own: start work must not default to the pane's (SPEC §3.1).
     selectTicket(ref, null);
     return () => selectTicket(null, null);
   });

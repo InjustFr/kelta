@@ -1,8 +1,3 @@
-// Palette items (SPEC §1, #660): with an empty query Recent (the last actions run), then three sections, Work (work items, sessions, runs and projects), Actions
-// (actions, tools, plugin commands) and Settings (the few keys a person searches for), plus Tickets and
-// Pull requests while tracker views are on. All but tickets (`tracker_search`) are built synchronously
-// from the stores. Every item carries its own `run`.
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import { dispatch, hasAction } from '$lib/actions';
 import { settingsSections } from '$app/registry';
@@ -55,28 +50,19 @@ export interface PaletteItem {
   group: PaletteGroup;
   label: string;
   detail?: string;
-  /** Project name, its own column (#660). */
   project?: string;
-  /** Extra words matched by the query, not shown. */
   keywords?: string;
   kbd?: string;
   icon?: string;
-  /** A tool that is not installed: ranked after every installed match. */
   missing?: boolean;
-  /** Shown as a StateIcon in place of the object icon. */
   state?: RunState;
-  /** The row's word when it is not the state's (Review ready). */
   word?: string;
-  /** A settings key's current value (All projects), shown at the row's end. */
   value?: string;
-  /** An on/off setting: drawn as a switch, ↵ flips it. */
   checked?: boolean;
-  /** ⌘↵: the alternative to `run` (a setting: open it in Settings). */
   open?: () => void;
   run: () => void | Promise<void>;
 }
 
-/** Display order of the sections when the query is empty (headers are translated where shown). */
 export const GROUP_ORDER: readonly PaletteGroup[] = [
   msg('Recent'),
   msg('Work'),
@@ -86,7 +72,6 @@ export const GROUP_ORDER: readonly PaletteGroup[] = [
   msg('Settings'),
 ];
 
-/** Query prefixes that narrow the palette to their groups (`# 311`, `!311`, `>split`, `,wip`). */
 const PREFIXES: Record<string, readonly PaletteGroup[]> = {
   '#': ['Tickets'],
   '!': ['Pull requests'],
@@ -94,19 +79,16 @@ const PREFIXES: Record<string, readonly PaletteGroup[]> = {
   ',': ['Settings'],
 };
 
-/** The groups a query's prefix narrows to (null: every group) and the text left to match. */
 export function parseQuery(query: string): { groups: readonly PaletteGroup[] | null; text: string } {
   const q = query.trimStart();
   const groups = PREFIXES[q[0] ?? ''];
   return groups ? { groups, text: q.slice(1).trim() } : { groups: null, text: q.trim() };
 }
 
-/** Text matched against the query. */
 export function itemText(item: PaletteItem): string {
   return `${item.label} ${item.detail ?? ''} ${item.project ?? ''} ${item.keywords ?? ''}`;
 }
 
-/** Detail segments are separated by space, not middle dots (DESIGN §3). */
 const SEP = '\u2002\u2002';
 
 const asRow = (r: BaseRow): Pick<PaletteItem, 'state' | 'word'> =>
@@ -118,11 +100,9 @@ function projectName(id: ProjectId): string {
 
 function sessionDetail(s: SessionInfo): string {
   const kind = sessionKindName(s.kind);
-  // The kind only adds information when the session was renamed ("claude" titled "claude" says it twice).
   return [kind === s.name ? null : kind, reasonOf(s)].filter(Boolean).join(SEP);
 }
 
-/** A Claude session with no row has no status: only Asks you, Working and Failed show; a shell shows its icon unless it failed (DIRECTION §7). */
 const shownOnSession = (s: SessionInfo): boolean =>
   s.kind.type === 'claude' ? !['turn', 'finished'].includes(stateOf(s)) : !!s.exit_code;
 
@@ -147,13 +127,11 @@ export function sessionItems(all: BaseRow[] = homeRows(Date.now(), true)): Palet
       detail: sessionDetail(s) || undefined,
       project: projectName(s.project_id),
       icon: sessionIcon(s.kind),
-      // Shells and editors show their object icon unless they failed (DIRECTION §7).
       ...(shownOnSession(s) ? { state: stateOf(s) } : {}),
       run: () => void revealSession(s.id),
     }));
 }
 
-/** A work item's state: its most urgent Claude session's (GROUPS order = nav.ts tabState's URGENCY, as its sidebar tab); none without one. */
 function workState(w: WorkItem): RunState | undefined {
   const states = w.session_ids.flatMap((id) => {
     const s = sessions.get(id);
@@ -165,7 +143,6 @@ function workState(w: WorkItem): RunState | undefined {
 const nonRunFirst = (a: BaseRow, b: BaseRow): number =>
   Number(isRunRow(a)) - Number(isRunRow(b)) || GROUPS.indexOf(a.state) - GROUPS.indexOf(b.state);
 
-/** One row per work (#872): a run joins the Home row that carries it, else the unfinished work of its ticket; a work with no Home row opens as before. */
 export function workItems(
   all: BaseRow[] = homeRows(Date.now(), true),
   home: BaseRow[] = homeRows(Date.now()),
@@ -218,14 +195,12 @@ export function workItems(
           project: projectName(w.project_id),
           icon: 'git-branch',
           state: workState(w),
-          // work_resume recreates a closed tab and resumes Claude.
           run: () => void goToWork(w),
         };
       }),
   ];
 }
 
-/** Every project, open or closed (a closed one reopens, #363); onpick (ui.pickProject): no Home, the pick handed over. */
 export function projectItems(onpick?: (id: ProjectId) => void): PaletteItem[] {
   return projects.list
     .filter((p) => !onpick || !p.builtin)
@@ -256,7 +231,6 @@ export function actionItems(): PaletteItem[] {
   return ACTIONS.filter(
     (a) =>
       a.context !== 'external' &&
-      // #502: only on a live Claude in no work item, as the sidebar menu.
       (a.id !== 'session.make_work' || (focused !== null && canMakeWorkItem(focused))) &&
       ![
         'palette.open',
@@ -265,7 +239,7 @@ export function actionItems(): PaletteItem[] {
         'page.new',
         'session.new',
         'tickets.refresh',
-      ].includes(a.id) && // they open this palette (#660) or New work (#767); refresh needs the focused list
+      ].includes(a.id) &&
       !a.id.startsWith('project.goto.') &&
       !a.id.startsWith('tool.goto.') &&
       hasAction(a.id) &&
@@ -315,11 +289,6 @@ export function newWorkItem(text: string): PaletteItem {
   };
 }
 
-/**
- * The ctx a command runs with, `null` when it does not apply. Ticket/review/work commands need their
- * subject: a ticket/review detail pane or the focused work item; none on lists or in a global view
- * (the focused pane would be the hidden project's).
- */
 function commandCtx(cmd: CommandDef): Partial<TemplateCtx> | null {
   if (!cmd.enabled) return null;
   const pane = focusedPane();
@@ -341,7 +310,6 @@ function commandCtx(cmd: CommandDef): Partial<TemplateCtx> | null {
   }
 }
 
-/** Commands from config and enabled plugins (`plugin.command.<id>` handled by L8). */
 export function commandItems(): PaletteItem[] {
   const out: PaletteItem[] = [];
   const add = (cmd: CommandDef, origin: string): void => {
@@ -370,7 +338,6 @@ export function commandItems(): PaletteItem[] {
       }
     }
     for (const s of p.contributes.screens) {
-      // `<plugin>/open:<screen>` is generated by the backend; global screens open on Home.
       const project = s.scope === 'global' ? (projects.home?.id ?? 'home') : projects.activeId;
       out.push({
         id: `command:${p.name}:${p.id}/open:${s.id}`,
@@ -388,7 +355,6 @@ export function commandItems(): PaletteItem[] {
   return out;
 }
 
-/** `[[workflows]]` with `on = "global"` (#355): a run with no ticket, in the active project. */
 export function workflowItems(): PaletteItem[] {
   const project = projects.activeId;
   if (!project) return [];
@@ -402,14 +368,12 @@ export function workflowItems(): PaletteItem[] {
   }));
 }
 
-/** A key's value as its palette row shows it; lists, maps and secrets show none (Settings does). */
 function valueText(f: LeafField, v: JsonValue | undefined): string | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   if (f.kind === 'enum') return enumOptions(f.node, f.path).find((o) => o.value === v)?.label;
   return f.kind === 'int' || f.kind === 'float' || f.kind === 'string' ? String(v) : undefined;
 }
 
-/** The settings a person looks for from ⌘K (#660); the full list stays in Settings. */
 const PALETTE_KEYS: readonly string[] = [
   'app.theme',
   'terminal.font_family',
@@ -419,14 +383,13 @@ const PALETTE_KEYS: readonly string[] = [
 ];
 const PALETTE_SECTIONS: readonly string[] = ['keys', 'notifications'];
 
-/** Those few keys and sections of the loaded schema (label and help as in Settings), then the Changed by you and file rows. */
 export function settingsItems(): PaletteItem[] {
   const linux = currentPlatform() === 'linux';
   const sections = settingsSections.filter(
     (s) => (!s.platform || (s.platform === 'linux') === linux) && sectionShown(s.id),
   );
   const schema = settings.schema.data as unknown as SchemaNode | null;
-  const current = settings.value() as unknown as JsonValue | null; // All projects: the layer ⌘K's switch writes
+  const current = settings.value() as unknown as JsonValue | null;
   const keys = schema
     ? sections.flatMap((s) =>
         leafFields(schema, SECTION_ROOTS[s.id] ?? [])
@@ -508,7 +471,6 @@ export function reviewItems(): PaletteItem[] {
   return out;
 }
 
-/** Verbs are offered on the best hits only: 4 rows for each of 20 hits would bury everything else. */
 const VERB_HITS = 3;
 
 function openTicket(hit: TicketItem): void {
@@ -542,7 +504,6 @@ function ticketVerbs(hit: TicketItem): PaletteItem[] {
     verb('move', t('Move {key} to…', { key: ref.key }), () =>
       ui.openSheet('tickets.move', { ticket: hit.ticket, project_id: project }),
     ),
-    // A tracker that cannot assign from Kelta (caps) offers no assign verb.
     ...(hit.caps.assign
       ? [
           verb('assign', t('Assign {key} to me', { key: ref.key }), async () => {
@@ -594,12 +555,9 @@ export function rememberRecent(id: string): void {
       RECENT_KEY,
       JSON.stringify([id, ...recentIds().filter((r) => r !== id)].slice(0, 5)),
     );
-  } catch {
-    // storage unavailable: no recents for this window
-  }
+  } catch {}
 }
 
-/** The last actions run that still exist, most recent first. */
 export function recentItems(all: readonly PaletteItem[]): PaletteItem[] {
   return recentIds().flatMap((id) => {
     const item = all.find((i) => i.id === id);
@@ -607,7 +565,6 @@ export function recentItems(all: readonly PaletteItem[]): PaletteItem[] {
   });
 }
 
-/** Every synchronous item in display order: Work by state (Needs you first, as Home's GROUPS), then projects; Actions; Settings. */
 export function buildItems(): PaletteItem[] {
   const urgency = (i: PaletteItem): number => (i.state ? GROUPS.indexOf(i.state) : GROUPS.length);
   const now = Date.now();

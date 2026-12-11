@@ -1,6 +1,3 @@
-//! Install from a directory, a tarball and a git tag; SHA-256 check; uninstall; enable/disable;
-//! dev paths; the hello-screen preview used by the UI e2e.
-
 use crate::common;
 
 use std::process::Command;
@@ -36,7 +33,6 @@ async fn inspect_shows_permissions_in_plain_language_and_install_checks_the_hash
     let list = env.host.plugins().await.unwrap();
     assert_eq!(list.len(), 1);
 
-    // Re-inspecting the installed plugin warns that it replaces it.
     let again = env.host.inspect(&hello()).await.unwrap();
     assert!(again.warnings.iter().any(|w| w.starts_with("Replaces the installed version")));
 
@@ -57,7 +53,6 @@ async fn hello_screen_preview_matches_the_ui_e2e_fixture() {
     if std::env::var_os("KELTA_UPDATE_FIXTURES").is_some() {
         std::fs::write(&path, &json).unwrap();
     }
-    // Compared as JSON: the committed file is formatted by prettier (ui lint).
     let committed: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(
@@ -101,7 +96,6 @@ async fn installs_from_a_tarball_and_rejects_unsafe_archives() {
     assert!(status.success());
     assert_eq!(env.host.inspect(plain.to_str().unwrap()).await.unwrap().sha256, p.sha256);
 
-    // An archive with `..` entries is refused before extraction.
     let evil_src = work.path().join("evil");
     std::fs::create_dir_all(evil_src.join("p")).unwrap();
     std::fs::write(evil_src.join("x.txt"), "x").unwrap();

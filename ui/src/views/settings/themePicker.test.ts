@@ -1,4 +1,3 @@
-// Settings → General theme picker: keyboard browsing, slot writes, deleting and importing a theme.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 

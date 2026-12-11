@@ -1,5 +1,3 @@
-//! Claude IDE bridge: handshake (token, Origin), lock file lifecycle and stale cleanup, tool routing.
-
 use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
@@ -83,7 +81,6 @@ async fn handshake_needs_the_token_and_no_origin() {
     .await;
     let v = recv(&mut ws).await;
     assert_eq!(v["result"]["protocolVersion"], "2025-06-18");
-    // notifications get no answer; the next reply is the tools/list one
     send(&mut ws, json!({"jsonrpc":"2.0","method":"notifications/initialized"})).await;
     send(&mut ws, json!({"jsonrpc":"2.0","id":2,"method":"tools/list"})).await;
     let v = recv(&mut ws).await;
@@ -103,7 +100,6 @@ async fn lock_file_lifecycle_and_stale_cleanup() {
     let claude = e.tmp.path().join("claude");
     let ide = claude.join("ide");
     std::fs::create_dir_all(&ide).unwrap();
-    // a pid that is certainly gone: a child we already reaped
     let mut child = std::process::Command::new("true").spawn().unwrap();
     let dead = child.id();
     child.wait().unwrap();
@@ -124,12 +120,10 @@ async fn lock_file_lifecycle_and_stale_cleanup() {
     }
     assert!(lock(&claude, port).exists());
 
-    // Re-open replaces the previous bridge (and its lock file).
     let port2 = e.server.ide_open(&sid, &claude, vec![]).unwrap();
     assert!(!lock(&claude, port).exists());
     assert!(lock(&claude, port2).exists());
 
-    // Session end: lock removed, listener closed.
     e.server.unregister_session(&sid);
     assert!(!lock(&claude, port2).exists());
     let mut closed = false;

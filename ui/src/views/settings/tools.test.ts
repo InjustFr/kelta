@@ -1,4 +1,3 @@
-// Settings > Tools quick form (Add tool) against the mock transport, plus its pure helpers.
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

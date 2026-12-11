@@ -1,10 +1,3 @@
-//! # kelta-proto
-//!
-//! The frozen contract shared by every Kelta crate (ARCHITECTURE §3-§6, §10; SETTINGS.md; PLUGINS.md):
-//! ids, DTOs, IPC types, `UiEvent`/`BusEvent`, settings structs (+ `Default`, `JsonSchema`),
-//! plugin/tool/trigger types, hook payloads, terminal frame constants, the ActionId catalog,
-//! service traits and `KeltaError`.
-
 pub mod actions;
 pub mod api;
 pub mod codehost;
@@ -30,10 +23,8 @@ pub mod typescript;
 
 pub use error::{ErrorCode, KeltaError, Result};
 
-/// Crate version of the Kelta contract.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Current time as RFC 3339 (UTC).
 pub fn now_rfc3339() -> String {
     time::OffsetDateTime::now_utc()
         .format(&time::format_description::well_known::Rfc3339)
@@ -50,7 +41,6 @@ pub fn later_rfc3339(a: Option<String>, b: Option<String>) -> Option<String> {
     if at(&b) > at(&a) { b } else { a.or(b) }
 }
 
-/// Everything most crates need.
 pub mod prelude {
     pub use crate::api::*;
     pub use crate::codehost::*;

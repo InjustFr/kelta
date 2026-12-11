@@ -33,7 +33,6 @@
   import TagChips from '../tags/TagChips.svelte';
   import TagMenu from '../tags/TagMenu.svelte';
 
-  /** `embedded`: the Reviews split view's column; the list owns `Esc` and the focus. */
   let {
     projectId,
     content,
@@ -44,10 +43,8 @@
   const slot = $derived(reviews.details[reviewKey(ref)]);
   const detail = $derived(slot?.data ?? null);
   const rv = $derived(detail?.review ?? null);
-  /** The commit shown on screen: the only value `Approve` ever sends. */
   const shownSha = $derived(rv?.head_sha ?? null);
 
-  /** Line comments waiting in my pending review; a / c / ⇧C publish them with the decision. */
   const pendingCount = $derived(detail?.pending_comments ?? 0);
 
   let changed = $state(false);
@@ -55,10 +52,8 @@
   let dialog = $state<'comment' | 'changes' | null>(null);
   let root = $state<HTMLDivElement>();
   let tagMenu = $state<{ x: number; y: number } | null>(null);
-  /** The brief shows every action (`.`). */
   let more = $state(false);
 
-  /** The Tags menu opens under its button, or the brief's top when it waits behind "more". */
   function openTags(): void {
     const r = (root?.querySelector('[data-key="t"]') ?? root)?.getBoundingClientRect();
     tagMenu = { x: r?.left ?? 40, y: (r?.top ?? 40) + Math.min(r?.height ?? 0, 32) + 2 };
@@ -68,7 +63,6 @@
     const r = ref;
     untrack(() => reviews.markSeen(r));
     if (!embedded) return void untrack(() => reviews.loadDetail(r));
-    // Walking the list with j/k: only the row that stays 150 ms loads (the `{#key}` teardown cancels).
     const t = setTimeout(() => void reviews.loadDetail(r), 150);
     return () => clearTimeout(t);
   });
@@ -115,10 +109,8 @@
     if (rv) openExternal({ url: rv.url }).catch((err) => toasts.error(err, t('Open in browser')));
   }
 
-  /** My own PR: fixed through its work item, never approved here (FLOW §4.2). */
   const own = $derived(rv?.kind === 'authored');
 
-  /** After the primary (Review locally, Go to work item on mine), in likely order. */
   const briefActions = $derived.by((): BriefAction[] => {
     if (!rv) return [];
     const r = rv;
@@ -137,7 +129,6 @@
         ...tail,
       ];
     return [
-      // One verb per letter (#417): `c` comments here as in every list, `⇧C` asks for changes.
       { key: 'a', label: t('Approve'), run: approve },
       { key: 'c', label: t('Comment'), run: () => (dialog = 'comment') },
       { key: 'shift+c', label: t('Request changes'), run: () => (dialog = 'changes') },
@@ -201,7 +192,6 @@
   });
 </script>
 
-<!-- Window focus re-reads the PR: my review state, its head and my pending comments (no polling). -->
 <svelte:window onfocus={() => void reviews.loadDetail(ref)} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -463,14 +453,12 @@
     color: var(--ink-1);
   }
 
-  /* The split view's column paints the surface and scrolls (base.css .k-split-side). */
   .embedded {
     height: auto;
     overflow: visible;
     background: none;
   }
 
-  /* Split view: list and detail share one pane, so mark which side has the keys (DESIGN §7). */
   .embedded:focus-visible {
     box-shadow: inset 2px 0 0 var(--k-focus);
   }
@@ -523,7 +511,6 @@
     margin: 0;
   }
 
-  /* Before merging: the description's deploy steps, on the warning surface so they are not missed. */
   .heads {
     background: var(--surface-3);
   }
@@ -625,7 +612,6 @@
     gap: var(--k-space-2);
   }
 
-  /* Long paths keep their file name: the directory is cut at its start. */
   .path {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -695,7 +681,6 @@
     color: var(--ink-3);
   }
 
-  /* What Review locally does (#419), under the buttons. */
   .hint {
     margin: 0;
     font-size: var(--k-font-size-sm);

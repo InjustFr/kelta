@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Install a plugin (PLUGINS §4): plugin_inspect shows the manifest, its permissions in plain
-  // words, warnings and the SHA-256; Install grants exactly the listed permissions.
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 

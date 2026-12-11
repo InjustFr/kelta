@@ -1,6 +1,3 @@
-// The catalog check (#344): every message the source passes to `t` / `tn` / `msg`, every settings label
-// and description the schema generates, and every action name must be translated in fr.json and de.json,
-// with the same `{placeholders}`. Keys no longer used fail too, so the catalogs stay in step.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -71,7 +68,6 @@ function schemaStrings(node: unknown, out: Set<string>): void {
   Object.values(n).forEach((v) => schemaStrings(v, out));
 }
 
-/** Every key the UI translates: `[key, plural]`. */
 function usedKeys(): { keys: Map<string, boolean>; templates: string[] } {
   const keys = new Map<string, boolean>();
   const templates: string[] = [];
@@ -117,7 +113,6 @@ describe('i18n catalogs', () => {
         else if (plural !== (typeof v === 'object'))
           problems.push(`${plural ? 'not plural' : 'plural'}: ${key}`);
         else {
-          // `tn` always passes `{n}`; a plural `one` form may spell the count out ("une session").
           const allowed = new Set([...placeholders(key), ...(plural ? ['{n}'] : [])]);
           const forms = typeof v === 'object' ? [v.one, v.other] : [v];
           for (const f of forms) {

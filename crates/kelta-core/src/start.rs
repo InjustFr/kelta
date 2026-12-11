@@ -1,5 +1,3 @@
-//! Which project a start runs in (SPEC §3.1): the default and the choices of the Start sheet.
-
 use std::collections::BTreeMap;
 
 use kelta_proto::error::KeltaError;
@@ -15,27 +13,19 @@ use crate::Core;
 use crate::feeds::uses_account;
 use crate::store::q;
 
-/// `ui_state` key of the last picked start options, a JSON map `PlanOptions.key` → values (#357).
 const OPTIONS_KEY: &str = "start_options";
 
-/// A start's project, the route's repo, and `true` = only a guess.
 type Target = (ProjectId, Option<String>, bool);
 
-/// A ticket's source for rules 3-5: its id, the projects it feeds and the route the ticket matches
-/// (project, repo).
 #[derive(Debug, Default)]
 struct SourceHint {
     id: String,
     projects: Vec<ProjectId>,
     route: Option<(ProjectId, Option<String>)>,
-    /// The matched route's options and their `PlanOptions.key`, when it declares some.
     route_options: Option<(String, Vec<StartOption>)>,
 }
 
 impl Core {
-    /// `work_plan`: the plan in the default project (`project` is an explicit pick), with the choices.
-    /// `source_id` is the ticket's source as the clicked row lists it (`TicketItem.source_ids`).
-    /// `another`: Start another PR on a ticket that has work (#456).
     pub async fn work_plan(
         &self,
         project: Option<ProjectId>,
@@ -57,20 +47,16 @@ impl Core {
             .plan_with_repo(&project, source, repo, another, hint.as_ref().map(|h| h.id.as_str()))
             .await?;
         plan.project_choices = choices;
-        // The route's options follow its project, like its repo.
         let route_options = hint
             .as_ref()
             .filter(|h| h.route.as_ref().is_some_and(|(p, _)| p == &plan.project_id))
             .and_then(|h| h.route_options.clone());
         plan.ticket_source = hint.map(|h| h.id);
-        // One choice: nothing to confirm (the sheet shows no Project field).
         plan.project_guessed = guessed && plan.existing.is_none() && plan.project_choices.len() > 1;
         self.plan_options(&mut plan, route_options).await?;
         Ok(plan)
     }
 
-    /// `work_start`: remembers the plan's picked options for the next start of its route or
-    /// template, then starts.
     pub async fn work_start(&self, plan: StartWorkPlan) -> Result<WorkItem, KeltaError> {
         if let Some(o) = &plan.options {
             let mut all = self.remembered_options().await?;
@@ -86,8 +72,6 @@ impl Core {
         Ok(v.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
     }
 
-    /// The route's options, else the default template's, with the last picks applied to the prompt;
-    /// none declared leaves the plan as it was (an `{options}` in the prompt renders empty).
     async fn plan_options(
         &self,
         plan: &mut StartWorkPlan,
@@ -111,14 +95,10 @@ impl Core {
         Ok(())
     }
 
-    /// The project a ticket's background run goes to (#233): the start-work rules, no plan built.
     pub(crate) async fn ticket_project(&self, ticket: &TicketRef) -> Result<ProjectId, KeltaError> {
         self.ticket_project_in(ticket, None).await
     }
 
-    /// `ticket_project` with the caller's pick (quick capture files a ticket in a project: a ticket filed a
-    /// moment ago is in no feed cache, so the rules alone could pick another). A pick that cannot host a
-    /// start (closed, no repository) is refused instead of silently replaced.
     pub(crate) async fn ticket_project_in(
         &self,
         ticket: &TicketRef,
@@ -134,8 +114,6 @@ impl Core {
         Ok(project)
     }
 
-    /// SPEC §3.1 for a ticket or a PR: the default (project, route repo, guessed), the choices and
-    /// the ticket's source.
     async fn plan_target(
         &self,
         project: Option<&ProjectId>,
@@ -164,11 +142,9 @@ impl Core {
             }
             WorkSource::Branch { .. } => None,
         };
-        // The source's projects first (stable: the others keep the config order).
         if let Some(h) = &hint {
             choices.sort_by_key(|p| h.projects.iter().position(|x| x == p).unwrap_or(usize::MAX));
         }
-        // A removed project (or one without a repository) keeps its work items but cannot host a start.
         let mut items = self.store.call(|c| q::work_list(c, None)).await?;
         items.retain(|w| configs.iter().any(|p| p.id == w.project_id && !p.repos.is_empty()));
         let active = self.active_project();
@@ -176,9 +152,6 @@ impl Core {
         Ok((target, choices, hint))
     }
 
-    /// The ticket's source (`source_id` when it still exists, else a guess), and the route it
-    /// matches from the cached ticket, else the tracker's (a failed fetch matches no route: the
-    /// plan reports it).
     async fn source_hint(
         &self,
         t: &TicketRef,
@@ -210,24 +183,18 @@ impl Core {
     }
 }
 
-/// No row to say (CLI, background runs): the source using `account`; when several do, the first
-/// listing the ticket (`listed_in`, from the cached views), else the first in config order.
 fn source_of<'a>(sources: &'a [Source], account: &AccountId, listed_in: &[String]) -> Option<&'a Source> {
     let mut using = sources.iter().filter(|s| uses_account(s, account));
     let first = using.clone().next()?;
     Some(using.find(|s| listed_in.contains(&s.id)).unwrap_or(first))
 }
 
-/// The first route of `s` the ticket matches (component, label or type): its index, project and repo.
 fn route_for(s: &Source, t: &Ticket) -> Option<(usize, (ProjectId, Option<String>))> {
     let i = s.routes.iter().position(|r| r.r#match.matches(t.kind.as_deref(), &t.labels))?;
     let r = &s.routes[i];
     Some((i, (r.project.clone(), Some(r.repo.clone()).filter(|x| !x.is_empty()))))
 }
 
-/// Rules of SPEC §3.1, first match wins: the project, the route's repo when the project is the
-/// route's, and `true` = only a guess. `choices` are the open projects with a repository (for a PR,
-/// those that bind its repository).
 fn default_project(
     source: &WorkSource,
     caller: Option<&ProjectId>,
@@ -236,7 +203,6 @@ fn default_project(
     hint: Option<&SourceHint>,
     active: &ProjectId,
 ) -> Result<Target, KeltaError> {
-    // 1. Where its unfinished work item lives, closed project included (Resume opens it).
     if let Some(w) = existing_for(items, source) {
         return Ok((w.project_id.clone(), None, false));
     }
@@ -262,7 +228,6 @@ fn default_project(
                 ));
             }
             let route = hint.and_then(|h| h.route.clone()).filter(|(p, _)| choices.contains(p));
-            // 4. My last pick for a ticket of this source.
             let last = || {
                 let id = hint.map(|h| h.id.as_str())?;
                 items
@@ -272,14 +237,12 @@ fn default_project(
                     .max_by(|a, b| a.created_at.cmp(&b.created_at))
                     .map(|w| w.project_id.clone())
             };
-            // 5. The source's open projects: a guess when there are several.
             let fed = || {
                 let fed: Vec<&ProjectId> = hint
                     .map(|h| h.projects.iter().filter(|p| choices.contains(p)).collect())
                     .unwrap_or_default();
                 fed.first().map(|p| ((*p).clone(), fed.len() > 1))
             };
-            // 2. explicit pick, 3. route, 4, 5, 6. the active project, a guess.
             let (project, guessed) = caller
                 .or_else(|| route.as_ref().map(|(p, _)| p.clone()))
                 .or_else(last)
@@ -295,7 +258,6 @@ fn default_project(
     }
 }
 
-/// An invalid start whose toast offers the fix (`detail.action`, run by the UI action registry).
 fn refused(
     message: impl Into<String>,
     label: &str,
@@ -328,7 +290,6 @@ mod tests {
         WorkSource::Review { review: samples::review_ref() }
     }
 
-    /// A work item in `project` on `key` (account of the sample ticket), created at `at`.
     fn item(project: &str, key: &str, at: &str, finished: bool) -> WorkItem {
         let mut w = samples::work_item();
         w.project_id = p(project);
@@ -340,7 +301,6 @@ mod tests {
         w
     }
 
-    /// A finished item on a ticket of source `src` (`None` = started before sources were stored).
     fn picked(project: &str, at: &str, src: Option<&str>) -> WorkItem {
         let mut w = item(project, "X-1", at, true);
         w.ticket_source = src.map(Into::into);
@@ -412,12 +372,10 @@ mod tests {
             pick(&ticket(), Some("blog"), &[], &["shop", "blog"], Some(&h)).unwrap(),
             (p("blog"), None, false)
         );
-        // the route's repo follows its project
         assert_eq!(
             pick(&ticket(), Some("shop"), &[], &["shop", "blog"], Some(&h)).unwrap(),
             (p("shop"), Some("web".into()), false)
         );
-        // a closed pick is no choice
         assert_eq!(
             pick(&ticket(), Some("gone"), &[], &["shop", "blog"], None).unwrap(),
             (p("shop"), None, true)
@@ -456,7 +414,6 @@ mod tests {
             pick(&ticket(), None, &items, &["shop", "blog"], Some(&h)).unwrap(),
             (p("blog"), None, false)
         );
-        // a route without a repo still picks its project
         let h = hint("product", &["shop", "blog"], Some(("blog", "")));
         assert_eq!(
             pick(&ticket(), None, &[], &["shop", "blog"], Some(&h)).unwrap(),
@@ -466,7 +423,6 @@ mod tests {
 
     #[test]
     fn ticket_rule_4_last_pick_per_source() {
-        // two sources on one account stay apart
         let items = [
             picked("blog", "2026-01-01", Some("product")),
             picked("shop", "2026-02-01", Some("product")),
@@ -536,9 +492,7 @@ mod tests {
         let mut w = item("closed", "X-1", "2026-01-01", false);
         w.ticket = None;
         w.review = Some(samples::review_ref());
-        // 1. its work item's project
         assert_eq!(pick(&review(), Some("shop"), &[w], &["shop"], None).unwrap(), (p("closed"), None, false));
-        // 2. the caller's project when it binds the repo, 3. else the first that does
         assert_eq!(
             pick(&review(), Some("blog"), &[], &["shop", "blog"], None).unwrap(),
             (p("blog"), None, false)

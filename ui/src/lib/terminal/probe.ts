@@ -1,8 +1,3 @@
-// Linux first-run renderer probe (ARCHITECTURE §9.2): a 2 s scroll test per renderer. When WebGL
-// renders ≥ 55 fps while the DOM renderer stays under 45 fps, a toast offers switching. The result
-// is remembered so the probe runs once; it is stored in the webview's localStorage because the
-// contract has no command for the SQLite app state (see docs/contract-requests/L2.md).
-
 import { Terminal } from '@xterm/xterm';
 
 import { measureFps } from './raf';
@@ -29,9 +24,7 @@ export function probeDone(): boolean {
 function remember(result: ProbeResult): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
-  } catch {
-    // storage unavailable: the probe may run again next start
-  }
+  } catch {}
 }
 
 async function scrollTest(webgl: boolean): Promise<number> {
@@ -57,14 +50,12 @@ async function scrollTest(webgl: boolean): Promise<number> {
 
 export interface ProbeOptions {
   platform: 'macos' | 'linux';
-  /** `terminal.renderer`: only `auto` is probed. */
   renderer: string;
   onSuggest: (result: ProbeResult) => void;
 }
 
 let started = false;
 
-/** Runs the probe once per install, on Linux with `renderer = auto`, outside automation. */
 export async function maybeRunRenderProbe(options: ProbeOptions): Promise<ProbeResult | null> {
   if (started || probeDone()) return null;
   if (options.platform !== 'linux' || options.renderer !== 'auto') return null;

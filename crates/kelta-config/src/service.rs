@@ -1,11 +1,3 @@
-//! `ConfigService`: layer loading, merge, validation, last-good state and change notification.
-//!
-//! Every disk read goes through [`ConfigService::build`], which produces a complete candidate
-//! [`Inner`]: files whose content hash is unchanged are reused (this is also how the echo of our
-//! own atomic writes is ignored), invalid files keep their last good value, and a merged result
-//! that fails semantic validation reverts the changed layers. [`ConfigService::commit`] swaps
-//! the candidate in and notifies `watch` callbacks.
-
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -28,10 +20,8 @@ use crate::schema_info::index;
 use crate::toml_io::{self, Parsed, read_optional, sha256_hex};
 use crate::validate::{self, RawIssue};
 
-/// Change callback registered with [`ConfigService::watch`].
 pub type OnChange = Box<dyn Fn(SettingsDiff) + Send + Sync>;
 
-/// A validation problem attributed to a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigIssue {
     pub file: PathBuf,
@@ -39,7 +29,6 @@ pub struct ConfigIssue {
 }
 
 impl ConfigIssue {
-    /// `file:line:col message` as shown in toasts.
     pub fn display(&self) -> String {
         let loc = match (self.issue.line, self.issue.col) {
             (Some(l), Some(c)) => format!(":{l}:{c}"),
@@ -69,16 +58,13 @@ impl FileKind {
     }
 }
 
-/// One TOML file of a layer.
 #[derive(Clone, Debug)]
 pub(crate) struct FileLayer {
     pub path: PathBuf,
     pub exists: bool,
     pub text: String,
     pub hash: String,
-    /// Last good parsed value (a JSON object).
     pub value: Value,
-    /// Whether the current text is valid.
     pub valid: bool,
     pub issues: Vec<ValidationIssue>,
 }
@@ -104,8 +90,6 @@ pub(crate) struct Computed {
 }
 
 impl Computed {
-    /// `sources` plus the deprecated `[project.tracker]` blocks (#264): folded once per build, so
-    /// core and the UI read the same list. Idempotent (an already folded block only joins its source).
     fn with_legacy_trackers(&self, legacy: &[ProjectConfig]) -> Self {
         let mut settings = (*self.settings).clone();
         settings.sources = sources_from_trackers(&settings.sources, legacy);
@@ -137,13 +121,11 @@ pub(crate) struct Inner {
     pub global: FileLayer,
     pub keybindings: FileLayer,
     pub projects: BTreeMap<String, ProjectEntry>,
-    /// Project files that never parsed (kept for their issues only).
     pub rejected: BTreeMap<PathBuf, FileLayer>,
     pub global_eff: Computed,
     pub plugin_defaults: Value,
 }
 
-/// Texts that replace the disk content during a [`ConfigService::build`] (pending writes).
 pub(crate) type Overrides = HashMap<PathBuf, String>;
 
 pub struct ConfigService {
@@ -157,25 +139,17 @@ pub struct ConfigService {
     pub(crate) issues: RwLock<Vec<ConfigIssue>>,
     pub(crate) plugin_schemas: RwLock<Vec<(PluginId, Value)>>,
     pub(crate) on_change: RwLock<Vec<OnChange>>,
-    /// Serializes `build` + `commit` (writes and reloads).
     pub(crate) gate: Mutex<()>,
-    /// Content hash trusted per repo config path (mirror of the `TrustStore`).
     pub(crate) trusted: RwLock<HashMap<PathBuf, String>>,
     pub(crate) trust_store: RwLock<Option<Arc<dyn TrustStore>>>,
     pub(crate) watcher: Mutex<Option<crate::watch::WatchHandle>>,
-    /// Project-layer tool entries moved to the global file by this load (#243).
     pub(crate) tools_migrated: AtomicUsize,
 }
-
-// ---------------------------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------------------------
 
 fn empty_obj() -> Value {
     Value::Object(Map::new())
 }
 
-/// `~` expansion for repo paths.
 pub fn expand_home(p: &str) -> PathBuf {
     if let Some(rest) = p.strip_prefix("~/")
         && let Some(home) = std::env::var_os("HOME")
@@ -212,7 +186,6 @@ fn plugin_defaults_value(fragments: &[(PluginId, Value)]) -> Value {
         let mut t = Map::new();
         if let Some(props) = schema.get("properties").and_then(Value::as_object) {
             for (k, p) in props {
-                // A plugin must never pick its own SecretRef: the user fills secret fields.
                 if p.get("x-kelta-secret").and_then(Value::as_bool) != Some(true)
                     && let Some(d) = p.get("default")
                 {
@@ -273,7 +246,6 @@ fn parse_runtime_value(text: &str) -> Value {
     }
 }
 
-/// The Runtime layer document and the issues of rejected entries.
 fn build_runtime(overrides: &RuntimeOverrides) -> (Value, Vec<ConfigIssue>) {
     let mut rt = empty_obj();
     let mut issues = Vec::new();
@@ -338,7 +310,6 @@ fn without_project_table(value: &Value) -> Value {
     v
 }
 
-/// Issues of the keybindings file are reported against the file, without the synthetic `keys`.
 fn locate_keybindings_path(parsed: &Parsed, mut raw: Vec<RawIssue>) -> Vec<RawIssue> {
     if parsed.value.get("keys").is_none() {
         for i in &mut raw {
@@ -351,8 +322,6 @@ fn locate_keybindings_path(parsed: &Parsed, mut raw: Vec<RawIssue>) -> Vec<RawIs
 }
 
 impl ConfigService {
-    /// Load every layer from disk. Invalid files leave defaults in place and are reported by
-    /// [`ConfigService::issues`] (SPEC §5 "Invalid config").
     pub fn load(dirs: &Dirs, overrides: RuntimeOverrides) -> Result<Arc<Self>, KeltaError> {
         let mut dirs = dirs.clone();
         if let Some(c) = &overrides.config_dir {
@@ -395,7 +364,6 @@ impl ConfigService {
             *svc.issues.write() = svc.collect_issues(&cand);
             *svc.inner.write() = cand;
         }
-        // on the loaded layers; each commit refreshes the issues, so a migrated file reports none
         let moved = svc.migrate_project_tools().unwrap_or_else(|e| {
             tracing::warn!(error = %e, "project tools not moved to the global settings");
             0
@@ -408,7 +376,6 @@ impl ConfigService {
         &self.dirs
     }
 
-    /// Project-layer tool entries this load moved to the global file (0 = nothing to tell).
     pub fn tools_migrated(&self) -> usize {
         self.tools_migrated.load(Ordering::Relaxed)
     }
@@ -417,13 +384,10 @@ impl ConfigService {
         &self.overrides
     }
 
-    /// Current issue list (parse/validation problems of files; last good config stays active).
     pub fn issues(&self) -> Vec<ConfigIssue> {
         self.issues.read().clone()
     }
 
-    /// Register a change callback (invoked after a successful hot reload or write). The first
-    /// call also starts the directory watch.
     pub fn watch(&self, on_change: OnChange) {
         self.on_change.write().push(on_change);
         if let Some(me) = self.me.upgrade() {
@@ -437,13 +401,11 @@ impl ConfigService {
         }
     }
 
-    /// Plugin-defaults layer + validation of `plugins.<id>` (from `PluginSettingsSource`).
     pub fn set_plugin_schemas(&self, fragments: Vec<(PluginId, Value)>) {
         *self.plugin_schemas.write() = fragments;
         let _ = self.reload();
     }
 
-    /// Settings JSON Schema including the `plugins.<id>` fragments.
     pub fn schema_full(&self) -> Value {
         let mut s = index().settings_schema().clone();
         let frags = self.plugin_schemas.read().clone();
@@ -455,22 +417,16 @@ impl ConfigService {
         s
     }
 
-    /// Flattened settings JSON Schema (without plugin fragments; see [`Self::schema_full`]).
     pub fn schema() -> Value {
         kelta_proto::schema::settings_schema()
     }
 
-    /// Re-read every file and apply the result. Returns the diff, `None` when nothing changed.
     pub fn reload(&self) -> Option<SettingsDiff> {
         let _g = self.gate.lock();
         let prev = self.inner.read().clone();
         let cand = self.build(&prev, &Overrides::new());
         self.commit(prev, cand)
     }
-
-    // -----------------------------------------------------------------------------------------
-    // build
-    // -----------------------------------------------------------------------------------------
 
     fn read_text(path: &Path, ov: &Overrides) -> Result<Option<String>, KeltaError> {
         if let Some(t) = ov.get(path) {
@@ -479,7 +435,6 @@ impl ConfigService {
         read_optional(path)
     }
 
-    /// Load one file, reusing `prev` when the content hash is unchanged.
     pub(crate) fn load_file(
         &self,
         path: &Path,
@@ -550,8 +505,6 @@ impl ConfigService {
             (wrapped, raw)
         } else {
             let mut value = parsed.value.clone();
-            // `tools` is personal and a project colour cosmetic: reported and ignored, the rest still
-            // applies (a failed migration must not make the project vanish).
             let (raw, warnings) = validate::lenient_issues(kind.layer(), &mut value, stem);
             if raw.is_empty() && !warnings.is_empty() {
                 let issues = validate::position_warnings(&text, Some(&parsed), warnings);
@@ -575,7 +528,6 @@ impl ConfigService {
         v
     }
 
-    /// Merge all layers. `Err` carries semantic issues of the merged result.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn compute(
         &self,
@@ -596,7 +548,6 @@ impl ConfigService {
         if let Some(p) = project {
             m.apply(&mut base, &without_project_table(p), Layer::Project);
         }
-        // `[project] default_template` is the project's own `work.default_template`.
         if let Some(t) = project_default_template {
             m.apply(&mut base, &serde_json::json!({ "work": { "default_template": t } }), Layer::Project);
         }
@@ -611,7 +562,6 @@ impl ConfigService {
         if issues.is_empty() {
             match serde_json::from_value::<Settings>(base.clone()) {
                 Ok(settings) => {
-                    // keys a source omits in TOML are serde defaults: the UI reads `value` as `Source` (#281)
                     if let (Some(o), Ok(v)) = (base.as_object_mut(), serde_json::to_value(&settings.sources))
                     {
                         o.insert("sources".into(), v);
@@ -628,7 +578,6 @@ impl ConfigService {
     }
 
     fn repo_trusted(&self, r: &RepoEntry) -> bool {
-        // an invalid file keeps its last good value, which is not the content the hash covers
         r.file.valid && self.trusted.read().get(&r.file.path).is_some_and(|h| *h == r.file.hash)
     }
 
@@ -636,7 +585,6 @@ impl ConfigService {
         if self.repo_trusted(r) { r.file.value.clone() } else { strip_exec_keys(&r.file.value) }
     }
 
-    /// Template ids of repo files whose templates are inert until trusted.
     fn pending_templates(&self, repos: &[RepoEntry]) -> HashSet<String> {
         repos
             .iter()
@@ -646,7 +594,6 @@ impl ConfigService {
     }
 
     fn repos_values(&self, repos: &[RepoEntry]) -> Vec<Value> {
-        // non-primary first, the primary repo wins on conflict
         let mut order: Vec<&RepoEntry> = repos.iter().filter(|r| !r.primary).collect();
         order.extend(repos.iter().filter(|r| r.primary));
         order.into_iter().filter(|r| r.file.exists).map(|r| self.repo_value(r)).collect()
@@ -691,7 +638,6 @@ impl ConfigService {
         out
     }
 
-    /// Compute a project's effective settings from its layers.
     fn try_project(
         &self,
         plugin_defaults: &Value,
@@ -712,7 +658,6 @@ impl ConfigService {
         )
     }
 
-    /// Build a complete candidate state from disk (plus pending `ov` texts).
     pub(crate) fn build(&self, prev: &Inner, ov: &Overrides) -> Inner {
         let plugin_defaults = plugin_defaults_value(&self.plugin_schemas.read());
         let mut global =
@@ -725,7 +670,6 @@ impl ConfigService {
             ov,
         );
 
-        // global effective, reverting freshly changed global layers on semantic failure
         let mut global_eff = self.compute(
             &plugin_defaults,
             &Self::global_value(&global, &keybindings),
@@ -765,7 +709,6 @@ impl ConfigService {
         });
         let gv = Self::global_value(&global, &keybindings);
 
-        // project files (including ones that only exist in `ov`)
         let mut paths: Vec<(String, PathBuf)> = Self::project_files(&self.dirs);
         for p in ov.keys() {
             if p.parent() == Some(self.dirs.projects_dir().as_path())
@@ -796,7 +739,6 @@ impl ConfigService {
             let eff = match self.try_project(&plugin_defaults, &gv, &file, &repos, &cfg) {
                 Ok(c) => c,
                 Err(raw) => {
-                    // semantic failure: revert the layers that changed since the last good state
                     let mut changed = false;
                     if let Some(pe) = old {
                         if file.hash != pe.file.hash {
@@ -805,7 +747,6 @@ impl ConfigService {
                             cfg = pe.config.clone();
                             changed = true;
                         }
-                        // pair by path: a reordered repo list must not hand one repo another's value
                         for r in &mut repos {
                             if let Some(o) = pe.repos.iter().find(|o| o.file.path == r.file.path)
                                 && r.file.hash != o.file.hash
@@ -817,7 +758,6 @@ impl ConfigService {
                         }
                     }
                     if !changed {
-                        // nothing to revert to (new file): reject it and say why
                         file.valid = false;
                         file.issues.extend(validate::position(
                             &file.text,
@@ -873,10 +813,6 @@ impl ConfigService {
         out
     }
 
-    // -----------------------------------------------------------------------------------------
-    // commit
-    // -----------------------------------------------------------------------------------------
-
     fn layers_changed(prev: &Inner, next: &Inner) -> Vec<Layer> {
         let mut layers = BTreeSet::new();
         if prev.global.hash != next.global.hash || prev.keybindings.hash != next.keybindings.hash {
@@ -907,7 +843,6 @@ impl ConfigService {
         layers.into_iter().collect()
     }
 
-    /// Swap the candidate in; notify callbacks outside the state lock. Caller holds `gate`.
     pub(crate) fn commit(&self, prev: Inner, next: Inner) -> Option<SettingsDiff> {
         let mut paths = BTreeSet::new();
         diff_leaves(&prev.global_eff.doc.value, &next.global_eff.doc.value, &mut Vec::new(), &mut paths);
@@ -938,11 +873,6 @@ impl ConfigService {
         Some(diff)
     }
 
-    // -----------------------------------------------------------------------------------------
-    // reads
-    // -----------------------------------------------------------------------------------------
-
-    /// `settings_effective`: merged value + winning layer per dotted path.
     pub fn effective_doc(&self, project: Option<&ProjectId>) -> Result<EffectiveSettings, KeltaError> {
         let inner = self.inner.read();
         if let Some(p) = project {
@@ -954,7 +884,6 @@ impl ConfigService {
         Ok((*inner.global_eff.doc).clone())
     }
 
-    /// Absolute `<repo>/.kelta/config.toml` paths of every configured repo (watch / trust).
     pub fn repo_config_paths(&self) -> Vec<PathBuf> {
         self.inner
             .read()

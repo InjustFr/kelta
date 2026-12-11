@@ -1,4 +1,3 @@
-// Ship and Finish on the mock IPC, keyboard only (FLOW §4.5, §4.6, §7.1): the full app shell.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
@@ -20,7 +19,6 @@ async function claudeStatus(page: Page, status: string): Promise<void> {
   );
 }
 
-// The shipped mock has SHOP-120 open on #305; these flows start from it merged.
 async function mergeShop120(page: Page): Promise<void> {
   await page.evaluate((id) => {
     const w = window.__keltaMock!.state.work.find((x) => x.id === id)!;
@@ -46,11 +44,10 @@ test.describe('ship', () => {
     await expect(dialog.getByLabel('Title')).toHaveValue('SHOP-142: Rate-limit login attempts');
     await expect(dialog.getByLabel('Title')).toBeFocused();
     await expect(dialog.getByTestId('ship-dirty')).toBeVisible();
-    await page.keyboard.press('Control+Enter'); // Ship anyway
+    await page.keyboard.press('Control+Enter');
     await expect(dialog).toHaveCount(0);
     const toast = page.getByTestId('toasts').getByText('Opened PR #100');
     await expect(toast).toBeVisible();
-    // The Run last toast action key is printed on the button.
     const open = page.getByTestId('toasts').getByRole('button', { name: /Open/ });
     await expect(open.locator('.key')).toHaveText('Ctrl+Shift+O');
     await page.keyboard.press('Control+Shift+O');
@@ -58,7 +55,7 @@ test.describe('ship', () => {
     expect((await callsOf(page, 'open_external'))[0]?.args).toEqual({
       url: 'https://github.com/acme/mock/pull/100',
     });
-    await expect(header).toHaveAttribute('data-phase', 'unpushed'); // PR open; Push is the next action
+    await expect(header).toHaveAttribute('data-phase', 'unpushed');
   });
 });
 
@@ -70,7 +67,6 @@ test.describe('finish', () => {
     const dialog = page.getByRole('dialog', { name: /^Finish feat\/SHOP-120/ });
     await expect(dialog.getByRole('switch', { name: 'Remove the worktree' })).toBeChecked();
     await expect(dialog.getByRole('switch', { name: 'Delete the local branch' })).toBeChecked();
-    // Space toggles the focused switch; Tab moves on.
     await expect(dialog.getByRole('switch', { name: 'Remove the worktree' })).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');

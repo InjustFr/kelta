@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Settings › Projects (#475, #586): which file the form edits for one project, the project or one of its repositories.
   import { t } from '$lib/i18n/index.svelte';
   import type { ProjectInfo } from '$lib/gen';
   import Button from '$lib/ui/Button.svelte';

@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Live memory per component and per session, on demand (a Refresh button; nothing polls).
   import { t } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import type { PerfSnapshot } from '$lib/gen';

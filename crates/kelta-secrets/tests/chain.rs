@@ -17,7 +17,6 @@ use kelta_secrets::{Secrets, SecretsOptions};
 #[path = "support/capture.rs"]
 mod capture;
 
-/// Built the way production builds it (`Authed`, KPP providers).
 fn secret_ctx(account: Option<AccountId>, base_url: Option<&str>) -> SecretCtx {
     SecretCtx { account, host: base_url.and_then(kelta_http::util::url_host) }
 }
@@ -49,7 +48,6 @@ struct Rig {
     log: capture::Captured,
 }
 
-/// Test lookups only need a bound on a real hang; production keeps `RESOLVE_TIMEOUT`.
 const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn rig_with(extra_env: &[(&str, &str)], timeout: Option<Duration>) -> Rig {
@@ -95,7 +93,6 @@ impl Rig {
         secrets_file(self.dir.path())
     }
 
-    /// A second process run on the same data dir: same file, nothing unlocked.
     fn next_run(&self) -> Arc<Secrets> {
         Secrets::with_options(
             self.settings.clone(),
@@ -127,10 +124,8 @@ async fn command_refs_run_without_a_shell() {
     assert_eq!(token(&r, "command:pass show jira/acme", &SecretCtx::default()).await, "pw-for-jira/acme");
     assert_eq!(token(&r, "command:pass show 'two words'", &SecretCtx::default()).await, "pw-for-two words");
     assert_eq!(token(&r, "command:chatty", &SecretCtx::default()).await, "line-one-token");
-    // no shell: `$HOME` and `;` are plain argument text
     script(&r.bin(), "echoarg", "echo \"$1\"");
     assert_eq!(token(&r, "command:echoarg $HOME;ls", &SecretCtx::default()).await, "$HOME;ls");
-    // absolute paths work too
     let abs = script(r.dir.path(), "abs-tool", "echo abs-token");
     assert_eq!(token(&r, &format!("command:{}", abs.display()), &SecretCtx::default()).await, "abs-token");
 }
@@ -177,7 +172,6 @@ async fn gh_cli_uses_the_account_host() {
     let ghe = secret_ctx(None, Some("https://ghe.corp.example/api/v3"));
     assert_eq!(token(&r, "gh-cli", &ghe).await, "gh-token-for-ghe.corp.example");
     assert_eq!(token(&r, "gh-cli", &SecretCtx::default()).await, "gh-token-for-github.com");
-    // logged out
     script(&r.bin(), "gh", "echo 'not logged in' >&2; exit 1");
     r.secrets.invalidate(&SecretRef::new("gh-cli"));
     let e = r.secrets.resolve(&SecretRef::new("gh-cli"), &ghe).await.unwrap_err();
@@ -231,7 +225,6 @@ async fn glab_falls_back_to_auth_status_for_oauth_configs() {
         token(&r, "glab-cli", &secret_ctx(None, Some("https://gitlab.com"))).await,
         "glpat-from-status"
     );
-    // not logged in at all
     script(&r.bin(), "glab", "echo 'x No token provided' >&2; exit 1");
     r.secrets.invalidate(&SecretRef::new("glab-cli"));
     let e = r
@@ -251,13 +244,11 @@ async fn keyring_set_resolve_delete_with_in_memory_store() {
     assert_eq!(e.code, ErrorCode::NeedsAuth);
     r.secrets.set(&jira, "jira-keyring-token").await.unwrap();
     assert_eq!(r.secrets.resolve(&jira, &ctx).await.unwrap().expose(), "jira-keyring-token");
-    // overwrite invalidates the cache
     r.secrets.set(&jira, "rotated").await.unwrap();
     assert_eq!(r.secrets.resolve(&jira, &ctx).await.unwrap().expose(), "rotated");
     r.secrets.delete(&jira).await.unwrap();
     assert_eq!(r.secrets.resolve(&jira, &ctx).await.unwrap_err().code, ErrorCode::NeedsAuth);
-    r.secrets.delete(&jira).await.unwrap(); // deleting a missing entry is fine
-    // only keyring refs are writable
+    r.secrets.delete(&jira).await.unwrap();
     for bad in ["env:X", "gh-cli", "command:pass show x"] {
         assert_eq!(
             r.secrets.set(&SecretRef::new(bad), "v").await.unwrap_err().code,
@@ -282,11 +273,9 @@ async fn cache_is_used_and_invalidated() {
     r.secrets.resolve(&reference, &ctx).await.unwrap();
     r.secrets.resolve(&reference, &ctx).await.unwrap();
     assert_eq!(runs(), 1, "second resolve is served from memory");
-    // 401 → explicit invalidation
     r.secrets.invalidate(&reference);
     r.secrets.resolve(&reference, &ctx).await.unwrap();
     assert_eq!(runs(), 2);
-    // different hosts are different entries
     script(&r.bin(), "gh", &format!("echo run >> {}\necho \"t-$4\"", counter.display()));
     let a = secret_ctx(None, Some("https://github.com"));
     let b = secret_ctx(None, Some("https://ghe.example"));
@@ -296,7 +285,6 @@ async fn cache_is_used_and_invalidated() {
     assert_eq!(runs(), 4);
 }
 
-/// #301: a reload re-runs a lookup only when the account's `secret` changes, not on every reload.
 #[tokio::test]
 async fn settings_reload_keeps_unchanged_refs() {
     let r = rig();
@@ -323,7 +311,6 @@ async fn settings_reload_keeps_unchanged_refs() {
     let gh = secret_ctx(None, Some("https://github.com"));
     assert_eq!(token(&r, "gh-cli", &gh).await, "gh-token");
     assert_eq!(runs(), 2);
-    // identical content reloaded (a new snapshot), then an unrelated change: nothing re-runs
     r.settings.set_global(with_secret("command:counted a"));
     let (reference, ctx) = current(&r);
     assert_eq!(r.secrets.resolve(&reference, &ctx).await.unwrap().expose(), "token-a");
@@ -334,14 +321,12 @@ async fn settings_reload_keeps_unchanged_refs() {
     assert_eq!(r.secrets.resolve(&reference, &ctx).await.unwrap().expose(), "token-a");
     assert_eq!(token(&r, "gh-cli", &gh).await, "gh-token");
     assert_eq!(runs(), 2, "served from memory across reloads");
-    // the account's secret changed: the new ref runs
     r.settings.set_global(with_secret("command:counted b"));
     let (reference, ctx) = current(&r);
     assert_eq!(r.secrets.resolve(&reference, &ctx).await.unwrap().expose(), "token-b");
     assert_eq!(runs(), 3);
 }
 
-/// A rig on a mock keyring the test can reach behind the resolver's back.
 fn keyring_rig(timeout: Duration) -> (Arc<FakeSettings>, Arc<keyring_core::mock::Store>, Arc<Secrets>) {
     let settings = FakeSettings::defaults();
     let store = keyring_core::mock::Store::new().unwrap();
@@ -351,19 +336,17 @@ fn keyring_rig(timeout: Duration) -> (Arc<FakeSettings>, Arc<keyring_core::mock:
 }
 
 #[tokio::test]
-#[allow(clippy::await_holding_lock)] // the point: the keyring blocks across the resolve
+#[allow(clippy::await_holding_lock)]
 async fn keyring_timeout_is_not_missing_and_writes_nothing() {
     let (_settings, store, secrets) = keyring_rig(Duration::from_millis(100));
     let jira = SecretRef::new("keyring:jira-acme");
     let ctx = SecretCtx::default();
     {
-        // A held store lock stands for the macOS access dialog nobody answered yet.
         let pending = store.inner.lock().unwrap();
         let e = secrets.resolve(&jira, &ctx).await.unwrap_err();
         assert_eq!(e.code, ErrorCode::Timeout, "{e:?}");
         drop(pending);
     }
-    // Answered later: still nothing stored, and a missing entry is reported as such.
     assert_eq!(secrets.resolve(&jira, &ctx).await.unwrap_err().code, ErrorCode::NeedsAuth);
 }
 
@@ -374,7 +357,6 @@ async fn settings_reload_keeps_keyring_values() {
     let ctx = SecretCtx::default();
     secrets.set(&jira, "first").await.unwrap();
     assert_eq!(secrets.resolve(&jira, &ctx).await.unwrap().expose(), "first");
-    // Changed behind the cache: a re-read would see it.
     let entry =
         keyring_core::api::CredentialStoreApi::build(&*store, KEYRING_SERVICE, "jira-acme", None).unwrap();
     entry.set_password("second").unwrap();
@@ -383,7 +365,6 @@ async fn settings_reload_keeps_keyring_values() {
     settings.set_global(s);
     secrets.set_env(BTreeMap::new());
     assert_eq!(secrets.resolve(&jira, &ctx).await.unwrap().expose(), "first", "served from memory");
-    // A 401 still drops it.
     secrets.invalidate(&jira);
     assert_eq!(secrets.resolve(&jira, &ctx).await.unwrap().expose(), "second");
 }
@@ -420,7 +401,6 @@ async fn file_round_trip_across_runs_and_wrong_passphrase() {
     let r = rig();
     let jira = SecretRef::new("file:jira-acme");
     let ctx = SecretCtx::default();
-    // locked (and absent): resolve and set need the passphrase first
     assert_eq!(r.secrets.resolve(&jira, &ctx).await.unwrap_err().code, ErrorCode::NeedsAuth);
     assert_eq!(r.secrets.set(&jira, "t").await.unwrap_err().code, ErrorCode::NeedsAuth);
     assert_eq!(r.secrets.unlock("pw".into(), false).await.unwrap_err().code, ErrorCode::NotFound);
@@ -432,12 +412,10 @@ async fn file_round_trip_across_runs_and_wrong_passphrase() {
     assert_eq!(token(&r, "file:jira-acme", &ctx).await, "file-token-1");
     r.secrets.set(&jira, "rotated").await.unwrap();
     assert_eq!(token(&r, "file:jira-acme", &ctx).await, "rotated");
-    // 0600, and no plaintext on disk
     let meta = std::fs::metadata(r.file()).unwrap();
     assert_eq!(meta.permissions().mode() & 0o777, 0o600);
     let raw = std::fs::read(r.file()).unwrap();
     assert!(!raw.windows(7).any(|w| w == b"rotated") && !raw.windows(8).any(|w| w == b"jira-acme"));
-    // next run: locked until the right passphrase is given; create never overwrites
     let next = r.next_run();
     assert_eq!(next.resolve(&jira, &ctx).await.unwrap_err().code, ErrorCode::NeedsAuth);
     let e = next.unlock("wrong horse".into(), true).await.unwrap_err();
@@ -450,7 +428,6 @@ async fn file_round_trip_across_runs_and_wrong_passphrase() {
     next.delete(&jira).await.unwrap();
     assert_eq!(next.resolve(&jira, &ctx).await.unwrap_err().code, ErrorCode::NeedsAuth);
     assert_eq!(next.resolve(&SecretRef::new("file:other"), &ctx).await.unwrap().expose(), "file-token-2");
-    // without a configured file, file: refs are unsupported
     let e = Secrets::new(r.settings.clone()).resolve(&jira, &ctx).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Unsupported);
 }
@@ -461,7 +438,6 @@ async fn tampered_file_is_rejected() {
     r.secrets.unlock("pw".into(), true).await.unwrap();
     r.secrets.set(&SecretRef::new("file:a"), "tamper-token").await.unwrap();
     let good = std::fs::read(r.file()).unwrap();
-    // magic, salt, nonce, ciphertext, tag: any flipped byte fails authentication
     for i in [0, 9, 30, 50, good.len() - 1] {
         let mut bad = good.clone();
         bad[i] ^= 1;
@@ -501,7 +477,6 @@ async fn concurrent_file_writes_keep_every_token() {
         let v = next.resolve(&SecretRef::new(format!("file:t{i}")), &SecretCtx::default()).await.unwrap();
         assert_eq!(v.expose(), format!("v{i}"));
     }
-    // temp files were renamed over the target, none left behind
     let left: Vec<_> = std::fs::read_dir(r.file().parent().unwrap()).unwrap().collect();
     assert_eq!(left.len(), 1, "{left:?}");
 }
@@ -535,7 +510,6 @@ async fn no_secret_value_reaches_logs_errors_or_serialized_output() {
     ] {
         match r.secrets.resolve(&SecretRef::new(reference), &ctx).await {
             Ok(s) => {
-                // Debug is redacted
                 seen.push_str(&format!("{s:?}"));
             }
             Err(e) => {

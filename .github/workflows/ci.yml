@@ -1,12 +1,5 @@
 name: ci
 
-# The merge gate: main only takes pull requests, and the `main` ruleset requires the `gate` job on them. `changes` plans
-# the run from scripts/affected.py (the rules of scripts/ci-local.sh): a PR runs the affected Rust packages on Linux and
-# macOS (tests and clippy in parallel), the UI checks and sharded e2e; docs-only and release/v* PRs run none, and `gate`
-# still reports. A manual run runs everything, or only the last commit's share with `affected`. main is not tested
-# again: every commit on it passed `gate` on its PR. cache.yml keeps main's Rust cache warm for the PRs. The Rust jobs skip
-# the UI build (a placeholder ui/dist; the `ui` job builds the real one) and the tests part reuses the workspace crates a
-# PR did not change through sccache.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -18,27 +11,24 @@ on:
         default: false
 
 concurrency:
-  # A new PR push cancels the previous run; every manual run keeps its own.
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  packages: read # the ghcr.io/injustfr/kelta-ci image
+  packages: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   changes:
-    # Release PRs (scripts/release.mjs: version files + CHANGELOG on a main that passed `gate`) run no job; a fork cannot
-    # skip CI by naming its branch release/v*.
     if: github.event.pull_request.draft != true && !(startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
     outputs:
-      rust: ${{ steps.plan.outputs.rust }} # all | none | space-separated packages
+      rust: ${{ steps.plan.outputs.rust }}
       ui: ${{ steps.plan.outputs.ui }}
       e2e: ${{ steps.plan.outputs.e2e }}
       deny: ${{ steps.plan.outputs.deny }}
@@ -66,25 +56,21 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust != 'none'
     runs-on: ${{ matrix.os }}
-    # Linux runs in the prebuilt image (ci-image.yml: system packages, Neovim, Rust, nextest); an empty image
-    # runs on the macOS host.
     container:
       image: ${{ startsWith(matrix.os, 'ubuntu') && 'ghcr.io/injustfr/kelta-ci:latest' || '' }}
       options: --init # PID 1 reaps orphans: the process-group kill tests wait for their grandchildren to go
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-    timeout-minutes: 15 # budget: 10 min warm; a hung test must not burn macOS minutes
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Every PR that touches Rust runs both OSes: a macOS-only break fails `gate` before the merge.
         os: [ubuntu-24.04, macos-15]
         # clippy apart from the tests: together they compete for the 3 vCPUs of a macOS runner.
         part: [tests, clippy]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # macOS gets by hand what the Linux image has.
       - if: runner.os == 'macOS' && matrix.part == 'tests'
         run: sudo bash scripts/install-nvim.sh
       - if: runner.os == 'macOS'
@@ -156,7 +142,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # Vite dev server on mock IPC: no ui/dist, no Rust (as ci-local.sh runs it beside qa.sh).
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kelta/ui exec playwright install chromium # the runner image has Chrome's system libraries
       - run: pnpm --filter @kelta/ui run e2e --shard=${{ matrix.shard }}/3
@@ -195,7 +180,6 @@ jobs:
           desktop-file-validate packaging/linux/dev.kelta.Kelta.desktop
           appstreamcli validate --no-net packaging/linux/dev.kelta.Kelta.metainfo.xml
 
-  # The one required check: a job skipped by `changes` passes, a failed or cancelled one fails.
   gate:
     if: always()
     needs: [changes, rust, ui, e2e, deny, packaging-meta]
