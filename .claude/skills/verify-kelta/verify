@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// Verification helper for the Kelta UI on its mock backend. See SKILL.md next to this file.
+// Usage: verify up | doctor | run <steps.mjs> [--platform linux|macos] [--settings '{"key":value}'] [--no-boot] | spec [playwright args] | rust [package...] | down
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const UI = path.join(ROOT, 'ui');
+const PORT = Number(process.env.KELTA_VERIFY_PORT ?? 21060);
+const SPEC_PORT = PORT + 1;
+const EVIDENCE = path.join(ROOT, 'test-results', 'verify-kelta');
+const STATE = path.join(EVIDENCE, '.state.json');
+const URL_ = `http://127.0.0.1:${PORT}`;
+
+// This shell may run inside a Kelta session: KELTA_SOCK would point kelta-ctl, and anything it spawns, at the real app.
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('KELTA_')));
+const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...opts });
+const die = (msg) => (console.error(`verify: ${msg}`), process.exit(1));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const readState = () => (existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : null);
+const listener = () => sh('lsof', ['-nP', `-iTCP:${PORT}`, '-sTCP:LISTEN', '-t']).stdout.trim();
+
+async function http(p) {
+  try {
+    const r = await fetch(URL_ + p);
+    return { ok: r.ok, text: await r.text() };
+  } catch {
+    return { ok: false, text: '' };
+  }
+}
+
+async function up() {
+  if (!existsSync(path.join(UI, 'node_modules/vite'))) die('no node_modules: run `pnpm install --frozen-lockfile --offline` at the repo root');
+  if (readState() && alive(readState().pid)) return console.log(`already up (pid ${readState().pid}) at ${URL_}`);
+  if (listener()) die(`port ${PORT} is taken by pid ${listener()}, not by us: pick another with KELTA_VERIFY_PORT`);
+  mkdirSync(EVIDENCE, { recursive: true });
+  const log = openSync(path.join(EVIDENCE, 'vite.log'), 'w');
+  const vite = path.join(UI, 'node_modules/vite/bin/vite.js');
+  const child = spawn(process.execPath, [vite, '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: UI, env: { ...cleanEnv(), VITE_IPC: 'mock' }, detached: true, stdio: ['ignore', log, log],
+  });
+  child.unref();
+  writeFileSync(STATE, JSON.stringify({ pid: child.pid, port: PORT }));
+  for (let i = 0; i < 60; i++) {
+    if ((await http('/')).ok) return console.log(`up: ${URL_} (pid ${child.pid}, mock backend)`);
+    if (!alive(child.pid)) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  await down();
+  die(`vite did not come up, see ${path.join(EVIDENCE, 'vite.log')}`);
+}
+
+async function doctor() {
+  const bad = [];
+  const note = (ok, msg) => (console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`), ok || bad.push(msg));
+  const st = readState();
+  note(!!st && alive(st.pid), `dev server started by us (pid ${st?.pid ?? 'none'})`);
+  note(!!st && listener() === String(st.pid), `port ${PORT} is owned by that pid (lsof says ${listener() || 'nobody'})`);
+  note((await http('/')).text.includes('<title>'), `GET ${URL_}/ serves the UI`);
+  note((await http('/src/main.ts')).text.includes('"VITE_IPC": "mock"'), 'served build runs on the mock backend (VITE_IPC=mock)');
+  const { chromium } = await playwright();
+  note(existsSync(chromium.executablePath()), `headless Chromium present (${path.basename(chromium.executablePath())})`);
+  console.log(`info KELTA_SOCK in this shell: ${process.env.KELTA_SOCK ?? 'unset'} (the REAL app if set: never run kelta-ctl or kelta MCP tools from here)`);
+  console.log(`info evidence goes to ${EVIDENCE}`);
+  process.exit(bad.length ? 1 : 0);
+}
+
+async function playwright() {
+  return createRequire(path.join(UI, 'package.json'))('@playwright/test');
+}
+
+async function run(args) {
+  const file = args[0];
+  if (!file) die('usage: verify run <steps.mjs> [--platform linux|macos] [--settings <json>] [--no-boot]');
+  const platform = args.includes('--platform') ? args[args.indexOf('--platform') + 1] : 'macos';
+  const st = readState();
+  if (!st || !alive(st.pid)) die('not up: run `verify up` first');
+  const name = path.basename(file).replace(/\.\w+$/, '');
+  const out = path.join(EVIDENCE, 'runs', `${new Date().toISOString().replace(/[:.]/g, '-')}-${name}`);
+  mkdirSync(out, { recursive: true });
+  const { chromium } = await playwright();
+  const browser = await chromium.launch({ headless: true });
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })).newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.addInitScript((p) => {
+    Object.defineProperty(Navigator.prototype, 'platform', { get: () => (p === 'linux' ? 'Linux x86_64' : 'MacIntel') });
+  }, platform);
+  const settings = args.includes('--settings') ? JSON.parse(args[args.indexOf('--settings') + 1]) : undefined;
+  if (settings) await page.addInitScript((s) => { window.__keltaMockSettings = s; }, settings);
+  let failure = null;
+  const calls = async () =>
+    JSON.parse(await page.evaluate(() => {
+      const seen = new WeakSet();
+      const skipCycles = (_, v) => (typeof v === 'object' && v !== null ? (seen.has(v) ? undefined : (seen.add(v), v)) : v);
+      return JSON.stringify(window.__keltaMock.calls.map((c) => ({ cmd: c.cmd, args: c.args })), skipCycles);
+    }));
+  try {
+    await page.goto(URL_);
+    if (!args.includes('--no-boot')) {
+      await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
+      await page.getByTestId('workspace').waitFor();
+    }
+    const shot = async (n) => (await page.screenshot({ path: path.join(out, `${n}.png`), animations: 'disabled', caret: 'hide' }), path.join(out, `${n}.png`));
+    const steps = (await import(pathToFileURL(path.resolve(file)).href)).default;
+    await steps({ page, shot, calls, out, expect: (await playwright()).expect });
+  } catch (e) {
+    failure = e;
+    await page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {});
+  }
+  await calls().then((c) => writeFileSync(path.join(out, 'calls.json'), JSON.stringify(c, null, 2))).catch((e) => console.error(`verify: no calls.json: ${e.message}`));
+  writeFileSync(path.join(out, 'page-errors.json'), JSON.stringify(errors, null, 2));
+  await browser.close();
+  console.log(`evidence: ${out}`);
+  if (failure) die(`steps failed: ${failure.message}`);
+  if (errors.length) die(`${errors.length} page error(s), see page-errors.json`);
+  console.log('steps passed');
+}
+
+function spec(args) {
+  const r = sh('pnpm', ['--filter', '@kelta/ui', 'exec', 'playwright', 'test', ...args], {
+    cwd: ROOT, stdio: 'inherit', env: { ...cleanEnv(), E2E_PORT: String(SPEC_PORT) },
+  });
+  process.exit(r.status ?? 1);
+}
+
+function rust(pkgs) {
+  const scope = (pkgs.length ? pkgs : ['kelta-ctl', 'kelta-server']).flatMap((p) => ['-p', p]);
+  const r = sh('cargo', ['nextest', 'run', '--no-fail-fast', ...scope], { cwd: ROOT, stdio: 'inherit', env: cleanEnv() });
+  process.exit(r.status ?? 1);
+}
+
+async function down() {
+  const st = readState();
+  if (st && alive(st.pid)) {
+    try { process.kill(-st.pid, 'SIGTERM'); } catch { process.kill(st.pid, 'SIGTERM'); }
+    for (let i = 0; i < 20 && alive(st.pid); i++) await new Promise((r) => setTimeout(r, 200));
+  }
+  rmSync(STATE, { force: true });
+  console.log(`down (evidence kept in ${EVIDENCE})`);
+}
+
+const [cmd, ...rest] = process.argv.slice(2);
+const table = { up, doctor, run: () => run(rest), spec: () => spec(rest), rust: () => rust(rest), down };
+if (!table[cmd]) die('usage: verify up | doctor | run <steps.mjs> | spec [args] | rust [package...] | down');
+await table[cmd]();
