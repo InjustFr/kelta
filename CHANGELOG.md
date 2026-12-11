@@ -2,6 +2,15 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.36.3](https://github.com/InjustFr/kelta/compare/v1.36.2...v1.36.3) (2026-12-11)
+
+### Bug Fixes
+
+* **desktop:** an ack timeout probes the page before reloading it, a reload detaches its views and comes back where it was ([#939](https://github.com/InjustFr/kelta/issues/939)) ([ea8a395](https://github.com/InjustFr/kelta/commit/ea8a395e2bf7f4b08e6a4218b27336d223f92d78))
+* **desktop:** quit shuts down off the main thread with a watchdog ([#934](https://github.com/InjustFr/kelta/issues/934)) ([76a67fc](https://github.com/InjustFr/kelta/commit/76a67fc75152b0e06989d3b2df4cd225db783994))
+* **ui:** clicking anywhere on a Home row opens it ([#937](https://github.com/InjustFr/kelta/issues/937)) ([5514d81](https://github.com/InjustFr/kelta/commit/5514d819d5ad7d08e984e440a1c46e0badd283f7))
+* **ui:** tabs closed before a restart no longer come back on Home ([#935](https://github.com/InjustFr/kelta/issues/935)) ([11cb2fd](https://github.com/InjustFr/kelta/commit/11cb2fd5bb9114b1124bdb163a5ead1c7d576e7b))
+
 ## [1.36.2](https://github.com/InjustFr/kelta/compare/v1.36.1...v1.36.2) (2026-12-10)
 
 ### Bug Fixes
