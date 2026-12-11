@@ -247,7 +247,7 @@ impl WorkService {
     }
 
     pub async fn finish(&self, id: &WorkItemId, opts: FinishOpts) -> Result<WorkItem, KeltaError> {
-        self.finish_impl(id, opts).await
+        self.finish_impl(id, opts, None).await
     }
 
     pub async fn finish_merged(&self, ids: &[WorkItemId]) -> Result<FinishMergedReport, KeltaError> {

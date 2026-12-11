@@ -59,7 +59,7 @@ async fn settle() {
 }
 
 #[tokio::test]
-async fn finding_message_held_while_a_ticket_is_linked_reaches_claude() {
+async fn message_held_while_a_ticket_is_linked_reaches_claude() {
     let fx = Fx::new();
     let (w, item, claude) = working_claude(&fx).await;
     let gate = slow_assign(&fx);
@@ -80,7 +80,7 @@ async fn finding_message_held_while_a_ticket_is_linked_reaches_claude() {
 }
 
 #[tokio::test]
-async fn finding_message_survives_a_stop_while_the_item_is_busy() {
+async fn message_survives_a_stop_while_the_item_is_busy() {
     let fx = Fx::new();
     let (w, item, claude) = working_claude(&fx).await;
     std::fs::write(item.worktree.join("a.txt"), "x\n").unwrap();
@@ -107,7 +107,7 @@ async fn finding_message_survives_a_stop_while_the_item_is_busy() {
 }
 
 #[tokio::test]
-async fn finding_a_message_said_to_have_failed_is_not_pasted_later() {
+async fn a_message_said_to_have_failed_is_not_pasted_later() {
     let fx = Fx::new();
     let (w, item, claude) = working_claude(&fx).await;
     let gate = slow_assign(&fx);

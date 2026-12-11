@@ -33,12 +33,10 @@ breaks() {
 }
 holds  Claims-code                Claims      "a ticket has one holder"
 breaks Claims-broken              Claims      OneHolder "(must break: a claim that looks, then writes)"
-breaks Claims-finding             Claims      OnlyTheOwnerEndsAClaim "(known finding 1)"
-holds  Claims-repaired            Claims      "the repair of finding 1 is enough"
-breaks HeldMessage-finding-lost   HeldMessage NeverLostInSilence "(known finding 2)"
-breaks HeldMessage-finding-busy   HeldMessage HeldIsDelivered "(known finding 3)"
-breaks HeldMessage-finding-twice  HeldMessage NeverSentTwice "(known finding 3)"
-holds  HeldMessage-repaired       HeldMessage "the repairs of findings 2 and 3 are enough"
+holds  Claims-owner               Claims      "ending a claim leaves the claim taken meanwhile"
+holds  HeldMessage-lost           HeldMessage "a message held while a ticket is linked is kept"
+holds  HeldMessage-busy           HeldMessage "a message held while the item is busy is delivered later"
+holds  HeldMessage-twice          HeldMessage "a message said to have failed is not pasted later"
 
 cp "$repo/Cargo.lock" "$here/checks/Cargo.lock"
 export CARGO_TARGET_DIR="$repo/target/verify-kelta"

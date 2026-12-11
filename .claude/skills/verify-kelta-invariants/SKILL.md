@@ -48,12 +48,9 @@ Each was seen failing on a broken copy of the real code before it was trusted.
 
 ## Known findings
 
-Real bugs at the sync commit, each reproduced on the real code by a test whose name starts with `finding_`. The run expects them to fail: they do not make it fail. When one passes, the run says so: drop `finding_` from the test's name, so that it must pass from then on, take it out of this list, and for 1 to 3 change the model too (below).
+Real bugs at the sync commit, each reproduced on the real code by a test whose name starts with `finding_`. The run expects them to fail: they do not make it fail. When one passes, the run says so: drop `finding_` from the test's name, so that it must pass from then on, take it out of this list.
 
-1. **Ending an old claim ends the new one.** (`finding_sweep_...`, `finding_release_...`) `end_claim` does not look at who holds the ticket now. Ann's claim is stale or released; while the sweep waits for a tracker, or the release for the "before finish" triggers, Bob claims the ticket; then Bob's claim is finished. His reports get "no claim on SHOP-142" and another agent can start the same ticket.
-2. **Linking a ticket erases a message sent meanwhile.** (`finding_message_held_while_...`) `link_locked` and `step_effects` keep the journal in hand while the tracker answers, then save it whole: the `pending_prompt` stored in between is gone. The user was told "it gets your message when it stops". Nothing says otherwise.
-3. **A message held during a push is dropped.** (`finding_message_survives_a_stop_...`, `finding_a_message_said_to_have_failed_...`) Claude stops while a push or a link holds the work item: `resume_item` answers "work item is busy" and the text is thrown away, with an error shown. If the operation was a link, its save puts the old text back, and the message shown as failed is pasted at the next stop.
-4. **Finish deletes the user's ignored files without a word.** (`finding_finish_warns_...`) Only the ignored files Kelta copied are compared; any other (`.env.local`, notes, a local database) goes with the worktree. That is what `git worktree remove` does; whether Kelta should warn is the owner's choice.
+1. **Finish deletes the user's ignored files without a word.** (`finding_finish_warns_...`) Only the ignored files Kelta copied are compared; any other (`.env.local`, notes, a local database) goes with the worktree. That is what `git worktree remove` does; whether Kelta should warn is the owner's choice.
 
 ## Reading a failure
 
@@ -62,8 +59,6 @@ Real bugs at the sync commit, each reproduced on the real code by a test whose n
 - **`did not run`, or a compilation error in `checks/`**: the code moved under the check. The fixtures are Kelta's own (`crates/kelta-work/tests/it/common`, `crates/kelta-core/tests/it/common`).
 
 Never weaken a promise to make it pass. If a change means to alter a promise, write the new one in the table first, then change the check, and see it fail on a broken copy of the code before trusting it.
-
-Repairing findings 1 to 3: the models already hold the repair (`EndRechecks`, `SavesFresh`, `BusyPutsBack`), and `*-repaired.cfg` shows it is enough. Once the code does it, set the constant to TRUE in the `*-finding*.cfg` file and change that line of `run.sh` from `breaks` to `holds`.
 
 ## Adding to it
 

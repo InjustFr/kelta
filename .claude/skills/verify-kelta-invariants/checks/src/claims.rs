@@ -49,7 +49,7 @@ fn still_bobs(w: &WorkItem) -> bool {
 }
 
 #[tokio::test]
-async fn finding_sweep_keeps_the_claim_taken_while_it_waits() {
+async fn sweep_keeps_the_claim_taken_while_it_waits() {
     let fx = Fx::new();
     for s in ["ann", "bob", "zoe"] {
         session(&fx, s);
@@ -92,7 +92,7 @@ async fn finding_sweep_keeps_the_claim_taken_while_it_waits() {
 }
 
 #[tokio::test]
-async fn finding_release_keeps_the_claim_taken_meanwhile() {
+async fn release_keeps_the_claim_taken_meanwhile() {
     let fx = Fx::new();
     session(&fx, "ann");
     session(&fx, "bob");
