@@ -87,14 +87,20 @@ pub fn setup(app: &mut tauri::App, core: Arc<Core>) -> Result<(), Box<dyn std::e
             }
             _ => {}
         });
-        // Dock Quit and logout send terminate:: ask like Cmd+Q (#311). The terminate is always
-        // cancelled: the quit shuts down off the main thread and then exits through app.exit.
+        // Dock Quit and logout send terminate:: ask like Cmd+Q (#311). Only the question cancels it:
+        // cancelling a logout aborts the logout. Otherwise the terminate waits (the run loop keeps
+        // answering the window getters) while the shutdown runs off the main thread, then the process ends.
         let handle = app.handle().clone();
         crate::platform::dock::on_should_terminate(move || {
-            if !quit_asks(&handle) {
-                quit(&handle);
+            use crate::platform::dock::Reply;
+            if shutdown::started() {
+                Reply::Later
+            } else if quit_asks(&handle) {
+                Reply::Cancel
+            } else {
+                quit_ending(&handle, shutdown::End::Terminate);
+                Reply::Later
             }
-            false
         });
     }
     create(app.handle())?;
@@ -233,9 +239,13 @@ fn monitors(app: &AppHandle) -> Vec<(f64, f64, f64, f64)> {
 /// Quits through `Core::shutdown` (Cmd+Q, `app_quit`). The detached windows close with it and
 /// their tabs stay detached: they come back on the next launch.
 pub(crate) fn quit(app: &AppHandle) {
+    quit_ending(app, shutdown::End::Exit);
+}
+
+fn quit_ending(app: &AppHandle, end: shutdown::End) {
     save_geometries(app); // app.exit does not send CloseRequested
     match core(app) {
-        Some(c) => shutdown::begin(app, c, false),
+        Some(c) => shutdown::begin(app, c, end),
         None => app.exit(0),
     }
 }

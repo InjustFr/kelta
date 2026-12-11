@@ -56,7 +56,7 @@ pub async fn app_update_check(app: AppHandle) -> Res<UpdateStatus> {
 /// Restart after `Core::shutdown` ran off the main thread (keltad keeps the kept sessions running).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn app_restart(app: AppHandle, core: State<'_, Arc<Core>>) -> Res<()> {
-    crate::window::shutdown::begin(&app, core.inner().clone(), true);
+    crate::window::shutdown::begin(&app, core.inner().clone(), crate::window::shutdown::End::Restart);
     Ok(())
 }
 

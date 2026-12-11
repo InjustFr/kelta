@@ -31,9 +31,18 @@ pub fn window_getter<T: Default>(ask: impl FnOnce() -> T) -> T {
     if started() { T::default() } else { ask() }
 }
 
-/// Quits through `Core::shutdown` without blocking the main thread, then exits (or restarts). The
+/// How the process ends once the shutdown is done. `Terminate` answers a macOS `terminate:` that was
+/// told to wait (`NSTerminateLater`): `app.exit` would stop a nested modal loop unreliably there.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub enum End {
+    Exit,
+    Restart,
+    Terminate,
+}
+
+/// Quits through `Core::shutdown` without blocking the main thread, then ends the process. The
 /// first request wins: a second one while the shutdown runs does nothing.
-pub fn begin(app: &AppHandle, core: Arc<Core>, restart: bool) {
+pub fn begin(app: &AppHandle, core: Arc<Core>, end: End) {
     if !claim() {
         return;
     }
@@ -47,7 +56,11 @@ pub fn begin(app: &AppHandle, core: Arc<Core>, restart: bool) {
             }
         },
         move || on_hang(&c, &logs),
-        move || if restart { app.request_restart() } else { app.exit(0) },
+        move || match end {
+            End::Exit => app.exit(0),
+            End::Restart => app.request_restart(),
+            End::Terminate => exit_now(),
+        },
     );
 }
 
@@ -79,10 +92,10 @@ fn run<F>(
     });
 }
 
-// allowlisted: the watchdog must not depend on tokio, a lock or the main thread, which are what hangs.
 #[allow(clippy::disallowed_methods)]
 fn watchdog(budget: Duration, on_hang: impl FnOnce() + Send + 'static) {
     let spawned = std::thread::Builder::new().name("kelta-quit-watchdog".into()).spawn(move || {
+        // allowlisted: the watchdog must not depend on tokio, a lock or the main thread, which are what hangs.
         std::thread::sleep(budget);
         on_hang();
     });
@@ -106,7 +119,6 @@ fn on_hang(core: &Core, logs: &Path) {
     exit_now();
 }
 
-// allowlisted: runs on the watchdog thread.
 #[cfg(target_os = "macos")]
 #[allow(clippy::disallowed_methods)]
 fn sample(logs: &Path) {
@@ -122,6 +134,7 @@ fn sample(logs: &Path) {
     let Ok(mut child) = child else { return };
     let end = Instant::now() + SAMPLE_BUDGET;
     while Instant::now() < end && child.try_wait().is_ok_and(|s| s.is_none()) {
+        // allowlisted: runs on the watchdog thread.
         std::thread::sleep(Duration::from_millis(20));
     }
     let _ = child.kill();
@@ -151,7 +164,16 @@ mod tests {
     #[test]
     fn hung_shutdown_ends_the_process_within_the_budget() {
         if std::env::var_os(CHILD).is_some() {
-            run(Duration::from_millis(300), std::future::pending(), || exit_now(), || std::process::abort());
+            let rt = crate::build_runtime().unwrap();
+            tauri::async_runtime::set(rt.handle().clone());
+            let blocked = || async {
+                loop {
+                    std::thread::park();
+                }
+            };
+            rt.spawn(blocked());
+            rt.spawn(blocked());
+            run(Duration::from_millis(300), blocked(), || exit_now(), || std::process::abort());
             std::thread::park();
             return;
         }

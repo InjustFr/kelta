@@ -6,18 +6,23 @@ use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{class, msg_send, sel};
 
-/// Asked by `applicationShouldTerminate:`: true quits now, false cancels the terminate.
-static SHOULD_TERMINATE: OnceLock<Box<dyn Fn() -> bool + Send + Sync>> = OnceLock::new();
+/// The answer to `applicationShouldTerminate:`. `Later` keeps the app running until the process ends itself.
+pub enum Reply {
+    Cancel = 0,
+    Now = 1,
+    Later = 2,
+}
+
+static SHOULD_TERMINATE: OnceLock<Box<dyn Fn() -> Reply + Send + Sync>> = OnceLock::new();
 
 unsafe extern "C" fn should_terminate(_this: *mut AnyObject, _sel: Sel, _app: *mut AnyObject) -> usize {
-    // NSTerminateNow = 1, NSTerminateCancel = 0
-    usize::from(SHOULD_TERMINATE.get().is_none_or(|f| f()))
+    SHOULD_TERMINATE.get().map_or(Reply::Now, |f| f()) as usize
 }
 
 /// Routes `NSApp terminate:` (Dock Quit, logout) through `decide` by adding
 /// `applicationShouldTerminate:` to tao's app delegate, which does not implement it. Call once,
 /// on the main thread, after the event loop is built.
-pub fn on_should_terminate(decide: impl Fn() -> bool + Send + Sync + 'static) {
+pub fn on_should_terminate(decide: impl Fn() -> Reply + Send + Sync + 'static) {
     if SHOULD_TERMINATE.set(Box::new(decide)).is_err() {
         return;
     }
