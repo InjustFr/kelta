@@ -237,7 +237,7 @@ impl UiBridge for FakeUiBridge {
         *self.window.lock()
     }
 
-    fn reload_webview(&self, safe: bool) {
+    fn reload_webview(&self, safe: bool, _label: Option<&str>) {
         self.reloads.lock().push(safe);
     }
 }

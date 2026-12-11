@@ -196,7 +196,11 @@ pub struct Core {
     pub(crate) quit_stop: AtomicBool,
     pub(crate) quit_step: std::sync::atomic::AtomicUsize,
     pub(crate) http_refs: std::sync::atomic::AtomicU32,
-    pub(crate) last_reload: Mutex<Option<std::time::Instant>>,
+    pub(crate) last_reload: Mutex<Option<tokio::time::Instant>>,
+    /// Window label of the page that attached each session's terminal view.
+    pub(crate) view_owners: Mutex<std::collections::HashMap<SessionId, String>>,
+    pub(crate) pings: Mutex<std::collections::HashMap<u64, sessions::Ping>>,
+    pub(crate) ping_nonce: std::sync::atomic::AtomicU64,
     pub(crate) claude_ver: Mutex<Option<kelta_proto::ipc::ToolVersion>>,
     /// Device-flow sign-ins between start and finish, by user code.
     pub(crate) oauth: Mutex<std::collections::HashMap<String, oauth::Pending>>,
@@ -374,6 +378,9 @@ impl Core {
                 quit_stop: AtomicBool::new(false),
                 http_refs: std::sync::atomic::AtomicU32::new(0),
                 last_reload: Mutex::new(None),
+                view_owners: Mutex::default(),
+                pings: Mutex::default(),
+                ping_nonce: std::sync::atomic::AtomicU64::new(0),
                 claude_ver: Mutex::new(None),
                 oauth: Mutex::default(),
                 oauth_polling: Mutex::default(),

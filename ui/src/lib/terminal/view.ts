@@ -328,6 +328,12 @@ export class TerminalView implements PoolView {
     if (generation !== null) void sessionDetach({ id: this.id, generation }).catch(() => {});
   }
 
+  /** The core dropped this view (its acks stopped): a shown view attaches again, a hidden one on its next show. */
+  async dropped(): Promise<void> {
+    if (this.#container) await this.reattach();
+    else this.detach();
+  }
+
   /** Detach + attach again (after a restart): the backend replies with a fresh snapshot. */
   async reattach(): Promise<void> {
     this.detach();

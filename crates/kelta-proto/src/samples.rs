@@ -595,6 +595,8 @@ pub fn ui_event_samples() -> Vec<(&'static str, UiEvent)> {
     vec![
         ("ui_event_session_updated", UiEvent::SessionUpdated { session: Box::new(session_info()) }),
         ("ui_event_session_removed", UiEvent::SessionRemoved { id: SessionId::new(SID2) }),
+        ("ui_event_ping", UiEvent::Ping { nonce: 7 }),
+        ("ui_event_session_view_dropped", UiEvent::SessionViewDropped { id: SessionId::new(SID2) }),
         (
             "ui_event_attention_changed",
             UiEvent::AttentionChanged {

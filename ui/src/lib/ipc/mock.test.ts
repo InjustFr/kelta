@@ -227,6 +227,7 @@ describe('mock transport', () => {
       session_detach: { id: session.id, generation: 1 },
       session_resize: { id: session.id, cols: 100, rows: 30 },
       session_ack: { id: session.id, generation: 1, bytes: 10 },
+      ui_pong: { nonce: 1 },
       session_restart: { id: session.id },
       session_stop: { id: session.id },
       session_rename: { id: session.id, name: 'n' },

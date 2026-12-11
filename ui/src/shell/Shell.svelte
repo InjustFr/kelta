@@ -24,7 +24,7 @@
     type GlobalView,
   } from '$lib/stores';
   import { findTab } from '$lib/layout';
-  import { configFromSettings, terminalPool } from '$lib/terminal';
+  import { configFromSettings, terminalPool, type TerminalView } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
   import type { RunState } from '$lib/state';
   import { resolveTheme } from '$lib/theme';
@@ -79,6 +79,7 @@
   } from './nav';
   import { ctxHot, itemCost, overBudget, usd } from './usage';
   import { refreshNow } from '../views/inbox/now';
+  import { restorePage, savePage } from '../views/session/page';
   import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
   import { sidebar } from './sidebar-state.svelte';
@@ -241,10 +242,19 @@
       placeRestored = true;
       // First run (DIRECTION §11): no project of its own yet, Overview shows the next step.
       const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved; // the Workflows board is Home now (#658)
-      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView))
-        return openView(start as GlobalView);
+      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView)) {
+        openView(start as GlobalView);
+        if (start === 'overview') restorePage();
+        return;
+      }
     }
     if (saved !== view) layout.update(GLOBAL, (l) => ({ ...l, active_tab: view }));
+  });
+
+  $effect(() => {
+    void ui.page;
+    void ui.pageTerm;
+    if (!detached && placeRestored) savePage();
   });
 
   // `app.tracker_views` turned off (DIRECTION §3): a hidden view gives way to the project.
@@ -309,6 +319,9 @@
       prefixHint = hint;
     });
     const offRemoved = onUiEvent('session.removed', (ev) => terminalPool.release(ev.id));
+    const offDropped = onUiEvent('session.view_dropped', (ev) => {
+      void terminalPool.get<TerminalView>(ev.id)?.dropped();
+    });
     const offQuit = onUiEvent('app.quit_requested', (ev) => {
       askQuit(ev).catch((err: unknown) => toasts.error(err, t('Quitting failed')));
     });
@@ -393,6 +406,7 @@
       stopKeys();
       offPrefix();
       offRemoved();
+      offDropped();
       offQuit();
       offOpen();
       offClick();

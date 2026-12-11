@@ -273,8 +273,8 @@ impl UiBridge for TauriBridge {
         })
     }
 
-    fn reload_webview(&self, safe: bool) {
-        let Some(w) = self.handle.get_webview_window(MAIN_WINDOW) else { return };
+    fn reload_webview(&self, safe: bool, label: Option<&str>) {
+        let Some(w) = self.handle.get_webview_window(label.unwrap_or(MAIN_WINDOW)) else { return };
         let target = super::reload_url(w.url().ok(), safe);
         match target {
             Some(url) => {

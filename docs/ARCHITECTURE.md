@@ -392,7 +392,7 @@ pub trait UiBridge: Send + Sync {
   fn notify(&self, n: Notification) -> Result<(), KeltaError>;  // notify-rust (macOS/Linux, click -> notification.clicked), else tauri-plugin-notification
   fn window_state(&self) -> WindowState;                // {exists, visible, focused}, any-of over the windows (#342)
   fn main_window_visible(&self) -> bool;                // the main window alone shows the active tab
-  fn reload_webview(&self, safe: bool);                 // hang/crash recovery (§12.4)
+  fn reload_webview(&self, safe: bool, label: Option<&str>); // hang/crash recovery (§12.4)
   fn webview_pids(&self) -> Vec<u32> { Vec::new() }     // WebKit helper pids for perf_snapshot (macOS)
 }
 // Services owned by other lanes that core calls (constructor signatures frozen in scaffold stubs):
@@ -1091,7 +1091,7 @@ Parse/validation error → keep last good config, toast `file:line:col message`,
 
 ### 12.4 Webview crash / hang
 - WebContent termination (Linux `web-process-terminated`, macOS `webViewWebContentProcessDidTerminate`) → reload; views re-attach.
-- `AckTimeout` on any session while the window is visible ⇒ hung UI ⇒ reload with `?safe=1` (plugin screens not auto-remounted) + toast "A plugin screen stopped responding and was closed".
+- `AckTimeout` on any session while the window is visible ⇒ the core pings the window that attached the view (`ui.ping` → `ui_pong`, 2 s). A page that answers loses that one view (`session.view_dropped`: a shown pane attaches again). One that does not answer is reloaded with `?safe=1`, at most every 5 minutes. A page that starts loading has its window's views detached. One `warn` line per timeout names the session and what was done.
 - **Launch crash guard (Linux):** `<data>/launch-guard` written in `pre_init`, removed on `app_ready`. If present at next launch → start once with `linux.graphics` safe profile + banner; twice → print `kelta --safe-graphics` and diagnostics hint to stderr.
 
 ---
