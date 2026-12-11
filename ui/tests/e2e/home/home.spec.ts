@@ -1,7 +1,7 @@
 // Home (#658): every work item grouped by project, each on its own line track, with the keys.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, cssColor, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -357,7 +357,7 @@ test("J and K move the focus, Enter opens the selected row's page", async ({ pag
   await page.keyboard.press('k');
   await expect(row(page, all[0]!)).toHaveAttribute('aria-selected', 'true');
   await expect(listbox(page)).toHaveAttribute('aria-activedescendant', `home-row-${all[0]}`);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await expect(row(page, SESSIONS.shopClaude)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
@@ -376,15 +376,37 @@ test('the headline keeps the wide face at both densities; the row title stays at
   await expect(headline).toHaveCSS('font-size', '17px');
 });
 
-test('one click on a row title opens its page; the rest of the row only selects (#798)', async ({ page }) => {
+test('one click anywhere on a row opens it: title, track, status, time, an empty spot (#933)', async ({
+  page,
+}) => {
   await open(page);
-  const r = row(page, SESSIONS.shopClaude);
-  await expect(r).toHaveCSS('cursor', 'pointer');
-  await r.click();
-  await expect(r).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('session-page')).toHaveCount(0);
-  await r.locator('.title').click();
-  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
+  await expect(row(page, SESSIONS.shopClaude)).toHaveCSS('cursor', 'pointer');
+  const spots = (r: Locator) => [
+    r.locator('.title'),
+    r.getByTestId('line-track'),
+    r.locator('.status'),
+    r.locator('.time'),
+  ];
+  const opened = page.getByTestId('session-page');
+  for (const id of [SESSIONS.shopClaude, 'wf_b2c3d4e5']) {
+    const r = row(page, id);
+    const targets = [...spots(r), r.locator('.title')];
+    for (const target of targets) {
+      if ((await target.count()) === 0) continue;
+      await target.first().click();
+      await expect(opened).toHaveAttribute('data-id', id);
+      await page.getByTestId('header-home').click();
+      await expect(opened).toHaveCount(0);
+    }
+    await r.click({ position: { x: 4, y: 46 } });
+    await expect(opened).toHaveAttribute('data-id', id);
+    await page.getByTestId('header-home').click();
+    await expect(opened).toHaveCount(0);
+  }
+  await row(page, SESSIONS.shopNvim).locator('.time').click();
+  await expect(
+    page.locator(`[data-testid="terminal-pane"][data-session-id="${SESSIONS.shopNvim}"]`),
+  ).toBeVisible();
 });
 
 async function overlapMergeButton(page: Page) {
@@ -434,6 +456,15 @@ test('a double click on a row title opens once and never clicks inside the page 
   await expect(page.getByTestId('session-page')).toHaveCount(1);
   expect(await pageClicks(page)).toBe(0);
   expect(await callsOf(page, 'open_external')).toHaveLength(0);
+});
+
+test('a double click below a row title opens once and never clicks inside the page (#933)', async ({
+  page,
+}) => {
+  const { REVIEW, point } = await overlapMergeButton(page);
+  await page.mouse.dblclick(point.x, point.y + 14);
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', REVIEW);
+  expect(await pageClicks(page)).toBe(0);
 });
 
 test('a slow double click, 600 ms between its clicks, never reaches the page (#827)', async ({ page }) => {
@@ -526,7 +557,7 @@ test('done today folds into "N done today"; a click or the right arrow expands i
   await expect(fold).toHaveAccessibleName(/^\d+ done today, shown$/);
   await fold.click();
   await expect(done).toHaveCount(0);
-  await shop.getByTestId('home-row').first().click();
+  await selectRow(page, shop.getByTestId('home-row').first());
   await page.keyboard.press('ArrowRight');
   await expect(done).toHaveCount(n);
 });
@@ -815,7 +846,7 @@ test('⌘⌫ on a row shows the inline confirm, Esc keeps it, a second ⌘⌫ dr
 }) => {
   await open(page);
   const shop = row(page, SESSIONS.shopClaude);
-  await shop.click();
+  await selectRow(page, shop);
   await page.keyboard.press(DROP);
   await expect(shop.getByTestId('inline-confirm')).toContainText('again, Esc to keep');
   await expect(shop.getByTestId('inline-confirm')).toHaveText(/^Drop /);
@@ -855,7 +886,7 @@ test('clicking Undo on the drop toast keeps focus on the list: ArrowDown still m
 test('⌘⌫ drops a failed run row after the confirm; U brings it back', async ({ page }) => {
   await open(page);
   const failed = row(page, 'wf_f6a7b8c9');
-  await failed.click();
+  await selectRow(page, failed);
   await page.keyboard.press(DROP);
   await expect(failed.getByTestId('inline-confirm')).toContainText('again, Esc to keep');
   await page.keyboard.press(DROP);
@@ -870,7 +901,7 @@ test('two drops within 10 s share one toast "Dropped 2"; U brings both back and 
 }) => {
   await open(page);
   for (const id of [FAILED, 'wf_f6a7b8c9']) {
-    await row(page, id).click();
+    await selectRow(page, row(page, id));
     await page.keyboard.press(DROP);
     await page.keyboard.press(DROP);
     await expect(row(page, id)).toHaveCount(0);
@@ -887,7 +918,7 @@ test('two drops within 10 s share one toast "Dropped 2"; U brings both back and 
 
 test('⌘⌫ on a row that cannot be dropped says why', async ({ page }) => {
   await open(page);
-  await row(page, 'wf_b2c3d4e5').click();
+  await selectRow(page, row(page, 'wf_b2c3d4e5'));
   await page.keyboard.press(DROP);
   await expect(page.getByTestId('jump-hud')).toHaveText('Stop the run first, then drop it');
   await expect(page.getByTestId('inline-confirm')).toHaveCount(0);
@@ -922,7 +953,7 @@ test('the headline is a level-1 heading; its filter buttons are named without pu
 
 test('Home shows keycaps only in the footer, tooltips and menus', async ({ page }) => {
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await expect(page.getByTestId('key-footer')).toContainText('Move');
   const stray = await page
     .locator('kbd')
@@ -1145,7 +1176,7 @@ test('since you looked: with a lane row focused, Esc folds the expanded line and
   const line = page.getByTestId('home-since-line');
   await line.click();
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await expect(listbox(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(line).toHaveAttribute('aria-expanded', 'false');
@@ -1466,7 +1497,7 @@ test('the first lane open with motion on starts its transition at once and falls
   const arrive = await gateSessionPage(page);
   await countMotion(page);
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await expect(page.getByTestId('session-page')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await motionCount(page)).vt, { timeout: 300 }).toBe(1);
@@ -1639,7 +1670,7 @@ test('at 1100x720 the key footer drops row keys from the end, never New work or 
 }) => {
   await page.setViewportSize({ width: 1100, height: 720 });
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   const footer = page.getByTestId('key-footer');
   await expect(footer).toContainText('Move');
   const clipped = await footer.evaluate((f) => {
@@ -1666,7 +1697,7 @@ test('⌘↩ on Home opens New work, no ticket hint (#877)', async ({ page }) =>
 
 test('T on a row opens its terminal; the footer lists T and Esc (#877)', async ({ page }) => {
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   const footer = page.getByTestId('key-footer');
   await expect(footer).toContainText('Open terminal');
   await expect(footer).toContainText('Back');
@@ -1702,7 +1733,6 @@ test('a failed run a newer run of its ticket replaced is not on Home nor in the 
   await expect(failed).toHaveText(new RegExp(`^${was} `));
 });
 
-const GUTTER = { position: { x: 8, y: 14 } };
 const side = (p: Page) => p.getByTestId('home-side');
 
 test('terminal rows: a live shell and nvim show their kind word, no track, no count; Enter reveals the pane (#893)', async ({
@@ -1733,7 +1763,7 @@ test('terminal rows: a live shell and nvim show their kind word, no track, no co
     await expect(r.getByTestId('line-track')).toHaveCount(0);
   }
   await expect(page.getByTestId('home-headline')).toHaveText(headline!);
-  await shell.click(GUTTER);
+  await selectRow(page, shell);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('global-host')).toHaveCount(0);
   await expect(
@@ -1792,9 +1822,9 @@ test('the New work panel starts work in the project of the selected row, its key
   const field = page.locator('#home-capture-text');
   const plain = (id: string) =>
     lane(page, id).locator('[data-testid="home-row"]:not([data-terminal])').first();
-  await plain('billing').click(GUTTER);
+  await selectRow(page, plain('billing'));
   await expect(project).toHaveValue('billing');
-  await plain('shop').click(GUTTER);
+  await selectRow(page, plain('shop'));
   await expect(project).toHaveValue('shop');
   const before = await laneIds(page, 'shop');
   await field.click();

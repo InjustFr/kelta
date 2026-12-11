@@ -1,7 +1,7 @@
 // One Stop for sessions and runs (#654), on the IPC mock: Ctrl+C first (no confirm), a kill only after an inline confirm.
 import { expect, test, type Page } from '@playwright/test';
 
-import { SESSIONS, boot, callsOf, dispatch, withTracker } from './helpers';
+import { SESSIONS, boot, callsOf, dispatch, selectRow, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -45,7 +45,7 @@ test('Home row: ⌘. stops the selected session and Stopped shows; a second ⌘.
   await boot(page);
   await dispatch(page, 'overview.open');
   const row = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
-  await row.click();
+  await selectRow(page, row);
   await expect(page.getByTestId('key-footer')).toContainText('Stop session');
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
@@ -69,7 +69,7 @@ test('Home: a second ⌘. right after the first asks to kill the same session, n
 }) => {
   await boot(page);
   await dispatch(page, 'overview.open');
-  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await selectRow(page, page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`));
   await page.keyboard.press('Control+Shift+Period');
   await expect.poll(async () => (await stops(page)).length).toBe(1);
   await page.keyboard.press('Control+Shift+Period');
@@ -120,11 +120,11 @@ test('Home: a run whose session Kelta did not start cannot be stopped, and says 
     runs.find((r) => r.run_id === 'wf_b2c3d4e5')!.session_uuid = 'f0000000-0000-4000-8000-0000000000ff';
   });
   await dispatch(page, 'overview.open');
-  await page.locator('[data-testid="home-row"][data-id="wf_b2c3d4e5"]').click();
+  await selectRow(page, page.locator('[data-testid="home-row"][data-id="wf_b2c3d4e5"]'));
   await page.keyboard.press('Control+Shift+Period');
   await expect(page.getByText('This run belongs to a session Kelta did not start')).toBeVisible();
   expect(await stops(page)).toHaveLength(0);
-  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await selectRow(page, page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`));
   await page.keyboard.press('Control+Shift+Period');
   await expect
     .poll(async () => (await stops(page)).map((c) => c.args))
