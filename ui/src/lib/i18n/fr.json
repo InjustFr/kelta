@@ -2991,7 +2991,7 @@
     "other": "{n} revues prêtes"
   },
   "What should get done?": "Que faut-il faire ?",
-  "No ticket-pass workflow in {project}.": "Aucun workflow ticket-pass dans {project}.",
+  "No workflow in {project} takes a ticket.": "Aucun workflow de {project} ne prend de ticket.",
   "Open terminal": "Ouvrir le terminal",
   "Passed": "Réussi",
   "Ahead": "À venir",

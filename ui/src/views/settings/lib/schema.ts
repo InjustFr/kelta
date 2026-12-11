@@ -2,7 +2,7 @@ import type { JsonValue } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 
 import { COPY, onThisPlatform, type CopyEntry } from '../copy';
-import { getAt, joinPath, splitPath } from './paths';
+import { joinPath, splitPath } from './paths';
 
 export interface SchemaNode {
   type?: string | string[];
@@ -383,5 +383,3 @@ export function defaultOf(node: SchemaNode): JsonValue {
       return null;
   }
 }
-
-export { getAt };

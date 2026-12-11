@@ -22,6 +22,7 @@
   import { reviewKey } from '$lib/stores/reducers';
   import { ticketKey } from '$lib/stores/tickets.svelte';
   import type { TagKind } from '$lib/stores/tags.svelte';
+  import { fold } from '$lib/text';
   import {
     Button,
     EmptyState,
@@ -450,7 +451,7 @@
     const v = view(row, section);
     const branch =
       row.type === 'work' ? row.item.branch : row.type === 'review' ? row.review.review.source_branch : '';
-    return `${v.id} ${v.title} ${v.project ?? ''} ${branch}`.toLowerCase().includes(q.toLowerCase());
+    return fold(`${v.id} ${v.title} ${v.project ?? ''} ${branch}`).includes(fold(q));
   }
 
   type Line =

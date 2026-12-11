@@ -3,7 +3,6 @@ import { STATE_WORD } from '$lib/state';
 import type { OutsideSession, ReviewItem, SessionInfo, TicketItem, WorkItem } from '$lib/gen';
 
 import { reviewPhase } from '../work/common';
-import { siblingKey } from '../work/live';
 import { questionOf, type Lamp, type NowSection, type Phase, type PhaseId } from '../work/phase';
 
 export interface WorkEntry {
@@ -302,18 +301,3 @@ export function scopeSections(sections: readonly Section[], project: string | nu
 
 export const zoneCount = (sections: readonly Section[], zone: Zone): number =>
   sections.reduce((n, s) => (zoneOf(s.id) === zone ? n + s.rows.length + s.more : n), 0);
-
-export function rowKey(row: NowRow): string {
-  switch (row.type) {
-    case 'work':
-      return siblingKey(row.item);
-    case 'session':
-      return row.session.name;
-    case 'outside':
-      return row.session.title;
-    case 'review':
-      return `#${row.review.review.ref.number}`;
-    case 'ticket':
-      return row.ticket.ticket.ref.key;
-  }
-}

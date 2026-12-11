@@ -2,6 +2,7 @@ import type { SettingsSection, SettingsSectionId } from '$app/registry';
 import type { JsonValue } from '$lib/gen';
 import { ACTIONS } from '$lib/gen/actions';
 import { t } from '$lib/i18n/index.svelte';
+import { fold } from '$lib/text';
 
 import { fuzzyScore } from '../../../shell/palette/fuzzy';
 import { COPY, onThisPlatform } from '../copy';
@@ -177,14 +178,13 @@ export function buildSearchIndex(
 
 const KIND_ORDER = { section: 0, key: 1, row: 2, action: 3 } as const;
 const words = (s: string): string[] =>
-  s
-    .toLowerCase()
+  fold(s)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
 function score(e: SearchEntry, qs: string[], phrase: string): { score: number; why: string } | null {
   const lw = e.realLabel ? words(e.label) : [];
-  const kws = e.keywords.map((k) => k.toLowerCase());
+  const kws = e.keywords.map(fold);
   const sw = words(`${e.crumb} ${e.realLabel ? '' : e.label}`);
   const hw = words(`${e.help} ${(e.options ?? []).join(' ')}`);
   const pw = words(`${e.path ?? ''} ${(e.chords ?? []).join(' ')}`);

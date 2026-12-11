@@ -70,7 +70,11 @@ fn env(root: &Path) -> (H, PathBuf) {
     let h = start_in(root, MemConfig::new(s, vec![shop]), FakeTerminalHost::new(), factory);
     h.core.project_open(&ProjectId::new("shop")).unwrap();
     let home = root.join("home/.claude/workflows");
-    workflow(&home, "pass.js", "{ name: 'kelta-ticket-pass', description: 'Implement, review, merge' }");
+    workflow(
+        &home,
+        "pass.js",
+        "{ name: 'kelta-ticket-pass', description: 'Implement, review, merge', kelta: { v: 1, ticket: true } }",
+    );
     workflow(&home, "shared.js", "{ name: 'shared', description: 'from home' }");
     let local = repo.join(".claude/workflows");
     workflow(&local, "shared.js", "{ name: \"shared\", description: \"from the repo\" }");
@@ -153,6 +157,7 @@ async fn lists_repo_and_home_workflows_and_the_repo_shadows_home() {
     );
     assert_eq!(list[0].path, Some(repo.join(".claude/workflows/shared.js")));
     assert_eq!(list[2].path, None);
+    assert_eq!(list.iter().map(|w| w.takes_ticket).collect::<Vec<_>>(), [false, true, true]);
 }
 
 #[tokio::test]

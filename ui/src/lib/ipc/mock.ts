@@ -553,6 +553,7 @@ const MOCK_WORKFLOWS: WorkflowInfo[] = [
     description: 'Implement, review and merge one ticket',
     path: '/Users/ada/.claude/workflows/kelta-ticket-pass.js',
     source: 'home',
+    takes_ticket: true,
   },
   {
     name: 'triage',
@@ -560,8 +561,16 @@ const MOCK_WORKFLOWS: WorkflowInfo[] = [
     description: 'Reproduce and label a bug',
     path: '/Users/ada/code/shop/.claude/workflows/triage.js',
     source: 'repo',
+    takes_ticket: false,
   },
-  { name: 'brief', label: 'Brief me', description: 'Summarize the ticket', path: null, source: 'config' },
+  {
+    name: 'brief',
+    label: 'Brief me',
+    description: 'Summarize the ticket',
+    path: null,
+    source: 'config',
+    takes_ticket: true,
+  },
 ];
 
 const MOCK_CONFIG_WORKFLOWS: WorkflowDef[] = [

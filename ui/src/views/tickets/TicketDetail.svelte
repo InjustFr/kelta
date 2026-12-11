@@ -25,6 +25,7 @@
   import { LAMP_STATE } from '$lib/state';
   import { projects, settings, tickets, toasts, work } from '$lib/stores';
   import { ticketKey } from '$lib/stores/tickets.svelte';
+  import { fold } from '$lib/text';
   import {
     Badge,
     Button,
@@ -243,9 +244,9 @@
       priorities = null;
       throw err;
     });
-    const q = query.toLowerCase();
+    const q = fold(query);
     return (await priorities)
-      .filter((p) => p.toLowerCase().includes(q))
+      .filter((p) => fold(p).includes(q))
       .map((p) => ({ id: p, label: p, detail: p === ticket.priority ? t('current') : '' }));
   }
 

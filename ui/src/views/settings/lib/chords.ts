@@ -1,6 +1,7 @@
 import { msg } from '$lib/i18n/index.svelte';
 import { ACTIONS, type ActionMeta } from '$lib/gen/actions';
 import { eventCode } from '$lib/keys/chords';
+import { fold } from '$lib/text';
 import { macKeymap } from '$lib/ui/keymap.svelte';
 
 export type Platform = 'macos' | 'linux';
@@ -159,8 +160,8 @@ export function actionArea(id: string): KeyArea {
 }
 
 export function matchesText(query: string, label: string, id: string): boolean {
-  const q = query.trim().toLowerCase();
-  return q === '' || label.toLowerCase().includes(q) || id.toLowerCase().includes(q);
+  const q = fold(query.trim());
+  return q === '' || fold(label).includes(q) || fold(id).includes(q);
 }
 
 export interface KeyPress {

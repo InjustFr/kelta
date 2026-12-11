@@ -4,6 +4,7 @@ import {
   boot,
   callLog,
   callsOf,
+  clippedText,
   cssColor,
   customChrome,
   dispatch,
@@ -305,5 +306,31 @@ for (const colorScheme of ['dark', 'light'] as const) {
       );
       expect(edge!.height).toBe(sidebar!.height);
     });
+  });
+}
+
+for (const [width, height] of [
+  [640, 400],
+  [1100, 720],
+  [1920, 1080],
+] as const) {
+  test(`nothing is cut off and the window itself never scrolls at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    const views = [
+      ['overview.open', 'home-pane'],
+      ['inbox.open', 'inbox-pane'],
+      ['tickets.open', 'tickets-pane'],
+      ['reviews.open', 'reviews-pane'],
+      ['settings.open', 'settings-pane'],
+    ] as const;
+    for (const [action, pane] of views) {
+      await dispatch(page, action);
+      await page.getByTestId(pane).waitFor();
+      await expect.poll(() => clippedText(page, pane), pane).toEqual([]);
+      await page.mouse.move(width / 2, height / 2);
+      await page.mouse.wheel(0, 2000);
+      expect(await page.evaluate(() => document.documentElement.scrollTop), pane).toBe(0);
+    }
   });
 }

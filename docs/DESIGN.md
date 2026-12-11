@@ -375,7 +375,7 @@ Panes and the Info drawer belong to Terminals.
 
 ### 6.7 New, sheets, dialogs, menus, toasts
 
-- New (`CaptureOverlay.svelte`, whose body is the shared `NewWorkForm.svelte`) is a `Sheet` 560px wide at 20vh over the 30% overlay. It holds a project select, a primary Start button (`⌘↩` starts Claude in a new worktree), the field "What should get done?". `⌘⇧↩` files one ticket and runs the project's ticket-pass workflow. The sheet stays open and a log under the field lists what started, with a state icon for each session. `Esc` closes it and returns focus to where it was.
+- New (`CaptureOverlay.svelte`, whose body is the shared `NewWorkForm.svelte`) is a `Sheet` 560px wide at 20vh over the 30% overlay. It holds a project select, a primary Start button (`⌘↩` starts Claude in a new worktree), the field "What should get done?". `⌘⇧↩` files one ticket and runs the first workflow of the project that takes one. The sheet stays open and a log under the field lists what started, with a state icon for each session. `Esc` closes it and returns focus to where it was.
 - The same form is Home's New work panel (§6.8): `NewWorkForm.svelte` takes the id prefix (`capture` for the sheet, `home-capture` for the panel), so both can be on screen without an id or test id collision. Each surface has its own text, pending state and log; the panel is not autofocused, has no key hint line, `Esc` in its field returns focus to Home's list, and its project follows the row Home has selected until you pick one by hand.
 - Filing a ticket is disabled with a reason when the project has no tracker.
 - Floating layers use `--k-float`, `--k-shadow` and `--k-r-float`. Menus fade and scale in; the palette and New open at once (#660); see §8.

@@ -275,6 +275,7 @@ impl Core {
                 }
             }
         };
+        #[allow(clippy::disallowed_methods, reason = "runs before the window opens")]
         futures::executor::block_on(config.set_trust_store(store.clone()));
         let (bus, _) = broadcast::channel(BUS_CAPACITY);
         let http = HttpClient::new(&kelta_http::default_user_agent());

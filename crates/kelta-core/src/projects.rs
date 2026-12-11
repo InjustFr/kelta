@@ -226,6 +226,7 @@ impl Core {
         self.project_activate(&id)
     }
 
+    #[allow(clippy::disallowed_methods, reason = "one indexed read of the local database")]
     fn refresh_trust(&self) {
         futures::executor::block_on(self.config.refresh_trust());
     }

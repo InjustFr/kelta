@@ -18,6 +18,7 @@ export function configWorkflows(on: WorkflowOn): WorkflowInfo[] {
       description: d.description ?? '',
       path: null,
       source: 'config',
+      takes_ticket: on === 'ticket',
     }));
 }
 
