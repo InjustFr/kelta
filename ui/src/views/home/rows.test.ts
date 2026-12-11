@@ -4,6 +4,7 @@ import type { ProjectInfo, SessionInfo, WorkflowRecentRun } from '$lib/gen';
 import { projectInfo, sessionInfo, toolInfos } from '$lib/gen/fixtures';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
+import { addTab, emptyLayout, makeTab, pane } from '$lib/layout';
 import {
   layout,
   projects,
@@ -284,6 +285,12 @@ describe('Home rows (#658)', () => {
     repos: [{ ...projectInfo.repos[0]!, path: `/code/${id}` }],
   });
 
+  const holdInTab = (x: SessionInfo, detached = false): void => {
+    const l = layout.get(x.project_id) ?? emptyLayout(x.project_id);
+    const tab = { ...makeTab('t', pane({ kind: 'terminal', session_id: x.id })), detached };
+    layout.byProject = { ...layout.byProject, [x.project_id]: addTab(l, tab) };
+  };
+
   it('a session in a work item is titled by its task, not its terminal title', () => {
     const item = work.all[0]!;
     work.byId[item.id] = { ...item, ticket: null, title: 'Speed up search' };
@@ -325,11 +332,25 @@ describe('Home rows (#658)', () => {
     });
     const yesterday = s({ id: 'y', lifecycle: 'dormant', status_at_ms: NOW - 3_600_000 });
     const ancient = s({ id: 'a', lifecycle: 'dormant', status_at_ms: NOW - 3 * FINISHED_LIST_MS });
+    for (const x of [restored, yesterday, ancient]) holdInTab(x);
     expect(listedSessions([restored, yesterday, ancient], () => true, NOW).map((x) => x.id)).toEqual([
       'r',
       'y',
       'a',
     ]);
+  });
+
+  it('a restored session no tab holds is not listed, a live one is, in a tab or not', () => {
+    const dormant = s({ id: 'd', lifecycle: 'dormant' });
+    const kept = s({ id: 'k', lifecycle: 'dormant' });
+    const away = s({ id: 'w', lifecycle: 'dormant' });
+    const live = s({ id: 'l' });
+    const ids = () => listedSessions([dormant, kept, away, live], () => true).map((x) => x.id);
+    expect(ids()).toEqual(['l']);
+    holdInTab(kept);
+    expect(ids()).toEqual(['k', 'l']);
+    holdInTab(away, true);
+    expect(ids()).toEqual(['k', 'w', 'l']);
   });
 
   it('terminalRows lists the open (live or restored) non-Claude sessions of open projects, each with its kind word', () => {
@@ -355,6 +376,7 @@ describe('Home rows (#658)', () => {
       s({ id: 'drop', kind: { type: 'shell' } }),
     ];
     for (const x of extra) sessions.byId[x.id] = x;
+    holdInTab(extra.find((x) => x.id === 'dorm')!);
     dropped.add('drop');
     const mine = terminalRows().filter((r) => extra.some((x) => x.id === r.id));
     expect(mine.map((r) => [r.id, r.terminal])).toEqual([
@@ -365,6 +387,9 @@ describe('Home rows (#658)', () => {
     ]);
     expect(mine.every((r) => r.run === null && r.item === null)).toBe(true);
     expect(homeRows().some((r) => extra.some((x) => x.id === r.id && x.kind.type !== 'claude'))).toBe(false);
+    sessions.byId['orphan'] = s({ id: 'orphan', kind: { type: 'shell' }, lifecycle: 'dormant' });
+    expect(terminalRows().some((r) => r.id === 'orphan')).toBe(false);
+    delete sessions.byId['orphan'];
     for (const x of extra) delete sessions.byId[x.id];
     dropped.delete('drop');
     tools.byProject = {};
