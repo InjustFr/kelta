@@ -186,6 +186,7 @@
     "allow-command-run",
     "allow-trigger-list",
     "allow-trigger-test",
-    "allow-trigger-log"
+    "allow-trigger-log",
+    "allow-ui-pong"
   ]
 }
