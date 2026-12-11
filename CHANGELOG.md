@@ -2,6 +2,12 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.36.4](https://github.com/InjustFr/kelta/compare/v1.36.3...v1.36.4) (2026-12-11)
+
+### Bug Fixes
+
+* **ui:** new work waiting for a Claude slot shows on Home and says it waits ([#947](https://github.com/InjustFr/kelta/issues/947)) ([1733430](https://github.com/InjustFr/kelta/commit/17334305e55b015f21e8e80deeebbeae9dee261f))
+
 ## [1.36.3](https://github.com/InjustFr/kelta/compare/v1.36.2...v1.36.3) (2026-12-11)
 
 ### Bug Fixes

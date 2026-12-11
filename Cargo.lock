@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-bench"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "anyhow",
  "kelta-proto",
@@ -2927,7 +2927,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-codehosts"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "futures",
@@ -2946,7 +2946,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-config"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "insta",
  "jsonschema",
@@ -2965,7 +2965,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-core"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "arboard",
  "async-trait",
@@ -3005,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-ctl"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "kelta-workspace-hack",
  "rustix",
@@ -3016,7 +3016,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-desktop"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "gtk",
  "kelta-config",
@@ -3049,7 +3049,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-http"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "ammonia",
  "base64 0.23.1",
@@ -3070,7 +3070,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-plugins"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "axum",
@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-proto"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "kelta-workspace-hack",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-proto-testing"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "kelta-proto",
@@ -3138,7 +3138,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-secrets"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "apple-native-keyring-store",
  "argon2",
@@ -3161,7 +3161,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-server"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "axum",
  "bytes",
@@ -3187,7 +3187,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-term"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "alacritty_terminal",
  "base64 0.23.1",
@@ -3210,7 +3210,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-trackers"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "insta",
@@ -3229,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-work"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "async-trait",
  "futures",
@@ -3256,7 +3256,7 @@ dependencies = [
 
 [[package]]
 name = "kelta-workspace-hack"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "aho-corasick",
  "bit-set",
@@ -6646,7 +6646,7 @@ dependencies = [
 
 [[package]]
 name = "tui-sim"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "kelta-workspace-hack",
  "rustix",
@@ -7764,7 +7764,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "1.36.3"
+version = "1.36.4"
 dependencies = [
  "anyhow",
  "kelta-plugins",
