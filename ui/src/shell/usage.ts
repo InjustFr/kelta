@@ -40,12 +40,6 @@ export function latestWindow(
   return best;
 }
 
-/** `▮▮▮▯` for 64% in 4 cells. */
-export function meter(pct: number, cells = 4): string {
-  const n = Math.min(cells, Math.max(0, Math.round((pct / 100) * cells)));
-  return '▮'.repeat(n) + '▯'.repeat(cells - n);
-}
-
 /** Local `HH:MM` of a unix-seconds reset. */
 export const clock = (resetsAt: number): string =>
   formatDate(resetsAt * 1000, { hour: '2-digit', minute: '2-digit' });

@@ -7,9 +7,9 @@
 //! oldest files (by mtime) are deleted first. A crash can only cut the last line: the first
 //! append after a start terminates it, readers treat it as a line.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use kelta_proto::error::KeltaError;
 use kelta_proto::ids::SessionId;
-use kelta_proto::term::{HistoryHit, TerminalLimits};
+use kelta_proto::term::TerminalLimits;
 
 /// Default `terminal.history_log_mb` (used when limits carry 0).
 pub const DEFAULT_SESSION_MB: u32 = 16;
@@ -147,14 +147,6 @@ impl HistoryLog {
             let _ = tx.send(tail(&dir, &id, max_lines));
         });
         rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or_default()
-    }
-
-    /// Scans on the calling thread (a long scan must not stall the writer) once queued batches landed.
-    // shortcut: a rotation during the scan can skip or repeat lines near the boundary; snapshot the
-    // files first if search results must be exact.
-    pub fn search(&self, ids: &[SessionId], query: &str, limit: usize) -> Vec<HistoryHit> {
-        self.request(Msg::Sync, Instant::now() + SYNC_WAIT);
-        search(&self.dir, ids, &query.to_lowercase(), limit)
     }
 
     /// `None` when the wait timed out (stalled writer).
@@ -362,34 +354,6 @@ fn paths(dir: &Path, id: &SessionId) -> Option<[PathBuf; 2]> {
     Some([dir.join(format!("{s}.log")), dir.join(format!("{s}.1.log"))])
 }
 
-/// Newest `limit` matching lines per session, at most `limit` in all.
-fn search(dir: &Path, ids: &[SessionId], q: &str, limit: usize) -> Vec<HistoryHit> {
-    let mut out = Vec::new();
-    for id in ids {
-        let Some([cur, old]) = paths(dir, id) else { continue };
-        let mut hits: VecDeque<String> = VecDeque::new();
-        for path in [old, cur] {
-            let Ok(f) = File::open(&path) else { continue };
-            let mut r = BufReader::new(f);
-            let mut raw = Vec::new();
-            while matches!(r.read_until(b'\n', &mut raw), Ok(n) if n > 0) {
-                let line = String::from_utf8_lossy(&raw);
-                let line = line.trim_end_matches('\n');
-                if line.to_lowercase().contains(q) {
-                    if hits.len() == limit {
-                        hits.pop_front();
-                    }
-                    hits.push_back(line.to_owned());
-                }
-                raw.clear();
-            }
-        }
-        out.extend(hits.into_iter().map(|line| HistoryHit { session_id: id.clone(), line }));
-    }
-    out.truncate(limit);
-    out
-}
-
 /// `(mtime, path, len)` of every `*.log` file in `dir`.
 fn log_files(dir: &Path) -> Vec<(std::time::SystemTime, PathBuf, u64)> {
     let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
@@ -475,29 +439,12 @@ mod tests {
     }
 
     #[test]
-    fn search_is_case_insensitive_newest_first_capped() {
-        let d = tempfile::tempdir().unwrap();
-        let mut w = writer(d.path(), 1 << 20, 1 << 30);
-        let (a, b) = (SessionId::new("a"), SessionId::new("b"));
-        w.append(&a, "Error one\nok\nerror two\nERROR three\n").unwrap();
-        w.append(&b, "no match\nan error here\n").unwrap();
-        let hits = search(d.path(), &[a.clone(), b.clone()], "error", 2);
-        let lines: Vec<&str> = hits.iter().map(|h| h.line.as_str()).collect();
-        assert_eq!(lines, ["error two", "ERROR three"]);
-        let hits = search(d.path(), &[a, b.clone()], "here", 10);
-        assert_eq!(hits, [HistoryHit { session_id: b, line: "an error here".into() }]);
-    }
-
-    #[test]
-    fn search_sees_batches_queued_before_it() {
+    fn tail_sees_batches_queued_before_it() {
         let d = tempfile::tempdir().unwrap();
         let log = HistoryLog::start(d.path().to_owned(), &TerminalLimits::default()).unwrap();
         let id = SessionId::new("s");
         log.append(&id, "Queued line\n".into()).unwrap();
-        assert_eq!(
-            log.search(std::slice::from_ref(&id), "QUEUED", 5),
-            [HistoryHit { session_id: id, line: "Queued line".into() }]
-        );
+        assert_eq!(log.tail(&id, 5), "Queued line");
     }
 
     #[test]
@@ -510,7 +457,6 @@ mod tests {
         while log.tx.try_send(Msg::Caps(1, 1)).is_ok() {}
         let t = std::time::Instant::now();
         log.append_sync(&id, "last words\n".into());
-        assert!(log.search(std::slice::from_ref(&id), "x", 5).is_empty());
         // Each call waits SYNC_WAIT at most; none waits for the writer.
         assert!(t.elapsed() < SYNC_WAIT * 3, "{:?}", t.elapsed());
         // The writer wait and the read share one SYNC_WAIT (keltad's connection loop): under two waits.

@@ -5,7 +5,6 @@ import { setTransport } from '$lib/ipc/transport';
 import { activeTab, movePane } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
-import { info } from '../views/work/info.svelte';
 import { confirms } from './confirm.svelte';
 import {
   activateProject,
@@ -19,7 +18,6 @@ import {
   openContent,
   openNotification,
   openTerminals,
-  openRuns,
   openView,
   railProjects,
   requestCloseTab,
@@ -277,11 +275,6 @@ describe('panes and tabs', () => {
     expect(currentTab()!.zoomed_pane).toBe(currentTab()!.focused_pane);
     toggleZoomFocused();
     expect(currentTab()!.zoomed_pane).toBeNull();
-  });
-
-  it('opening runs reveals the session tab with its Info drawer open', async () => {
-    await openRuns(SHOP_CLAUDE);
-    expect(info.isOpen(currentTab()!.id)).toBe(true);
   });
 
   it('closing the last pane of a tab closes the tab, never a process', async () => {

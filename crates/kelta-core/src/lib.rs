@@ -172,8 +172,6 @@ pub struct Core {
     terminal: Arc<dyn TerminalHost>,
     login_env: LoginEnv,
     http: HttpClient,
-    trackers: Arc<dyn ProviderFactory>,
-    code_hosts: Arc<dyn ProviderFactory>,
     work: Arc<WorkService>,
     server: Arc<Server>,
     plugins: Arc<PluginHost>,
@@ -360,8 +358,6 @@ impl Core {
                 terminal,
                 login_env,
                 http,
-                trackers,
-                code_hosts,
                 store,
                 bus,
                 rt,
@@ -564,12 +560,6 @@ impl Core {
     }
     pub fn http(&self) -> &HttpClient {
         &self.http
-    }
-    pub fn tracker_factory(&self) -> &Arc<dyn ProviderFactory> {
-        &self.trackers
-    }
-    pub fn code_host_factory(&self) -> &Arc<dyn ProviderFactory> {
-        &self.code_hosts
     }
     pub fn work(&self) -> &Arc<WorkService> {
         &self.work

@@ -253,10 +253,6 @@ pub fn find_content(l: &Layout, pred: impl Fn(&PaneContent) -> bool) -> Option<(
     })
 }
 
-pub fn find_session(l: &Layout, sid: &SessionId) -> Option<(TabId, PaneId)> {
-    find_content(l, |c| matches!(c, PaneContent::Terminal { session_id } if session_id == sid))
-}
-
 pub fn focus_pane(l: &mut Layout, tab_id: &TabId, pane_id: &PaneId) {
     if let Some(t) = l.tabs.iter_mut().find(|t| &t.id == tab_id)
         && path_to(&t.root, pane_id).is_some()

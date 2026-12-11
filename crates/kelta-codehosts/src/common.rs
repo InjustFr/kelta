@@ -48,37 +48,6 @@ pub fn linked_tickets(parts: &[&str]) -> Vec<String> {
     out
 }
 
-/// `(host, path)` of a git remote: https/http/git/ssh URLs and scp-like `git@host:path`.
-/// The host is lower-cased and has no port or userinfo; the path has no leading `/`, no
-/// trailing `/` and no `.git` suffix.
-pub fn parse_remote(url: &str) -> Option<(String, String)> {
-    let url = url.trim();
-    let (authority, path) = if let Some((_, rest)) = url.split_once("://") {
-        let (auth, path) = rest.split_once('/')?;
-        (auth.to_owned(), path.to_owned())
-    } else {
-        // scp-like: [user@]host:path (a `/` before the first `:` means a local path)
-        let (auth, path) = url.split_once(':')?;
-        if auth.contains('/') || auth.is_empty() {
-            return None;
-        }
-        (auth.to_owned(), path.to_owned())
-    };
-    let host = authority.rsplit_once('@').map_or(authority.as_str(), |(_, h)| h);
-    let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
-    if host.is_empty() {
-        return None;
-    }
-    let path = path.split(['?', '#']).next().unwrap_or("").trim_matches('/');
-    let path = path.strip_suffix(".git").unwrap_or(path).trim_end_matches('/');
-    (!path.is_empty()).then(|| (host, path.to_owned()))
-}
-
-/// `remote` host equals the account host (`ssh.<host>` is GitHub's ssh-over-443 alias).
-pub fn host_matches(remote_host: &str, account_host: &str) -> bool {
-    remote_host == account_host || remote_host.strip_prefix("ssh.") == Some(account_host)
-}
-
 /// Number of log lines kept per failed check (FLOW §4.2).
 pub const LOG_TAIL_LINES: usize = 80;
 /// Failed checks whose logs are fetched (each is one request).
@@ -164,25 +133,6 @@ mod tests {
     }
 
     #[test]
-    fn remote_forms() {
-        let cases = [
-            ("https://github.com/acme/shop.git", ("github.com", "acme/shop")),
-            ("https://user:tok@GitHub.com/acme/shop", ("github.com", "acme/shop")),
-            ("git@github.com:acme/shop.git", ("github.com", "acme/shop")),
-            ("ssh://git@ghe.acme.example:2222/acme/shop.git", ("ghe.acme.example", "acme/shop")),
-            ("git@gitlab.acme.example:grp/sub/proj.git", ("gitlab.acme.example", "grp/sub/proj")),
-            ("https://gitlab.acme.example/grp/sub/proj/", ("gitlab.acme.example", "grp/sub/proj")),
-            ("git://host.test/a/b.git", ("host.test", "a/b")),
-        ];
-        for (url, (h, p)) in cases {
-            assert_eq!(parse_remote(url), Some((h.to_owned(), p.to_owned())), "{url}");
-        }
-        assert_eq!(parse_remote("/local/path/repo"), None);
-        assert_eq!(parse_remote("not a url"), None);
-        assert_eq!(parse_remote("https://github.com/"), None);
-    }
-
-    #[test]
     fn tail_keeps_the_last_lines() {
         let lines: Vec<String> = (1..=100).map(|i| format!("l{i}")).collect();
         let t = log_tail(&lines);
@@ -204,13 +154,6 @@ mod tests {
         let e = map(KeltaError::new(ErrorCode::Network, "connection refused"));
         assert_eq!(e.message, "Could not reach GitHub for the review threads (offline).");
         assert_eq!(map(KeltaError::invalid("x")).message, "x");
-    }
-
-    #[test]
-    fn ssh_alias_host() {
-        assert!(host_matches("ssh.github.com", "github.com"));
-        assert!(host_matches("github.com", "github.com"));
-        assert!(!host_matches("gitlab.com", "github.com"));
     }
 
     #[test]

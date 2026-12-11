@@ -1,13 +1,7 @@
 // Action handler registry (BUILD_PLAN §2.4). Lanes register handlers from their `actions.ts`
 // modules (loaded eagerly by main.ts); the key manager, palette and toasts call `dispatch`.
 
-import {
-  ACTIONS,
-  PLUGIN_COMMAND_PREFIX,
-  type ActionId,
-  type ActionMeta,
-  type BuiltinActionId,
-} from '$lib/gen/actions';
+import { ACTIONS, PLUGIN_COMMAND_PREFIX, type ActionId, type ActionMeta } from '$lib/gen/actions';
 
 export type ActionArgs = Record<string, unknown> | undefined;
 export type ActionHandler = (args?: ActionArgs) => void | Promise<void>;
@@ -51,10 +45,6 @@ export async function dispatch(id: ActionId | string, args?: ActionArgs): Promis
 
 export function actionMeta(id: string): ActionMeta | null {
   return ACTIONS.find((a) => a.id === id) ?? null;
-}
-
-export function isBuiltinAction(id: string): id is BuiltinActionId {
-  return ACTIONS.some((a) => a.id === id);
 }
 
 /** Test helper. */

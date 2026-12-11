@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kelta_http::util::{percent_encode, trim_url, url_host};
+use kelta_http::util::{percent_encode, trim_url};
 use kelta_http::{AuthScheme, Authed, HttpCtx, HttpRequest, markdown};
 use kelta_proto::api::{CodeHost, SecretResolver};
 use kelta_proto::codehost::{
@@ -29,17 +29,15 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::common::{host_matches, linked_tickets, parse_remote, repo_path, s, user};
+use crate::common::{linked_tickets, repo_path, s, user};
 
 const STALE_AFTER_DAYS: i64 = 90;
 const PAGELEN: &str = "50";
 /// shortcut: at most this many pages per list, upgrade when a workspace has more.
 const MAX_PAGES: u32 = 5;
-const DEFAULT_WEB: &str = "https://bitbucket.org";
 
 pub struct BitbucketHost {
     api: String,
-    web_host: String,
     auth: Authed,
     me: Mutex<Option<User>>,
     /// Source branch of the reviews seen so far (fetch refspec of "review locally").
@@ -63,14 +61,7 @@ impl BitbucketHost {
         }
         let auth = Authed::new(http, secrets, account.effective_secret(), Some(&api), scheme)
             .with_header("Accept", "application/json");
-        let web = account.web_url.as_deref().unwrap_or(DEFAULT_WEB);
-        Ok(Self {
-            api,
-            web_host: url_host(web).unwrap_or_default(),
-            auth,
-            me: Mutex::new(None),
-            branches: Mutex::new(HashMap::new()),
-        })
+        Ok(Self { api, auth, me: Mutex::new(None), branches: Mutex::new(HashMap::new()) })
     }
 
     fn account(&self) -> &AccountId {
@@ -461,10 +452,5 @@ impl CodeHost for BitbucketHost {
             // Never listed in this process: the ref does not exist, the fetch reports it.
             None => format!("pull-requests/{}/from:{local_branch}", r.number),
         }
-    }
-
-    fn repo_from_remote(&self, url: &str) -> Option<String> {
-        let (host, path) = parse_remote(url)?;
-        (host_matches(&host, &self.web_host) && path.split('/').count() == 2).then_some(path)
     }
 }

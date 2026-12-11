@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  actionMeta,
-  clearActionsForTests,
-  dispatch,
-  hasAction,
-  isBuiltinAction,
-  registerAction,
-} from './actions';
+import { actionMeta, clearActionsForTests, dispatch, hasAction, registerAction } from './actions';
 
 afterEach(() => clearActionsForTests());
 
@@ -31,8 +24,6 @@ describe('actions', () => {
   });
 
   it('knows the built-in catalog', () => {
-    expect(isBuiltinAction('tab.next')).toBe(true);
-    expect(isBuiltinAction('nope')).toBe(false);
     expect(actionMeta('palette.open')?.prefix).toBe(':');
   });
 });

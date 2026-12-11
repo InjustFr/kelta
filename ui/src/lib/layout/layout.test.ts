@@ -18,7 +18,6 @@ import {
   focusPane,
   makeTab,
   movePane,
-  moveTab,
   neighbor,
   normalizeRatios,
   normalizeTree,
@@ -189,12 +188,10 @@ describe('geometry', () => {
 });
 
 describe('tabs', () => {
-  it('adds, activates, moves and closes tabs', () => {
+  it('adds, activates and closes tabs', () => {
     let l = layoutOf(p('a'));
     l = addTab(l, makeTab('Two', p('b'), { id: 't2' }));
     expect(l.active_tab).toBe('t2');
-    l = moveTab(l, 't2', 0);
-    expect(l.tabs.map((t) => t.id)).toEqual(['t2', 't1']);
     l = closeTab(l, 't2');
     expect(l.active_tab).toBe('t1');
     l = closeTab(l, 't1');

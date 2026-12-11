@@ -254,9 +254,6 @@ impl CodeHost for ListHost {
     fn fetch_refspec(&self, r: &ReviewRef, local: &str) -> String {
         format!("pull/{}/head:{local}", r.number)
     }
-    fn repo_from_remote(&self, _url: &str) -> Option<String> {
-        None
-    }
 }
 
 pub struct H {

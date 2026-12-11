@@ -41,8 +41,7 @@ use kelta_proto::ids::SessionId;
 use kelta_proto::model::AttachInfo;
 use kelta_proto::settings::KeyboardProtocol;
 use kelta_proto::term::{
-    HistoryHit, KillSignal, LoginEnv, PtySpawnSpec, SessionTermStats, TerminalLimits, TerminalPalette,
-    TerminalStats,
+    KillSignal, LoginEnv, PtySpawnSpec, SessionTermStats, TerminalLimits, TerminalPalette, TerminalStats,
 };
 
 use crate::backend::{PtyBackend, SpawnRequest};
@@ -366,25 +365,6 @@ impl TerminalHost for PtyTerminalHost {
 
     fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError> {
         Ok(self.shared.history.as_ref().map(|h| h.tail(id, max_lines as usize)).unwrap_or_default())
-    }
-
-    fn history_search(
-        &self,
-        ids: &[SessionId],
-        query: &str,
-        limit: u32,
-    ) -> Result<Vec<HistoryHit>, KeltaError> {
-        let Some(h) = &self.shared.history else { return Ok(Vec::new()) };
-        if query.is_empty() {
-            return Err(KeltaError::invalid("empty history search"));
-        }
-        // Lines still buffered by a reader go to the writer first (the queue keeps the order).
-        for id in ids {
-            if let Ok(s) = self.session(id) {
-                s.state.lock().flush_log(id, &self.shared, 0);
-            }
-        }
-        Ok(h.search(ids, query, limit as usize))
     }
 
     fn history_delete(&self, id: &SessionId) {

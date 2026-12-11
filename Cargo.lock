@@ -3023,7 +3023,6 @@ dependencies = [
  "kelta-core",
  "kelta-plugins",
  "kelta-proto",
- "kelta-proto-testing",
  "kelta-workspace-hack",
  "libc",
  "notify-rust",
@@ -3110,7 +3109,6 @@ version = "1.36.3"
 dependencies = [
  "async-trait",
  "kelta-workspace-hack",
- "parking_lot",
  "rustix",
  "schemars 1.2.2",
  "serde",

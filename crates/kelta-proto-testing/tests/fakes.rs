@@ -182,7 +182,6 @@ async fn fake_code_host_approve_checks_head() {
     assert_eq!(h.approvals().len(), 1);
     let found = h.find_for_branch("acme/shop-api", "feat/SHOP-142-rate-limit-login").await.unwrap();
     assert_eq!(found.unwrap().r#ref.number, 90);
-    assert_eq!(h.repo_from_remote("git@github.com:acme/shop.git").as_deref(), Some("acme/shop"));
     assert_eq!(h.fetch_refspec(&r.r#ref, "kelta/pr-87"), "pull/87/head:kelta/pr-87");
 }
 

@@ -6,7 +6,6 @@ import { allPanes } from '$lib/layout';
 import { GLOBAL, layout, projects, sessions, ui, work } from '$lib/stores';
 
 import {
-  backTarget,
   flushJump,
   JUMP_CAP,
   Jumplist,
@@ -99,18 +98,6 @@ describe('Jumplist', () => {
     expect(fresh.jumplist.list).toEqual([view('now'), loc(1)]);
     localStorage.removeItem('kelta.jumplist.v1');
   });
-
-  it('backTarget names where nav.back lands: the last live place before here, without moving', () => {
-    jumplist.list = [view('reviews'), loc(1), view('now')];
-    jumplist.at = 2;
-    // Here is Now (recorded): back skips it and the dead pane, landing on Reviews.
-    expect(backTarget(view('now'))).toEqual(view('reviews'));
-    // A tool just opened from Now (not recorded yet): back is Now.
-    expect(backTarget(loc(9))).toEqual(view('now'));
-    expect(jumplist.at).toBe(2);
-    jumplist.at = 0;
-    expect(backTarget(view('reviews'))).toBeNull();
-  });
 });
 
 describe('toggleNow (#415)', () => {
@@ -134,7 +121,6 @@ describe('toggleNow (#415)', () => {
     toggleNow();
     expect(ui.view).toBe('now');
     noteFocus(view('now')); // the shell notes the Queue at once; ⌘0 again before it settles
-    expect(backTarget(view('now'))).toEqual(here); // the `‹` tooltip names the way back
     toggleNow();
     expect(ui.view).toBeNull();
     expect(projects.activeId).toBe('shop');

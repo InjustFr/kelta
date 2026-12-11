@@ -21,7 +21,7 @@ pub mod github;
 pub mod gitlab;
 
 pub use bitbucket::BitbucketHost;
-pub use common::{linked_tickets, parse_remote, set_ticket_key_regex};
+pub use common::{linked_tickets, set_ticket_key_regex};
 pub use gitea::GiteaHost;
 pub use github::GithubHost;
 pub use gitlab::GitlabHost;

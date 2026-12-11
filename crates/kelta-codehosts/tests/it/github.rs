@@ -550,22 +550,9 @@ async fn find_for_branch_filters_by_head() {
 }
 
 #[test]
-fn refspec_and_remotes() {
+fn refspec() {
     let h = host("github-work", "github", "https://api.github.com");
     assert_eq!(h.fetch_refspec(&rref("a", "acme/shop", 101), "review/101"), "pull/101/head:review/101");
-    for (url, want) in [
-        ("https://github.com/acme/shop.git", Some("acme/shop")),
-        ("git@github.com:acme/shop.git", Some("acme/shop")),
-        ("ssh://git@ssh.github.com:443/acme/shop.git", Some("acme/shop")),
-        ("https://gitlab.com/acme/shop.git", None),
-        ("https://github.com/acme", None),
-        ("https://github.com/acme/shop/tree/main", None),
-    ] {
-        assert_eq!(h.repo_from_remote(url).as_deref(), want, "{url}");
-    }
-    let ghe = host("ghe", "github", "https://ghe.acme.example/api/v3");
-    assert_eq!(ghe.repo_from_remote("git@ghe.acme.example:acme/shop.git").as_deref(), Some("acme/shop"));
-    assert_eq!(ghe.repo_from_remote("git@github.com:acme/shop.git"), None);
 }
 
 #[tokio::test]

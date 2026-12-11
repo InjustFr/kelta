@@ -10,8 +10,7 @@ use kelta_proto::error::KeltaError;
 use kelta_proto::ids::SessionId;
 use kelta_proto::model::AttachInfo;
 use kelta_proto::term::{
-    HistoryHit, KillSignal, PtySpawnSpec, SessionTermStats, TerminalEvent, TerminalLimits, TerminalPalette,
-    TerminalStats,
+    KillSignal, PtySpawnSpec, SessionTermStats, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats,
 };
 
 /// What the fake recorded for one spawned session.
@@ -236,28 +235,6 @@ impl TerminalHost for FakeTerminalHost {
         let lines: Vec<&str> = text.lines().collect();
         let start = lines.len().saturating_sub(max_lines as usize);
         Ok(lines[start..].join("\n"))
-    }
-
-    fn history_search(
-        &self,
-        ids: &[SessionId],
-        query: &str,
-        limit: u32,
-    ) -> Result<Vec<HistoryHit>, KeltaError> {
-        let h = self.history.lock();
-        let q = query.to_lowercase();
-        let mut hits: Vec<HistoryHit> = ids
-            .iter()
-            .flat_map(|id| {
-                let text = h.get(id).map(String::as_str).unwrap_or_default();
-                text.lines()
-                    .filter(|l| l.to_lowercase().contains(&q))
-                    .map(|l| HistoryHit { session_id: id.clone(), line: l.to_owned() })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        hits.truncate(limit as usize);
-        Ok(hits)
     }
 
     fn history_delete(&self, id: &SessionId) {

@@ -13,7 +13,6 @@ import {
   groomQueue,
   isSnoozed,
   loadPool,
-  movedRank,
   nextUp,
   rankBetween,
   ticketPool,
@@ -40,16 +39,6 @@ describe('fractional ranks', () => {
     expect(rankBetween(null, 2)).toBe(1);
     expect(rankBetween(3, null)).toBe(4);
     expect(rankBetween(1, 2)).toBe(1.5);
-  });
-
-  it('J moves one place down, K one place up; the ends stay put', () => {
-    const ranks = [0, 1, 2, 3];
-    expect(movedRank(ranks, 1, 1)).toBe(2.5); // between 2 and 3
-    expect(movedRank(ranks, 2, 1)).toBe(4); // past the last
-    expect(movedRank(ranks, 2, -1)).toBe(0.5); // between 0 and 1
-    expect(movedRank(ranks, 1, -1)).toBe(-1); // before the first
-    expect(movedRank(ranks, 3, 1)).toBeNull();
-    expect(movedRank(ranks, 0, -1)).toBeNull();
   });
 
   it('a drag lands the ticket at the place it was dropped on', () => {

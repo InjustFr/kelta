@@ -585,11 +585,6 @@ impl CodeHost for KppCodeHost {
         let tpl = self.def.fetch_refspec.as_deref().unwrap_or("pull/{number}/head:{branch}");
         self.rpc.expand(tpl, &[("number", &n), ("repo", &r.repo), ("branch", local_branch)])
     }
-    fn repo_from_remote(&self, _url: &str) -> Option<String> {
-        // shortcut: plugin code hosts map no remote to a repo (no core caller in v0.1), add a
-        // `[provider]` template or a call when remote detection needs it.
-        None
-    }
 }
 
 // ---- factory ------------------------------------------------------------------------------------

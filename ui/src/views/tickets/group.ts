@@ -163,13 +163,6 @@ export function ageDays(t: Ticket, now: number): number {
   return Math.max(0, Math.floor((now - since(t)) / DAY));
 }
 
-/** Age badge tone at 7 / 14 / 21 days in a non-done status; `null` = no badge. */
-export function ageLevel(t: Ticket, now: number): 'old' | 'warn' | 'danger' | null {
-  if (t.status.category === 'done') return null;
-  const d = ageDays(t, now);
-  return d >= 21 ? 'danger' : d >= 14 ? 'warn' : d >= 7 ? 'old' : null;
-}
-
 const byKey = (a: TicketItem, b: TicketItem): number =>
   a.ticket.ref.key.localeCompare(b.ticket.ref.key, undefined, { numeric: true });
 const byUpdated = (a: TicketItem, b: TicketItem): number =>

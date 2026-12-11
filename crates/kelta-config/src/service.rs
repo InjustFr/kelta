@@ -30,8 +30,6 @@ use crate::validate::{self, RawIssue};
 
 /// Change callback registered with [`ConfigService::watch`].
 pub type OnChange = Box<dyn Fn(SettingsDiff) + Send + Sync>;
-/// Callback receiving the full issue list whenever it changes.
-pub type OnIssues = Box<dyn Fn(Vec<ConfigIssue>) + Send + Sync>;
 
 /// A validation problem attributed to a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +157,6 @@ pub struct ConfigService {
     pub(crate) issues: RwLock<Vec<ConfigIssue>>,
     pub(crate) plugin_schemas: RwLock<Vec<(PluginId, Value)>>,
     pub(crate) on_change: RwLock<Vec<OnChange>>,
-    pub(crate) on_issues: RwLock<Vec<OnIssues>>,
     /// Serializes `build` + `commit` (writes and reloads).
     pub(crate) gate: Mutex<()>,
     /// Content hash trusted per repo config path (mirror of the `TrustStore`).
@@ -385,7 +382,6 @@ impl ConfigService {
             issues: RwLock::new(Vec::new()),
             plugin_schemas: RwLock::new(Vec::new()),
             on_change: RwLock::new(Vec::new()),
-            on_issues: RwLock::new(Vec::new()),
             gate: Mutex::new(()),
             trusted: RwLock::new(HashMap::new()),
             trust_store: RwLock::new(None),
@@ -439,11 +435,6 @@ impl ConfigService {
                 }
             }
         }
-    }
-
-    /// Register a callback receiving the issue list whenever it changes.
-    pub fn watch_issues(&self, on_issues: OnIssues) {
-        self.on_issues.write().push(on_issues);
     }
 
     /// Plugin-defaults layer + validation of `plugins.<id>` (from `PluginSettingsSource`).
@@ -936,12 +927,7 @@ impl ConfigService {
             .cloned()
             .collect();
         *self.inner.write() = next;
-        *self.issues.write() = new_issues.clone();
-        if issues_changed {
-            for cb in self.on_issues.read().iter() {
-                cb(new_issues.clone());
-            }
-        }
+        *self.issues.write() = new_issues;
         if paths.is_empty() && layers.is_empty() && !issues_changed {
             return None;
         }

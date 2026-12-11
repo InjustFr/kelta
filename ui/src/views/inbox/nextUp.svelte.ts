@@ -28,10 +28,6 @@ export function droppedRank(ranks: readonly number[], from: number, to: number):
   return rankBetween(rest[to - 1] ?? null, rest[to] ?? null);
 }
 
-/** The new rank of `ranks[i]` moved one place by `delta`; null at an end. */
-export const movedRank = (ranks: readonly number[], i: number, delta: 1 | -1): number | null =>
-  droppedRank(ranks, i, i + delta);
-
 export const isSnoozed = (it: NextUpItem | undefined, now: number): boolean =>
   !!it?.snoozed_until && Date.parse(it.snoozed_until) > now;
 

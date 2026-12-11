@@ -30,9 +30,7 @@ use crate::model::{
 use crate::secret::{Secret, SecretBackendStatus, SecretCtx, SecretRef};
 use crate::settings::TrackerView;
 use crate::settings::{BlockedMarker, Layer, ProjectConfig, Settings, SourceField, TrackerBinding};
-use crate::term::{
-    HistoryHit, KillSignal, PtySpawnSpec, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats,
-};
+use crate::term::{KillSignal, PtySpawnSpec, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats};
 use crate::tracker::{
     Assignee, Column, Cursor, Page, SourceHit, Ticket, TicketDetail, TicketItem, TicketPage, TicketRef,
     TrackerCaps, TrackerKind, Transition, User,
@@ -68,13 +66,6 @@ pub trait TerminalHost: Send + Sync {
     fn text_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>;
     /// Last lines of the on-disk history log (§9.6); works for sessions the host no longer runs.
     fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>;
-    /// Case-insensitive substring search over the history logs of `ids`, newest `limit` hits.
-    fn history_search(
-        &self,
-        ids: &[SessionId],
-        query: &str,
-        limit: u32,
-    ) -> Result<Vec<HistoryHit>, KeltaError>;
     /// Delete a session's history log (the session row is gone).
     fn history_delete(&self, id: &SessionId);
     /// Per-session bytes, lines, inflight.
@@ -231,7 +222,6 @@ pub trait CodeHost: Send + Sync {
     async fn find_for_branch(&self, repo: &str, branch: &str) -> Result<Option<Review>, KeltaError>;
     /// `pull/N/head:…` | `merge-requests/N/head:…`.
     fn fetch_refspec(&self, r: &ReviewRef, local_branch: &str) -> String;
-    fn repo_from_remote(&self, url: &str) -> Option<String>;
     /// Unresolved threads, review summaries and failed checks of a PR (Fix with Claude).
     async fn feedback(&self, _r: &ReviewRef) -> Result<Feedback, KeltaError> {
         Err(KeltaError::unsupported("this code host cannot read review feedback"))
@@ -640,8 +630,6 @@ pub trait GrantStore: Send + Sync {
     async fn kv_delete(&self, plugin: &PluginId, key: &str) -> Result<(), KeltaError>;
     /// Keys, sorted.
     async fn kv_keys(&self, plugin: &PluginId) -> Result<Vec<String>, KeltaError>;
-    /// Every key of `plugin` (uninstall).
-    async fn kv_clear(&self, plugin: &PluginId) -> Result<(), KeltaError>;
 }
 
 /// The `kv_set` quota error.

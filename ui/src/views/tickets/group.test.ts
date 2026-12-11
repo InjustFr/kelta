@@ -4,7 +4,6 @@ import type { PrLink, Sprint, StatusCategory, Ticket, TicketItem, WorkItem } fro
 import * as samples from '$lib/gen/fixtures';
 
 import {
-  ageLevel,
   flowOf,
   flowOrder,
   GROUP_BYS,
@@ -307,22 +306,6 @@ describe('priority, sprint, sort and age', () => {
     // Blocked last, whatever the sort.
     const blocked = [p('X-1', 1, 'High', { blocked: true }), ...list];
     expect(sortTickets(blocked, 'key').map((i) => i.ticket.ref.key)).toEqual(['X-2', 'X-9', 'X-10', 'X-1']);
-  });
-
-  it('marks age at 7, 14 and 21 days in a non-done status, falling back to updated_at', () => {
-    const aged = (n: number, cat: StatusCategory = 'todo') =>
-      ageLevel(
-        { ...samples.ticket, status: { id: 's', name: 's', category: cat }, status_since: daysAgo(n) },
-        NOW,
-      );
-    expect([aged(6), aged(7), aged(14), aged(21), aged(30, 'done')]).toEqual([
-      null,
-      'old',
-      'warn',
-      'danger',
-      null,
-    ]);
-    expect(ageLevel({ ...samples.ticket, status_since: null, updated_at: daysAgo(15) }, NOW)).toBe('warn');
   });
 });
 

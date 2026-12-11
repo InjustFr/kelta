@@ -55,7 +55,6 @@ webkit2gtk = { workspace = true }
 zbus = { workspace = true }
 
 [dev-dependencies]
-kelta-proto-testing = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

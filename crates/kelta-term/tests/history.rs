@@ -84,8 +84,6 @@ fn flood(h: &PtyTerminalHost, dir: &Path) {
     let last = || h.history_tail(&id, 1).ok().filter(|t| t.ends_with(" FLOOD-END"));
     wait_until(T, last).expect("FLOOD-END never reached the log");
     assert_eq!(h.history_tail(&id, 3).unwrap().lines().filter(|l| *l == line).count(), 2);
-    let hits = h.history_search(&[id], "flood-end", 10).unwrap();
-    assert_eq!(hits.len(), 1, "{hits:?}");
 }
 
 fn respawn_restores_and_delete_forgets(h: &PtyTerminalHost, dir: &Path) {
@@ -101,8 +99,8 @@ fn respawn_restores_and_delete_forgets(h: &PtyTerminalHost, dir: &Path) {
     // Restored lines are not logged a second time.
     h2.kill(&id, kelta_proto::term::KillSignal::Kill).unwrap();
     ev.wait_exit(T);
-    let hits = h2.history_search(std::slice::from_ref(&id), "300", 10).unwrap();
-    assert_eq!(hits.len(), 1, "{hits:?}");
+    let log = h2.history_tail(&id, 1000).unwrap();
+    assert_eq!(log.lines().filter(|l| *l == "300").count(), 1, "{log}");
     assert!(h2.history_tail(&id, 1).unwrap().ends_with("again"));
     h2.history_delete(&id);
     assert_eq!(h2.history_tail(&id, 5).unwrap(), "");

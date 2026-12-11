@@ -16,7 +16,7 @@ mod watch;
 mod writes;
 
 pub use path::{join_path, split_path};
-pub use service::{ConfigIssue, ConfigService, OnChange, OnIssues, expand_home};
+pub use service::{ConfigIssue, ConfigService, OnChange, expand_home};
 pub use watch::SETTLE;
 
 /// Reads needed before any GTK/WebKit init (single-threaded `platform::pre_init`).

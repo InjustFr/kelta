@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClaudeUsage, SessionInfo } from '$lib/gen';
 import { sessionInfo, workItem } from '$lib/gen/fixtures';
 
-import { ctxHot, itemCost, latestWindow, meter, overBudget, usd } from './usage';
+import { ctxHot, itemCost, latestWindow, overBudget, usd } from './usage';
 
 const withUsage = (id: string, u: Partial<ClaudeUsage>): SessionInfo => ({
   ...sessionInfo,
@@ -14,9 +14,6 @@ const withUsage = (id: string, u: Partial<ClaudeUsage>): SessionInfo => ({
 describe('claude usage', () => {
   it('formats the pane chip parts', () => {
     expect(usd(1.8412)).toBe('$1.84');
-    expect(meter(64)).toBe('▮▮▮▯');
-    expect(meter(0)).toBe('▯▯▯▯');
-    expect(meter(120)).toBe('▮▮▮▮');
     expect(ctxHot(withUsage('a', { context_pct: 85 }).claude!.usage!)).toBe(false);
     expect(ctxHot(withUsage('a', { context_pct: 86 }).claude!.usage!)).toBe(true);
     expect(ctxHot(withUsage('a', { context_pct: null }).claude!.usage!)).toBe(false);

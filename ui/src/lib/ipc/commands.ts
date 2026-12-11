@@ -15,7 +15,6 @@ import type {
   Assignee,
   AttachInfo,
   ClaudeRun,
-  WorkflowBoard,
   WorkflowRecentRun,
   WorkflowRunDetail,
   ClipboardKind,
@@ -30,7 +29,6 @@ import type {
   Feedback,
   FinishOpts,
   GitStatus,
-  HistoryHit,
   JsonValue,
   Layer,
   LayerDoc,
@@ -226,23 +224,13 @@ export interface Commands {
   session_rename: { args: { id: SessionId; name: string }; result: SessionInfo };
   session_list: { args: { project_id?: ProjectId | null }; result: SessionInfo[] };
   session_mark_seen: { args: { id: SessionId }; result: null };
-  session_link: {
-    args: { id: SessionId; work_item_id?: WorkItemId | null; ticket?: TicketRef | null };
-    result: SessionInfo;
-  };
   /** #502 Make this a work item: a live Claude in no work item becomes a ticket item (as its MCP claim) or a scratch item. */
   session_claim: { args: { id: SessionId; ticket: TicketRef | null; worktree: string }; result: WorkItem };
   session_text_tail: { args: { id: SessionId; max_lines: number }; result: string };
-  session_history_search: {
-    args: { project_id: ProjectId; session_id?: SessionId | null; query: string; limit: number };
-    result: HistoryHit[];
-  };
   /** The session's Claude `Workflow` runs, as core last read them from Claude's files (#272). */
   claude_runs_list: { args: { id: SessionId }; result: ClaudeRun[] };
   /** The last lines of one workflow agent's transcript. */
   claude_run_tail: { args: { id: SessionId; run_id: string; agent_id: string }; result: TranscriptLine[] };
-  /** One Claude Code workflow's phases and runs of the last 24 h, read from disk (#564). */
-  workflow_board: { args: { workflow?: string | null }; result: WorkflowBoard };
   /** The runs of the last 24 h of every workflow, each with its workflow's phase titles (#598). */
   workflow_runs_recent: { args: NoArgs; result: WorkflowRecentRun[] };
   /** One run of any workflow, read on demand from Claude's files: steps, agents, reported facts, result (#900). */
@@ -522,13 +510,10 @@ export const COMMAND_NAMES = [
   'session_rename',
   'session_list',
   'session_mark_seen',
-  'session_link',
   'session_claim',
   'session_text_tail',
-  'session_history_search',
   'claude_runs_list',
   'claude_run_tail',
-  'workflow_board',
   'workflow_runs_recent',
   'workflow_run_detail',
   'terminal_set_palette',
@@ -746,13 +731,10 @@ export const sessionRestart = wrap('session_restart');
 export const sessionRename = wrap('session_rename');
 export const sessionList = wrap('session_list');
 export const sessionMarkSeen = wrap('session_mark_seen');
-export const sessionLink = wrap('session_link');
 export const sessionClaim = wrap('session_claim');
 export const sessionTextTail = wrap('session_text_tail');
-export const sessionHistorySearch = wrap('session_history_search');
 export const claudeRunsList = wrap('claude_runs_list');
 export const claudeRunTail = wrap('claude_run_tail');
-export const workflowBoard = wrap('workflow_board');
 export const workflowRunsRecent = wrap('workflow_runs_recent');
 export const workflowRunDetail = wrap('workflow_run_detail');
 export const terminalSetPalette = wrap('terminal_set_palette');

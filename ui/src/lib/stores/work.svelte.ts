@@ -1,15 +1,6 @@
 // Work items. Fed by work.updated UiEvents (start-work progress, PR, finish).
 
-import type {
-  GitStatus,
-  KeltaError,
-  ProjectId,
-  SessionId,
-  TicketRef,
-  UiEvent,
-  WorkItem,
-  WorkItemId,
-} from '$lib/gen';
+import type { GitStatus, KeltaError, ProjectId, TicketRef, UiEvent, WorkItem, WorkItemId } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
 import { rememberShipped } from '../../views/onboarding/firstRun';
@@ -50,10 +41,6 @@ export class WorkStore {
           w.state.kind !== 'finished',
       ) ?? null
     );
-  }
-
-  forSession(sessionId: SessionId): WorkItem | null {
-    return this.all.find((w) => w.session_ids.includes(sessionId)) ?? null;
   }
 
   /**

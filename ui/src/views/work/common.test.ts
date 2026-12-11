@@ -10,8 +10,6 @@ import {
   parseDirtyFiles,
   parseFields,
   planValid,
-  scratchBranch,
-  taskTitle,
   ticketBody,
   unapplyOptions,
   REVIEW_READONLY,
@@ -37,21 +35,6 @@ describe('start options', () => {
     expect(unapplyOptions('/pass Y --auto', '--auto')).toBe('/pass Y {options}');
     expect(unapplyOptions('/pass Y', '--auto')).toBe('/pass Y');
     expect(unapplyOptions('/pass Y', '')).toBe('/pass Y');
-  });
-});
-
-describe('scratch branch preview', () => {
-  it('slugs the first line like the backend', () => {
-    expect(taskTitle('\n  Fix the login flake  \nmore')).toBe('Fix the login flake');
-    expect(scratchBranch('Fix the login flake\nIt fails on CI', 'wip/{slug}', 40)).toBe(
-      'wip/fix-the-login-flake',
-    );
-    expect(scratchBranch('Éviter les doublons', 'wip/{slug}', 40)).toBe('wip/eviter-les-doublons');
-    expect(scratchBranch('The palette fuzzy matcher is slow with 5k cached tickets', 'wip/{slug}', 30)).toBe(
-      'wip/the-palette-fuzzy-matcher-is',
-    );
-    expect(scratchBranch('  \n ', 'wip/{slug}', 40)).toBe('');
-    expect(taskTitle('x'.repeat(80))).toHaveLength(72);
   });
 });
 

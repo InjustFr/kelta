@@ -2363,7 +2363,6 @@
   },
   "Log": "Journal",
   "No pull request": "Pas de pull request",
-  "Not started": "Pas démarré",
   "Nothing new": "Rien de nouveau",
   "Since you left": "Depuis votre départ",
   "Files touched": "Fichiers touchés",
@@ -2398,7 +2397,6 @@
   "Show more": "Voir plus",
   "Show less": "Voir moins",
   "Show the full message": "Afficher le message complet",
-  "Context {pct}%": "Contexte {pct} %",
   "{done} of {n} tasks": {
     "one": "{done} tâche sur {n}",
     "other": "{done} tâches sur {n}"

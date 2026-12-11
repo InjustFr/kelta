@@ -21,9 +21,7 @@ use kelta_proto::model::{
     WorkStatus, WorkStepStatus,
 };
 use kelta_proto::settings::Source;
-use kelta_proto::store::{
-    LayoutRow, ProjectOpenRow, ProviderCacheRow, SeenReviewRow, SessionRow, TRIGGER_LOG_CAP, TriggerLogRow,
-};
+use kelta_proto::store::{LayoutRow, ProjectOpenRow, ProviderCacheRow, SeenReviewRow, SessionRow};
 use kelta_proto::tracker::TicketRef;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -659,43 +657,6 @@ pub mod q {
         ui_state_set(c, SINCE_KEY, &since_cursor(c)?.max(seq).to_string())
     }
 
-    // ---- trigger_log ---------------------------------------------------------------------------
-
-    pub fn trigger_log_append(c: &Connection, row: &TriggerLogRow) -> R<i64> {
-        c.execute(
-            "INSERT INTO trigger_log (ts, trigger_id, event, ok, detail, depth) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![row.ts, row.trigger_id, row.event, row.ok as i64, row.detail, row.depth as i64],
-        )
-        .map_err(db_err)?;
-        let id = c.last_insert_rowid();
-        c.execute(
-            "DELETE FROM trigger_log WHERE id <= (SELECT MAX(id) FROM trigger_log) - ?1",
-            [TRIGGER_LOG_CAP as i64],
-        )
-        .map_err(db_err)?;
-        Ok(id)
-    }
-
-    pub fn trigger_log(c: &Connection, limit: u32) -> R<Vec<TriggerLogRow>> {
-        let mut st = c
-            .prepare("SELECT id, ts, trigger_id, event, ok, detail, depth FROM trigger_log ORDER BY id DESC LIMIT ?1")
-            .map_err(db_err)?;
-        let rows = st
-            .query_map([limit as i64], |r| {
-                Ok(TriggerLogRow {
-                    id: r.get(0)?,
-                    ts: r.get(1)?,
-                    trigger_id: r.get(2)?,
-                    event: r.get(3)?,
-                    ok: r.get::<_, i64>(4)? != 0,
-                    detail: r.get(5)?,
-                    depth: r.get::<_, i64>(6)?.clamp(0, 255) as u8,
-                })
-            })
-            .map_err(db_err)?;
-        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db_err)
-    }
-
     // ---- work items ----------------------------------------------------------------------------
 
     fn kind_str(k: WorkKind) -> &'static str {
@@ -1144,14 +1105,10 @@ pub mod q {
         tx.commit().map_err(db_err)
     }
 
-    /// `key: None` deletes every key of the plugin.
-    pub fn kv_delete(c: &Connection, plugin: &PluginId, key: Option<&str>) -> R<()> {
-        c.execute(
-            "DELETE FROM plugin_kv WHERE plugin_id = ?1 AND (?2 IS NULL OR key = ?2)",
-            params![plugin.as_str(), key],
-        )
-        .map(|_| ())
-        .map_err(db_err)
+    pub fn kv_delete(c: &Connection, plugin: &PluginId, key: &str) -> R<()> {
+        c.execute("DELETE FROM plugin_kv WHERE plugin_id = ?1 AND key = ?2", params![plugin.as_str(), key])
+            .map(|_| ())
+            .map_err(db_err)
     }
 
     pub fn kv_keys(c: &Connection, plugin: &PluginId) -> R<Vec<String>> {
@@ -1288,17 +1245,12 @@ impl GrantStore for Store {
 
     async fn kv_delete(&self, plugin: &PluginId, key: &str) -> Result<(), KeltaError> {
         let (plugin, key) = (plugin.clone(), key.to_owned());
-        self.call(move |c| q::kv_delete(c, &plugin, Some(&key))).await
+        self.call(move |c| q::kv_delete(c, &plugin, &key)).await
     }
 
     async fn kv_keys(&self, plugin: &PluginId) -> Result<Vec<String>, KeltaError> {
         let plugin = plugin.clone();
         self.call(move |c| q::kv_keys(c, &plugin)).await
-    }
-
-    async fn kv_clear(&self, plugin: &PluginId) -> Result<(), KeltaError> {
-        let plugin = plugin.clone();
-        self.call(move |c| q::kv_delete(c, &plugin, None)).await
     }
 }
 

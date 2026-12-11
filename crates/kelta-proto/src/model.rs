@@ -1193,29 +1193,6 @@ pub struct TranscriptLine {
     pub text: String,
 }
 
-/// `workflow_board` (#564): one Claude Code workflow's phases and its runs of the last 24 h on this
-/// machine, read from the script and Claude's run files (ARCHITECTURE §7.7); nothing stored in Kelta.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-pub struct WorkflowBoard {
-    /// Every `*.js` workflow: home, then each project's primary repo; one per name.
-    pub workflows: Vec<WorkflowInfo>,
-    /// The one shown: asked for, else that of the newest run, else the first; `None` without workflows.
-    pub workflow: Option<String>,
-    pub description: String,
-    /// The script declares `meta.phases`.
-    pub declared: bool,
-    /// The declared phases, then the undeclared ones its runs report.
-    pub phases: Vec<WorkflowBoardPhase>,
-    pub runs: Vec<WorkflowBoardRun>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct WorkflowBoardPhase {
-    pub title: String,
-    pub detail: String,
-    pub declared: bool,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct WorkflowBoardRun {
     /// `wf_<id>`.

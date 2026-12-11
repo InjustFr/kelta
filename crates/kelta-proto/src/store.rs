@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{PluginId, ProjectId, SessionId, WorkItemId};
+use crate::ids::{ProjectId, SessionId, WorkItemId};
 
 /// Current schema version (`schema_version(v)`); bumped by L3 migrations.
 pub const SCHEMA_VERSION: u32 = 25;
@@ -54,9 +54,6 @@ pub mod tables {
     ];
 }
 
-/// `trigger_log` is capped at this many rows.
-pub const TRIGGER_LOG_CAP: u32 = 1000;
-
 /// `projects_open(project_id PK, ord, active)` — open set + order; config lives in TOML.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectOpenRow {
@@ -102,41 +99,6 @@ pub struct SessionRow {
     pub updated_at: String,
 }
 
-/// `work_items(id PK, project_id, kind, ticket_json, review_json, repo_id, worktree, branch, base,
-/// claude_uuid, nvim_socket, tab_id, pr_url, state_json, created_at, updated_at)`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorkItemRow {
-    pub id: WorkItemId,
-    pub project_id: ProjectId,
-    /// `ticket` | `review` | `branch`.
-    pub kind: String,
-    pub ticket_json: Option<String>,
-    pub review_json: Option<String>,
-    pub repo_id: String,
-    pub worktree: PathBuf,
-    pub branch: String,
-    pub base: String,
-    pub claude_uuid: Option<String>,
-    pub nvim_socket: Option<PathBuf>,
-    pub tab_id: Option<String>,
-    pub pr_url: Option<String>,
-    /// `WorkState` JSON.
-    pub state_json: String,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-/// `work_steps(work_item_id, step, status, detail, updated_at, PK(work_item_id, step))`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorkStepRow {
-    pub work_item_id: WorkItemId,
-    pub step: String,
-    /// `pending` | `running` | `done` | `failed` | `skipped`.
-    pub status: String,
-    pub detail: Option<String>,
-    pub updated_at: String,
-}
-
 /// `seen_reviews(account, repo, number, head_sha, first_seen, reviewed_sha, PK(account, repo, number))`;
 /// `reviewed_sha` (the head Louis approved in Kelta) is written by `seen_review_stamp` only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,49 +117,4 @@ pub struct ProviderCacheRow {
     pub etag: Option<String>,
     pub body_json: String,
     pub fetched_at: String,
-}
-
-/// `plugin_grants(plugin_id, permission, granted_at, manifest_sha256, PK(plugin_id, permission))`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PluginGrantRow {
-    pub plugin_id: PluginId,
-    pub permission: String,
-    pub granted_at: String,
-    pub manifest_sha256: String,
-}
-
-/// `plugin_kv(plugin_id, key, value, PK(plugin_id, key))` — screens' `kv.*` (PLUGINS §7); value is JSON text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PluginKvRow {
-    pub plugin_id: PluginId,
-    pub key: String,
-    pub value: String,
-}
-
-/// `repo_trust(path PK, sha256, trusted_at)`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RepoTrustRow {
-    pub path: PathBuf,
-    pub sha256: String,
-    pub trusted_at: String,
-}
-
-/// `trigger_log(id PK, ts, trigger_id, event, ok, detail, depth)` — capped at [`TRIGGER_LOG_CAP`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TriggerLogRow {
-    pub id: i64,
-    pub ts: String,
-    pub trigger_id: String,
-    pub event: String,
-    pub ok: bool,
-    pub detail: Option<String>,
-    pub depth: u8,
-}
-
-/// `ui_state(key PK, value)` — the tag catalog (`tags`), the last start options (`start_options`) and
-/// the Claude permission mode (`claude.permission_mode`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UiStateRow {
-    pub key: String,
-    pub value: String,
 }

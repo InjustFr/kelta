@@ -218,7 +218,7 @@ impl Daemon {
                 break;
             };
             let seq = call.seq;
-            if matches!(call.req, Req::HistorySearch { .. } | Req::HistoryTail { .. }) {
+            if matches!(call.req, Req::HistoryTail { .. }) {
                 // Scans of the on-disk logs take a while: keystrokes, resizes and acks of every
                 // terminal on this connection must not wait behind them.
                 let (d, t, req) = (self.clone(), tx.clone(), call.req);
@@ -324,9 +324,6 @@ impl Daemon {
             }
             Req::TextTail { id, max_lines } => h.text_tail(&id, max_lines).map(Value::from),
             Req::HistoryTail { id, max_lines } => h.history_tail(&id, max_lines).map(Value::from),
-            Req::HistorySearch { ids, query, limit } => {
-                Ok(serde_json::to_value(h.history_search(&ids, &query, limit)?)?)
-            }
             Req::HistoryDelete { id } => {
                 h.history_delete(&id);
                 Ok(Value::Null)
@@ -510,13 +507,13 @@ mod tests {
         c.kill(&id, KillSignal::Kill).unwrap();
     }
 
-    /// #262: a client's slow history search must not hold up its other calls.
+    /// #262: a client's slow history read must not hold up its other calls.
     #[test]
-    fn write_completes_while_a_history_search_blocks() {
+    fn write_completes_while_a_history_read_blocks() {
         let tmp = tempfile::tempdir().unwrap();
         let hist = tmp.path().join("history");
         std::fs::create_dir(&hist).unwrap();
-        // The search opens `slow.1.log` first: a FIFO blocks it until a writer opens it.
+        // The read opens `slow.1.log`: a FIFO blocks it until a writer opens it.
         let fifo = hist.join("slow.1.log");
         mkfifo(&fifo);
         let sock = tmp.path().join("run/keltad.sock");
@@ -531,10 +528,9 @@ mod tests {
         s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         let cat = SessionId::new("cat");
         let spec = cat_spec(&cat);
-        let search =
-            Req::HistorySearch { ids: vec![SessionId::new("slow")], query: "needle".into(), limit: 10 };
+        let tail = Req::HistoryTail { id: SessionId::new("slow"), max_lines: 10 };
         for (seq, req, raw) in
-            [(1, Req::Spawn { spec }, &b""[..]), (2, search, b""), (3, Req::Write { id: cat }, b"x")]
+            [(1, Req::Spawn { spec }, &b""[..]), (2, tail, b""), (3, Req::Write { id: cat }, b"x")]
         {
             s.write_all(&encode(&Call { seq, req }, raw).unwrap()).unwrap();
         }
@@ -546,11 +542,9 @@ mod tests {
             }
         };
         assert_eq!(reply(), (1, Value::Null));
-        assert_eq!(reply(), (3, Value::Null), "the write waited for the search");
-        std::fs::write(&fifo, "a needle\n").unwrap();
-        let (seq, hits) = reply();
-        assert_eq!(seq, 2);
-        assert!(hits.to_string().contains("a needle"), "{hits}");
+        assert_eq!(reply(), (3, Value::Null), "the write waited for the read");
+        drop(std::fs::File::options().write(true).open(&fifo).unwrap());
+        assert_eq!(reply().0, 2);
     }
 
     /// #305: Shutdown kills the sessions and exits at once, a client still connected.
