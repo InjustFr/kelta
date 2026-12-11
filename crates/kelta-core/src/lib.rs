@@ -194,6 +194,7 @@ pub struct Core {
     pub(crate) quitting: AtomicBool,
     /// The quit stops keltad and its sessions instead of leaving them running (#305).
     pub(crate) quit_stop: AtomicBool,
+    pub(crate) quit_step: std::sync::atomic::AtomicUsize,
     pub(crate) http_refs: std::sync::atomic::AtomicU32,
     pub(crate) last_reload: Mutex<Option<tokio::time::Instant>>,
     /// Window label of the page that attached each session's terminal view.
@@ -373,6 +374,7 @@ impl Core {
                 feeds: feeds::Feeds::default(),
                 exits: tokio::sync::Notify::new(),
                 quitting: AtomicBool::new(false),
+                quit_step: std::sync::atomic::AtomicUsize::new(0),
                 quit_stop: AtomicBool::new(false),
                 http_refs: std::sync::atomic::AtomicU32::new(0),
                 last_reload: Mutex::new(None),
@@ -680,6 +682,21 @@ impl Core {
     pub fn on_window_changed(&self) {
         let w = self.bridge.window_state();
         self.scheduler.window_changed(w);
+    }
+
+    /// The step the quit has reached, readable from any thread without a lock (the quit watchdog).
+    pub fn quit_step(&self) -> &'static str {
+        sessions::QUIT_STEPS[self.quit_step.load(std::sync::atomic::Ordering::Relaxed)]
+    }
+
+    /// The quit ends keltad and its sessions (the user chose Stop).
+    pub fn quit_stops_sessions(&self) -> bool {
+        self.quit_stop.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Ends keltad by its pid, without its protocol or an async runtime. Its pid when it was ended.
+    pub fn kill_keltad(&self) -> Option<i32> {
+        kelta_term::daemon::kill_keltad(&self.dirs().keltad_socket())
     }
 
     /// Called by the desktop shell on quit: nvim mksession, persist Dormant sessions, SIGHUP →

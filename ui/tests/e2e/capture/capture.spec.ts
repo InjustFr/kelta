@@ -1,7 +1,7 @@
 // New work (#659) on the IPC mock: ⌘N from anywhere, ⌘↩ and ⌘⇧↩, several projects, the log, keys only.
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, cssColor } from '../shell/helpers';
+import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
 
 const dialog = (page: Page) => page.getByTestId('capture');
 const text = (page: Page) => page.locator('#capture-text');
@@ -398,7 +398,7 @@ test.describe('new work', () => {
     const row = page
       .locator('[data-testid="home-lane"] [data-testid="home-row"][data-project="shop"]:not([data-terminal])')
       .first();
-    await row.click({ position: { x: 8, y: 14 } });
+    await selectRow(page, row);
     await expect(row).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('n');
     await expect(page.locator('#capture-project')).toHaveValue('shop');

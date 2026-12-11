@@ -22,7 +22,7 @@ use kelta_proto::term::{KillSignal, TerminalEvent, TerminalLimits, TerminalPalet
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-pub use client::DaemonTerminalHost;
+pub use client::{DaemonTerminalHost, kill_keltad};
 pub use server::{bind, serve};
 
 /// Bumped on any incompatible change of [`Req`] / [`Out`].

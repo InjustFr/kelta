@@ -8,7 +8,7 @@
   import type { PaneProps } from '$app/registry';
   import { confirms } from '../../shell/confirm.svelte';
   import { runStatusLabel } from '../../shell/labels';
-  import { closePaneById, openContent } from '../../shell/nav';
+  import { openContent, requestClosePane } from '../../shell/nav';
   import { sessions, settings, toasts, ui, work } from '$lib/stores';
   import { terminalPool } from '$lib/terminal';
   import { terminalUi } from '$lib/terminal/ui.svelte';
@@ -181,7 +181,7 @@
 
   function close(): void {
     if (onclose) onclose();
-    else closePaneById(projectId, tabId, paneId);
+    else void requestClosePane(projectId, tabId, paneId);
   }
 
   async function restart(): Promise<void> {

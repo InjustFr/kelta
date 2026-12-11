@@ -1,7 +1,7 @@
 // Empty and first-run states (DIRECTION #570 §11, #587) on the IPC mock.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, cssColor } from '../shell/helpers';
+import { boot, callsOf, cssColor, selectRow } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -141,7 +141,7 @@ test('the last row dropped under a focused listbox: focus moves to the first con
   });
   await page.getByTestId('header-home').click();
   const failed = pane(page).locator('[id="home-row-wf_f6a7b8c9"]');
-  await failed.click();
+  await selectRow(page, failed);
   await expect(listbox(page)).toBeFocused();
   await page.keyboard.press('Meta+Backspace');
   await page.keyboard.press('Meta+Backspace');
