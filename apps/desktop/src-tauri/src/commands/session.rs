@@ -114,16 +114,6 @@ pub async fn session_mark_seen(core: State<'_, Arc<Core>>, id: SessionId) -> Res
     core.session_mark_seen(&id)
 }
 
-#[tauri::command(rename_all = "snake_case")]
-pub async fn session_link(
-    core: State<'_, Arc<Core>>,
-    id: SessionId,
-    work_item_id: Option<WorkItemId>,
-    ticket: Option<TicketRef>,
-) -> Res<SessionInfo> {
-    core.session_link(&id, work_item_id, ticket)
-}
-
 /// #502 Make this a work item.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_claim(
@@ -138,23 +128,6 @@ pub async fn session_claim(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn session_text_tail(core: State<'_, Arc<Core>>, id: SessionId, max_lines: u32) -> Res<String> {
     core.session_text_tail(&id, max_lines)
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn session_history_search(
-    core: State<'_, Arc<Core>>,
-    project_id: ProjectId,
-    session_id: Option<SessionId>,
-    query: String,
-    limit: u32,
-) -> Res<Vec<HistoryHit>> {
-    let core = Arc::clone(&core);
-    // The scan reads up to every log of the project: keep it off the async workers.
-    tokio::task::spawn_blocking(move || {
-        core.session_history_search(&project_id, session_id.as_ref(), &query, limit)
-    })
-    .await
-    .map_err(|e| KeltaError::internal(format!("history search task failed: {e}")))?
 }
 
 /// The session's Claude `Workflow` runs (#272).
@@ -172,12 +145,6 @@ pub async fn claude_run_tail(
     agent_id: String,
 ) -> Res<Vec<TranscriptLine>> {
     core.claude_run_tail(&id, &run_id, &agent_id)
-}
-
-/// One Claude Code workflow's board (#564): its phases and the runs of the last 24 h on this machine.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn workflow_board(core: State<'_, Arc<Core>>, workflow: Option<String>) -> Res<WorkflowBoard> {
-    core.workflow_board(workflow).await
 }
 
 /// The runs of the last 24 h of every Claude Code workflow, each with its phase titles (#598).

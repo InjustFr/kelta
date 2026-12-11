@@ -557,8 +557,6 @@ Single keys on a page (`shell/pageKeys.ts`) are registered by the page that show
 | Translations | `lib/i18n/fr.json`, `lib/i18n/de.json` |
 | Global views host (Home, Queue, Settings…) | `shell/GlobalHost.svelte` |
 
-Not shown anywhere today: `views/workflows/RunDetail.svelte`, `views/work/story/Claude.svelte`. Nothing mounts them; do not edit them to change what is on screen.
-
 ## Outside the window
 
 | Feature | File |

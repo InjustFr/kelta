@@ -96,9 +96,8 @@ mod tests {
         assert_eq!(snapshot(b"x"), vec![0x02, b'x']);
         assert_eq!(exit(3), vec![0x03, 3, 0, 0, 0]);
         assert_eq!(exit(-1), vec![0x03, 0xff, 0xff, 0xff, 0xff]);
-        // Identical to the kelta-proto helpers.
+        // Identical to the kelta-proto helper.
         assert_eq!(data(b"zz"), kelta_proto::term::encode_frame(FRAME_DATA, b"zz"));
-        assert_eq!(exit(7), kelta_proto::term::exit_frame(7));
     }
 
     #[test]

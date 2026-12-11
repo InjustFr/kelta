@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kelta_http::util::{link_rel, trim_url, url_host};
+use kelta_http::util::{link_rel, trim_url};
 use kelta_http::{AuthScheme, Authed, HttpCtx, HttpRequest, markdown};
 use kelta_proto::api::{CodeHost, SecretResolver};
 use kelta_proto::codehost::{
@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::common::{draft_title, host_matches, linked_tickets, parse_remote, repo_path, s, user};
+use crate::common::{draft_title, linked_tickets, repo_path, s, user};
 
 /// Pull requests untouched for longer than this are not listed.
 const STALE_AFTER_DAYS: i64 = 90;
@@ -35,7 +35,6 @@ const MAX_PAGES: u32 = 5;
 
 pub struct GiteaHost {
     api: String,
-    web_host: String,
     auth: Authed,
     me: Mutex<Option<User>>,
 }
@@ -59,13 +58,7 @@ impl GiteaHost {
         };
         let auth = Authed::new(http, secrets, account.effective_secret(), Some(&root), scheme)
             .with_header("Accept", "application/json");
-        let web = account.web_url.as_deref().map(trim_url).unwrap_or_else(|| root.clone());
-        Ok(Self {
-            api: format!("{root}/api/v1"),
-            web_host: url_host(&web).unwrap_or_default(),
-            auth,
-            me: Mutex::new(None),
-        })
+        Ok(Self { api: format!("{root}/api/v1"), auth, me: Mutex::new(None) })
     }
 
     fn account(&self) -> &AccountId {
@@ -434,10 +427,5 @@ impl CodeHost for GiteaHost {
 
     fn fetch_refspec(&self, r: &ReviewRef, local_branch: &str) -> String {
         format!("pull/{}/head:{local_branch}", r.number)
-    }
-
-    fn repo_from_remote(&self, url: &str) -> Option<String> {
-        let (host, path) = parse_remote(url)?;
-        (host_matches(&host, &self.web_host) && path.split('/').count() == 2).then_some(path)
     }
 }

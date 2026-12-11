@@ -1,23 +1,6 @@
 //! Log redaction helpers (ARCHITECTURE §11.1): tokens, secrets and tokenized URLs are never logged.
 //!
-//! Use `tracing::info!(url = %redact_url(&u), token = %Redacted(&t))`.
-
-use std::fmt;
-
-/// Wrapper whose `Display`/`Debug` never reveal the inner value.
-pub struct Redacted<T>(pub T);
-
-impl<T> fmt::Display for Redacted<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("[redacted]")
-    }
-}
-
-impl<T> fmt::Debug for Redacted<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("[redacted]")
-    }
-}
+//! Use `tracing::info!(url = %redact_url(&u))`.
 
 /// Strip userinfo, query string and fragment from a URL (`https://u:p@h/x?token=1` → `https://h/x?[redacted]`).
 pub fn redact_url(url: &str) -> String {
@@ -110,6 +93,5 @@ mod tests {
         assert!(!t.contains("abcdef"));
         assert!(!t.contains("xyz"));
         assert!(t.ends_with("ok"));
-        assert_eq!(format!("{}", Redacted("s3cret")), "[redacted]");
     }
 }

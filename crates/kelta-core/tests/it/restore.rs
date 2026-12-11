@@ -347,7 +347,7 @@ async fn claude_restart_resumes_instead_of_replaying_argv() {
 }
 
 #[tokio::test]
-async fn history_search_by_project_and_session_and_close_deletes() {
+async fn closing_a_session_deletes_its_history() {
     let tmp = tempfile::tempdir().unwrap();
     let seeded = seed(tmp.path()).await;
     let term = FakeTerminalHost::new();
@@ -360,18 +360,6 @@ async fn history_search_by_project_and_session_and_close_deletes() {
     settle().await;
     term.set_history(&seeded.shell, "cargo build\nerror: E0308");
     term.set_history(&seeded.tool, "ERROR in tool");
-    let shop = ProjectId::new("shop");
-    let hits = h.core.session_history_search(&shop, None, "error", 10).unwrap();
-    let mut found: Vec<&SessionId> = hits.iter().map(|x| &x.session_id).collect();
-    found.sort();
-    let mut want = vec![&seeded.shell, &seeded.tool];
-    want.sort();
-    assert_eq!(found, want);
-    let hits = h.core.session_history_search(&shop, Some(&seeded.tool), "error", 10).unwrap();
-    assert_eq!(hits.len(), 1);
-    assert!(
-        h.core.session_history_search(&ProjectId::new("other"), Some(&seeded.tool), "error", 10).is_err()
-    );
     // Closing a session deletes its log.
     h.core.session_kill(&seeded.tool, false).await.unwrap();
     assert!(!term.has_history(&seeded.tool));

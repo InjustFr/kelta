@@ -8,7 +8,7 @@
 import * as samples from '$lib/gen/fixtures';
 import type {
   ClaudeRun,
-  WorkflowBoard,
+  WorkflowBoardRun,
   WorkflowRecentRun,
   WorkflowRunDetail,
   RunAgent,
@@ -147,8 +147,6 @@ export interface MockState {
   workflows: WorkflowInfo[];
   /** Claude `Workflow` runs (`claude_runs_list`, #272); `workflow_run` adds one. */
   claudeRuns: ClaudeRun[];
-  /** The Workflows view (`workflow_board`, #564). */
-  workflowBoard: WorkflowBoard;
   /** `workflow_runs_recent` (#598): the runs of the last 24 h of every workflow. */
   workflowRuns: WorkflowRecentRun[];
   /** Config workflow runs on a PR (#355): `repo#number` → session id. */
@@ -192,7 +190,7 @@ const MOCK_USERS = [
 const MOCK_PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
 const MOCK_PHASES = ['Triage', 'Spec', 'Code', 'Review', 'PR', 'Merge', 'Deploy'];
 /** Times are relative to the state's creation (`min` minutes ago). */
-function mockBoard(): WorkflowBoard {
+function mockPassRuns(): WorkflowBoardRun[] {
   const now = Date.now();
   const ago = (min: number) => now - min * 60_000;
   const base = {
@@ -208,73 +206,51 @@ function mockBoard(): WorkflowBoard {
     ticket: null,
     review: null,
   };
-  return {
-    workflows: [
-      {
-        name: 'ticket-pass',
-        label: 'ticket-pass',
-        description: 'One claimed ticket in any project: triage, spec, code, review, PR, merge, deploy',
-        path: '/Users/ada/.claude/workflows/ticket-pass.js',
-        source: 'home',
-      },
-      {
-        name: 'feature-build',
-        label: 'feature-build',
-        description: 'Build a feature slice by slice',
-        path: '/Users/ada/.claude/workflows/feature-build.js',
-        source: 'home',
-      },
-    ],
-    workflow: 'ticket-pass',
-    description: 'One claimed ticket in any project: triage, spec, code, review, PR, merge, deploy',
-    declared: true,
-    phases: MOCK_PHASES.map((title) => ({ title, detail: `${title} stage`, declared: true })),
-    runs: [
-      {
-        ...base,
-        run_id: 'wf_a1b2c3d4',
-        phase: 'Spec',
-        agent: 'spec-shop#142',
-        started_at_ms: ago(4),
-        last_activity_ms: ago(1),
-        ticket_key: 'SHOP-142',
-        title: 'Rate-limit login',
-        ticket: clone(FIXTURES.tickets[0]!.ticket.ref),
-      },
-      {
-        ...base,
-        run_id: 'wf_b2c3d4e5',
-        session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0099',
-        phase: 'PR',
-        agent: 'pr-shop#140',
-        started_at_ms: ago(90),
-        last_activity_ms: ago(3),
-        title: 'Cache product images',
-        pr: { url: 'https://github.com/acme/shop-api/pull/311', state: 'open' as const },
-        review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
-      },
-      {
-        ...base,
-        run_id: 'wf_c3d4e5f6',
-        phase: 'Deploy',
-        agent: 'deploy-shop#139',
-        started_at_ms: ago(200),
-        last_activity_ms: ago(120),
-        ended_at_ms: ago(120),
-        duration_ms: 3_600_000,
-        status: 'completed',
-        outcome: 'done' as const,
-        pr: { url: 'https://github.com/acme/shop-api/pull/309', state: 'merged' as const },
-        title: 'Fix the cart total',
-        review: { account: 'github-acme', repo: 'acme/shop-api', number: 309 },
-      },
-    ],
-  };
+  return [
+    {
+      ...base,
+      run_id: 'wf_a1b2c3d4',
+      phase: 'Spec',
+      agent: 'spec-shop#142',
+      started_at_ms: ago(4),
+      last_activity_ms: ago(1),
+      ticket_key: 'SHOP-142',
+      title: 'Rate-limit login',
+      ticket: clone(FIXTURES.tickets[0]!.ticket.ref),
+    },
+    {
+      ...base,
+      run_id: 'wf_b2c3d4e5',
+      session_uuid: '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0099',
+      phase: 'PR',
+      agent: 'pr-shop#140',
+      started_at_ms: ago(90),
+      last_activity_ms: ago(3),
+      title: 'Cache product images',
+      pr: { url: 'https://github.com/acme/shop-api/pull/311', state: 'open' as const },
+      review: { account: 'github-acme', repo: 'acme/shop-api', number: 311 },
+    },
+    {
+      ...base,
+      run_id: 'wf_c3d4e5f6',
+      phase: 'Deploy',
+      agent: 'deploy-shop#139',
+      started_at_ms: ago(200),
+      last_activity_ms: ago(120),
+      ended_at_ms: ago(120),
+      duration_ms: 3_600_000,
+      status: 'completed',
+      outcome: 'done' as const,
+      pr: { url: 'https://github.com/acme/shop-api/pull/309', state: 'merged' as const },
+      title: 'Fix the cart total',
+      review: { account: 'github-acme', repo: 'acme/shop-api', number: 309 },
+    },
+  ];
 }
-/** The board's ticket-pass runs (working, stalled, finished 2 h ago), one completed run per ended outcome (#707), a failed one and two feature-build runs (finished, needs). */
+/** The ticket-pass runs (working, stalled, finished 2 h ago), one completed run per ended outcome (#707), a failed one and two feature-build runs (finished, needs). */
 function mockRecentRuns(): WorkflowRecentRun[] {
   const ago = (min: number) => Date.now() - min * 60_000;
-  const pass = mockBoard().runs.map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
+  const pass = mockPassRuns().map((r) => ({ ...r, workflow: 'ticket-pass', phases: [...MOCK_PHASES] }));
   pass[1]!.last_activity_ms = ago(40); // stalled
   const build = { workflow: 'feature-build', phases: ['Backend', 'Pages', 'Review'] };
   const outcomes = {
@@ -755,7 +731,6 @@ function freshState(): MockState {
     workEvents: [],
     workflows: clone(MOCK_WORKFLOWS),
     claudeRuns: [],
-    workflowBoard: mockBoard(),
     workflowRuns: mockRecentRuns(),
     prRuns: {},
     outside: [],
@@ -1668,8 +1643,6 @@ export function createMockTransport(options: MockOptions = {}): {
       }
       return null;
     },
-    session_link: ({ id, work_item_id }) =>
-      updateSession(session(id), { work_item_id: work_item_id ?? null }),
     // Like `Core::session_claim` (#502).
     session_claim: ({ id, ticket, worktree }) => {
       const s = session(id);
@@ -1696,27 +1669,7 @@ export function createMockTransport(options: MockOptions = {}): {
       if (state.tails[id] !== undefined) return state.tails[id];
       return Array.from({ length: Math.min(max_lines, 5) }, (_, i) => `${s.name} line ${i + 1}`).join('\n');
     },
-    session_history_search: ({ project_id, session_id, query, limit }) =>
-      state.sessions
-        .filter((s) => s.project_id === project_id && (!session_id || s.id === session_id))
-        .map((s) => ({ session_id: s.id, line: `${s.name}: ${query}` }))
-        .slice(0, limit),
     claude_runs_list: ({ id }) => clone(state.claudeRuns.filter((r) => r.session_id === id)),
-    workflow_board: ({ workflow }) => {
-      const b = clone(state.workflowBoard);
-      const other = workflow ? b.workflows.find((w) => w.name === workflow) : undefined;
-      // Any other workflow than the seeded one declares nothing and has no run.
-      return other && other.name !== b.workflow
-        ? {
-            ...b,
-            workflow: other.name,
-            description: other.description,
-            declared: false,
-            phases: [],
-            runs: [],
-          }
-        : b;
-    },
     workflow_runs_recent: () => clone(state.workflowRuns),
     workflow_run_detail: ({ session_uuid, run_id }) => {
       const row = state.workflowRuns.find((r) => r.run_id === run_id && r.session_uuid === session_uuid);

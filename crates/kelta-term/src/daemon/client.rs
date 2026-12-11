@@ -16,7 +16,7 @@ use kelta_proto::error::{ErrorCode, KeltaError};
 use kelta_proto::ids::SessionId;
 use kelta_proto::model::AttachInfo;
 use kelta_proto::term::{
-    HistoryHit, KillSignal, PtySpawnSpec, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats,
+    KillSignal, PtySpawnSpec, TerminalEvent, TerminalLimits, TerminalPalette, TerminalStats,
 };
 use parking_lot::Mutex;
 use serde::de::DeserializeOwned;
@@ -508,15 +508,6 @@ impl TerminalHost for DaemonTerminalHost {
 
     fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError> {
         self.call(Req::HistoryTail { id: id.clone(), max_lines }, &[])
-    }
-
-    fn history_search(
-        &self,
-        ids: &[SessionId],
-        query: &str,
-        limit: u32,
-    ) -> Result<Vec<HistoryHit>, KeltaError> {
-        self.call(Req::HistorySearch { ids: ids.to_vec(), query: query.to_string(), limit }, &[])
     }
 
     fn history_delete(&self, id: &SessionId) {

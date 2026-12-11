@@ -22,7 +22,7 @@ use kelta_proto::settings::{
     BellMode, ClaudeHost, HookTransport, Osc52, QuitSessions, RestoreMode, SessionHost, ShellIntegration,
 };
 use kelta_proto::store::SessionRow;
-use kelta_proto::term::{ClipboardKind, HistoryHit, KillSignal, PtySpawnSpec, TerminalEvent};
+use kelta_proto::term::{ClipboardKind, KillSignal, PtySpawnSpec, TerminalEvent};
 use kelta_proto::tracker::TicketRef;
 
 use crate::Core;
@@ -1502,29 +1502,6 @@ impl Core {
             Ok(t) => Ok(t),
             Err(e) => stored.map(|t| tail_lines(&t, max_lines)).ok_or(e),
         }
-    }
-
-    /// Search the on-disk history of one session, or of every session of `project_id`.
-    pub fn session_history_search(
-        &self,
-        project_id: &ProjectId,
-        session_id: Option<&SessionId>,
-        query: &str,
-        limit: u32,
-    ) -> Result<Vec<HistoryHit>, KeltaError> {
-        let ids: Vec<SessionId> = {
-            let s = self.sessions.lock();
-            if let Some(id) = session_id
-                && !s.get(id).is_some_and(|e| &e.info.project_id == project_id)
-            {
-                return Err(KeltaError::not_found(format!("session {id} in project {project_id}")));
-            }
-            s.values()
-                .filter(|e| &e.info.project_id == project_id && session_id.is_none_or(|id| &e.info.id == id))
-                .map(|e| e.info.id.clone())
-                .collect()
-        };
-        self.terminal.history_search(&ids, query, limit.clamp(1, 1000))
     }
 
     // =========================================================================================

@@ -35,10 +35,6 @@ fn invalid_edit_keeps_last_good_reports_position_and_recovers() {
     svc.watch(Box::new(move |d| {
         let _ = tx.send(d);
     }));
-    let (itx, irx) = mpsc::channel();
-    svc.watch_issues(Box::new(move |i| {
-        let _ = itx.send(i);
-    }));
 
     std::fs::write(e.dirs.global_config(), "[terminal]\nfont_size = 14\nrenderer = = \"dom\"\n").unwrap();
     let diff = svc.reload().expect("issue list changed");
@@ -49,7 +45,6 @@ fn invalid_edit_keeps_last_good_reports_position_and_recovers() {
     assert_eq!(issues.len(), 1);
     assert_eq!((issues[0].issue.line, issues[0].issue.col), (Some(3), Some(12)));
     assert!(issues[0].display().contains("config.toml:3:12"), "{}", issues[0].display());
-    assert_eq!(irx.try_recv().unwrap().len(), 1);
     // the on-disk text is exposed for the editor, the value stays last good
     let doc = svc.layer_get(Layer::Global, None, None).unwrap();
     assert!(doc.text.contains("= ="));

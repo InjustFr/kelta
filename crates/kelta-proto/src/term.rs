@@ -43,16 +43,6 @@ pub fn encode_frame(tag: u8, payload: &[u8]) -> Vec<u8> {
     v
 }
 
-/// Exit frame with a little-endian `i32` code.
-pub fn exit_frame(code: i32) -> Vec<u8> {
-    encode_frame(FRAME_EXIT, &code.to_le_bytes())
-}
-
-/// Split a frame into `(tag, payload)`.
-pub fn decode_frame(frame: &[u8]) -> Option<(u8, &[u8])> {
-    frame.split_first().map(|(t, p)| (*t, p))
-}
-
 // ---- query swallowing (§7.4) ----------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -248,14 +238,6 @@ impl TerminalLimits {
     }
 }
 
-/// One matching line of the on-disk history log (`session_history_search`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct HistoryHit {
-    pub session_id: SessionId,
-    /// Plain text (ANSI stripped, wrapped rows joined).
-    pub line: String,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SessionTermStats {
     pub id: SessionId,
@@ -440,10 +422,6 @@ mod tests {
 
     #[test]
     fn frames() {
-        let f = exit_frame(-1);
-        let (tag, p) = decode_frame(&f).unwrap();
-        assert_eq!(tag, FRAME_EXIT);
-        assert_eq!(i32::from_le_bytes(p.try_into().unwrap()), -1);
         assert_eq!(encode_frame(FRAME_DATA, b"hi"), vec![1, b'h', b'i']);
     }
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kelta_http::graphql::graphql;
-use kelta_http::util::{link_rel, trim_url, url_host};
+use kelta_http::util::{link_rel, trim_url};
 use kelta_http::{AuthScheme, Authed, HttpCtx, HttpRequest, markdown};
 use kelta_proto::api::{CodeHost, SecretResolver};
 use kelta_proto::codehost::{
@@ -28,10 +28,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use crate::common::{
-    MAX_LOGS, clean_log_line, feedback_error, host_matches, linked_tickets, log_tail, parse_remote,
-    repo_path, s, user,
-};
+use crate::common::{MAX_LOGS, clean_log_line, feedback_error, linked_tickets, log_tail, repo_path, s, user};
 
 /// shortcut: at most this many REST pages per list, upgrade when PRs carry more reviews or files.
 const MAX_PAGES: u32 = 5;
@@ -101,8 +98,6 @@ struct Gate {
 pub struct GithubHost {
     api: String,
     graphql: String,
-    web: String,
-    web_host: String,
     auth: Authed,
     me: Mutex<Option<User>>,
     gate: Mutex<Gate>,
@@ -119,15 +114,12 @@ impl GithubHost {
             .effective_base_url()
             .map(|u| trim_url(&u))
             .ok_or_else(|| KeltaError::invalid("github account needs a base_url"))?;
-        let web = account.web_url.as_deref().map(trim_url).unwrap_or_else(|| web_base(&api));
         let scheme = AuthScheme::from_account(account).unwrap_or(AuthScheme::Bearer);
         let auth = Authed::new(http, secrets, account.effective_secret(), Some(&api), scheme)
             .with_header("Accept", "application/vnd.github+json")
             .with_header("X-GitHub-Api-Version", "2022-11-28");
         Ok(Self {
             graphql: graphql_url(&api),
-            web_host: url_host(&web).unwrap_or_default(),
-            web,
             api,
             auth,
             me: Mutex::new(None),
@@ -400,13 +392,6 @@ impl GithubHost {
     fn token_supports_notifications(token: &str) -> bool {
         !(token.starts_with("github_pat_") || token.starts_with("ghs_") || token.starts_with("ghu_"))
     }
-}
-
-pub(crate) fn web_base(api: &str) -> String {
-    if api == "https://api.github.com" {
-        return "https://github.com".into();
-    }
-    api.strip_suffix("/api/v3").unwrap_or(api).to_owned()
 }
 
 pub(crate) fn graphql_url(api: &str) -> String {
@@ -1274,16 +1259,6 @@ impl CodeHost for GithubHost {
         let q = if draft { TO_DRAFT } else { MARK_READY };
         graphql(&self.auth, &self.graphql, q, json!({ "id": id })).await.map(|_| ())
     }
-
-    fn repo_from_remote(&self, url: &str) -> Option<String> {
-        let (host, path) = parse_remote(url)?;
-        if !host_matches(&host, &self.web_host) {
-            return None;
-        }
-        let mut seg = path.split('/');
-        let (owner, repo) = (seg.next()?, seg.next()?);
-        (seg.next().is_none() && !owner.is_empty() && !repo.is_empty()).then(|| format!("{owner}/{repo}"))
-    }
 }
 
 impl GithubHost {
@@ -1315,11 +1290,6 @@ impl GithubHost {
             .await
             .map(|_| ())
             .map_err(stale_head)
-    }
-
-    /// Browser base URL (`https://github.com`, GHE web root).
-    pub fn web_url(&self) -> &str {
-        &self.web
     }
 }
 

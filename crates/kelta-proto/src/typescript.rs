@@ -77,7 +77,7 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         GitStatus, EditorTarget, TemplateCtx, RebaseState, RunClaim, RunState, RebaseOnto, RebaseOp, SendFile,
         FinishMergedReport, SkippedItem, ShipOrigin, ReviewDelta, DeltaFile, FileDiff, NoteState, ReviewNote, ReviewNotes,
         NextUpItem, NextUp, LocalTags, LocalTag, WorkflowInfo, WorkflowSource, WorkflowStart, ClaudeRun, ClaudeRunPhase, ClaudeRunAgent, OutsideSession,
-        WorkStatus, WorkEvent, SinceYouLooked, TranscriptLine, WorkflowBoard, WorkflowBoardPhase, WorkflowBoardRun, WorkflowRecentRun,
+        WorkStatus, WorkEvent, SinceYouLooked, TranscriptLine, WorkflowBoardRun, WorkflowRecentRun,
         RunOutcome, RunPr, WorkflowRunDetail, RunChanges, RunStepState, RunStep, RunAgentState, RunAgent, RunCommand, FactSource, RunFact,
         FactCheckStatus, FindingSeverity, Fact,
         // tracker / codehost
@@ -107,7 +107,7 @@ pub fn export_all() -> Result<BTreeMap<String, String>, String> {
         // ctl / hooks
         CtlCommand, CtlRequest, CtlResponse, HookPayload,
         // terminal
-        KillSignal, ClipboardKind, TerminalPalette, TerminalLimits, HistoryHit, SessionTermStats,
+        KillSignal, ClipboardKind, TerminalPalette, TerminalLimits, SessionTermStats,
         TerminalStats, LoginEnvSource, LoginEnv,
         // ipc
         ToolVersion, AppInfo, UpdateChannel, UpdateState, UpdateStatus, ProcRole, ProcMem, SessionMem, PerfSnapshot, CheckStatus, Check,

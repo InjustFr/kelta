@@ -80,15 +80,6 @@ export function applyZoom(geometry: Geometry, zoomed: PaneId | null): Geometry {
 }
 
 /**
- * Ratio delta for a pointer drag of `deltaPx` along the split axis. `areaPx` is the pixel size of
- * the whole workspace along that axis, `split` the split's rectangle in the unit square.
- */
-export function dragDelta(deltaPx: number, areaPx: number, split: Rect, dir: SplitDir): number {
-  const span = (dir === 'row' ? split.w : split.h) * areaPx;
-  return span > 0 ? deltaPx / span : 0;
-}
-
-/**
  * Pane under the point (`x`, `y` in the unit square) and the zone a dragged pane would take: the
  * nearest edge, or the centre in the middle half. `area` is the part of the pane the drop indicator covers.
  */

@@ -659,12 +659,4 @@ impl CodeHost for FakeCodeHost {
     async fn disarm_auto_merge(&self, r: &ReviewRef) -> Result<(), KeltaError> {
         self.enter(&format!("disarm_auto_merge:{}", r.number))
     }
-
-    fn repo_from_remote(&self, url: &str) -> Option<String> {
-        let rest = url
-            .strip_prefix("git@")
-            .and_then(|r| r.split_once(':').map(|(_, p)| p))
-            .or_else(|| url.split_once("://").and_then(|(_, r)| r.split_once('/').map(|(_, p)| p)))?;
-        Some(rest.trim_end_matches(".git").trim_matches('/').to_owned())
-    }
 }

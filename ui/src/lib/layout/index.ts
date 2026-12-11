@@ -16,7 +16,6 @@ import type {
 } from '$lib/gen';
 
 export type PaneNode = Extract<LayoutNode, { type: 'pane' }>;
-export type SplitNode = Extract<LayoutNode, { type: 'split' }>;
 /** Child indices from the root to a node. `[]` is the root. */
 export type NodePath = readonly number[];
 export type Direction = 'left' | 'right' | 'up' | 'down';
@@ -424,16 +423,6 @@ export function dropListTabs(layout: Layout): { layout: Layout; scope: Scope | n
 
 export function activateTab(layout: Layout, tabId: TabId): Layout {
   return findTab(layout, tabId) ? { ...layout, active_tab: tabId } : layout;
-}
-
-export function moveTab(layout: Layout, tabId: TabId, toIndex: number): Layout {
-  const from = layout.tabs.findIndex((t) => t.id === tabId);
-  if (from < 0) return layout;
-  const tabs = [...layout.tabs];
-  const [tab] = tabs.splice(from, 1);
-  if (!tab) return layout;
-  tabs.splice(clamp(toIndex, 0, tabs.length), 0, tab);
-  return { ...layout, tabs };
 }
 
 /** Focuses a pane; its tab becomes the active one unless it is detached (in its own window). */

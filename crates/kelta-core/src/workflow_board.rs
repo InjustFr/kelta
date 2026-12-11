@@ -17,8 +17,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use kelta_proto::codehost::ReviewRef;
 use kelta_proto::error::KeltaError;
 use kelta_proto::model::{
-    Fact, RunAgent, RunAgentState, RunChanges, RunCommand, RunOutcome, RunStep, RunStepState, WorkflowBoard,
-    WorkflowBoardPhase, WorkflowBoardRun, WorkflowInfo, WorkflowRecentRun, WorkflowRunDetail, WorkflowSource,
+    Fact, RunAgent, RunAgentState, RunChanges, RunCommand, RunOutcome, RunStep, RunStepState,
+    WorkflowBoardRun, WorkflowInfo, WorkflowRecentRun, WorkflowRunDetail, WorkflowSource,
 };
 use kelta_proto::settings::ProjectConfig;
 use kelta_proto::tracker::{StatusCategory, TicketRef};
@@ -652,67 +652,6 @@ pub(crate) fn js_workflows(home: &Path, repos: &[PathBuf]) -> Vec<WorkflowInfo> 
     out
 }
 
-/// The board of `want` (else the workflow of the newest run, else the first listed).
-pub(crate) fn build(
-    workflows: Vec<WorkflowInfo>,
-    want: Option<String>,
-    scanned: Vec<Scanned>,
-) -> WorkflowBoard {
-    let listed = |n: &str| workflows.iter().any(|w| w.name == n);
-    let name = want.filter(|n| listed(n)).or_else(|| {
-        let newest = scanned.iter().filter(|(w, _)| w.as_deref().is_some_and(listed));
-        newest.max_by_key(|(_, r)| r.last_activity_ms).and_then(|(w, _)| w.clone())
-    });
-    let Some(info) =
-        name.as_ref().and_then(|n| workflows.iter().find(|w| &w.name == n)).or(workflows.first())
-    else {
-        return WorkflowBoard {
-            workflows,
-            workflow: None,
-            description: String::new(),
-            declared: false,
-            phases: vec![],
-            runs: vec![],
-        };
-    };
-    let (name, description) = (info.name.clone(), info.description.clone());
-    let declared = info.path.as_deref().and_then(|p| parse_phases(&std::fs::read_to_string(p).ok()?));
-    // A title twice in `meta.phases` is one column (lanes are keyed by title).
-    let mut phases: Vec<WorkflowBoardPhase> = Vec::new();
-    for (title, detail) in declared.iter().flatten() {
-        if !phases.iter().any(|p| &p.title == title) {
-            phases.push(WorkflowBoardPhase { title: title.clone(), detail: detail.clone(), declared: true });
-        }
-    }
-
-    let mut mine: Vec<WorkflowBoardRun> =
-        scanned.into_iter().filter(|(w, _)| w.as_deref() == Some(&name)).map(|(_, r)| r).collect();
-    mine.sort_by_key(|r| r.started_at_ms);
-    // One card per project and ticket: the newest start (a killed run a resume replaced goes).
-    let mut runs: Vec<(String, WorkflowBoardRun)> = Vec::new();
-    for r in mine {
-        let key = ticket_slot(&r);
-        match runs.iter_mut().find(|(k, _)| !key.is_empty() && *k == key) {
-            Some(slot) => slot.1 = r,
-            None => runs.push((key, r)),
-        }
-    }
-    let mut runs: Vec<WorkflowBoardRun> = runs.into_iter().map(|(_, r)| r).collect();
-    for r in &mut runs {
-        if r.phase.is_empty() {
-            r.phase = phases.first().map_or(OTHER, |p| &p.title).to_owned();
-        }
-        if !phases.iter().any(|p| p.title == r.phase) {
-            phases.push(WorkflowBoardPhase {
-                title: r.phase.clone(),
-                detail: String::new(),
-                declared: false,
-            });
-        }
-    }
-    WorkflowBoard { workflows, workflow: Some(name), description, declared: declared.is_some(), phases, runs }
-}
-
 /// A run's project and ticket, empty when it names none.
 fn ticket_slot(r: &WorkflowBoardRun) -> String {
     r.ticket_key
@@ -724,7 +663,7 @@ fn ticket_slot(r: &WorkflowBoardRun) -> String {
         .unwrap_or_default()
 }
 
-/// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles. As `build`, a run a newer run of its workflow, project and ticket replaced is not listed.
+/// `workflow_runs_recent`: every scanned run that names its workflow, with that workflow's phase titles. A run a newer run of its workflow, project and ticket replaced is not listed.
 pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> Vec<WorkflowRecentRun> {
     let mut titles: HashMap<String, Vec<String>> = HashMap::new();
     let mut newest: HashMap<(String, String), _> = HashMap::new();
@@ -751,14 +690,14 @@ pub(crate) fn recent_runs(workflows: &[WorkflowInfo], scanned: Vec<Scanned>) -> 
 }
 
 fn recent_row(workflow: String, phases: Vec<String>, mut run: WorkflowBoardRun) -> WorkflowRecentRun {
-    // As `build`: no agent started yet reads as the first declared phase.
+    // No agent started yet reads as the first declared phase.
     if run.phase.is_empty() {
         run.phase = phases.first().map_or(OTHER, String::as_str).to_owned();
     }
     WorkflowRecentRun { workflow, phases, run }
 }
 
-/// The `meta.phases` titles of the listed workflow `name`, each once (as `build`'s columns).
+/// The `meta.phases` titles of the listed workflow `name`, each once.
 fn phase_titles(workflows: &[WorkflowInfo], name: &str) -> Vec<String> {
     let path = workflows.iter().find(|w| w.name == name).and_then(|w| w.path.as_deref());
     let declared = path.and_then(|p| parse_phases(&std::fs::read_to_string(p).ok()?)).unwrap_or_default();
@@ -772,24 +711,6 @@ fn phase_titles(workflows: &[WorkflowInfo], name: &str) -> Vec<String> {
 }
 
 impl Core {
-    /// `workflow_board`: see the module doc. Blocking reads run off the async workers.
-    pub async fn workflow_board(&self, workflow: Option<String>) -> Result<WorkflowBoard, KeltaError> {
-        let home = self.home_dir();
-        let projects = self.cfg.projects();
-        let repos: Vec<PathBuf> = projects.iter().map(|p| self.project_cwd(&p.id, None)).collect();
-        let cache = Arc::clone(&self.board);
-        let mut board = self
-            .rt
-            .blocking(move || {
-                let workflows = js_workflows(&home, &repos);
-                let scanned = scan_runs(&home, &projects, SystemTime::now(), &mut cache.lock());
-                build(workflows, workflow, scanned)
-            })
-            .await;
-        self.link_tickets(board.runs.iter_mut()).await;
-        Ok(board)
-    }
-
     /// `workflow_runs_recent` (#598): the runs of the last 24 h of every workflow, each with its phase titles.
     pub async fn workflow_runs_recent(&self) -> Result<Vec<WorkflowRecentRun>, KeltaError> {
         let home = self.home_dir();
@@ -990,7 +911,7 @@ mod tests {
     }
 
     #[test]
-    fn board_lists_recent_runs_of_the_workflow() {
+    fn scan_reads_the_recent_runs() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path();
         script(home);
@@ -1040,13 +961,10 @@ mod tests {
 
         let mut cache = Cache::default();
         let scanned = scan_all(home, &mut cache);
-        let board = build(js_workflows(home, &[]), Some("ticket-pass".into()), scanned.clone());
-        let mut ids: Vec<_> = board.runs.iter().map(|r| r.run_id.as_str()).collect();
+        let mut ids: Vec<_> = scanned.iter().map(|(_, r)| r.run_id.as_str()).collect();
         ids.sort();
-        assert_eq!(ids, ["wf_a", "wf_b", "wf_c2"]);
-        assert!(board.declared);
-        assert_eq!(board.phases.len(), 7);
-        let a = board.runs.iter().find(|r| r.run_id == "wf_a").unwrap();
+        assert_eq!(ids, ["wf_a", "wf_b", "wf_c1", "wf_c2", "wf_e"]);
+        let a = row(&scanned, "wf_a");
         assert_eq!(
             (
                 a.phase.as_str(),
@@ -1061,14 +979,11 @@ mod tests {
             (a.outcome, a.project.as_deref(), a.started_at_ms),
             (RunOutcome::Running, Some("kelta"), 1_796_551_200_000)
         );
-        let b = board.runs.iter().find(|r| r.run_id == "wf_b").unwrap();
+        let b = row(&scanned, "wf_b");
         assert_eq!(
             (b.phase.as_str(), b.status.as_deref(), b.outcome, b.duration_ms),
             ("Deploy", Some("completed"), RunOutcome::Done, Some(9))
         );
-        let board = build(js_workflows(home, &[]), None, scanned);
-        assert_eq!(board.workflow.as_deref(), Some("other"));
-        assert!(!board.declared);
     }
 
     #[test]
@@ -1137,44 +1052,13 @@ mod tests {
     }
 
     #[test]
-    fn undeclared_phases_trail() {
+    fn phase_titles_are_listed_once() {
         let tmp = tempfile::tempdir().unwrap();
-        script(tmp.path());
-        let run = |phase: &str| WorkflowBoardRun {
-            run_id: "wf_x".into(),
-            session_uuid: "s".into(),
-            phase: phase.into(),
-            agent: None,
-            started_at_ms: 1,
-            last_activity_ms: 1,
-            ended_at_ms: None,
-            duration_ms: None,
-            status: None,
-            outcome: RunOutcome::Running,
-            error: None,
-            ticket_key: None,
-            title: None,
-            pr: None,
-            project: None,
-            project_id: None,
-            ticket: None,
-            review: None,
-        };
-        let board = |name: &str, phase: &str| {
-            build(js_workflows(tmp.path(), &[]), Some(name.into()), vec![(Some(name.into()), run(phase))])
-        };
-        let b = board("ticket-pass", "Hotfix");
-        let titles: Vec<_> = b.phases.iter().map(|p| (p.title.as_str(), p.declared)).collect();
-        assert_eq!(titles[7], ("Hotfix", false));
-        assert_eq!(titles.len(), 8);
-        let b = board("other", "Build");
-        assert_eq!((b.declared, b.phases.len(), b.phases[0].title.as_str()), (false, 1, "Build"));
         put(
             &tmp.path().join(".claude/workflows/dup.js"),
             "export const meta = { name: 'dup', phases: [{ title: 'A' }, { title: 'A' }, { title: 'B' }] };",
         );
-        assert_eq!(board("dup", "A").phases.len(), 2);
-        assert_eq!(board("ticket-pass", "").runs[0].phase, "Triage");
+        assert_eq!(phase_titles(&js_workflows(tmp.path(), &[]), "dup"), ["A", "B"]);
     }
 
     #[test]

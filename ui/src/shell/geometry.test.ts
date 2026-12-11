@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { LayoutNode } from '$lib/gen';
 import { MIN_RATIO, pane, resizeGutter } from '$lib/layout';
 
-import { applyZoom, dragDelta, dropTarget, layoutGeometry } from './geometry';
+import { applyZoom, dropTarget, layoutGeometry } from './geometry';
 
 const terminal = (id: string): ReturnType<typeof pane> =>
   pane({ kind: 'terminal', session_id: `s-${id}` }, id);
@@ -96,15 +96,7 @@ describe('applyZoom', () => {
   });
 });
 
-describe('dragDelta', () => {
-  it('converts pixels to a fraction of the split span', () => {
-    expect(dragDelta(100, 1000, { x: 0, y: 0, w: 1, h: 1 }, 'row')).toBeCloseTo(0.1);
-    // Nested split covering half the area: the same pixels move the gutter twice as far.
-    expect(dragDelta(100, 1000, { x: 0, y: 0, w: 0.5, h: 1 }, 'row')).toBeCloseTo(0.2);
-    expect(dragDelta(30, 600, { x: 0, y: 0, w: 1, h: 0.5 }, 'column')).toBeCloseTo(0.1);
-    expect(dragDelta(10, 0, { x: 0, y: 0, w: 1, h: 1 }, 'row')).toBe(0);
-  });
-
+describe('resizeGutter', () => {
   it('resizeGutter never takes a neighbour below the 5 % floor', () => {
     const root: LayoutNode = {
       type: 'split',

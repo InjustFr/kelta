@@ -126,13 +126,6 @@ export function stopItems(s: SessionInfo | null | undefined, separator = false, 
   ];
 }
 
-/** Stop of a running run: listed under "Not available now" with the reason when Kelta cannot stop it. */
-export function runStopItems(run: Pick<WorkflowBoardRun, 'session_uuid' | 'status'>): MenuItem[] {
-  return run.status != null
-    ? []
-    : [{ id: 'stop', label: t('Stop'), icon: 'square', reason: runStopReason(run) }];
-}
-
 /** Runs a `stopItems` entry; false for any other id. */
 export function runStopItem(id: string, sessionId: SessionId, at: Anchor): boolean {
   if (id === 'stop') void stopSession(sessionId, at);

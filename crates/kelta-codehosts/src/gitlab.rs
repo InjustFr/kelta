@@ -10,7 +10,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use kelta_http::util::{percent_encode, trim_url, url_host};
+use kelta_http::util::{percent_encode, trim_url};
 use kelta_http::{AuthScheme, Authed, HttpCtx, HttpRequest, markdown};
 use kelta_proto::api::{CodeHost, SecretResolver};
 use kelta_proto::codehost::{
@@ -28,10 +28,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::common::{
-    MAX_LOGS, clean_log_line, draft_title, feedback_error, host_matches, linked_tickets, log_tail,
-    parse_remote, s,
-};
+use crate::common::{MAX_LOGS, clean_log_line, draft_title, feedback_error, linked_tickets, log_tail, s};
 
 /// Merge requests untouched for longer than this are not listed.
 const STALE_AFTER_DAYS: i64 = 90;
@@ -63,7 +60,6 @@ struct TodoGate {
 pub struct GitlabHost {
     api: String,
     web: String,
-    web_host: String,
     auth: Authed,
     me: Mutex<Option<User>>,
     /// Major version from `GET /version` (cached; `None` = not fetched or unknown).
@@ -100,7 +96,6 @@ impl GitlabHost {
         let web = account.web_url.as_deref().map(trim_url).unwrap_or_else(|| root.clone());
         Ok(Self {
             api: format!("{root}/api/v4"),
-            web_host: url_host(&web).unwrap_or_default(),
             web,
             auth,
             me: Mutex::new(None),
@@ -1006,16 +1001,6 @@ impl CodeHost for GitlabHost {
         }
         Ok(())
     }
-
-    fn repo_from_remote(&self, url: &str) -> Option<String> {
-        let (host, path) = parse_remote(url)?;
-        if !host_matches(&host, &self.web_host) {
-            return None;
-        }
-        // Self-managed instances may live under a relative URL root; the project path is the tail
-        // that has at least a namespace and a project.
-        (path.split('/').filter(|p| !p.is_empty()).count() >= 2).then_some(path)
-    }
 }
 
 impl GitlabHost {
@@ -1032,11 +1017,6 @@ impl GitlabHost {
             self.auth.send_text(HttpRequest::post(url)).await?;
         }
         Ok(n)
-    }
-
-    /// Browser base URL.
-    pub fn web_url(&self) -> &str {
-        &self.web
     }
 }
 

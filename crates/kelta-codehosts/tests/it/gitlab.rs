@@ -438,20 +438,9 @@ async fn a_forbidden_todos_endpoint_disables_the_gate() {
 }
 
 #[test]
-fn refspec_and_remotes() {
+fn refspec() {
     let h = host("gitlab-acme", "gitlab", "https://gitlab.acme.example");
     assert_eq!(h.fetch_refspec(&rref("a", "grp/proj", 8), "review/8"), "merge-requests/8/head:review/8");
-    for (url, want) in [
-        ("git@gitlab.acme.example:grp/sub/proj.git", Some("grp/sub/proj")),
-        ("https://gitlab.acme.example/grp/proj", Some("grp/proj")),
-        ("ssh://git@gitlab.acme.example:2222/grp/sub/proj.git", Some("grp/sub/proj")),
-        ("https://gitlab.com/grp/proj.git", None),
-        ("https://gitlab.acme.example/proj", None),
-    ] {
-        assert_eq!(h.repo_from_remote(url).as_deref(), want, "{url}");
-    }
-    let com = host("gitlab-com", "gitlab", "https://gitlab.com");
-    assert_eq!(com.repo_from_remote("git@gitlab.com:a/b.git").as_deref(), Some("a/b"));
 }
 
 #[tokio::test]

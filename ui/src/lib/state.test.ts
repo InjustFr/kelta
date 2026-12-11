@@ -4,8 +4,6 @@ import type { SessionInfo, WorkflowBoardRun } from '$lib/gen';
 import { sessionInfo } from '$lib/gen/fixtures';
 
 import {
-  isDecision,
-  isRunning,
   isStalled,
   reasonOf,
   reasonOfRun,
@@ -229,10 +227,4 @@ it('amber marks only Needs you and Your turn, red only Failed (#644)', () => {
       .map(([k]) => k);
   expect(marked('needs')).toEqual(['needs', 'turn']);
   expect(marked('failed')).toEqual(['failed']);
-});
-
-it('isRunning: Working, Needs you and Stalled; isDecision: Needs you and Your turn', () => {
-  const states: RunState[] = ['needs', 'turn', 'working', 'stalled', 'failed', 'finished'];
-  expect(states.filter(isRunning)).toEqual(['needs', 'working', 'stalled']);
-  expect(states.filter(isDecision)).toEqual(['needs', 'turn']);
 });

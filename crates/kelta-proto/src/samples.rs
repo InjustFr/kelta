@@ -22,7 +22,7 @@ use crate::model::*;
 use crate::secret::SecretBackendStatus;
 use crate::settings::*;
 use crate::term::{
-    HistoryHit, LoginEnv, LoginEnvSource, SessionTermStats, TerminalLimits, TerminalPalette, TerminalStats,
+    LoginEnv, LoginEnvSource, SessionTermStats, TerminalLimits, TerminalPalette, TerminalStats,
 };
 use crate::tracker::*;
 
@@ -738,7 +738,11 @@ pub fn ui_event_samples() -> Vec<(&'static str, UiEvent)> {
 /// Every fixture.
 pub fn all() -> Vec<Fixture> {
     let mut v = vec![
-        fx!("kelta_error", KeltaError, KeltaError::not_implemented("session_spawn")),
+        fx!(
+            "kelta_error",
+            KeltaError,
+            KeltaError::new(ErrorCode::Unsupported, "not implemented: session_spawn")
+        ),
         fx!(
             "kelta_error_needs_fields",
             KeltaError,
@@ -1499,11 +1503,6 @@ pub fn all() -> Vec<Fixture> {
                 history_log_mb: 16,
                 history_log_total_mb: 512
             }
-        ),
-        fx!(
-            "history_hit",
-            HistoryHit,
-            HistoryHit { session_id: SessionId::new(SID), line: "error[E0308]: mismatched types".into() }
         ),
         fx!(
             "login_env",

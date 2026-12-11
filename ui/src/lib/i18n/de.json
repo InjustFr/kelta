@@ -2363,7 +2363,6 @@
   },
   "Log": "Protokoll",
   "No pull request": "Kein Pull Request",
-  "Not started": "Nicht gestartet",
   "Nothing new": "Nichts Neues",
   "Since you left": "Seit Sie weg waren",
   "Files touched": "Geänderte Dateien",
@@ -2398,7 +2397,6 @@
   "Show more": "Mehr anzeigen",
   "Show less": "Weniger anzeigen",
   "Show the full message": "Ganze Nachricht anzeigen",
-  "Context {pct}%": "Kontext {pct} %",
   "{done} of {n} tasks": {
     "one": "{done} von {n} Aufgabe",
     "other": "{done} von {n} Aufgaben"

@@ -183,11 +183,6 @@ impl GrantStore for MemGrantStore {
     async fn kv_keys(&self, plugin: &PluginId) -> Result<Vec<String>, KeltaError> {
         Ok(self.kv.lock().get(plugin).map(|m| m.keys().cloned().collect()).unwrap_or_default())
     }
-
-    async fn kv_clear(&self, plugin: &PluginId) -> Result<(), KeltaError> {
-        self.kv.lock().remove(plugin);
-        Ok(())
-    }
 }
 
 #[derive(Default)]

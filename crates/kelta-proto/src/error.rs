@@ -76,11 +76,6 @@ impl KeltaError {
         Self { code, message: message.into(), detail: None, retry_after_ms: None }
     }
 
-    /// The exact error every scaffold stub returns: `Unsupported`, `"not implemented: <fn>"`.
-    pub fn not_implemented(func: &str) -> Self {
-        Self::new(ErrorCode::Unsupported, format!("not implemented: {func}"))
-    }
-
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::NotFound, message)
     }
@@ -163,19 +158,5 @@ impl From<std::io::Error> for KeltaError {
             _ => ErrorCode::Internal,
         };
         Self::new(code, e.to_string())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stub_error_shape() {
-        let e = KeltaError::not_implemented("session_spawn");
-        assert_eq!(e.code, ErrorCode::Unsupported);
-        assert_eq!(e.message, "not implemented: session_spawn");
-        let v = serde_json::to_value(&e).unwrap();
-        assert_eq!(v["code"], "unsupported");
     }
 }

@@ -98,7 +98,3 @@ export function getTransport(): IpcTransport {
   if (!active) throw new Error('IPC transport not initialised (call initIpc() first)');
   return active;
 }
-
-export function hasTransport(): boolean {
-  return active !== null;
-}

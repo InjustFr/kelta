@@ -37,7 +37,6 @@ export {
   glide,
   morph,
   motion,
-  movePair,
   ping,
   pulse,
   resolveMotion,

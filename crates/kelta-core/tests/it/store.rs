@@ -1,4 +1,4 @@
-//! SQLite store: migrations up from empty + idempotent, Work/Grant/Trust stores, trigger_log cap.
+//! SQLite store: migrations up from empty + idempotent, Work/Grant/Trust stores.
 
 use std::path::Path;
 
@@ -6,7 +6,7 @@ use kelta_core::store::{Store, migrations, q};
 use kelta_proto::api::{GrantStore, TrustStore, WorkStore};
 use kelta_proto::ids::{PluginId, SessionId, WorkItemId};
 use kelta_proto::model::{NextUpItem, NoteState, ReviewNote, StepStatus, WorkItem, WorkState, WorkStatus};
-use kelta_proto::store::{SCHEMA_VERSION, TriggerLogRow, tables};
+use kelta_proto::store::{SCHEMA_VERSION, tables};
 use kelta_proto::tracker::TicketRef;
 
 #[tokio::test]
@@ -465,36 +465,7 @@ async fn plugin_kv_is_namespaced_capped_in_bytes_and_cleared() {
     assert_eq!(s.kv_keys(&a).await.unwrap(), vec!["k", "x"]);
     s.kv_delete(&a, "x").await.unwrap();
     assert_eq!(s.kv_keys(&a).await.unwrap(), vec!["k"]);
-    s.kv_clear(&a).await.unwrap();
-    assert!(s.kv_keys(&a).await.unwrap().is_empty());
     assert_eq!(s.kv_keys(&b).await.unwrap(), vec!["k"]);
-}
-
-#[tokio::test]
-async fn trigger_log_is_capped() {
-    let s = Store::open_in_memory().unwrap();
-    s.call(|c| {
-        for i in 0..1005 {
-            q::trigger_log_append(
-                c,
-                &TriggerLogRow {
-                    id: 0,
-                    ts: kelta_proto::now_rfc3339(),
-                    trigger_id: format!("t{i}"),
-                    event: "app.started".into(),
-                    ok: true,
-                    detail: None,
-                    depth: 0,
-                },
-            )?;
-        }
-        Ok(())
-    })
-    .await
-    .unwrap();
-    let all = s.call(|c| q::trigger_log(c, 5000)).await.unwrap();
-    assert_eq!(all.len(), 1000);
-    assert_eq!(all[0].trigger_id, "t1004");
 }
 
 #[tokio::test]

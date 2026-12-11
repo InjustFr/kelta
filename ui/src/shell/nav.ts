@@ -57,7 +57,6 @@ import {
 import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
-import { info } from '../views/work/info.svelte';
 import { keyed, sessionWorkTitle } from '../views/work/live';
 
 import { confirms, prompts } from './confirm.svelte';
@@ -332,17 +331,6 @@ export async function revealSession(sessionId: SessionId): Promise<boolean> {
       work_item_id: s.work_item_id,
     });
   }
-  return true;
-}
-
-/** A session's workflow runs (#392): its tab, with the Info drawer open there (#582). */
-export async function openRuns(sessionId: SessionId): Promise<boolean> {
-  const projectId = sessions.get(sessionId)?.project_id;
-  if (!projectId || !(await revealSession(sessionId))) return false;
-  const l = layout.get(projectId);
-  const loc = l ? findSession(l, sessionId) : null;
-  if (!loc) return false;
-  info.setOpen(loc.tabId, true);
   return true;
 }
 

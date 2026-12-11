@@ -127,10 +127,6 @@ impl PluginHost {
         }
     }
 
-    pub fn is_wired(&self) -> bool {
-        self.wiring.read().ui.is_some()
-    }
-
     /// Start the trigger engine's bus subscription (idempotent; needs a tokio runtime and a live
     /// core). Core calls it at startup; public entry points call it too, so tests need no core.
     pub fn start(&self) {
