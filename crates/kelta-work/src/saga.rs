@@ -1638,7 +1638,7 @@ impl WorkService {
                 }));
         if !back {
             j.effects_done.insert("entered".to_owned());
-            self.save_journal(&item.id, j)?;
+            self.save_journal_fresh(&item.id, j)?;
         }
         drop(guard);
         let tracker = match env.core.tracker_for(&t.account).await {
@@ -1659,7 +1659,7 @@ impl WorkService {
             .filter(|c| !c.trim().is_empty());
         if comment.is_some() {
             j.effects_done.insert("comment".to_owned());
-            self.save_journal(&item.id, j)?;
+            self.save_journal_fresh(&item.id, j)?;
         }
         let core = env.core.clone();
         let (pid, wid) = (item.project_id.clone(), item.id.clone());

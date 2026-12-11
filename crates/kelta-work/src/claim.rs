@@ -332,25 +332,41 @@ impl WorkService {
         caller: Option<&SessionId>,
     ) -> Result<WorkItem, KeltaError> {
         let held = self.claimed(key, caller).await?;
-        let w = self.end_claim(&held.id, sha).await?;
+        let w = match &held.run {
+            Some(r) => self.end_claim(&held.id, r, sha).await?,
+            None => held.clone(),
+        };
         self.publish_run_state(&w, held.run.map(|r| r.state));
         Ok(w)
     }
 
-    async fn end_claim(&self, id: &WorkItemId, sha: Option<String>) -> Result<WorkItem, KeltaError> {
-        self.update(id, |w| {
-            let Some(r) = w.run.as_mut() else { return false };
-            r.state = RunState::Done;
-            r.sha = sha.or(r.sha.take());
-            true
-        })
-        .await?;
+    async fn end_claim(
+        &self,
+        id: &WorkItemId,
+        owner: &RunClaim,
+        sha: Option<String>,
+    ) -> Result<WorkItem, KeltaError> {
+        let ended = RunClaim { state: RunState::Done, ..owner.clone() };
+        let w = self
+            .update(id, |w| {
+                let Some(r) = w.run.as_mut().filter(|r| same_run(r, owner)) else { return false };
+                r.state = RunState::Done;
+                r.sha = sha.or(r.sha.take());
+                true
+            })
+            .await?;
+        if !w.run.as_ref().is_some_and(|r| same_run(r, &ended)) {
+            return Ok(w);
+        }
         let opts =
             FinishOpts { remove_worktree: false, delete_branch: false, force: false, transition_to: None };
         let adopted = self.load_journal(id).run_session;
-        let finished = self.finish_impl(id, opts).await?;
+        let finished = self.finish_impl(id, opts, Some(&ended)).await?;
         let Some(sid) = adopted.filter(|sid| finished.session_ids.contains(sid)) else { return Ok(finished) };
         self.update(id, |w| {
+            if !w.run.as_ref().is_some_and(|r| same_run(r, &ended)) {
+                return false;
+            }
             w.session_ids.retain(|s| s != &sid);
             w.claude_uuid = None;
             true
@@ -377,7 +393,7 @@ impl WorkService {
                     None => false,
                 };
             if (gone || done)
-                && let Err(e) = self.end_claim(&w.id, None).await
+                && let Err(e) = self.end_claim(&w.id, r, None).await
             {
                 tracing::warn!(work = %w.id, error = %e.message, "stale claim not finished");
             }
@@ -463,6 +479,10 @@ impl WorkService {
 }
 
 const TASK_ID_PREFIX: &str = "task-";
+
+pub(crate) fn same_run(a: &RunClaim, b: &RunClaim) -> bool {
+    a.run_id == b.run_id && a.session_id == b.session_id && a.state == b.state
+}
 
 pub fn is_task_scratch(w: &WorkItem) -> bool {
     w.id.as_str().starts_with(TASK_ID_PREFIX)
