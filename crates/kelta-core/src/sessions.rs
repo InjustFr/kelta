@@ -40,6 +40,21 @@ pub const QUIET_AFTER_OUTPUT: Duration = Duration::from_secs(3);
 pub const QUIT_GRACE: Duration = Duration::from_secs(2);
 /// Quit (#550): a keltad call not answered within this skips every later keltad call of the quit.
 pub const QUIT_CALL_TIMEOUT: Duration = Duration::from_secs(1);
+/// What `Core::quit_step` names, in the order `quit_flow` reaches them (index 0 before it starts).
+pub(crate) const QUIT_STEPS: [&str; 11] = [
+    "not started",
+    "flush_cost",
+    "quit_hook",
+    "text_tail",
+    "kill",
+    "wait_exit",
+    "stats",
+    "history_delete",
+    "terminal_shutdown",
+    "ide_close_all",
+    "store_flush",
+];
+
 /// A `--resume` Claude exiting non-zero this fast is retried with `--continue`.
 pub const RESUME_FAIL_WINDOW: Duration = Duration::from_secs(5);
 /// Persisted text tail (lines).
@@ -2238,6 +2253,12 @@ impl Core {
         self.terminal.persistent() && self.cfg.effective(None).terminal.session_host == SessionHost::Daemon
     }
 
+    fn quit_at(&self, step: &str) {
+        let i = QUIT_STEPS.iter().position(|s| *s == step);
+        debug_assert!(i.is_some(), "unknown quit step {step}");
+        self.quit_step.store(i.unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// A keltad call of the quit, off the async workers (#550). One not answered within
     /// QUIT_CALL_TIMEOUT means keltad is hung: it and every later one are skipped (`None`), so the
     /// quit never waits on keltad longer than that.
@@ -2249,6 +2270,7 @@ impl Core {
         if gave_up.is_some() {
             return None;
         }
+        self.quit_at(step);
         let t = self.terminal.clone();
         // one-shot: bounds one keltad call of the quit (#550).
         match tokio::time::timeout(QUIT_CALL_TIMEOUT, self.rt.blocking(move || f(&*t))).await {
@@ -2261,13 +2283,17 @@ impl Core {
     }
 
     pub(crate) async fn quit_flow(&self) -> Result<(), KeltaError> {
-        self.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
+        if self.quitting.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return Ok(());
+        }
+        self.quit_at("flush_cost");
         let ids: Vec<SessionId> = self.sessions.lock().keys().cloned().collect();
         for id in ids {
             if let Err(e) = self.flush_cost(&id).await {
                 tracing::warn!(error = %e, session = %id, "claude cost not saved");
             }
         }
+        self.quit_at("quit_hook");
         if let Err(e) = self.work.quit_hook().await {
             tracing::warn!(error = %e, "work quit hook failed");
         }
@@ -2320,6 +2346,7 @@ impl Core {
             let _ = self.quit_call(&mut gave_up, "kill", move |t| t.kill(&sid, KillSignal::Hup)).await;
         }
         // No grace when the kills never went out.
+        self.quit_at("wait_exit");
         if gave_up.is_none() && !self.wait_exit(&to_kill).await {
             for id in &to_kill {
                 let live = self.sessions.lock().get(id).is_some_and(|e| e.info.lifecycle == Lifecycle::Live);
@@ -2359,10 +2386,13 @@ impl Core {
             );
         }
         if stop {
+            self.quit_at("terminal_shutdown");
             self.terminal.shutdown();
         }
+        self.quit_at("ide_close_all");
         // shortcut: sessions kept by keltad lose their IDE bridge at quit; re-open it on adoption if missed.
         self.server.ide_close_all();
+        self.quit_at("store_flush");
         self.store.flush().await
     }
 }
