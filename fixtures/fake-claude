@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fake-claude: a Claude Code stand-in for Kelta tests and benches (BUILD_PLAN §2.1).
+# fake-claude: a Claude Code stand-in for Kelta tests and benches.
 #
 #   fake-claude [--settings FILE] [--session-id UUID] [-n NAME] [--resume UUID] [--continue]
 #               [--model M] [--effort E] [--permission-mode P] [--mcp-config F]

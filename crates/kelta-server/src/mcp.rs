@@ -1,10 +1,9 @@
 //! MCP server for one Claude session at `/mcp/<sid>` (PLUGINS §8), and for Claude sessions Kelta did
 //! not spawn at `/mcp` (board tools only, ticket #234).
 //!
-//! Stateless Streamable-HTTP subset, hand-rolled JSON-RPC 2.0 (the documented fallback of
-//! BUILD_PLAN §4 L7): every `POST` carries one message (or a batch) and is answered with
-//! `application/json`; no SSE stream, no MCP session, no keep-alive timers. See
-//! `docs/contract-requests/L7.md` for why rmcp's server transport is not used.
+//! Stateless Streamable-HTTP subset, hand-rolled JSON-RPC 2.0: every `POST` carries one message
+//! (or a batch) and is answered with `application/json`; no SSE stream, no MCP session. rmcp's
+//! server transport spawns a task per session and sends keep-alive pings on a timer.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

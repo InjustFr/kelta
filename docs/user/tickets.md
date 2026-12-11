@@ -6,7 +6,7 @@ keyboard doing most of the work. Each row carries the Queue's stage track, from 
 reading pane on the right follows the selection and opens on where the ticket stands. Board mode stays available
 with the list/board toggle.
 
-**Tickets** in the sidebar (`Cmd+Shift+B`) shows this list across every source, outside any project: Mine is the
+**Tickets** (`Cmd+Shift+B`) shows this list across every source, outside any project: Mine is the
 default, and its tab, source, grouping, sort and person come back after a restart. Opened for one project, it narrows to that project, and the view header shows "Shop · Show all projects" to widen it again. Opening a ticket, its PR or its work from there switches to the ticket's project. The
 board needs one project's columns: palette **Open project board** opens Tickets scoped to the active project, as a
 board.

@@ -1,4 +1,4 @@
-//! Gate C1 (BUILD_PLAN §6): Kelta's launcher against the real `claude` CLI, through a real `Core`
+//! Gate C1: Kelta's launcher against the real `claude` CLI, through a real `Core`
 //! (PTY host, ctl socket, installed kelta-ctl hook, loopback MCP, work-saga worktree).
 //!
 //! Opt-in, two cheap model runs (haiku, effort low):

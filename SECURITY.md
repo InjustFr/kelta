@@ -8,7 +8,7 @@ platform, and steps to reproduce. You will get an answer within a few days.
 
 ## Supported versions
 
-Only the latest release and the current `main` get fixes while Kelta is at 0.x.
+Only the latest release and the current `main` get fixes.
 
 ## Model
 

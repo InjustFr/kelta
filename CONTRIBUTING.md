@@ -1,7 +1,7 @@
 # Contributing
 
 Design documents live in `docs/`: `SPEC.md` (product), `ARCHITECTURE.md` (crates, contracts, performance
-budgets), `SETTINGS.md`, `PLUGINS.md`, `BUILD_PLAN.md` (how the work is split).
+budgets), `SETTINGS.md`, `PLUGINS.md`.
 
 ## Reporting bugs and requesting features
 
@@ -43,9 +43,7 @@ Toolchain: Rust 1.99 (`rust-toolchain.toml`), Node 22, pnpm 9. Generated files (
 
 ## Contracts
 
-`kelta-proto` freezes the shared types and traits, `ui/src/lib/ipc/commands.ts` the IPC wrappers. If a
-contract is missing or wrong, do not patch it from your area: work around it locally and write the
-request down in `docs/contract-requests/<lane>.md`.
+`kelta-proto` holds the shared types and traits, `ui/src/lib/ipc/commands.ts` the IPC wrappers.
 
 Performance rules (ARCHITECTURE section 13) are part of the contract: no idle timers, intervals or polling
 loops, no ad hoc threads outside the allowlisted modules (`clippy.toml`, `scripts/check-no-timers.sh`).

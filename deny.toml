@@ -23,7 +23,7 @@ allow = [
   "Unicode-3.0",
 ]
 exceptions = [
-  # notify (pinned by ARCHITECTURE §1.1) is CC0-1.0 (public domain dedication).
+  # notify is CC0-1.0 (public domain dedication).
   { allow = ["CC0-1.0"], crate = "notify" },
 ]
 
