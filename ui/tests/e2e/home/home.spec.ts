@@ -2014,3 +2014,21 @@ test('a waiting row opens a page that says why, with Start now (#944)', async ({
   await page.getByTestId('waiting-start').click();
   await expect(page.getByTestId('waiting-centre')).toHaveCount(0);
 });
+
+test('finishing a waiting item from its page leaves the page (#944)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    (
+      window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+    ).claude.max_live = 1;
+    window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+  });
+  await page.locator('#home-capture-text').fill('Index the docs');
+  await page.keyboard.press('Control+Enter');
+  await lane(page, 'shop')
+    .locator('[data-testid="home-row"]', { hasText: 'Waiting for a Claude slot' })
+    .click();
+  await page.getByTestId('waiting-cancel').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByTestId('waiting-centre')).toHaveCount(0);
+});

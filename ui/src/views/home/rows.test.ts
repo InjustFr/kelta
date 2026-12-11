@@ -676,7 +676,7 @@ describe('work waiting for Claude (#944)', () => {
     expect(detailOf(mine(a.id)[0]!)).toBe('1 of 2');
   });
 
-  it('a failed start keeps its row with its message', () => {
+  it('a failed start keeps its row with its step and message', () => {
     const w = as({ kind: 'failed', step: 'worktree', message: 'no space left' });
     work.upsert(w);
     const row = mine(w.id)[0]!;
@@ -684,7 +684,7 @@ describe('work waiting for Claude (#944)', () => {
       w.id,
       'failed',
       'failed',
-      'no space left',
+      'creating the branch folder: no space left',
     ]);
   });
 });

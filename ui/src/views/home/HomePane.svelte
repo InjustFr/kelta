@@ -52,6 +52,7 @@
     rowsOf,
     shownState,
     stateTime,
+    uncounted,
     type Lane,
   } from './lanes';
   import {
@@ -62,7 +63,6 @@
     dropped,
     dropRow,
     homeRows,
-    isIdle,
     kindOf,
     openRow,
     sectionOf,
@@ -147,7 +147,10 @@
     const watched = rows.filter((r) => r.terminal != null || r.id === panelId);
     seen = [...seen.filter((r) => !watched.some((w) => w.id === r.id)), ...watched];
     const gone = seen.filter(
-      (r) => held!.includes(r.id) && !dropped.has(r.id) && !rows.some((x) => x.id === r.id),
+      (r) =>
+        held!.includes(r.id) &&
+        !dropped.has(r.id) &&
+        !rows.some((x) => x.id === r.id || (r.item && x.item?.id === r.item.id)),
     );
     return lanes(
       [
@@ -173,9 +176,7 @@
     settled
       .map((l) => {
         const narrowed = (rs: HomeRow[]) =>
-          home.filter
-            ? rs.filter((r) => r.terminal == null && !isIdle(r) && bucketOf(r) === home.filter)
-            : rs;
+          home.filter ? rs.filter((r) => !uncounted(r) && bucketOf(r) === home.filter) : rs;
         return {
           ...l,
           words: phrases(counts(rowsOf(l)))

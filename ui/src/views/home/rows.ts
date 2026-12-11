@@ -201,6 +201,9 @@ export const waitingOf = (r: Pick<BaseRow, 'session' | 'run' | 'item'>): 'starti
   return k === 'starting' || k === 'queued' ? k : null;
 };
 
+export const bareWork = (r: Pick<BaseRow, 'session' | 'run' | 'outside' | 'item'>): boolean =>
+  !!r.item && !r.session && !r.run && !r.outside;
+
 export function queuePlace(item: WorkItem): { i: number; n: number } | null {
   const pos = (w: WorkItem) => (w.state.kind === 'queued' ? w.state.pos : 0);
   const queue = work.all

@@ -7,7 +7,7 @@
   import { runWorkAction } from '../work/actions';
   import { claudeSlots } from '../work/batch.svelte';
 
-  let { item }: { item: WorkItem } = $props();
+  let { item, onleave }: { item: WorkItem; onleave: () => void } = $props();
 
   const queued = $derived(item.state.kind === 'queued');
   const slots = $derived(claudeSlots());
@@ -27,7 +27,7 @@
         size="sm"
         variant="ghost"
         data-testid="waiting-cancel"
-        onclick={() => ui.openSheet('finish', { item })}>{t('Cancel')}</Button
+        onclick={() => ui.openSheet('finish', { item, ondone: onleave })}>{t('Finish…')}</Button
       >
     </div>
   {:else}

@@ -25,6 +25,7 @@
   import { anchorOf, canStopRow, stopRow } from '../../shell/stop.svelte';
   import { detailOf, shownState, stateTime, statusOf, trackOf, wordOf } from '../home/lanes';
   import {
+    bareWork,
     canDrop,
     decisions,
     dropBlocked,
@@ -158,6 +159,7 @@
   );
   const stoppable = $derived(!!row && canStopRow(row));
   const unslotted = $derived(row ? waitingOf(row) : null);
+  const noTerminal = $derived(!!row && bareWork(row));
 
   const droppable = $derived(!!row && canDrop(row));
   const queue = $derived(decisions());
@@ -220,7 +222,9 @@
   const here = $derived(visible && focused && (!narrow.current || side === 'centre'));
   const centreKeys = $derived(
     phase === 'failed' && row && !inPlace
-      ? ['decision.choose.1', 'decision.choose.2']
+      ? noTerminal
+        ? ['decision.choose.1']
+        : ['decision.choose.1', 'decision.choose.2']
       : review && item
         ? reviewKeys(false)
             .slice(1)
@@ -326,7 +330,7 @@
     else if (inPlace) {
       pick = 'centre';
       inTerm = true;
-    } else if (row && !unslotted) void openRow(row);
+    } else if (row && !noTerminal) void openRow(row);
   }
   function back(): void {
     const id = row?.id;
@@ -436,7 +440,7 @@
             ...(phase === 'failed' && row && !inPlace
               ? [
                   { ids: ['decision.choose.1'], label: retryLabel(row), keep: true },
-                  { ids: ['decision.choose.2'], label: t('Open terminal') },
+                  ...(noTerminal ? [] : [{ ids: ['decision.choose.2'], label: t('Open terminal') }]),
                 ]
               : []),
             ...(review ? reviewKeys(!!item?.auto_finish, !item || !shipBlock(item)) : []),
@@ -455,7 +459,7 @@
             { ids: ['page.leave'], keep: true },
             ...(inPlace || parked
               ? [{ ids: ['page.terminal'], label: parked ? t('Resume') : t('Focus terminal') }]
-              : phase !== 'failed' && row && !unslotted
+              : phase !== 'failed' && row && !noTerminal
                 ? [{ ids: ['page.terminal'] }]
                 : []),
             ...(stoppable ? [{ ids: ['session.stop'] }] : []),
@@ -571,7 +575,7 @@
             icon={ICON_FOR.shell}
             title={tip(t('Open terminal'), 'page.terminal')}
             data-testid="session-terminal"
-            disabled={!row || !!unslotted}
+            disabled={!row || noTerminal}
             onclick={openTerminal}>{t('Open terminal')}</Button
           >
         {/if}
@@ -674,7 +678,7 @@
           <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
           {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
         {:else if unslotted && item}
-          <WaitingCentre {item} />
+          <WaitingCentre {item} onleave={() => tabId === GLOBAL && back()} />
         {:else if phase === 'failed' && row}
           <FailedCentre
             {row}

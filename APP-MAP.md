@@ -228,7 +228,7 @@ The same form shows in two places: the ⌘N overlay (`views/capture/CaptureOverl
 | Reply box with option buttons | | `lib/ui/ClaudeAnswer.svelte` `#claude-answer`, `#claude-menu`, `#claude-reply`; MCP question buttons in `views/work/AskBar.svelte` `#ask` |
 | Workflow run | **Now: {step}**, **Activity** timeline by step, **The run asks**, **What the run returned**, **Log** | `views/session/RunCentre.svelte` `#run-now`, `#run-timeline`, `#run-step`, `#run-question`, `#run-result`, `#run-log`; data in `views/session/run.ts` |
 | Failed | **Why it failed**, **Retry**, **Open terminal**, **Drop**, **Failing checks**, **Log** | `views/session/FailedCentre.svelte` `#failed-centre`, `#failed-retry`, `#failed-terminal`, `#failed-drop`, `#failed-log` |
-| Waiting for a slot, or Starting | **Waiting for a Claude slot**, "{live} of {max} Claude sessions are running", **Start now**, **Cancel** | `views/session/WaitingCentre.svelte` `#waiting-centre`, `#waiting-why`, `#waiting-start`, `#waiting-cancel` |
+| Waiting for a slot, or Starting | **Waiting for a Claude slot**, "{live} of {max} Claude sessions are running", **Start now**, **Finish…** | `views/session/WaitingCentre.svelte` `#waiting-centre`, `#waiting-why`, `#waiting-start`, `#waiting-cancel` (opens the finish dialog) |
 | Parked | **Parked.** and **Resume** | `views/session/SessionPage.svelte` `#session-resume` |
 | Terminal in place | The live terminal | `views/terminal/TerminalPane.svelte` |
 | Ready for review | **The change** (the diff) | `views/session/DiffView.svelte` `#diff-view` |

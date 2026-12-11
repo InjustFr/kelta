@@ -4,7 +4,7 @@ import { reasonOf, reasonOfRun, STATE_WORD, type RunState } from '$lib/state';
 import type { LineState } from '$lib/ui/lineStage';
 
 import { mergingWord, reviewing, shipBlock } from '../session/review.svelte';
-import { questionOf } from '../work/phase';
+import { doing, questionOf } from '../work/phase';
 import {
   DECISION_WORD,
   inLane,
@@ -78,7 +78,8 @@ export function detailOf(
   if (r.state === 'turn' && r.item && reviewing(r.item, 'turn')) return shipBlock(r.item);
   if (r.state !== 'failed' && r.state !== 'finished') return null;
   if (r.run && isRunRow(r)) return reasonOfRun(r.run);
-  if (!r.session && r.item?.state.kind === 'failed') return r.item.state.message;
+  if (!r.session && r.item?.state.kind === 'failed')
+    return [doing(r.item.state.step), r.item.state.message].filter(Boolean).join(': ');
   return r.session ? reasonOf(r.session) : null;
 }
 
@@ -94,12 +95,15 @@ export const bucketOf = (r: Pick<HomeRow, 'state' | 'item'>): Bucket => {
 export const isStopped = (r: Pick<HomeRow, 'run' | 'session'>): boolean =>
   r.run ? r.run.status === 'killed' : !!r.session?.stopped;
 
+export const uncounted = (r: Pick<HomeRow, 'state' | 'item' | 'run' | 'session' | 'terminal'>): boolean =>
+  r.terminal != null || isIdle(r) || !!waitingOf(r);
+
 export function counts(
   rows: readonly Pick<HomeRow, 'state' | 'item' | 'run' | 'session' | 'terminal'>[],
 ): Record<Bucket, number> {
   const c = { needs: 0, failed: 0, turn: 0, review: 0, stalled: 0, working: 0, done: 0 };
   for (const r of rows) {
-    if (r.terminal != null || isIdle(r) || waitingOf(r)) continue;
+    if (uncounted(r)) continue;
     const b = bucketOf(r);
     if (b !== 'done' || (r.run && !isStopped(r))) c[b]++;
   }

@@ -3257,5 +3257,6 @@
   "Waiting for a Claude slot": "En attente d'un créneau Claude",
   "Waiting for a Claude slot in {project}": "En attente d'un créneau Claude dans {project}",
   "{live} of {max} Claude sessions are running": "{live} sessions Claude sur {max} tournent",
-  "Kelta is making the worktree.": "Kelta crée le worktree."
+  "Kelta is making the worktree.": "Kelta crée le worktree.",
+  "Starting Claude in {project}": "Démarrage de Claude dans {project}"
 }
