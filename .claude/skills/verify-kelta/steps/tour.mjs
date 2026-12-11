@@ -1,6 +1,3 @@
-// Tour: every screen, menu and dialog reachable through its real entry point, one screenshot each.
-// Run: verify run .claude/skills/verify-kelta/steps/tour.mjs --settings '{"app.tracker_views":true}'
-// Optional: TOUR_ONLY=part1,part2 runs only parts whose name starts with one of them.
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 const BILLING_CLAUDE = '0199a6b2-0000-7000-8000-000000000005';
 

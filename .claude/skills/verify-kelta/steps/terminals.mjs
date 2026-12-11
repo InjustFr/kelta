@@ -1,4 +1,3 @@
-// Feature: terminals. Run: verify run .claude/skills/verify-kelta/steps/terminals.mjs
 export default async ({ page, shot, calls, expect }) => {
   const panes = page.locator('[data-testid="terminal-pane"][data-attached="true"]');
   await expect(panes).toHaveCount(2);

@@ -1,4 +1,3 @@
-// Feature: session-page. Run: verify run .claude/skills/verify-kelta/steps/session.mjs
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
 export default async ({ page, shot, calls, expect }) => {
   await page.getByTestId('header-home').click();

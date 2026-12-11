@@ -1,4 +1,3 @@
-// Feature: find-work. Run: verify run .claude/skills/verify-kelta/steps/palette.mjs
 export default async ({ page, shot, expect }) => {
   await page.keyboard.press('Meta+K');
   await page.getByTestId('palette').waitFor();

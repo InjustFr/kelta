@@ -1,4 +1,3 @@
-// Feature: new-work. Run: verify run .claude/skills/verify-kelta/steps/new-work.mjs
 export default async ({ page, shot, calls, expect }) => {
   await page.getByTestId('header-home').click();
   await page.keyboard.press('Meta+N');

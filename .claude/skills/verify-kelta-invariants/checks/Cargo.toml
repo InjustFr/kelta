@@ -1,0 +1,30 @@
+[package]
+name = "verify-kelta"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+test = true
+doctest = false
+
+[dev-dependencies]
+kelta-core = { path = "../../../../crates/kelta-core" }
+kelta-work = { path = "../../../../crates/kelta-work" }
+kelta-term = { path = "../../../../crates/kelta-term" }
+kelta-http = { path = "../../../../crates/kelta-http" }
+kelta-proto = { path = "../../../../crates/kelta-proto" }
+kelta-proto-testing = { path = "../../../../crates/kelta-proto-testing" }
+tokio = { version = "1", features = ["full", "test-util"] }
+async-trait = "0.1"
+parking_lot = "0.12"
+serde_json = "1"
+tempfile = "3"
+
+[profile.dev]
+debug = false
+
+[profile.dev.package.kelta-term]
+opt-level = 1
