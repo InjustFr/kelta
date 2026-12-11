@@ -45,7 +45,7 @@ Ready when it prints `up: http://127.0.0.1:21060`. No data dir, migration or see
 - `calls()` returns every IPC command the UI sent, `[{cmd, args}]`. Use it as the "stored result": assert on `work_start`, `session_write`, `layout_save`.
 - The mock is on `window.__keltaMock` (`state`, `emit(event)`, `output(sessionId, text)`, `failNext(cmd, error)`) and the stores on `window.__kelta`. Use them to set up a state (a Claude question, a failed run), never to perform the action under test.
 - Default platform is macos (shortcuts are Meta+...). `--platform linux` uses Control+Shift+... and the DOM terminal renderer. On macos xterm draws to a canvas: to assert terminal text pass `--settings '{"terminal.renderer":"dom"}'`.
-- A page error or console error fails the run. Steps in `steps/` are runnable examples, one per feature.
+- A page error or console error fails the run. Steps in `steps/` are runnable examples, one per feature, and `steps/tour.mjs` visits every screen and dialog in one run.
 
 Existing regression suite: `verify spec [file or -g pattern]` runs `playwright test` in `ui/` on port 21061 (starts its own server). Other gates: `pnpm check`, `pnpm lint`, `pnpm test` (vitest), `scripts/qa.sh`.
 
@@ -63,4 +63,4 @@ Everything goes to `test-results/verify-kelta/` (gitignored, `down` keeps it): `
 
 ## Features
 
-Read `features/README.md`, then the file for the feature you touch.
+Read `features/README.md`: one line per file names every screen, menu and dialog, so grep it for the word you have. Then read the file for the feature you touch. Run the tour (`steps/tour.mjs`, with `--settings '{"app.tracker_views":true}'`) to check that the whole map still holds.
