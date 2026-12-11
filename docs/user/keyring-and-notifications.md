@@ -48,8 +48,8 @@ A Claude that is ready for review or finished does not notify by default: it can
 `notifications.claude_done` (Settings > Notifications) to be told anyway; `notifications.claude_blocked` turns off
 the blocked ones.
 
-Clicking a notification brings Kelta to the front on what raised it: the session's tab with its question, or the
-Workflows board with the run's card selected. A Claude `Workflow` run that finishes notifies like a finished Claude
+Clicking a notification brings Kelta to the front on what raised it: the session's tab with its question, or
+Home with the run's row selected. A Claude `Workflow` run that finishes notifies like a finished Claude
 (`notifications.claude_done`), and one that fails like a blocked one.
 
 ### Linux: notification daemon
