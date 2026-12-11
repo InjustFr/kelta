@@ -18,7 +18,7 @@ On a fresh install Kelta opens on Home with one step, **Add project...**, which 
 Diagnostics checks `claude`, `nvim`, `git`, `gh`, `glab`, the keyring and the notification daemon. The steps below
 do the same by hand.
 
-1. Open a project: **Add project** in the sidebar, or `kelta-ctl open ~/code/shop`. Type the folder or pick it
+1. Open a project: **Add project...** on an empty Home, or `kelta-ctl open ~/code/shop`. Type the folder or pick it
    with **Browse...**; Kelta detects the repositories, remotes and tracker. A folder holding several repositories
    becomes one project.
 2. Add an account (Settings > Integrations > Accounts) for your tracker and code host. Tokens go to the OS keyring; if you have
@@ -51,7 +51,7 @@ Settings > Diagnostics checks the things Kelta depends on: graphics, WebKitGTK, 
 
 The loop needs **Tickets and pull requests** on (Settings › General › Workspace); it is off by default.
 
-Kelta has three places, listed at the top of the sidebar: the **Queue**, where all your work waits; **Tickets** and
+Kelta has three places, opened by their keys or the palette: the **Queue**, where all your work waits; **Tickets** and
 **Pull requests**, the lists you pick work from; and, for each piece of work you start, its own tab with Claude and
 nvim, the desk. One piece of work (a branch, a worktree, a Claude conversation, at most one pull request) is a
 **work item**. The loop goes:
@@ -114,16 +114,13 @@ the marks, then goes back.
 
 ## The sidebar
 
-The sidebar on the left is the only navigation. Top to bottom:
+The bar at the top of the window has **Home** (`Cmd+0`) with the number of decisions waiting for you, **Terminals**,
+**Find work** (`Cmd+K`) and **New work** (`Cmd+N`).
 
-- **New** (`Cmd+N`) opens quick capture over whatever you are doing.
-- **Home** (`Cmd+0`), with the number of decisions waiting for you (a Claude asks a question or waits for your next prompt), and a red number when something failed. Workflow runs are rows on Home.
-- With **Tickets and pull requests** on, a TRACKER group: the **Queue**, **Tickets** and **Pull requests**.
-- **PROJECTS**: one group per open project, with its tabs in the order you opened them, so a row never moves under
-  you. `Cmd+1` to `Cmd+9` jump to the first nine. A row shows its state icon, and how long it has been working or
-  waiting. A session you keep running after closing its tab is listed in the command palette.
-- The footer shows your Claude usage, "Restart needed" or "Update ready · Restart" when there is one, and
-  **Settings**.
+The sidebar, on the left of Terminals, has one row per open tab across projects, in the order you opened them.
+`Cmd+1` to `Cmd+9` jump to the first nine. A session you keep running after closing its tab is listed in the command
+palette. The footer shows how many Claudes are live, "Restart needed" or "Update ready · Restart" when there is one,
+and **Settings**.
 
 - **Width.** Drag the edge of the sidebar to resize it (200 to 360 px). With the edge focused, the arrow keys move
   it by 16 px (64 with Shift).
@@ -134,22 +131,22 @@ The sidebar on the left is the only navigation. Top to bottom:
 
 ## The view header
 
-A 40 px strip across the top of the content, and the only bar in the window. It shows the view or tab name with its
-icon or state, the project and the branch, and at most two controls: the project filter on Home, **Show all
+A 40 px strip across the top of the content, under the app header. It shows the view or tab name with its
+icon or state, the project and the branch, and its controls: **Show all
 projects** on a tracker view opened for one project, the session's context and cost ("ctx 43% · $1.20"), a **Live
 status off** badge with **Fix** when Claude's hooks are missing, and the **Info** button (`Cmd+I`).
 
 Back and forward are keys only (`Cmd+Ctrl+←` and `→`, `Ctrl+Alt+Shift+[` and `]` on Linux). `Cmd+K` opens the
 palette.
 
-Home's badge in the sidebar, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
+Home's count in the header, and `Cmd+J`, are the one thing in the window that calls you. A Claude that finished
 does not send a desktop notification by default (it can wait on Home), and a toast closes when you leave the view
 it came from.
 
 ## Projects
 
 - **Add project** opens the New project sheet; `kelta-ctl open <path>` does the same from a terminal.
-- A project's menu in the sidebar (right-click, or the button on its name) has **Close project** (its sessions keep
+- A tab's right-click menu in the sidebar has **Close project** (its sessions keep
   running), **Close and stop sessions** and **Remove project...** (its file moves to `projects/.trash`).
 - A closed project leaves the sidebar. Bring it back with the palette action **Open project**, Settings › Projects, or the switcher (`Cmd+P`, `Ctrl+Shift+P`), which
   lists closed projects as "not open".

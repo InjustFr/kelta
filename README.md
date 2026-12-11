@@ -124,7 +124,7 @@ Closing the window keeps sessions running (background mode); `kelta-ctl toggle` 
 
 ## Quick start
 
-1. **Add a project**: **Add project** in the sidebar, or `kelta-ctl open ~/code/shop`.
+1. **Add a project**: **Add project...** on an empty Home, or `kelta-ctl open ~/code/shop`.
 2. **Add a ticket source**: an account in Settings > Accounts, then **Pick a board** in Tickets (or **Add source**
    in Settings > Sources). Or let Claude do steps 1 and 2: the welcome sheet and the palette have **Set up with
    Claude**.

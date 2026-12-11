@@ -59,7 +59,7 @@ describe('registries', { timeout: 30_000 }, () => {
     }
   }, 120_000);
 
-  it('settings sections are unique, ordered per BUILD_PLAN §2.4 and load', async () => {
+  it('settings sections are unique, ordered and load', async () => {
     const ids = settingsSections.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual([

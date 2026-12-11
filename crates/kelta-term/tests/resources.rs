@@ -140,8 +140,7 @@ fn memory_and_leaks() {
 /// All ten fill at once (eager restore, several panes printing at startup). Ignored: it measures
 /// ≈ 35-60 MB RSS on macOS with the same live heap as the sequential case. alacritty touches 1000
 /// rows per grow step; rows freed by ten threads at once are interleaved on the same malloc pages,
-/// so neither `release_cache` nor `malloc_zone_pressure_relief` can return them. Recorded as unmet
-/// in docs/contract-requests/L1.md. Run with `cargo test -p kelta-term --test resources -- --ignored`.
+/// so neither `release_cache` nor `malloc_zone_pressure_relief` can return them. Run with `cargo test -p kelta-term --test resources -- --ignored`.
 #[test]
 #[ignore = "known unmet: concurrent fill leaves fragmented malloc pages resident"]
 fn idle_sessions_filled_concurrently() {

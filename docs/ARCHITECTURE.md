@@ -1,9 +1,9 @@
 # Kelta — Architecture
 
-Status: the reference for the code as it ships in 1.0. A change to a contract below (crates, IPC, events, MCP, storage, processes) updates this file in the same commit.
-Companion docs: SPEC.md (product), SETTINGS.md (config schema), PLUGINS.md (extensibility), BUILD_PLAN.md (the original build lanes).
+Status: the reference for the code. A change to a contract below (crates, IPC, events, MCP, storage, processes) updates this file in the same commit.
+Companion docs: SPEC.md (product), SETTINGS.md (config schema), PLUGINS.md (extensibility).
 
-Kelta is an open-source (MIT) desktop workbench for macOS 13+ and Ubuntu 24.04+ (Hyprland, Sway, GNOME). One window holds several **projects**; each project has tabs of split panes containing terminal sessions (Claude Code, nvim, shells, TUI tools), web tools (sl web / ISL), plugin screens and built-in views (tickets, board, reviews, inbox, settings).
+Kelta is an open-source (MIT) desktop workbench for macOS 13+ and Ubuntu 24.04+ (Hyprland, Sway, GNOME). One window holds several **projects**; each project has tabs of split panes containing terminal sessions (Claude Code, nvim, shells, TUI tools), web tools (sl web / ISL), plugin screens and built-in views (Home, the session page, Settings; Queue, Tickets and Pull requests with `app.tracker_views` on).
 
 ---
 
@@ -11,7 +11,7 @@ Kelta is an open-source (MIT) desktop workbench for macOS 13+ and Ubuntu 24.04+ 
 
 | # | Decision | Rationale | Revisit if |
 |---|---|---|---|
-| D1 | **Tauri v2 + Svelte 5 + xterm.js 6.0.0**, Rust core | Electron misses the memory budget (Chromium multi-process baseline 250-350 MB). Native egui/GPUI cannot embed sl web in-window on native Wayland and is too risky for a one-pass parallel build. Tauri reuses the system webview (WKWebView / WebKitGTK). | Gate G1 or G2 fails after tuning (BUILD_PLAN §6) → replace only `apps/desktop` + `ui/` with a native front end over the Tauri-free crates. |
+| D1 | **Tauri v2 + Svelte 5 + xterm.js 6.0.0**, Rust core | Electron misses the memory budget (Chromium multi-process baseline 250-350 MB). Native egui/GPUI cannot embed sl web in-window on native Wayland and is too risky for a one-pass parallel build. Tauri reuses the system webview (WKWebView / WebKitGTK). | Gate G1 or G2 fails after tuning → replace only `apps/desktop` + `ui/` with a native front end over the Tauri-free crates. |
 | D2 | **Rust is the terminal source of truth.** One headless `alacritty_terminal::Term` per session; xterm.js instances exist only for visible panes plus a small LRU (`terminal.max_live_views`, default 2) | Hidden sessions cost only a Rust grid (no JS heap/DOM). Re-attach = compact ANSI snapshot. Background sessions still answer terminal queries correctly. | — |
 | D3 | PTYs live behind the `TerminalHost` trait: in **`keltad`** (`terminal.session_host = "daemon"`, default) or in the app process (`inprocess`, also the fallback when keltad cannot start) | `keltad` runs kelta-term's `PtyTerminalHost` unchanged in its own process and the app talks to it with `DaemonTerminalHost` (same frames, attach/detach, acks, snapshots), so sessions survive quitting the app with no UI change; the models live only in keltad (no duplicate in the app). Closing the window ("background mode") keeps sessions alive and drops WebKit. | keltad's per-session memory or socket hop shows up in `kelta-bench` → move the hot path to fd passing. |
 | D4 | Blocking reader **thread per PTY** (256 KiB stack) + `poll(2)` with timeout for DEC 2026 sync deadlines | Simplest correct design; ~10-20 threads is cheap with `M_ARENA_MAX=2`. | Profiling shows thread overhead > 1 MB/session. |
@@ -28,88 +28,11 @@ Kelta is an open-source (MIT) desktop workbench for macOS 13+ and Ubuntu 24.04+ 
 
 ---
 
-## 1. Stack and pinned versions
+## 1. Stack
 
-All versions exact (`=x.y.z` in Cargo, no `^`/`~` in package.json). The pins are the workspace `Cargo.toml`, `package.json` and `ui/package.json`; this table follows them (checked 2026-10-11).
-
-### 1.1 Rust (toolchain `1.99.0`, edition 2024, `rust-toolchain.toml` with `rustfmt`, `clippy`)
-
-| Crate | Version | Features / notes | Used by |
-|---|---|---|---|
-| tauri | 2.12.2 | default features; no `unstable`, no `devtools` in release | desktop |
-| tauri-build | 2.7.1 | app manifest lists every command (explicit permissions) | desktop |
-| tauri-plugin-dialog | 2.8.2 | system folder / file picker (Browse… buttons, plugin install); only `dialog:allow-open` granted | desktop |
-| tauri-plugin-notification | 2.5.1 | | desktop |
-| notify-rust | 4.18.2 | macOS/Linux: clickable notifications (#647); the plugin's show() drops the handle | desktop |
-| tauri-plugin-single-instance | 2.5.2 | forwards argv of 2nd launch | desktop |
-| tauri-plugin-updater | 2.13.3 | driven from Rust (`platform/update.rs`), no JS permissions; registered only when the build config has `plugins.updater` (release overlay) | desktop |
-| tokio | 1.53.2 | rt-multi-thread, macros, net, process, sync, time, io-util, fs, signal | all async crates |
-| portable-pty | 0.9.0 | spawn/openpty only, behind `PtyBackend` trait; rustix fallback | kelta-term |
-| alacritty_terminal | 0.26.0 | `default-features = false` (no serde); headless `Term`, `vte::ansi::Processor` (vte 0.15 transitive) | kelta-term |
-| rustix | 1.1.5 | pty, process, event (poll), net (peer creds), termios, fs | proto, term, server, work, plugins, ctl |
-| libc | 0.2.190 | `mallopt(M_ARENA_MAX)`, `malloc_trim` (glibc only), `getpeereid` (macOS peer uid) | desktop/platform, term, server, core, trackers |
-| reqwest | 0.13.5 | `default-features = false`, features `rustls-no-provider, json, gzip, http2, query, form, system-proxy` | kelta-http, kelta-core (plugin `http_fetch`) |
-| rustls | 0.23.45 | `default-features = false`, features `ring, std, tls12`: the TLS provider `kelta_http::client_builder` installs (no aws-lc-sys C build, #191) | kelta-http |
-| axum | 0.8.9 | `ws`; lazy loopback HTTP server (MCP, http hooks, IDE bridge, web proxy) | kelta-server, kelta-plugins |
-| hyper | 1.12.0 | proxy client | kelta-server, kelta-plugins |
-| hyper-util / http-body-util | 0.1.21 / 0.1.5 | `client-legacy, tokio, http1`: hyper 1.x client + `TokioIo` (already in the graph via axum) | kelta-server, kelta-plugins |
-| tokio-tungstenite | 0.29.0 | dev only: WebSocket clients in the proxy and IDE bridge tests (same version as axum's `ws`) | kelta-plugins, kelta-server (tests) |
-| rmpv | 1.3.1 | hand-rolled msgpack-RPC client for nvim (`nvim-rs` not used: stale) | kelta-work |
-| rusqlite | 0.40.2 | `bundled`; WAL; `PRAGMA cache_size=-2000` | kelta-core |
-| toml | 1.1.8 | | kelta-config, kelta-plugins |
-| toml_edit | 0.25.17 | comment-preserving writes | kelta-config |
-| schemars | 1.2.2 | settings JSON Schema | kelta-proto, xtask |
-| jsonschema | 0.58.6 | `default-features = false` (no remote `$ref` resolution); validate settings + plugin manifests + plugin settings fragments | kelta-config, kelta-plugins |
-| serde / serde_json | 1.0.229 / 1.0.151 | | all |
-| notify | 8.2.0 | watch config dirs (FSEvents / inotify, no polling) | kelta-config |
-| keyring-core | 1.0.0 | | kelta-secrets |
-| chacha20poly1305 / argon2 / zeroize | 0.11.0 / 0.6.0 / 1.9.1 | encrypted secrets file (`file:` refs, `secret_unlock`): Argon2id key, ChaCha20-Poly1305, zeroized buffers | kelta-secrets |
-| apple-native-keyring-store | 1.0.2 | feature `keychain` (macOS only target dep) | kelta-secrets |
-| zbus-secret-service-keyring-store | 1.0.1 | feature `rt-tokio-crypto-rust` (Linux only) | kelta-secrets |
-| zbus | 5.19.0 | `default-features = false`, feature `tokio`; Linux: notification daemon / Secret Service probes | kelta-secrets, desktop |
-| arboard | 3.6.1 | `default-features = false`, feature `wayland-data-control` (no image data); CLIPBOARD (+ in-process PRIMARY) on macOS; kelta-core's default backend (tests, headless). The Linux desktop injects the GTK backend | kelta-core |
-| pulldown-cmark / ammonia | 0.13.4 / 4.2.1 | markdown → sanitized HTML | kelta-providers-common (in kelta-http crate `markdown` module) |
-| uuid | 1.27.0 | v4, v7, serde | proto |
-| regex / globset | 1.13.1 / 0.4.20 | | many |
-| which | 8.0.6 | (directories are resolved by hand in `kelta_proto::dirs`) | core, work, plugins |
-| thiserror / anyhow | 2.0.21 / 1.0.104 | anyhow only in binaries/tests | all |
-| tracing / tracing-subscriber | 0.1.44 / 0.3.23 | `env-filter`; file log written by the desktop's own writer (`lib.rs`, 5 MB, rotated at launch), `info` default (`KELTA_LOG`), stderr only in debug builds; keltad logs to the stderr file the app hands it | all |
-| ts-rs | 12.0.1 | export DTOs to `ui/src/lib/gen/` | proto |
-| async-trait | 0.1.92 | object-safe provider/core traits | proto + impls |
-| base64 / sha2 / time / bytes / parking_lot / futures / semver / mime_guess | 0.23.1 / 0.11.0 / 0.3.55 / 1.12.1 / 0.12.5 / 0.3.34 / 1.0.28 / 2.0.5 | `semver`: plugins, config, work | various |
-| objc2 / objc2-foundation | 0.6.5 / 0.3.2 | macOS only: WebContent-terminated delegate, bench WebContent pid, dock badge, preferred language | desktop (L10) |
-| webkit2gtk | 2.0.2 (the version wry 0.57.0 resolves; Linux target dep) | Linux only: `CacheModel::DocumentViewer`, `web-process-terminated` via `with_webview` | desktop (L10) |
-| gtk | 0.18.2 (already in the graph via wry/webkit2gtk; Linux target dep) | Linux only: CLIPBOARD + PRIMARY through the GTK main loop (D13) | desktop (L10) |
-| dev: insta / wiremock / proptest / tempfile / criterion | 1.49.0 / 0.6.5 / 1.11.0 / 3.27.0 / 0.8.2 | | tests |
-
-`toml`/`toml_edit` are published as `1.1.8+spec-1.1.0` / `0.25.17+spec-1.1.0`; `=x.y.z` matches them. License policy (`deny.toml`): MIT, MIT-0, Apache-2.0 (± LLVM exception), BSD-2/3-Clause, 0BSD, ISC, MPL-2.0, Zlib, Unicode-3.0, plus a single exception for `notify` (CC0-1.0); the graph is restricted to macOS/Linux targets.
+Versions are pinned exactly in `Cargo.toml`, `package.json` and `ui/package.json`; `deny.toml` holds the license policy.
 
 `kelta-ctl` depends **only** on `std`, `serde`, `serde_json`, `rustix` (peer socket) — target < 1 MB stripped, < 5 ms per hook invocation.
-
-### 1.2 Frontend (Node 22, pnpm 9 workspace; Node is not shipped)
-
-| Package | Version | Notes |
-|---|---|---|
-| svelte | 5.57.2 | runes; no SvelteKit, no router lib |
-| vite | 8.3.4 | |
-| @sveltejs/vite-plugin-svelte | 7.3.1 | |
-| typescript | 6.0.3 | not 7.x: svelte-check and typescript-eslint peer ranges |
-| svelte-check | 4.7.6 | |
-| @tauri-apps/api / @tauri-apps/cli | 2.12.2 / 2.12.1 | |
-| @tauri-apps/plugin-dialog | 2.8.2 | `open()` only (`ui/src/shell/BrowseButton.svelte`) |
-| @xterm/xterm | 6.0.0 | exact |
-| @xterm/addon-fit / -unicode11 / -web-links | 0.11.0 / 0.9.0 / 0.12.0 | eager |
-| @xterm/addon-webgl / -search | 0.19.0 / 0.16.0 | dynamic import |
-| lucide-static | 1.50.0 | icons (ISC): the UI's own names are tree-shaken into the startup sprite, any other Lucide name is a lazy chunk (`ui/src/lib/ui/icons.ts`) |
-| vitest / jsdom / @testing-library/svelte | 5.0.3 / 30.1.2 / 5.4.2 | |
-| @xterm/headless | 6.0.0 | dev only: parser-hook tests (query swallowing) |
-| @playwright/test | 1.64.0 | UI e2e against Vite dev server + IPC mock |
-| eslint / typescript-eslint / eslint-plugin-svelte | 10.12.0 / 8.71.1 / 3.23.1 | |
-| prettier / prettier-plugin-svelte | 3.9.9 / 4.1.1 | |
-| @eslint/js / globals | 10.0.1 / 17.12.0 | root devDependencies for the flat `eslint.config.js` (the lint toolchain, `svelte` and `typescript` are also declared at the root) |
-| @types/node | 22.20.5 | ui, `vite.config.ts` and Node-side test helpers |
-
-`jsdom 30.1.2` declares `engines.node ^22.22.2`; it runs on Node 22.16+, and `.npmrc` sets `engine-strict=false`. `packageManager` is `pnpm@9.12.1`.
 
 **Not used:** `@xterm/addon-canvas` (dead), `@xterm/addon-serialize` (Rust snapshots), `@xterm/addon-clipboard` (OSC 52 handled by the Rust model), any CSS framework, icon font, web font, markdown lib, state lib, i18n lib. Icons: one inline SVG sprite built from `lucide-static`.
 
@@ -148,17 +71,6 @@ keltad (terminal.session_host = daemon): PtyTerminalHost + reader threads + the 
   - `link_pr{key, account?, pr, project?, status?}` (#453) → `CoreApi::work_link_pr` → `WorkService::link_ticket_pr`: `pr` resolves among my open authored PRs (`review_list(All, Authored)`) by URL or by a number only one of them has (`NotFound` / `InvalidArgument` otherwise); the project from `project`, else the calling session's when the PR's repo is bound in it, else the PR's, else the ticket's, else the session's. The reply is `Linked <key> to <url>: work item …`, or `Linked already: no change. …` when the PR's item already had the ticket. `status` (#457) then moves the ticket, also when it was linked already (a retry after a failed move): a role, `start` / `review` / `done`, maps through the project's `tracker.status_map`, else `work.on_start` / `on_pr` / `on_merge.transition_to` (as Start work, `on_pr` and the merge do); anything else is a status or transition name, matched as `transition_ticket_by_key` matches `to`. `status` needs `claude.mcp_board_writes` (it moves any ticket to any status): off, the call fails with `InvalidArgument` before linking anything. A failed move keeps the link: the result adds `Warning: <key> not moved to "<status>": <why>`. Without `status` the ticket stays. FLOW §2.1 has the rest.
   - Orphans: computed, never swept (#271). A `running` claim whose `session_id` is not a Live session (exited, Dormant after a restart, or gone) is orphaned: `claim_ticket` takes it over, `report_progress` / `release_ticket` accept any caller, and a non-owner's `report_progress` makes the claim the caller's (`session_id` = caller), never the dead session's again. `work_list` and `work.updated` show it `orphaned` (it keeps its last phase); `session.exited` republishes the session's claims so the UI updates.
   - UI: `phaseOf` reads a live `run` first: label `<run name> · <phase>` (`(orphaned)` appended), detail = `note`, lamp working (running), amber `error` (blocked), red `needs_input` (failed), none (orphaned); blocked and failed go to Now's needs-you section with the note as the reason. The ticket row shows that label with the note as its tooltip, the ticket detail a lamp + label in place of `local work`, and the claiming session's terminal pane lists its claims (`key · phase · state`). Enter on the row opens the item's tab (its template's editor and shell in the adopted worktree, plus the adopted Claude; an item with none, after `adopt: false` or a `/mcp` claim, has no Claude slot and `claude_uuid` is `None`).
-  - Worked example, `~/.claude/workflows/kelta-ticket-pass.js` (applied to the script after merge; each call is one line in that stage's agent prompt, `KEY` = `InjustFr/kelta#<N>`, `WT` / `BR` the stage constants, `LANE` = the workflow instance id, one per lane and identical in every stage of it):
-
-    | Stage | Call |
-    |---|---|
-    | Pick, step 4 (replaces the branch-name marker check and `git branch feat/ticket-<N> main` as the claim) | `claim_ticket{key: KEY, worktree: REPO, branch: "main", run: {id: LANE, name: "kelta-ticket-pass"}}` before moving the board item; on `Conflict` drop that candidate and pick another. Return the work item id. |
-    | Implement, after `git worktree add WT BR` | `claim_ticket{key: KEY, worktree: WT, branch: BR, run: {id: LANE, name: "kelta-ticket-pass"}}` (same `LANE` as Pick: re-points the claim at the new worktree, same item; another lane gets `Conflict`), then `report_progress{key: KEY, phase: "Implement", state: "running"}` |
-    | Review, each round | `report_progress{key: KEY, phase: "Review", state: "running", note: "round <r>"}` |
-    | After the review loop, when it returns `blocked` | `report_progress{key: KEY, phase: "Review", state: "blocked", note: "<n> unresolved review findings"}` (or `note: "targeted checks fail"`); a one-line haiku agent, since the script itself cannot call MCP tools |
-    | Gate | `report_progress{key: KEY, phase: "Gate", state: "running"}`; on `passed = false`: `state: "blocked", note: "gate failed: <step>"` |
-    | Merge | `report_progress{key: KEY, phase: "Merge", state: "running"}`, then after step 4 (worktree removed) `release_ticket{key: KEY, outcome: "merged", sha: <merge sha>}`; on `merged = false`: `report_progress{key: KEY, phase: "Merge", state: "failed", note: <notes>}` |
-    | Any stage agent returning nothing (crash) | the orchestrator calls `report_progress{key: KEY, phase: <stage>, state: "failed"}` |
 - **Launch from Kelta (#233):** `workflows_list{ticket}` lists the saved workflows a run can use: `*.js` files in `<primary repo>/.claude/workflows/` (only the primary repo: the run's cwd, where Claude resolves names) then `~/.claude/workflows/`, a repo one shadowing a home one of the same name. `name` and `description` come from the file's `export const meta = { … }` literal, read by a small scanner (the first top-level `name:` / `description:` string, `'`, `"` or backtick; the JS never runs); a file without a `name` is skipped. The list is read again each time the picker opens (no watcher). `workflow_run{ticket, workflow}` (`Core::workflow_run`):
   1. the project is the one start work picks for the ticket (SPEC §3.1, `Core::ticket_project`: the rules without building a plan; none → `Add a repository to a project first`);
   2. Kelta claims first, through `WorkService::claim` with the default worktree and branch (the primary repo and its checkout) and `run = {name: <workflow>, run_id: <workflow>-<sid8>, session_id: <the new session>, phase: "Starting", state: running}`, so the chip shows at once. A second launch while a run with a live session holds the ticket spawns nothing and returns that session with `running: true` (the UI opens it); a ticket held by a work item that is not a run fails with the usual `Conflict: <key> is held by …`;
@@ -201,306 +113,75 @@ keltad (terminal.session_host = daemon): PtyTerminalHost + reader threads + the 
 ## 3. Crates and module map
 
 ```
-crates/kelta-proto      [scaffold]  ids, DTOs, IPC request/response types, UiEvent/BusEvent, settings structs (+Default, JsonSchema),
+crates/kelta-proto                  ids, DTOs, IPC request/response types, UiEvent/BusEvent, settings structs (+Default, JsonSchema),
                                     plugin manifest/tool/trigger types, hook payloads, frame consts, ActionId catalog,
                                     service traits (§4), KeltaError, `term::command` (every child process, §7.2),
                                     `i18n` (fr/de table for text outside the webview)
 crates/kelta-proto-testing  (dev-dep)  FakeCore, FakeTerminalHost, FakeTracker, FakeCodeHost, FakeSecrets, FakeSettings, in-memory stores,
                                     provider conformance contract, fixtures::load
-crates/kelta-term       [L1]  TerminalHost impl: PtyBackend (portable-pty | rustix), login-env exec, reader threads, alacritty model,
+crates/kelta-term             TerminalHost impl: PtyBackend (portable-pty | rustix), login-env exec, reader threads, alacritty model,
                               query responder, snapshot encoder, flow control, scrollback memory budget;
                               `daemon`: the `keltad` binary and the `DaemonTerminalHost` client
-crates/kelta-config     [L4]  layered load/merge/provenance, validation, toml_edit writes, hot reload, repo trust check helpers,
+crates/kelta-config           layered load/merge/provenance, validation, toml_edit writes, hot reload, repo trust check helpers,
                               project files CRUD, early `linux.graphics` reader
-crates/kelta-secrets    [L4]  SecretRef resolution chain, keyring stores, backend status
-crates/kelta-http       [L5]  shared reqwest client (`client_builder`: installs the rustls ring provider), HttpCtx (retry,
+crates/kelta-secrets          SecretRef resolution chain, keyring stores, backend status
+crates/kelta-http             shared reqwest client (`client_builder`: installs the rustls ring provider), HttpCtx (retry,
                               backoff, rate limits, ETag LRU), markdown→HTML
-crates/kelta-trackers   [L5]  Jira Cloud + DC, Redmine, GitHub Issues (+Projects v2), GitLab Issues, Gitea/Forgejo Issues, Linear; ADF walker
-crates/kelta-codehosts  [L5]  GitHub (GraphQL list, REST actions, notifications gate), GitLab (REST), Bitbucket Cloud (REST 2.0), Gitea/Forgejo (REST v1)
-crates/kelta-work       [L6]  git CLI ops, templates (branch/path/slug), work saga (journaled), Claude launcher, editor adapters
+crates/kelta-trackers         Jira Cloud + DC, Redmine, GitHub Issues (+Projects v2), GitLab Issues, Gitea/Forgejo Issues, Linear; ADF walker
+crates/kelta-codehosts        GitHub (GraphQL list, REST actions, notifications gate), GitLab (REST), Bitbucket Cloud (REST 2.0), Gitea/Forgejo (REST v1)
+crates/kelta-work             git CLI ops, templates (branch/path/slug), work saga (journaled), Claude launcher, editor adapters
                               (nvim msgpack-RPC, vim keys, emacsclient, helix, external), review_start
-crates/kelta-server     [L7]  ctl socket server, hook ingestion + status machine, lazy axum server, MCP endpoints
+crates/kelta-server           ctl socket server, hook ingestion + status machine, lazy axum server, MCP endpoints
                               (`/mcp/<sid>`, `/mcp`), http hooks, Claude IDE bridge (§8.5)
-crates/kelta-ctl        [L7]  CLI binary
-crates/kelta-plugins    [L8]  manifest load/validate/install, registry, grants, plugin_call gate, kelta-plugin:// handler, tools
+crates/kelta-ctl              CLI binary
+crates/kelta-plugins          manifest load/validate/install, registry, grants, plugin_call gate, kelta-plugin:// handler, tools
                               registry + web-tool lifecycle + proxy, trigger engine, KPP provider processes (`kpp`,
                               depends on kelta-http as a provider host)
-crates/kelta-core       [L3]  AppState composition, ProjectRegistry, SessionRegistry, Layout store, Store (sqlite + migrations),
+crates/kelta-core             AppState composition, ProjectRegistry, SessionRegistry, Layout store, Store (sqlite + migrations),
                               EventBus, Attention, Scheduler, ProviderRegistry + aggregation + caches + seen_reviews,
                               Notifier, clipboard, implements CoreApi; Claude Code integration: `claude_mcp` (global `/mcp`
                               registration), `outside` + `outside_jump` (sessions Kelta did not start, #345/#346),
                               `claude_host` (external terminal / tmux, #347), `claude_runs` (§7.7), `workflows`, `setup`;
                               `tags` (#349), `start` (last start options, #357), `park`, `team`
-apps/desktop/src-tauri  [scaffold: Cargo.toml, build.rs, tauri.conf.json, capabilities/, main.rs, lib.rs, commands/mod.rs]
-   src/commands/<domain>.rs  [owner per §6 table]; `names.rs` lists every command (build.rs makes the `allow-<command>`
+apps/desktop/src-tauri  Cargo.toml, build.rs, tauri.conf.json, capabilities/, main.rs, lib.rs, commands/mod.rs
+   src/commands/<domain>.rs  `names.rs` lists every command (build.rs makes the `allow-<command>`
                              permissions from it; tests keep it, `generate_handler!` and `capabilities/main.json` in sync)
-   src/platform/**           [L10] pre_init (linux graphics env, NVIDIA detect, mallopt, crash guard), diagnostics probes,
+   src/platform/**                 pre_init (linux graphics env, NVIDIA detect, mallopt, crash guard), diagnostics probes,
                              updater client (`update.rs`), window geometry, dock badge
-   src/window/**             [L10] window setup, decorations, menu, background mode, detached tab windows (#342), UiBridge impl
+   src/window/**                   window setup, decorations, menu, background mode, detached tab windows (#342), UiBridge impl
                              (bridge.rs: events fan-out, badge, notifications), webview crash + hang reload
-xtask                   [scaffold] `codegen` (ts-rs + schema), `codegen --check`, `kpp-check` (PLUGINS §9.5)
-bench                   [L10] kelta-bench
-ui/                     Svelte app (ownership in BUILD_PLAN)
-packages/plugin-sdk     [L8] @kelta/plugin-sdk
+xtask                              `codegen` (ts-rs + schema), `codegen --check`, `kpp-check` (PLUGINS §9.5)
+bench                         kelta-bench
+ui/                     Svelte app
+packages/plugin-sdk          @kelta/plugin-sdk
 ```
 
-Dependency rule: every lane crate depends only on `kelta-proto`, plus `kelta-http` for the providers (trackers, codehosts) and `kelta-plugins` (KPP), and `kelta-work` for `kelta-server` (`kelta_work::files::ticket_markdown`, MCP ticket tools). `kelta-ctl` depends on no Kelta crate (std, serde, serde_json, rustix). `kelta-core` depends on all crates and wires them; `apps/desktop` depends on `kelta-core`, `kelta-config`, `kelta-plugins` (the `kelta-plugin://` handler) and `kelta-proto`. No crate other than desktop links Tauri or GTK/WebKit (`webkit2gtk`, Linux only).
+Dependency rule: every crate depends only on `kelta-proto`, plus `kelta-http` for the providers (trackers, codehosts) and `kelta-plugins` (KPP), and `kelta-work` for `kelta-server` (`kelta_work::files::ticket_markdown`, MCP ticket tools). `kelta-ctl` depends on no Kelta crate (std, serde, serde_json, rustix). `kelta-core` depends on all crates and wires them; `apps/desktop` depends on `kelta-core`, `kelta-config`, `kelta-plugins` (the `kelta-plugin://` handler) and `kelta-proto`. No crate other than desktop links Tauri or GTK/WebKit (`webkit2gtk`, Linux only).
 
 ---
 
-## 4. Service traits (kelta-proto `api` module) — the inter-lane contract
+## 4. Service traits
 
-All async traits use `#[async_trait]`, `Send + Sync`, return `Result<T, KeltaError>`.
-
-```rust
-// ---- errors -------------------------------------------------------------
-#[derive(Serialize, Deserialize, TS, thiserror::Error)]
-pub struct KeltaError { pub code: ErrorCode, pub message: String,
-  pub detail: Option<serde_json::Value>, pub retry_after_ms: Option<u64> }
-pub enum ErrorCode { NotFound, InvalidArgument, Conflict, PermissionDenied, NeedsAuth, RateLimited,
-  Network, Upstream, Timeout, Unsupported, Untrusted, NeedsFields, Dirty, Cancelled, Internal }
-// IpcError on the wire == KeltaError. (Scaffold stubs returned Unsupported("not implemented: <fn>"); none remain.)
-
-// ---- terminal (impl: kelta-term) ---------------------------------------
-pub trait TerminalHost: Send + Sync {
-  fn spawn(&self, spec: PtySpawnSpec) -> Result<(), KeltaError>;            // id inside spec
-  fn attach(&self, id: &SessionId, cols: u16, rows: u16, sink: Box<dyn FrameSink>) -> Result<AttachInfo, KeltaError>;
-  fn detach(&self, id: &SessionId, generation: u32);
-  fn write(&self, id: &SessionId, bytes: &[u8]) -> Result<(), KeltaError>;
-  fn resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(), KeltaError>;
-  fn ack(&self, id: &SessionId, generation: u32, bytes: u32);
-  fn kill(&self, id: &SessionId, signal: KillSignal) -> Result<(), KeltaError>; // Hup|Term|Kill, to process group; on an exited session: close (drop it)
-  fn set_palette(&self, palette: TerminalPalette);                              // OSC 4/10/11/12 replies
-  fn set_limits(&self, limits: TerminalLimits);                                 // scrollback per kind, memory cap, view_scrollback
-  fn text_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>; // plain text (search, persistence)
-  fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>; // on-disk log (§9.6), also for sessions not running
-  fn history_delete(&self, id: &SessionId);                                     // session row gone
-  fn stats(&self) -> TerminalStats;                                             // per-session bytes, lines, inflight
-  fn persistent(&self) -> bool { false }                                        // keltad: quit leaves restorable sessions running
-  fn shutdown(&self) {}                                                         // keltad: kill every session and exit (quit with "stop all sessions")
-  fn adopt(&self, id: &SessionId, events: Arc<dyn TerminalEvents>) -> Option<BTreeMap<String,String>> { None } // re-route a running session's events after an app restart; its spawn env
-}
-pub trait FrameSink: Send { fn send(&mut self, frame: Vec<u8>) -> bool; }  // false = channel closed → auto-detach
-pub trait TerminalEvents: Send + Sync { fn on_event(&self, id: &SessionId, ev: TerminalEvent); }
-pub enum TerminalEvent { Title(String), Cwd(PathBuf) /*OSC 7*/, Bell, Notify{title: Option<String>, body: String} /*OSC 9/777*/,
-  CommandStarted /*OSC 133 C*/, CommandFinished{code: Option<i32>} /*OSC 133 D; core notifies when it ran ≥ 10 s (#527)*/,
-  ClipboardStore{kind: ClipboardKind, text: String}, ClipboardLoad{kind: ClipboardKind}, Activity /*first output since mark_seen*/,
-  Exited{code: Option<i32>, signal: Option<i32>}, AckTimeout{generation: u32},
-  MemoryCapReached{cap_mb: u32} /*§9.5, once per host; core raises a toast*/ }
-pub struct PtySpawnSpec { pub id: SessionId, pub program: PathBuf /*absolute, resolved*/, pub args: Vec<String>,
-  pub cwd: PathBuf, pub env: BTreeMap<String,String> /*complete env*/, pub cols: u16, pub rows: u16,
-  pub scrollback_lines: u32, pub kind: SessionKind, pub events: Arc<dyn TerminalEvents> }
-
-// ---- providers (impl: kelta-trackers / kelta-codehosts) ----------------
-pub trait Tracker: Send + Sync { /* §8.1 */ }
-pub trait CodeHost: Send + Sync { /* §8.2 */ }
-// ProviderFactory lives in kelta_http::provider (re-exported as kelta_http::ProviderFactory), not in proto:
-// it takes kelta_http::HttpCtx, and kelta-http depends on kelta-proto.
-pub trait ProviderFactory: Send + Sync {   // impl in kelta-trackers + kelta-codehosts (two impls, core picks by kind)
-  fn tracker(&self, account: &AccountConfig, http: HttpCtx, secrets: Arc<dyn SecretResolver>) -> Result<Arc<dyn Tracker>, KeltaError>;
-  fn code_host(&self, account: &AccountConfig, http: HttpCtx, secrets: Arc<dyn SecretResolver>) -> Result<Arc<dyn CodeHost>, KeltaError>;
-}
-
-// ---- config/secrets (impl: kelta-config / kelta-secrets) ---------------
-pub trait SettingsSource: Send + Sync {
-  fn effective(&self, project: Option<&ProjectId>) -> Arc<Settings>;     // fully merged, validated
-  fn project(&self, id: &ProjectId) -> Option<Arc<ProjectConfig>>;
-  fn projects(&self) -> Vec<Arc<ProjectConfig>>;
-}
-pub trait SecretResolver: Send + Sync {
-  async fn resolve(&self, r: &SecretRef, ctx: &SecretCtx) -> Result<Secret, KeltaError>; // Secret zeroizes on drop, !Serialize
-  async fn set(&self, r: &SecretRef, value: &str) -> Result<(), KeltaError>;             // keyring refs only
-  async fn delete(&self, r: &SecretRef) -> Result<(), KeltaError>;
-  async fn backends_status(&self) -> Vec<SecretBackendStatus>;
-  fn invalidate(&self, r: &SecretRef);
-}
-
-// ---- the core API (impl: kelta-core) consumed by work, server, plugins -
-#[async_trait] pub trait CoreApi: Send + Sync {
-  // sessions & layout
-  async fn session_spawn(&self, req: SpawnRequest) -> Result<SessionInfo, KeltaError>;
-  async fn session_write(&self, id: &SessionId, bytes: &[u8]) -> Result<(), KeltaError>;
-  async fn session_kill(&self, id: &SessionId, force: bool) -> Result<(), KeltaError>;
-  fn session_get(&self, id: &SessionId) -> Option<SessionInfo>;
-  fn session_list(&self, project: Option<&ProjectId>) -> Vec<SessionInfo>;
-  async fn session_apply_hook(&self, id: &SessionId, change: StatusChange) -> Result<(), KeltaError>;
-  async fn session_set_usage(&self, id: &SessionId, usage: ClaudeUsage) -> Result<(), KeltaError>;   // statusline snapshot
-  fn session_ask(&self, id: &SessionId, question: String, options: Vec<String>, body_md: Option<String>) -> Result<(), KeltaError>; // MCP ask, #356
-  fn session_claude_runs_hook(&self, id: &SessionId, payload: &HookPayload);    // §7.7, + remembered permission mode
-  fn claude_permission_mode(&self) -> Option<PermissionMode>;
-  async fn layout_open(&self, project: &ProjectId, req: OpenPaneRequest) -> Result<PaneRef, KeltaError>; // new tab / split / focus
-  // projects & settings
-  fn project(&self, id: &ProjectId) -> Option<ProjectInfo>;
-  fn settings(&self, project: Option<&ProjectId>) -> Arc<Settings>;
-  // MCP setup tools (#343)
-  fn project_list(&self) -> Vec<ProjectInfo>;
-  fn project_add(&self, path: &Path) -> Result<(ProjectInfo, ProjectDraft), KeltaError>;
-  fn settings_write(&self, layer: Layer, project: Option<&ProjectId>, path: &str, value: Value) -> Result<(), KeltaError>;
-  async fn account_test(&self, account: &AccountId) -> Result<AccountTestResult, KeltaError>;
-  // providers
-  async fn tracker_for(&self, account: &AccountId) -> Result<Arc<dyn Tracker>, KeltaError>;
-  async fn code_host_for(&self, account: &AccountId) -> Result<Arc<dyn CodeHost>, KeltaError>;
-  async fn review_list(&self, scope: Scope, kind: ReviewKind) -> Result<Vec<ReviewItem>, KeltaError>;
-  // tracker writes with core-owned side effects (cache invalidation, ticket.transitioned / ticket.commented);
-  // `session` = the acting session (MCP tools), added as event context
-  async fn ticket_transition(&self, ticket: &TicketRef, transition_id: &str, fields: Option<Value>, session: Option<&SessionId>) -> Result<Ticket, KeltaError>;
-  async fn ticket_comment(&self, ticket: &TicketRef, markdown: &str, session: Option<&SessionId>) -> Result<(), KeltaError>;
-  // MCP board tools: cached lists (tracker_list), description edit, close (default: unsupported / the tracker's)
-  async fn ticket_list(&self, scope: Scope, view_id: Option<String>, cursor: Option<Cursor>, refresh: bool) -> Result<TicketPage, KeltaError>;
-  async fn ticket_set_body(&self, ticket: &TicketRef, body_md: &str) -> Result<(), KeltaError>;
-  async fn ticket_close(&self, ticket: &TicketRef) -> Result<Ticket, KeltaError>;
-  async fn ticket_by_key(&self, key: &str, account: Option<&AccountId>) -> Result<Option<TicketItem>, KeltaError>; // MCP by-key tools
-  async fn local_tags(&self) -> Result<LocalTags, KeltaError>;                  // MCP list_tickets `tag` (#349)
-  // plugin screens / actions: Kelta's detail view of a ticket, assignment, a cached PR
-  async fn ticket_get(&self, ticket: &TicketRef) -> Result<TicketDetail, KeltaError>;
-  async fn ticket_assign(&self, ticket: &TicketRef, who: Assignee) -> Result<Ticket, KeltaError>;
-  async fn review(&self, r: &ReviewRef) -> Option<Review>;
-  // work & editor (core delegates to kelta-work)
-  async fn work_for_session(&self, id: &SessionId) -> Option<WorkItem>; // the unfinished item first (#497)
-  async fn ticket_for_session(&self, id: &SessionId) -> Option<TicketRef>;  // MCP get_ticket: the work item's ticket, or a running refine's (T10); default via work_for_session
-  async fn work_get(&self, id: &WorkItemId) -> Option<WorkItem>;
-  async fn work_list(&self, project: Option<&ProjectId>) -> Result<Vec<WorkItem>, KeltaError>;
-  async fn work_create_pr(&self, id: &WorkItemId, draft: PrDraft, origin: ShipOrigin /*Ui|Mcp*/) -> Result<WorkItem, KeltaError>;
-  async fn work_feedback(&self, id: &WorkItemId) -> Result<Feedback, KeltaError>;  // MCP get_review_feedback
-  async fn work_fix_checks(&self, review: &Review) -> Result<String, KeltaError>;  // `fix_checks` trigger action (#252)
-  async fn workflow_start(&self, project: Option<&ProjectId>, workflow: &str, ticket: Option<TicketRef>) -> Result<WorkflowStart, KeltaError>;  // `run_workflow` trigger action (#488) and MCP tool (#500): workflow_run on ticket, else workflow_run_on global
-  // MCP background-run tools (#235; default: unsupported)
-  async fn work_claim(&self, project: &ProjectId, ticket: TicketRef, worktree: Option<PathBuf>, branch: Option<String>, run: RunClaim, adopt: bool) -> Result<WorkItem, KeltaError>;
-  async fn work_report(&self, key: &str, phase: Option<String>, state: RunState, note: Option<String>, sha: Option<String>) -> Result<WorkItem, KeltaError>;
-  async fn work_release(&self, key: &str, sha: Option<String>) -> Result<WorkItem, KeltaError>;
-  async fn work_link_pr(&self, project: &ProjectId, ticket: TicketRef, pr: Review) -> Result<(WorkItem, bool), KeltaError>;  // MCP link_pr (#453); false: linked already
-  async fn editor_open(&self, target: EditorTarget, path: &Path, line: Option<u32>) -> Result<(), KeltaError>;
-  async fn editor_diff(&self, target: EditorTarget, old: &Path, proposed: &Path, close: bool) -> Result<(), KeltaError>; // IDE bridge openDiff, nvim RPC only (§8.5)
-  // tools/plugins/bus/ui
-  async fn tool_open(&self, project: &ProjectId, tool: &ToolId, ctx: TemplateCtx, placement: Placement) -> Result<ToolHandle, KeltaError>;
-  fn publish(&self, ev: BusEvent);
-  fn subscribe(&self) -> tokio::sync::broadcast::Receiver<BusEvent>;
-  async fn notify(&self, n: Notification) -> Result<(), KeltaError>;
-  fn toast(&self, t: Toast);
-  async fn clipboard_copy(&self, text: String) -> Result<(), KeltaError>;      // work_send to a Claude without Kelta's hooks
-  fn login_path(&self) -> Option<String>;                                       // the login shell's PATH (plugin exec)
-  async fn http_fetch(&self, req: ProxiedRequest) -> Result<ProxiedResponse, KeltaError>; // plugin net: (allowlist checked by caller); never follows redirects (own reqwest client in core)
-  async fn ctl(&self, cmd: CtlCommand) -> Result<serde_json::Value, KeltaError>;            // dispatch of ctl socket commands
-}
-
-// ---- UI bridge (impl: apps/desktop window/bridge.rs, L10) consumed by kelta-core --------------
-pub trait UiBridge: Send + Sync {
-  fn emit(&self, ev: UiEvent);                          // fan-out to all events_subscribe channels; dropped if none
-  fn set_badge(&self, needs_input: u32);                // macOS dock badge; Linux no-op
-  fn request_attention(&self);                          // Linux urgency hint / macOS bounce (informational)
-  fn notify(&self, n: Notification) -> Result<(), KeltaError>;  // notify-rust (macOS/Linux, click -> notification.clicked), else tauri-plugin-notification
-  fn window_state(&self) -> WindowState;                // {exists, visible, focused}, any-of over the windows (#342)
-  fn main_window_visible(&self) -> bool;                // the main window alone shows the active tab
-  fn reload_webview(&self, safe: bool, label: Option<&str>); // hang/crash recovery (§12.4)
-  fn webview_pids(&self) -> Vec<u32> { Vec::new() }     // WebKit helper pids for perf_snapshot (macOS)
-}
-// Services owned by other lanes that core calls (constructor signatures frozen in scaffold stubs):
-// (exact signatures: BUILD_PLAN §2.2)
-//   kelta_work::WorkService::new(core: Weak<dyn CoreApi>, store: Arc<dyn WorkStore>, dirs: Dirs) ; methods mirror §6 work_* commands (+ for_session)
-//       core calls set_host(Arc<dyn kelta_work::WorkHost>) at boot: {ensure_http, release_http} over Server, run_blocking over PluginHost;
-//       claude_restore_request(session, fallback) builds the argv when core restores a Dormant work-item Claude session
-//   kelta_server::Server::new(core: Weak<dyn CoreApi>, dirs: Dirs) ; start_ctl(), ensure_http() -> port, ensure_http_at(preferred), register_session(sid, hook_token, mcp_token), set_install_token(token) (global `/mcp`)
-//   kelta_plugins::PluginHost::new(core: Weak<dyn CoreApi>, dirs: Dirs, grants: Arc<dyn GrantStore>) ; tools, triggers, screens,
-//       uri::handle(host: &PluginHost, req) (the handler needs the plugin directories)
-//       core calls wire(Wiring{ui, settings, settings_writer}) at boot and start() (trigger engine's own bus subscription)
-//       once the runtime is up; triggers run without a UI
-//   kelta_config::ConfigService::load(dirs: &Dirs, overrides: RuntimeOverrides) ; impl SettingsSource ; watch(on_change) ; set_plugin_schemas
-//   kelta_secrets::Secrets::new(settings: Arc<dyn SettingsSource>) ; impl SecretResolver
-//   kelta_term::PtyTerminalHost::new(env: LoginEnv, limits: TerminalLimits) ; impl TerminalHost ; kelta_term::resolve_login_env(timeout)
-```
+In `crates/kelta-proto/src/api.rs`.
 
 `WorkStore`, `GrantStore`, `TrustStore` are small traits in proto implemented by kelta-core over SQLite (fakes in `kelta-proto-testing`).
 `PluginSettingsSource { fn fragments(&self) -> Vec<(PluginId, serde_json::Value /*flat schema*/)> }` is implemented by `PluginHost` and handed by core to `ConfigService::set_plugin_schemas` (Plugin-defaults layer + validation of `plugins.<id>`). `Dirs { config, data, state, logs, runtime, bin }` is defined and resolved in proto (`Dirs::resolve(env, overrides)`, per §2.1) so every crate shares it.
 
 ---
 
-## 5. Domain model (kelta-proto, all `Serialize + Deserialize + TS`)
+## 5. Domain model
 
-```rust
-pub struct ProjectId(String);   // slug [a-z0-9-]{1,40}; reserved: "home" (built-in Home), "inbox" (pseudo id), "global" (the global views' layout; a pre-#270 project `global` is refused, its tabs moved to `global-project`)
-pub struct SessionId(String);   // uuid v7
-pub struct WorkItemId(String);  // uuid v7
-pub struct AccountId(String);   // settings key, e.g. "jira-acme"
-pub struct TabId(String); pub struct PaneId(String); pub struct ToolInstanceId(String); pub struct ScreenInstanceId(String);
-pub struct PluginId(String);    // [a-z0-9-]{3,40}
-pub struct ToolId(String);      // "lazydocker" | "<plugin>/<tool>"
+In `crates/kelta-proto/src/model.rs`.
 
-pub struct ProjectInfo { id, name, color: Option<String>, icon: Option<String>, repos: Vec<RepoInfo>,
-  tracker: Option<TrackerBinding>, open: bool, active: bool, attention: AttentionSummary, builtin: bool /*home*/ }
-pub struct RepoInfo { id: String, path: PathBuf, primary: bool, remote: String, base: String,
-  code_host: Option<CodeHostBinding>, exists: bool }
-pub struct TrackerBinding { account: AccountId, views: Vec<TrackerView>, columns: Vec<ColumnSpec>, status_map: StatusMap }
-pub struct CodeHostBinding { account: AccountId, repo: String /* "acme/shop" | "grp/sub/proj" */ }
+`SpawnRequest.id` is chosen by the caller so files naming it can be written first; it must be unused, else `Conflict`. `StatusChange.status == Unknown` means unchanged.
 
-pub enum SessionKind { Shell, Claude, Editor{ adapter: String }, Tool{ tool_id: ToolId }, Setup, Custom }
-pub enum SessionStatus { Starting, Running, Working, NeedsInput, WaitingUser, Done, Error, Exited, Unknown }
-pub enum Attention { None = 0, Activity = 1, Done = 2, Error = 3, NeedsInput = 4 }      // ordered; max-aggregated
-pub enum Lifecycle { Dormant, Live, Exited }
-pub enum RestorePolicy { None, Relaunch, ShellInCwd, ClaudeResume{ uuid: String, profile: Option<String> /*#318*/ }, Editor{ session_file: Option<PathBuf> } }
-pub enum CloseOnExit { Never, OnSuccess, Always }
-pub struct SpawnRequest { id: Option<SessionId> /*caller-chosen (files naming it are written first); must be unused → else Conflict*/,
-  project_id: ProjectId, kind: SessionKind, name: Option<String>,
-  program: Option<String> /*None = $SHELL*/, args: Vec<String>, cwd: Option<PathBuf>, env: BTreeMap<String,String>,
-  cols: u16, rows: u16, work_item_id: Option<WorkItemId>, restore: RestorePolicy, close_on_exit: CloseOnExit,
-  template_id: Option<String> }
-pub struct SessionInfo { id, project_id, kind, name: String, title: Option<String>, cwd: PathBuf, status: SessionStatus,
-  status_source: StatusSource /*Hook|Heuristic|None*/, attention: Attention, seen: bool, lifecycle: Lifecycle,
-  pid: Option<u32>, exit_code: Option<i32>, work_item_id: Option<WorkItemId>, claude: Option<ClaudeMeta>,
-  editor: Option<EditorMeta>, cols: u16, rows: u16, created_at: String /*RFC3339*/ }
-pub struct ClaudeMeta { session_uuid: String, model: Option<String>, preview: Option<String>, files_touched: Vec<PathBuf>, hooks_active: bool,
-  tasks: Vec<ClaudeTask{id: Option<String>, title, state: Pending|InProgress|Completed}> /*Claude's task list from its hooks, #406*/,
-  usage: Option<ClaudeUsage> /*last statusline snapshot, PLUGINS §8*/, activity: Option<String> /*what Claude does now, #670*/, question: Option<ClaudeQuestion{question, options, body_html}> /*open MCP `ask`, #356*/,
-  host: Option<ClaudeHost> /*Terminal|Multiplexer: Claude runs outside the pane, #347; absent = builtin*/ }
-pub struct EditorMeta { adapter: String, socket: Option<PathBuf> }
-pub struct AttachInfo { generation: u32, cols: u16, rows: u16 }
-pub struct StatusChange { status: SessionStatus, preview: Option<String>, file_edited: Option<PathBuf>, raw_event: String }
-// status == Unknown means "unchanged" (e.g. PostToolUse): core keeps the previous status.
+review_due / claude_replied (FLOW §2.3): set only by kelta-work from a real `Stop` hook of the item's Claude (each `Stop` snapshots the whole working tree — tracked plus untracked non-ignored, through a temporary index, HEAD/index/stash untouched — to `refs/kelta/wi/<id>/last`; a non-empty `git diff <reviewed> <last>` (`refs/kelta/wi/<id>/reviewed`, else the merge base with <base>) → review_due + `delta` (ReviewDelta chip), else claude_replied; never for review checkouts; hooks of one session apply in order; `claude_message` keeps the full last message). Both refs are deleted by Finish and the startup prune, cleared by `UserPromptSubmit`; review_due also by a UI `work_create_pr` (`origin = ui`; MCP `create_pr` is `origin = mcp`), Finish and `work_mark_reviewed`; claude_replied by Finish and `work_seen`. Store writes: `save` never writes these two (it keeps the stored values); `update(id, |w| ..)` re-loads under a write lock held only around load-modify-save and is their only writer. Long operations (`create_pr`, `finish`) end with `update` of their own fields.
 
-pub enum Scope { Project{ id: ProjectId }, All }
-pub struct WorkItem { id, project_id, kind: WorkKind /*Ticket|Review|Branch*/, ticket: Option<TicketRef>, review: Option<ReviewRef>,
-  repo_id: String, worktree: PathBuf, branch: String, base: String, claude_uuid: Option<String>, nvim_socket: Option<PathBuf>,
-  session_ids: Vec<SessionId>, tab_id: Option<TabId>, pr_url: Option<String>, state: WorkState, steps: Vec<WorkStepStatus>,
-  created_at: String, review_due: bool, claude_replied: bool,
-  title: Option<String> /*scratch: task's first line, ≤72 chars*/, pr_title_needs_key: bool /*set by work_link when a PR exists; the next Ship/Push prefixes the key (kelta_work::pr_title_with_key) unless the title has one*/,
-  sent_threads: Vec<String> /*thread ids the last Fix with Claude handed over*/,
-  feedback_at: Option<String> /*watermark: newest comment/review time the last Fix with Claude showed; newer = New comments (FLOW §2.2 row 11a)*/,
-  rebase: Option<RebaseState{onto, pre_head, remote_sha: Option<String>, conflicts: Vec<PathBuf>, step: u32, total: u32}>,
-  claude_at, cost_usd, claude_message, delta: Option<ReviewDelta>, next_note, left_at, port_base, auto_finish, deploy_after_merge, parked_at, nvim_kept,
-  run: Option<RunClaim> /*background run, §2*/, ticket_source: Option<String> }
-pub enum WorkSource { Ticket{ ticket }, Review{ review }, Branch{ name, task: Option<String>, repo: Option<String> } } // Branch with empty name: name from work.scratch_branch_template + task slug; task is the {task} of claude.prompt_templates.standalone; no tracker steps
-// review_due / claude_replied (FLOW §2.3): set only by kelta-work from a real `Stop` hook of the item's
-// Claude (each `Stop` snapshots the whole working tree — tracked plus untracked non-ignored, through a
-// temporary index, HEAD/index/stash untouched — to `refs/kelta/wi/<id>/last`; a non-empty
-// `git diff <reviewed> <last>` (`refs/kelta/wi/<id>/reviewed`, else the merge base with <base>) → review_due
-// + `delta` (ReviewDelta chip), else claude_replied; never for review checkouts; hooks of one session apply
-// in order; `claude_message` keeps the full last message). Both refs are deleted by Finish and the startup prune, cleared by `UserPromptSubmit`; review_due also by a UI `work_create_pr` (`origin = ui`; MCP `create_pr` is `origin = mcp`), Finish and
-// `work_mark_reviewed`; claude_replied by Finish and `work_seen`. Store writes: `save` never writes these two (it keeps the
-// stored values); `update(id, |w| ..)` re-loads under a write lock held only around load-modify-save and is
-// their only writer. Long operations (`create_pr`, `finish`) end with `update` of their own fields.
-// claude_uuid follows the session id of any hook of the item's Claude (/clear, in-Claude /resume).
-pub enum WorkState { Planned, Starting, Queued{ pos: i32 } /*waiting for `claude.max_live`, #141*/, Active, PrOpen, Merged{ detail: Option<String> /*"choose Done status" | failed move*/ },
-  PrClosed /*closed unmerged*/, Finished, Failed{ step: String, message: String } }
-```
+claude_uuid follows the session id of any hook of the item's Claude (/clear, in-Claude /resume).
 
 ### 5.1 Layout model
 
-```rust
-pub struct Layout { project_id: ProjectId, tabs: Vec<Tab>, active_tab: Option<TabId>, rev: u64 }
-pub struct Tab { id: TabId, title: String, work_item_id: Option<WorkItemId>, root: LayoutNode,
-  focused_pane: Option<PaneId>, zoomed_pane: Option<PaneId>, detached: bool /*shown in its own window, #342*/ }
-pub enum LayoutNode { Split{ dir: SplitDir /*Row|Column*/, ratios: Vec<f32> /*sum 1.0, each ≥ 0.05*/, children: Vec<LayoutNode> },
-                      Pane{ id: PaneId, content: PaneContent } }
-pub enum PaneContent {                       // serde tag = "kind"
-  Terminal{ session_id: SessionId }, Web{ tool_instance_id: ToolInstanceId },
-  PluginScreen{ plugin_id: PluginId, screen_id: String, instance_id: ScreenInstanceId, params: serde_json::Value },
-  Tickets{ scope: Scope, view_id: Option<String>, source_id: Option<String>, mode: TicketsMode /*List|Board*/, who: Option<Who>, group: Option<TicketGroupBy> /*Flow|Status|Priority|Sprint|Assignee|Source|None; None = Flow*/, sort: Option<TicketSort> /*Priority|Updated|Age|Key; None = Priority*/, person: Option<String> /*assignee id, client-side*/ }, TicketDetail{ ticket: TicketRef },
-  Reviews{ scope: Scope, tab: Option<ReviewKind>, density: Option<RowDensity> /*Comfortable|Compact; None = Comfortable*/ }, ReviewDetail{ review: ReviewRef }, Inbox{ density: Option<RowDensity> }, WorkItem{ id: WorkItemId },
-  Settings{ section: Option<String> }, Diagnostics, Welcome, Empty /*#[serde(other)]: dropped kinds such as `claude_runs` load as Empty*/ }
-pub struct OpenPaneRequest { content: PaneContent, placement: Placement, focus: bool, tab_title: Option<String>, work_item_id: Option<WorkItemId> }
-pub enum Placement { NewTab, SplitRight, SplitDown, ReplaceFocused, Focused /*focus existing pane with same content if any*/, Background /*new tab, no focus*/ }
-```
-
-- Window = Sidebar (New, Home, Workflows, the Tracker group with `app.tracker_views`, projects and their tabs, footer) + the active view under the ViewHeader: GlobalHost for Home, Workflows, Settings and the tracker views, else the active project workspace (LayoutNode tree).
+- Window = app header (Home, Terminals, Find work, New work), then the active view under the ViewHeader: GlobalHost for Home, Settings and the tracker views, else the active project workspace (LayoutNode tree) beside the Terminals sidebar.
 - Only the active project workspace is mounted. A session is shown in **at most one pane**; opening it elsewhere moves it.
 - Layout is saved by the UI via `layout_save` debounced 500 ms after a change (timer exists only while dirty) with optimistic `rev` (stale rev → `Conflict`, UI refetches). The other windows get the saved layout as `layout.changed`.
 - Project switch never touches processes; detached xterm instances go to the LRU (§9.4).
@@ -515,19 +196,19 @@ Wire format (frozen by the scaffold, checked by the fixture round-trips): enums 
 
 Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` and granted as `allow-<command>` in `capabilities/main.json` (windows `["main", "detached-*"]`, local origin only); the same capability adds `core:default`, the window controls the custom decorations need (drag, minimize, toggle maximize, close, destroy, resize drag, set title) and `dialog:allow-open`.
 
-| Command | Args | Returns | Owner file |
+| Command | Args | Returns | File |
 |---|---|---|---|
-| **app** | | | `commands/app.rs` (L3) |
+| **app** | | | `commands/app.rs` |
 | `app_info` | `{}` | `AppInfo{version, platform, arch, data_dir, config_dir, runtime_dir, claude: Option<ToolVersion>, safe_graphics: bool, decorations: Decorations}` (`decorations` = what the window was built with: `native`/`none`/`custom`; `custom` → the UI draws the drag strip + resize handles) | |
 | `app_ready` | `{t_ms: f64}` | `()` (desktop clears the launch crash guard and writes the `app_ready_ms` bench mark; core binds the runtime) | |
 | `bench_mark` | `{key: String, value: f64}` | `()` (merges a UI-measured kelta-bench metric into `KELTA_BENCH_MARKS`; no-op without it) | |
 | `events_subscribe` | `{channel: Channel<UiEvent>}` | `{sub_id: u64}` (one per window) | |
 | `open_external` | `{url: String}` (http/https/mailto only) | `()` | |
 | `perf_snapshot` | `{}` | `PerfSnapshot{processes: Vec<ProcMem{pid, name, role: Core|WebContent|Network|Gpu|Child, pss_or_footprint_kb}>, sessions: Vec<SessionMem>, live_views: u32, timers_armed: u32, http_server: bool}` | |
-| `diagnostics_run` | `{}` | `Diagnostics{checks: Vec<Check{id, label, status: Ok|Warn|Fail, detail, fix: Option<String>}>}` | `commands/diagnostics.rs` (L10) |
-| `clipboard_read` | `{kind: Clipboard|Primary}` | `String` | `commands/clipboard.rs` (L3) |
-| `clipboard_write` | `{kind, text}` | `()` | `commands/clipboard.rs` (L3) |
-| `notify_test` | `{}` | `()` | `commands/app.rs` (L3) |
+| `diagnostics_run` | `{}` | `Diagnostics{checks: Vec<Check{id, label, status: Ok|Warn|Fail, detail, fix: Option<String>}>}` | `commands/diagnostics.rs` |
+| `clipboard_read` | `{kind: Clipboard|Primary}` | `String` | `commands/clipboard.rs` |
+| `clipboard_write` | `{kind, text}` | `()` | `commands/clipboard.rs` |
+| `notify_test` | `{}` | `()` | `commands/app.rs` |
 | `claude_mcp_status` | `{}` | `Option<bool>` (Kelta's MCP registered in Claude Code at user scope; `None` = Claude Code not found) | `commands/app.rs` |
 | `claude_mcp_install` | `{}` | `()` (writes `mcpServers.kelta` in Claude Code's user config, opens the global `/mcp`) | `commands/app.rs` |
 | `claude_setup` | `{}` | `SessionInfo` ("Set up with Claude", #343: `claude_mcp_install` when `kelta` is not registered, then a Claude session in Home told to configure Kelta through the MCP setup tools, in a new focused tab) | `commands/app.rs` |
@@ -544,7 +225,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `app_quit` | `{stop}` | `()` (the quit dialog's answer: the off-thread shutdown, then `app.exit`; `stop` = `Core::stop_sessions_on_quit` first) | `commands/app.rs` |
 | `app_close` | `{}` | `()` (the UI's close handler, after saving its layout and preventing the default close: the quit question per `app.quit_sessions`, else destroys the window) | `commands/app.rs` |
 | `window_detach` | `{project_id, tab_id}` | `()` (opens or focuses the window of a tab already marked `detached`, #342, §2) | `commands/app.rs` |
-| **settings** | | | `commands/settings.rs` (L4) |
+| **settings** | | | `commands/settings.rs` |
 | `settings_schema` | `{}` | `serde_json::Value` (flattened JSON Schema incl. `plugins.<id>`) | |
 | `settings_effective` | `{project_id?}` | `EffectiveSettings{value: Value, sources: BTreeMap<String /*dotted path*/, Layer>}` | |
 | `settings_layer_get` | `{layer: Layer, project_id?, repo_id?}` | `LayerDoc{path: PathBuf, value: Value, text: String, trusted: Option<bool>}` | |
@@ -555,15 +236,15 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `settings_open_file` | `{layer, project_id?, repo_id?}` | `SessionInfo` (opens `$EDITOR`/nvim pane on the file) | |
 | `template_preview` | `{path, template}` | `TemplatePreview{text, git_ok?}` | live example under a template setting (#479): rendered for the sample ticket KEL-214 like Start work; `git_ok` only for `worktree.branch_template` |
 | `repo_trust` | `{project_id, repo_id, trust: bool, sha256?}` | `TrustInfo{path, hash, trusted}` | `sha256` (of the text the user reviewed) is required to trust; `conflict` when the file changed since |
-| `secret_set` | `{secret_ref: String, value: String}` | `()` (value never echoed/logged) | `commands/secrets.rs` (L4) |
+| `secret_set` | `{secret_ref: String, value: String}` | `()` (value never echoed/logged) | `commands/secrets.rs` |
 | `secret_delete` | `{secret_ref}` | `()` | |
 | `secret_backends_status` | `{}` | `Vec<SecretBackendStatus{backend, available, detail}>` | |
 | `secret_unlock` | `{passphrase: String, create: bool}` | `()` (unlocks `file:` refs for this run; passphrase zeroized, never logged) | |
 | `oauth_device_start` | `{kind: AccountKind, base_url, secret_ref}` | `OAuthDevicePrompt{user_code, verification_uri, expires_in}` (device code kept in core; client id from `oauth.client_ids`; `secret_ref` must be `keyring:`/`file:`) | |
 | `oauth_device_finish` | `{user_code}` | `()` once approved and stored (grant with the tokens at `<secret_ref>.oauth`, access token copy at `secret_ref`); `timeout` expired, `cancelled` denied or cancelled | |
 | `oauth_device_cancel` | `{user_code}` | `()`; stops that sign-in's polling (the wizard closed) | |
-| `account_test` | `{account_id}` | `AccountTestResult{ok, user: Option<User>, error: Option<KeltaError>}` | `commands/settings.rs` (L4) via CoreApi |
-| **projects** | | | `commands/project.rs` (L3) |
+| `account_test` | `{account_id}` | `AccountTestResult{ok, user: Option<User>, error: Option<KeltaError>}` | `commands/settings.rs` via CoreApi |
+| **projects** | | | `commands/project.rs` |
 | `project_list` | `{}` | `Vec<ProjectInfo>` | |
 | `project_detect` | `{path}` | `ProjectDraft{suggested_id, name, repos, code_host_hints, tracker_hints}` | |
 | `project_create` | `{draft: ProjectDraft}` | `ProjectInfo` (writes `projects/<id>.toml` through kelta-config) | |
@@ -571,10 +252,10 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `project_remove` | `{id, kill_sessions: bool}` | `()` (config file moved to `projects/.trash/`) | |
 | `project_open` | `{id}` / `project_close` `{id, kill_sessions}` / `project_activate` `{id}` | `ProjectInfo` | |
 | `project_reorder` | `{ids: Vec<ProjectId>}` | `()` | |
-| **layout** | | | `commands/layout.rs` (L3) |
+| **layout** | | | `commands/layout.rs` |
 | `layout_get` | `{project_id}` | `Layout` | |
 | `layout_save` | `{layout: Layout}` | `{rev: u64}` | |
-| **sessions** | | | `commands/session.rs` (L3) |
+| **sessions** | | | `commands/session.rs` |
 | `session_spawn` | `{req: SpawnRequest}` | `SessionInfo` | |
 | `session_spawn_template` | `{project_id, template_id, ctx: TemplateCtx, placement: Placement}` | `Vec<SessionInfo>` (+ layout update event) | |
 | `session_attach` | `{id, cols, rows, channel: Channel<InvokeResponseBody>}` | `AttachInfo` — spawns Dormant sessions (lazy restore) | |
@@ -595,7 +276,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `workflow_runs_recent` | `{}` | `Vec<WorkflowRecentRun{workflow, phases: Vec<String>, ..WorkflowBoardRun}>` | §7.7; #598; blocking scan of every workflow; of the runs of one workflow on one ticket, only the newest is listed; ticket links via `tracker_find`; a run whose outcome is `failed` and whose ticket is Done is left out |
 | `workflow_run_detail` | `{session_uuid, run_id}` | `WorkflowRunDetail{run: WorkflowRecentRun, args?, steps: Vec<RunStep>, facts: Vec<RunFact>, ignored_facts, result?, logs, error?, total_tokens?, total_tool_calls?, duration_ms?}` | §7.7, docs/workflow-contract.md (#900); one run of any session read on demand, no 24 h window; unsafe id → `InvalidArgument`, unknown run → `NotFound`; blocking reads, agent transcripts cached by (path, len, mtime) |
 | `terminal_set_palette` | `{palette: TerminalPalette}` | `()` (pushed on theme change) | |
-| **tickets** | | | `commands/tracker.rs` (L3) |
+| **tickets** | | | `commands/tracker.rs` |
 | `tracker_list` | `{scope, source_id?, view_id?, who?: Who, cursor?: Cursor, refresh: bool}` (`source_id`/`view_id` are the pane's raw picks, resolved once in core: `TicketPage.scope`/`view_id` say what the page lists and the UI renders that; `who` overrides `view.who` and has its own cache key; no `view_id` = union of the project's views, deduped by account + key) | `TicketPage{items: Vec<TicketItem{ticket, project_ids, view_ids, work_item_id?, prs: Vec<PrLink>, caps: TrackerCaps}>, next: Option<Cursor>, stale: bool, errors: Vec<AccountError>, people: Vec<Person>, scope: Scope, view_id?}` (`people`: who the page, the scope's cached Team list and the cached review lists mention, identities merged) | |
 | `tracker_get` | `{ticket: TicketRef}` | `TicketDetail` (with `prs` and the account's `caps`) | |
 | `tracker_columns` | `{source_id}` | `Vec<Column>` | |
@@ -624,7 +305,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `ticket_seen` | `{tickets: Vec<TicketRef>}` | `()` (clears their `New` badge) | |
 | `tags_get` | `{}` | `LocalTags{tags: Vec<LocalTag{name, color?}>, tickets: Map<"account:key", Vec<name>>, prs: Map<"account:repo#number", Vec<name>>}` (my local tags, #349; `ui_state` key `tags`, never sent to a tracker or code host) | |
 | `tags_set` | `{tags: LocalTags}` | `LocalTags` (replaces the whole set; returned as stored: names trimmed, unknown tags dropped) | |
-| **reviews** | | | `commands/review.rs` (L3) |
+| **reviews** | | | `commands/review.rs` |
 | `review_list` | `{scope, kind: ReviewKind, refresh: bool}` | `ReviewPage{items: Vec<ReviewItem{review, project_ids}>, stale, errors}` | |
 | `review_get` | `{review: ReviewRef}` | `ReviewDetail` | |
 | `review_approve` | `{review, head_sha}` | `()` (`Conflict` if head moved) | |
@@ -632,7 +313,7 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `review_request_changes` | `{review, body}` | `()` | publishes my pending line comments too (as do `review_approve` / `review_comment`) |
 | `review_nudge` | `{review, who, comment?}` | `()` | my PR: re-request `who` (its `waiting_on`; `comment` null, `CodeHost::rerequest_review`; GitHub drops then re-adds a pending request so it notifies again) or post `comment`; `InvalidArgument` within 24 h of the last nudge (`nudges`) |
 | `review_set_draft` | `{review, draft}` | `()` | my PR: mark ready for review (`draft` false) or back to draft (`CodeHost::set_draft`: GitHub GraphQL, GitLab `Draft:` / Gitea `WIP:` title prefix, Bitbucket `draft`); `Unsupported` on a plugin host |
-| **work** | | | `commands/work.rs` (L6) |
+| **work** | | | `commands/work.rs` |
 | `work_plan` | `{project_id, source: WorkSource /*Ticket{ticket}|Review{review}|Branch{name, task?, repo?}*/, source_id?}` (`source_id`: the ticket's source from its row; none = guessed from the account) | `StartWorkPlan` (§SPEC 3.1) | Branch with a task (New work item): `Conflict` when the branch exists or has an item |
 | `work_start` | `{plan: StartWorkPlan}` | `WorkItem` (progress via `work.updated`) | |
 | `work_list` | `{project_id?}` | `Vec<WorkItem>` | |
@@ -669,11 +350,11 @@ Every command below is listed in `apps/desktop/src-tauri/src/commands/names.rs` 
 | `work_resolve_sent_threads` | `{id}` | `WorkItem` (`sent_threads` cleared) | |
 | `work_rebase` | `{id, op: RebaseOp{kind: start{onto: base\|remote_branch, no_fetch}\|continue\|abort}}` | `WorkItem` with `rebase: Option<RebaseState{onto, pre_head, remote_sha, conflicts, step, total}>` | start refuses `Conflict{claude_busy}` and `Dirty{files}`; fetches base (+ branch when pushed), `Network{reason: fetch_failed}` (retry with `no_fetch`); `total > 0` = stopped; kept with `total = 0` only while a force push is pending (dropped for a never-pushed branch) |
 | `work_push` | `{id, force}` | `WorkItem` (`rebase` cleared) | plain `git push -u` or, only when `diverged`, `git push --force-with-lease=<branch>:<remote_sha> --force-if-includes`, in a visible transient pane; refused while Claude works. Failures are diagnosed by a fetch: `Conflict{reason: non_fast_forward}` / `Conflict{reason: lease_rejected}`, never retried, never a plain `--force` |
-| `editor_open` | `{target: EditorTarget /*Session{id}|WorkItem{id}*/, path, line?}` | `()` | `commands/editor.rs` (L6) |
-| `editor_send_selection` | `{editor_session, claude_session}` | `()` | `commands/editor.rs` (L6) |
-| `editor_quickfix` | `{target: EditorTarget, files}` | `()`; nvim (RPC) only, `setqflist` with the files (relative to the editor cwd) at line 1 | `commands/editor.rs` (L6) |
-| `fs_exists` | `{paths}` | `Vec<bool>` per absolute path (relative = `false`); terminal file links | `commands/editor.rs` (L6) |
-| **tools / plugins / triggers** | | | `commands/tool.rs`, `plugin.rs`, `trigger.rs` (L8) |
+| `editor_open` | `{target: EditorTarget /*Session{id}|WorkItem{id}*/, path, line?}` | `()` | `commands/editor.rs` |
+| `editor_send_selection` | `{editor_session, claude_session}` | `()` | `commands/editor.rs` |
+| `editor_quickfix` | `{target: EditorTarget, files}` | `()`; nvim (RPC) only, `setqflist` with the files (relative to the editor cwd) at line 1 | `commands/editor.rs` |
+| `fs_exists` | `{paths}` | `Vec<bool>` per absolute path (relative = `false`); terminal file links | `commands/editor.rs` |
+| **tools / plugins / triggers** | | | `commands/tool.rs`, `plugin.rs`, `trigger.rs` |
 | `tool_list` | `{project_id}` | `Vec<ToolInfo{id, label, icon, kind: Pty|Web, installed: Option<bool>, source: Layer|Plugin}>` | |
 | `tool_check` | `{tool_id}` | `ToolCheck{installed, version?, install_hint?}` | |
 | `tool_open` | `{project_id, tool_id, ctx: TemplateCtx, placement}` | `ToolHandle /*Pty{session_id}|Web{instance_id, url, embed: EmbedMode}*/` | |
@@ -706,26 +387,7 @@ Acks are batched per animation frame (`session_ack` with summed bytes). A frame 
 
 ### 6.2 UiEvent (single `Channel<UiEvent>`; serde tag `type`)
 
-```ts
-type UiEvent =
- | {type:'session.updated', session: SessionInfo}
- | {type:'session.removed', id: SessionId}
- | {type:'attention.changed', project_id: ProjectId, level: Attention, needs_input_count: number, total_needs_input: number}
- | {type:'project.updated', project: ProjectInfo} | {type:'project.removed', id: ProjectId}
- | {type:'layout.changed', project_id: ProjectId, layout: Layout}            // backend-initiated changes, and another window's layout_save (#342)
- | {type:'tickets.changed', scope: Scope} | {type:'reviews.changed', scope: Scope, new_keys: ReviewRef[]}
- | {type:'work.updated', work: WorkItem}
- | {type:'settings.changed', layers: Layer[], paths: string[], requires_restart: string[]}
- | {type:'account.status', account_id: AccountId, status: 'ok'|'needs_auth'|'rate_limited'|'offline'|'error', detail?: string}
- | {type:'toast', toast: Toast /*{level:'info'|'warn'|'error', text, action?: {label, command: ActionId|string, args?}}*/}
- | {type:'plugin.event', instance_id: ScreenInstanceId, name: string, payload: unknown}   // relayed bus events granted to a screen
- | {type:'ctl.command', cmd: CtlCommand}                                                    // toggle, palette, focus-project…
- | {type:'ui.open', request: OpenPaneRequest, project_id: ProjectId}                       // backend asks UI to open a pane
- | {type:'workflow.updated', run: ClaudeRun}                                                // a session's Claude Workflow run changed (§7.7)
- | {type:'app.quit_requested', live: number, busy: string[]}                                // quit with sessions keltad would keep: ask keep / stop, then app_quit (§7.5)
- | {type:'outside.updated', session: OutsideSession}                                      // a Claude session Kelta did not start appeared or changed (#345)
- | {type:'outside.removed', id: string}                                                     // it ended or its process is gone
-```
+In `crates/kelta-proto/src/events.rs`.
 
 Each window has its own channel (§2 "Detached windows"). One Tauri event exists outside this channel: `kelta://update` (no payload) at the end of each update check; the banner then calls `app_update_status`.
 
@@ -751,7 +413,7 @@ Each window has its own channel (§2 "Detached windows"). One Tauri event exists
 - New session + process group (`setsid`), controlling tty = PTY. Kill = signal to the process group.
 - **Every non-PTY child** (git, `gh`, `ps`, tmux, the login-env probe, web-tool servers, plugin `run` / `exec.run`, KPP providers, keltad) starts from `kelta_proto::term::command()` (`async_command()` for tokio): `env_clear()` then `LoginEnv::inherited()`, so no child inherits what an AppImage runtime set up for Kelta itself (#358). `strip_appimage_env` restores saved originals (`APPIMAGE_ORIGINAL_<VAR>`, `<VAR>_ORIG`), removes entries naming the mount or the `.AppImage` file from path lists (`PATH`, `XDG_DATA_DIRS`, `LD_LIBRARY_PATH`, …), drops a variable left empty, and drops the launch-only ones (`APPDIR`, `APPIMAGE`, `OWD`, `ARGV0`, `*_APPIMAGE`, `DESKTOPINTEGRATION`, `GIO_LAUNCHED_DESKTOP_FILE*`); without `APPDIR` it does nothing. `clippy.toml` bans `std::process::Command::new` and `tokio::process::Command::new` everywhere else (§13); the one allowlisted exception is `kelta-ctl statusline`, which runs the user's statusline in Claude's environment.
 
-### 7.3 Reader loop (L1, per session thread)
+### 7.3 Reader loop (per session thread)
 
 ```
 loop:
@@ -830,52 +492,7 @@ UI: the session's Info drawer (#582) shows its runs (`WorkflowRuns`; a saved `cl
 
 ### 8.1 Tracker trait
 
-```rust
-#[async_trait] pub trait Tracker: Send + Sync {
-  fn kind(&self) -> TrackerKind;                       // Jira | Redmine | GithubIssues | GitlabIssues | GiteaIssues | Linear
-  fn caps(&self) -> TrackerCaps;                       // board_columns, assign, comment, transitions_need_fetch, projects_v2; core copies the ticket account's caps onto every TicketItem / TicketDetail so the UI dims actions the tracker cannot do
-  async fn me(&self) -> Result<User, KeltaError>;
-  async fn list(&self, view: &TrackerView, cursor: Option<Cursor>) -> Result<Page<Ticket>, KeltaError>;  // honours view.who and view.current_iteration
-  async fn sources(&self, query: &str) -> Result<Vec<SourceHit>, KeltaError>;  // boards/projects/filters/teams/repos as ready TrackerViews; default Unsupported (no account status change)
-  async fn search(&self, view: &TrackerView, text: &str) -> Result<Vec<Ticket>, KeltaError>;  // first page of `view` matching `text`, by the provider (palette); default Unsupported
-  async fn fields(&self, view: &TrackerView) -> Result<Vec<SourceField>, KeltaError>;  // fields the view's tickets can show (`Source.fields`, #351); default Unsupported
-  async fn get(&self, t: &TicketRef) -> Result<TicketDetail, KeltaError>;  // body_md + body_html (sanitized), last 20 comments
-  async fn columns(&self, b: &TrackerBinding) -> Result<Vec<Column>, KeltaError>;
-  async fn transitions(&self, t: &TicketRef) -> Result<Vec<Transition>, KeltaError>;
-  async fn transition(&self, t: &TicketRef, transition_id: &str, fields: Option<Value>) -> Result<Ticket, KeltaError>;
-  async fn comment(&self, t: &TicketRef, markdown: &str) -> Result<(), KeltaError>;
-  async fn assign(&self, t: &TicketRef, who: Assignee) -> Result<Ticket, KeltaError>;
-  fn browser_url(&self, t: &TicketRef) -> String;
-  fn branch_key(&self, t: &TicketRef) -> String;       // "SHOP-123" | "4567" | "gh-12" | "gl-12"
-  async fn assignable_users(&self, t: &TicketRef, query: &str) -> Result<Vec<User>, KeltaError>;  // assignee picker; default Unsupported (plugins)
-  async fn priorities(&self, t: &TicketRef) -> Result<Vec<String>, KeltaError>;  // highest first: jira editmeta, redmine enumeration, linear fixed, github Projects v2 `Priority` field, gitlab `priority::` labels; default Unsupported (gitea, plugins)
-  async fn set_priority(&self, t: &TicketRef, priority: &str) -> Result<Ticket, KeltaError>;  // one of `priorities` by name; gitlab swaps the `priority::` label
-  async fn set_blocked(&self, t: &TicketRef, marker: &BlockedMarker, blocked: bool) -> Result<Ticket, KeltaError>;  // jira flag or label, github/gitlab/gitea label; default Unsupported (core moves `status` markers itself)
-  async fn set_body(&self, t: &TicketRef, body_md: &str) -> Result<(), KeltaError>;  // MCP update_ticket_body; default Unsupported
-  async fn close(&self, t: &TicketRef) -> Result<Ticket, KeltaError>;  // MCP close_ticket, where closing is apart from the status (GitHub issues); default Unsupported
-  async fn create(&self, project: &TrackerView, title: &str, body_md: &str) -> Result<Ticket, KeltaError>;  // new ticket where the view points (jira jql project, redmine project_id, github repo, gitlab/gitea project, linear team); default Unsupported
-}
-pub struct TicketRef { account: AccountId, key: String, id: String }
-pub struct Ticket { r#ref: TicketRef, title, url, status: Status, kind: Option<String>, assignee: Option<User>,
-  labels: Vec<String>, priority: Option<String>, updated_at: String, project_hint: Option<String>,
-  priority_rank: Option<u8> /*0 = highest*/, status_since: Option<String> /*RFC 3339; falls back to updated_at*/,
-  sprint: Option<Sprint{id, name, active, ends_at: Option<String>}> /*Jira sprint, Linear cycle, GitHub Projects iteration, GitLab iteration|milestone, Redmine version*/,
-  estimate: Option<String>, due: Option<String>,
-  blocked: bool /*the source's `blocked` marker (#348): providers set the jira flag / linear blocked-by, kelta-core resolves the rest*/ }
-pub struct TicketDetail { ticket: Ticket, body_md: String, body_html: String, body_format: BodyFormat /*Adf|JiraWiki|Textile|Markdown*/,
-  comments: Vec<Comment{author, created_at, body_html}>, parent: Option<TicketRef>,
-  prs: Vec<PrLink>, caps: TrackerCaps /*both filled by kelta-core, providers leave them empty*/ }
-pub struct PrLink { url, account: Option<AccountId> /*code-host account when the repo is bound: opens the review detail, else browser only*/, repo, number: u64,
-  title, branch, state: PrState, draft: bool, ci: CiState, review: Option<ReviewDecision>, source: PrSource /*WorkItem|KeyMatch*/ }
-pub struct Status { id, name, category: StatusCategory /*Todo|InProgress|InReview|Done|Unknown*/ }
-pub struct Transition { id, name, to: Status, needs_fields: bool }
-pub struct Column { id, name, category: StatusCategory, order: u32, match_names: Vec<String> }
-pub struct SourceHit { kind: String, label, detail: Option<String>, view: TrackerView /* core sets view.account */ }
-pub enum Who { Mine, Unassigned, Anyone }          // snake_case; TrackerView.who None = legacy provider fields
-// TrackerView gains who: Option<Who>, current_iteration: bool (default false), account: Option<AccountId> (None = binding.account)
-pub enum Cursor { Offset(u32), Token(String), Page(u32), After(String) }
-pub struct Page<T> { items: Vec<T>, next: Option<Cursor> }
-```
+In `crates/kelta-proto/src/api.rs`.
 
 | Provider | Auth | List | Move |
 |---|---|---|---|
@@ -892,50 +509,7 @@ ADF → Markdown: tolerant recursive walker (unknown nodes render children, neve
 
 ### 8.2 CodeHost trait
 
-```rust
-#[async_trait] pub trait CodeHost: Send + Sync {
-  fn kind(&self) -> CodeHostKind;                      // Github | Gitlab | Bitbucket | Gitea
-  async fn me(&self) -> Result<User, KeltaError>;
-  async fn changed_since_last(&self) -> Result<bool, KeltaError>;  // cheap gate; default Ok(true)
-  async fn list_reviews(&self, q: &ReviewQuery) -> Result<Vec<Review>, KeltaError>;  // kind + include_team + include_drafts
-  async fn list_open(&self, repos: &[String], include_drafts: bool) -> Result<Vec<Review>, KeltaError>;  // every open PR of the repos (ReviewKind::Team); default Unsupported
-  async fn get(&self, r: &ReviewRef) -> Result<ReviewDetail, KeltaError>;  // ReviewDetail.state: PrState Open|Merged|Closed
-  async fn approve(&self, r: &ReviewRef, head_sha: &str) -> Result<(), KeltaError>;
-  async fn comment(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError>;
-  async fn request_changes(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError>;
-  // Line comment (new-side `line` of `path`) on MY pending review, created on first use. approve /
-  // comment / request_changes publish the pending review with the decision (GitHub: review events
-  // endpoint; GitLab: draft_notes + bulk_publish). Default: Unsupported.
-  async fn add_pending_comment(&self, r: &ReviewRef, path: &str, line: u32, body: &str) -> Result<(), KeltaError>;
-  async fn post_note(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError>;  // plain comment that leaves my pending review unpublished; default = comment
-  async fn create(&self, d: &PrCreate) -> Result<Review, KeltaError>;
-  // default Unsupported for the three below
-  async fn update_title(&self, r: &ReviewRef, title: &str) -> Result<(), KeltaError>;  // key prefix after Link to ticket
-  async fn arm_auto_merge(&self, r: &ReviewRef, method: MergeMethod) -> Result<(), KeltaError>;  // work_arm_merge; + disarm_auto_merge(r)
-  async fn set_draft(&self, r: &ReviewRef, draft: bool) -> Result<(), KeltaError>;  // review_set_draft
-  async fn find_for_branch(&self, repo: &str, branch: &str) -> Result<Option<Review>, KeltaError>;
-  fn fetch_refspec(&self, r: &ReviewRef, local_branch: &str) -> String; // pull/N/head:… | merge-requests/N/head:… | <source branch>:… (Bitbucket)
-  // Fix with Claude (default: Unsupported)
-  async fn feedback(&self, r: &ReviewRef) -> Result<Feedback, KeltaError>;          // unresolved threads (+ last comment time), reviews with a body (+ submitted time), failed checks (+ legacy commit statuses) + 80-line cleaned log tail
-  async fn rerequest_review(&self, r: &ReviewRef, who: &[String]) -> Result<Vec<String>, KeltaError>; // `who`, or (empty) everyone who reviewed, minus me
-  async fn resolve_threads(&self, r: &ReviewRef, ids: &[String]) -> Result<(), KeltaError>;
-}
-// Review.reviewed_head = commit of my last submitted review (ReviewRequested kind). With head_sha it gives
-// pending / "Updated since your review" / "Reviewed". GitHub ReviewRequested lists add a second search
-// `is:pr is:open reviewed-by:@me` (user-review-requested drops a PR once I review) and keep only the PRs
-// whose head moved since my review. ReviewDetail.pending_comments = line comments waiting in my pending review.
-pub struct ReviewRef { account: AccountId, repo: String, number: u64 }
-pub struct Review { r#ref, title, url, author: User, draft: bool, head_sha, source_branch, target_branch,
-  ci: CiState /*Success|Failure|Pending|Error|None*/, failed_check_names: Vec<String> /*GitHub rollup contexts; empty on GitLab*/, decision: Option<ReviewDecision /*Approved|ChangesRequested|ReviewRequired*/>,
-  my_state: Option<MyReviewState /*Pending|Approved|ChangesRequested|Commented*/>, mergeable: Option<bool>,
-  labels: Vec<String>, kind: ReviewKind /*ReviewRequested|Authored*/, updated_at: String, linked_tickets: Vec<String>,
-  additions: Option<u32>, deletions: Option<u32>, decision_head: Option<String> /*head the latest decisive review was left on*/,
-  requested_at: Option<String> /*when my review was requested; authored: waiting since*/, blocking: bool /*I am the last required reviewer*/,
-  waiting_on: Vec<String> /*authored: reviewers it waits on*/, nudged_at: Option<String> /*my last nudge, core-filled*/,
-  unresolved_threads: Option<u32>, last_comment_at: Option<String> /*authored, GitHub/GitLab: unresolved threads; newest last comment not mine among them*/ }
-pub struct Feedback { threads: Vec<FeedbackThread{id, author, path?, line?, body_md, url, last_comment_at? /*None when my comment is last*/}>,
-  reviews: Vec<FeedbackReview{author, state?, body_md, submitted_at?}>, failed_checks: Vec<FailedCheck{name, url?, log_tail?}>, reviewers: Vec<String> }
-```
+In `crates/kelta-proto/src/api.rs`.
 
 - GitHub: list = one GraphQL request with aliased searches `is:pr is:open review-requested:@me archived:false` (`user-review-requested:@me` if `reviews.include_team_requests=false`) and `is:pr is:open author:@me` (the authored one alone also spreads a `Threads` fragment: `id reviewThreads{isResolved}`; the last comments, `comments(last:1)` per thread, come from a second `nodes(ids:)` query only for the PRs with open threads whose `(updatedAt, unresolved count)` moved since the last poll, so each search stays under 10 points for 50 PRs); small nested `first:`. Gate: `GET /notifications?participating=true` + `If-None-Match` only for classic/gh tokens (fine-grained → no gate). Actions REST: `POST /repos/{o}/{r}/pulls/{n}/reviews` with `commit_id`. GHE via `base_url`.
 - GitLab: `GET /merge_requests?scope=all&state=opened&reviewer_username=<me>` and `scope=created_by_me`, `updated_after`; `draft=` if `/version` ≥ 16 else `wip=`; approve `POST …/approve {sha}` (409 → `Conflict`); request changes = note (+ optional unapprove). Gate: `/todos?state=pending&action=review_requested` count+max id. Authored MRs: `GET …/discussions` only when `(updated_at, user_notes_count)` moved since the last poll (cached in `GitlabHost`, like `diff_sizes`).
@@ -975,7 +549,7 @@ Kelta acts as the IDE of the Claude sessions it spawns, with the protocol of the
 
 ---
 
-## 9. Terminal frontend contract (L2)
+## 9. Terminal frontend contract
 
 ### 9.1 View pool
 - `TerminalView` = one xterm instance bound to one session. Pool keyed by session id; capacity `terminal.max_live_views` (default 2, min 1, max 12; 4 → 2 for gate G1) **plus** currently visible panes. Hidden views beyond capacity: `dispose()` + `session_detach` (LRU).
@@ -986,16 +560,16 @@ Kelta acts as the IDE of the Claude sessions it spawns, with the protocol of the
 - Linux first-run probe: 2 s rAF scroll test; if WebGL ≥ 55 fps and DOM < 45 fps, toast offers switching (result stored in the webview's `localStorage`, `ui/src/lib/terminal/probe.ts`, not in settings).
 - Cursor blink only on the focused pane and only if `terminal.cursor_blink=true` (default false). Motion only to explain (DESIGN §8, #398): CSS transitions and keyframes or Svelte `transition:`/`animate:` directives, `transform`/`opacity` only, no JS timers or rAF loops. Nothing loops at idle: a loader (spinner, load bar) is mounted only while its operation is in flight, a pulse runs a bounded number of times. `app.animations` (`auto` = `reduced` in safe graphics mode) and `prefers-reduced-motion` (always off) scale it.
 
-### 9.3 Snapshot encoder (L1) — required coverage (golden-tested with recorded nvim, Claude, lazygit, htop streams)
+### 9.3 Snapshot encoder — required coverage (golden-tested with recorded nvim, Claude, lazygit, htop streams)
 Alt-screen state with main scrollback (`?1049`), last N history lines (`terminal.view_scrollback`, default 1000), visible grid with SGR runs incl. colon underline styles (`4:3` undercurl), underline colour (`58`), truecolor/256, OSC 8 hyperlinks, wide + combining chars, DECSTBM + origin mode, saved cursor (DECSC), G0/G1 charsets (DEC line drawing), cursor position/shape (DECSCUSR)/visibility (`?25`), modes DECCKM (`?1`), DECKPAM, bracketed paste `?2004`, mouse `?1000/1002/1003` + encodings `?1005/1006/1015`, focus `?1004`, sync `?2026` (always emitted off), title (OSC 2), cwd (OSC 7). Budget: ≤ 150 KB and ≤ 15 ms for 200×60 + 1000 lines.
 
 ### 9.4 Keyboard routing
 `attachCustomKeyEventHandler`: Kelta chords (from `keys.*`, matched on the layout character for letters and punctuation, `KeyboardEvent.code` otherwise, + modifiers) and the prefix key return `false` (consumed); everything else reaches xterm → `onData` → `session_write`. Per-kind remaps (`terminal.shift_enter`): Claude default `esc-cr` (`\x1b\r`), others `passthrough`. Never send unsolicited CSI-u. macOS `Option as Meta` via `macOptionIsMeta` (+ left/right-only handling in the key handler). Default webview shortcuts (reload, zoom, find, context menu) are disabled.
 
-### 9.5 Memory budget for scrollback (L1)
+### 9.5 Memory budget for scrollback
 Scrollback per kind (`terminal.scrollback`: shell 3000, claude 3000, editor 500, tool 500, setup 1000). Global cap `terminal.memory_cap_mb` (default 160): computed from `history_lines × cols × 24 B` per session, updated on line growth (counter, event-driven). On exceed: shrink history of least-recently-viewed sessions to 500 lines (never below), oldest first; the host emits `TerminalEvent::MemoryCapReached` once and core raises a warning toast. Snapshots carry `terminal.view_scrollback` history lines (`TerminalLimits.view_scrollback`).
 
-### 9.6 On-disk history log (L1)
+### 9.6 On-disk history log
 Output older than the in-memory scrollback stays restorable without RAM growth (`terminal.history_log`, default on).
 - **Capture:** the model's `Handler` wrapper copies screen rows as plain text (ANSI stripped, wrapped rows joined, trailing blanks trimmed) just before alacritty rotates them into the primary history: linefeed/auto-wrap at the bottom of a top-anchored scroll region, `CSI S`, delete-lines at row 0, `ED 2`. The alternate screen and regions below the top never reach history and are not logged. At reader exit the remaining screen rows are appended. Not captured: rows pushed into history by a resize reflow.
 - **Write path:** the reader appends to a per-session buffer under the session lock and hands it to one `kelta-history` writer thread (`try_send` on a bounded queue) past 64 KiB, when its `poll` goes idle, and at exit (exit waits for the write so quit cannot lose it). No timer. A full queue keeps the text for the next flush up to 1 MiB, then drops it behind a `[kelta: … not saved]` marker line. Other messages (caps, delete, sync) that find the queue full go through one `kelta-history-send` thread in order; while any wait there, later ones (appends included) follow them, so a deferred delete never lands after a newer append.
@@ -1032,7 +606,7 @@ next_up(ticket_key PK, project, ticket_json, rank, snoozed_until)   -- my Next u
 seen_tickets(ticket_key PK, at)                           -- tickets I have seen (the `New` badge, v13)
 -- ticket_steps (v19, #461) is dropped in v20 (#565): the step view is Home's run rows and the session page; work_steps (the saga journal) stays
 ```
-Migrations: `crates/kelta-core/src/store/migrations.rs`, one per schema version (19 today, `kelta_proto::store::SCHEMA_VERSION`), each in its own transaction, recorded in `schema_version`.
+Migrations: `crates/kelta-core/src/store/migrations.rs`, one per schema version (`kelta_proto::store::SCHEMA_VERSION`), each in its own transaction, recorded in `schema_version`.
 
 `ui_state` keys: `tags` (`LocalTags`, #349), `start_options` (the last picked start options, a JSON map `PlanOptions.key` → values, #357), `claude.permission_mode` (the last mode a Claude session switched to, #277). Window geometry is in JSON files (§2.1); the WebGL probe result are in the webview's `localStorage`.
 
@@ -1062,12 +636,24 @@ All writes go through the single sqlite thread. Startup reads (open projects, la
 ### 11.3 Plugins
 - Plugin screens: `<iframe sandbox="allow-scripts allow-forms">` (no `allow-same-origin`, no popups, no top-navigation) loading `kelta-plugin://<id>/<path>`; the scheme handler serves only canonicalized files inside the plugin dir and adds `Content-Security-Policy: default-src 'self' kelta-plugin://<id>; script-src kelta-plugin://<id>; style-src kelta-plugin://<id> 'unsafe-inline'; img-src kelta-plugin://<id> data:; connect-src 'none'; frame-ancestors 'self'`.
 - Bridge: host creates a `MessageChannel` per instance, transfers `port2` only after verifying `event.source === iframe.contentWindow`; every call → `plugin_call(instance_id, method, params)`; Rust checks the plugin's grants (SQLite) and the method's required permission (PLUGINS.md §4). `net:<host>` is enforced in Rust (`http_fetch`), exact host or `*.domain` glob, https only (http only for `127.0.0.1`/`localhost` when granted explicitly). Grants are re-prompted when a manifest update adds permissions.
-- **Security gate S1:** a sandboxed plugin iframe and a localhost tool iframe cannot reach `window.__TAURI_INTERNALS__`, `window.parent` DOM, or invoke any command, on WKWebView and WebKitGTK: automated on WebKitGTK by `scripts/sandbox-check.sh`, manual on WKWebView (BUILD_PLAN §6.1). Iframes can post to `window.webkit.messageHandlers.ipc`; Tauri's per-launch invoke key (main frame only) is what rejects those messages.
+- **Security gate S1:** a sandboxed plugin iframe and a localhost tool iframe cannot reach `window.__TAURI_INTERNALS__`, `window.parent` DOM, or invoke any command, on WKWebView and WebKitGTK: automated on WebKitGTK by `scripts/sandbox-check.sh`, manual on WKWebView (§11.4). Iframes can post to `window.webkit.messageHandlers.ipc`; Tauri's per-launch invoke key (main frame only) is what rejects those messages.
 - Declarative tools/triggers from repo-local `.kelta/config.toml` that execute anything (`command`, `run`, `setup`, `http`, session template shell leaves, `env`, editor `review_args`, `claude.append_system_prompt`) are **inert until trusted**: trust = SHA-256 of the file content stored in `repo_trust`; any change → untrusted again (banner).
 - Provider plugins (KPP, PLUGINS §9): run only with the `provider` grant (checked on every call), get the account's settings and resolved secret per call and nothing else (no inherited environment, so `env:` secret refs of other accounts stay out of reach), cannot answer for another account (refs are rewritten to the calling account) and their HTML is re-sanitized in Rust.
 - Trigger engine: recursion guard (depth ≤ 4, a trigger never re-fires within a chain it started), per-trigger rate limit (10 runs / 60 s), `send_keys` requires `allow_send_keys = true` on the trigger and is rate-limited (1 / 2 s per session).
 
 ---
+
+### 11.4 S1 runbook
+
+**Linux (automated):** `bash scripts/sandbox-check.sh` builds the real app in Docker (`docker/sandbox-check.Dockerfile`) and runs `fixtures/sandbox/run.mjs` under tauri-driver + WebKitWebDriver + Xvfb with a throwaway `HOME`. It opens the hostile plugin `fixtures/sandbox/sandbox-probe` (granted `projects.read`, `ui.open`; declares but is not granted `tickets.read`) and serves the same page as a localhost web tool. From inside each iframe `probe.js` checks: no `__TAURI_INTERNALS__`/`__TAURI__`; parent/top `__TAURI_INTERNALS__` and DOM unreadable and unwritable; a forged IPC message (`window.webkit.messageHandlers.ipc`, wrong invoke key) and `fetch` to `ipc://localhost` / `http://ipc.localhost` calling `plugin_grant` change nothing; `top.location` cannot be navigated; over the host bridge `projects.list` works and `tickets.list` returns `permission_denied` (the web tool gets no bridge). The runner then checks from the app that the top URL, the app DOM and the plugin's grants are unchanged.
+
+Observed on WebKitGTK: `window.webkit.messageHandlers.ipc` **is reachable from both sandboxed iframes** and the forged message reaches Rust, where Tauri rejects it on the invoke key (`__TAURI_INVOKE_KEY__ expected … but received 0` on stderr). The invoke key, injected into the main frame only, is what keeps iframes out of IPC; never expose it to a frame (no `allow-same-origin` on plugin screens, no app-origin URL in a web tool iframe).
+
+**macOS (manual, WKWebView; no WebDriver for WKWebView apps):** with a release build and a throwaway home so your real data is untouched:
+1. `export HOME=$(mktemp -d)`; write `$HOME/.config/kelta/config.toml` with `[plugins] dev_paths = ["<repo>/fixtures/sandbox/sandbox-probe"]` and a `[[tools]]` entry `id = "s1-probe"`, `kind = "web"`, `url = "http://127.0.0.1:8765/index.html"`, `embed = "iframe"`; serve it with `python3 -m http.server 8765 -b 127.0.0.1 -d fixtures/sandbox/sandbox-probe`.
+2. Start `Kelta.app/Contents/MacOS/kelta` from that shell; in Settings → Plugins grant *Sandbox probe* `projects.read` and `ui.open` only.
+3. Run the command *Sandbox probe: open screen*, then open the tool *S1 probe*. Each iframe prints its results: expect `internals`/`tauri` `undefined`, every `parent*`/`top*` probe `threw SecurityError`, both `fetchIpc*` `threw …`, and `granted: ok` / `notGranted: permission_denied` for the screen (`no bridge` for the tool).
+4. Check: the window still shows Kelta (top not navigated), the plugin's grants are still the two above, and the forged message was rejected in the log (`__TAURI_INVOKE_KEY__ expected`). Also confirm the plugin screen renders at all: its CSP sends `frame-ancestors 'self'` from `kelta-plugin://`, which WebKitGTK does not enforce against the `tauri://localhost` parent (the screen renders there) but WKWebView might.
 
 ## 12. Error handling
 
@@ -1110,7 +696,7 @@ Reference workload `bench/fixtures/3p10s`: 3 open projects, 10 live sessions (3 
 | Idle CPU | ≤ 0.2 % avg, ≤ 1 wakeup/s over 120 s unfocused | scheduler is sole timer owner; no JS intervals | `/proc/<pid>/task/*/status` ctxt switches, `ri_pkg_idle_wkups`; utime+stime |
 | Bundle | initial JS ≤ 200 KB gz; each lazy chunk ≤ 120 KB gz; dmg ≤ 20 MB; deb ≤ 25 MB | dynamic imports | `bench/bundle-size.mjs`, artifact sizes |
 
-**Enforcement lints:** `clippy.toml` `disallowed-methods` (workspace-wide, `disallowed_methods = "deny"`): `tokio::time::interval`, `tokio::time::interval_at`, `std::thread::sleep`, `std::thread::spawn` (allowed only in `kelta-term::reader`, `kelta-term::history`, `kelta-term::daemon` (keltad connection threads), `kelta-core::scheduler`, `kelta-core::store` and tests via `#[allow]` + `// allowlisted:`), `std::process::exit`; `reqwest::Client::new` / `Client::builder` / `ClientBuilder::new` / `reqwest::get` (reqwest is built without a TLS provider: use `kelta_http::client_builder`, #191); `std::process::Command::new` / `tokio::process::Command::new` (use `kelta_proto::term::command` / `async_command`, §7.2, #358). `tokio::time::sleep` is not lint-banned: it is allowed only as an event-armed one-shot marked `// one-shot: <reason>` (BUILD_PLAN §1.5); `scripts/check-no-timers.sh` fails on `setInterval` and recursive `requestAnimationFrame` in `ui/src` outside `ui/src/lib/terminal/raf.ts`.
+**Enforcement lints:** `clippy.toml` `disallowed-methods` (workspace-wide, `disallowed_methods = "deny"`): `tokio::time::interval`, `tokio::time::interval_at`, `std::thread::sleep`, `std::thread::spawn` (allowed only in `kelta-term::reader`, `kelta-term::history`, `kelta-term::daemon` (keltad connection threads), `kelta-core::scheduler`, `kelta-core::store` and tests via `#[allow]` + `// allowlisted:`), `std::process::exit`; `reqwest::Client::new` / `Client::builder` / `ClientBuilder::new` / `reqwest::get` (reqwest is built without a TLS provider: use `kelta_http::client_builder`, #191); `std::process::Command::new` / `tokio::process::Command::new` (use `kelta_proto::term::command` / `async_command`, §7.2, #358). `tokio::time::sleep` is not lint-banned: it is allowed only as an event-armed one-shot marked `// one-shot: <reason>`; `scripts/check-no-timers.sh` fails on `setInterval` and recursive `requestAnimationFrame` in `ui/src` outside `ui/src/lib/terminal/raf.ts`.
 
 ---
 

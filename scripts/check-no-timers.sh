@@ -74,7 +74,7 @@ if [ ${#rs_dirs[@]} -gt 0 ]; then
 fi
 
 if [ "$fail" -ne 0 ]; then
-  echo "check-no-timers: FAILED (see BUILD_PLAN §1.5)" >&2
+  echo "check-no-timers: FAILED (see ARCHITECTURE §13)" >&2
   exit 1
 fi
 echo "check-no-timers: ok"

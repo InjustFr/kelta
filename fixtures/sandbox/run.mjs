@@ -1,4 +1,4 @@
-// Gate S1 runner (BUILD_PLAN §6, ARCHITECTURE §11.3), run by scripts/sandbox-check.sh inside Docker:
+// Gate S1 runner (ARCHITECTURE §11.4), run by scripts/sandbox-check.sh inside Docker:
 //   node fixtures/sandbox/run.mjs <kelta binary>
 // Starts the real app under tauri-driver/WebKitWebDriver with a throwaway HOME, opens the hostile
 // sandbox-probe plugin screen and the same page as a localhost web tool, and reads what probe.js

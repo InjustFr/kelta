@@ -1,4 +1,4 @@
-# Gate S1 (BUILD_PLAN §6): kelta-ci plus a headless X server, WebKitWebDriver and tauri-driver.
+# Gate S1: kelta-ci plus a headless X server, WebKitWebDriver and tauri-driver.
 FROM kelta-ci
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

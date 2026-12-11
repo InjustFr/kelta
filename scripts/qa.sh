@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BUILD_PLAN §7: the QA commands, in order. Run from anywhere; operates on the repo root.
+# The QA commands, in order. Run from anywhere; operates on the repo root.
 # Usage: qa.sh [all|ui|rust] [package...]   (default all; CI runs the halves in separate jobs)
 # Packages limit the Rust steps to those workspace packages (default: the whole workspace); scripts/ci-local.sh
 # passes the affected ones. Rust tests use cargo-nextest (--retries 1, retried passes print as FLAKY) when it
