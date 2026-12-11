@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
-import { activeTab } from '$lib/layout';
+import { activeTab, movePane } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
 import { info } from '../views/work/info.svelte';
@@ -12,6 +12,7 @@ import {
   closeFocusedPane,
   currentTab,
   cycleProject,
+  detachPaneToWindow,
   cycleTab,
   focusedSessionId,
   gotoRailRow,
@@ -399,6 +400,17 @@ describe('panes and tabs', () => {
     confirms.answer('keep');
     await keep;
     expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_TOOL]);
+    const order = mock.calls.map((c) => c.cmd);
+    expect(order.indexOf('layout_save')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('layout_save')).toBeLessThan(order.indexOf('session_kill'));
+  });
+
+  it('moving or detaching a pane with a dormant session never removes the session', async () => {
+    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, lifecycle: 'dormant' });
+    layout.update('shop', (l) => movePane(l, { tabId: 'shop-t1', paneId: 'shop-p1' }, { tabId: 'shop-t3' }));
+    await detachPaneToWindow('shop', 'shop-t3', 'shop-p1');
+    expect(calls('session_kill')).toEqual([]);
+    expect(sessions.get(SHOP_CLAUDE)).not.toBeNull();
   });
 
   it('closing a tab without processes does not ask', async () => {

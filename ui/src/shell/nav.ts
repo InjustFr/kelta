@@ -633,13 +633,14 @@ export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promi
     stop = answer === 'stop';
   }
   const sids = layoutSessionsOfTab(tab);
-  layout.update(projectId, (cur) => closeTab(cur, tabId));
   const doomed = stop
     ? sids
     : sids.filter((sid) => {
         const s = sessions.get(sid);
         return s !== null && s.lifecycle !== 'live';
       });
+  layout.update(projectId, (cur) => closeTab(cur, tabId));
+  if (doomed.length > 0) await layout.flush(projectId);
   await Promise.all(
     doomed.map((sid) =>
       sessions.kill(sid).catch((err: unknown) => toasts.error(err, t('Stopping the session failed'))),
