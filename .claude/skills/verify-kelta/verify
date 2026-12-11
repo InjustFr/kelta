@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Verification helper for the Kelta UI on its mock backend. See SKILL.md next to this file.
-// Usage: verify up | doctor | run <steps.mjs> [--platform linux|macos] [--settings '{"key":value}'] [--no-boot] | spec [playwright args] | rust [package...] | down
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,7 +13,6 @@ const EVIDENCE = path.join(ROOT, 'test-results', 'verify-kelta');
 const STATE = path.join(EVIDENCE, '.state.json');
 const URL_ = `http://127.0.0.1:${PORT}`;
 
-// This shell may run inside a Kelta session: KELTA_SOCK would point kelta-ctl, and anything it spawns, at the real app.
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('KELTA_')));
 const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...opts });
 const die = (msg) => (console.error(`verify: ${msg}`), process.exit(1));
