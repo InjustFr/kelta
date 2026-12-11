@@ -136,8 +136,17 @@ impl WorkService {
         let mut j = self.load_journal(&item.id);
         let Some(p) = j.pending_prompt.take() else { return Ok(false) };
         self.save_journal(&item.id, &j)?;
-        let delivered = self.resume_item(&item.id, Some(p)).await;
+        let delivered = self.resume_item(&item.id, Some(p.clone())).await;
         let Err(e) = delivered else { return Ok(true) };
+        if e.message == self.busy(&item.id).message {
+            let mut j = self.load_journal(&item.id);
+            j.pending_prompt = Some(match j.pending_prompt.take() {
+                Some(newer) => format!("{p}\n\n{newer}"),
+                None => p,
+            });
+            self.save_journal(&item.id, &j)?;
+            return Ok(true);
+        }
         for mut n in self.store.notes(&item.id).await?.into_iter().filter(|n| n.state == NoteState::Sent) {
             (n.state, n.sent_at) = (NoteState::Open, None);
             self.store.put_note(&n).await?;

@@ -566,7 +566,7 @@ impl WorkService {
         let opts =
             FinishOpts { remove_worktree: true, delete_branch: true, force: false, transition_to: None };
         let had_worktree = item.worktree.is_dir() && !git::same_path(&item.worktree, &env.repo.path);
-        match self.finish_impl(&item.id, opts).await {
+        match self.finish_impl(&item.id, opts, None).await {
             Ok(_) => {
                 let mut parts = vec![format!("{key} merged")];
                 if had_worktree && !item.worktree.exists() {
@@ -767,7 +767,7 @@ impl WorkService {
         item.kind = WorkKind::Ticket;
         item.ticket = Some(detail.ticket.r#ref.clone());
         item.pr_title_needs_key = item.pr_url.is_some();
-        self.save_journal(id, &j)?;
+        self.save_journal_fresh(id, &mut j)?;
         self.save(&mut item).await?;
         if apply_side_effects {
             let ctx = self.item_ctx(&env, &item, &j);
@@ -782,7 +782,7 @@ impl WorkService {
             }
             j.effects_done.clear();
             self.step_effects(&env, &mut item, &mut j).await?;
-            self.save_journal(id, &j)?;
+            self.save_journal_fresh(id, &mut j)?;
             if item.pr_url.is_some()
                 && let Some(binding) = env.repo.code_host.clone()
             {
@@ -799,6 +799,7 @@ impl WorkService {
         &self,
         id: &WorkItemId,
         opts: FinishOpts,
+        owner: Option<&kelta_proto::model::RunClaim>,
     ) -> Result<WorkItem, KeltaError> {
         let lock = self.item_lock(id);
         let _guard = lock.try_lock().map_err(|_| self.busy(id))?;
@@ -819,6 +820,12 @@ impl WorkService {
         .with_project(item.project_id.clone())
         .with_work_item(item.id.clone());
         self.blocking(&env.core, ev).await?;
+        if let Some(o) = owner {
+            let now = self.load(id).await?;
+            if !now.run.as_ref().is_some_and(|r| crate::claim::same_run(r, o)) {
+                return Ok(now);
+            }
+        }
 
         let repo = env.repo.path.clone();
         let is_worktree = item.worktree.is_dir()
@@ -992,7 +999,7 @@ impl WorkService {
             }
             let opts =
                 FinishOpts { remove_worktree: true, delete_branch: true, force: false, transition_to: None };
-            match self.finish_impl(id, opts).await {
+            match self.finish_impl(id, opts, None).await {
                 Ok(done) => report.finished.push(done),
                 Err(e) => report.skipped.push(skip(e.message)),
             }
