@@ -18,7 +18,6 @@ test.describe('settings pane', () => {
     await expect(field).toBeVisible();
     await expect(field.locator('[data-testid="source-badge"]')).toHaveAttribute('data-source', 'default');
 
-    // switch to the Project layer: the scope menu is on the project's card in Projects
     await page.locator('nav [data-section="projects"]').click();
     await page.locator('[data-project-id="shop"]').getByTestId('applies-to').click();
     await page.getByRole('menuitem', { name: /^Shop(?! ›)/ }).click();
@@ -33,7 +32,6 @@ test.describe('settings pane', () => {
     await expect(field.locator('[data-testid="source-badge"]')).toContainText('Project');
     await expect(input).toHaveValue('15');
 
-    // reset at this layer brings the default back
     await field.getByTestId('reset').click();
     await expect(field.locator('[data-testid="source-badge"]')).toHaveAttribute('data-source', 'default');
     expect(errors).toEqual([]);
@@ -87,7 +85,6 @@ test.describe('settings pane', () => {
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${HARNESS}?view=settings&section=terminal`);
     await expect(page.locator('[data-testid="settings-section"]')).toBeVisible();
-    // the mock shares one effective state: the global value goes last
     await page.evaluate(async () => {
       const { __ipc } = window as unknown as { __ipc: typeof Ipc };
       await __ipc.settingsSet({
@@ -159,7 +156,6 @@ test.describe('settings pane', () => {
     await expect(mcp).toContainText('are installed in Claude Code');
     await mcp.getByRole('button', { name: 'Remove' }).click();
     await expect(mcp.getByRole('button', { name: 'Install' })).toBeVisible();
-    // #277: the mode of sessions whose profile forces none
     await expect(page.getByTestId('claude-permission-mode')).toContainText('last used: auto');
   });
 
@@ -172,7 +168,6 @@ test.describe('settings pane', () => {
     const nav = page.getByRole('navigation', { name: 'Settings sections' });
     await expect(nav.getByRole('heading')).toHaveText(['Tickets and pull requests']);
 
-    // a rarely changed key sits in the closed Advanced block
     const advanced = page.getByTestId('advanced');
     await expect(advanced.locator('[data-testid="field"][data-path="terminal.renderer"]')).toBeHidden();
     await advanced.getByText('Advanced settings').click();
@@ -266,7 +261,6 @@ test.describe('settings pane', () => {
     ).toBeChecked();
 
     await page.getByRole('switch', { name: 'Save scrolled-off lines to disk' }).click();
-    // shown disabled, not hidden, so a search hit still lands (#482)
     await expect(
       page.locator('[data-testid="field"][data-path="terminal.history_log_mb"] input'),
     ).toBeDisabled();
@@ -284,7 +278,6 @@ test.describe('settings pane', () => {
     await expect(fields.nth(0)).toHaveAttribute('data-path', 'keys.prefix');
     await expect(fields.nth(1)).toHaveAttribute('data-path', 'keys.prefix_hint_ms');
 
-    // The harness follows the host: Linux derives Cmd → Ctrl+Shift, and Cmd+Shift+D → Ctrl+Alt+Shift+D (#541).
     const linux = process.platform === 'linux';
     const splitRight = linux ? 'Control+Shift+d' : 'Meta+d';
     const splitDown = linux ? 'Control+Alt+Shift+d' : 'Meta+Shift+d';
@@ -379,7 +372,6 @@ test.describe('settings over the window (#410)', () => {
       });
     const before = await where();
     await page.keyboard.press('Meta+Comma');
-    // SettingsPane is a lazy chunk (GlobalHost): a load, not an assertion (#485, #487).
     await page.getByTestId('settings-pane').waitFor();
     await expect(page.getByTestId('settings-pane')).toBeVisible();
     await expect(page.getByTestId('workspace')).toHaveCount(0);
@@ -392,7 +384,6 @@ test.describe('settings over the window (#410)', () => {
     await expect(page.getByTestId('sidebar')).toBeVisible();
     expect(await where()).toEqual(before);
 
-    // ⌘, again closes it too.
     await page.keyboard.press('Meta+Comma');
     await expect(page.getByTestId('settings-pane')).toBeVisible();
     await page.keyboard.press('Meta+Comma');
@@ -455,7 +446,7 @@ test.describe('settings over the window (#410)', () => {
     await expect(revealed).toHaveAttribute('data-path', 'tickets.wip_limit');
     await expect(current).toHaveAttribute('data-section', 'projects');
     await expect(page.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('');
-    await dispatch(page, 'settings.open'); // closes it
+    await dispatch(page, 'settings.open');
     await expect(page.getByTestId('settings-pane')).toHaveCount(0);
     const term = page.getByTestId('pane').filter({ has: page.getByTestId('terminal-pane') });
     await term.first().getByTestId('pane-header').click({ button: 'right' });
@@ -471,10 +462,8 @@ test.describe('settings over the window (#410)', () => {
     await page.keyboard.press('Enter');
     const current = page.locator('[data-testid="settings-pane"] nav [aria-current="page"]');
     await expect(current).toHaveAttribute('data-section', 'keys');
-    // A banner's action dispatches the same deep link, with Settings already showing.
     await dispatch(page, 'settings.open', { section: 'projects' });
     await expect(current).toHaveAttribute('data-section', 'projects');
-    // Esc in the search clears it first, then closes Settings.
     const box = page.getByRole('searchbox', { name: 'Search settings' });
     await box.fill('font');
     await page.keyboard.press('Escape');

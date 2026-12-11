@@ -1,5 +1,3 @@
-//! SQLite store: migrations up from empty + idempotent, Work/Grant/Trust stores.
-
 use std::path::Path;
 
 use kelta_core::store::{Store, migrations, q};
@@ -24,7 +22,6 @@ async fn migrations_from_empty_and_idempotent() {
         assert_eq!(v, SCHEMA_VERSION);
         s.call(|c| q::ui_state_set(c, "onboarding_done", "true")).await.unwrap();
     }
-    // reopen: no re-run, data kept
     let s = Store::open(&db).unwrap();
     let rows: u32 = s
         .call(|c| {
@@ -35,7 +32,6 @@ async fn migrations_from_empty_and_idempotent() {
         .unwrap();
     assert_eq!(rows, SCHEMA_VERSION, "one row per applied migration");
     assert_eq!(s.call(|c| q::ui_state_get(c, "onboarding_done")).await.unwrap().as_deref(), Some("true"));
-    // migrate again explicitly: still one version row
     let v = s.call(|c| migrations::migrate(c, &[]).map_err(kelta_core::store::db_err)).await.unwrap();
     assert_eq!(v, SCHEMA_VERSION);
 }
@@ -60,7 +56,6 @@ async fn next_up_keeps_its_order_snoozes_and_seen_marks_across_a_restart() {
         ] {
             s.call(move |c| q::next_up_put(c, &i)).await.unwrap();
         }
-        // Re-rank (J/K) is an upsert.
         let moved = it("A-1", Some(0.25), None);
         s.call(move |c| q::next_up_put(c, &moved)).await.unwrap();
         s.call(move |c| q::ticket_seen(c, &[t("A-2")])).await.unwrap();
@@ -86,7 +81,7 @@ async fn work_events_after_cursor_in_order_and_the_cursor_survives_a_restart() {
         s.put_item(&w).await.unwrap();
         w.pr_url = Some("https://github.com/acme/shop-api/pull/7".into());
         s.put_item(&w).await.unwrap();
-        s.put_item(&w).await.unwrap(); // identical: nothing new
+        s.put_item(&w).await.unwrap();
         w.state = WorkState::Failed { step: "gate".into(), message: "2 tests".into() };
         s.put_item(&w).await.unwrap();
         let (id, p) = (w.id.clone(), w.project_id.clone());
@@ -97,7 +92,7 @@ async fn work_events_after_cursor_in_order_and_the_cursor_survives_a_restart() {
         assert!(events.windows(2).all(|p| p[0].seq < p[1].seq));
         let (a, b) = (events[0].seq, events[1].seq);
         s.call(move |c| q::since_mark(c, b)).await.unwrap();
-        s.call(move |c| q::since_mark(c, a)).await.unwrap(); // never back
+        s.call(move |c| q::since_mark(c, a)).await.unwrap();
     }
     let s = Store::open(&db).unwrap();
     let cursor = s.call(|c| q::since_cursor(c)).await.unwrap();
@@ -243,7 +238,6 @@ async fn claim_item_is_atomic_and_round_trips_the_run() {
     assert_eq!(won.len(), 1, "exactly one concurrent claim wins");
     let got = s.get_item(&won[0].id).await.unwrap().unwrap();
     assert_eq!(got.run, won[0].run);
-    // Orphaned: the next claim takes the same item over.
     let mut orphan = got.clone();
     orphan.run.as_mut().unwrap().state = RunState::Orphaned;
     s.put_item(&orphan).await.unwrap();
@@ -258,7 +252,6 @@ async fn v20_drops_ticket_steps_holding_rows() {
     let db = tmp.path().join("kelta.db");
     {
         let s = Store::open(&db).unwrap();
-        // back to a v19 database holding a ticket step
         s.call(|c| {
             c.execute_batch(&format!(
                 "DELETE FROM schema_version WHERE v >= 20; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE work_items DROP COLUMN deploy_after_merge; {} INSERT INTO ticket_steps VALUES ('jira:A-1', 'main', 'pr', '2026-10-15T10:00:00Z', 'manual');",
@@ -333,7 +326,6 @@ async fn v17_backfills_the_ticket_source_once_from_the_only_source_on_the_accoun
         for w in [item("a", "jira"), item("b", "linear"), item("c", "gone")] {
             s.put_item(&w).await.unwrap();
         }
-        // back to a v16 database holding items started before sources were stored
         s.call(|c| {
             c.execute_batch(
                 "DELETE FROM schema_version WHERE v >= 17; ALTER TABLE sessions DROP COLUMN status_at_ms; ALTER TABLE sessions DROP COLUMN tasks_json; ALTER TABLE work_items DROP COLUMN deploy_after_merge",
@@ -358,7 +350,6 @@ async fn v17_backfills_the_ticket_source_once_from_the_only_source_on_the_accoun
         .await
         .unwrap();
     }
-    // once: a later open never guesses again
     let s = Store::open_with_sources(&db, sources).unwrap();
     assert_eq!(source_of(&s, "a").await, None);
 }
@@ -457,7 +448,6 @@ async fn plugin_kv_is_namespaced_capped_in_bytes_and_cleared() {
     s.kv_set(&a, "k", "2".into(), 100).await.unwrap();
     assert_eq!(s.kv_get(&a, "k").await.unwrap().as_deref(), Some("2"));
     assert_eq!(s.kv_get(&b, "k").await.unwrap(), None);
-    // Quota counts key + value bytes ("é" is 2): "k2" + "x" + 48 * 2 = 99 fits, one more char does not.
     s.kv_set(&a, "x", "é".repeat(48), 100).await.unwrap();
     assert!(s.kv_set(&a, "x", "é".repeat(49), 100).await.is_err());
     assert_eq!(s.kv_get(&a, "x").await.unwrap().unwrap().len(), 96, "refused write kept the old value");
@@ -498,7 +488,6 @@ async fn startup_prunes_old_cache_rows_and_seen_reviews() {
             for r in &seens {
                 q::seen_review_put(c, r)?;
             }
-            // Approved in Kelta long ago: the stamp must outlive the 90-day prune.
             let rr = kelta_proto::codehost::ReviewRef {
                 account: "gh".into(),
                 repo: "acme/shop".into(),

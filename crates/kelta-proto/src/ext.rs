@@ -1,7 +1,3 @@
-//! Extensibility types (PLUGINS.md): tools, triggers, actions, commands, plugin manifests,
-//! permissions and the plugin host API methods. The same schema is used in config files,
-//! project files, repo-local config and plugin manifests.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -17,10 +13,6 @@ use crate::tracker::StatusCategory;
 
 /// Chord string like `ctrl+shift+k`, `cmd+opt+left`, `mod+t`.
 pub type Chord = String;
-
-// ---------------------------------------------------------------------------------------------
-// Tools (§2)
-// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -123,14 +115,12 @@ pub struct ToolDef {
     pub icon: Option<String>,
     pub description: Option<String>,
     pub kind: ToolKind,
-    // pty and external
     pub command: Option<String>,
     pub args: Vec<String>,
     pub cwd: Option<String>,
     pub env: BTreeMap<String, String>,
     pub close_on_exit: CloseOnExit,
     pub scrollback: Option<u32>,
-    // web
     pub url: Option<String>,
     pub start: Option<WebStart>,
     /// `None` = `web.embed_default`.
@@ -140,7 +130,6 @@ pub struct ToolDef {
     pub lifecycle: WebLifecycle,
     /// `None` = `web.keep_alive`.
     pub keep_alive: Option<bool>,
-    // common
     pub check: Option<Vec<String>>,
     pub install_hint: Option<String>,
     pub placement: Placement,
@@ -234,10 +223,6 @@ pub enum ToolHandle {
     Web { instance_id: ToolInstanceId, url: String, embed: EmbedMode },
     External,
 }
-
-// ---------------------------------------------------------------------------------------------
-// Triggers (§3)
-// ---------------------------------------------------------------------------------------------
 
 /// Matcher: a string (exact; `glob:…`; `re:…`; `!…` negation), bool, number, or any-of list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, JsonSchema)]
@@ -576,10 +561,6 @@ pub enum BlockingOutcome {
     },
 }
 
-// ---------------------------------------------------------------------------------------------
-// Plugin manifest (§4)
-// ---------------------------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PlatformName {
@@ -734,10 +715,6 @@ pub struct ProviderDef {
 /// Host plugin API version.
 pub const KELTA_API_VERSION: &str = "0.1.0";
 
-// ---------------------------------------------------------------------------------------------
-// Permissions (§5)
-// ---------------------------------------------------------------------------------------------
-
 /// A plugin permission. Serialized as its string form (`"tickets.read"`, `"exec:kubectl"`, `"net:*.acme.com"`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(try_from = "String", into = "String")]
@@ -798,7 +775,6 @@ impl Permission {
                     "events" => Self::Events(arg.to_owned()),
                     "exec" => Self::Exec(arg.to_owned()),
                     "net" => {
-                        // `*.`, `*`, `*.*.x`, `.x`, `x.` would widen or dodge the host match.
                         let host = arg.strip_prefix("*.").unwrap_or(arg);
                         if host.is_empty()
                             || host.contains('*')
@@ -881,10 +857,6 @@ impl From<Permission> for String {
         p.to_string()
     }
 }
-
-// ---------------------------------------------------------------------------------------------
-// Host API methods (§7)
-// ---------------------------------------------------------------------------------------------
 
 /// Methods callable by plugin screens through `plugin_call`. Serialized as `"tickets.list"` etc.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -1048,10 +1020,6 @@ impl PluginMethod {
         }
     }
 }
-
-// ---------------------------------------------------------------------------------------------
-// Plugin IPC DTOs
-// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct PluginInfo {

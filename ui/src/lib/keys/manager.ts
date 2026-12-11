@@ -1,18 +1,3 @@
-// KeyManager (SPEC §4, ARCHITECTURE §9.4): chord → action routing with the tmux-style app prefix,
-// terminal passthrough rules and the disabled webview shortcuts.
-//
-// Routing rules:
-// - Kelta chords and the prefix key are consumed (preventDefault + stopPropagation; the xterm
-//   custom key handler returns false). Everything else reaches the focused element untouched.
-// - Letters and punctuation match the character of the active layout, digits and named keys the
-//   physical key (`eventCode`). After the prefix, the next key is matched on `KeyboardEvent.key`
-//   (characters such as `%`, `"`, `(`, `N`).
-// - `Esc` `Esc` in a tool's terminal hides the tool (`tools.hide`); the first `Esc` reaches it.
-// - Linux, keys.linux_modifier = "ctrl_shift" (default): every default chord holds Ctrl+Shift (catalog `linux`), so a plain
-//   Ctrl key reaches a focused terminal; a user/tool plain Ctrl+letter gets a Ctrl+Shift twin and yields to the terminal unless
-//   keys.linux_terminal = "kelta_first". Ctrl+Shift+C/X/V edit text fields.
-// - "super" (macKeymap): the Mac set with Super for Cmd, no twins; Super+A/C/X/V/Z, Super+Shift+Z edit text fields.
-
 import type { KeysSettings } from '$lib/gen';
 import { ACTIONS, type ActionContext } from '$lib/gen/actions';
 import { msg } from '$lib/i18n/index.svelte';
@@ -29,19 +14,13 @@ import {
   type Platform,
 } from './chords';
 
-/** Two `Esc` presses this close together are one `Esc` `Esc`. */
 const ESCAPE_TWICE_MS = 400;
 
 export interface KeyContext {
-  /** Focus is inside a terminal view. */
   terminal: boolean;
-  /** Session kind name (`claude`, `editor`, `shell`, `tool`, …) of the focused terminal. */
   kind: string | null;
-  /** Focus is in a text field outside a terminal. */
   textInput: boolean;
-  /** A sheet, dialog, palette or menu is open. */
   overlay: boolean;
-  /** Focus is in a page (`[data-page]`) outside its menus and dialogs; Enter/Space on a button there are the button's unless it is a lane row (`[data-lane]`). */
   page: boolean;
 }
 
@@ -55,22 +34,14 @@ export interface ExtraBinding {
 
 export interface KeyManagerOptions {
   platform?: Platform;
-  /** Effective `[keys]` settings (null before they are loaded: catalog defaults apply). */
   keys?: () => KeysSettings | null;
-  /** Runs an action; the default is `dispatch` of `$lib/actions`. */
   dispatch?: (id: string, args?: Record<string, unknown>) => unknown;
-  /** Whether an action has a handler (unhandled actions do not consume the key). */
   hasAction?: (id: string) => boolean;
-  /** Focus context of an event; the default inspects `event.target`. */
   context?: (event: KeyboardEvent) => KeyContext;
-  /** Extra chords (tool keybindings), re-read on `refresh()`. */
   extraBindings?: () => readonly ExtraBinding[];
-  /** Reads the clipboard for a text-field paste on Linux (Ctrl+Shift+V, or Super+V with `linux_modifier = "super"`). */
   readClipboard?: () => Promise<string>;
-  /** Actions an open overlay lets through besides palette and switcher (⌘1-9 over New work, #659). */
   overlayAllows?: (actionId: string) => boolean;
   onError?: (err: unknown, actionId: string) => void;
-  /** Timer functions (tests inject fakes). The prefix timer (hint or timeout) is the only one: event-armed. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
 }
@@ -90,31 +61,21 @@ interface Compiled {
   prefixKeys: Map<string, Binding>;
 }
 
-/** Groups of the which-key panel, in display order. */
 export type HintGroup = 'goto' | 'work' | 'panes' | 'tools';
 
 export interface PrefixHint {
   key: string;
   action: string;
-  /** Untranslated, from `HINT_TABLE`. */
   label: string;
-  /** `key` is a chord (a tool's), not a key after the prefix. */
   chord?: true;
 }
 
 const DEFAULT_PREFIX = 'ctrl+shift+space';
 const DEFAULT_TIMEOUT_MS = 1000;
 const DEFAULT_HINT_MS = 400;
-/** `?` in the which-key panel, when no prefix binding takes it: Settings › Keys lists every key. */
 const KEY_LIST: Binding = { action: 'settings.open', context: 'global', args: { section: 'keys' } };
 const HINT_GROUPS: readonly HintGroup[] = ['goto', 'work', 'panes', 'tools'];
 
-/**
- * The which-key panel (#436): per group at most 6 lines in plain words. A line is the actions that
- * share it (several: one `first–last` key range) and its label; the key comes from the effective prefix
- * binding, so a rebind keeps its place. Every other prefix binding stays bound but is not listed (`?`).
- * `tools` has the configured tools (WhichKey) before these.
- */
 export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]; label: string }[]> = {
   goto: [
     { actions: ['overview.open'], label: msg('Home') },
@@ -144,7 +105,6 @@ const ARROW_PREFIX_KEYS: Record<string, string> = {
   'pane.focus_up': 'ArrowUp',
   'pane.focus_right': 'ArrowRight',
 };
-/** Actions that stay available while an overlay (sheet, dialog, palette) is open. */
 const OVERLAY_ACTIONS = new Set(['palette.open', 'project.switcher']);
 /** Text-field edit chords WebKitGTK does not bind (#541), per `keys.linux_modifier`. */
 const FIELD_COMMANDS: Record<'ctrl_shift' | 'super', Record<string, string>> = {
@@ -160,7 +120,6 @@ const FIELD_COMMANDS: Record<'ctrl_shift' | 'super', Record<string, string>> = {
 };
 const BARE_MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS']);
 
-/** Effective chords of an action: `keys.bindings` override, else the platform catalog default. */
 export function effectiveChords(
   actionId: string,
   keys: Pick<KeysSettings, 'bindings'> | null,
@@ -172,7 +131,6 @@ export function effectiveChords(
   return meta ? (macKeymap(platform) ? meta.mac : meta.linux) : [];
 }
 
-/** Every action → effective chords (catalog defaults ⊕ overrides, plus unknown ids from overrides). */
 export function effectiveBindings(
   keys: Pick<KeysSettings, 'bindings'> | null,
   platform: Platform = currentPlatform(),
@@ -196,7 +154,6 @@ export function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-/** Default context: derived from the event target and the open overlays in the document. */
 export function contextFromEvent(event: KeyboardEvent): KeyContext {
   const target = event.target instanceof Element ? event.target : null;
   const host = target?.closest<HTMLElement>('[data-terminal]') ?? null;
@@ -212,7 +169,6 @@ export function contextFromEvent(event: KeyboardEvent): KeyContext {
   };
 }
 
-/** A plain printable key outside text fields, terminals, menus and dialogs: a list/board shortcut. */
 export function isListKey(event: KeyboardEvent, ctx: KeyContext): boolean {
   if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey)
     return false;
@@ -260,32 +216,25 @@ export class KeyManager {
     return this.#platform;
   }
 
-  /** The app prefix was pressed and the next key selects an action. */
   get prefixArmed(): boolean {
     return this.#armed;
   }
 
-  /** The prefix waited `keys.prefix_hint_ms`: the which-key panel shows, armed until a key or Esc. */
   get prefixHint(): boolean {
     return this.#hint;
   }
 
-  /** Listens to prefix state changes (prefix indicator, which-key panel). Returns an unsubscribe fn. */
   onPrefixChange(listener: (armed: boolean, hint: boolean) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
 
-  /**
-   * The prefix chord and the keys after it that can run in the focus of the prefix press, by group
-   * (empty groups left out). `onWork`: the focused tab is a work item's, else no `work` group.
-   */
   prefixHints(onWork: boolean): { prefix: string; groups: { group: HintGroup; hints: PrefixHint[] }[] } {
     const compiled = this.#compile();
     const ctx = this.#armedCtx;
     const keyOf = (action: string): string | undefined => {
       for (const [key, b] of compiled.prefixKeys) {
-        if (b.action !== action || key.startsWith('Arrow')) continue; // Arrows: twins of h/j/k/l
+        if (b.action !== action || key.startsWith('Arrow')) continue;
         if (!ctx || this.#runnable(b, ctx)) return key === 'Enter' ? '↵' : key;
       }
       return undefined;
@@ -302,32 +251,25 @@ export class KeyManager {
     return { prefix: compiled.prefixText, groups: groups.filter((g) => g.hints.length > 0) };
   }
 
-  /** Drops the compiled bindings (call when `[keys]`, tools or plugins change). */
   refresh(): void {
     this.#compiled = null;
     this.#disarm();
   }
 
-  /** Starts listening on `target` (window by default). Returns a stop function. */
   start(target: EventTarget = window): () => void {
     const onKeyDown = (e: Event): void => {
       const event = e as KeyboardEvent;
-      // Terminal views route their own events through attachCustomKeyEventHandler; key recorders
-      // ([data-key-capture], Settings › Keys) read the raw press.
       if (event.target instanceof Element && event.target.closest('[data-terminal], [data-key-capture]'))
         return;
       if (this.handleKeyDown(event) === 'pass' && this.#opts.keys?.()?.list_keys === false) {
-        // `keys.list_keys = false`: the letter shortcuts of lists and boards never reach their pane.
         if (isListKey(event, this.#context(event))) event.stopPropagation();
       }
     };
     const onWheel = (e: Event): void => {
-      // Webview zoom (Ctrl/Cmd + wheel) is disabled.
       const w = e as WheelEvent;
       if (w.ctrlKey || w.metaKey) w.preventDefault();
     };
     const onContextMenu = (e: Event): void => {
-      // The default webview context menu is disabled except in text fields and selectable text.
       const t = e.target instanceof Element ? e.target : null;
       if (t && (isEditable(t) || t.closest('.k-selectable'))) return;
       e.preventDefault();
@@ -343,10 +285,6 @@ export class KeyManager {
     };
   }
 
-  /**
-   * Routes one keydown. Returns `consumed` when Kelta handled it (the event is already
-   * `preventDefault`-ed and stopped); the xterm custom key handler maps this to `return false`.
-   */
   handleKeyDown(event: KeyboardEvent): KeyResult {
     if (event.type !== 'keydown' || event.isComposing || event.keyCode === 229) return 'pass';
     const compiled = this.#compile();
@@ -367,11 +305,9 @@ export class KeyManager {
     const binding = compiled.chords.get(chordToString(chord));
     if (binding) {
       const ctx = this.#context(event);
-      // `keys.list_keys = false` turns the single printable page keys off; arrows, Enter, Esc, Space and ⌘⌫ stay.
       const off =
         binding.context === 'page' && this.#opts.keys?.()?.list_keys === false && isListKey(event, ctx);
       if (!off && this.#runnable(binding, ctx) && !this.#terminalKeeps(chord, ctx)) {
-        // A held ⌘. must not walk through the stop confirm (#654), nor a held digit through the decisions (#656).
         if (
           event.repeat &&
           (binding.action === 'session.stop' ||
@@ -387,15 +323,10 @@ export class KeyManager {
     return this.#blockWebviewDefault(event, chord);
   }
 
-  // ---- internals ----------------------------------------------------------------------------
-
   #context(event: KeyboardEvent): KeyContext {
     return (this.#opts.context ?? contextFromEvent)(event);
   }
 
-  /**
-   * `Esc` `Esc` in a tool's terminal runs `tools.hide` (#412); the first `Esc` still reaches the program.
-   */
   #escapeTwice(event: KeyboardEvent): boolean {
     const plain =
       event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
@@ -411,7 +342,6 @@ export class KeyManager {
     return true;
   }
 
-  /** Esc in a page's text field (#661): focus goes back to the page, the draft stays; the next Esc is the page's `page.leave` (as Settings, GlobalHost). */
   #leaveField(event: KeyboardEvent): boolean {
     if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
       return false;
@@ -435,7 +365,6 @@ export class KeyManager {
     return has ? has(binding.action) : true;
   }
 
-  /** Linux: a plain Ctrl+letter in a focused terminal is the shell's (`keys.linux_terminal`). */
   #terminalKeeps(chord: Chord, ctx: KeyContext): boolean {
     return (
       ctx.terminal &&
@@ -445,7 +374,6 @@ export class KeyManager {
     );
   }
 
-  /** Linux text fields: the edit chords of `FIELD_COMMANDS`; paste reads the clipboard and inserts with `insertText` (undoable). */
   #fieldEdit(event: KeyboardEvent, chord: Chord): boolean {
     if (this.#platform !== 'linux' || !this.#context(event).textInput) return false;
     const command = FIELD_COMMANDS[macKeymap('linux') ? 'super' : 'ctrl_shift'][chordToString(chord)];
@@ -485,7 +413,7 @@ export class KeyManager {
   }
 
   #handlePrefixKey(event: KeyboardEvent, compiled: Compiled): KeyResult {
-    if (BARE_MODIFIER_KEYS.has(event.key)) return 'pass'; // holding Shift/Ctrl while choosing is fine
+    if (BARE_MODIFIER_KEYS.has(event.key)) return 'pass';
     const hint = this.#hint;
     this.#disarm();
     if (event.key === 'Escape' || (compiled.prefix && matchChord(compiled.prefix, event))) {
@@ -497,7 +425,6 @@ export class KeyManager {
       const ctx = this.#context(event);
       if (this.#runnable(binding, ctx)) this.#run(binding);
     }
-    // Unknown keys are swallowed too: a half-typed prefix sequence must not leak into the terminal.
     return this.#consume(event);
   }
 
@@ -512,11 +439,9 @@ export class KeyManager {
     return digit ? compiled.prefixKeys.get(digit[1]!) : undefined;
   }
 
-  /** Webview defaults (reload, zoom, find) are disabled; plain Linux Ctrl chords still reach the PTY. */
   #blockWebviewDefault(event: KeyboardEvent, chord: Chord): KeyResult {
     if (!isWebviewDefault(chord, this.#platform)) return 'pass';
     const ctx = this.#context(event);
-    // Linux: Ctrl+R / Ctrl+F belong to the shell inside a terminal.
     if (ctx.terminal && this.#platform === 'linux') return 'pass';
     return this.#consume(event);
   }
@@ -524,7 +449,6 @@ export class KeyManager {
   #arm({ timeoutMs, hintMs }: Compiled): void {
     this.#clear();
     const set = this.#opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-    // One-shot, only while armed: the which-key panel (then armed until a key or Esc), else the timeout.
     this.#timer =
       hintMs > 0 && hintMs < timeoutMs
         ? set(() => {
@@ -559,8 +483,6 @@ export class KeyManager {
     const keys = this.#opts.keys?.() ?? null;
     const platform = this.#platform;
     const chords = new Map<string, Binding>();
-    // Linux: only the catalog ships a Ctrl+Shift twin; a user or tool Ctrl+letter gets one here,
-    // so it still fires in a terminal that keeps plain Ctrl+letter (registered last, never shadows).
     const twins: [Chord, Binding][] = [];
     const add = (text: string, binding: Binding, twin = true): void => {
       const chord = parseChord(text, platform);
@@ -599,7 +521,6 @@ export class KeyManager {
     for (const meta of ACTIONS) {
       if (meta.context === 'external') continue;
       const key = keys?.prefix_bindings?.[meta.id] ?? meta.prefix;
-      // The prefix already says the key is meant for Kelta, so a no-terminal action runs in a terminal too.
       const binding: Binding = {
         action: meta.id,
         context: meta.context === 'no_terminal' ? 'global' : meta.context,
@@ -618,7 +539,6 @@ export class KeyManager {
   }
 }
 
-/** Webview default shortcuts that Kelta disables: reload, zoom and find. */
 export function isWebviewDefault(chord: Chord, platform: Platform): boolean {
   const mod = platform === 'macos' ? chord.meta : chord.ctrl;
   if (chord.code === 'F5') return !chord.alt;

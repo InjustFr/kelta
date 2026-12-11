@@ -1,6 +1,3 @@
-// Resolves the theme of the current mode (`app.dark_theme` / `app.light_theme`) into inline
-// `--k-*` overrides on top of tokens.css and the terminal colours (DESIGN §5, §9).
-
 import type { Settings, ThemeDef, ThemeUi } from '$lib/gen';
 import { colors, type Colors, type ThemeMode } from '$lib/terminal/theme';
 
@@ -10,16 +7,12 @@ import { BEZEL_UI, floor } from './floor';
 export interface ResolvedTheme {
   id: string;
   def: ThemeDef;
-  /** Inline custom properties for <html>; empty for Bezel. */
   vars: Record<string, string>;
-  /** Hue a project without a colour falls back to. */
   accent: string | null;
   terminal: Colors;
-  /** English notes (translate with `t`) on what the contrast floor changed or could not fix. */
   notes: string[];
 }
 
-/** `#rrggbb` lowercased, or null for anything else (defence behind the schema pattern). */
 function hex(v: string | null | undefined): string | null {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
 }
@@ -28,7 +21,6 @@ export function resolveTheme(settings: Settings | null | undefined, mode: ThemeM
   const fallback = `bezel-${mode}`;
   let id = (mode === 'dark' ? settings?.app.dark_theme : settings?.app.light_theme) ?? fallback;
   let def = settings?.themes?.[id] ?? BUILTIN[id];
-  // An unknown id or a theme for the other mode would leave the UI half-themed.
   if (!def || def.base !== mode) {
     id = fallback;
     def = BUILTIN[fallback]!;
@@ -40,7 +32,6 @@ export function resolveTheme(settings: Settings | null | undefined, mode: ThemeM
     if (v && key !== 'accent') ui[key] = v;
   }
   const { notes } = floor({ ...BEZEL_UI[mode], ...ui });
-  // Themes recolour the terminal only (DIRECTION §6.2, #586): the chrome colours feed the floor notes and the terminal fallbacks.
   const vars: Record<string, string> = {};
 
   const base = colors(mode);

@@ -1,4 +1,3 @@
-//! Shared test setup: a `PluginHost` over `FakeCore`, a temp data dir and an in-memory grant store.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -47,7 +46,6 @@ impl Env {
         self.host.dirs().plugins_dir()
     }
 
-    /// Write a plugin directly into the data dir.
     pub fn write_plugin(&self, id: &str, manifest: &str, files: &[(&str, &str)]) -> PathBuf {
         let dir = self.plugins_dir().join(id);
         std::fs::create_dir_all(&dir).unwrap();
@@ -79,7 +77,6 @@ pub fn manifest(id: &str, permissions: &[&str], extra: &str) -> String {
     )
 }
 
-/// Poll a condition (tests only) for up to ~30 s; returns on the first true, so only a real failure waits that long.
 pub async fn wait_for(mut cond: impl FnMut() -> bool) -> bool {
     for _ in 0..3000 {
         if cond() {

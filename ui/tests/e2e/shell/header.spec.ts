@@ -1,4 +1,3 @@
-// The app header (#655): the mark, Home, Terminals with its count, Find work and New; nothing else.
 import { expect, test } from '@playwright/test';
 
 import { boot, cssColor, customChrome } from './helpers';
@@ -22,7 +21,7 @@ test.describe('app header', () => {
     ).toEqual(['header-home', 'header-terminals', 'header-find', 'header-new']);
     await expect(h).toHaveText(/^\s*Kelta\s*Home\s*7\s*Terminals\s*9\s*Find work\s*New work\s*$/);
     expect((await h.boundingBox())!.height).toBe(44);
-    await expect(h.locator('kbd, .k-kbd')).toHaveCount(0); // keys show in tooltips only
+    await expect(h.locator('kbd, .k-kbd')).toHaveCount(0);
     await expect(page.getByTestId('header-find')).toHaveAttribute('title', /^Find work \(.+\)$/);
     await expect(page.getByTestId('header-new')).toHaveAttribute('title', /^New work \(.+\)$/);
     await expect(page.getByTestId('header-terminals')).toHaveAttribute('aria-current', 'page');
@@ -99,7 +98,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-// One line at 900x600, in every language and with the macOS traffic lights over its left end.
 for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
   for (const mac of [false, true]) {
     test.describe(`${locale}${mac ? ', macOS custom chrome' : ''} at 900x600`, () => {

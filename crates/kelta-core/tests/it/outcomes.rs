@@ -1,5 +1,3 @@
-//! #666: Released is recorded once, with the first tag that contains the merge sha.
-
 use std::path::Path;
 use std::process::Command;
 
@@ -30,7 +28,7 @@ async fn released_is_the_first_tag_containing_the_merge_sha() {
     let tmp = tempfile::tempdir().unwrap();
     let p = project("shop", tmp.path());
     let repo = tmp.path().join("repos/shop");
-    std::fs::remove_dir_all(repo.join(".git")).unwrap(); // the fake .git of `project`
+    std::fs::remove_dir_all(repo.join(".git")).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
     git(&repo, &["commit", "-q", "--allow-empty", "-m", "one"]);
     let sha = git(&repo, &["rev-parse", "HEAD"]);
@@ -68,9 +66,6 @@ async fn released_is_the_first_tag_containing_the_merge_sha() {
     assert_eq!(words().await, ["Merged", "Released in v1.21.2"]);
 }
 
-/// #666: a workflow run seen through Claude's hooks is the work item `run-<id>`: its end records Stopped or
-/// Failed (with the error's first line), and a run already held by a ticket item or by a work item of the same
-/// session adds none (Kelta's own runs claim as `<workflow>-<sid>`, never as Claude's `wf_...`).
 #[tokio::test]
 async fn a_claude_run_is_a_work_item_and_records_its_end() {
     let tmp = tempfile::tempdir().unwrap();
@@ -124,7 +119,6 @@ async fn a_claude_run_is_a_work_item_and_records_its_end() {
     assert_eq!(item("run-wf_a1").await.unwrap().state, WorkState::Finished);
     assert!(matches!(item("run-wf_b1").await.unwrap().state, WorkState::Failed { .. }));
 
-    // A ticket item holding the run, or holding the session, makes `run_work` a no-op.
     let held = |id: &str, run_id: Option<&str>, session_ids: Vec<kelta_proto::ids::SessionId>| WorkItem {
         id: WorkItemId::new(id),
         project_id: shop.clone(),

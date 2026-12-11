@@ -16,7 +16,6 @@ mkdir -p "$bins"
 t0=$SECONDS
 phase() { echo "[build.sh] $1: $((SECONDS - t0)) s"; t0=$SECONDS; }
 
-# Sidecars (externalBin): kelta-ctl and the keltad session daemon.
 sidecars=(kelta-ctl keltad)
 # Selecting kelta-desktop (none of its targets: its build script needs the sidecars) unifies dependency features
 # with the app build below, so `tauri build` reuses the shared dependencies instead of compiling them again.

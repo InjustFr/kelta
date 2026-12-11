@@ -1,5 +1,3 @@
-//! In-memory `WorkStore`, `GrantStore`, `TrustStore`.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -76,7 +74,6 @@ impl WorkStore for MemWorkStore {
     async fn steps(&self, id: &WorkItemId) -> Result<Vec<WorkStepStatus>, KeltaError> {
         let steps = self.steps.lock();
         let Some(map) = steps.get(id) else { return Ok(Vec::new()) };
-        // Saga order first, then any unknown steps.
         let mut out: Vec<WorkStepStatus> =
             kelta_proto::model::WORK_STEPS.iter().filter_map(|s| map.get(*s).cloned()).collect();
         out.extend(

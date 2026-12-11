@@ -17,7 +17,6 @@
 </script>
 
 <script lang="ts">
-  // One Home row (#658, #912): two lines. The name above; below it the project line, unbroken to the stations, then status word and time.
   import { t } from '$lib/i18n/index.svelte';
   import { STATE_MARK } from '$lib/state';
   import { InlineConfirm, LineTrack, LineTrunk } from '$lib/ui';
@@ -32,7 +31,6 @@
     selected: boolean;
     target?: boolean;
     time: string;
-    /** The inline confirm's question (⌘⌫ pressed once): it replaces the status. */
     confirm: string | null;
     onselect: () => void;
     onopen: () => void;
@@ -46,7 +44,6 @@
   const track = $derived(trackOf(row));
   const settled = $derived(track?.state === 'merged' || track?.state === 'released');
 
-  // The full title shows after 500 ms of hover: a one-shot, always cleared.
   let tip = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   function hover(on: boolean): void {

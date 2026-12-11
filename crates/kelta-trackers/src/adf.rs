@@ -6,7 +6,6 @@
 
 use serde_json::{Value, json};
 
-/// Render an ADF document (or any ADF node) as Markdown. A bare JSON string is returned as is.
 pub fn adf_to_markdown(doc: &Value) -> String {
     match doc {
         Value::String(s) => s.clone(),
@@ -58,7 +57,6 @@ fn is_inline(t: &str) -> bool {
     )
 }
 
-/// Block-level children joined by blank lines.
 fn blocks(nodes: &[Value]) -> String {
     let parts: Vec<String> = nodes
         .iter()
@@ -75,7 +73,6 @@ fn inlines(nodes: &[Value]) -> String {
             if is_inline(node_type(n)) || n.get("text").is_some() {
                 inline(n)
             } else {
-                // A block where an inline was expected: keep its text on one line.
                 block(n).replace("\n\n", " ").replace('\n', " ")
             }
         })
@@ -121,7 +118,6 @@ fn block(n: &Value) -> String {
             if title.is_empty() { body } else { format!("**{title}**\n\n{body}") }
         }
         "" => String::new(),
-        // Unknown node: never fail, show whatever it holds.
         _ => {
             if let Some(t) = n.get("text").and_then(Value::as_str) {
                 t.to_owned()
@@ -171,7 +167,6 @@ fn list(n: &Value, marker: impl Fn(usize) -> String) -> String {
     lines.join("\n")
 }
 
-/// List item content: children on consecutive lines (a nested list stays attached to its item).
 fn tight(nodes: &[Value]) -> String {
     let parts: Vec<String> = nodes
         .iter()

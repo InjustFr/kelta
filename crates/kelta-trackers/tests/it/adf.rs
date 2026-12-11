@@ -1,5 +1,3 @@
-//! ADF → Markdown snapshots, including unknown and malformed nodes.
-
 use crate::support;
 
 use kelta_trackers::adf::adf_to_markdown;

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The app header (#655, Signal hybrid): the mark, Home and Terminals, then Find work and New. Keys show in
-  // tooltips only. With custom decorations on macOS the traffic lights sit over its left end.
   import { onMount } from 'svelte';
 
   import { dispatch } from '$lib/actions';
@@ -99,7 +97,6 @@
     user-select: none;
   }
 
-  /* The macOS traffic lights. */
   .app-header.lights {
     padding-left: 80px;
   }

@@ -1,5 +1,3 @@
-// Small formatting helpers shared by the kit.
-
 import { msg, t } from '$lib/i18n/index.svelte';
 
 import { macKeymap } from './keymap.svelte';
@@ -59,10 +57,8 @@ export function currentPlatform(): 'macos' | 'linux' {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'macos' : 'linux';
 }
 
-/** Splits a chord (`cmd+shift+k`) into display parts for the platform. `mod` = Cmd / Ctrl, or Super with `keys.linux_modifier = "super"`. */
 export function formatChord(chord: string, platform: 'macos' | 'linux' = currentPlatform()): string[] {
   const table = platform === 'macos' ? MAC_SYMBOLS : LINUX_NAMES;
-  // A bare capital (`V`, `P`) is Shift + the letter: lowercasing alone would show `v` and `V` alike.
   const raw = (/^[A-Z]$/.test(chord) ? `shift+${chord}` : chord)
     .toLowerCase()
     .split('+')
@@ -73,7 +69,6 @@ export function formatChord(chord: string, platform: 'macos' | 'linux' = current
   );
 }
 
-/** "5 min ago" style relative time for stale data labels. */
 export function relativeTime(fromMs: number, nowMs: number = Date.now()): string {
   const s = Math.max(0, Math.round((nowMs - fromMs) / 1000));
   if (s < 45) return t('just now');

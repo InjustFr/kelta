@@ -35,7 +35,6 @@
     visible: boolean;
     focused: boolean;
     zoomed: boolean;
-    /** Two or more panes in the tab: the pane shows its label row. */
     labelled: boolean;
   }
 
@@ -43,8 +42,7 @@
 
   const content = $derived(node.content);
   const session = $derived(content.kind === 'terminal' ? sessions.get(content.session_id) : null);
-  // A silent session emits nothing: the clock re-evaluates its state (Stalled) at render.
-  const now = () => clock.now; // the closure defers the read until the clock exists
+  const now = () => clock.now;
   const paneState = $derived(session ? stateOf(session, now()) : null);
   const clock = stateClock(() => (session ? [[session.id, paneState] as const] : []));
   const loader = $derived(paneComponent(content.kind));
@@ -110,7 +108,7 @@
   }
 
   async function onMenu(id: string): Promise<void> {
-    const at = menu ?? { x: 0, y: 0 }; // read before the first await: Menu closes right after onselect
+    const at = menu ?? { x: 0, y: 0 };
     focus();
     switch (id) {
       case 'right':
@@ -135,7 +133,6 @@
         await dispatch('settings.open', { key: 'terminal.font_size' });
         break;
       case 'lines':
-        // terminal.scrollback.<kind>: shell | claude | editor | tool | setup | custom, as SessionKind
         await dispatch('settings.open', { key: `terminal.scrollback.${session?.kind.type ?? 'shell'}` });
         break;
       case 'terminal-settings':
@@ -214,7 +211,6 @@
         {/if}
       </header>
     {:else}
-      <!-- A one-pane tab draws no header: the pane menu stays reachable from a corner button (UX audit 11). -->
       <IconButton
         class="corner"
         icon="ellipsis"
@@ -308,7 +304,7 @@
     right: 12px;
     z-index: 2;
     opacity: 0;
-    pointer-events: none; /* invisible: clicks reach the pane */
+    pointer-events: none;
   }
 
   .slot:hover :global(.corner),
@@ -317,7 +313,6 @@
     pointer-events: auto;
   }
 
-  /* Flush: no rim, no ring. Focus is the project-colour line across the label row (#552, #576). */
   .pane {
     display: flex;
     flex-direction: column;
@@ -347,7 +342,6 @@
       inset 0 -1px 0 var(--k-border);
   }
 
-  /* Call light (section 4.4): the needs tint, focused or not (focus is the top line). */
   header.asks {
     --k-fg-subtle: var(--k-fg-muted);
     background: var(--k-state-needs-tint);
@@ -394,7 +388,6 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    /* Skeleton only after --k-delay-show, 150 ms (ARCHITECTURE §12.2). */
     animation: k-show var(--k-duration) var(--k-ease) var(--k-delay-show) backwards;
   }
 </style>

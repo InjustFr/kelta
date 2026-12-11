@@ -3,7 +3,6 @@
 
   interface Props {
     tone?: 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'info';
-    /** Render as a small dot (attention indicator) instead of a pill. */
     dot?: boolean;
     title?: string;
     children?: Snippet;
@@ -19,7 +18,6 @@
 {/if}
 
 <style>
-  /* Flat chip: a filled colour pill would compete with the lamps. */
   .k-badge {
     display: inline-flex;
     align-items: center;

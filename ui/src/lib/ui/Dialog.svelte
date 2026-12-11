@@ -8,12 +8,10 @@
 
   interface Props {
     title: string;
-    /** Destructive confirmations use `danger` styling on the title bar. */
     tone?: 'default' | 'danger';
     width?: number;
     onclose: () => void;
     children: Snippet;
-    /** Footer buttons. */
     actions?: Snippet;
   }
 

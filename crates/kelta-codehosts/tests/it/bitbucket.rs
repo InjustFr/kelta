@@ -1,5 +1,3 @@
-//! Bitbucket Cloud code host: Basic / Bearer auth, workspace walk, `next` pagination, request changes.
-
 use crate::support::*;
 use kelta_proto::codehost::{CiState, MyReviewState, ReviewDecision, ReviewKind};
 use kelta_proto::error::ErrorCode;
@@ -23,7 +21,6 @@ async fn api_tokens_are_basic_auth_with_the_account_email() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/user"))
-        // base64("louis@acme.test:tok-123")
         .and(header("authorization", "Basic bG91aXNAYWNtZS50ZXN0OnRvay0xMjM="))
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture_text("bitbucket/user.json")))
         .mount(&server)
@@ -157,7 +154,6 @@ async fn a_rate_limited_repository_fails_the_whole_review_poll() {
     common(&server).await;
     mount(&server, "GET", "/repositories/acme", 200, "bitbucket/repos.json").await;
     mount(&server, "GET", "/repositories/acme/shop/pullrequests", 429, "bitbucket/prs.json").await;
-    // same retries as production, without ~1.75 s of real backoff sleeps
     let policy =
         kelta_http::HttpPolicy { max_backoff: std::time::Duration::from_millis(1), ..Default::default() };
     let h = host_over(http_with("bitbucket-acme", policy), "bitbucket", &server.uri(), secrets_with(TOKEN));
@@ -191,7 +187,6 @@ async fn request_changes_comments_first_then_flags_the_pr_and_refspec_is_the_sou
     h.approve(&r, "abc123def456").await.unwrap();
     assert_eq!(count(&server, "POST", &format!("{pr}/approve")).await, 1);
 
-    // never listed in this process: no ref to fetch
     assert!(h.fetch_refspec(&r, "kelta/pr-7").starts_with("pull-requests/7/"));
     let found = h.find_for_branch("acme/shop", "feature/SHOP-142-limiter").await.unwrap().unwrap();
     assert_eq!(h.fetch_refspec(&found.r#ref, "kelta/pr-7"), "feature/SHOP-142-limiter:kelta/pr-7");

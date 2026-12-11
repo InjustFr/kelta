@@ -27,16 +27,13 @@ function readPage(): SavedPage | null {
   }
 }
 
-/** The open page when this one was loaded: sessionStorage survives a reload, not a restart. */
 export const pageAtLoad = readPage();
 
 export function savePage(): void {
   try {
     if (ui.page) sessionStorage.setItem(PAGE_KEY, JSON.stringify({ ...ui.page, term: ui.pageTerm }));
     else sessionStorage.removeItem(PAGE_KEY);
-  } catch {
-    // storage unavailable: a reload opens on the Home list
-  }
+  } catch {}
 }
 
 export function restorePage(): void {

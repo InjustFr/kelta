@@ -12,7 +12,6 @@ fn unquote(v: &str) -> &str {
     v
 }
 
-/// Token of `host` in a glab config, if stored in plain text.
 pub fn token_from_yaml(text: &str, host: &str) -> Option<String> {
     let mut in_hosts = false;
     let mut host_indent: Option<usize> = None;

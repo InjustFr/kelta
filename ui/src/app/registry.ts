@@ -1,7 +1,3 @@
-// UI registries (BUILD_PLAN §2.4): pane kinds, tab headers, settings sections and sheets map to
-// lazily loaded components. Every view is a dynamic import → its own chunk.
-// Owners replace the stub components; the keys and paths here are frozen.
-
 import { msg } from '$lib/i18n/index.svelte';
 import type { Component } from 'svelte';
 
@@ -12,16 +8,13 @@ export type AnyComponent = Component<any>;
 export type LazyComponent = () => Promise<{ default: AnyComponent }>;
 
 export type PaneKind = PaneContent['kind'];
-/** Pane kinds with a registered view (`empty` is rendered by the shell itself; `welcome` is gone, #587, and loads as Overview). */
 export type RegisteredPaneKind = Exclude<PaneKind, 'empty' | 'welcome'>;
 
-/** Props every pane component receives from the shell's pane host. */
 export interface PaneProps<K extends PaneKind = PaneKind> {
   projectId: string;
   tabId: string;
   paneId: string;
   content: Extract<PaneContent, { kind: K }>;
-  /** Pane is currently visible (inactive tabs are not mounted; zoom hides siblings). */
   visible: boolean;
   focused: boolean;
 }
@@ -37,7 +30,6 @@ export const paneRegistry: Record<RegisteredPaneKind, LazyComponent> = {
   settings: () => import('../views/settings/SettingsPane.svelte'),
   diagnostics: () => import('../views/diagnostics/DiagnosticsPane.svelte'),
   overview: () => import('../views/home/HomePane.svelte'),
-  // The Workflows board is gone (#658): a saved Workflows tab shows Home.
   workflow_board: () => import('../views/home/HomePane.svelte'),
   web: () => import('../views/web-tool/WebToolPane.svelte'),
   plugin_screen: () => import('../views/plugin-screen/PluginScreenPane.svelte'),
@@ -47,7 +39,6 @@ export function paneComponent(kind: PaneKind): LazyComponent | null {
   return kind === 'empty' || kind === 'welcome' ? null : paneRegistry[kind];
 }
 
-/** Session tab components: `work` = a work tab's ⌘. menu host, `info` = the Info drawer on the right (#582). */
 export type TabHeaderKey = 'work' | 'info';
 export interface TabHeaderProps {
   projectId: string;
@@ -58,7 +49,6 @@ export const tabHeaderRegistry: Record<TabHeaderKey, LazyComponent> = {
   info: () => import('../views/work/InfoDrawer.svelte'),
 };
 
-/** Sheets (modal side panels) opened through `ui.openSheet(key, props)`. */
 export type RegisteredSheetKey =
   | 'start_work'
   | 'start_batch'
@@ -83,7 +73,6 @@ export type RegisteredSheetKey =
 export const sheetRegistry: Record<RegisteredSheetKey, LazyComponent> = {
   start_work: () => import('../views/work/StartWorkSheet.svelte'),
   start_batch: () => import('../views/work/BatchStartSheet.svelte'),
-  /** props: { sessionId } (#502) */
   make_work: () => import('../views/work/MakeWorkSheet.svelte'),
   link_ticket: () => import('../views/work/LinkTicketSheet.svelte'),
   create_ticket: () => import('../views/work/CreateTicketSheet.svelte'),
@@ -96,17 +85,11 @@ export const sheetRegistry: Record<RegisteredSheetKey, LazyComponent> = {
   merge: () => import('../views/work/MergeDialog.svelte'),
   fix: () => import('../views/work/FixSheet.svelte'),
   work_dialog: () => import('../views/work/WorkDialog.svelte'),
-  /** props: { projectId } */
   'tracker.source_picker': () => import('../views/tickets/SourcePickerSheet.svelte'),
-  /** props: { ticket } */
   'tickets.move': () => import('../views/tickets/MoveSheet.svelte'),
-  /** props: { ticket: TicketRef } (#417) */
   'tickets.comment': () => import('../views/tickets/CommentDialog.svelte'),
-  /** props: { review: ReviewRef } (#417) */
   'reviews.comment': () => import('../views/reviews/CommentSheet.svelte'),
-  /** props: { ticket, workflows } (#233) */
   workflow_run: () => import('../views/tickets/WorkflowSheet.svelte'),
-  /** Palette `Groom` (#145). */
   groom: () => import('../views/inbox/GroomSheet.svelte'),
 };
 
@@ -136,16 +119,12 @@ export interface SettingsSection {
   id: SettingsSectionId;
   label: string;
   icon: string;
-  /** Owning lane (documentation). */
   owner: 'L4' | 'L8';
-  /** Only shown on this platform. */
   platform?: 'linux' | 'macos';
   load: LazyComponent;
 }
 
-/** Props of a settings section component. */
 export interface SettingsSectionProps {
-  /** Layer being edited (`global` unless a project is selected). */
   layer: 'global' | 'project' | 'repo';
   projectId: string | null;
   repoId: string | null;
@@ -295,7 +274,6 @@ export const settingsSections: readonly SettingsSection[] = [
   },
 ];
 
-/** Props every sheet component receives (`ui.openSheet(key, props)` props are spread in). */
 export interface SheetProps {
   onclose: () => void;
   [key: string]: unknown;

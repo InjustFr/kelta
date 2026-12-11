@@ -92,9 +92,9 @@ describe('projects', () => {
     const last = sidebarRows().at(-1)!;
     selectRow(first.project, first.tab.id);
     expect(walk(1)).toEqual(ids());
-    cycleTab(1); // wraps to the first
+    cycleTab(1);
     expect(at()).toEqual([first.project, first.tab.id]);
-    cycleTab(-1); // wraps to the last
+    cycleTab(-1);
     expect(at()).toEqual([last.project, last.tab.id]);
     expect(walk(-1)).toEqual(ids().reverse());
   });
@@ -122,9 +122,9 @@ describe('projects', () => {
   it('goto N follows the sidebar tab rows, tab next/prev walk every row and wrap around', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
     const at = () => [projects.activeId, currentTab()!.id];
-    gotoRailRow(4); // sidebar rows: shop's 3 tabs, then billing-t1
+    gotoRailRow(4);
     expect(at()).toEqual(['billing', 'billing-t1']);
-    gotoRailRow(10); // no such row: unchanged
+    gotoRailRow(10);
     expect(at()).toEqual(['billing', 'billing-t1']);
     cycleTab(1);
     expect(at()).toEqual(['billing', 'billing-t2']);
@@ -137,7 +137,6 @@ describe('projects', () => {
     expect(at()).toEqual(['shop', 'shop-t1']);
     cycleTab(-1);
     expect(at()).toEqual(['home', 'home-t2']);
-    // From a global view the next row is the first one.
     openView('now');
     cycleTab(1);
     expect([ui.view, ...at()]).toEqual([null, 'shop', 'shop-t1']);
@@ -211,7 +210,7 @@ describe('sessions', () => {
   });
 
   it('opens a background session in a new tab', async () => {
-    const closing = closeFocusedPane(); // shop-p1 (Claude) leaves the layout but keeps running
+    const closing = closeFocusedPane();
     await Promise.resolve();
     confirms.answer('background');
     await closing;

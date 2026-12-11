@@ -99,7 +99,6 @@ describe('nowSections', () => {
       'in_flight',
       'up_next',
     ]);
-    // WaitingUser (idle) never means needs you.
     expect(sections[0]!.rows.map((r) => r.id)).toEqual(['s:s1']);
   });
 
@@ -177,7 +176,6 @@ describe('nowSections', () => {
       'new_comments',
       'conflicts',
     ]);
-    // No watermark to clear it: it keeps today's rows (In review here).
     expect(fix.rows.some((r) => r.id.includes('#12'))).toBe(false);
     expect(sections.find((s) => s.id === 'in_flight')!.rows.some((r) => r.id.includes('#12'))).toBe(true);
   });
@@ -216,7 +214,6 @@ describe('nowSections', () => {
     });
     const all = sections.flatMap((s) => s.rows.map((r) => `${s.id}:${r.id}`));
     expect(all.filter((r) => r.includes('#7') || r.includes('#8') || r.includes('#9'))).toEqual([]);
-    // My PR without a work item and failing checks is a Fix row; a reviewed request is gone.
     const ref = samples.reviewDetail.review.ref;
     expect(all).toContain(`fix:p:${ref.account}:${ref.repo}#10`);
     expect(all.some((r) => r.includes('#11'))).toBe(false);
@@ -292,7 +289,6 @@ describe('nowSections', () => {
         shipping('T-2', 'mine', 'A MEP'),
         shipping('T-3', 'other'),
         ticket('T-4', 'todo'),
-        // A waiting status whose category is done has left Now.
         {
           ...done,
           ticket: { ...done.ticket, status: { ...done.ticket.status, name: 'A MEP' } },
@@ -312,11 +308,9 @@ describe('nowSections', () => {
     ]);
     const waiting = sections.at(-1)!;
     expect(waiting.folded).toBe(true);
-    // The work row carries its ticket's status name; Ship and clean up stays its phase.
     const row = waiting.rows[0]!;
     expect(row.type === 'work' && [row.status, row.phase.section]).toEqual(['A MEPP', 'ship']);
     expect(waitingCount(sections)).toBe(1);
-    // Fix and Up next are my move; Waiting to deploy waits on others (#399).
     expect([zoneCount(sections, 'yours'), zoneCount(sections, 'waiting')]).toEqual([3, 4]);
   });
 
@@ -355,7 +349,6 @@ describe('nowSections', () => {
     ]);
     const row = sections[2]!.rows[0]!;
     expect(row.type === 'work' && [row.status, row.phase.section]).toEqual(['In QA', 'ship']);
-    // needs_you + fix only: In flight is not in the badge.
     expect(waitingCount(sections)).toBe(2);
   });
 
@@ -449,7 +442,6 @@ describe('zones and badge (#399)', () => {
       tickets: [ticket('T-1', 'todo')],
     });
     expect([zoneCount(sections, 'yours'), zoneCount(sections, 'waiting')]).toEqual([8, 1]);
-    // The badge counts what needs me now, not the tickets still to start.
     expect(waitingCount(sections)).toBe(7);
     expect(zoneCount(nowSections(empty), 'yours')).toBe(0);
   });
@@ -473,7 +465,6 @@ describe('zones and badge (#399)', () => {
     });
     const ids = (id: string) => sections.find((s) => s.id === id)?.rows.map((r) => r.id);
     expect(ids('claude')?.sort()).toEqual([claude, starting, run].map((e) => `w:${e.item.id}`).sort());
-    // Waiting for a Claude slot is not Claude working yet.
     expect(ids('in_flight')).toEqual([`w:${queued.item.id}`, `w:${inReview.item.id}`]);
     expect(ids('blocked')).toEqual([`w:${onBlocked.item.id}`]);
     expect(ids('needs_you')).toEqual([`w:${stuckRun.item.id}`]);

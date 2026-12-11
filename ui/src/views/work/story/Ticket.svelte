@@ -18,7 +18,6 @@
 
   let { item, open }: { item: WorkItem; open: boolean } = $props();
 
-  // The context bar loads the detail too; the panel does not rely on it.
   $effect(() => {
     const ref = item.ticket;
     if (ref) untrack(() => void tickets.loadDetail(ref));
@@ -72,7 +71,6 @@
       </div>
       <div class="title">{detail.ticket.title}</div>
       {#if detail.prs.length > 1}
-        <!-- Every PR of the ticket, each in its own work item (#456). -->
         <ul class="criteria" aria-label={t('Pull requests')} data-testid="story-ticket-prs">
           {#each detail.prs as pr (pr.url)}
             <li>

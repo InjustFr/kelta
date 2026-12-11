@@ -1,6 +1,3 @@
-# Hard budgets (ARCHITECTURE §13). Every metric is "lower is better"; `max_macos` overrides `max` on macOS.
-# NVIDIA proprietary on Linux: footprint is informational (+30 % allowed), see docs/user/graphics.md.
-
 [idle-3p10s.footprint_mb]
 max = 250.0
 max_macos = 220.0
@@ -35,7 +32,6 @@ max = 25.0
 [flood.frame_max_ms]
 max = 50.0
 
-# G2: another pane's echo while one pane floods.
 [flood.echo_max_ms]
 max = 50.0
 

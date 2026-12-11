@@ -1,10 +1,3 @@
-//! Work item outcomes (#666): PR opened, CI, merged, released, failed, finished, stopped, recorded
-//! whatever `app.tracker_views` says, and read back after the "Since you looked" cursor.
-//!
-//! Nothing here runs on a timer: `Store::put_item` diffs each write ([`outcomes_of`]), the feeds record
-//! CI and merges where they already publish `pr.ci_changed` / `pr.merged`, and Released is checked in
-//! `check_work_prs` (startup, Now open).
-
 use kelta_proto::error::KeltaError;
 use kelta_proto::events::{BusEvent, bus};
 use kelta_proto::ids::WorkItemId;
@@ -15,10 +8,8 @@ use kelta_proto::model::{
 use crate::Core;
 use crate::store::q;
 
-/// Events returned by one `work_since`.
 const SINCE_LIMIT: u32 = 200;
 
-/// The outcomes a write of `new` over `old` records.
 pub(crate) fn outcomes_of(old: Option<&WorkItem>, new: &WorkItem) -> Vec<WorkStatus> {
     let mut out = Vec::new();
     if let Some(url) = &new.pr_url
@@ -50,7 +41,6 @@ pub(crate) fn outcomes_of(old: Option<&WorkItem>, new: &WorkItem) -> Vec<WorkSta
 }
 
 impl Core {
-    /// "Since you looked": the outcomes after the stored cursor, oldest first.
     pub async fn work_since(&self) -> Result<SinceYouLooked, KeltaError> {
         self.store
             .call(|c| {
@@ -60,12 +50,10 @@ impl Core {
             .await
     }
 
-    /// Leaving Home moves the cursor to `seq` (never back).
     pub async fn work_since_mark(&self, seq: i64) -> Result<(), KeltaError> {
         self.store.call(move |c| q::since_mark(c, seq)).await
     }
 
-    /// Released: the first local tag containing the merge sha of each merged item not yet released.
     pub(crate) async fn check_releases(&self) {
         let rows = self.store.call(|c| q::work_unreleased(c)).await.unwrap_or_default();
         for (id, project, repo_id, sha) in rows {
@@ -86,8 +74,6 @@ impl Core {
         }
     }
 
-    /// A workflow run Kelta saw becomes the work item `run-<run_id>` (#666), unless a ticket claim
-    /// already holds that run. Its end records Finished, Stopped or Failed.
     pub(crate) fn run_work(&self, run: &ClaudeRun) {
         let Some(info) = self.sessions.lock().get(&run.session_id).map(|e| e.info.clone()) else { return };
         let Some(repo) = self
@@ -127,9 +113,6 @@ impl Core {
             let item = core
                 .store
                 .call(move |c| {
-                    // A ticket claim holding this run, or an unfinished item of this session, is its work item
-                    // (Kelta's own runs claim as `<workflow>-<sid>`, never as Claude's `wf_...`). Earlier
-                    // `run-` items of the session are other runs.
                     let claimed = q::work_list(c, None)?.iter().any(|w| {
                         let of_session = w.run.as_ref().and_then(|r| r.session_id.as_ref());
                         w.id != id

@@ -20,10 +20,7 @@
   let { item, onclose, ondone }: Props = $props();
 
   const tracker = $derived(projects.byId(item.project_id)?.tracker);
-  // The board's status_map.done; the flow (#461) moved the ticket on merge when it could.
   const doneTarget = $derived(tracker?.status_map.done ?? null);
-  // Merged / closed on the host: prefilled cleanup (FLOW §4.6). The ticket was already moved on
-  // merge when unambiguous; otherwise the Done status is chosen here, never guessed.
   const ended = $derived(item.state.kind === 'merged' || item.state.kind === 'pr_closed');
   const endDetail = $derived(item.state.kind === 'merged' ? item.state.detail : null);
   const choose = $derived(!!item.ticket && (item.state.kind === 'pr_closed' || endDetail !== null));
@@ -35,7 +32,6 @@
   let removeWorktree = $state(true);
   let deleteBranch = $state(untrack(() => ended));
   let moveDone = $state(true);
-  /** Chosen Done status name; '' leaves the ticket as is. */
   let doneName = $state('');
 
   $effect(() => {

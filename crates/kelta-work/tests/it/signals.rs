@@ -1,6 +1,3 @@
-//! Work item signals and status (FLOW §2.3, §3.6): `review_due` / `claude_replied` from hooks,
-//! field-level writes, `claude_uuid` from hooks (B3), `work_status_all` against `<remote>/<base>` (B4).
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -44,7 +41,6 @@ async fn started(fx: &Fx) -> (Arc<WorkService>, WorkItem, SessionId) {
     (w, item, claude)
 }
 
-/// Polls the store (test-only) until `pred` holds.
 pub(crate) async fn wait_item(fx: &Fx, item: &WorkItem, pred: impl Fn(&WorkItem) -> bool) -> WorkItem {
     for _ in 0..500 {
         let cur = fx.store.get_item(&item.id).await.unwrap().unwrap();
@@ -66,17 +62,14 @@ async fn hooks_set_and_clear_signals() {
     let fx = Fx::new();
     let (w, item, claude) = started(&fx).await;
 
-    // Stop without changes: Claude replied (a question), not "to review".
     fx.core.publish(hook(&claude, "Stop", json!({ "last_assistant_message": "A or B?" })));
     let cur = wait_item(&fx, &item, |w| w.claude_replied).await;
     assert!(!cur.review_due);
     assert_eq!(last_notification(&fx), "SHOP-141: Claude replied");
 
-    // Louis answers: both cleared.
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
     wait_item(&fx, &item, |w| !w.claude_replied).await;
 
-    // Stop with changes (uncommitted): to review, notified only with `claude_done` on (#433).
     std::fs::write(item.worktree.join("login.rs"), "fn login() {}\n").unwrap();
     fx.core.publish(hook(&claude, "Stop", json!({})));
     let cur = wait_item(&fx, &item, |w| w.review_due).await;
@@ -94,11 +87,9 @@ async fn hooks_set_and_clear_signals() {
     assert_eq!(fx.core.notifications().len(), 2);
     assert_eq!(last_notification(&fx), "SHOP-141 ready to review");
 
-    // Mark reviewed clears review_due only.
     let out = w.mark_reviewed(&item.id).await.unwrap();
     assert!(!out.review_due);
 
-    // Heuristic status and hooks of other sessions never set a flag.
     fx.core.publish(
         BusEvent::new(bus::SESSION_STATUS_CHANGED, json!({ "status": "done", "source": "heuristic" }))
             .with_session(claude.clone()),
@@ -110,7 +101,6 @@ async fn hooks_set_and_clear_signals() {
     let cur = wait_item(&fx, &item, |w| w.claude_uuid.as_deref() == Some("after-clear")).await;
     assert!(!cur.review_due && !cur.claude_replied);
 
-    // Finish clears both (a new change: login.rs was reviewed).
     std::fs::write(item.worktree.join("signup.rs"), "fn signup() {}\n").unwrap();
     fx.core.publish(hook(&claude, "Stop", json!({})));
     wait_item(&fx, &item, |w| w.review_due).await;
@@ -131,7 +121,6 @@ async fn looking_at_the_tab_clears_claude_replied() {
     let out = w.seen(&item.id).await.unwrap();
     assert!(!out.claude_replied && !out.review_due);
     assert!(!fx.store.get_item(&item.id).await.unwrap().unwrap().claude_replied);
-    // Already read: a no-op.
     assert!(!w.seen(&item.id).await.unwrap().claude_replied);
 }
 
@@ -141,7 +130,6 @@ async fn claude_at_stamps_when_claude_asks_or_stops() {
     let fx = Fx::new();
     let (_w, item, claude) = started(&fx).await;
     assert!(item.claude_at.is_none());
-    // Idle reminders are not a question.
     fx.core.publish(hook(&claude, "Notification", json!({ "notification_type": "idle_prompt" })));
     fx.core.publish(hook(&claude, "SessionStart", json!({ "session_id": "s2" })));
     let cur = wait_item(&fx, &item, |w| w.claude_uuid.as_deref() == Some("s2")).await;
@@ -184,12 +172,10 @@ async fn status_all_compares_with_remote_base_after_first_push() {
     let (w, item, _) = started(&fx).await;
     let wt = &item.worktree;
 
-    // First push: the branch now has its own upstream.
     std::fs::write(wt.join("a.txt"), "one\ntwo\n").unwrap();
     git(wt, &["add", "a.txt"]);
     git(wt, &["commit", "-q", "-m", "a"]);
     git(wt, &["push", "-q", "-u", "origin", &item.branch]);
-    // main moves on the remote.
     std::fs::write(fx.repo.join("b.txt"), "b\n").unwrap();
     git(&fx.repo, &["add", "b.txt"]);
     git(&fx.repo, &["commit", "-q", "-m", "b"]);
@@ -201,7 +187,6 @@ async fn status_all_compares_with_remote_base_after_first_push() {
     assert_eq!((st.ahead, st.behind), (1, 1), "behind is against origin/main, not the upstream (B4)");
     assert_eq!((st.files, st.insertions, st.deletions, st.dirty), (1, 2, 0, false));
 
-    // Uncommitted work counts (merge base to working tree); within the floor, no new fetch.
     std::fs::write(wt.join("a.txt"), "one\n").unwrap();
     std::fs::write(wt.join("c.txt"), "c\n").unwrap();
     std::fs::write(fx.repo.join("d.txt"), "d\n").unwrap();
@@ -213,7 +198,6 @@ async fn status_all_compares_with_remote_base_after_first_push() {
     assert_eq!(st.behind, 0, "no second fetch within 5 minutes");
     assert_eq!((st.files, st.insertions, st.dirty), (2, 1, true));
 
-    // Deleted outside Kelta: missing, not an error.
     std::fs::remove_dir_all(wt).unwrap();
     assert!(w.status_all().await.unwrap()[&item.id].missing);
 }
@@ -226,16 +210,13 @@ async fn prose_answer_after_a_commit_is_a_reply() {
     std::fs::write(item.worktree.join("a.txt"), "a\n").unwrap();
     git(&item.worktree, &["add", "a.txt"]);
     git(&item.worktree, &["commit", "-q", "-m", "a"]);
-    // Louis looked at the commit (never reviewed, the whole branch would still be to review).
     w.mark_reviewed(&item.id).await.unwrap();
 
-    // "Why did you do X?": Claude answers without touching code, the branch stays ahead of base.
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
     fx.core.publish(hook(&claude, "Stop", json!({})));
     let cur = wait_item(&fx, &item, |w| w.claude_replied).await;
     assert!(!cur.review_due);
 
-    // A new commit after the next prompt is to review again.
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
     wait_item(&fx, &item, |w| !w.claude_replied).await;
     std::fs::write(item.worktree.join("a.txt"), "b\n").unwrap();
@@ -253,13 +234,11 @@ async fn prompt_right_after_stop_wins() {
 
     fx.core.publish(hook(&claude, "Stop", json!({})));
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
-    // Hooks of one session apply in order: once this marker lands, both earlier hooks have.
     fx.core.publish(hook(&claude, "SessionStart", json!({ "session_id": "marker" })));
     let cur = wait_item(&fx, &item, |w| w.claude_uuid.as_deref() == Some("marker")).await;
     assert!(!cur.review_due && !cur.claude_replied);
 }
 
-/// Pushes a new commit to the remote's `refs/pull/87/head` (someone updated the PR).
 fn move_pr_head(fx: &Fx, file: &str) {
     git(&fx.repo, &["fetch", "-q", "origin", "refs/pull/87/head"]);
     git(&fx.repo, &["checkout", "-q", "FETCH_HEAD"]);
@@ -281,7 +260,6 @@ async fn status_all_fast_forwards_a_clean_review_checkout_only() {
     w.status_all().await.unwrap();
     assert!(item.worktree.join("second.txt").exists(), "clean checkout follows the PR head");
 
-    // Dirty: left alone (a fresh service, so the 5 min fetch floor does not hide the case).
     std::fs::write(item.worktree.join("feature.txt"), "my notes\n").unwrap();
     move_pr_head(&fx, "third.txt");
     fx.service().status_all().await.unwrap();
@@ -327,7 +305,6 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     let last = format!("refs/kelta/wi/{}/last", item.id);
     let reviewed = format!("refs/kelta/wi/{}/reviewed", item.id);
 
-    // Claude leaves uncommitted work: the snapshot holds it, the delta is its shape, the full message kept.
     std::fs::write(wt.join("login.rs"), "fn a() {}\nfn b() {}\n").unwrap();
     let long = "x".repeat(500);
     fx.core.publish(hook(&claude, "Stop", json!({ "last_assistant_message": long })));
@@ -337,12 +314,10 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     assert_eq!(cur.claude_message.as_deref(), Some(long.as_str()), "not cut at 200 chars");
     assert_eq!(git(&wt, &["show", &format!("{last}:login.rs")]), "fn a() {}\nfn b() {}");
 
-    // `v`: the delta range (shell without review_args), then in nvim.
     let s = w.diff(&item.id, true, None, None).await.unwrap();
     let base = git(&wt, &["merge-base", "origin/main", "HEAD"]);
     let tip = git(&wt, &["rev-parse", &last]);
     assert_eq!(fx.core.written_text(&s.id), format!("git diff {base} {tip}\r"));
-    // The Story panel's Changes list, and a click on a file: the delta at that file.
     let files = w.delta_files(&item.id).await.unwrap();
     assert_eq!(files.iter().map(|f| (f.path.as_str(), f.insertions)).collect::<Vec<_>>(), [("login.rs", 2)]);
     let s = w.diff(&item.id, true, None, Some("login.rs")).await.unwrap();
@@ -352,14 +327,11 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip}")]));
     w.diff(&item.id, true, None, Some("login.rs")).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip} -- login.rs")]));
-    // A name that would break out of the editor command line opens the whole delta.
     w.diff(&item.id, true, None, Some("a|!rm x")).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", format!("DiffviewOpen {base}..{tip}")]));
-    // `V`: the full diff keeps `<remote>/<base>`.
     w.diff(&item.id, false, None, None).await.unwrap();
     assert_eq!(spawn_args(&fx)["args"], json!(["-c", "DiffviewOpen origin/main"]));
 
-    // `R`: reviewed = last, the row goes.
     let out = w.mark_reviewed(&item.id).await.unwrap();
     assert!(!out.review_due && out.delta.is_none());
     assert_eq!(git(&wt, &["rev-parse", &reviewed]), tip);
@@ -367,13 +339,11 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     assert!(e.message.contains("Nothing new"), "{}", e.message);
     assert!(w.delta_files(&item.id).await.unwrap().is_empty());
 
-    // Done with an empty delta: a reply, never ready for review.
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
     fx.core.publish(hook(&claude, "Stop", json!({})));
     let cur = wait_item(&fx, &item, |w| w.claude_replied).await;
     assert!(!cur.review_due && cur.delta.is_none());
 
-    // Next round: only the new work, lockfiles counted apart, a test file counted.
     fx.core.publish(hook(&claude, "UserPromptSubmit", json!({})));
     std::fs::write(wt.join("Cargo.lock"), "a\nb\nc\n").unwrap();
     std::fs::create_dir_all(wt.join("tests")).unwrap();
@@ -385,7 +355,6 @@ async fn ready_for_review_is_the_delta_since_the_last_look() {
     let d = cur.delta.unwrap();
     assert_eq!((d.lines, d.files, d.tests, d.generated), (3, 2, 1, 7));
 
-    // Finish deletes both refs.
     assert_eq!(refs(&fx, &item).lines().count(), 2);
     let opts = FinishOpts { remove_worktree: true, delete_branch: false, force: true, transition_to: None };
     w.finish(&item.id, opts).await.unwrap();
@@ -417,7 +386,6 @@ async fn a_rebase_never_puts_upstream_code_in_the_delta() {
     wait_item(&fx, &item, |w| w.review_due).await;
     w.mark_reviewed(&item.id).await.unwrap();
 
-    // origin/main gains 500 lines; the branch is rebased onto it.
     git(&wt, &["checkout", "-q", "-b", "upstream", "origin/main"]);
     std::fs::write(wt.join("upstream.txt"), "x\n".repeat(500)).unwrap();
     git(&wt, &["add", "-A"]);
@@ -434,8 +402,6 @@ async fn a_rebase_never_puts_upstream_code_in_the_delta() {
     assert_eq!((d.lines, d.files), (2, 2), "the whole branch, no upstream lines");
 }
 
-/// #666: a task item on a folder with no branch refuses Ship and Push (no `git push` of an empty ref); on a
-/// worktree it follows the branch Claude switches to at Stop, so the branch join finds Claude's PR.
 #[tokio::test]
 async fn a_task_item_refuses_ship_without_a_branch_and_follows_claudes_branch_on_stop() {
     need_git!();

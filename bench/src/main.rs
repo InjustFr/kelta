@@ -1,10 +1,3 @@
-//! kelta-bench (L10): scenarios idle-3p10s, background, cold-start, switch, echo-latency,
-//! ink-redraw, flood, idle-cpu; PSS / phys_footprint samplers; budgets + baseline comparison.
-//!
-//! Memory and CPU scenarios sample the process tree themselves. Scenarios that need in-app timing
-//! (cold-start, switch, echo-latency, ink-redraw, flood) read the metrics the app writes to the
-//! JSON file named by `KELTA_BENCH_MARKS` (see docs/contract-requests/L10.md).
-
 mod budget;
 mod run;
 mod sample;
@@ -45,7 +38,6 @@ fn parse_args(args: &[String]) -> Result<Opts> {
         duration_secs: 120,
         fixtures: bench.join("fixtures"),
         budgets: bench.join("budgets.toml"),
-        // macOS sums phys_footprint, Linux sums PSS: each OS regresses against its own numbers.
         baseline: bench.join(if cfg!(target_os = "macos") {
             "fixtures/baseline-macos.json"
         } else {
@@ -74,7 +66,6 @@ fn parse_args(args: &[String]) -> Result<Opts> {
     Ok(o)
 }
 
-/// Dry run: the idle-3p10s sampler reads the fixture `/proc` tree, the others read canned metrics.
 fn dry_metrics(o: &Opts) -> Result<Metrics> {
     use sample::Probe;
     if o.scenario == "idle-3p10s" {

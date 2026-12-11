@@ -35,7 +35,6 @@ fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().to_path_buf()
 }
 
-/// `kelta-ctl` of this build, else built into a private target dir.
 fn kelta_ctl() -> PathBuf {
     let exe = std::env::current_exe().unwrap();
     let candidate = exe.parent().and_then(Path::parent).unwrap().join("kelta-ctl");
@@ -54,7 +53,6 @@ fn kelta_ctl() -> PathBuf {
     target.join("debug").join("kelta-ctl")
 }
 
-/// The test process env as the login env, minus the vars of an enclosing Claude Code session.
 fn login_env() -> LoginEnv {
     let vars: BTreeMap<String, String> = std::env::vars()
         .filter(|(k, _)| k != "CLAUDECODE" && !k.starts_with("CLAUDE_CODE_") && !k.starts_with("KELTA_"))
@@ -97,7 +95,6 @@ impl Run {
         out
     }
 
-    /// Wait for the `ends`-th SessionEnd and the PTY exit.
     async fn wait_exit(&self, sid: &SessionId, ends: usize) {
         let start = Instant::now();
         loop {
@@ -152,7 +149,6 @@ async fn real_claude_gate_c1() {
     git(&repo, &["push", "-q", "-u", "origin", "main"]);
 
     let mut dirs = Dirs::under(home.path());
-    // Like macOS "Application Support": the hook command must survive a space.
     dirs.bin = home.path().join("data dir").join("bin");
     kelta_core::ctl::install_stable_bin(&kelta_ctl(), &dirs.bin, kelta_proto::VERSION).unwrap();
 
@@ -250,9 +246,6 @@ async fn real_claude_gate_c1() {
         ui.notifications()
     );
 
-    // 2. Kelta's restart of the same session: the work item's restore argv (`--resume <uuid>`, files
-    //    regenerated for this id), still in the worktree; MCP still reaches this session and the
-    //    resumed conversation remembers step 1.
     cfg.update(|s| {
         s.claude.extra_args = vec![
             "-p".into(),
@@ -281,7 +274,6 @@ async fn real_claude_gate_c1() {
     assert!(answer.contains("c1-mcp-ok"), "resumed conversation lost its context: {answer:?}");
     eprintln!("c1: resumed {uuid} in the worktree, answer {answer:?}");
 
-    // 3. Merge, not replace: the project hook ran on both starts; ~/.claude/settings.json untouched.
     let marks = std::fs::read_to_string(&marker).unwrap_or_default();
     assert_eq!(marks.lines().count(), 2, "project SessionStart hook ran alongside Kelta's");
     let after = user_settings.as_ref().and_then(|p| std::fs::read(p).ok());

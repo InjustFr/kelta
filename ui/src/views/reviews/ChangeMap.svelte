@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The change map (#401): on a row, a bar as long as the PR (linear, cut past 2k lines) split by area,
-  // "1.3k lines, 49 files" under it; in the brief, a full-width bar with each area's lines.
   import { t, tn } from '$lib/i18n/index.svelte';
 
   import { AREA_LABEL, AREAS, barOf, kLines, type ChangeMap } from './changemap';
@@ -64,7 +62,6 @@
     min-width: 2px;
   }
 
-  /* Past 2k lines the bar stops at full width with a gap near its end: a cut, not the real length. */
   .capped {
     mask: linear-gradient(
       90deg,

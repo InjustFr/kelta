@@ -1,7 +1,3 @@
-//! Ready for review (#134): every `Stop` snapshots the worktree to `refs/kelta/wi/<id>/last`,
-//! Mark reviewed copies it to `refs/kelta/wi/<id>/reviewed`, and the delta between the two is what
-//! Louis has not looked at yet. Both refs (and `notes`, review notes) go on Finish and on the startup prune.
-
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -16,7 +12,6 @@ use crate::saga::Env;
 
 const PREFIX: &str = "refs/kelta/wi/";
 
-/// `refs/kelta/wi/<id>/<name>` (`last` | `reviewed`).
 pub(crate) fn wi_ref(id: &WorkItemId, name: &str) -> String {
     format!("{PREFIX}{id}/{name}")
 }
@@ -36,7 +31,6 @@ pub(crate) fn numstat(z: &str) -> Vec<(u32, u32, &str)> {
     out
 }
 
-/// A test file by its path (`tests/`, `__tests__/`, `*.test.*`, `*_test.*`, `test_*`...).
 fn is_test(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
     let name = p.rsplit('/').next().unwrap_or(&p);
@@ -45,7 +39,6 @@ fn is_test(path: &str) -> bool {
         || name.starts_with("test_")
 }
 
-/// The chip of a delta: real lines/files/tests, and generated lines apart.
 pub(crate) fn shape(entries: &[(u32, u32, &str)], generated: impl Fn(&str) -> bool) -> ReviewDelta {
     let mut d = ReviewDelta::default();
     for &(a, del, path) in entries {
@@ -75,8 +68,6 @@ fn glob_set(globs: &[String]) -> GlobSet {
     b.build().unwrap_or_else(|_| GlobSet::empty())
 }
 
-/// Paths that are lockfiles or generated: `ignore_globs` (full path or file name), or the
-/// `linguist-generated` / `-diff` attributes.
 async fn generated_paths(
     wt: &Path,
     paths: &[&str],
@@ -91,7 +82,6 @@ async fn generated_paths(
     if paths.is_empty() {
         return Ok(out);
     }
-    // shortcut: paths go on the command line; a delta of tens of thousands of files would need --stdin.
     let mut args = vec!["check-attr", "-z", "linguist-generated", "diff", "--"];
     args.extend_from_slice(paths);
     let attrs = git::run_ok(wt, &args, LOCAL_TIMEOUT).await?;
@@ -104,7 +94,6 @@ async fn generated_paths(
     Ok(out)
 }
 
-/// Per-file numstat of `from..to`, lockfiles and generated files flagged by the chip's rules.
 pub(crate) async fn delta_files(
     wt: &Path,
     from: &str,
@@ -127,14 +116,12 @@ pub(crate) async fn delta_files(
         .collect())
 }
 
-/// Deletes the `last` / `reviewed` refs of `id` (Finish), so their objects can be collected.
 pub(crate) async fn delete_refs(repo: &Path, id: &WorkItemId) {
     for name in ["last", "reviewed", "notes"] {
         let _ = git::run(repo, &["update-ref", "-d", &wi_ref(id, name)], LOCAL_TIMEOUT).await;
     }
 }
 
-/// Startup prune: deletes the refs of every work item not in `keep` (finished or gone).
 pub(crate) async fn prune_refs(repo: &Path, keep: &HashSet<String>) -> Result<(), KeltaError> {
     let out = git::run_ok(repo, &["for-each-ref", "--format=%(refname)", PREFIX], LOCAL_TIMEOUT).await?;
     for r in out.stdout.lines() {
@@ -147,9 +134,6 @@ pub(crate) async fn prune_refs(repo: &Path, keep: &HashSet<String>) -> Result<()
 }
 
 impl WorkService {
-    /// What Louis last looked at: the `reviewed` ref, else the merge base with the base branch
-    /// (nothing reviewed yet, or the branch was rebased since: `reviewed` holds the old base, so
-    /// diffing against it would show upstream code), else HEAD.
     pub(crate) async fn reviewed_base(&self, env: &Env, item: &WorkItem) -> Result<String, KeltaError> {
         let wt = &item.worktree;
         let reviewed = git::rev(wt, &wi_ref(&item.id, "reviewed")).await?;
@@ -175,8 +159,6 @@ impl WorkService {
         }
     }
 
-    /// `Stop`: snapshots the worktree to `last`, then the shape of `reviewed..last`; `None` when
-    /// nothing changed since Louis's last look.
     pub(crate) async fn stop_delta(
         &self,
         env: &Env,
@@ -203,8 +185,6 @@ impl WorkService {
         Ok(Some(shape(&entries, |p| generated.contains(p))))
     }
 
-    /// `work_delta_files`: the files of `reviewed..last`, from the refs `Stop` writes; empty before
-    /// Claude's first `Stop` or with the worktree gone.
     pub(crate) async fn delta_files_impl(&self, id: &WorkItemId) -> Result<Vec<DeltaFile>, KeltaError> {
         let item = self.load(id).await?;
         let wt = &item.worktree;
@@ -241,7 +221,6 @@ impl WorkService {
         Ok(crate::notes::file_diffs(&out.stdout))
     }
 
-    /// Mark reviewed: `reviewed` = `last` (a fresh snapshot when Claude never stopped yet).
     pub(crate) async fn stamp_reviewed(&self, item: &WorkItem) -> Result<(), KeltaError> {
         let wt = &item.worktree;
         let last = wi_ref(&item.id, "last");
@@ -293,7 +272,6 @@ mod tests {
         sh(&["add", "-A"]).await;
         sh(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"]).await;
         let base = sh(&["rev-parse", "HEAD"]).await;
-        // A rename with one edit, a binary file, an untracked test and lockfile: only the snapshot has them.
         std::fs::rename(wt.join("old.rs"), wt.join("new.rs")).unwrap();
         std::fs::write(wt.join("new.rs"), format!("{body}line 20\n")).unwrap();
         std::fs::write(wt.join("logo.png"), [0u8, 159, 146, 150, 0, 1]).unwrap();

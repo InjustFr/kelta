@@ -1,7 +1,3 @@
-// Pure geometry of a layout tree (ARCHITECTURE §5.1): pane rectangles and gutters in the unit
-// square. The renderer positions every pane absolutely from these numbers (flat DOM keyed by pane
-// id), so a pane's DOM — and the terminal inside it — survives splits, closes and zoom.
-
 import type { LayoutNode, PaneId, SplitDir } from '$lib/gen';
 import {
   equalRatios,
@@ -18,14 +14,10 @@ export interface PlacedPane {
 }
 
 export interface Gutter {
-  /** Path of the split node this gutter belongs to. */
   path: NodePath;
-  /** The gutter sits between children `index` and `index + 1`. */
   index: number;
   dir: SplitDir;
-  /** Gutter line in the unit square (zero width for row splits, zero height for column splits). */
   line: Rect;
-  /** Rectangle of the whole split node (to convert pixel drags into ratio deltas). */
   split: Rect;
 }
 
@@ -68,7 +60,6 @@ export function layoutGeometry(root: LayoutNode): Geometry {
   return { panes, gutters };
 }
 
-/** The zoomed pane fills the area; every other pane is hidden. */
 export function applyZoom(geometry: Geometry, zoomed: PaneId | null): Geometry {
   if (!zoomed || !geometry.panes.some((p) => p.pane.id === zoomed)) return geometry;
   return {
@@ -79,10 +70,6 @@ export function applyZoom(geometry: Geometry, zoomed: PaneId | null): Geometry {
   };
 }
 
-/**
- * Pane under the point (`x`, `y` in the unit square) and the zone a dragged pane would take: the
- * nearest edge, or the centre in the middle half. `area` is the part of the pane the drop indicator covers.
- */
 export function dropTarget(
   panes: readonly PlacedPane[],
   x: number,

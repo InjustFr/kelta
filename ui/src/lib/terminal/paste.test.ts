@@ -27,7 +27,6 @@ describe('sanitizePaste', () => {
   });
 
   it('strips deeply nested markers in linear time', () => {
-    // Sized so a quadratic version needs minutes: the generous bound only trips on that, not on load spikes.
     const depth = 100_000;
     const nested = '\x1b[2'.repeat(depth) + '00~'.repeat(depth);
     const start = performance.now();

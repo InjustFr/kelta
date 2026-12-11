@@ -1,5 +1,3 @@
-// Local tags (#349) on the IPC mock: created in Settings, put on a ticket and a PR from their rows,
-// shown as chips, filtered by from the toolbar; tagging only reads and writes the tag set (`tags_get`, `tags_set`).
 import { expect, test } from '@playwright/test';
 
 import { boot, callLog, dispatch, withTracker } from '../shell/helpers';
@@ -24,8 +22,6 @@ test('a tag made in Settings goes on a ticket and a PR and filters the list', as
   await page.keyboard.press('t');
   await page.getByRole('menu', { name: 'Tags' }).getByRole('menuitem', { name: 'retest' }).click();
   await expect(row.locator('[data-tag="retest"]')).toBeVisible();
-  // Only the tag calls count: the List click's tracker load and its layout save (debounced 500 ms,
-  // layout.svelte.ts:14) land in this window under load (#485).
   expect(
     (await callLog(page))
       .slice(before)

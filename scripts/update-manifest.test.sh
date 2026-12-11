@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Self-test for update-manifest.sh: the macOS entry (Apple silicon), Linux entries
-# only for built AppImages, and a refusal when a bundle has no `.sig`.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 tmp=$(mktemp -d)

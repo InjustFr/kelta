@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Local tags (#349): create, rename / recolour (a rename keeps the tag on its items), delete
-  // everywhere after a confirmation. Kept in Kelta's own state, not in a settings layer.
   import { t, tn } from '$lib/i18n/index.svelte';
   import type { SettingsSectionProps } from '$app/registry';
   import { tags } from '$lib/stores';
@@ -18,7 +16,6 @@
 
   let props: SettingsSectionProps = $props();
 
-  /** The tag being edited, by name (a list that shifts under the form cannot retarget it), and the new-tag form. */
   let editing = $state<string | null>(null);
   let adding = $state(false);
   let name = $state('');

@@ -89,7 +89,7 @@ describe('settings copy table', () => {
       'work.finish_first',
       'work.default_template',
     ]);
-    const saved = COPY.tickets!; // not inject(): its afterEach would delete the real entry
+    const saved = COPY.tickets!;
     COPY.tickets = { ...saved, platform: 'linux' };
     try {
       onOs('MacIntel');
@@ -123,7 +123,6 @@ describe('settings copy table', () => {
       const missing = new Set<string>();
       for (const s of COPY_DONE) {
         const roots = SECTION_ROOTS[s] ?? [];
-        // mirrors SectionForm: a lone root group shows its children, not itself
         const min = roots.length === 1 && fieldKind(schema.properties![roots[0]!]!) === 'group' ? 2 : 1;
         for (const leaf of leafFields(schema, roots))
           for (let i = min; i <= leaf.segs.length; i++) {
@@ -153,7 +152,6 @@ describe('Settings → Notifications (#472)', () => {
     await settings.load();
     const r = render(Notifications, { layer: 'global', projectId: null, repoId: null });
     await waitFor(() => expect(r.container.querySelector('[data-path]')).toBeTruthy());
-    // the editor's first load must land before a click, or it overwrites the write
     await waitFor(() => expect(controls.calls.some((c) => c.cmd === 'settings_layer_get')).toBe(true));
     return r;
   };
@@ -189,10 +187,10 @@ describe('Settings → Notifications (#472)', () => {
     await fireEvent.click(master());
     await waitFor(() => expect(sw('notifications.claude_blocked').disabled).toBe(true));
     for (const p of EVENTS) expect(sw(p).disabled).toBe(true);
-    expect(reset()).toBeNull(); // no Reset on a row another setting disabled (#482)
+    expect(reset()).toBeNull();
     for (const i of row(container, 'notifications.quiet_hours').querySelectorAll('input[type="time"]'))
       expect((i as HTMLInputElement).disabled).toBe(true);
-    await waitFor(() => expect(master().disabled).toBe(false)); // never disabled by its own dependents
+    await waitFor(() => expect(master().disabled).toBe(false));
     await fireEvent.click(master());
     await waitFor(() => expect(sw('notifications.claude_blocked').disabled).toBe(false));
     await waitFor(() => expect(reset()).toBeTruthy());
@@ -368,7 +366,7 @@ describe('Settings → Keys (#482)', () => {
 
 describe('Settings → General', () => {
   it('Window keys sit under Appearance and Startup & quit; settings.open { section: "window" } lands on General', async () => {
-    const { container, unmount } = await renderForm('general', ['app.dark_theme', 'app.light_theme']); // as General.svelte
+    const { container, unmount } = await renderForm('general', ['app.dark_theme', 'app.light_theme']);
     expect(
       [...container.querySelectorAll('[data-testid="copy-group"] h3')].map((h) => h.textContent),
     ).toEqual(['Workspace', 'Appearance', 'Startup & quit', 'Updates']);

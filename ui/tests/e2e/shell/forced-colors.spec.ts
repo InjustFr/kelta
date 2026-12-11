@@ -1,4 +1,3 @@
-// Forced colors (#850): selection, focus and target markers stay drawn without box-shadows.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { boot, dispatch, SESSIONS } from './helpers';

@@ -1,4 +1,3 @@
-// Settings › Terminal › Colours theme picker (#229, #586): picking a card recolours the terminal without a reload; the interface keeps its own tokens.
 import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch } from '../shell/helpers';
@@ -44,7 +43,6 @@ test('picking Dracula in Terminal › Colours recolours the terminal, not the UI
     )
     .toBe('rgb(40, 42, 54)');
 
-  // The slots are global-only: other layers get a note instead of the picker.
   await dispatch(page, 'settings.open', { section: 'projects' });
   await page.locator('[data-project-id="shop"]').getByTestId('applies-to').click();
   await page.getByRole('menuitem', { name: /^Shop(?! ›)/ }).click();
@@ -109,7 +107,7 @@ test('an imported theme with one flat surface adds no UI floor notes and recolou
 
   const card = page.getByRole('listbox', { name: /Dark theme/ }).locator('[data-theme-id="flat-moon"]');
   await expect(card).toHaveAttribute('aria-selected', 'true');
-  await expect(card.getByTestId('theme-note')).toHaveCount(0); // UI floor notes: the interface never takes theme colours
+  await expect(card.getByTestId('theme-note')).toHaveCount(0);
   const css = (name: string) =>
     page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
   await expect.poll(() => css('--k-term-bg')).toBe(flat);

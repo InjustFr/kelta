@@ -1,6 +1,3 @@
-//! Permission matrix (PLUGINS §5/§7): every `PluginMethod` without its permission is
-//! `PermissionDenied`; with the permission granted it is not.
-
 use crate::common;
 
 use kelta_proto::ErrorCode;
@@ -117,7 +114,6 @@ async fn dynamic_permissions_check_their_argument() {
         (ErrorCode::PermissionDenied, json!("events:pr.*"))
     );
     assert!(call(PluginMethod::EventsSubscribe, json!({ "names": ["session.bell"] })).await.is_ok());
-    // net.fetch reaches CoreApi::http_fetch once allowed (FakeCore has no network).
     let e = call(PluginMethod::NetFetch, json!({ "url": "https://api.example.com/x" })).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::Network);
     assert!(env.core.call_names().contains(&"http_fetch"));
@@ -196,7 +192,7 @@ async fn disabled_plugins_cannot_open_screens_or_call() {
 
 #[tokio::test]
 async fn kv_is_gated_capped_and_namespaced() {
-    const KV_VALUE_CAP: usize = 64 * 1024; // screens::KV_VALUE_CAP / KV_QUOTA (PLUGINS §7)
+    const KV_VALUE_CAP: usize = 64 * 1024;
     const KV_QUOTA: usize = 1024 * 1024;
     let env = common::Env::new();
     let mut open = Vec::new();

@@ -9,7 +9,7 @@ test('no tab list or tool strip in the view header; a work tab shows its key in 
   await expect(page.getByTestId('view-header-title')).toContainText('SHOP-142');
   await expect(bar.locator('[role="tab"]')).toHaveCount(0);
   await expect(page.getByTestId('tool-strip')).toHaveCount(0);
-  await expect(bar.locator('button')).toHaveCount(1); // native decorations: just Info
+  await expect(bar.locator('button')).toHaveCount(1);
   await expect(bar.getByRole('button', { name: 'Info' })).toBeVisible();
 });
 
@@ -18,7 +18,6 @@ test('a sidebar row closes with a middle click, after the tab confirm', async ({
   await boot(page);
   const rows = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
   await rows.nth(1).click({ button: 'middle' });
-  // The Shell tab runs sessions, so close asks first.
   await page.getByRole('button', { name: 'Close tab, keep sessions' }).click();
   await expect(rows).toHaveCount(2);
 });

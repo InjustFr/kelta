@@ -54,13 +54,11 @@ describe('missing tools', () => {
 });
 
 describe('tools.open', () => {
-  /** Shop active, its active tab tied to `workItemId`; returns the controls and a pty tool id. */
   async function inTab(workItemId: string | null) {
     const m = setup();
     ui.view = null;
     layout.byProject = {};
     tools.byProject = {};
-    // No fixture tool instances: every instance comes from these opens.
     m.state.sessions = m.state.sessions.filter((s) => s.kind.type !== 'tool');
     await projects.load();
     await sessions.load();
@@ -68,7 +66,6 @@ describe('tools.open', () => {
     tab!.work_item_id = workItemId;
     await Promise.all([layout.ensure('shop'), tools.load('shop')]);
     const id = m.state.tools.find((t) => t.kind === 'pty')!.id;
-    // The layout edits stay local: saved, never reloaded over (a reload would drop the zoom).
     const open = async (ctx?: object) => {
       await dispatch('tools.open', { tool_id: id, ...(ctx ? { ctx } : {}) });
       await Promise.all([sessions.load(), layout.flush()]);
@@ -77,7 +74,6 @@ describe('tools.open', () => {
     return { m, id, open, opens };
   }
 
-  /** The focused pane's session, when it is a tool's. */
   const frontTool = () => {
     const sid = focusedPane() ? paneSession(focusedPane()!) : null;
     return sid && sessions.get(sid)?.kind.type === 'tool' ? sid : null;
@@ -99,19 +95,16 @@ describe('tools.open', () => {
     expect(currentTab()!.id).toBe(tab.id);
     expect(currentTab()!.zoomed_pane).toBe(focusedPane()!.id);
 
-    // Pressed again in front: back to the previous layout, the session keeps running.
     await open();
     expect(allPanes(currentTab()!.root).map((p) => p.id)).toEqual(before);
     expect([currentTab()!.zoomed_pane, frontTool()]).toEqual([null, null]);
     expect(sessions.get(sid)?.lifecycle).toBe('live');
 
-    // Again: the same session comes back zoomed, no second open.
     await open();
     expect(opens()).toHaveLength(1);
     expect(frontTool()).toBe(sid);
     expect(currentTab()!.zoomed_pane).toBe(focusedPane()!.id);
 
-    // Esc Esc (`tools.hide`) hides it too.
     await dispatch('tools.hide');
     expect(frontTool()).toBeNull();
   });
@@ -124,7 +117,7 @@ describe('tools.open', () => {
     await open();
     expect(opens()[0].args).toMatchObject({ placement: 'split_right' });
     expect(currentTab()!.id).toBe(tab);
-    await open(); // hides it
+    await open();
     await open({ work_item_id: 'W2' });
     expect(opens()).toHaveLength(2);
   });
@@ -168,7 +161,6 @@ describe('tools.open', () => {
     expect(opens()[0].args).toMatchObject({ project_id: 'home', ctx: { work_item_id: null } });
   });
 
-  /** The pty tool now takes a project (`{project.root}` in a template). */
   async function needsProject() {
     const t = await inTab('W1');
     t.m.state.tools.find((x) => x.id === t.id)!.needs_project = true;
@@ -249,7 +241,6 @@ describe('tools.open', () => {
 });
 
 describe('tool scope', () => {
-  /** Shop active on a W1 tab, no tool instance yet, the pty tool set to `scope`. */
   async function scoped(scope: ToolScope) {
     const m = createMockTransport();
     setTransport(m.transport);
@@ -327,7 +318,7 @@ describe('tool scope', () => {
     Object.assign(web, { scope: 'user', needs_project: false });
     await tools.load('shop');
     ui.view = 'now';
-    noteFocus({ project: GLOBAL, tab: 'now', pane: 'now' }); // what the shell records
+    noteFocus({ project: GLOBAL, tab: 'now', pane: 'now' });
     await dispatch('tools.open', { tool_id: 'sl-web' });
     await layout.load('home');
     expect(opens()[0].args).toMatchObject({ project_id: 'home', placement: 'new_tab' });

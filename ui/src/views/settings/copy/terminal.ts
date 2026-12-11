@@ -2,7 +2,6 @@ import { msg } from '$lib/i18n/index.svelte';
 
 import type { CopyTable } from './index';
 
-// Groups in the order the form shows them; each group's keys take consecutive `order`s.
 const TEXT = msg('Text');
 const CURSOR = msg('Cursor');
 const CLIPBOARD = msg('Clipboard');
@@ -65,7 +64,6 @@ export default {
     group: CLIPBOARD,
     order: 21,
   },
-  // no 'clipboard' keyword: the label has the word, and the keyword would rank it above copy_on_select
   'terminal.osc52': {
     label: msg('Let programs copy to the clipboard'),
     help: msg(
@@ -174,7 +172,6 @@ export default {
       none: { label: msg('Off') },
     },
   },
-  // Advanced (lib/sections.ts ADVANCED): no group, the collapsed block lists them in ADVANCED order.
   'terminal.keyboard_protocol': {
     label: msg('Keyboard protocol'),
     help: msg(

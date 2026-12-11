@@ -1,4 +1,3 @@
-// The tracker views' five line stations (#650); Home's lanes draw a workflow's own steps instead.
 export const LINE_STAGES = ['plan', 'build', 'review', 'ship', 'done'] as const;
 export type LineStage = (typeof LINE_STAGES)[number];
 export type LineState = 'working' | 'needs' | 'failed' | 'merged' | 'released' | 'paused' | 'ended';

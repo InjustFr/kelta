@@ -1,6 +1,3 @@
-// Run a saved workflow on a ticket (#233) on the IPC mock: `w` in the detail, the picker, the run in
-// a background tab, the toast's Open, the ticket row's run chip, and the run's live view (#272),
-// in the Info drawer of its session's tab (#582).
 import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -10,13 +7,12 @@ test.beforeEach(({ page }) => withTracker(page));
 test('detail w: the run opens a background tab, the toast opens its session', async ({ page }) => {
   await boot(page);
   await dispatch(page, 'tickets.open', { project_id: 'shop' });
-  await page.getByRole('tab', { name: 'List' }).click(); // the mock layout opens the board
+  await page.getByRole('tab', { name: 'List' }).click();
   const row = page.locator('[data-key="jira-acme:SHOP-151"]');
   await row.locator('.k-row-key').click();
-  await page.keyboard.press('g'); // Enter starts work now (#417); g opens the detail
+  await page.keyboard.press('g');
   const detail = page.getByTestId('ticket-detail');
   await expect(detail.getByRole('heading', { level: 1 })).toHaveText('Checkout: show tax breakdown');
-  // The opened detail is saved first: a backend layout change drops a pending local save.
   await page.evaluate(() => window.__kelta!.stores.layout.flush());
   await detail.focus();
   await page.keyboard.press('w');
@@ -30,9 +26,7 @@ test('detail w: the run opens a background tab, the toast opens its session', as
   const [run] = await callsOf(page, 'workflow_run');
   expect(run?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, workflow: 'kelta-ticket-pass' });
   await expect(detail).toBeFocused();
-  // The run's Claude has no work item: a row of its own (#435), listed once the Terminals view shows.
   const tab = page.locator('[data-testid="sidebar-tab"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
-  // The row puts the run with Claude and names it in its tooltip (#400); the detail names it too.
   await expect(row).toHaveAttribute('title', /kelta-ticket-pass · Starting/);
   await expect(detail.locator('[data-run]')).toContainText('kelta-ticket-pass · Starting');
 
@@ -40,19 +34,15 @@ test('detail w: the run opens a background tab, the toast opens its session', as
     const args = window.__kelta!.stores.toasts.list.at(-1)!.toast.action!.args as { session_id: string };
     return args.session_id;
   });
-  // Open (the toast's action, now dismissed) reveals the session's pane.
   await dispatch(page, 'session.reveal', { session_id: sid });
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);
 
-  // #272: the drawer lists phases and agents, live. The run chip left the chrome (#574);
-  // #582: they are in the Info drawer of the session's tab.
-  // #392: the run claimed the ticket, whose row has no tab (#452), so the sidebar shows no run line.
   await expect(tab).toHaveCount(1);
   await dispatch(page, 'info.toggle');
   const sheet = page.getByTestId('info-drawer').getByTestId('workflow-runs');
-  await expect(page.getByTestId('pane')).toHaveCount(1); // the run's terminal; its runs are in the drawer
+  await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const agents = sheet.getByTestId('workflow-agent');
   await expect(agents).toHaveText(['●pick']);

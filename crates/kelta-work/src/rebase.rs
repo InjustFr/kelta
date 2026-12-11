@@ -1,11 +1,3 @@
-//! Rebase and push of a work item (FLOW §4.4, §4.5): never drop someone else's commits.
-//!
-//! `RebaseState{pre_head, remote_sha}` records HEAD and the remote branch tip before a rebase.
-//! Force push is allowed only for an own rewrite: `remote_sha` is in `pre_head` but not in HEAD,
-//! and the lease pins the remote to `remote_sha`. Without a recorded state, a rewrite made with plain
-//! git counts as own when the worktree's HEAD reflog holds the remote tip. Anything else on the remote is counted by
-//! `GitStatus.remote_new` and gets "Rebase onto {remote}/{branch}" instead.
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -16,15 +8,12 @@ use kelta_proto::model::{RebaseOnto, RebaseOp, RebaseState, WorkItem, WorkKind, 
 use crate::fixloop::refuse_if_busy;
 use crate::{WorkService, git};
 
-/// A rebase runs hooks and may replay many commits; bounded anyway.
 const REBASE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 fn reason(e: KeltaError, reason: &str) -> KeltaError {
     e.with_detail(serde_json::json!({ "reason": reason }))
 }
 
-/// Re-read a recorded rebase from git: stopped → conflicts and progress; finished or aborted →
-/// kept (without progress) only while the remote tip is not in HEAD, i.e. a force push is pending.
 pub(crate) async fn reread(wt: &Path, st: Box<RebaseState>) -> Result<Option<Box<RebaseState>>, KeltaError> {
     if let Some((conflicts, step, total)) = git::rebase_progress(wt).await? {
         return Ok(Some(Box::new(RebaseState { conflicts, step, total, ..*st })));
@@ -36,9 +25,6 @@ pub(crate) async fn reread(wt: &Path, st: Box<RebaseState>) -> Result<Option<Box
     Ok(pending.then(|| Box::new(RebaseState { conflicts: Vec::new(), step: 0, total: 0, ..*st })))
 }
 
-/// `GitStatus.diverged`, with the lease sha: HEAD dropped the fetched remote tip by an own rewrite
-/// (FLOW §4.4 step 5). The tip is the recorded `remote_sha` and in `pre_head`, or, for a rewrite
-/// made with plain git (`commit --amend`, `rebase -i`), HEAD once pointed at it.
 pub(crate) async fn diverged(
     wt: &Path,
     remote_ref: &str,
@@ -58,8 +44,6 @@ pub(crate) async fn diverged(
     Ok((recorded || git::in_head_reflog(wt, &tip).await?).then_some(tip))
 }
 
-/// `GitStatus.remote_new`: commits on `<remote>/<branch>` that neither HEAD nor the pre-rebase
-/// HEAD contains (suggestion commits, Update branch, a teammate).
 pub(crate) async fn remote_new(
     wt: &Path,
     remote_ref: &str,
@@ -75,7 +59,6 @@ pub(crate) async fn remote_new(
 }
 
 impl WorkService {
-    /// Re-read the item's rebase state and persist it when git says something else.
     pub(crate) async fn refresh_rebase(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {
         let item = self.load(id).await?;
         let Some(st) = item.rebase.clone().filter(|_| item.worktree.is_dir()) else { return Ok(item) };
@@ -140,7 +123,6 @@ impl WorkService {
                     .await?
                     .ok_or_else(|| KeltaError::internal("HEAD does not resolve"))?;
                 let remote_sha = git::rev(wt, &remote_ref).await?;
-                // A second rebase before the force push keeps the HEAD that still holds the remote tip.
                 let pre_head = match &item.rebase {
                     Some(prev) if prev.remote_sha == remote_sha => prev.pre_head.clone(),
                     _ => head,
@@ -223,7 +205,6 @@ impl WorkService {
             Some(st) => reread(wt, st).await?,
             None => None,
         };
-        // Write only the field this operation owns (hooks may have updated the item meanwhile).
         self.update(id, |w| {
             w.rebase = new;
             true
@@ -231,7 +212,6 @@ impl WorkService {
         .await
     }
 
-    /// `work_push`: plain push, or force push over an own rewrite only (lease on `remote_sha`).
     pub(crate) async fn push_impl(&self, id: &WorkItemId, force: bool) -> Result<WorkItem, KeltaError> {
         let lock = self.item_lock(id);
         let _guard = lock.try_lock().map_err(|_| KeltaError::conflict("work item is busy"))?;
@@ -263,8 +243,6 @@ impl WorkService {
             None
         };
         let args: Vec<String> = match &lease {
-            // `--force-if-includes` is a no-op next to an explicit lease value; kept as a second
-            // guard should the lease ever be given without one.
             Some(sha) => vec![
                 "push".into(),
                 format!("--force-with-lease={branch}:{sha}"),
@@ -277,7 +255,6 @@ impl WorkService {
         };
         let code = self.push_pane(&env, &mut item, &j, args).await?;
         if code != 0 {
-            // Read-only diagnosis: fetch what the remote has now, then explain the refusal.
             let timeout = Duration::from_secs(u64::from(env.settings.worktree.fetch_timeout_secs.max(1)));
             let fetched = git::fetch(&env.repo.path, &remote, &[&branch], timeout).await.is_ok();
             let tip = git::rev(&wt, &remote_ref).await?;

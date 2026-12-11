@@ -1,7 +1,3 @@
-// Navigation and layout operations behind the shell actions: switching projects, revealing
-// sessions, splitting, zooming and closing panes and tabs. Every function works on the stores and
-// the pure layout ops; none of them touches a process except the explicit `kill` paths.
-
 import { t, tn } from '$lib/i18n/index.svelte';
 import type {
   Layout,
@@ -63,26 +59,19 @@ import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
 import { paneIcon, sessionTitle } from './labels';
 
-// ---- projects -------------------------------------------------------------------------------
-
-/** Rail order: open projects in list order, Home last. `project.goto.N` follows this order. */
 export function railProjects(): ProjectInfo[] {
   const open = projects.list.filter((p) => p.open);
   return [...open.filter((p) => !p.builtin), ...open.filter((p) => p.builtin)];
 }
 
-// shortcut: the active project's tool list (Home's in a global view) until #237 slice 6 makes the
-// list global; then read that one.
 export function railToolsOf(): ProjectId {
   return projects.activeId ?? 'home';
 }
 
-/** The tools in config order: `tool.goto.N` opens tool N, the palette lists them. */
 export function railTools(): ToolInfo[] {
   return tools.list(railToolsOf());
 }
 
-/** Renames a session after a prompt (pane label menu, `session.rename`). */
 export async function renameSession(s: SessionInfo): Promise<void> {
   const name = await prompts.ask({ title: t('Rename session'), label: t('Name'), value: s.name });
   if (name && name.trim() && name !== s.name) {
@@ -90,13 +79,8 @@ export async function renameSession(s: SessionInfo): Promise<void> {
   }
 }
 
-/**
- * Restarts a session (pane label menu, `session.restart`). A live one asks first: the restart
- * kills the process. Without an attached terminal view (nobody to reattach) it restarts the session alone.
- */
 export async function restartSession(s: SessionInfo): Promise<void> {
   if (s.lifecycle === 'live') {
-    // No primary action: Enter and ⌘↵ never pick one, Escape cancels.
     const answer = await confirms.ask({
       title: t('Restart “{name}”?', { name: s.name }),
       body: t('The process is still running. Restarting kills it and starts it again.'),
@@ -109,37 +93,31 @@ export async function restartSession(s: SessionInfo): Promise<void> {
   await sessions.restart(s.id).catch((err: unknown) => toasts.error(err, t('Restarting the session failed')));
 }
 
-/** Rail label of a tab: a work item's Claude tab reads the title Home shows, else `KEY title` for a work tab whose title lacks the key. */
 export function rowLabel(tab: Tab): string {
   const item = workItemOfTab(tab);
   const claude = item ? claudeOfTab(tab) : null;
   const key = item?.ticket?.key;
   if (item && claude) return key ? keyed(key, sessionWorkTitle(claude)) : sessionWorkTitle(claude);
-  // Default titles are stored in English ("Settings"): shown in the interface language.
   const title = t(tab.title);
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;
 }
 
-/** The object icon of a tab: its first pane's (shell, editor, tool), else a square. */
 export function tabIcon(tab: Tab): string {
   const p = allPanes(tab.root)[0];
   const id = p ? paneSession(p) : null;
   return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
 }
 
-/** Tab title: Claude tabs keep the conversation title (#450), else the sidebar label. */
 export function tabTitle(tab: Tab): string {
   const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
   return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
 }
 
-/** A sidebar row click: the project (leaving a global view), then the tab. */
 export function selectRow(project: ProjectId, tabId: TabId): void {
   void activateProject(project);
   selectTab(project, tabId);
 }
 
-/** Visible terminal sessions of a project's active tab (views about to be shown). */
 export function visibleSessions(projectId: ProjectId): SessionId[] {
   const l = layout.get(projectId);
   const tab = l ? activeTab(l) : null;
@@ -149,12 +127,6 @@ export function visibleSessions(projectId: ProjectId): SessionId[] {
     .filter((s): s is SessionId => s !== null);
 }
 
-/**
- * Makes `id` the active project, leaving a global view: the one way out of Tickets, Now and Reviews
- * (a no-op when `id` is already shown, so callers can always call it). The local state flips synchronously (the shell re-renders in the
- * same task: pooled terminal views are re-parented, nothing is killed or re-attached); the backend
- * confirms afterwards. Records the `kelta.project_switch` performance measure.
- */
 export async function activateProject(id: ProjectId): Promise<void> {
   const target = projects.byId(id);
   if (!target) return;
@@ -172,21 +144,17 @@ export async function activateProject(id: ProjectId): Promise<void> {
     queueMicrotask(() => {
       try {
         performance.measure('kelta.project_switch', 'kelta.switch.start');
-      } catch {
-        // mark missing (cleared by a test)
-      }
+      } catch {}
     });
   }
   await pending.catch(() => {});
 }
 
-/** `project.goto.N` (⌘N): open terminal N in sidebar order (#573, #655). */
 export function gotoRailRow(n: number): void {
   const r = sidebarRows()[n - 1];
   if (r) selectRow(r.project, r.tab.id);
 }
 
-/** The header's Terminals tab (#655): the active project's tabs again, else the first open terminal. */
 export function openTerminals(): void {
   if (projects.activeId) void activateProject(projects.activeId);
   else gotoRailRow(1);
@@ -195,15 +163,12 @@ export function openTerminals(): void {
 export function cycleProject(delta: 1 | -1): void {
   const rail = railProjects();
   if (rail.length === 0) return;
-  // From a global view: next is the first project, previous the last.
   const at = ui.view ? (delta > 0 ? -1 : 0) : rail.findIndex((p) => p.id === projects.activeId);
   const next = rail[(at + delta + rail.length) % rail.length];
   if (next) void activateProject(next.id);
 }
 
-/** The tracker's global views (DIRECTION §3). */
 const TRACKER_VIEWS: readonly GlobalView[] = ['now', 'tickets', 'reviews'];
-/** Hidden by `app.tracker_views = false`; unknown (shown) until the settings load. */
 export const viewHidden = (view: GlobalView): boolean =>
   settings.value() !== null && !settings.trackerViews && TRACKER_VIEWS.includes(view);
 
@@ -222,20 +187,14 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
   },
 };
 
-/** Shows a global view on the rail; the active project stays as it is underneath. `select`: the row
- * key the view lands on (a cross link between Tickets and Reviews). */
 export function openView(view: GlobalView, select?: string): void {
   ui.page = null;
   ui.select = select ? { view, key: select } : null;
   ui.settings = null;
   ui.view = view;
-  // Merges / closes missed while Kelta was closed or the poll was off (FLOW §3.6).
   if (view === 'now') workCheckPrs({}).catch((err) => console.warn('[kelta] work PR check failed', err));
 }
 
-// ---- focus helpers --------------------------------------------------------------------------
-
-/** The project this window works on: its detached tab's (#342), else the active one. */
 function here(): ProjectId | null {
   return detached?.project_id ?? projects.activeId;
 }
@@ -244,14 +203,12 @@ export function currentLayout(projectId: ProjectId | null = here()): Layout | nu
   return projectId ? layout.get(projectId) : null;
 }
 
-/** The tab on screen: a detached window's own tab, else the project's active tab. */
 export function currentTab(projectId: ProjectId | null = here()): Tab | null {
   const l = currentLayout(projectId);
   if (!l) return null;
   return detached?.project_id === projectId ? findTab(l, detached.tab_id) : activeTab(l);
 }
 
-/** Where the user is, for `toasts.where`: the global view, else the project's tab; `null` before layouts load. */
 export function viewKey(): string | null {
   if (ui.view) return ui.view;
   const tab = currentTab();
@@ -284,7 +241,7 @@ export function focusPaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId
 }
 
 export function focusDirection(direction: Direction): void {
-  if (ui.settings) return; // the workspace under the overlay is hidden
+  if (ui.settings) return;
   const projectId = here();
   const tab = currentTab();
   const from = focusedPane();
@@ -293,12 +250,6 @@ export function focusDirection(direction: Direction): void {
   if (target) focusPaneById(projectId, tab.id, target);
 }
 
-// ---- sessions -------------------------------------------------------------------------------
-
-/**
- * Brings a session into view: activates its project, tab and pane. Background sessions (not shown
- * in any pane) open in a new tab.
- */
 export async function revealSession(sessionId: SessionId): Promise<boolean> {
   const s = sessions.get(sessionId);
   if (!s) return false;
@@ -313,7 +264,6 @@ export async function revealSession(sessionId: SessionId): Promise<boolean> {
   const l = layout.get(projectId);
   const loc = l ? findSession(l, sessionId) : null;
   if (loc && l && findTab(l, loc.tabId)?.detached) {
-    // Its window shows it: raise that one (an existing window is unminimized and focused).
     await windowDetach({ project_id: projectId, tab_id: loc.tabId }).catch((err: unknown) =>
       toasts.error(err, t('Opening the window failed')),
     );
@@ -334,11 +284,9 @@ export async function revealSession(sessionId: SessionId): Promise<boolean> {
   return true;
 }
 
-/** A clicked desktop notification (#647): a run opens its row on Home, a session its tab with the pane (and its Needs you strip) focused, else the project. */
 export async function openNotification(
   ev: Pick<Extract<UiEvent, { type: 'notification.clicked' }>, 'project_id' | 'session_id' | 'run_id'>,
 ): Promise<void> {
-  // A click can recreate a closed window: the queued event arrives before the stores are filled.
   await bootstrap();
   if (ev.run_id) {
     const id = ev.run_id;
@@ -349,9 +297,6 @@ export async function openNotification(
   if (ev.project_id) await activateProject(ev.project_id);
 }
 
-// ---- opening content ------------------------------------------------------------------------
-
-/** Opens a pane in a project (activating it) per the placement rules of ARCH §5.1. */
 export async function openContent(
   projectId: ProjectId,
   request: Omit<OpenPaneRequest, 'focus' | 'tab_title' | 'work_item_id'> &
@@ -367,11 +312,7 @@ export async function openContent(
   });
 }
 
-// ---- splitting, zoom, close -----------------------------------------------------------------
-
-/** Splits the focused pane; the new pane is a shell in the same working directory. */
 export async function splitFocused(dir: SplitDir): Promise<void> {
-  // From a global view the split lands in the active project: show it first.
   if (projects.activeId && !detached) await activateProject(projects.activeId);
   const projectId = here();
   const tab = currentTab();
@@ -420,22 +361,16 @@ export function toggleZoomFocused(): void {
   layout.update(projectId, (l) => toggleZoom(l, tab.id));
 }
 
-/** Closes a pane. Terminal sessions keep running as background sessions. */
 export function closePaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId): void {
   layout.update(projectId, (l) => closePaneInLayout(l, tabId, paneId));
 }
 
-/**
- * Closes a pane (pane ✕, pane menu, `pane.close`). A live session asks first: stop it, or keep it
- * running in the background. Cancel and Escape keep the pane. A dormant or exited session goes with it.
- */
 export async function requestClosePane(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
   const tab = layout.get(projectId)?.tabs.find((t) => t.id === tabId);
   const node = tab ? findPane(tab.root, paneId)?.pane : null;
   const sid = node ? paneSession(node) : null;
   const session = sid ? sessions.get(sid) : null;
   if (session?.lifecycle === 'live') {
-    // No primary action: Enter and ⌘↵ never pick one, Escape cancels.
     const answer = await confirms.ask({
       title: t('Close “{name}”?', { name: session.name }),
       body: t(
@@ -465,7 +400,6 @@ export async function closeFocusedPane(): Promise<void> {
   if (projectId && tab && p) await requestClosePane(projectId, tab.id, p.id);
 }
 
-/** Closes the pane and stops its session. */
 export async function closePaneAndStop(
   projectId: ProjectId,
   tabId: TabId,
@@ -483,9 +417,6 @@ export async function closePaneAndStop(
       .catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
-// ---- detached windows (#342) ------------------------------------------------------------------
-
-/** Shows a detached tab's window: the layout is saved first (the window reads it), the main window's views let go. */
 async function openTabWindow(projectId: ProjectId, tabId: TabId): Promise<void> {
   const l = layout.get(projectId);
   const tab = l ? findTab(l, tabId) : null;
@@ -499,7 +430,6 @@ async function openTabWindow(projectId: ProjectId, tabId: TabId): Promise<void> 
   );
 }
 
-/** "Move to new window" on a pane: its tab when alone, else a new tab holding just the pane. */
 export async function detachPaneToWindow(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
   let target: TabId | null = null;
   layout.update(projectId, (l) => {
@@ -510,19 +440,16 @@ export async function detachPaneToWindow(projectId: ProjectId, tabId: TabId, pan
   if (target) await openTabWindow(projectId, target);
 }
 
-/** "Move to new window" on a tab, or brings its window to the front when it already has one. */
 export async function detachTab(projectId: ProjectId, tabId: TabId): Promise<void> {
   layout.update(projectId, (l) => setDetached(l, tabId, true));
   await openTabWindow(projectId, tabId);
 }
 
-/** "Move back to main window": the detached window closes itself when it sees the saved layout. */
 export async function attachTab(projectId: ProjectId, tabId: TabId): Promise<void> {
   layout.update(projectId, (l) => setDetached(l, tabId, false));
   await layout.flush(projectId);
 }
 
-/** `pane.detach`: the focused pane to a new window; in a detached window, its tab back to the main one. */
 export async function toggleFocusedPaneWindow(): Promise<void> {
   if (detached) return attachTab(detached.project_id, detached.tab_id);
   if (ui.settings) return;
@@ -532,7 +459,6 @@ export async function toggleFocusedPaneWindow(): Promise<void> {
   if (projectId && tab && p) await detachPaneToWindow(projectId, tab.id, p.id);
 }
 
-/** `tab.next/prev`: walks the sidebar rows (`sidebarRows`); from a global view, next is the first and prev the last. */
 export function cycleTab(delta: 1 | -1): void {
   const rows = sidebarRows();
   if (rows.length === 0) return;
@@ -546,10 +472,8 @@ export function selectTab(projectId: ProjectId, tabId: TabId): void {
   layout.update(projectId, (l) => activateTab(l, tabId));
 }
 
-/** Most urgent first (DIRECTION §7). */
 const URGENCY: readonly RunState[] = ['needs', 'turn', 'failed', 'stalled', 'working', 'finished'];
 
-/** A sidebar row's state (#573): its Claude sessions' most urgent one; without Claude, Failed when a session exited with an error; else null (the row shows its object icon). */
 export function tabState(tab: Tab, now = Date.now()): RunState | null {
   const all = allPanes(tab.root)
     .map((p) => paneSession(p))
@@ -563,12 +487,10 @@ export function tabState(tab: Tab, now = Date.now()): RunState | null {
   return states.includes('failed') ? 'failed' : null;
 }
 
-/** The open terminals (#573, #655): each open project's tabs in layout order, Home last. The Terminals list and `project.goto.N` follow this order. */
 export function sidebarRows(): { project: ProjectId; tab: Tab }[] {
   return railProjects().flatMap((p) => (layout.get(p.id)?.tabs ?? []).map((tab) => ({ project: p.id, tab })));
 }
 
-/** Sessions of a tab that still have a live process. */
 export function liveSessionsOfTab(tab: Tab): SessionInfo[] {
   return allPanes(tab.root)
     .map((p) => paneSession(p))
@@ -577,7 +499,6 @@ export function liveSessionsOfTab(tab: Tab): SessionInfo[] {
     .filter((s): s is SessionInfo => s !== null && s.lifecycle === 'live');
 }
 
-/** The tab's Claude session, live or not: an exited one still has its runs and tasks (#582). */
 export function claudeOfTab(tab: Tab): SessionInfo | null {
   return (
     allPanes(tab.root)
@@ -588,15 +509,10 @@ export function claudeOfTab(tab: Tab): SessionInfo | null {
   );
 }
 
-/** Tabs the Info drawer serves (#582): a work item's, or one with a Claude session. */
 export function hasInfo(tab: Tab): boolean {
   return !!tab.work_item_id || claudeOfTab(tab) !== null;
 }
 
-/**
- * Closes a tab (middle click, tab menu). With live processes it asks first: sessions can keep
- * running in the background or be stopped with the tab. Its dormant and exited sessions go with it.
- */
 export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promise<void> {
   const l = layout.get(projectId);
   const tab = l?.tabs.find((t) => t.id === tabId);
@@ -640,7 +556,6 @@ export function layoutSessionsOfTab(tab: Tab): SessionId[] {
   return layoutSessions({ project_id: '', tabs: [tab], active_tab: tab.id, rev: 0 });
 }
 
-/** Work item linked to a tab (for the tab header). */
 export function workItemOfTab(tab: Tab) {
   return tab.work_item_id ? work.get(tab.work_item_id) : null;
 }

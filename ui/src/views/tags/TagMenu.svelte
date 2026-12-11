@@ -5,7 +5,6 @@
   import type { TagKind } from '$lib/stores/tags.svelte';
   import { Menu, type MenuItem } from '$lib/ui';
 
-  // Puts a local tag on an item or takes it off (#349), one per pick; with no tag yet, the way to Settings.
   interface Props {
     kind: TagKind;
     itemKey: string;

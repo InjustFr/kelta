@@ -1,12 +1,7 @@
-// IPC transport: the real Tauri bridge or the in-memory mock (VITE_IPC=mock).
-// `commands.ts` and `events.ts` only talk to the active transport, never to Tauri directly.
-
 import type { KeltaError } from '$lib/gen';
 import type { ErrorCode } from '$lib/gen';
 
-/** A one-way message channel from Rust to the UI (Tauri `Channel<T>`). */
 export interface IpcChannel<T> {
-  /** Opaque value passed as a command argument (`channel` key). */
   readonly handle: unknown;
   onmessage: (message: T) => void;
 }
@@ -17,13 +12,10 @@ export interface InvokeOptions {
 
 export interface IpcTransport {
   readonly kind: 'tauri' | 'mock';
-  /** Invoke a command. `args` is the single argument object (or raw bytes for binary commands). */
   invoke<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, options?: InvokeOptions): Promise<T>;
-  /** Create a channel that a command can stream into. */
   channel<T>(onmessage: (message: T) => void): IpcChannel<T>;
 }
 
-/** Error thrown by every IPC wrapper. Carries the `KeltaError` sent by Rust (or the mock). */
 export class IpcError extends Error {
   readonly code: ErrorCode;
   readonly detail: KeltaError['detail'];
@@ -68,7 +60,6 @@ export function isKeltaErrorShape(value: unknown): value is KeltaError {
   return typeof v.message === 'string' && ERROR_CODES.includes(v.code as ErrorCode);
 }
 
-/** Normalizes anything a transport rejects with into an `IpcError`. */
 export function toIpcError(command: string, raw: unknown): IpcError {
   if (raw instanceof IpcError) return raw;
   if (isKeltaErrorShape(raw)) {
@@ -83,7 +74,6 @@ export function toIpcError(command: string, raw: unknown): IpcError {
   return new IpcError(command, { code: 'internal', message, detail: null, retry_after_ms: null });
 }
 
-/** True if `err` is an `IpcError`, optionally with the given code. */
 export function isIpcError(err: unknown, code?: ErrorCode): err is IpcError {
   return err instanceof IpcError && (code === undefined || err.code === code);
 }

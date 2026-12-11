@@ -1,5 +1,3 @@
-//! Code-host domain types (ARCHITECTURE §8.2). The `CodeHost` trait lives in [`crate::api`].
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

@@ -1,20 +1,12 @@
-//! SpawnRequest → PtySpawnSpec pieces (ARCHITECTURE §7.2): environment assembly, program
-//! resolution, default shell, shell integration (#526), and argv rewriting for restore policies
-//! (§7.5). Pure functions, bar the one script writer.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use kelta_proto::error::KeltaError;
 
-/// Everything the environment of a new session is built from.
 pub struct EnvInputs<'a> {
     pub login: &'a BTreeMap<String, String>,
-    /// `terminal.env`.
     pub terminal_env: &'a BTreeMap<String, String>,
-    /// Project `[env]` (effective settings `env`).
     pub project_env: &'a BTreeMap<String, String>,
-    /// `SpawnRequest.env`.
     pub request_env: &'a BTreeMap<String, String>,
     pub version: &'a str,
     pub session_id: &'a str,
@@ -22,13 +14,10 @@ pub struct EnvInputs<'a> {
     pub ctl_sock: &'a Path,
     pub hook_token: &'a str,
     pub ticket: Option<&'a str>,
-    /// Claude sessions only.
     pub mcp_token: Option<&'a str>,
-    /// `http://127.0.0.1:<port>/mcp/<sid>` when the lazy HTTP server is up (Claude + MCP).
     pub mcp_url: Option<&'a str>,
 }
 
-/// Env = LoginEnv ⊕ `terminal.env` ⊕ project env ⊕ request env ⊕ Kelta vars.
 pub fn assemble_env(i: &EnvInputs<'_>) -> BTreeMap<String, String> {
     let mut env: BTreeMap<String, String> = i
         .login
@@ -90,7 +79,6 @@ pub fn user_statusline(env: &BTreeMap<String, String>, cwd: &Path) -> Option<Str
     })
 }
 
-/// `terminal.shell`, else the login `$SHELL`, else the platform default.
 pub fn default_shell(terminal_shell: &str, login: &BTreeMap<String, String>) -> PathBuf {
     if !terminal_shell.trim().is_empty() {
         return PathBuf::from(expand_tilde(terminal_shell.trim(), login.get("HOME").map(String::as_str)));
@@ -101,14 +89,12 @@ pub fn default_shell(terminal_shell: &str, login: &BTreeMap<String, String>) -> 
     if cfg!(target_os = "macos") { PathBuf::from("/bin/zsh") } else { PathBuf::from("/bin/bash") }
 }
 
-/// Shell integration scripts (#526), by path under `<data>/shell`.
 const SHELL_SCRIPTS: &[(&str, &str)] = &[
     ("zsh/.zshenv", include_str!("../shell/zsh/.zshenv")),
     ("bash/kelta.bash", include_str!("../shell/bash/kelta.bash")),
     ("fish/vendor_conf.d/kelta.fish", include_str!("../shell/fish/vendor_conf.d/kelta.fish")),
 ];
 
-/// Write the shell integration scripts into `dir`, leaving files already up to date untouched.
 pub fn write_shell_scripts(dir: &Path) -> std::io::Result<()> {
     for (rel, body) in SHELL_SCRIPTS {
         let path = dir.join(rel);
@@ -116,16 +102,12 @@ pub fn write_shell_scripts(dir: &Path) -> std::io::Result<()> {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            // shortcut: plain write, not atomic; concurrent first spawns write the same bytes. Upgrade if a shell ever reads a torn file.
             std::fs::write(&path, body)?;
         }
     }
     Ok(())
 }
 
-/// Make zsh, bash and fish load Kelta's scripts in `dir` (`<data>/shell`, see
-/// [`write_shell_scripts`]): they report the folder (OSC 7) and command marks (OSC 133).
-/// Keyed on the shell's file name; false (nothing changed) for any other shell.
 pub fn shell_integration(
     shell: &Path,
     dir: &Path,
@@ -135,7 +117,6 @@ pub fn shell_integration(
     let s = |p: PathBuf| p.to_string_lossy().into_owned();
     match shell.file_name().and_then(|n| n.to_str()) {
         Some("zsh") => {
-            // Absent KELTA_ZSH_ZDOTDIR = ZDOTDIR was unset (the script unsets it again).
             if let Some(old) = env.get("ZDOTDIR").cloned() {
                 env.insert("KELTA_ZSH_ZDOTDIR".into(), old);
             }
@@ -174,7 +155,6 @@ pub fn shell_integration(
     true
 }
 
-/// `~` / `~/x` expansion.
 pub fn expand_tilde(p: &str, home: Option<&str>) -> String {
     match (p, home) {
         ("~", Some(h)) => h.to_owned(),
@@ -183,8 +163,6 @@ pub fn expand_tilde(p: &str, home: Option<&str>) -> String {
     }
 }
 
-/// Resolve `program` to an absolute path: paths are taken relative to `cwd`; bare names are
-/// looked up with `which` in the login `PATH`. Missing → `NotFound` with a hint in `detail`.
 pub fn resolve_program(program: &str, path_var: Option<&str>, cwd: &Path) -> Result<PathBuf, KeltaError> {
     let not_found = || {
         KeltaError::not_found(format!("`{program}` not found in your login PATH"))
@@ -207,7 +185,6 @@ fn install_hint(program: &str) -> Option<&'static str> {
     }
 }
 
-/// Claude CLI flags that take a value (used to find the positional prompt).
 const CLAUDE_VALUE_FLAGS: &[&str] = &[
     "--model",
     "--effort",
@@ -238,14 +215,9 @@ const CLAUDE_VALUE_FLAGS: &[&str] = &[
     "--max-turns",
 ];
 
-/// Flags whose value is a file that may be gone after a reboot (`<runtime>` lives in /tmp).
 const CLAUDE_FILE_FLAGS: &[&str] =
     &["--settings", "--mcp-config", "--append-system-prompt-file", "--system-prompt-file"];
 
-/// Rewrite the original Claude argv for a restore: drop the session selection
-/// (`--session-id/--resume/--continue`) and the positional prompt, drop file flags whose file is
-/// gone and the launch-time `--permission-mode` (replaced by `mode`, #304), then append
-/// `--resume <uuid>` (or `--continue` for the fallback).
 pub fn claude_restore_args(
     original: &[String],
     uuid: &str,
@@ -256,7 +228,6 @@ pub fn claude_restore_args(
     let mut out = Vec::new();
     let mut it = original.iter();
     while let Some(a) = it.next() {
-        // `--` ends the options: what follows is the prompt, dropped on restore.
         if a == "--" {
             break;
         }
@@ -282,7 +253,6 @@ pub fn claude_restore_args(
             }
             out.push(a.clone());
         }
-        // positional (the initial prompt): dropped on restore
     }
     if let Some(m) = mode {
         out.extend(["--permission-mode".into(), m.into()]);
@@ -296,7 +266,6 @@ pub fn claude_restore_args(
     out
 }
 
-/// The Claude session uuid passed in the argv (`--session-id` / `--resume`), if any.
 pub fn claude_uuid_from_args(args: &[String]) -> Option<String> {
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -312,7 +281,6 @@ pub fn claude_uuid_from_args(args: &[String]) -> Option<String> {
     None
 }
 
-/// Editor restore: prepend `-S <session file>` when the file exists (nvim/vim), dropping any old one.
 pub fn editor_restore_args(
     original: &[String],
     session_file: Option<&Path>,
@@ -334,12 +302,10 @@ pub fn editor_restore_args(
     out
 }
 
-/// Value following `flag` in `args` (`--listen <sock>`).
 pub fn arg_value(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
 }
 
-/// 128-bit random token, hex.
 pub fn token() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
@@ -386,13 +352,11 @@ mod tests {
                 "U1"
             ])
         );
-        // #304: the launch-time mode gives way to the one passed in
         let out = claude_restore_args(&orig, "U1", false, Some("auto"), &exists);
         assert_eq!(out[out.len() - 4..], v(&["--permission-mode", "auto", "--resume", "U1"]));
         let out = claude_restore_args(&orig, "U1", true, None, &exists);
         assert_eq!(out.last().map(String::as_str), Some("--continue"));
         assert_eq!(claude_uuid_from_args(&orig).as_deref(), Some("U1"));
-        // #490: the prompt now sits after `--`; it goes too, and `--resume` stays an option
         let with_dd = v(&["--session-id", "U1", "--allowedTools", "t", "--", "/probe"]);
         let out = claude_restore_args(&with_dd, "U1", false, None, &exists);
         assert_eq!(out, v(&["--allowedTools", "t", "--resume", "U1"]));

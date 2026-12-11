@@ -1,6 +1,3 @@
-// Ticket lists (per scope + view), details, columns and transitions. `tickets.changed` invalidates
-// and refetches the affected loaded lists.
-
 import type {
   Column,
   Scope,
@@ -21,9 +18,7 @@ import { scopeAffects, scopeKey } from './reducers';
 export interface TicketList extends Loadable<TicketPage> {
   scope: Scope;
   viewId: string | null;
-  /** Overrides the view's own `who` (`null` = the view decides). */
   who: Who | null;
-  /** The pane's narrowing as asked; what it resolved to is `data.scope`. */
   sourceId: string | null;
   loadingMore: boolean;
 }
@@ -41,7 +36,6 @@ export function ticketKey(ref: TicketRef): string {
   return `${ref.account}:${ref.key}`;
 }
 
-/** Replaces a ticket (matched by ref) inside a page. Returns the same page if absent. */
 export function patchTicketInPage(page: TicketPage, ticket: Ticket): TicketPage {
   let changed = false;
   const items = page.items.map((it) => {
@@ -57,7 +51,6 @@ export function patchTicketInPage(page: TicketPage, ticket: Ticket): TicketPage 
 export class TicketsStore {
   lists = $state<Record<string, TicketList>>({});
   details = $state<Record<string, Loadable<TicketDetail>>>({});
-  /** Board columns per source id. */
   columns = $state<Record<string, Loadable<Column[]>>>({});
   transitions = $state<Record<string, Loadable<Transition[]>>>({});
 
@@ -105,7 +98,6 @@ export class TicketsStore {
         stale: (p) => p.stale,
       },
     );
-    // `apply` flags a list that is loading and `refreshInvalidated` skips it: reload here.
     const again = this.lists[key]?.invalidated ?? false;
     const entry: TicketList = {
       ...next,
@@ -120,7 +112,6 @@ export class TicketsStore {
     return again ? this.load(scope, viewId, false, who, sourceId) : entry;
   }
 
-  /** Fetches the next page and appends it. */
   async loadMore(
     scope: Scope,
     viewId: string | null = null,
@@ -189,7 +180,6 @@ export class TicketsStore {
     return next;
   }
 
-  /** Replaces a ticket everywhere (after a mutation or optimistically). */
   patch(ticket: Ticket): void {
     const lists: Record<string, TicketList> = {};
     for (const [k, l] of Object.entries(this.lists)) {
@@ -201,11 +191,6 @@ export class TicketsStore {
     if (d?.data) this.details = { ...this.details, [key]: { ...d, data: { ...d.data, ticket } } };
   }
 
-  /**
-   * Optimistic board move: patches the status locally, calls `tracker_move`, applies the result
-   * or rolls back (rethrowing the error, e.g. `Conflict` with candidates or `NeedsFields`).
-   * `sourceId` picks whose columns resolve the move (default: the backend's guess by account).
-   */
   async move(ticket: Ticket, column: Column, sourceId: string | null = null): Promise<Ticket> {
     this.patch({
       ...ticket,
@@ -226,8 +211,6 @@ export class TicketsStore {
   }
 
   apply(ev: UiEvent): void {
-    // Not on reviews.changed: reloading every list on each review poll revalidated trackers and dropped
-    // loadMore pages; PR chips catch up on the next ticket refresh.
     if (ev.type !== 'tickets.changed') return;
     const lists: Record<string, TicketList> = {};
     let touched = false;
@@ -244,7 +227,6 @@ export class TicketsStore {
     void this.refreshInvalidated();
   }
 
-  /** Refetches every invalidated list that was loaded. */
   async refreshInvalidated(): Promise<void> {
     const stale = Object.values(this.lists).filter((l) => l.invalidated && !l.loading);
     await Promise.all(stale.map((l) => this.load(l.scope, l.viewId, false, l.who, l.sourceId)));

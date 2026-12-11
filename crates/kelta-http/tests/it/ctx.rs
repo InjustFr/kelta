@@ -1,6 +1,3 @@
-//! `HttpCtx` behaviour against a local wiremock server: Retry-After under paused time, backoff,
-//! rate-limit headers, ETag reuse, 401, offline, concurrency. No real network.
-
 use std::time::Duration;
 
 use kelta_http::graphql::graphql;
@@ -59,13 +56,11 @@ async fn long_retry_after_fails_fast_and_blocks_the_account() {
     assert_eq!(e.code, ErrorCode::RateLimited);
     assert_eq!(e.retry_after_ms, Some(120_000));
     let t0 = Instant::now();
-    // The second call never reaches the server (expect(1) above) and does not sleep.
     let e2 = c.send_text(HttpRequest::get(&url)).await.unwrap_err();
     assert_eq!(e2.code, ErrorCode::RateLimited);
     assert!(e2.retry_after_ms.unwrap() <= 120_000);
     assert!(t0.elapsed() < Duration::from_secs(1));
     assert!(c.blocked_for().is_some());
-    // After the window the account is usable again.
     tokio::time::advance(Duration::from_secs(121)).await;
     assert!(c.blocked_for().is_none());
 }
@@ -75,7 +70,7 @@ async fn retries_are_capped() {
     let server = MockServer::start().await;
     Mock::given(path("/x"))
         .respond_with(ResponseTemplate::new(429).insert_header("retry-after", "1"))
-        .expect(4) // first attempt + 3 retries
+        .expect(4)
         .mount(&server)
         .await;
     let e = ctx().send_text(HttpRequest::get(format!("{}/x", server.uri()))).await.unwrap_err();
@@ -257,7 +252,6 @@ async fn etag_cache_is_keyed_by_exact_url_and_query() {
     let c = ctx();
     let url = format!("{}/l", server.uri());
     c.send_text(HttpRequest::get(&url).query("page", "1").with_etag()).await.unwrap();
-    // A different query is a different cache entry: no If-None-Match, so the server answers 200.
     let r = c.send_text(HttpRequest::get(&url).query("page", "2").with_etag()).await.unwrap();
     assert!(!r.not_modified);
 }
@@ -315,7 +309,6 @@ async fn semaphore_serialises_requests_per_account() {
     a.unwrap();
     b.unwrap();
     assert!(t0.elapsed() >= Duration::from_millis(300), "{:?}", t0.elapsed());
-    // With 2 permits the same pair overlaps.
     let c2 = ctx_with(HttpPolicy { max_concurrent: 2, ..HttpPolicy::default() });
     let t1 = std::time::Instant::now();
     let (a, b) = tokio::join!(c2.send_text(HttpRequest::get(&url)), c2.send_text(HttpRequest::get(&url)));
@@ -360,7 +353,6 @@ async fn cross_host_redirect_is_not_followed() {
         .respond_with(ResponseTemplate::new(302).insert_header("location", format!("{}/y", b.uri())))
         .mount(&a)
         .await;
-    // 127.0.0.1 vs localhost: same IP, different host string
     let from = a.uri().replace("127.0.0.1", "localhost");
     let r = ctx().send_text(HttpRequest::get(format!("{from}/x")).header("PRIVATE-TOKEN", "t")).await;
     assert!(r.is_err());

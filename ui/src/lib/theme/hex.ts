@@ -1,6 +1,3 @@
-// Hex colour primitives shared by the theme importer and the project accent.
-
-/** `[r, g, b, alpha 0..1]` of `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, or null for anything else. */
 export function parseHex(v: unknown): [number, number, number, number] | null {
   const m = typeof v === 'string' ? /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(v.trim()) : null;
   if (!m) return null;
@@ -9,13 +6,11 @@ export function parseHex(v: unknown): [number, number, number, number] | null {
   return [r!, g!, b!, a / 255];
 }
 
-/** sRGB channel 0..255 to linear light 0..1. */
 export function linear(v: number): number {
   const s = v / 255;
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
-/** oklab `[L, a, b]` of a parsed colour's sRGB channels. */
 export function oklab([r, g, b]: readonly number[]): [number, number, number] {
   const [lr, lg, lb] = [r!, g!, b!].map(linear) as [number, number, number];
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);

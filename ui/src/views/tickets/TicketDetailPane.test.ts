@@ -76,7 +76,6 @@ describe('TicketDetailPane', () => {
     await fireEvent.keyDown(screen.getByTestId('ticket-detail'), { key: 'm' });
     const menu = await screen.findByRole('menu');
     await screen.findAllByRole('menuitem');
-    // the first transition (In progress) is lit as Enter's target
     await fireEvent.keyDown(menu, { key: 'Enter' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'tracker_transition')).toBe(true));
     expect(mock.calls.filter((c) => c.cmd === 'tracker_transition').at(-1)?.args).toMatchObject({
@@ -117,7 +116,7 @@ describe('TicketDetailPane', () => {
   it('opens the move menu from the status value and moves with a digit', async () => {
     mountDetail();
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByTestId('ticket-pr')).toBeNull(); // no PR: nothing said (#400)
+    expect(screen.queryByTestId('ticket-pr')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /^Status To Do/ }));
     const menu = await screen.findByRole('menu', { name: 'Move SHOP-151' });
     expect(menu.querySelector('[aria-current="step"]')?.textContent).toBe('To Do');
@@ -127,7 +126,7 @@ describe('TicketDetailPane', () => {
         transition_id: 'to-done',
       }),
     );
-    expect(await screen.findByLabelText('Resolution')).toBeTruthy(); // jira Done needs fields
+    expect(await screen.findByLabelText('Resolution')).toBeTruthy();
   });
 
   it('shows the not-found and error states', async () => {

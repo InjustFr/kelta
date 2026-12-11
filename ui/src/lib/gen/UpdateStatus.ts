@@ -2,19 +2,4 @@
 import type { UpdateChannel } from "./UpdateChannel";
 import type { UpdateState } from "./UpdateState";
 
-/**
- * `app_update_status` / `app_update_check` result.
- */
-export type UpdateStatus = { 
-/**
- * Running version.
- */
-current: string, channel: UpdateChannel, state: UpdateState, 
-/**
- * End of the last check, RFC 3339.
- */
-checked_at: string | null, 
-/**
- * A restart would stop a working Claude session (same rule as the quit confirmation).
- */
-restart_needs_confirm: boolean, };
+export type UpdateStatus = { current: string, channel: UpdateChannel, state: UpdateState, checked_at: string | null, restart_needs_confirm: boolean, };

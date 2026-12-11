@@ -3,14 +3,10 @@
 
   import { Icon } from '$lib/ui';
 
-  // A control inside a list row: a span, because the row is already a <button> (buttons cannot nest).
-  // The pane owns the keyboard (its keys do the same), so it stays out of the tab order.
   interface Props {
-    /** Accessible name and tooltip; for a disabled control, the reason. */
     label: string;
     icon?: string;
     disabled?: boolean;
-    /** Gets the event: a menu opens under `e.currentTarget`. */
     onclick: (e: Event) => void;
     children?: Snippet;
   }

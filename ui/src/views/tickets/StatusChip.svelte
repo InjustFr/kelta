@@ -5,8 +5,6 @@
 
   import { categoryBar } from './group';
 
-  // Status (DESIGN §6.11): a dot in the source's colour for that status (`status_colors`), else the
-  // category colour, then the tracker's own status name.
   let { status, source = null }: { status: Status; source?: string | null } = $props();
 
   const mapped = $derived(settings.value()?.sources.find((s) => s.id === source)?.status_colors[status.name]);
@@ -31,7 +29,6 @@
     text-overflow: ellipsis;
   }
 
-  /* Centred on the cap height (0.7em), where the status name's capitals sit, at any size. */
   .dot {
     display: inline-block;
     width: 7px;

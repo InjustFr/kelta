@@ -1,9 +1,7 @@
-// Helpers shared by the shell e2e specs (mock IPC, deterministic Linux platform).
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export type Platform = 'linux' | 'macos';
 
-/** Opens the app on the mock IPC pretending to run on `platform` (chords, renderer default). */
 export async function boot(page: Page, platform: Platform = 'linux'): Promise<void> {
   await page.addInitScript((p) => {
     Object.defineProperty(Navigator.prototype, 'platform', {
@@ -12,19 +10,16 @@ export async function boot(page: Page, platform: Platform = 'linux'): Promise<vo
   }, platform);
   await page.goto('/');
   await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
-  // A load, not an assertion: the lazy terminal chunk takes seconds on a loaded machine (#485).
   await page.getByTestId('workspace').waitFor();
   await waitForAttached(page, 2);
 }
 
-/** `app.tracker_views = true` in the mock settings of every load (Queue, Tickets, Pull requests shown). */
 export async function withTracker(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.__keltaMockSettings = { 'app.tracker_views': true };
   });
 }
 
-/** What `value` (a colour, var() or color-mix) computes to as an rgb() string, as box-shadow and color report it. */
 export async function cssColor(page: Page, value: string): Promise<string> {
   return page.evaluate((v) => {
     const d = document.body.appendChild(document.createElement('div'));
@@ -35,7 +30,6 @@ export async function cssColor(page: Page, value: string): Promise<string> {
   }, value);
 }
 
-/** WCAG contrast ratio of two CSS colours (any syntax the page computes, color-mix included). */
 export function contrast(page: Page, a: string, b: string): Promise<number> {
   return page.evaluate(
     ([a, b]) => {
@@ -57,10 +51,8 @@ export function contrast(page: Page, a: string, b: string): Promise<number> {
   );
 }
 
-/** Waits until `n` terminal panes in the DOM are attached to their sessions. */
 export async function waitForAttached(page: Page, n: number): Promise<void> {
   const attached = page.locator('[data-testid="terminal-pane"][data-attached="true"]');
-  // A load, not an assertion: the lazy terminal chunk and xterm take seconds on a loaded machine (#485).
   if (n > 0) await attached.nth(n - 1).waitFor();
   await expect(attached).toHaveCount(n);
 }
@@ -90,7 +82,6 @@ export const SESSIONS = {
   billingExited: '0199a6b2-0000-7000-8000-000000000007',
 } as const;
 
-/** A Claude running in tmux: its page keeps the summary centre instead of the terminal in place (#915). */
 export async function hostClaude(page: Page, id: string = SESSIONS.shopClaude): Promise<void> {
   await page.evaluate((sid) => {
     const mock = window.__keltaMock!;
@@ -107,7 +98,6 @@ export async function dispatch(page: Page, id: string, args?: Record<string, unk
   ] as const);
 }
 
-/** Custom window decorations in the mock's app_info: Kelta draws the title bar. */
 export async function customChrome(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.__keltaMockAppInfo = { decorations: 'custom' };

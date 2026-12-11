@@ -26,11 +26,8 @@ use crate::common::{
 };
 
 const PER_PAGE: u32 = 50;
-/// shortcut: at most this many note pages per issue, upgrade if label churn buries comments deeper.
 const NOTE_PAGES: u32 = 5;
 
-/// The current milestone among active ones: the earliest `due_date >= today`, else an undated one.
-/// ISO dates compare as strings.
 fn current_milestone(milestones: &Value, today: &str) -> Option<String> {
     let all = milestones.as_array()?;
     all.iter()
@@ -43,7 +40,6 @@ fn current_milestone(milestones: &Value, today: &str) -> Option<String> {
 }
 const DEFAULT_SCOPE: &str = "workflow";
 
-/// Priority rank from `priority::<0-3|critical|urgent|high|medium|low|p0-p3>` or a bare `P0`-`P3` label.
 fn priority_rank(labels: &[String]) -> Option<u8> {
     const RANKS: [&[&str]; 4] = [
         &["p0", "0", "critical", "urgent"],
@@ -62,7 +58,6 @@ fn priority_rank(labels: &[String]) -> Option<u8> {
     })
 }
 
-/// `time_stats.time_estimate` seconds as `1h 30m`, else the issue weight. shortcut: no days, GitLab's `1d` is 8h.
 fn estimate(v: &Value) -> Option<String> {
     let secs = v.pointer("/time_stats/time_estimate").and_then(Value::as_u64).filter(|s| *s > 0);
     match secs {
@@ -75,7 +70,6 @@ fn estimate(v: &Value) -> Option<String> {
     }
 }
 
-/// The issue's iteration, else its milestone. A milestone is active when open and today is inside its dates.
 fn sprint(v: &Value, today: &str) -> Option<Sprint> {
     let (obj, is_iteration) = match (v.get("iteration"), v.get("milestone")) {
         (Some(i), _) if !i.is_null() => (i, true),
@@ -86,7 +80,6 @@ fn sprint(v: &Value, today: &str) -> Option<Sprint> {
         s(obj, "start_date").is_none_or(|d| d <= today) && s(obj, "due_date").is_none_or(|d| d >= today);
     let active = match (is_iteration, obj.get("state")) {
         (true, Some(Value::Number(n))) => n.as_u64() == Some(2),
-        // Undated milestones (release versions) are never "the current sprint".
         (false, Some(Value::String(st))) => st == "active" && s(obj, "due_date").is_some() && in_dates,
         _ => in_dates,
     };
@@ -106,7 +99,6 @@ pub struct GitlabIssues {
     web: String,
     auth: Authed,
     me: Mutex<Option<User>>,
-    /// Scoped-label scopes that carry the workflow status (`workflow` + the ones views declare).
     scopes: Mutex<Vec<String>>,
 }
 
@@ -159,7 +151,6 @@ impl GitlabIssues {
         Some(common::user_from(id, name, login, s(v, "avatar_url").map(str::to_owned)))
     }
 
-    /// Project path (or numeric id) and iid of a ticket key.
     fn split(t: &TicketRef) -> Result<(String, u64), KeltaError> {
         split_repo_number(&t.key)
     }
@@ -168,7 +159,6 @@ impl GitlabIssues {
         format!("{}/projects/{}/issues/{iid}{tail}", self.api, percent_encode(project))
     }
 
-    /// Workflow status of an issue: its scoped label if any, else open/closed.
     fn status_from(&self, labels: &[String], state: &str) -> Status {
         let scopes = self.scopes.lock().clone();
         let scoped = labels.iter().find_map(|l| {
@@ -233,7 +223,6 @@ impl GitlabIssues {
             labels,
             updated_at: s(v, "updated_at").unwrap_or("").to_owned(),
             project_hint: Some(project),
-            // shortcut: no status-change date without a resource_label_events request per issue; closed_at, else updated_at. Fetch events if age badges prove wrong.
             status_since: s(v, "closed_at").or_else(|| s(v, "updated_at")).map(str::to_owned),
             sprint: sprint(v, &common::today()),
             estimate: estimate(v),
@@ -338,7 +327,6 @@ impl GitlabIssues {
         }
     }
 
-    /// Labels `<scope>::*` of a project (and its ancestor groups), in server order.
     async fn scoped_labels(&self, project: &str, scope: &str) -> Result<Vec<String>, KeltaError> {
         let resp = self
             .json(
@@ -362,7 +350,6 @@ impl GitlabIssues {
             .unwrap_or_default())
     }
 
-    /// Scope used for a ticket: the scope of its current scoped label, else the first known one.
     fn scope_for(&self, labels: &[String]) -> String {
         let scopes = self.scopes.lock().clone();
         labels
@@ -385,13 +372,11 @@ impl GitlabIssues {
         let mut ticket = [self
             .ticket_from(&v)
             .ok_or_else(|| KeltaError::upstream("gitlab issue response without iid"))?];
-        // The store replaces the ticket wholesale: keep its work-item parent.
         self.work_item_parents(&mut ticket).await;
         let [ticket] = ticket;
         Ok(ticket)
     }
 
-    /// The project's `priority::<name>` labels (project and group ones) as names, highest first.
     async fn priority_labels(&self, project: &str) -> Result<Vec<String>, KeltaError> {
         let url = format!("{}/projects/{}/labels", self.api, percent_encode(project));
         let req = HttpRequest::get(url).query("search", "priority::").query("per_page", "100");
@@ -402,12 +387,10 @@ impl GitlabIssues {
                 a.iter().filter_map(|l| s(l, "name")?.strip_prefix("priority::")).map(str::to_owned).collect()
             })
             .unwrap_or_default();
-        // Unranked names (`priority::someday`) last, in the server's order.
         names.sort_by_key(|n| priority_rank(&[format!("priority::{n}")]).unwrap_or(u8::MAX));
         Ok(names)
     }
 
-    /// `list`, narrowed to the tickets matching `text` when set.
     async fn issues(
         &self,
         view: &TrackerView,
@@ -424,7 +407,6 @@ impl GitlabIssues {
             Some(p) => format!("{}/projects/{}/issues", self.api, percent_encode(p)),
             None => format!("{}/issues", self.api),
         };
-        // `who` wins over the legacy `scope`.
         let (scope, unassigned) = match view.who {
             Some(Who::Mine) => ("assigned_to_me", false),
             Some(Who::Unassigned) => ("all", true),
@@ -457,7 +439,6 @@ impl GitlabIssues {
                         None => return Ok(Page { items: vec![], next: None }),
                     }
                 }
-                // shortcut: legacy `Started` semantics without a project, pick per project when views need it.
                 None => req = req.query("milestone_id", "Started"),
             }
         }
@@ -497,7 +478,6 @@ impl Tracker for GitlabIssues {
             comment: true,
             transitions_need_fetch: true,
             projects_v2: false,
-            // core-filled per source
             block: false,
         }
     }
@@ -566,7 +546,6 @@ impl Tracker for GitlabIssues {
         comments.reverse(); // newest first on the wire, oldest first in the contract
         let children = self.children(&project, iid).await.into_iter().map(common::child).collect();
         let body = s(&raw, "description").unwrap_or("").to_owned();
-        // An issue parent opens in Kelta; an epic (`group&5`) does not.
         let parent = ticket.parent.as_ref().filter(|p| p.key.contains('#')).map(|p| TicketRef {
             account: ticket.r#ref.account.clone(),
             key: p.key.clone(),
@@ -713,7 +692,6 @@ impl Tracker for GitlabIssues {
                 if !remove.is_empty() {
                     body["remove_labels"] = json!(remove.join(","));
                 }
-                // Done-ish workflow labels close the issue; any other label reopens a closed one.
                 let closed = s(&raw, "state") == Some("closed");
                 if category_from_name(value) == StatusCategory::Done {
                     if !closed {
@@ -818,7 +796,6 @@ impl Tracker for GitlabIssues {
             .query("with_issues_enabled", "true")
             .query("archived", "false")
             .query("order_by", "last_activity_at")
-            // shortcut: first page only, type-ahead reaches the rest; paginate if users hit the cap
             .query("per_page", "20");
         if !query.is_empty() {
             req = req.query("search", query).query("search_namespaces", "true");

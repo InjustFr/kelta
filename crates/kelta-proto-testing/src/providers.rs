@@ -1,5 +1,3 @@
-//! `FakeTracker` and `FakeCodeHost`: fixture-backed providers with mutable state.
-
 use std::collections::VecDeque;
 
 use async_trait::async_trait;
@@ -20,7 +18,6 @@ use kelta_proto::tracker::{
     TicketField, TicketItem, TicketRef, TrackerCaps, TrackerKind, Transition, User, Who,
 };
 
-/// The four statuses of the fake workflow.
 pub fn workflow() -> Vec<Status> {
     vec![
         samples::status("1", "To Do", StatusCategory::Todo),
@@ -36,16 +33,13 @@ pub struct FakeTracker {
     pub caps: TrackerCaps,
     pub me: User,
     tickets: Mutex<Vec<TicketDetail>>,
-    /// Transition ids requiring fields (→ `NeedsFields`).
     needs_fields: Mutex<Vec<String>>,
-    /// `None` lets one call pass (see `pass_next`).
     errors: Mutex<VecDeque<Option<KeltaError>>>,
     calls: Mutex<Vec<String>>,
     page_size: usize,
 }
 
 impl FakeTracker {
-    /// Three tickets (To Do, In Progress, In Review) for account `jira-acme`.
     pub fn new() -> Self {
         let base = samples::ticket();
         let mk = |n: u32, title: &str, st: Status| {
@@ -104,17 +98,14 @@ impl FakeTracker {
         self
     }
 
-    /// The next call fails with this error (queue).
     pub fn fail_next(&self, e: KeltaError) {
         self.errors.lock().push_back(Some(e));
     }
 
-    /// The next call succeeds; queue it before `fail_next` to fail a later call.
     pub fn pass_next(&self) {
         self.errors.lock().push_back(None);
     }
 
-    /// Transition `id` will return `NeedsFields`.
     pub fn require_fields(&self, transition_id: &str) {
         self.needs_fields.lock().push(transition_id.to_owned());
     }
@@ -135,7 +126,6 @@ impl FakeTracker {
         }
     }
 
-    /// The view's tickets, every page.
     fn of_view(&self, view: &TrackerView) -> Vec<Ticket> {
         let closed = view.status.as_deref() == Some("closed");
         self.tickets
@@ -188,7 +178,6 @@ impl Tracker for FakeTracker {
     }
 
     async fn list(&self, view: &TrackerView, cursor: Option<Cursor>) -> Result<Page<Ticket>, KeltaError> {
-        // The core's recently-done fetch (`status: closed`) is logged apart so `list:` counts stay per view.
         let closed = view.status.as_deref() == Some("closed");
         self.enter(&format!("{}:{}", if closed { "list-closed" } else { "list" }, view.id))?;
         let start = match cursor {
@@ -198,7 +187,6 @@ impl Tracker for FakeTracker {
         };
         let all = self.of_view(view);
         let mut items: Vec<Ticket> = all.iter().skip(start).take(self.page_size).cloned().collect();
-        // a chosen field's value is its id (#351)
         for t in items.iter_mut().filter(|_| !view.fields.is_empty()) {
             t.fields = view
                 .fields
@@ -211,7 +199,6 @@ impl Tracker for FakeTracker {
         Ok(Page { items, next })
     }
 
-    /// Every page of the view, by title (case-insensitive).
     async fn search(&self, view: &TrackerView, text: &str) -> Result<Vec<Ticket>, KeltaError> {
         self.enter(&format!("search:{}:{text}", view.id))?;
         let needle = text.to_lowercase();
@@ -351,7 +338,6 @@ impl Tracker for FakeTracker {
         self.update(t, |d| d.body_md = body_md.to_owned()).map(|_| ())
     }
 
-    /// A flag sets `Ticket.blocked`; a label is added or removed.
     async fn set_blocked(
         &self,
         t: &TicketRef,
@@ -398,7 +384,6 @@ pub struct FakeCodeHost {
 }
 
 impl FakeCodeHost {
-    /// One requested review (`acme/shop-api#87`) and one authored PR (`#90`).
     pub fn new() -> Self {
         let requested = samples::review();
         let mut authored = samples::review();
@@ -451,14 +436,12 @@ impl FakeCodeHost {
         *self.changed.lock() = changed;
     }
 
-    /// Simulate a push: change the head sha of a review.
     pub fn set_head(&self, r: &ReviewRef, sha: &str) {
         if let Some(d) = self.reviews.lock().iter_mut().find(|d| &d.review.r#ref == r) {
             d.review.head_sha = sha.to_owned();
         }
     }
 
-    /// Simulate a merge / close on the host: the PR leaves the open lists.
     pub fn set_state(&self, r: &ReviewRef, state: PrState) {
         if let Some(d) = self.reviews.lock().iter_mut().find(|d| &d.review.r#ref == r) {
             d.state = state;
@@ -469,12 +452,10 @@ impl FakeCodeHost {
         self.approvals.lock().clone()
     }
 
-    /// `(review, path, line, body)` of the pending line comments.
     pub fn pending_comments(&self) -> Vec<(ReviewRef, String, u32, String)> {
         self.pending.lock().clone()
     }
 
-    /// `(review, body, request_changes)`.
     pub fn comments(&self) -> Vec<(ReviewRef, String, bool)> {
         self.comments.lock().clone()
     }

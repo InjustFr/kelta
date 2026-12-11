@@ -1,5 +1,3 @@
-// UiEvent channel (ARCHITECTURE §6.2): one `events_subscribe` per window, fanned out locally.
-
 import type { UiEvent } from '$lib/gen';
 
 import { eventsSubscribe } from './commands';
@@ -12,7 +10,6 @@ type AnyListener = (event: UiEvent) => void;
 const listeners = new Set<AnyListener>();
 let subscription: Promise<number> | null = null;
 
-/** Delivers one event to every local listener. Listener errors are isolated and logged. */
 export function deliverUiEvent(event: UiEvent): void {
   for (const listener of [...listeners]) {
     try {
@@ -23,13 +20,11 @@ export function deliverUiEvent(event: UiEvent): void {
   }
 }
 
-/** Listens to every UiEvent. Returns an unsubscribe function. */
 export function onAnyUiEvent(listener: AnyListener): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-/** Listens to one UiEvent type. Returns an unsubscribe function. */
 export function onUiEvent<T extends UiEventType>(
   type: T,
   listener: (event: UiEventOf<T>) => void,
@@ -39,10 +34,6 @@ export function onUiEvent<T extends UiEventType>(
   });
 }
 
-/**
- * Opens the backend channel (idempotent). Resolves with the subscription id. On failure the next
- * call retries.
- */
 export function connectUiEvents(): Promise<number> {
   if (!subscription) {
     subscription = eventsSubscribe(deliverUiEvent).then(
@@ -56,7 +47,6 @@ export function connectUiEvents(): Promise<number> {
   return subscription;
 }
 
-/** Test helper: drops every listener and the subscription. */
 export function resetUiEventsForTests(): void {
   listeners.clear();
   subscription = null;

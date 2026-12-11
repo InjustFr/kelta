@@ -1,6 +1,3 @@
-//! Quit → Dormant persistence → lazy restore on first attach, for each restore policy; eager and
-//! none modes; `--resume` refused → `--continue` fallback.
-
 use std::sync::Arc;
 
 use crate::common::*;
@@ -38,7 +35,6 @@ struct Seeded {
     setup: SessionId,
 }
 
-/// First run: spawn one session per policy, then quit.
 async fn seed(root: &std::path::Path) -> Seeded {
     let h = start(root, Settings::defaults(), vec![project("shop", root)]);
     let shell = h.core.session_spawn(req(SessionKind::Shell, None, &[], RestorePolicy::None)).await.unwrap();
@@ -73,14 +69,11 @@ async fn seed(root: &std::path::Path) -> Seeded {
         .await
         .unwrap();
     let setup = h.core.session_spawn(req(SessionKind::Setup, None, &[], RestorePolicy::None)).await.unwrap();
-    // Claude's task list (#406)
     let task = serde_json::json!({ "hook_event_name": "PostToolUse", "tool_name": "TaskCreate", "tool_input": { "subject": "Ship it" } });
     h.core.session_claude_runs_hook(&claude.id, &serde_json::from_value(task).unwrap());
-    // OSC 7 moves the shell
     let cwd = root.join("home");
     h.term.emit(&shell.id, TerminalEvent::Cwd(cwd));
     h.term.set_text_tail(&shell.id, "line1\nline2\nline3");
-    // nvim session file written by the quit hook (L6)
     let vim = root.join("data").join("sessions").join(format!("{}.vim", editor.id));
     std::fs::create_dir_all(vim.parent().unwrap()).unwrap();
     std::fs::write(&vim, "\" session").unwrap();
@@ -115,11 +108,9 @@ async fn dormant_sessions_spawn_on_first_attach() {
     assert!(list.iter().all(|s| s.lifecycle == Lifecycle::Dormant));
     assert!(term.spawned_ids().is_empty(), "lazy: nothing spawned before attach");
     assert_eq!(h.core.session_text_tail(&seeded.shell, 2).unwrap(), "line2\nline3");
-    // The on-disk history log wins over the tail stored at quit.
     term.set_history(&seeded.shell, "older\nline3\nafter-quit");
     assert_eq!(h.core.session_text_tail(&seeded.shell, 2).unwrap(), "line3\nafter-quit");
 
-    // shell → login shell in the last OSC 7 cwd
     let info = h.core.session_attach(&seeded.shell, 132, 43, Box::new(RecordingSink::new())).await.unwrap();
     assert_eq!((info.cols, info.rows), (132, 43));
     let (args, cwd) =
@@ -129,7 +120,6 @@ async fn dormant_sessions_spawn_on_first_attach() {
     assert_eq!(h.core.session_get(&seeded.shell).unwrap().lifecycle, Lifecycle::Live);
     assert_eq!(term.spawned_ids().len(), 1);
 
-    // claude → --resume <uuid>, prompt and session selection dropped
     h.core.session_attach(&seeded.claude, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     let args = term.with_session(&seeded.claude, |s| s.spec.args.clone()).unwrap();
     assert_eq!(args, vec!["-n", "x", "--resume", "U-1"]);
@@ -140,18 +130,15 @@ async fn dormant_sessions_spawn_on_first_attach() {
         "the task list survives"
     );
 
-    // nvim → -S <session file>
     h.core.session_attach(&seeded.editor, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     let args = term.with_session(&seeded.editor, |s| s.spec.args.clone()).unwrap();
     assert_eq!(args[0], "-S");
     assert!(args[1].ends_with(&format!("{}.vim", seeded.editor)));
     assert_eq!(&args[2..], &["--listen", "/tmp/n.sock", "."]);
 
-    // tool → relaunch as is
     h.core.session_attach(&seeded.tool, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     assert_eq!(term.with_session(&seeded.tool, |s| s.spec.args.clone()).unwrap(), vec!["-p", "."]);
 
-    // a second attach does not respawn
     let gen1 = term.with_session(&seeded.tool, |s| s.generation).unwrap();
     h.core.session_attach(&seeded.tool, 80, 24, Box::new(RecordingSink::new())).await.unwrap();
     assert_eq!(term.with_session(&seeded.tool, |s| s.generation).unwrap(), gen1 + 1);
@@ -272,7 +259,6 @@ async fn concurrent_attaches_wait_for_the_restore() {
     let id = {
         let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
         let mut r = req(SessionKind::Shell, None, &[], RestorePolicy::None);
-        // the restore awaits a store lookup for the work item before the PTY exists
         r.work_item_id = Some(kelta_proto::ids::WorkItemId::generate());
         let s = h.core.session_spawn(r).await.unwrap();
         h.core.shutdown().await.unwrap();
@@ -294,7 +280,6 @@ async fn kill_during_restore_leaves_no_session() {
     let id = {
         let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
         let mut r = req(SessionKind::Shell, None, &[], RestorePolicy::None);
-        // the restore awaits a store lookup before the PTY exists: the kill lands in that gap
         r.work_item_id = Some(kelta_proto::ids::WorkItemId::generate());
         let s = h.core.session_spawn(r).await.unwrap();
         h.core.shutdown().await.unwrap();
@@ -302,8 +287,6 @@ async fn kill_during_restore_leaves_no_session() {
     };
     {
         let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
-        // park the sqlite thread so the restore's store lookup cannot complete before the kill
-        // (an idle store thread can answer before the attach future is first polled to Pending)
         let (open_gate, gate) = std::sync::mpsc::channel::<()>();
         h.core.store().exec("test gate", move |_| {
             let _ = gate.recv();
@@ -360,13 +343,11 @@ async fn closing_a_session_deletes_its_history() {
     settle().await;
     term.set_history(&seeded.shell, "cargo build\nerror: E0308");
     term.set_history(&seeded.tool, "ERROR in tool");
-    // Closing a session deletes its log.
     h.core.session_kill(&seeded.tool, false).await.unwrap();
     assert!(!term.has_history(&seeded.tool));
     assert!(term.has_history(&seeded.shell));
 }
 
-/// #496, #499: a restarted or restored (Dormant) Claude's `mcp.json` names the current HTTP port.
 #[tokio::test]
 async fn a_restored_claude_gets_an_mcp_json_for_the_current_port() {
     let tmp = tempfile::tempdir().unwrap();
@@ -392,7 +373,6 @@ async fn a_restored_claude_gets_an_mcp_json_for_the_current_port() {
     assert!(!got.contains("127.0.0.1:1/"), "{got}");
     assert!(got.contains(&format!("/mcp/{}", s.id)), "{got}");
 
-    // Dormant restore after an app restart: the stale file is rewritten too.
     h.core.shutdown().await.unwrap();
     drop(h);
     std::fs::write(&file, r#"{"mcpServers":{"kelta":{"url":"http://127.0.0.1:1/mcp/x"}}}"#).unwrap();

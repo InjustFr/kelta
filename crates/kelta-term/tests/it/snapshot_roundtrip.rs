@@ -1,7 +1,3 @@
-//! Snapshot round-trip goldens (BUILD_PLAN §4 L1, ARCHITECTURE §9.3): for every recording, feed
-//! Term A, encode a snapshot, feed it into a fresh Term B and require identical cells, attributes,
-//! cursor, modes and title. The snapshot bytes are pinned with insta.
-
 #[path = "common/workload.rs"]
 mod workload;
 
@@ -21,7 +17,6 @@ fn round_trip(name: &str, bytes: &[u8], cols: u16, rows: u16, max_history: usize
     if let Some(d) = diff(&da, &db) {
         panic!("{name} (history {max_history}): snapshot round trip differs:\n{d}");
     }
-    // Encoding is a fixed point: B re-encodes to the same bytes.
     assert_eq!(escape(&b.snapshot(max_history)), escape(&snap), "{name}: snapshot of the copy differs");
     snap
 }
@@ -81,8 +76,6 @@ fn starts_with_rep(rest: &[u8]) -> bool {
     }
 }
 
-/// Mid-stream attach: A has seen `k` bytes (in arbitrary chunks) when the snapshot is taken; the
-/// rest of the stream then goes to both A and B (the view), which must end identical.
 fn mid_stream(bytes: &[u8], cols: u16, rows: u16, k: usize, chunk: usize) -> Result<(), String> {
     let mut a = TermModel::new(cols, rows, HIST);
     for c in bytes[..k].chunks(chunk.max(1)) {
@@ -117,7 +110,6 @@ proptest! {
 
 #[test]
 fn mid_stream_at_every_offset_of_a_dense_sequence() {
-    // Splits inside CSI, OSC, charset designations and multi-byte characters.
     let s = "a\x1b[1;38;2;1;2;3mé\x1b]2;tït\x07\x1b(0q\x1b(B日\x1b]8;id=x;u\x1b\\l\x1b]8;;\x1b\\\x1b[?1049h\x1b[3;4Hz\x1b[?1049lend";
     let bytes = s.as_bytes();
     for k in 0..=bytes.len() {

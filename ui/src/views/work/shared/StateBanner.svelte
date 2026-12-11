@@ -7,12 +7,9 @@
   import { accountErrorBanner, loadErrorBanner, type BannerInfo } from '../common';
 
   interface Props {
-    /** Data comes from the cache. */
     stale?: boolean;
     fetchedAt?: number | null;
-    /** The last refresh failed (stale data is still shown). */
     error?: KeltaError | null;
-    /** Per-account failures next to aggregated data. */
     errors?: AccountError[];
     onretry?: () => void;
   }

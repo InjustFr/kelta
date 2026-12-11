@@ -1,14 +1,11 @@
-// Tickets list grid (#251, #400) on the IPC mock: shared column tracks, room for the title, the stage
-// track centred on the row, a toolbar of at most six controls, and what drops as the list narrows.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, dispatch, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
-const LONG = 'Invoice rounding differs from the ledger on multiline orders'; // 60 characters
+const LONG = 'Invoice rounding differs from the ledger on multiline orders';
 
-/** 20 extra Mine tickets with mixed optional data: key length, PR, waiting, sprint, age, title. */
 async function seed(page: Page): Promise<void> {
   await page.evaluate((long) => {
     const mock = window.__keltaMock!;
@@ -45,20 +42,17 @@ async function openRailTickets(page: Page): Promise<void> {
   await boot(page);
   await seed(page);
   await dispatch(page, 'tickets.open');
-  await page.getByTestId('tickets-pane').press('Control+Shift+R'); // past the lists loaded at boot
-  // These specs were written for Status; Mine opens on To start (#418), whose first ticket sits below the seeded rows.
+  await page.getByTestId('tickets-pane').press('Control+Shift+R');
   await page.getByRole('button', { name: /^View/ }).click();
   await page.getByLabel('Group (Shift+G)').selectOption('status');
   await page.keyboard.press('Escape');
-  // The selection scrolled the list past the seeded rows: back to the top, on the first ticket under its header.
   await page.getByTestId('tickets-pane').press('Home');
   await page.getByTestId('tickets-pane').press('ArrowDown');
   await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
-  await expect(rows(page).first().locator('.c-what .text')).toHaveCSS('font-weight', '600'); // past the transition
+  await expect(rows(page).first().locator('.c-what .text')).toHaveCSS('font-weight', '600');
   await expect(page.locator('[data-key="jira-acme:SHOP-7"]')).toBeVisible();
 }
 
-/** Ticket rows on screen (VirtualList renders the visible ones). */
 const rows = (page: Page) => page.getByTestId('tickets-pane').locator('.k-signal-row[data-key]');
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -67,7 +61,7 @@ test('rows share one grid: key, title, stage track, age and source start at one 
   page,
 }) => {
   await openRailTickets(page);
-  await page.setViewportSize({ width: 1600, height: 900 }); // detail open, list past 720px
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.getByRole('button', { name: /^View/ }).click();
   await page.getByLabel('Group (Shift+G)').selectOption('none');
   await page.keyboard.press('Escape');
@@ -78,7 +72,7 @@ test('rows share one grid: key, title, stage track, age and source start at one 
       ),
     ),
   );
-  expect(lefts.length).toBeGreaterThanOrEqual(10); // two-line rows (#400): fewer on screen
+  expect(lefts.length).toBeGreaterThanOrEqual(10);
   for (let col = 0; col < 5; col++) expect(new Set(lefts.map((l) => l[col])).size).toBe(1);
   expect(await rows(page).locator('.c-age').first().isVisible()).toBe(true);
   expect(await rows(page).locator('.c-source').first().isVisible()).toBe(true);
@@ -88,14 +82,11 @@ test('the title takes the free width: its cell keeps a fixed share of the row wi
   page,
 }) => {
   await openRailTickets(page);
-  await page.setViewportSize({ width: 1440 - 264, height: 900 }); // the pane the 264px sidebar used to leave (#655)
+  await page.setViewportSize({ width: 1440 - 264, height: 900 });
   await expect(page.getByTestId('ticket-detail')).toBeVisible();
   const row = page.locator('[data-key="jira-acme:SHOP-9111"]');
   await expect(row).not.toHaveAttribute('aria-current', 'true');
   await expect(row.locator('.c-what .text')).toHaveText(LONG);
-  // Layout, not glyphs: the tracks are sized in px around one 1fr title, so the share holds whatever the
-  // runner's system-ui font. At #251's 1440px the share is 0.44 with the 240px sidebar, 0.416 with #362's 288px default: the ~295px cell that showed 45 of the 60
-  // characters with macOS's font (42 with the ubuntu runner's, #256).
   const share = await row.evaluate((r) => r.querySelector('.c-what .text')!.clientWidth / r.clientWidth);
   expect(share).toBeGreaterThanOrEqual(0.41);
 });
@@ -106,7 +97,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('key, stage mark and age are centred on the row (#400)', async ({ page }, info) => {
       await openRailTickets(page);
-      const row = page.locator('[data-key="jira-acme:SHOP-142"]'); // work, PR, two-line title
+      const row = page.locator('[data-key="jira-acme:SHOP-142"]');
       await expect(row.locator('[data-testid="line-track"]')).toBeVisible();
       const m = await row.evaluate((r) => {
         const mid = (el: Element): number => {
@@ -144,7 +135,6 @@ for (const scheme of ['light', 'dark'] as const) {
           muted: token('--k-fg-muted'),
           fg: token('--k-fg'),
           strong: token('--k-fg-strong'),
-          // the selected row remaps muted to its -sel step; every other row shows the plain token
           keys: [
             ...new Set(
               els
@@ -189,7 +179,7 @@ test('narrow lists drop the source first, then put the stage track under the tit
   page,
 }) => {
   await openRailTickets(page);
-  const row = rows(page).first(); // from one of several sources
+  const row = rows(page).first();
   const listWidth = () =>
     page
       .getByTestId('tickets-pane')
@@ -201,7 +191,6 @@ test('narrow lists drop the source first, then put the stage track under the tit
     for (const s of ['.c-key', '.c-what', '.c-stage', '.c-age'])
       await expect(row.locator(s), `${s} at ${width}px`).toBeVisible();
     await expect(row.locator('.c-source'), `source at ${width}px`).toBeVisible({ visible: list >= 720 });
-    // The list width and the row's container query settle a frame apart after a resize.
     await expect
       .poll(
         async () =>

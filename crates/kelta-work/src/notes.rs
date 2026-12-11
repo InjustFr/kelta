@@ -1,8 +1,3 @@
-//! Review notes (#133): Louis's notes from nvim, anchored at `path:line[-line]`, sent to the item's
-//! Claude in one message by [`WorkService::deliver_prompt`]. The next `Stop` marks each sent note
-//! `touched` / `untouched`: a heuristic, any `git diff -U0` hunk within [`NEAR`] lines of its anchor
-//! since `refs/kelta/wi/<id>/notes` (the worktree snapshot taken at send time).
-
 use std::path::Path;
 
 use kelta_proto::error::KeltaError;
@@ -18,34 +13,30 @@ use crate::nvim::{LUA_NOTES, NvimClient};
 use crate::review::{numstat, shape, wi_ref};
 use crate::{WorkService, files};
 
-/// A hunk this close to a note's lines counts as addressing it.
 const NEAR: u32 = 5;
 
-/// The nvim side, loaded only by the nvim Kelta spawns (`--cmd`, see [`WorkService::nvim_plugin_args`]).
 const NVIM_PLUGIN: &str = include_str!("../resources/nvim/kelta.lua");
 
-/// How a prompt reaches the item's Claude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Route {
-    /// Live and idle: bracketed paste + Enter.
     Paste,
-    /// Mid-turn (or asking for permission): held until its next `Stop`.
     AtStop,
-    /// Dormant or gone: `claude --resume <uuid> <prompt>`.
     Resume,
 }
 
 pub(crate) fn route(claude: Option<&SessionInfo>) -> Route {
     match claude {
         Some(s) if s.lifecycle == Lifecycle::Live => {
-            // Without hooks no Stop would ever come: the paste refuses with `hooks_inactive` instead.
-            if s.status_source == StatusSource::Hook && busy(s) { Route::AtStop } else { Route::Paste }
+            if s.status_source == StatusSource::Hook && busy(s) {
+                Route::AtStop
+            } else {
+                Route::Paste
+            }
         }
         _ => Route::Resume,
     }
 }
 
-/// The one message for every note sent.
 pub(crate) fn notes_message(notes: &[&ReviewNote]) -> String {
     let mut s = String::from("Review notes:\n");
     for n in notes {
@@ -56,7 +47,6 @@ pub(crate) fn notes_message(notes: &[&ReviewNote]) -> String {
     s
 }
 
-/// Old-side line ranges `(path, first, last)` of the hunks of a `git diff -U0`.
 pub(crate) fn hunks(diff: &str) -> Vec<(&str, u32, u32)> {
     let (mut path, mut header) = ("", false);
     let mut out = Vec::new();
@@ -105,9 +95,6 @@ pub(crate) fn touched(hunks: &[(&str, u32, u32)], n: &ReviewNote) -> bool {
 }
 
 impl WorkService {
-    /// Deliver `text` to the item's Claude conversation (also for red CI and PR comments): pasted
-    /// when idle, held until the next `Stop` while it works, `--resume`d when dormant or gone.
-    /// Returns true when held.
     pub async fn deliver_prompt(&self, id: &WorkItemId, text: &str) -> Result<bool, KeltaError> {
         self.ensure_listener();
         let item = self.load(id).await?;
@@ -116,7 +103,6 @@ impl WorkService {
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
         let mut j = self.load_journal(id);
-        // Held, it would be dropped at the next Stop: a hosted Claude cannot take a prompt.
         if let Some(s) = claude_of(&env.core, &item, &j).filter(|s| s.lifecycle == Lifecycle::Live) {
             s.refuse_hosted()?;
         }
@@ -126,7 +112,6 @@ impl WorkService {
             None => text.to_owned(),
         };
         if route(claude_of(&env.core, &item, &j).as_ref()) != Route::AtStop {
-            // A held message goes along now: left held, a later Stop would paste it again.
             if held.is_some() {
                 self.save_journal(id, &j)?;
             }
@@ -146,18 +131,13 @@ impl WorkService {
         Ok(true)
     }
 
-    /// Claude of `sid` went idle (`Stop`, or the `idle_prompt` Notification after an Esc): deliver
-    /// the held prompt. Returns true when there was one.
     pub(crate) async fn flush_pending(&self, sid: &SessionId) -> Result<bool, KeltaError> {
         let Some(item) = self.for_session(sid).await else { return Ok(false) };
         let mut j = self.load_journal(&item.id);
         let Some(p) = j.pending_prompt.take() else { return Ok(false) };
-        // Taken before the await (dropped either way: held past this Stop it would land after some
-        // unrelated turn), so a prompt held while resuming is not erased.
         self.save_journal(&item.id, &j)?;
         let delivered = self.resume_item(&item.id, Some(p)).await;
         let Err(e) = delivered else { return Ok(true) };
-        // Reopen the notes it carried so `s` / `<leader>ks` can send them again.
         for mut n in self.store.notes(&item.id).await?.into_iter().filter(|n| n.state == NoteState::Sent) {
             (n.state, n.sent_at) = (NoteState::Open, None);
             self.store.put_note(&n).await?;
@@ -167,7 +147,6 @@ impl WorkService {
         self.notes_changed(&item.id).await.map(|_| true)
     }
 
-    /// A Claude `Stop` of `sid`: deliver the held prompt, else judge the notes sent before this turn.
     pub(crate) async fn notes_on_stop(&self, sid: &SessionId) -> Result<(), KeltaError> {
         if self.flush_pending(sid).await? {
             return Ok(());
@@ -204,7 +183,6 @@ impl WorkService {
         self.notes_changed(&item.id).await.map(|_| ())
     }
 
-    /// `work_notes`: every note of the item, with `+N/−M since feedback` once a sent batch was judged.
     pub async fn notes(&self, id: &WorkItemId) -> Result<ReviewNotes, KeltaError> {
         let item = self.load(id).await?;
         let notes = self.store.notes(id).await?;
@@ -221,7 +199,6 @@ impl WorkService {
         Ok(ReviewNotes { worktree: item.worktree, notes, since })
     }
 
-    /// The work item of an editor session (ctl requests from Kelta's nvim).
     async fn item_of_session(&self, session: &SessionId) -> Result<WorkItem, KeltaError> {
         let core = self.api()?;
         match core.session_get(session).and_then(|s| s.work_item_id) {
@@ -233,7 +210,6 @@ impl WorkService {
         }
     }
 
-    /// ctl `note_add`: a note on `path` (absolute, inside the item's worktree).
     pub async fn note_add(
         &self,
         session: &SessionId,
@@ -266,19 +242,16 @@ impl WorkService {
         self.notes_changed(&item.id).await
     }
 
-    /// ctl `note_list`.
     pub async fn notes_of_session(&self, session: &SessionId) -> Result<ReviewNotes, KeltaError> {
         let item = self.item_of_session(session).await?;
         self.notes(&item.id).await
     }
 
-    /// ctl `note_send`.
     pub async fn notes_send_of_session(&self, session: &SessionId) -> Result<ReviewNotes, KeltaError> {
         let item = self.item_of_session(session).await?;
         self.notes_send(&item.id).await
     }
 
-    /// ctl `note_resolve`.
     pub async fn note_resolve_of_session(
         &self,
         session: &SessionId,
@@ -288,7 +261,6 @@ impl WorkService {
         self.note_resolve(&item.id, note).await
     }
 
-    /// `work_note_resolve`.
     pub async fn note_resolve(&self, id: &WorkItemId, note: i64) -> Result<ReviewNotes, KeltaError> {
         let mut n = self
             .store
@@ -302,7 +274,6 @@ impl WorkService {
         self.notes_changed(id).await
     }
 
-    /// `work_notes_send`: the open (and still untouched) notes in one message to the item's Claude.
     pub async fn notes_send(&self, id: &WorkItemId) -> Result<ReviewNotes, KeltaError> {
         let item = self.load(id).await?;
         let mut open: Vec<ReviewNote> = self
@@ -315,8 +286,6 @@ impl WorkService {
         if open.is_empty() {
             return Err(KeltaError::invalid("no open review notes"));
         }
-        // shortcut: snapshot at send time, so a held message still counts the rest of Claude's
-        // current turn as feedback work; snapshot on delivery if that misleads.
         git::snapshot(&item.worktree, &wi_ref(id, "notes")).await?;
         self.deliver_prompt(id, &notes_message(&open.iter().collect::<Vec<_>>())).await?;
         let now = kelta_proto::now_rfc3339();
@@ -327,14 +296,12 @@ impl WorkService {
         self.notes_changed(id).await
     }
 
-    /// Tell the UI (`work.updated`) and the item's nvim (signs re-placed) that the notes changed.
     async fn notes_changed(&self, id: &WorkItemId) -> Result<ReviewNotes, KeltaError> {
         let view = self.notes(id).await?;
         let item = self.load(id).await?;
         self.publish_updated(&item);
         if let Some(sock) = item.nvim_socket {
             let json = serde_json::to_string(&view)?;
-            // Detached: the nvim that asked may be blocked on this very ctl answer.
             tokio::spawn(async move {
                 let push =
                     async { NvimClient::connect(&sock).await?.exec_lua(LUA_NOTES, vec![json.into()]).await };
@@ -346,8 +313,6 @@ impl WorkService {
         Ok(view)
     }
 
-    /// `--cmd` loading Kelta's nvim side (review notes) into an nvim Kelta spawns; written to
-    /// `<data>/nvim/kelta.lua` on each spawn so it follows app updates. Empty when it cannot be written.
     pub(crate) fn nvim_plugin_args(&self) -> Vec<String> {
         let file = self.dirs.data.join("nvim").join("kelta.lua");
         let write = || -> Result<(), KeltaError> {

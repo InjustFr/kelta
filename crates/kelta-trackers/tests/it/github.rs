@@ -1,5 +1,3 @@
-//! GitHub Issues: REST lists with ETag, comments paging, Projects v2 moves resolved by name.
-
 use crate::support::*;
 use kelta_proto::error::ErrorCode;
 use kelta_proto::settings::{BlockedMarker, ProjectV2Ref, SourceField, TrackerBinding};
@@ -59,7 +57,6 @@ async fn assigned_list_drops_pull_requests_and_follows_link_headers() {
     assert_eq!(t.project_hint.as_deref(), Some("acme/shop"));
     assert_eq!(page.items[1].r#ref.key, "acme/web#7");
     assert_eq!((t.priority_rank, t.due.as_deref(), t.sprint.is_none()), (None, None, true));
-    // labels P2 and `priority: high` → best rank wins; milestone due date; no closed_at → updated_at
     let w = &page.items[1];
     assert_eq!((w.priority_rank, w.due.as_deref()), (Some(1), Some("2026-10-14")));
     assert_eq!(w.status_since.as_deref(), Some("2026-09-30T09:00:00Z"));
@@ -149,22 +146,17 @@ async fn project_v2_views_take_the_status_from_the_board() {
     assert_eq!(page.items[0].status.category, StatusCategory::InProgress);
     assert_eq!(page.items[0].kind.as_deref(), Some("Bug"));
     assert_eq!(page.items[1].status.category, StatusCategory::Done);
-    // Priority = position of the option in the board's single-select, not its name
     let (a, b) = (&page.items[0], &page.items[1]);
     assert_eq!((a.priority.as_deref(), a.priority_rank), (Some("High"), Some(1)));
     assert_eq!((b.priority.as_deref(), b.priority_rank), (None, None));
-    // Iteration field: the window around now is active, a finished one is not
     let (sa, sb) = (a.sprint.as_ref().unwrap(), b.sprint.as_ref().unwrap());
     assert_eq!((sa.id.as_str(), sa.name.as_str(), sa.active), ("it_now", "Sprint 9", true));
     assert_eq!((sb.id.as_str(), sb.active, sb.ends_at.as_deref()), ("it_old", false, Some("2020-01-14")));
-    // Number field named Estimate/Points only; other number fields are ignored
     assert_eq!((a.estimate.as_deref(), b.estimate.as_deref()), (Some("5"), Some("2.5")));
-    // milestone due date; closed issues enter their status at closedAt
     assert_eq!((a.due.as_deref(), b.due.as_deref()), (Some("2026-10-31"), None));
     assert_eq!(a.status_since.as_deref(), Some("2026-09-30T09:00:00Z"));
     assert_eq!(b.status_since.as_deref(), Some("2026-08-02T10:00:00Z"));
     assert_eq!(page.next, Some(Cursor::After("CUR1".into())));
-    // the cursor goes back as the `after` variable
     gh(&server).list(&project_view(), page.next).await.unwrap();
     let b = bodies(&server, "POST", "/graphql").await;
     assert_eq!(b[0]["variables"]["owner"], "acme");
@@ -262,7 +254,6 @@ async fn project_moves_resolve_field_and_option_ids_by_name_and_cache_them() {
     mount(&server, "GET", "/repos/acme/shop/issues/12", 200, "github/issue.json").await;
     let t = gh(&server);
     let ts = t.transitions(&r()).await.unwrap();
-    // the current status ("In Progress") is not offered; ids are names, never hard-coded option ids
     assert_eq!(
         ts.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
         vec!["status:Todo", "status:In Review", "status:Done"]
@@ -348,7 +339,6 @@ async fn columns_from_the_project_status_field() {
     let cols = gh(&server).columns(&b).await.unwrap();
     assert_eq!(cols.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Todo", "In Progress", "Done"]);
     assert_eq!(cols[2].category, StatusCategory::Done);
-    // without a project: open / closed
     let plain = gh(&server).columns(&TrackerBinding::default()).await.unwrap();
     assert_eq!(plain.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), vec!["open", "closed"]);
 }
@@ -396,7 +386,6 @@ async fn create_files_an_issue_in_the_view_repo() {
         bodies(&server, "POST", "/repos/acme/shop/issues").await[0],
         json!({"title": "Cart total wrong", "body": "Task\n\n3 files"})
     );
-    // A search-only view names no repo: refused before any request.
     let e = gh(&server).create(&view("search"), "x", "").await.unwrap_err();
     assert_eq!(e.code, ErrorCode::InvalidArgument);
 }
@@ -510,7 +499,7 @@ async fn repo_views_send_the_assignee_for_each_who() {
     let t = gh(&server);
     let mut v = view("repo");
     v.repo = Some("acme/shop".into());
-    v.assigned_to = Some("me".into()); // ignored once `who` is set
+    v.assigned_to = Some("me".into());
     for who in [Who::Mine, Who::Unassigned, Who::Anyone] {
         v.who = Some(who);
         t.list(&v, None).await.unwrap();
@@ -577,7 +566,7 @@ async fn project_v2_views_filter_server_side_by_who_and_iteration() {
     gql(&server, "projectV2(number", "github/gql_project_items.json").await;
     let t = gh(&server);
     let mut v = project_view();
-    t.list(&v, None).await.unwrap(); // legacy: open only
+    t.list(&v, None).await.unwrap();
     v.who = Some(Who::Mine);
     t.list(&v, None).await.unwrap();
     v.who = Some(Who::Unassigned);
@@ -655,7 +644,6 @@ fn repo_view() -> kelta_proto::settings::TrackerView {
     v
 }
 
-/// The repo list (issues_repo.json) plus a closed #15 that the board still has in "In Review".
 async fn mount_repo_list(server: &MockServer) {
     let mut issues = fixture("github/issues_repo.json");
     let mut closed = issues[0].clone();
@@ -694,7 +682,7 @@ async fn repo_lists_take_the_status_from_the_board_in_one_request() {
         vec![
             ("In Progress", StatusCategory::InProgress),
             ("Open", StatusCategory::Todo),
-            ("Closed", StatusCategory::Done), // closing wins over the board's "In Review"
+            ("Closed", StatusCategory::Done),
         ]
     );
     assert_eq!(page.items[0].priority.as_deref(), Some("P1"));
@@ -704,10 +692,8 @@ async fn repo_lists_take_the_status_from_the_board_in_one_request() {
     let gql_bodies = bodies(&server, "POST", "/graphql").await;
     assert_eq!(gql_bodies.len(), 1, "one enrichment request per page, not one per issue");
     assert_eq!(gql_bodies[0]["variables"]["ids"], json!(["I_12", "I_14", "I_15"]));
-    // ~3 rate-limit points per page: few items per issue
     assert!(gql_bodies[0]["query"].as_str().unwrap().contains("projectItems(first:5)"));
 
-    // the detail (`get`) agrees with the list
     gql(&server, "repository(owner", "github/gql_issue_projects.json").await;
     mount(&server, "GET", "/repos/acme/shop/issues/12", 200, "github/issue.json").await;
     mount(&server, "GET", "/repos/acme/shop/issues/12/comments", 200, "github/comments_last.json").await;
@@ -726,7 +712,6 @@ async fn repo_lists_without_project_scope_stay_open_and_closed() {
     let page = gh(&server).list(&repo_view(), None).await.unwrap();
     let st: Vec<_> = page.items.iter().map(|t| t.status.name.as_str()).collect();
     assert_eq!(st, vec!["Open", "Open", "Closed"]);
-    // and columns fall back to open / closed
     let b = TrackerBinding { views: vec![repo_view()], ..TrackerBinding::default() };
     let cols = gh(&server).columns(&b).await.unwrap();
     assert_eq!(cols.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), vec!["open", "closed"]);
@@ -770,7 +755,6 @@ async fn repo_columns_follow_the_board_its_issues_sit_on() {
     gql_nodes(&server, "github/gql_nodes_projects.json", u64::MAX).await;
     gql(&server, "projectV2(number", "github/gql_columns.json").await;
     let b = TrackerBinding { views: vec![repo_view()], ..TrackerBinding::default() };
-    // columns before any list: the provider lists the repo once to find the board
     let cols = gh(&server).columns(&b).await.unwrap();
     assert_eq!(cols.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Todo", "In Progress", "Done"]);
     let b = bodies(&server, "POST", "/graphql").await;
@@ -784,7 +768,7 @@ async fn repo_columns_follow_the_board_its_issues_sit_on() {
 async fn repo_columns_still_find_the_board_after_a_no_board_list() {
     let server = MockServer::start().await;
     mount_repo_list(&server).await;
-    gql_nodes(&server, "github/gql_nodes_no_projects.json", 1).await; // the untriaged tab lands first
+    gql_nodes(&server, "github/gql_nodes_no_projects.json", 1).await;
     gql_nodes(&server, "github/gql_nodes_projects.json", u64::MAX).await;
     gql(&server, "projectV2(number", "github/gql_columns.json").await;
     let t = gh(&server);

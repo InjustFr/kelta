@@ -1,11 +1,3 @@
-//! The deadline-heap scheduler (ARCHITECTURE §8.4, D11): the only owner of periodic work.
-//!
-//! One task. It waits on its command channel and, only while at least one subscription has a
-//! deadline, on the earliest deadline. No subscription (or every interval off / every account
-//! paused) → no timer armed, no wakeups. Intervals follow window focus (`polling.*`), get ±10 %
-//! jitter, respect `polling.min_secs` and the Redmine floor (60 s), and accounts pause on
-//! `NeedsAuth` (until settings change / manual refresh) or offline (until focus / manual refresh).
-
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
 use std::sync::{Arc, Weak};
@@ -23,28 +15,20 @@ use tokio::time::Instant;
 
 use crate::rt::{Rt, TimerGauge};
 
-/// `(account, query)`; identical queries across projects share one subscription.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SubKey {
     pub account: AccountId,
-    /// `tickets:<view hash>` | `reviews:<account>:<kind>` (the cache key).
     pub query: String,
-    /// The review feed it polls; `None` = a ticket list.
     pub review: Option<kelta_proto::codehost::ReviewKind>,
 }
 
-/// Interval inputs of one subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IntervalPolicy {
     pub focused_secs: u32,
-    /// Unfocused; 0 = off.
     pub background_secs: u32,
-    /// `polling.when_closed = background`.
     pub when_closed: bool,
     pub min_secs: u32,
-    /// Provider floor (Redmine 60).
     pub floor_secs: u32,
-    /// `accounts.<id>.poll_secs`.
     pub override_secs: Option<u32>,
 }
 
@@ -60,7 +44,6 @@ impl IntervalPolicy {
         }
     }
 
-    /// Base interval for a window state (`None` = polling off).
     pub fn interval(&self, w: WindowState) -> Option<Duration> {
         let base = if w.exists && w.visible && w.focused {
             self.focused_secs
@@ -85,13 +68,11 @@ impl IntervalPolicy {
     }
 }
 
-/// ±10 % jitter.
 pub fn jitter(d: Duration) -> Duration {
-    let r = (uuid::Uuid::new_v4().as_u128() & 0xffff) as f64 / 65535.0; // 0..1
+    let r = (uuid::Uuid::new_v4().as_u128() & 0xffff) as f64 / 65535.0;
     d.mul_f64(0.9 + 0.2 * r)
 }
 
-/// What a due subscription runs.
 #[async_trait]
 pub trait Refresher: Send + Sync {
     async fn refresh(&self, key: &SubKey) -> Result<(), KeltaError>;
@@ -117,11 +98,9 @@ struct Sub {
     due: Option<Instant>,
     last: Option<Instant>,
     inflight: bool,
-    /// Kicked while in flight: re-poll as soon as the running poll completes.
     rerun: bool,
 }
 
-/// Observable state (tests, perf).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SchedulerSnapshot {
     pub subscriptions: usize,
@@ -303,7 +282,6 @@ impl Scheduler {
         }
     }
 
-    /// Start the task (once). Commands sent before are buffered.
     pub fn run(&self, rt: &Rt) {
         let Some(rx) = self.rx.lock().take() else { return };
         let fut =
@@ -319,12 +297,10 @@ impl Scheduler {
         let _ = self.tx.send(Cmd::Window(w));
     }
 
-    /// Refresh now (manual refresh / after a write); also un-pauses.
     pub fn kick(&self, account: Option<AccountId>) {
         let _ = self.tx.send(Cmd::Kick(account));
     }
 
-    /// Settings changed: un-pause every account.
     pub fn resume_all(&self) {
         let _ = self.tx.send(Cmd::ResumeAll);
     }
@@ -352,7 +328,6 @@ async fn run_loop(
         *snap.lock() = st.snapshot(next.is_some());
         let cmd = match next {
             Some(deadline) => {
-                // The single scheduler deadline (counted in perf_snapshot.timers_armed).
                 let _armed = gauge.guard();
                 tokio::select! {
                     c = rx.recv() => match c { Some(c) => Some(c), None => break },
@@ -384,7 +359,6 @@ async fn run_loop(
             let Some(r) = refresher.upgrade() else { return };
             let tx = tx.clone();
             tokio::spawn(async move {
-                // A panicking provider must still report Done, or the sub stays inflight forever.
                 let res = std::panic::AssertUnwindSafe(r.refresh(&key))
                     .catch_unwind()
                     .await
@@ -428,7 +402,7 @@ mod tests {
         st.set(vec![(key.clone(), policy)], t0);
         st.kick(None, t0);
         assert_eq!(st.take_due(t0), vec![key.clone()]);
-        st.kick(None, t0); // arrives while the poll is in flight
+        st.kick(None, t0);
         assert!(st.take_due(t0).is_empty());
         st.done(&key, Ok(()), t0);
         assert_eq!(st.take_due(t0), vec![key.clone()], "re-polls right after the in-flight poll");

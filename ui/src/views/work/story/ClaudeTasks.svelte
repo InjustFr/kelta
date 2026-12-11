@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Claude's task list with a state mark per task: the Story panel and the Overview detail (#580) share it,
-  // so a new ClaudeTaskState changes its icon and label in one place.
   import { t } from '$lib/i18n/index.svelte';
   import type { ClaudeTask, ClaudeTaskState } from '$lib/gen';
   import { Icon } from '$lib/ui';

@@ -1,16 +1,13 @@
-/* Wayfinding tokens (#571, DIRECTION #570 §6): light here, dark in the two blocks below (media + explicit). Old --k-* names alias their nearest Wayfinding token (see the list below). Archivo and JetBrains Mono (as Kelta Mono) are bundled (base.css @font-face). Signal palette #649. */
 :root {
   --k-font-ui:
     'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans',
     sans-serif;
   --k-font-mono: 'Kelta Mono', ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
-  --k-font-size-xs: var(--k-text-meta); /* floor: ages, counts, kbd, badges, sidebar sub-lines */
-  --k-font-size-sm: var(
-    --k-text-body
-  ); /* chrome: tabs, pane headers, toolbars, small buttons, group headers */
-  --k-font-size: 14px; /* content: rows, forms, menus, sidebar names, empty-state body */
-  --k-font-size-lg: 16px; /* view and dialog titles; palette input */
-  --k-font-size-xl: var(--k-text-hero); /* ticket / review detail title, empty-state heading */
+  --k-font-size-xs: var(--k-text-meta);
+  --k-font-size-sm: var(--k-text-body);
+  --k-font-size: 14px;
+  --k-font-size-lg: 16px;
+  --k-font-size-xl: var(--k-text-hero);
   --k-line-height: 1.43;
   --k-line-height-read: 1.55;
   --k-measure: 68ch;
@@ -26,38 +23,33 @@
   --k-space-7: var(--k-s6);
   --k-space-8: 48px;
 
-  --k-radius-sm: var(--k-r-control); /* marks: chips, badges, kbd */
-  --k-radius: var(--k-r-control); /* controls: buttons, inputs, rows, tabs, tiles */
-  --k-radius-screen: 0; /* panes sit flush (#552); kept for themes and plugins */
-  --k-radius-lg: var(--k-r-float); /* floating: menus, palette, dialogs, sheets, toasts */
+  --k-radius-sm: var(--k-r-control);
+  --k-radius: var(--k-r-control);
+  --k-radius-screen: 0;
+  --k-radius-lg: var(--k-r-float);
 
-  --k-sidebar-row-height: 44px; /* two lines: name + status word (global views) */
-  --k-toolbar-height: var(--k-h-header); /* .k-toolbar: a view's filters */
+  --k-sidebar-row-height: 44px;
+  --k-toolbar-height: var(--k-h-header);
   --k-pane-header-height: 24px;
   --k-control-height: var(--k-h-control);
-  --k-control-height-sm: var(--k-h-control-sm); /* smallest target anywhere */
-  --k-row-height: 32px; /* list rows, menu items, picker rows; mirrored by ROW_HEIGHT in lib/ui */
-  --k-gap: 0px; /* panes sit flush, one 1px --k-border line between them (#552); kept for plugins */
+  --k-control-height-sm: var(--k-h-control-sm);
+  --k-row-height: 32px;
+  --k-gap: 0px;
   --k-gutter-hit: 12px;
 
   --k-z-pane: 1;
-  --k-z-drawer: 25; /* overlay sidebar, Info drawer: above panes, below menus */
+  --k-z-drawer: 25;
   --k-z-menu: 30;
   --k-z-sheet: 40;
   --k-z-dialog: 50;
   --k-z-toast: 60;
 
-  /* Motion explains, never decorates (DESIGN §8, #398): what is loading, where a row went, what opened.
-     transform/opacity only; nothing loops at idle (a loader runs while its operation is in flight, a
-     pulse once). <html data-motion> and prefers-reduced-motion scale it (base.css);
-     lib/ui/motion.ts mirrors the durations for Svelte transitions. */
-  --k-duration-fast: 90ms; /* hover/press, menus, out transitions */
-  --k-duration: 150ms; /* rows moving, sheets, toasts, disclosure */
-  --k-ease: cubic-bezier(0.215, 0.61, 0.355, 1); /* ease-out cubic (svelte/easing cubicOut) */
-  --k-delay-show: 150ms; /* a loader appears only after this: quick loads never flash */
-  --k-shift: 1; /* movement factor of entrances; 0 under data-motion=reduced */
+  --k-duration-fast: 90ms;
+  --k-duration: 150ms;
+  --k-ease: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --k-delay-show: 150ms;
+  --k-shift: 1;
 
-  /* Type (§6.1) */
   --k-text-caption: 11px;
   --k-leading-caption: 16px;
   --k-text-meta: 12px;
@@ -68,7 +60,6 @@
   --k-leading-title: 20px;
   --k-text-hero: 20px;
   --k-leading-hero: 26px;
-  /* Type scale (#649): font shorthands. Width (font-stretch) and tracking per token: DESIGN §3. */
   --type-display: 800 32px/36px var(--k-font-ui);
   --type-status: 600 20px/28px var(--k-font-ui);
   --type-question: 700 22px/28px var(--k-font-ui);
@@ -80,7 +71,6 @@
   --type-station: 700 11px/14px var(--k-font-ui);
   --type-code: 400 12px/18px var(--k-font-mono);
 
-  /* Spacing, radius, heights (§6.3) */
   --k-s1: 4px;
   --k-s2: 8px;
   --k-s3: 12px;
@@ -88,7 +78,7 @@
   --k-s5: 24px;
   --k-s6: 32px;
   --k-r-control: 4px;
-  --k-r-button: 6px; /* buttons */
+  --k-r-button: 6px;
   --k-r-float: 8px;
   --k-h-header: 40px;
   --k-h-sidebar-row: 32px;
@@ -107,11 +97,9 @@
   --k-w-toast: 360px;
   --k-h-strip: 80px;
 
-  /* Motion budget (§6.5) */
   --k-dur-panel: 160ms;
   --k-ease-overlay: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Signal palette (#649): light "signage paper" here, dark in the two blocks below. Blue lives only in the line colours. */
   --ground: #f3f4f0;
   --surface-1: #ffffff;
   --surface-2: #e9ebe6;
@@ -122,7 +110,7 @@
   --ink-1: #121614;
   --ink-2: #4a524e;
   --ink-3: #59625d;
-  --ink-4: #7f8883; /* graphics only */
+  --ink-4: #7f8883;
   --signal: #ffb21a;
   --signal-ink: #1a1200;
   --signal-text: #8f5600;
@@ -141,7 +129,6 @@
   --line-orchid: #a13bb5;
   --line-silver: #7d8782;
 
-  /* Colour roles (§6.2): the sidebar is the sign panel, dark in both themes */
   --k-sign: #151a18;
   --k-sign-ink: #eef1ea;
   --k-sign-ink-2: #939c96;
@@ -168,9 +155,8 @@
   --k-primary-ink: var(--ground);
   --k-focus: var(--focus);
   --k-overlay: rgba(22, 24, 29, 0.3);
-  --k-shadow: 0 0 0 1px var(--rule-2); /* no panel shadows: floating layers get a ring */
+  --k-shadow: 0 0 0 1px var(--rule-2);
 
-  /* State marks and tints (§6.2, §7): marks, never body text */
   --k-state-working: var(--ink-1);
   --k-state-needs: var(--signal-mark);
   --k-state-done: var(--ink-2);
@@ -179,10 +165,6 @@
   --k-state-needs-tint: var(--signal-wash);
   --k-state-failed-tint: #fbe7e4;
 
-  /* Old names kept for plugin screens (lib/plugin-host/bridge.ts THEME_TOKENS pushes --k-bg, --k-bg-elev,
-     --k-bg-sunken, --k-bg-hover, --k-bg-active, --k-bg-selected, --k-bg-selected-row, --k-fg, --k-fg-muted,
-     --k-fg-subtle, --k-border, --k-border-strong, --k-accent, --k-accent-fg, --k-danger, --k-warn, --k-ok,
-     --k-info) and still read by components; aliased once here (the dark blocks only override the new tokens). */
   --k-bg: var(--k-ground);
   --k-bg-elev: var(--k-select);
   --k-bg-sunken: var(--k-sunken);
@@ -208,7 +190,6 @@
   --k-ok: var(--ink-2);
   --k-info: var(--k-state-working);
 
-  /* terminal (mirror of lib/terminal/theme.ts LIGHT, which is the source of truth) */
   --k-term-bg: #fcfdfd;
   --k-term-fg: #1f2227;
   --k-term-cursor: #1f2227;
@@ -231,7 +212,6 @@
   }
 }
 
-/* dark: same block twice (media + explicit). The sign panel and every old name follow through the aliases in :root. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --ground: #0f1312;

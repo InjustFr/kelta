@@ -30,19 +30,13 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::common::{MAX_LOGS, clean_log_line, draft_title, feedback_error, linked_tickets, log_tail, s};
 
-/// Merge requests untouched for longer than this are not listed.
 const STALE_AFTER_DAYS: i64 = 90;
 const PER_PAGE: &str = "100";
-/// shortcut: at most this many result pages per list (discussions keep the newest), upgrade when
-/// someone has more MRs or notes.
 const MAX_PAGES: u32 = 5;
 
-/// `(kind, repo, iid, head sha)`.
 type DiffKey = (ReviewKind, String, u64, String);
-/// My MR's `(repo, iid)` → `((updated_at, user_notes_count), unresolved threads, last comment at)`.
 type ThreadCache = HashMap<(String, u64), ((String, u64), u32, Option<String>)>;
 
-/// `(kind, repo, iid)` → `(updated_at, read at, waiting_on, requested_at, author_to_act, reviewers)` from `/reviewers`.
 type WaitingCache =
     HashMap<(ReviewKind, String, u64), (String, Instant, Vec<String>, Option<String>, bool, Vec<Reviewer>)>;
 
@@ -53,7 +47,6 @@ const WAITING_TTL: Duration = Duration::from_secs(300);
 struct TodoGate {
     disabled: bool,
     last: Option<(usize, u64)>,
-    /// A change was seen but `list_reviews` has not yet succeeded since.
     pending: bool,
 }
 
@@ -62,15 +55,10 @@ pub struct GitlabHost {
     web: String,
     auth: Authed,
     me: Mutex<Option<User>>,
-    /// Major version from `GET /version` (cached; `None` = not fetched or unknown).
     major: Mutex<Option<u32>>,
     gate: Mutex<TodoGate>,
-    /// Listed MRs' changed files by `(kind, repo, iid, head sha)`: a diff only changes with its
-    /// head, so `/changes` (the full diff) is fetched once per head, not every poll.
     diff_sizes: Mutex<HashMap<DiffKey, Vec<FileChange>>>,
-    /// My MRs' thread state: `/discussions` is fetched again only when the MR's stamp moves.
     threads: Mutex<ThreadCache>,
-    /// Who each MR waits on: `/reviewers` is fetched again only when the MR's `updated_at` moves.
     waiting: Mutex<WaitingCache>,
 }
 
@@ -115,7 +103,6 @@ impl GitlabHost {
         self.auth.send_json::<Value>(req).await
     }
 
-    /// Rows of a paged list, following `x-next-page` up to [`MAX_PAGES`].
     async fn paged(&self, req: HttpRequest) -> Result<Vec<Value>, KeltaError> {
         self.pages(req, false).await
     }
@@ -173,7 +160,6 @@ impl GitlabHost {
         }
     }
 
-    /// Server major version (cached); a failure means "recent" (`draft=`).
     async fn major_version(&self) -> u32 {
         if let Some(m) = *self.major.lock() {
             return m;
@@ -190,7 +176,6 @@ impl GitlabHost {
         major.unwrap_or(16)
     }
 
-    /// `grp/proj` of a merge request (from `references.full` or `web_url`).
     fn repo_of(&self, v: &Value) -> Option<String> {
         if let Some(full) = v.pointer("/references/full").and_then(Value::as_str)
             && let Some((repo, _)) = full.rsplit_once('!')
@@ -236,7 +221,6 @@ impl GitlabHost {
                 (merge_status == Some("not_approved")).then_some(ReviewDecision::ReviewRequired)
             },
             my_state: (kind == ReviewKind::ReviewRequested).then_some(MyReviewState::Pending),
-            // shortcut: GitLab REST keeps no commit per approval, so no "updated since your review"; upgrade via GraphQL reviewer states.
             mergeable: match (merge_status, v.get("has_conflicts").and_then(Value::as_bool)) {
                 (_, Some(true)) | (Some("conflict"), _) => Some(false),
                 (Some("mergeable"), _) => Some(true),
@@ -256,8 +240,6 @@ impl GitlabHost {
         })
     }
 
-    /// Review requests: when I was asked (`/reviewers`) and whether mine is the last approval
-    /// missing (`/approvals`: one left and I am an approver). Best effort, like the detail.
     async fn request_state(&self, review: &mut Review, me: &User) {
         let url = self.mr_url(&review.r#ref.repo, &format!("/{}", review.r#ref.number));
         let (reviewers, approvals) = tokio::join!(
@@ -290,8 +272,6 @@ impl GitlabHost {
         }
     }
 
-    /// The MR's changed files and size (`/changes`, the list has none), once per head. Best effort.
-    // shortcut: GitLab truncates huge diffs (`overflow`), so a very large MR reads smaller; upgrade via `/diffs` paging if it matters.
     async fn diff_state(&self, review: &mut Review) {
         let key = (review.kind, review.r#ref.repo.clone(), review.r#ref.number, review.head_sha.clone());
         let cached = self.diff_sizes.lock().get(&key).cloned();
@@ -313,7 +293,6 @@ impl GitlabHost {
         review.files = files;
     }
 
-    /// Bounded by the current list: closed or re-pushed MRs of `kind` drop out of the diff cache.
     fn retain_diffs<'a>(&self, kind: ReviewKind, list: impl Iterator<Item = &'a Review> + Clone) {
         self.diff_sizes.lock().retain(|(k, repo, n, sha), _| {
             *k != kind
@@ -321,8 +300,6 @@ impl GitlabHost {
         });
     }
 
-    /// My MR: reviewers who have not reviewed yet (`/reviewers` state) and since when they were
-    /// asked. Best effort, like `request_state`.
     // shortcut: a `requested_changes` reviewer counts again only once re-requested (GitLab keeps the
     // state across pushes and `/reviewers` has no review time); compare with the push time if it matters.
     async fn waiting_state(&self, review: &mut Review) {
@@ -353,15 +330,12 @@ impl GitlabHost {
             (waiting_on, requested_at, author_to_act, reviewers);
     }
 
-    /// Bounded by the current list: closed MRs of `kind` drop out of the waiting cache.
     fn retain_waiting<'a>(&self, kind: ReviewKind, list: impl Iterator<Item = &'a Review> + Clone) {
         self.waiting.lock().retain(|(k, repo, n), _| {
             *k != kind || list.clone().any(|r| r.r#ref.repo == *repo && r.r#ref.number == *n)
         });
     }
 
-    /// My MR: unresolved threads and the newest last note not by me among them (`/discussions`,
-    /// only when `(updated_at, user_notes_count)` moved since the last poll). Best effort.
     async fn thread_state(&self, review: &mut Review, notes: u64, me: Option<&str>) {
         let key = (review.r#ref.repo.clone(), review.r#ref.number);
         let stamp = (review.updated_at.clone(), notes);
@@ -394,7 +368,6 @@ impl GitlabHost {
         format!("{}/projects/{}{tail}", self.api, percent_encode(repo))
     }
 
-    /// Jobs of the MR's head pipeline (empty without one).
     async fn pipeline_jobs(&self, repo: &str, mr: &Value) -> Vec<Value> {
         let Some(pid) = mr.pointer("/head_pipeline/id").and_then(Value::as_u64) else { return Vec::new() };
         let req = HttpRequest::get(self.project_url(repo, &format!("/pipelines/{pid}/jobs")))
@@ -415,14 +388,12 @@ impl GitlabHost {
                 q.push(("reviewer_username".into(), me.login.unwrap_or(me.id)));
             }
             ReviewKind::Authored => q.push(("scope".into(), "created_by_me".into())),
-            // per-project list (`list_open`): every MR of the repo
             ReviewKind::Team => {}
         }
         if !include_drafts {
             let key = if self.major_version().await >= 16 { "draft" } else { "wip" };
             q.push((key.into(), "no".into()));
         }
-        // Day granularity keeps the URL (and so the ETag entry) stable within a day.
         let cutoff = (OffsetDateTime::now_utc() - time::Duration::days(STALE_AFTER_DAYS))
             .replace_time(time::Time::MIDNIGHT);
         q.push(("updated_after".into(), cutoff.format(&Rfc3339).unwrap_or_default()));
@@ -433,7 +404,6 @@ impl GitlabHost {
     }
 }
 
-/// Resolvable, unresolved discussions with their non-system notes, oldest first.
 fn open_discussions(discussions: &[Value]) -> Vec<(&Value, Vec<&Value>)> {
     discussions
         .iter()
@@ -484,8 +454,6 @@ fn ci_from(status: Option<&str>) -> CiState {
     }
 }
 
-/// `+`/`-` line counts of a unified diff (headers excluded).
-/// `/changes` → each file's `+/-` line counts.
 fn diff_files(changes: &Value) -> Vec<FileChange> {
     changes
         .get("changes")
@@ -561,7 +529,6 @@ impl CodeHost for GitlabHost {
 
     async fn list_reviews(&self, q: &ReviewQuery) -> Result<Vec<Review>, KeltaError> {
         let params = self.list_query(q.kind, q.include_drafts).await?;
-        // Mine also lists the MRs assigned to me (#374); a self-assigned MR comes back from both.
         let scopes: &[Option<&str>] =
             if q.kind == ReviewKind::Authored { &[None, Some("assigned_to_me")] } else { &[None] };
         let lists = futures::future::try_join_all(scopes.iter().map(|scope| {
@@ -581,7 +548,6 @@ impl CodeHost for GitlabHost {
                 rows.push(m);
             }
         }
-        // Only the review-requested list answers what the gate saw change.
         if q.kind == ReviewKind::ReviewRequested {
             self.gate.lock().pending = false;
         }
@@ -658,7 +624,6 @@ impl CodeHost for GitlabHost {
             self.draft_count(r),
         );
         let mr = mr?.body;
-        // Approvals, changes and reviewer states are best effort (rules / tiers / versions differ).
         let approvals = approvals.map(|a| a.body).unwrap_or(Value::Null);
         let changes = changes.map(|c| c.body).unwrap_or(Value::Null);
         // GitLab 17+: `{user, state: "requested_changes" | "reviewed" | "unreviewed" | …}`.
@@ -811,7 +776,6 @@ impl CodeHost for GitlabHost {
         let refs = refs.get("diff_refs").filter(|d| d.is_object()).ok_or_else(|| {
             KeltaError::upstream("merge request has no diff_refs yet (still being created?)")
         })?;
-        // shortcut: old_path = new_path, so a comment on a renamed file is rejected by GitLab; pass the old path when needed.
         let position = json!({
             "position_type": "text", "base_sha": refs["base_sha"], "start_sha": refs["start_sha"],
             "head_sha": refs["head_sha"], "new_path": path, "old_path": path, "new_line": line,
@@ -963,13 +927,10 @@ impl CodeHost for GitlabHost {
         if logins.is_empty() {
             return Err(KeltaError::invalid("this merge request has no reviewers"));
         }
-        // shortcut: the `/request_review` quick action needs GitLab 17; older servers post it as a
-        // plain comment. Upgrade if a REST re-request endpoint appears.
         let body = format!(
             "/request_review {}",
             logins.iter().map(|l| format!("@{l}")).collect::<Vec<_>>().join(" ")
         );
-        // Not `comment`: that would also publish my pending draft notes.
         let url = self.mr_url(&r.repo, &format!("/{}/notes", r.number));
         self.auth.send_text(HttpRequest::post(url).json(json!({"body": body}))).await?;
         Ok(logins)
@@ -1009,7 +970,6 @@ impl GitlabHost {
         Ok(self.paged(HttpRequest::get(url).query("per_page", PER_PAGE)).await?.len() as u32)
     }
 
-    /// Publishes my draft notes (GitLab's pending review); returns how many went out.
     async fn publish_drafts(&self, r: &ReviewRef) -> Result<u32, KeltaError> {
         let n = self.draft_count(r).await?;
         if n > 0 {
@@ -1020,7 +980,6 @@ impl GitlabHost {
     }
 }
 
-/// Reviewers who have not reviewed yet (`/reviewers` states) and the earliest time they were asked.
 fn pending_reviewers(body: &Value) -> (Vec<String>, Option<String>) {
     let pending: Vec<(String, Option<String>)> = body
         .as_array()
@@ -1035,7 +994,6 @@ fn pending_reviewers(body: &Value) -> (Vec<String>, Option<String>) {
     (pending.into_iter().map(|(u, _)| u).collect(), since)
 }
 
-/// `/reviewers` → those who reviewed and how (GitLab 17+ states; pending ones are `waiting_on`).
 fn reviewer_states(body: &Value) -> Vec<Reviewer> {
     body.as_array()
         .into_iter()

@@ -1,5 +1,3 @@
-//! PTY integration tests with `/bin/sh` and `tui-sim` (BUILD_PLAN §4 L1), on both backends.
-
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -23,10 +21,8 @@ fn backends() -> Vec<Arc<dyn PtyBackend>> {
     vec![Arc::new(PortablePty), Arc::new(RustixPty)]
 }
 
-/// Past every test's own deadlines (the flood allows itself 240 s).
 const WATCHDOG: Duration = Duration::from_secs(300);
 
-/// A host whose test aborts the binary instead of hanging when a call blocks forever.
 struct Host(PtyTerminalHost, #[allow(dead_code)] Watchdog);
 
 impl std::ops::Deref for Host {
@@ -63,7 +59,6 @@ fn exit_codes_and_signals() {
         assert!(h.text_tail(&SessionId::new("ok"), 10).unwrap().contains("hi"));
         let ev = sh(&h, "sig", "kill -TERM $$; sleep 5");
         assert_eq!(ev.wait_exit(T), (None, Some(libc::SIGTERM)), "{name}");
-        // Activity is emitted on the first output.
         assert!(matches!(sh(&h, "act", "echo x").all().first(), None | Some(TerminalEvent::Activity)));
     }
 }
@@ -81,8 +76,6 @@ fn missing_program_and_duplicate_ids() {
     assert_eq!(e.code, kelta_proto::ErrorCode::Conflict);
     h.kill(&SessionId::new("dup"), KillSignal::Kill).unwrap();
     ev.wait_exit(T);
-    // An exited session id can be reused once its Exited event was delivered (`exited` is set
-    // right after the callback returns, hence the retry).
     let ev2 = Arc::new(Events::default());
     wait_until(T, || h.spawn(spec("dup", "/bin/sh", &["-c", "exit 0"], 80, 24, ev2.clone())).ok()).unwrap();
     assert_eq!(ev2.wait_exit(T), (Some(0), None));
@@ -98,7 +91,6 @@ fn exited_sessions_keep_the_tail_and_kill_closes_them() {
     let st = h.stats();
     assert!(st.sessions[0].history_lines <= 200, "{:?}", st.sessions[0]);
     assert!(h.text_tail(&id, 200).unwrap().contains("line 1499"));
-    // `exited` is set right after the Exited callback, so the first kill may still be a no-op.
     wait_until(T, || {
         h.kill(&id, KillSignal::Hup).unwrap();
         h.text_tail(&id, 1).is_err().then_some(())
@@ -120,13 +112,11 @@ fn kill_reaches_the_whole_process_group() {
         assert_eq!(unsafe { libc::kill(-pgid, 0) }, 0);
         h.kill(&SessionId::new("grp"), KillSignal::Term).unwrap();
         assert_eq!(ev.wait_exit(T).1, Some(libc::SIGTERM));
-        // Background members of the group are gone too.
         let gone = wait_until(T, || {
             // SAFETY: as above.
             (unsafe { libc::kill(-pgid, 0) } == -1).then_some(())
         });
         assert!(gone.is_some(), "process group {pgid} still alive");
-        // Killing an exited session is a no-op.
         h.kill(&SessionId::new("grp"), KillSignal::Kill).unwrap();
     }
 }
@@ -168,7 +158,6 @@ fn resize_delivers_sigwinch() {
             "winch",
             "trap 'echo WINCH $(stty size)' WINCH; echo ready $(stty size); while :; do sleep 0.05; done",
         );
-        // The spawn size reaches the child (RustixPty: set after the slave is open).
         wait_text(&h, "winch", "ready 24 80");
         h.resize(&SessionId::new("winch"), 100, 30).unwrap();
         wait_text(&h, "winch", "WINCH 30 100");
@@ -182,7 +171,6 @@ fn resize_delivers_sigwinch() {
 
 #[test]
 fn input_echo_and_eagain_queue() {
-    // Backends side by side: each waits out the child's `sleep 1`.
     std::thread::scope(|s| {
         for b in backends() {
             s.spawn(move || {
@@ -195,7 +183,6 @@ fn input_echo_and_eagain_queue() {
                 );
                 let ev = sh(&h, "eagain", &script);
                 wait_text(&h, "eagain", "READY");
-                // The child does not read for a second: most of this is queued (EAGAIN) and drained later.
                 let blob: Vec<u8> = (0..300_000u32).map(|i| b'a' + (i % 26) as u8).collect();
                 let t0 = Instant::now();
                 for c in blob.chunks(10_000) {
@@ -225,7 +212,6 @@ fn events_title_bell_cwd_notify_clipboard() {
         TerminalEvent::Title("my title".into()),
         TerminalEvent::Bell,
         TerminalEvent::Cwd("/tmp/a b".into()),
-        // The OSC 9 shares the chunk: only its last notification is kept (model unit tests).
         TerminalEvent::Notify { title: Some("T".into()), body: "B".into() },
         TerminalEvent::ClipboardStore { kind: ClipboardKind::Clipboard, text: "hi".into() },
     ] {
@@ -263,7 +249,6 @@ fn queries_are_answered_exactly_once() {
             ev.clone(),
         ))
         .unwrap();
-        // tui-sim exits 1 on a missing or duplicated reply.
         assert_eq!(ev.wait_exit(T), (Some(0), None), "{}", h.text_tail(&SessionId::new("q"), 20).unwrap());
         let text = h.text_tail(&SessionId::new("q"), 20).unwrap();
         for name in ["DA1: \\e[?6c", "DSR: \\e[1;1R", "OSC11: \\e]11;rgb:1e1e/1e1e/1e1e\\a"] {
@@ -274,8 +259,6 @@ fn queries_are_answered_exactly_once() {
 
 #[test]
 fn sync_timeout_flushes_the_screen() {
-    // A synchronized update that never ends: the 150 ms DEC 2026 deadline must flush it while
-    // the program is still running.
     let h = host(Arc::new(PortablePty));
     let ev = sh(&h, "sync", r"printf '\033[?2026hINSIDE SYNC'; sleep 3");
     let t0 = Instant::now();
@@ -300,8 +283,6 @@ fn ink_redraw_renders() {
     ))
     .unwrap();
     wait_text(&h, "ink", "Working");
-    // A snapshot taken mid-frame (attach flushes a pending DEC 2026 update) is partial: re-attach
-    // until one holds a whole frame.
     let (info, first) = wait_until(T, || {
         let sink = Frames::default();
         let info = h.attach(&SessionId::new("ink"), 100, 30, Box::new(sink.clone())).unwrap();
@@ -319,7 +300,6 @@ fn ink_redraw_renders() {
     assert_eq!(ev.wait_exit(T), (Some(0), None));
 }
 
-/// Simulated slow UI: records every frame, tracks in-flight bytes as the host sees them.
 #[derive(Clone)]
 struct SlowView {
     frames: Arc<StdMutex<Vec<Vec<u8>>>>,
@@ -348,18 +328,9 @@ fn flood_keeps_inflight_bounded_and_ends_with_a_snapshot() {
         unacked: Arc::new(AtomicI64::new(0)),
         max_unacked: Arc::new(AtomicI64::new(0)),
     };
-    // 10 MiB = 40× HIGH: a child paced by the view would block long before the end.
     h.spawn(spec("flood", sim.to_str().unwrap(), &["--flood", "10"], 120, 40, ev.clone())).unwrap();
     let info = h.attach(&id, 120, 40, Box::new(view.clone())).unwrap();
-    // The view acknowledges nothing until the child has exited: the child must run to completion
-    // all the same (never paced by the view). In-flight stays under HIGH: `max_unacked` below is the
-    // host's in-flight count, since nothing is acked before the exit.
-    // #514: no `h.stats()` poll while it runs. `stats()` takes the session lock the reader holds for
-    // every chunk, and parking_lot's fair unlock hands it to this parked, descheduled thread: under
-    // load (load avg 40 on 10 cores) each 2 ms poll stalled the reader for scheduler slices: 73 s
-    // with the poll, 0.6-1.6 s without; 3-5 s with 30 more CPU hogs (load 68).
     ev.wait_exit(Duration::from_secs(240));
-    // Exited is emitted once the reader hit EOF/EIO: every byte is read by now. Then the view catches up.
     let mut seen: Vec<Vec<u8>> = Vec::new();
     let mut acked_bytes: u64 = 0;
     wait_until(Duration::from_secs(60), || {
@@ -379,7 +350,6 @@ fn flood_keeps_inflight_bounded_and_ends_with_a_snapshot() {
     let bytes_in = h.stats().sessions[0].bytes_in;
     assert!(bytes_in >= 10 * 1024 * 1024);
     assert!(acked_bytes < bytes_in / 4, "view consumed {acked_bytes} of {bytes_in} bytes");
-    // Catch-up snapshots happened, and the stream ends with Snapshot + Exit.
     let snapshots = seen.iter().filter(|f| f[0] == kelta_proto::term::FRAME_SNAPSHOT).count();
     assert!(snapshots >= 2, "only {snapshots} snapshots");
     let n = seen.len();
@@ -390,8 +360,6 @@ fn flood_keeps_inflight_bounded_and_ends_with_a_snapshot() {
     assert!(m.text_tail(5).contains("flood done"), "{}", m.text_tail(5));
 }
 
-/// #515: a view acking every frame as it arrives (keltad's connection thread) hits the session lock
-/// on every chunk the reader parses. The child still runs to completion and in-flight stays under HIGH.
 #[test]
 fn flood_with_a_continuously_acking_view_completes() {
     let sim = tui_sim();
@@ -412,10 +380,8 @@ fn flood_with_a_continuously_acking_view_completes() {
                 for f in &batch {
                     let n = frames::ack_len(f);
                     h.ack(&id, info.generation, n);
-                    // In flight until acked: decrement after the ack.
                     view.unacked.fetch_sub(i64::from(n), Ordering::SeqCst);
                 }
-                // The stream ends with the Exit frame.
                 if batch.last().is_some_and(|f| f[0] == kelta_proto::term::FRAME_EXIT) {
                     break;
                 }
@@ -443,7 +409,6 @@ fn attach_detach_generations_and_exit_banner() {
     let g2 = h.attach(&id, 90, 20, Box::new(b.clone())).unwrap();
     assert!(g2.generation > g1.generation);
     assert_eq!((g2.cols, g2.rows), (90, 20));
-    // Stale ack and stale detach are ignored.
     h.ack(&id, g1.generation, 1_000_000);
     h.detach(&id, g1.generation);
     assert!(h.stats().sessions[0].attached);
@@ -453,9 +418,7 @@ fn attach_detach_generations_and_exit_banner() {
     let fb = b.take();
     assert!(matches!(frames::decode(&fb[0]), Some(Frame::Snapshot(_))));
     let tail: Vec<_> = fb.iter().rev().take(2).collect();
-    // Snapshot then Exit after the child exits.
     assert_eq!(frames::decode(tail[0]), Some(Frame::Exit(7)));
-    // Detach, then a re-attach after exit gets a snapshot and the exit banner.
     h.detach(&id, g2.generation);
     assert!(!h.stats().sessions[0].attached);
     let c = Frames::default();
@@ -492,13 +455,11 @@ fn kitty_keyboard_flags_reach_the_view() {
     h.write(&id, b"\n").unwrap();
     wait_text(&h, "kbd", "pushed");
     assert_eq!(kbd(view.take()), vec![1], "one frame when the flags change");
-    // A re-attached view gets the flags right after its snapshot.
     let again = Frames::default();
     h.attach(&id, 80, 24, Box::new(again.clone())).unwrap();
     let f = again.take();
     assert!(matches!(frames::decode(&f[0]), Some(Frame::Snapshot(_))));
     assert_eq!(frames::decode(&f[1]), Some(Frame::Keyboard(1)));
-    // Switching the setting to legacy clears the mode; the pop that follows changes nothing.
     h.set_limits(TerminalLimits { keyboard_protocol: KeyboardProtocol::Legacy, ..TerminalLimits::default() });
     assert_eq!(kbd(again.take()), vec![0]);
     h.write(&id, b"\n").unwrap();
@@ -566,7 +527,6 @@ fn ack_watchdog_fires_once_while_bytes_are_in_flight() {
     let id = SessionId::new("wd");
     let sink = Frames::default();
     let info = h.attach(&id, 80, 24, Box::new(sink.clone())).unwrap();
-    // Never acknowledged: AckTimeout after ~5 s, exactly once.
     let t0 = Instant::now();
     let got = wait_until(Duration::from_secs(9), || {
         ev.all().into_iter().find(|e| matches!(e, TerminalEvent::AckTimeout { .. }))
@@ -601,13 +561,11 @@ fn acked_views_never_time_out() {
 
 #[test]
 fn scrollback_cap_shrinks_least_recently_viewed() {
-    // 1 MiB cap; 4 sessions × 3000 lines × 80 cols × 24 B ≈ 5.5 MiB → trimmed to 500 lines.
     let limits = TerminalLimits { memory_cap_mb: 1, ..TerminalLimits::default() };
     let h = PtyTerminalHost::with_backend(limits, Arc::new(PortablePty));
     let mut evs = Vec::new();
     for i in 0..4 {
         let id = format!("cap{i}");
-        // Stay alive: an exited session drops to its 200-line tail anyway.
         evs.push(sh(&h, &id, "i=0; while [ $i -lt 2500 ]; do echo line $i; i=$((i+1)); done; exec cat"));
     }
     for i in 0..4 {

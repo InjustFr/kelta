@@ -1,5 +1,3 @@
-//! Editor adapters (SETTINGS `[editor]`): nvim RPC, vim keys, `open_cmd` commands, external editors.
-
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
@@ -9,13 +7,11 @@ use kelta_proto::settings::{EditorPreset, EditorSettings};
 
 use crate::template::{Ctx, Mode, render};
 
-/// Preset by id (enabled only), falling back to `editor.default`, then `nvim`.
 pub fn preset<'a>(cfg: &'a EditorSettings, id: Option<&str>) -> Option<&'a EditorPreset> {
     let find = |id: &str| cfg.presets.iter().find(|p| p.id == id && p.enabled);
     id.and_then(find).or_else(|| find(&cfg.default)).or_else(|| find("nvim"))
 }
 
-/// Translate Vim key notation (`<C-\><C-N>:edit +12 a.rs<CR>`) into terminal bytes.
 pub fn vim_keys(notation: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let mut rest = notation;
@@ -27,7 +23,6 @@ pub fn vim_keys(notation: &str) -> Vec<u8> {
             rest = "";
             break;
         };
-        // `<C->>` style: allow a `>` right after the dash.
         let (name, consumed) = if tail[1..].to_ascii_lowercase().starts_with("c->") {
             ("C->", 5)
         } else {
@@ -100,7 +95,6 @@ pub fn ex_escape(path: &str) -> String {
     s
 }
 
-/// Placeholder context for an editor preset.
 pub fn ctx(
     sock: Option<&Path>,
     path: &str,
@@ -119,13 +113,10 @@ pub fn ctx(
     c
 }
 
-/// Render each argv element of a preset template.
 pub fn render_args(args: &[String], ctx: &Ctx) -> Result<Vec<String>, KeltaError> {
     args.iter().map(|a| render(a, ctx, Mode::Lenient)).collect()
 }
 
-/// Run an `open_cmd` / external launcher detached from Kelta's PTYs (stdin null, output dropped).
-/// Waits at most 10 s for short-lived clients (`emacsclient -n`, `code -g`) so they are reaped.
 pub async fn run_detached(argv: &[String], cwd: &Path) -> Result<(), KeltaError> {
     let (prog, args) = argv.split_first().ok_or_else(|| KeltaError::invalid("editor command is empty"))?;
     let mut cmd = kelta_proto::term::async_command(prog);
@@ -142,7 +133,6 @@ pub async fn run_detached(argv: &[String], cwd: &Path) -> Result<(), KeltaError>
             KeltaError::internal(format!("{prog}: {e}"))
         }
     })?;
-    // one-shot: reap the launcher; a long-running GUI editor keeps running on its own.
     match tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await {
         Ok(Ok(out)) if !out.status.success() => Err(KeltaError::upstream(format!(
             "{prog} exited with {}: {}",
@@ -163,7 +153,6 @@ mod tests {
         assert_eq!(vim_keys("<C-\\><C-N>:edit +12 a.rs<CR>"), b"\x1c\x0e:edit +12 a.rs\r".to_vec());
         assert_eq!(vim_keys("<Esc>i<lt>x<Unknown>"), b"\x1bi<x<Unknown>".to_vec());
         assert_eq!(ex_escape("my file#1.rs"), "my\\ file\\#1.rs");
-        // A hostile file name stays one literal argument.
         let typed = vim_keys(&format!(":edit {}<CR>", ex_escape("x<CR>:!touch<Space>p")));
         assert_eq!(typed, b":edit x<CR>:!touch<Space>p\r".to_vec());
     }

@@ -1,4 +1,3 @@
-// The rail's cross-project views (SPEC §1, #214): Tickets, Now and Reviews render outside any project.
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Layout } from '$lib/gen';
@@ -7,7 +6,6 @@ import { activeProject, boot, callsOf, cssColor, dispatch, withTracker } from '.
 
 test.beforeEach(({ page }) => withTracker(page));
 
-/** The last save of the global views' built-in layout: its active tab is the view the core polls. */
 async function globalSave(page: Page): Promise<unknown> {
   const saves = await callsOf(page, 'layout_save');
   return saves.filter((c) => (c.args as { layout: Layout }).layout.project_id === 'global').at(-1)?.args;
@@ -19,7 +17,6 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
   await boot(page);
   const host = page.getByTestId('global-host');
 
-  // The rail's Tickets row: every project's tickets, the active project unchanged and polled.
   await dispatch(page, 'tickets.open');
   await expect(host).toHaveAttribute('data-view', 'tickets');
   await expect(page.locator('[data-testid="sidebar-tab"][aria-current="page"]')).toHaveCount(0);
@@ -28,14 +25,12 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
   expect(await activeProject(page)).toBe('shop');
   await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: 'tickets' } });
 
-  // Shift+Enter leaves the view for the ticket's project, in a visible pane.
   await pane.focus();
   await page.keyboard.press('Shift+Enter');
   await expect(host).toBeHidden();
   await expect(page.getByTestId('workspace').getByTestId('ticket-detail')).toBeVisible();
   await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: null } });
 
-  // Mod+Shift+R: the Pull requests view, from anywhere; Kelta reopens on it.
   await page.keyboard.press('Control+Alt+Shift+R');
   await expect(host).toHaveAttribute('data-view', 'reviews');
   await expect(host.getByTestId('reviews-pane')).toBeVisible();
@@ -50,11 +45,9 @@ test('p on a ticket lands on its PR in Reviews, and its linked ticket leads back
   await boot(page);
   const host = page.getByTestId('global-host');
   await dispatch(page, 'tickets.open');
-  // The key cell: the row's middle can sit under its hover actions.
   await host.locator('[data-key="redmine-corp:4567"] .k-row-key').click();
   await page.keyboard.press('p');
 
-  // Reviews, on the PR (Mine), its detail in the column beside the list.
   await expect(host).toHaveAttribute('data-view', 'reviews');
   await expect(host.locator('[data-testid="reviews-pane"] .row.selected')).toHaveAttribute(
     'data-key',
@@ -79,7 +72,6 @@ test('Now, Reviews and Tickets fill the window: the pane reaches the bottom, eve
     for (const view of ['inbox', 'reviews', 'tickets']) {
       await dispatch(page, `${view}.open`);
       const pane = host.getByTestId(`${view}-pane`);
-      // No list has a key hints line any more (#399, #437): the pane itself must reach the bottom.
       await expect(pane).toBeVisible();
       for (const filter of ['', 'no-such-item-zzz']) {
         if (filter) {
@@ -108,7 +100,7 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
   await expect(host.getByTestId('review-brief')).toBeVisible();
   for (const [width, beside] of [
     [1440, true],
-    [872, true], // no sidebar outside Terminals: the pane is the window
+    [872, true],
     [796, false],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -120,7 +112,6 @@ test('Reviews keeps the brief beside the list down to a 900px window, under it b
         return beside ? side.x >= list.x + list.width - 1 : side.y >= list.y + list.height - 1;
       }, `${width}px`)
       .toBe(true);
-    // No row runs past the list: the title wraps, the state line ends in an ellipsis.
     const over = await pane
       .locator('.row[data-key]')
       .evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length);

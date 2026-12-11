@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Value-based editor for one schema node. `onchange` fires when the user commits an edit
-  // (change/blur/Enter, toggle, select); a `null` result means "unset".
   import { t } from '$lib/i18n/index.svelte';
   import type { JsonValue } from '$lib/gen';
   import Button from '$lib/ui/Button.svelte';
@@ -35,14 +33,10 @@
     onchange: (value: JsonValue | null) => void;
     label: string;
     readonly?: boolean;
-    /** Show "(unset)" for optional fields. */
     template?: boolean;
     id?: string;
-    /** A list of folders: adds a Browse… button. */
     browse?: boolean;
-    /** Settings path: enum option labels come from the copy table. */
     path?: string;
-    /** Greyed in while the box is empty: the value a project inherits (#475). */
     placeholder?: string;
   }
 
@@ -66,7 +60,6 @@
   );
   const n = $derived(resolved.node);
 
-  // ---- text / number drafts ----------------------------------------------------------------
   let text = $state('');
   let localError = $state<string | null>(null);
 
@@ -80,7 +73,7 @@
       const s = typeof value === 'string' ? value : '';
       const [a = '', b = ''] = s.split('-').map((x) => x.trim());
       range = [a, b];
-      localError = rangeError(s); // a bad value typed in the TOML shows at once
+      localError = rangeError(s);
     }
   });
 
@@ -133,7 +126,6 @@
     }
   }
 
-  // ---- time range ("HH:MM-HH:MM", empty = off; kelta-core notifier.rs in_quiet_hours) ----------
   const RANGE = /^((?:[01]\d|2[0-3]):[0-5]\d)\s*-\s*((?:[01]\d|2[0-3]):[0-5]\d)$/;
   let range = $state(['', '']);
 
@@ -141,11 +133,10 @@
     if (s === '') return null;
     const m = RANGE.exec(s);
     if (!m)
-      // one side empty ("22:00-", "-08:00"): the user cleared one box; anything else is a bad stored value
       return /^\s*-|-\s*$/.test(s)
         ? t('Enter both times, or clear both.')
         : t('Not a valid time range, pick two times.');
-    return m[1] === m[2] ? t('Pick two different times.') : null; // Rust: same start and end = never quiet
+    return m[1] === m[2] ? t('Pick two different times.') : null;
   }
 
   function commitRange(): void {
@@ -154,7 +145,6 @@
     if (!localError && s !== (typeof value === 'string' ? value : '')) onchange(s);
   }
 
-  // ---- lists / maps --------------------------------------------------------------------------
   let chip = $state('');
   const list = $derived(Array.isArray(value) ? (value as JsonValue[]).map(String) : []);
 
@@ -203,7 +193,6 @@
     setMapEntry(k, init);
   }
 
-  // ---- group -----------------------------------------------------------------------------------
   function setChild(key: string, v: JsonValue | null): void {
     const next = clone(isRecord(value) ? value : {});
     if (v === null) delete next[key];
@@ -211,7 +200,6 @@
     onchange(next);
   }
 
-  // ---- variant (`{ category = … }` | `{ name = … }`) -------------------------------------------
   const variants = $derived(kind === 'variant' ? variantOptions(node) : []);
   const activeVariant = $derived(isRecord(value) ? (variants.find(([k]) => k in value)?.[0] ?? null) : null);
 

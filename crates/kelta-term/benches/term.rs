@@ -1,6 +1,3 @@
-//! Criterion benches (BUILD_PLAN §4 L1): parse throughput (≥ 200 MB/s) and snapshot encode of
-//! 200x60 + 1000 history lines (≤ 15 ms, ≤ 150 KB).
-
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use kelta_term::model::TermModel;
 

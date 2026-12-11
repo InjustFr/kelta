@@ -1,7 +1,3 @@
-//! Hook StatusChange → status / attention / notification decision tables; attention
-//! max-aggregation; hooks-inactive one-shot and heuristic status; ctl hook dispatch;
-//! OSC 52 policy.
-
 use std::time::Duration;
 
 use crate::common::*;
@@ -32,7 +28,6 @@ fn ch(status: S) -> StatusChange {
 
 #[test]
 fn hook_decision_table() {
-    // (previous state, incoming status) → (status, attention, seen, notify)
     let rows: Vec<(SessState, S, S, A, bool, Option<NotifyKind>)> = vec![
         (st(S::Starting, A::None, true, false), S::Running, S::Running, A::None, true, None),
         (st(S::Working, A::None, true, false), S::Running, S::Working, A::None, true, None),
@@ -86,10 +81,8 @@ fn hook_decision_table() {
         );
     }
     assert_eq!(apply_hook(&st(S::Starting, A::None, true, false), &ch(S::Running)).hooks_active, Some(true));
-    // mark_seen keeps a pending needs-input
     assert_eq!(mark_seen(&st(S::NeedsInput, A::NeedsInput, false, true)).attention, A::NeedsInput);
     assert_eq!(mark_seen(&st(S::Done, A::Done, false, true)).attention, A::None);
-    // PostToolUse (any tool, a subagent's too) after a permission prompt → Working (#278)
     let tool = StatusChange { raw_event: "PostToolUse".into(), ..ch(S::Unknown) };
     let sub = StatusChange { raw_event: "PostToolUse:subagent".into(), ..ch(S::Unknown) };
     for t in [&tool, &sub] {
@@ -106,12 +99,10 @@ fn hook_decision_table() {
     }
     let d = apply_hook(&st(S::Running, A::None, true, false), &tool);
     assert_eq!(d.status, S::Running);
-    // other "unchanged" changes (plugin set_attention None) don't clear NeedsInput
     assert_eq!(
         apply_hook(&st(S::NeedsInput, A::NeedsInput, false, true), &ch(S::Unknown)).status,
         S::NeedsInput
     );
-    // heuristic
     assert_eq!(apply_heuristic(&st(S::Running, A::None, true, false), Heuristic::Output).status, S::Working);
     assert_eq!(apply_heuristic(&st(S::Working, A::None, true, false), Heuristic::Quiet).status, S::Done);
     assert_eq!(apply_heuristic(&st(S::Running, A::None, true, false), Heuristic::Quiet).status, S::Running);
@@ -128,8 +119,6 @@ fn notification_rules_table() {
     let unfocused = WindowState { focused: false, ..focused };
     let closed = WindowState { exists: false, visible: false, focused: false };
     let noon = 12 * 60;
-    // (kind, settings, window, pane visible) → fires
-    // a blocked Claude by default, done opt-in (#433)
     let done = NotificationSettings { claude_done: true, ..n.clone() };
     let no_blocked = NotificationSettings { claude_blocked: false, ..done.clone() };
     let quiet = NotificationSettings { quiet_hours: "11:00-13:00".into(), ..done.clone() };
@@ -193,7 +182,6 @@ async fn hooks_drive_status_attention_and_notifications() {
     h.core.project_activate(&ProjectId::new("shop")).unwrap();
     let a = h.core.session_spawn(claude_req()).await.unwrap();
     let b = h.core.session_spawn(claude_req()).await.unwrap();
-    // a is on screen, b is a background session
     h.core
         .layout_open(
             &ProjectId::new("shop"),
@@ -215,12 +203,10 @@ async fn hooks_drive_status_attention_and_notifications() {
     assert_eq!((info.status, info.status_source), (S::Running, StatusSource::Hook));
     assert!(info.claude.unwrap().hooks_active);
 
-    // b needs input while the window is focused but b is hidden → notification
     h.core.session_apply_hook(&b.id, ch(S::NeedsInput)).await.unwrap();
     assert_eq!(h.core.session_get(&b.id).unwrap().attention, A::NeedsInput);
     assert_eq!(h.ui.notifications().len(), 1);
     assert_eq!(h.ui.notifications()[0].session_id.as_ref(), Some(&b.id));
-    // a done while visible + focused → no attention, no notification
     h.core
         .session_apply_hook(&a.id, StatusChange { preview: Some("All done".into()), ..ch(S::Done) })
         .await
@@ -229,15 +215,12 @@ async fn hooks_drive_status_attention_and_notifications() {
     assert_eq!((ai.status, ai.attention), (S::Done, A::None));
     assert_eq!(ai.claude.unwrap().preview.as_deref(), Some("All done"));
     assert_eq!(h.ui.notifications().len(), 1);
-    // window unfocused: a errors → attention max-aggregates to NeedsInput (b) for the project
     h.ui.set_window_state(WindowState { exists: true, visible: true, focused: false });
     h.core.session_apply_hook(&a.id, ch(S::Error)).await.unwrap();
     let last = attention_events(&h.ui).last().cloned().unwrap();
     assert_eq!(last, ("shop".into(), A::NeedsInput, 1, 1));
-    // b answered → project level drops to Error
     h.core.session_apply_hook(&b.id, ch(S::Working)).await.unwrap();
     assert_eq!(attention_events(&h.ui).last().cloned().unwrap(), ("shop".into(), A::Error, 0, 0));
-    // PostToolUse: status unchanged, file recorded
     h.core
         .session_apply_hook(
             &b.id,
@@ -252,7 +235,6 @@ async fn hooks_drive_status_attention_and_notifications() {
     let bi = h.core.session_get(&b.id).unwrap();
     assert_eq!(bi.status, S::Working);
     assert_eq!(bi.claude.unwrap().files_touched, vec![std::path::PathBuf::from("/x/src/a.rs")]);
-    // seen clears non-needs-input attention
     h.core.session_mark_seen(&a.id).unwrap();
     assert_eq!(h.core.session_get(&a.id).unwrap().attention, A::None);
 }
@@ -265,8 +247,6 @@ async fn answering_a_permission_prompt_clears_needs_input() {
     h.core.session_apply_hook(&s.id, ch(S::Running)).await.unwrap();
     h.core.session_apply_hook(&s.id, ch(S::NeedsInput)).await.unwrap();
     assert_eq!(h.core.session_get(&s.id).unwrap().attention, A::NeedsInput);
-    // Focus reports, arrows, Shift+Tab, DA/DSR replies, SGR and X10 mouse reports, paste markers,
-    // kitty release/repeat/modified keys, unbracketed pastes: not answers (#303, #306, #317).
     let moves: [&[u8]; 15] = [
         b"\x1b[I",
         b"\x1b[A",
@@ -292,7 +272,6 @@ async fn answering_a_permission_prompt_clears_needs_input() {
     h.core.session_write(&s.id, b"1").await.unwrap();
     let info = h.core.session_get(&s.id).unwrap();
     assert_eq!((info.status, info.attention, info.status_source), (S::Working, A::None, StatusSource::Hook));
-    // Raw keys, then their kitty CSI-u presses (#306).
     for answer in [
         &b"\r"[..],
         b"y",
@@ -324,14 +303,12 @@ async fn answering_a_permission_prompt_clears_needs_input() {
         let info = h.core.session_get(&s.id).unwrap();
         assert_eq!((info.status, info.attention), (S::WaitingUser, A::None), "{from:?} {key:?}");
     }
-    // Esc release, other keys and text while working: still working.
     h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
     for key in [&b"\x1b[27;1:3u"[..], b"\x1b[A", b"y", b"\r"] {
         h.core.session_write(&s.id, key).await.unwrap();
         assert_eq!(h.core.session_get(&s.id).unwrap().status, S::Working, "{key:?}");
     }
 
-    // idle_prompt (Claude finished, unseen): typing the next prompt waits for UserPromptSubmit.
     h.core.session_apply_hook(&s.id, ch(S::Done)).await.unwrap();
     h.core.session_apply_hook(&s.id, ch(S::WaitingUser)).await.unwrap();
     let before = h.core.session_get(&s.id).unwrap();
@@ -355,7 +332,6 @@ async fn ask_waits_on_the_session_until_typed_input() {
     assert_eq!((q.question.as_str(), q.options), ("Which one?", options));
     let body = q.body_html.unwrap();
     assert!(body.contains("<strong>pick</strong>") && !body.contains("script"), "{body}");
-    // Needs input, but the status stays the hooks': only a real prompt disables the buttons.
     assert_eq!((info.status, info.attention), (S::Working, A::NeedsInput));
     for reply in [&b"\x1b[I"[..], b"\x1b[?1;2c", b"\x1b[200~"] {
         h.core.session_write(&s.id, reply).await.unwrap();
@@ -374,7 +350,6 @@ async fn ask_caps_the_preview_and_keeps_the_question_when_the_write_fails() {
     h.core.session_ask(&s.id, "x".repeat(10_000), vec!["A".into()], None).unwrap();
     let preview = h.core.session_get(&s.id).unwrap().claude.unwrap().preview.unwrap();
     assert_eq!(preview.chars().count(), kelta_core::status::PREVIEW_MAX);
-    // The answer never reaches Claude: the question and its buttons stay.
     h.term.emit(&s.id, TerminalEvent::Exited { code: Some(1), signal: None });
     settle().await;
     assert!(h.core.session_write(&s.id, b"A").await.is_err());
@@ -432,7 +407,6 @@ async fn hooks_inactive_falls_back_to_heuristics() {
     let info = h.core.session_get(&s.id).unwrap();
     assert_eq!(info.status_source, StatusSource::Heuristic);
     assert_eq!(h.core.perf_snapshot().timers_armed, 0);
-    // output → Working (+ a 3 s quiet one-shot), quiet → Done
     h.term.emit(&s.id, TerminalEvent::Activity);
     assert_eq!(h.core.session_get(&s.id).unwrap().status, S::Working);
     assert_eq!(h.core.perf_snapshot().timers_armed, 1);
@@ -440,11 +414,9 @@ async fn hooks_inactive_falls_back_to_heuristics() {
     settle().await;
     assert_eq!(h.core.session_get(&s.id).unwrap().status, S::Done);
     assert_eq!(h.core.perf_snapshot().timers_armed, 0);
-    // BEL → needs input
     h.term.emit(&s.id, TerminalEvent::Bell);
     assert_eq!(h.core.session_get(&s.id).unwrap().attention, A::NeedsInput);
 
-    // a session whose SessionStart arrives in time stays hook-driven
     let t = h.core.session_spawn(claude_req()).await.unwrap();
     h.core.session_apply_hook(&t.id, ch(S::Running)).await.unwrap();
     settle().await;
@@ -530,7 +502,6 @@ async fn ctl_hook_through_the_server() {
     }
     assert_eq!(hooks, ["PermissionRequest", "PostToolUse"]);
     assert_eq!(edits, [serde_json::json!({ "path": "/x/a.rs", "tool": "Edit" })], "one event per edit");
-    // only custom.* can be emitted
     assert!(
         h.core
             .ctl(CtlCommand::Emit {
@@ -567,13 +538,11 @@ async fn osc52_policy() {
         .emit(&s.id, TerminalEvent::ClipboardStore { kind: ClipboardKind::Clipboard, text: "copied".into() });
     settle().await;
     assert_eq!(h.core.clipboard_read(ClipboardKind::Clipboard).await.unwrap(), "copied");
-    // write-only: loads are not answered
     h.term.emit(&s.id, TerminalEvent::ClipboardLoad { kind: ClipboardKind::Clipboard });
     settle().await;
     assert!(h.term.written(&s.id).is_empty());
     h.cfg.update(|s| s.terminal.osc52 = Osc52::ReadWrite);
     h.term.emit(&s.id, TerminalEvent::ClipboardLoad { kind: ClipboardKind::Clipboard });
-    // The reply goes through the blocking pool (#523).
     for _ in 0..200 {
         if !h.term.written(&s.id).is_empty() {
             break;
@@ -587,7 +556,6 @@ async fn osc52_policy() {
     assert_eq!(h.core.clipboard_read(ClipboardKind::Clipboard).await.unwrap(), "copied");
 }
 
-/// Ticket #257: a log full of OSC 9/777 notifies once per 5 s; a repeated title is not a change.
 #[tokio::test]
 async fn program_notifications_are_rate_limited() {
     let tmp = tempfile::tempdir().unwrap();
@@ -607,8 +575,6 @@ async fn program_notifications_are_rate_limited() {
     assert_eq!(h.ui.notifications().len(), 1);
 }
 
-/// Ticket #135: statusline spend lands on the work item at SessionEnd and quit, summed across
-/// sessions, `/clear` resets and restarts; a resumed process's restored cost is not counted twice.
 #[tokio::test]
 async fn claude_cost_rolls_up_to_the_work_item() {
     use kelta_core::store::q;
@@ -640,11 +606,9 @@ async fn claude_cost_rolls_up_to_the_work_item() {
         h.core.session_apply_hook(&s.id, end.clone()).await.unwrap();
         h.core.session_set_usage(&s.id, usage(0.2)).await.unwrap();
         assert_eq!(unsaved(&h), 0.2);
-        // Quit saves what SessionEnd did not.
         h.core.shutdown().await.unwrap();
         assert_eq!(cost(&h).await, 1.7);
     }
-    // Restart: the resumed Claude reports its restored 0.2 first (baseline), then spends 0.5.
     let h = start(tmp.path(), Settings::defaults(), vec![project("shop", tmp.path())]);
     let s = h.core.session_spawn(linked()).await.unwrap();
     for c in [0.2, 0.7] {
@@ -652,7 +616,6 @@ async fn claude_cost_rolls_up_to_the_work_item() {
     }
     h.core.session_apply_hook(&s.id, end).await.unwrap();
     assert!((cost(&h).await - 2.2).abs() < 1e-9);
-    // SIGKILL with no SessionEnd: the exit saves the 0.3 spent since.
     h.core.session_set_usage(&s.id, usage(1.0)).await.unwrap();
     h.core.session_kill(&s.id, true).await.unwrap();
     for _ in 0..100 {
@@ -664,7 +627,6 @@ async fn claude_cost_rolls_up_to_the_work_item() {
     panic!("killed session's cost not saved: {}", cost(&h).await);
 }
 
-/// #272: hooks drive the live view of a session's Claude `Workflow` run, read from its files.
 #[tokio::test]
 async fn workflow_runs_follow_hooks_and_files() {
     use kelta_proto::hooks::HookPayload;
@@ -736,7 +698,6 @@ async fn workflow_runs_follow_hooks_and_files() {
     assert_eq!(ran[0].title, "demo finished");
     assert_eq!(runs().len(), 4, "a finished run is not read again");
     assert_eq!(h.core.claude_runs_list(&s.id)[0].total_tokens, Some(9));
-    // The other ends pick their kind: failed pings as blocked, completed obeys `claude_done`, killed never pings.
     let end = |id: &str, status: &str| {
         hook("PostToolUse", Some("Workflow"), serde_json::json!({"tool_response": {"runId": id}}));
         std::fs::write(sess.join(format!("workflows/{id}.json")), format!(r#"{{"status":"{status}"}}"#))
@@ -840,8 +801,6 @@ fn first_toast(h: &H) -> Toast {
         .expect("a toast")
 }
 
-/// Ticket #482: the fallback toast links Settings as `secondary`, so it never takes `run_last`
-/// like any other plain toast.
 #[tokio::test]
 async fn notification_fallback_toast_links_settings_as_secondary() {
     use kelta_proto::events::Notification;
@@ -873,7 +832,6 @@ async fn notification_fallback_toast_links_settings_as_secondary() {
     );
 }
 
-/// Ticket #482: the memory-cap toast opens its setting.
 #[tokio::test]
 async fn memory_cap_toast_opens_its_setting() {
     let tmp = tempfile::tempdir().unwrap();
@@ -905,7 +863,6 @@ async fn stop_interrupts_and_reads_stopped_until_the_next_input() {
     assert!(h.term.written(&s.id).ends_with(b"\x03"));
     let info = h.core.session_get(&s.id).unwrap();
     assert_eq!((info.status, info.stopped), (S::WaitingUser, true));
-    // Esc and Ctrl+C keep it; typed text clears it.
     h.core.session_write(&s.id, b"\x1b").await.unwrap();
     h.core.session_write(&s.id, b"\x03").await.unwrap();
     assert!(h.core.session_get(&s.id).unwrap().stopped);
@@ -923,7 +880,6 @@ async fn a_permission_prompt_after_a_stop_ends_stopped() {
     let s = h.core.session_spawn(claude_req()).await.unwrap();
     h.core.session_apply_hook(&s.id, ch(S::Working)).await.unwrap();
     h.core.session_stop(&s.id).unwrap();
-    // The interrupted turn's trailing tool event keeps it stopped; a background task's new prompt does not.
     h.core
         .session_apply_hook(&s.id, StatusChange { raw_event: "PostToolUse:Bash".into(), ..ch(S::Working) })
         .await

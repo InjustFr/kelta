@@ -1,8 +1,3 @@
-//! Park (#142): stop a work item's Claude (and its nvim, unless it has unsaved buffers) without
-//! touching the worktree or the conversation. The sessions go back to Dormant, so the next attach
-//! resumes them (`claude --resume <uuid>`, nvim `-S <session>`). Auto-park: one one-shot per Claude
-//! session, armed when it turns done + seen and cancelled by any input or status change.
-
 use std::time::Duration;
 
 use kelta_proto::api::CoreApi;
@@ -17,7 +12,6 @@ use kelta_proto::term::KillSignal;
 use crate::Core;
 use crate::sessions::SessionTimers;
 
-/// Auto-park candidate: a live work item Claude that is done (or idle), seen and asks for nothing.
 pub(crate) fn parkable(i: &SessionInfo) -> bool {
     i.kind == SessionKind::Claude
         && i.work_item_id.is_some()
@@ -30,8 +24,6 @@ pub(crate) fn parkable(i: &SessionInfo) -> bool {
 }
 
 impl Core {
-    /// `work_park`. `auto` (the auto-park timer) parks only a parkable Claude and never an nvim on
-    /// screen. A working Claude is never parked.
     pub async fn work_park(&self, id: &WorkItemId, auto: bool) -> Result<WorkItem, KeltaError> {
         self.rt.capture();
         let item = self.work_get(id).await.ok_or_else(|| KeltaError::not_found(format!("work item {id}")))?;
@@ -63,7 +55,6 @@ impl Core {
         if park.is_empty() {
             return Err(KeltaError::conflict("nothing to park"));
         }
-        // Stop first, then tear down: a slow teardown must not widen the Working / unsaved-buffer checks' window.
         self.park_sessions(&park).await;
         let parked = self.work.set_parked(id, Some(kept)).await?;
         if let Err(e) = self.work.park_teardown(&item).await {
@@ -72,8 +63,6 @@ impl Core {
         Ok(parked)
     }
 
-    /// Stop live sessions and keep them Dormant (SIGHUP → `QUIT_GRACE` → SIGKILL); `on_exited`
-    /// sees `parking`, so the exit frees the Claude slot and the HTTP consumer like any exit.
     pub(crate) async fn park_sessions(&self, ids: &[SessionId]) {
         let ids: Vec<SessionId> = {
             let mut s = self.sessions.lock();
@@ -106,7 +95,6 @@ impl Core {
         }
     }
 
-    /// A status change: arm auto-park on the transition to parkable, cancel it on any other state.
     pub(crate) fn auto_park_status(&self, info: &SessionInfo, was: bool, timers: &SessionTimers) {
         if !parkable(info) {
             timers.park.cancel();
@@ -118,13 +106,11 @@ impl Core {
         }
         let weak = self.me.clone();
         let sid = info.id.clone();
-        // one-shot: auto-park, armed on done + seen, restarted by input (`write_session`).
         timers.park.arm(&self.rt, Duration::from_secs(u64::from(mins) * 60), async move {
             let Some(core) = weak.upgrade() else { return };
             let Some(item) = core.session_get(&sid).filter(parkable).and_then(|s| s.work_item_id) else {
                 return;
             };
-            // Off the timer's task: the park's own exit cancels this session's timers.
             let c = core.clone();
             core.rt.spawn(async move {
                 if let Err(e) = c.work_park(&item, true).await {

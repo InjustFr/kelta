@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Ticket search over `tracker_search` (all bound trackers), used by New work item and Link to ticket.
   import { t } from '$lib/i18n/index.svelte';
   import type { TicketItem } from '$lib/gen';
   import { trackerSearch } from '$lib/ipc/commands';
@@ -29,7 +28,6 @@
       return;
     }
     const mine = ++seq;
-    // one-shot: debounce the search while typing (same as the palette)
     const timer = setTimeout(async () => {
       busy = true;
       try {

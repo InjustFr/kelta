@@ -1,14 +1,3 @@
-//! Process (KPP) provider plugins (PLUGINS §9): a plugin's `[provider]` program speaks JSON-RPC 2.0
-//! over stdio, one JSON message per line, and serves `Tracker` / `CodeHost` accounts.
-//!
-//! Lifecycle: one process per plugin, spawned on the first call (never at startup), kept until the
-//! plugin is disabled, uninstalled, re-granted or updated, or Kelta quits. No idle timer: an idle
-//! provider costs its own RSS only. A crash fails the in-flight calls; the next call respawns it,
-//! immediately after the first crash, then after 0.5, 1, 2 … 30 s (reset by a successful call).
-//! A malformed or oversized message is a protocol violation: the process is killed like a crash.
-//! So is a timeout during which the process sent nothing at all (hung); a slow call is just failed.
-//! stderr goes to a 64 KiB ring (its tail is attached to crash errors).
-
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -40,9 +29,7 @@ use tokio::sync::oneshot;
 use crate::PluginHost;
 use crate::util::{ByteRing, signal_group};
 
-/// stderr ring per provider process.
 pub const LOG_CAP: usize = 64 * 1024;
-/// Largest message read from a provider.
 pub const MAX_MESSAGE: usize = 8 << 20;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
@@ -53,20 +40,16 @@ struct Conn {
     pid: u32,
     stdin: tokio::sync::Mutex<ChildStdin>,
     pending: Mutex<HashMap<u64, Reply>>,
-    /// Set (before the pending calls are failed) when stdout closed or the protocol broke.
     exited_at: Mutex<Option<Instant>>,
-    /// When stdout last delivered a line: tells a hung process from a slow call.
     last_reply: Mutex<Option<Instant>>,
 }
 
 #[derive(Default)]
 struct State {
     conn: Option<Arc<Conn>>,
-    /// Earliest respawn after a crash.
     retry_at: Option<Instant>,
 }
 
-/// One provider process (spawned lazily, respawned after crashes).
 pub struct KppProcess {
     sha256: String,
     program: PathBuf,
@@ -106,13 +89,11 @@ impl KppProcess {
         &self.sha256
     }
 
-    /// Pid of the running process.
     pub fn pid(&self) -> Option<u32> {
         let st = self.state.lock();
         st.conn.as_ref().filter(|c| c.exited_at.lock().is_none()).map(|c| c.pid)
     }
 
-    /// Processes started so far.
     pub fn spawns(&self) -> u32 {
         self.spawns.load(Ordering::Relaxed)
     }
@@ -121,7 +102,6 @@ impl KppProcess {
         self.log.lock().tail_lines(lines)
     }
 
-    /// Kill the process group (disable / uninstall / quit). A later call spawns a fresh one.
     pub fn kill(&self) {
         let mut st = self.state.lock();
         if let Some(c) = st.conn.take() {
@@ -137,7 +117,6 @@ impl KppProcess {
             let exited = *c.exited_at.lock();
             let Some(at) = exited else { return Ok(c.clone()) };
             let n = self.crashes.fetch_add(1, Ordering::Relaxed) + 1;
-            // first crash: respawn at once; then 0.5 s, 1 s, 2 s … 30 s
             let wait = if n <= 1 {
                 Duration::ZERO
             } else {
@@ -164,7 +143,6 @@ impl KppProcess {
 
     fn spawn(&self) -> Result<Arc<Conn>, KeltaError> {
         let mut cmd = kelta_proto::term::async_command(&self.program);
-        // The provider gets secrets per call only: no inherited environment (env: secret refs).
         cmd.args(&self.args).current_dir(&self.dir).env_clear();
         for k in ["HOME", "USER", "LANG", "TMPDIR"] {
             if let Some(v) = std::env::var_os(k) {
@@ -209,7 +187,6 @@ impl KppProcess {
         Ok(conn)
     }
 
-    /// One JSON-RPC call (`params` is an object), bounded by the per-call timeout.
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, KeltaError> {
         let conn = self.conn()?;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
@@ -236,12 +213,9 @@ impl KppProcess {
             drop(w);
             rx.await.unwrap_or_else(|_| Err(KeltaError::upstream("provider exited")))
         };
-        // one-shot: per-call deadline armed by this call
         let out = match tokio::time::timeout(self.timeout, exchange).await {
             Ok(r) => r,
             Err(_) => {
-                // silent for the whole call: hung, not slow. Kill it so the next call respawns
-                // (crash backoff) instead of timing out forever.
                 if conn.last_reply.lock().is_none_or(|t| t < start) {
                     signal_group(conn.pid, rustix::process::Signal::KILL);
                     conn.exited_at.lock().get_or_insert_with(Instant::now);
@@ -288,7 +262,6 @@ async fn read_loop(out: ChildStdout, conn: Arc<Conn>, log: Arc<Mutex<ByteRing>>)
             Ok(v) => v,
             Err(e) => break format!("sent a malformed message ({e})"),
         };
-        // notifications and unknown ids are ignored
         let Some(id) = msg.get("id").and_then(Value::as_u64) else { continue };
         let Some(tx) = conn.pending.lock().remove(&id) else { continue };
         let _ = tx.send(response(&msg));
@@ -309,8 +282,6 @@ fn response(msg: &Value) -> Result<Value, KeltaError> {
     }
 }
 
-/// JSON-RPC error → `KeltaError`: `data.code` (an `ErrorCode`) wins, then `data.status` (an HTTP
-/// status, mapped like the built-in providers: 401 → NeedsAuth), then -32601 → Unsupported.
 fn rpc_error(e: &Value) -> KeltaError {
     let message: String =
         e.get("message").and_then(Value::as_str).unwrap_or("provider error").chars().take(300).collect();
@@ -327,17 +298,12 @@ fn rpc_error(e: &Value) -> KeltaError {
     KeltaError::upstream(message)
 }
 
-// ---- typed adapters ----------------------------------------------------------------------------
-
-/// Where an adapter gets its process: straight (`kpp-check`) or through the host, which checks
-/// that the plugin is enabled and holds the `provider` grant on every call.
 #[derive(Clone)]
 pub enum Source {
     Direct(Arc<KppProcess>),
     Host(Weak<PluginHost>, PluginId),
 }
 
-/// Per-account call context: the account config and its secret go with every call.
 struct Rpc {
     source: Source,
     account_id: AccountId,
@@ -380,7 +346,6 @@ impl Rpc {
             .map_err(|e| KeltaError::upstream(format!("provider `{method}`: bad result: {e}")))
     }
 
-    /// The plugin cannot speak for another account.
     fn own_ticket(&self, mut t: Ticket) -> Ticket {
         t.r#ref.account = self.account_id.clone();
         t
@@ -533,7 +498,6 @@ impl CodeHost for KppCodeHost {
     async fn list_open(&self, repos: &[String], include_drafts: bool) -> Result<Vec<Review>, KeltaError> {
         let params = json!({ "repos": repos, "include_drafts": include_drafts });
         let list: Vec<Review> = match self.rpc.call("codehost.list_open", params).await {
-            // a plugin without the call: an account error, never its `list_reviews` (my PRs)
             Err(e) if e.code == ErrorCode::Unsupported => {
                 return Err(KeltaError::unsupported("can't list team PRs"));
             }
@@ -587,10 +551,6 @@ impl CodeHost for KppCodeHost {
     }
 }
 
-// ---- factory ------------------------------------------------------------------------------------
-
-/// Wraps the built-in factory: `plugin_tracker` / `plugin_codehost` accounts resolve to the
-/// plugin named by `account.plugin`, everything else goes to `inner`.
 pub struct KppFactory {
     inner: Arc<dyn ProviderFactory>,
     host: Weak<PluginHost>,
@@ -614,8 +574,6 @@ impl KppFactory {
         let reg = host.registry();
         let e =
             reg.get(id).ok_or_else(|| KeltaError::not_found(format!("plugin `{id}` is not installed")))?;
-        // shortcut: the templates are read when the account's provider is built; a plugin update
-        // reaches them on the next rebuild (account change or 30 min idle).
         let def =
             e.manifest().and_then(|m| m.provider.clone()).filter(|d| d.kind == kind).ok_or_else(|| {
                 KeltaError::invalid(format!("plugin `{id}` has no {kind:?} provider").to_lowercase())
@@ -655,8 +613,6 @@ impl ProviderFactory for KppFactory {
 }
 
 impl PluginHost {
-    /// The provider process of an enabled plugin holding the `provider` grant (created lazily;
-    /// replaced when the manifest changed).
     pub async fn kpp_process(&self, id: &PluginId) -> Result<Arc<KppProcess>, KeltaError> {
         let e = self.active_entry(id.as_str())?;
         self.granted(&e).await?.require(Permission::Provider)?;
@@ -678,7 +634,6 @@ impl PluginHost {
         Ok(p)
     }
 
-    /// Kill a plugin's provider process, if any.
     pub(crate) fn kpp_stop(&self, id: &PluginId) {
         if let Some(p) = self.kpp.lock().remove(id) {
             p.kill();

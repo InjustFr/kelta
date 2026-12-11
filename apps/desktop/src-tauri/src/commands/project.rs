@@ -1,6 +1,3 @@
-//! `project` commands — projects (owner: L3, ARCHITECTURE §6). Closing or switching a project
-//! never touches sessions unless `kill_sessions` is set.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 

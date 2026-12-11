@@ -1,7 +1,3 @@
-// Lazily loaded components (pane views, sheets, palette). `ensure()` starts the dynamic import once;
-// `lazyComponents.get()` is reactive, so templates re-render when the chunk arrives. Call `ensure`
-// from an effect, never from a template expression. The promise settles once the entry is set.
-
 import type { AnyComponent, LazyComponent } from '$app/registry';
 
 interface Entry {
@@ -33,7 +29,6 @@ class LazyComponents {
     return load;
   }
 
-  /** Forgets a failed load so `ensure` can retry. */
   reset(key: string): void {
     this.#started.delete(key);
     delete this.#entries[key];

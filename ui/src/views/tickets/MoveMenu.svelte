@@ -8,16 +8,10 @@
   import { rank } from '../../shell/palette/fuzzy';
   import { categoryBar, flowOrder } from './group';
 
-  // The status picker's menu (StatusPicker wraps it with loading, moves and dialogs): the ticket's
-  // own workflow as a strip (current status lit), a filter, then the legal transitions numbered
-  // 1-9 (a digit moves at once).
   interface Props {
     ticket: Ticket;
-    /** Several tickets: their statuses are lit and `transitions` are the moves they share. */
     selection?: readonly Ticket[];
-    /** null while loading. */
     transitions: readonly Transition[] | null;
-    /** The tracker's message when the transitions could not be loaded. */
     error?: string | null;
     x: number;
     y: number;
@@ -27,7 +21,6 @@
 
   let { ticket, selection, transitions, error = null, x, y, onselect, onclose }: Props = $props();
 
-  /** A move picked (digit or Enter) before the transitions arrived. */
   let pending = $state(-1);
   let query = $state('');
   let input = $state<HTMLInputElement>();
@@ -63,12 +56,10 @@
     onclose();
   });
 
-  // The Menu focuses itself on mount; the filter takes the keyboard right after.
   $effect(() => {
     if (input) queueMicrotask(() => input?.focus());
   });
 
-  /** Still loading: keep a digit or Enter for when the moves arrive. */
   function holdKey(e: KeyboardEvent): void {
     if (transitions || !/^([1-9]|Enter)$/.test(e.key)) return;
     pending = e.key === 'Enter' ? 0 : Number(e.key) - 1;
@@ -76,7 +67,6 @@
     e.stopPropagation();
   }
 
-  /** Text editing stays in the filter; digits, arrows, Enter and Esc go on to the menu. */
   function filterKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const edit = e.key.length === 1 && !/^[1-9]$/.test(e.key);
@@ -111,7 +101,6 @@
           >
         {/each}
       </p>
-      <!-- Always drawn: an error arriving after open must not pull focus out of the menu. -->
       <input
         bind:this={input}
         bind:value={query}
@@ -156,7 +145,6 @@
     display: contents;
   }
 
-  /* The flow strip: the one line that shows where the ticket is in its own workflow. */
   .flow {
     display: flex;
     flex-wrap: wrap;
@@ -176,7 +164,6 @@
     font-weight: var(--k-weight-strong);
   }
 
-  /* Typed query in mono (DESIGN §6.6), flush under the strip like the palette's input. */
   .filter {
     display: block;
     width: 100%;

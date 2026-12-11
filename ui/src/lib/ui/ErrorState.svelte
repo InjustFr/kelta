@@ -7,11 +7,9 @@
   import Button from './Button.svelte';
 
   interface Props {
-    /** A KeltaError, an Error or a message. */
     error: KeltaError | Error | string;
     title?: string;
     onretry?: () => void;
-    /** Extra actions ("Open settings", "Open diagnostics"…). */
     actions?: Snippet;
   }
 
@@ -32,7 +30,6 @@
 </div>
 
 <style>
-  /* What happened and how to fix it, top-left; the error lamp shape marks it. */
   .k-error {
     display: flex;
     flex-direction: column;

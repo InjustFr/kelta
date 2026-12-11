@@ -43,7 +43,6 @@ describe('blockedReason', () => {
       'browser',
     ] as const)
       expect(blockedReason(a, item, 'feat/x')).toBeNull();
-    // Workflows not loaded yet: the picker says why when there are none.
     expect(blockedReason('workflow', item, null)).toBeNull();
   });
 
@@ -59,7 +58,6 @@ describe('blockedReason', () => {
     expect(blockedReason('workflow', item, null, [])).toBe(
       'No workflows in .claude/workflows or ~/.claude/workflows',
     );
-    // No project: the backend's reason.
     const noProject = 'Add a repository to a project first';
     expect(blockedReason('workflow', item, null, noProject)).toBe(noProject);
   });

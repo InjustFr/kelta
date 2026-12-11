@@ -1,6 +1,3 @@
-// The one derived state of a work item (FLOW §2.2): label, lamp, next action and Now section.
-// Pure; used by Now, the work bar, the tab lamp, the rail tile and the palette.
-
 import { msg, t, tn } from '$lib/i18n/index.svelte';
 import { STATE_WORD } from '$lib/state';
 import type {
@@ -15,7 +12,6 @@ import type {
   WorkItem,
 } from '$lib/gen';
 
-/** Lamp shapes (DESIGN §6.1). `working` and `parked` are derived, not Attention levels. */
 export type Lamp = 'needs_input' | 'error' | 'working' | 'done' | 'activity' | 'parked' | 'none';
 
 export type NowSection =
@@ -26,7 +22,6 @@ export type NowSection =
   | 'fix'
   | 'requests'
   | 'ship'
-  /** Not a phase's own section: the Queue routes in-flight work whose Claude is working here (#413). */
   | 'claude'
   | 'in_flight'
   | 'elsewhere'
@@ -34,7 +29,6 @@ export type NowSection =
   | 'up_next'
   | 'waiting';
 
-/** Ids of the work action registry (`actions.ts`). */
 export type WorkActionId =
   | 'retry'
   | 'skip_step'
@@ -105,18 +99,15 @@ export interface Phase {
   detail: string;
   lamp: Lamp;
   primary: WorkActionId | null;
-  /** Button text of the primary action ("Retry worktree", "Push", …). */
   primaryLabel: string;
   section: NowSection;
 }
 
-// Fields review-others adds (decision_head, the reviewed head). Optional until that lane lands them.
 export type PhaseItem = WorkItem;
 export type PhaseGit = GitStatus;
 export type PhasePr = Review & {
   state?: 'open' | 'merged' | 'closed';
   decision_head?: string | null;
-  /** Head of the PR when I last reviewed it. */
   reviewed_head?: string | null;
 };
 
@@ -132,11 +123,9 @@ function p(
   return { id, label, detail, lamp, primary, primaryLabel, section };
 }
 
-/** The open MCP `ask` question of a live session (#356). */
 export const questionOf = (s: SessionInfo | null | undefined): ClaudeQuestion | null =>
   (s?.lifecycle === 'live' && s.claude?.question) || null;
 
-/** A session is the item's own when it is one of its sessions or links back to it; a run's claimer that is neither only holds the claim. */
 export const ownsSession = (item: WorkItem, s: SessionInfo | null | undefined): boolean =>
   !!s && (item.session_ids.includes(s.id) || s.work_item_id === item.id);
 
@@ -156,10 +145,8 @@ export const shipState = (pr: Pick<PhasePr, 'ci' | 'mergeable'>): ShipState =>
         ? 'checks_running'
         : 'ready_to_merge';
 
-/** `1.8k` for big counts. */
 const short = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${n}`);
 
-/** The delta chip parts: `212 lines`, `9 files`, `tests: none`, `+1.8k generated`. */
 export function deltaParts(d: ReviewDelta): string[] {
   return [
     tn('{n} line', '{n} lines', d.lines, { n: short(d.lines) }),
@@ -169,13 +156,10 @@ export function deltaParts(d: ReviewDelta): string[] {
   ];
 }
 
-/** Source files changed and no test touched: the chip's `tests: none` reads as a warning. */
 export const testsMissing = (d: ReviewDelta): boolean => d.files > 0 && d.tests === 0;
 
 export const deltaChip = (d: ReviewDelta): string => deltaParts(d).join(' · ');
 
-/** A failed start step as a gerund for "Failed …" / "Retry …" (common.ts holds the checklist
- *  wording); unknown ids read as words. */
 const STEP_DOING: Record<string, string> = {
   before_start: msg('running the before-start hook'),
   fetch_ticket: msg('fetching the ticket'),
@@ -193,8 +177,6 @@ const STEP_DOING: Record<string, string> = {
 export const doing = (step: string): string =>
   STEP_DOING[step] ? t(STEP_DOING[step]) : step.replace(/_/g, ' ');
 
-/** The first matching row of FLOW §2.2 wins. `claude` is the item's Claude session (its `status`).
- *  A parked item (#142) keeps its phase; its quiet lamp (none, activity, done) turns `parked`. */
 export function phaseOf(
   item: PhaseItem,
   claude: SessionInfo | null,
@@ -214,11 +196,9 @@ function phaseRow(
   git: PhaseGit | null,
   solo: boolean,
 ): Phase {
-  // `claude` is the asking session when one asks (`phaseNow`): its question beats the run's phase.
   const q = questionOf(claude);
   if (q) return p('asking', q.question, '', 'needs_input', 'go_claude', t('Go to Claude'), 'needs_you');
   const run = item.run;
-  // A background run's claim (#235): its own phase and state, `note` as the detail.
   if (run && run.state !== 'done') {
     const name = [run.name, run.phase].filter(Boolean).join(' · ') || t('Background run');
     const stuck = run.state === 'blocked' || run.state === 'failed';
@@ -335,9 +315,7 @@ function phaseRow(
       t('Review changes'),
       'to_review',
     );
-  // Local work beats remote verdicts: only when the local HEAD is the PR head.
   const atPrHead = !git?.unpushed && !git?.dirty;
-  // Claude pushed or opened the PR (#489): an open PR at the local HEAD is placed by its state, not the reply.
   if (item.claude_replied && !(pr && atPrHead))
     return p(
       'replied',
@@ -365,7 +343,6 @@ function phaseRow(
     const red = ciRed(pr.ci);
     const shown = checkList(pr.failed_check_names);
     const detail = red && shown ? `${prLabel} · ${shown}` : prLabel;
-    // CI and review are separate axes (#369): the label names the other one too.
     if (pr.decision === 'changes_requested' && onHead)
       return p(
         'changes_requested',
@@ -389,7 +366,6 @@ function phaseRow(
       );
     }
   }
-  // Teammates commented since the last Fix with Claude (#208); unpushed work does not hide it.
   const seen = item.feedback_at ? Date.parse(item.feedback_at) : -Infinity;
   if (pr?.last_comment_at && Date.parse(pr.last_comment_at) > seen)
     return p(
@@ -432,7 +408,6 @@ function phaseRow(
       t('Ship'),
       'ship',
     );
-  // Pushed (the rows above catch unpushed work) and CI not red: ready to leave draft.
   if (pr?.draft) {
     const red = ciRed(pr.ci);
     return red
@@ -447,7 +422,6 @@ function phaseRow(
         )
       : p('draft', t('Draft'), prLabel, 'none', 'set_draft', t('Mark ready…'), 'ship');
   }
-  // Solo (#551): my open PR waits on nobody once CI passes; a review the host requires still waits.
   const headChanges =
     pr?.decision === 'changes_requested' && (!pr.decision_head || pr.decision_head === pr.head_sha);
   if (solo && pr && pr.decision !== 'review_required' && !headChanges) {
@@ -481,8 +455,6 @@ function phaseRow(
   return p('no_changes', t('No changes yet'), '', 'none', 'go_claude', t('Go to Claude'), 'in_flight');
 }
 
-/** The review side of a PR, shown beside its CI (#369); '' when no review is asked for. A
- *  changes-requested review on an older commit waits for re-review. */
 export function reviewOf(pr: PhasePr): string {
   const onHead = !pr.decision_head || pr.decision_head === pr.head_sha;
   if (pr.decision === 'approved') return t('approved');
@@ -498,7 +470,6 @@ const RUN_STATE: Record<RunState, string> = {
   orphaned: msg('Stopped'),
 };
 
-// Blocked is amber (the `needs_input` lamp), failed red (the `error` lamp).
 const RUN_LAMP: Record<RunState, Lamp> = {
   running: 'working',
   blocked: 'needs_input',
@@ -517,7 +488,6 @@ const LAMP_RANK: Record<Lamp, number> = {
   needs_input: 5,
 };
 
-/** A Claude session Kelta did not start (#345): its lamp and words, in Now and on its ticket's row. */
 export function outsidePhase(s: Pick<OutsideSession, 'status' | 'preview'>): Phase {
   const [lamp, label]: [Lamp, string] =
     s.status === 'needs_input'
@@ -533,17 +503,12 @@ export function outsidePhase(s: Pick<OutsideSession, 'status' | 'preview'>): Pha
   return p('elsewhere', label, s.preview ?? '', lamp, null, '', section);
 }
 
-/** Short id of an item: ticket key, `#n` for a review checkout, `wip` for scratch work. */
 export function workKey(item: Pick<WorkItem, 'ticket' | 'review'>): string {
   if (item.ticket) return item.ticket.key;
   if (item.review) return `#${item.review.number}`;
   return 'wip';
 }
 
-/**
- * The return strip: Louis comes back to an item after `afterMins` away (0 = off) and there is
- * something to brief him on. Never while Claude is working.
- */
 export function returnBrief(
   item: WorkItem,
   claudeStatus: string | null,

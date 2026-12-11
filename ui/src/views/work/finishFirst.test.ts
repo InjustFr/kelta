@@ -28,11 +28,11 @@ describe('orderUnfinished', () => {
       row('D', 'merged'),
     ];
     const mine = [
-      ticket('A', 'in_progress', true), // has a work item: listed once, as the item
+      ticket('A', 'in_progress', true),
       ticket('E', 'in_progress', true),
       ticket('F', 'in_review'),
       ticket('G', 'todo'),
-      ticket('H', 'in_progress'), // the ticket being started
+      ticket('H', 'in_progress'),
     ];
     const out = orderUnfinished(work, mine, 'jira:H');
     expect(out.map((r) => [r.key, r.blocked])).toEqual([

@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Home (#658): every work item, grouped by project, each on its own line track.
   import { paneComponent, type PaneProps } from '$app/registry';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
@@ -94,8 +93,6 @@
         )
       : void openRow(r);
 
-  // The rows without their state clock: `since` (the core's time in state) is what this window falls back on.
-  // The clock follows these rows and they read its `now` (Stalled, the 24 h cut); the closure defers the read until it exists.
   const now = () => clock.now;
   const base = $derived([...homeRows(now()), ...terminalRows()]);
   const clock = stateClock(() => base.map((r) => [r.id, r.state, r.since] as const), undefined, 60_000);
@@ -106,7 +103,6 @@
     })),
   );
 
-  // The runs (#579): the store refreshes them while Home shows.
   $effect(() => {
     if (!shown) return;
     const off = workflowRuns.watch();
@@ -123,7 +119,6 @@
   const rail = $derived(railProjects());
   const live = $derived(lanes(rows, rail, clock.now));
   const openIds = (ls: Lane[]) => ls.flatMap((l) => openOf(l).map((r) => r.id));
-  // Rows never reorder under the user: a change applies once focus and the pointer have both left Home.
   let held = $state<string[] | null>(null);
   let heldIn = $state(new Map<string, string>());
   let over = $state(false);
@@ -201,12 +196,10 @@
   const visible = $derived(
     view.flatMap((l) => [...l.plain, ...l.groups.flatMap((g) => g.open), ...(doneShown(l) ? l.done : [])]),
   );
-  // A filter whose phrase is gone (the last waiting session answered, midnight) clears itself instead of leaving a blank list.
   $effect(() => {
     if (home.filter && !headline.some((p) => p.bucket === home.filter)) home.filter = null;
   });
 
-  // First run (DIRECTION §11): no project of Kelta's own yet, Home only.
   const firstRun = $derived(projects.loaded && projects.list.every((p) => p.builtin));
   const own = $derived(rail.filter((p) => !p.builtin));
   const idle = $derived(all.length === 0 && !firstRun ? own.length : 0);
@@ -225,7 +218,6 @@
     }
   }
 
-  // A selected row that leaves the list hands the selection to the row now at its index.
   const panelRow = $derived(rows.find((r) => r.id === panelId) ?? null);
   const cur = $derived(
     visible.find((r) => r.id === home.selId) ?? visible[Math.min(home.lastIdx, visible.length - 1)] ?? null,
@@ -242,14 +234,12 @@
     revealed = true;
     el.scrollIntoView({ block: 'nearest' });
   });
-  // New work opens on the selected lane's project (#659).
   $effect(() => {
-    if (!shown || !focused) return; // a terminal focused beside this pane has no focused lane
+    if (!shown || !focused) return;
     newWork.project = cur?.project?.id ?? null;
     return () => (newWork.project = null);
   });
 
-  // A notification's run, or a palette pick: land on its row, unfolding the done fold that holds it.
   $effect(() => {
     const want = ui.select;
     if (want?.view !== 'overview') return;
@@ -329,7 +319,6 @@
   const picked = $derived(visible.some((r) => r.id === home.selId));
   const dropTarget = $derived(!picked && panelDrop ? panelDrop : cur);
 
-  /** `⌘.` (#654): stops the row the user selected; a default or handed-over row only answers when no stop just happened, else stopAction's `last` takes it. */
   const stopSelected = (): boolean =>
     !!cur &&
     cur.terminal == null &&
@@ -340,7 +329,6 @@
     !!cur && (cur.state === 'working' || cur.state === 'stalled') && canStopRow(cur),
   );
 
-  // The one key map (#661): Home's handlers while it shows.
   $effect(() => {
     if (!shown) return;
     const keys: Record<string, ActionHandler> = {
@@ -376,12 +364,11 @@
     const off = pageKeys(keys);
     return () => {
       off();
-      inlineConfirm.cancel(); // a half-asked drop does not wait for the next visit
+      inlineConfirm.cancel();
     };
   });
 
   const dropChord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
-  // The row's own question is inside a button, so a screen reader hears this region instead.
   const announce = $derived.by(() => {
     const r = [...visible, ...(panelDrop ? [panelDrop] : [])].find((v) => v.id === inlineConfirm.pending);
     return r ? confirmSentence(dropQuestion(r), dropChord) : '';
@@ -734,7 +721,7 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    scrollbar-gutter: stable; /* no width shift when 200 rows overflow */
+    scrollbar-gutter: stable;
     padding: 0 var(--k-s3);
   }
   .list.toasted {
@@ -945,7 +932,6 @@
       display: none;
     }
   }
-  /* A narrow pane keeps the status word and the full-size track: the title column shrinks first. */
   @container (max-width: 700px) {
     .list {
       --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track) minmax(96px, 1fr) 64px;

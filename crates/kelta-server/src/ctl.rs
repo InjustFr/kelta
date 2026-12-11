@@ -1,6 +1,3 @@
-//! Control socket (ARCHITECTURE §2, §11.1): `<runtime>/ctl.sock`, mode 0600 in a 0700 directory
-//! owned by us, peer uid must equal ours, line-delimited `CtlRequest` → `CtlResponse`.
-
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Weak};
@@ -14,23 +11,19 @@ use tokio::net::{UnixListener, UnixStream};
 
 use crate::auth::{TokenKind, TokenTable};
 
-/// An idle connection is closed after this long without a complete request line.
 const IDLE_DEADLINE: Duration = Duration::from_secs(30);
 
-/// State shared by every ctl connection.
 pub(crate) struct CtlCtx {
     pub(crate) core: Weak<dyn CoreApi>,
     pub(crate) tokens: Arc<TokenTable>,
 }
 
-/// Bind the socket (0600 in a private 0700 dir) and return the listener.
 pub(crate) fn bind(path: &Path) -> Result<UnixListener, KeltaError> {
     let l = kelta_proto::dirs::bind_private_socket(path)?;
     l.set_nonblocking(true)?;
     Ok(UnixListener::from_std(l)?)
 }
 
-/// Accept loop (a tokio task, ended by aborting its handle).
 pub(crate) async fn accept_loop(listener: UnixListener, ctx: Arc<CtlCtx>) {
     loop {
         match listener.accept().await {
@@ -39,7 +32,6 @@ pub(crate) async fn accept_loop(listener: UnixListener, ctx: Arc<CtlCtx>) {
             }
             Err(e) => {
                 tracing::warn!(error = %e, "ctl accept failed");
-                // one-shot: back-off after an accept error (EMFILE) so the loop cannot spin.
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }
@@ -52,7 +44,6 @@ enum LineRead {
     TooLong,
 }
 
-/// Read one `\n`-terminated line into `buf` (without the newline), refusing more than `max` bytes.
 async fn read_line<R: AsyncBufRead + Unpin>(
     r: &mut R,
     buf: &mut Vec<u8>,
@@ -122,7 +113,6 @@ async fn serve_conn(stream: UnixStream, ctx: Arc<CtlCtx>) {
     let mut buf = Vec::new();
     loop {
         buf.clear();
-        // one-shot: per-request read deadline, armed when waiting for a line.
         let read = tokio::time::timeout(IDLE_DEADLINE, read_line(&mut rd, &mut buf, CTL_MAX_LINE)).await;
         let resp = match read {
             Ok(Ok(LineRead::Line)) => {
@@ -146,7 +136,6 @@ async fn serve_conn(stream: UnixStream, ctx: Arc<CtlCtx>) {
     }
 }
 
-/// Parse and dispatch one request line.
 pub(crate) async fn handle_line(ctx: &CtlCtx, line: &[u8]) -> CtlResponse {
     let req: CtlRequest = match serde_json::from_slice(line) {
         Ok(r) => r,
@@ -165,7 +154,6 @@ pub(crate) async fn handle_line(ctx: &CtlCtx, line: &[u8]) -> CtlResponse {
 }
 
 async fn dispatch(ctx: &CtlCtx, cmd: CtlCommand) -> Result<serde_json::Value, KeltaError> {
-    // Version answers even while core is shutting down.
     if cmd == CtlCommand::Version {
         return Ok(serde_json::json!({
             "version": env!("CARGO_PKG_VERSION"),

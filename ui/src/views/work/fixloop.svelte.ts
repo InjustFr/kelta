@@ -1,7 +1,3 @@
-// Feedback loop, rebase and push from the UI (FLOW §4.2, §4.4, §4.5): the `work.*` action handlers,
-// their refusal / confirmation dialogs and toasts, and the `feedback.md` / `conflicts.md` briefs.
-// Every handler takes `{ id }` and falls back to the focused tab's work item (palette).
-
 import { t, tn } from '$lib/i18n/index.svelte';
 import { registerAction, type ActionArgs } from '$lib/actions';
 import type { Feedback, ProjectId, ReviewRef, SessionInfo, Toast, WorkItem, WorkItemId } from '$lib/gen';
@@ -10,7 +6,6 @@ import { isIpcError } from '$lib/ipc/transport';
 import { activeTab } from '$lib/layout';
 import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
 
-/** Reviewers of the last feedback read per item (label of "Re-request review from …"). */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once when a toast is built
 const reviewersOf = new Map<WorkItemId, string[]>();
 
@@ -19,7 +14,6 @@ export const COMMIT_PROMPT =
 
 export interface DialogAction {
   label: string;
-  /** Action id run through the registry; omitted = just close. */
   command?: string;
   args?: Record<string, unknown>;
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -29,7 +23,6 @@ export interface WorkDialogProps {
   title: string;
   text: string;
   tone?: 'default' | 'danger';
-  /** Last one is the primary (`⌘↵`). */
   actions: DialogAction[];
 }
 
@@ -39,7 +32,6 @@ const FALLBACK_PROMPTS = {
   conflicts: 'Resolve the rebase conflicts listed in {file}. Do not push.',
 };
 
-/** `claude.prompt_templates.<key>` (rendered by `work_send` with `{file}`, `{onto}`, …). */
 export function promptTemplate(key: keyof typeof FALLBACK_PROMPTS): string {
   return settings.value()?.claude.prompt_templates[key] ?? FALLBACK_PROMPTS[key];
 }
@@ -85,25 +77,18 @@ function toast(level: Toast['level'], text: string, action: Toast['action'] = nu
   toasts.push({ level, text, action });
 }
 
-/** `Claude is working…` style refusals are warnings; anything else is an error toast. */
 function refused(err: unknown, context: string, retry?: () => void): void {
   if (isIpcError(err, 'conflict')) toast('warn', err.message);
   else toasts.error(err, context, retry);
 }
 
-// ---- briefs ----------------------------------------------------------------------------------
-
 export interface FeedbackEntry {
   key: string;
   kind: 'thread' | 'review' | 'check';
-  /** Host thread id (threads only): remembered to resolve them later. */
   threadId: string | null;
   title: string;
-  /** What the sheet shows (comments, summary, log tail). */
   text: string;
-  /** What feedback.md gets under the title. */
   md: string;
-  /** Last comment (threads; `null` when mine) or submission (reviews) time; `null` for checks. */
   at: string | null;
 }
 
@@ -115,7 +100,6 @@ export function isNew(e: FeedbackEntry, feedbackAt: string | null | undefined): 
   return !feedbackAt || Date.parse(e.at) > Date.parse(feedbackAt);
 }
 
-/** The watermark a send stores: the newest time over every entry shown, ticked or not. */
 export function newestAt(entries: FeedbackEntry[]): string | null {
   let best: string | null = null;
   for (const e of entries) if (e.at && (!best || Date.parse(e.at) > Date.parse(best))) best = e.at;
@@ -169,7 +153,6 @@ const SECTIONS: Record<FeedbackEntry['kind'], string> = {
   check: 'Failed checks',
 };
 
-/** Same layout as `Feedback::to_markdown` (MCP), restricted to the checked entries. */
 export function feedbackMarkdown(entries: FeedbackEntry[]): string {
   let s = '# Review feedback\n';
   for (const kind of ['thread', 'review', 'check'] as const) {
@@ -187,8 +170,6 @@ export function conflictsMarkdown(w: WorkItem): string {
   const files = r.conflicts.map((f) => `- \`${f}\``).join('\n');
   return `# Rebase conflicts\n\nRebasing \`${w.branch}\` onto \`${r.onto}\` stopped at commit ${r.step} of ${r.total}.\n\n## Conflicted files\n\n${files || '- (none left: continue the rebase)'}\n`;
 }
-
-// ---- operations ------------------------------------------------------------------------------
 
 export function rememberReviewers(id: WorkItemId, fb: Feedback): void {
   reviewersOf.set(id, fb.reviewers);
@@ -212,8 +193,6 @@ export async function rebase(w: WorkItem, onto: 'base' | 'remote_branch', noFetc
         args: { id: w.id },
       });
     } else if (onto === 'remote_branch') {
-      // FLOW §4.4: the remote's commits are in, now the normal rebase onto base follows.
-      // shortcut: a remote rebase stopped on conflicts does not chain after Continue; the item then shows Behind.
       await rebase(w, 'base', noFetch);
     } else {
       toast('info', t('Rebased {branch}.', { branch: w.branch }));
@@ -289,7 +268,6 @@ async function push(w: WorkItem, force: boolean): Promise<void> {
   }
 }
 
-/** The item's live Claude session, or null. */
 export function liveClaude(id: WorkItemId): SessionInfo | null {
   return (
     sessions.all.find((s) => s.work_item_id === id && s.kind.type === 'claude' && s.lifecycle === 'live') ??
@@ -297,18 +275,14 @@ export function liveClaude(id: WorkItemId): SessionInfo | null {
   );
 }
 
-/** Hooks report `c` and it is not idle: `work_send` holds a prompt until its next `Stop`. */
 export const claudeBusy = (c: SessionInfo): boolean =>
   c.status_source === 'hook' && !['done', 'waiting_user'].includes(c.status);
 
-/** A live Claude core cannot paste into now: `work_send` holds the prompt until its `Stop` (hooks,
- * busy) or copies it (hooks inactive), and core toasts that itself. */
 export function sendDeferred(id: WorkItemId): boolean {
   const c = liveClaude(id);
   return !!c && (c.status_source !== 'hook' || claudeBusy(c));
 }
 
-/** Sends a prompt to the item's Claude; errors become toasts. */
 export async function sendToClaude(
   w: WorkItem,
   prompt: string,
@@ -352,7 +326,6 @@ export async function armMerge(item: WorkItem, label: string, deploy?: boolean):
   );
 }
 
-/** Work item owning a PR, adopting a PR made outside Kelta first (FLOW §3.3 `f`). */
 async function itemForReview(review: ReviewRef, projectId: ProjectId): Promise<WorkItem | null> {
   try {
     const plan = await ipc.workPlan({ project_id: projectId, source: { kind: 'review', review } });
@@ -369,7 +342,6 @@ async function itemForReview(review: ReviewRef, projectId: ProjectId): Promise<W
   }
 }
 
-/** Checks failed's primary (FLOW §4.2): the failed checks only, straight to the item's Claude. */
 export async function fixChecks(w: WorkItem): Promise<void> {
   let checks: FeedbackEntry[];
   try {
@@ -392,14 +364,11 @@ export async function fixChecks(w: WorkItem): Promise<void> {
   );
 }
 
-// ---- registry --------------------------------------------------------------------------------
-
 export function fixItem(w: WorkItem): void {
   if (!w.pr_url) toasts.info(t('Fix with Claude needs a pull request. Ship first.'));
   else ui.openSheet('fix', { id: w.id });
 }
 
-// Fix with Claude on a PR of the reviews list: adopts a PR made outside Kelta first.
 registerAction('work.fix_pr', async (args) => {
   const review = args?.review as ReviewRef | undefined;
   const w = review ? await itemForReview(review, args?.project_id as ProjectId) : null;
@@ -436,7 +405,6 @@ registerAction('work.force_push', (args) => {
   if (w) forcePushItem(w);
 });
 
-// Reached only from the confirmation dialog above (not in the catalog, never bulk).
 registerAction('work.force_push.confirmed', async (args) => {
   const w = target(args);
   if (w) await push(w, true);
@@ -462,8 +430,6 @@ export async function rebaseStep(w: WorkItem, kind: 'continue' | 'abort'): Promi
 export async function openConflicts(w: WorkItem): Promise<void> {
   const files = w.rebase?.conflicts ?? [];
   if (files.length === 0) return;
-  // shortcut: one `:edit` per file (first one shown last) instead of `:args`; add an nvim `:args`
-  // RPC if buffer-list navigation is not enough.
   try {
     for (const f of [...files].reverse()) {
       await ipc.editorOpen({ target: { kind: 'work_item', id: w.id }, path: f, line: null });
@@ -520,7 +486,6 @@ registerAction('work.resolve_threads', async (args) => {
   }
 });
 
-// Lease rejected: the push already fetched; show the item and its fresh status.
 registerAction('work.show', async (args) => {
   const w = target(args);
   if (!w) return;

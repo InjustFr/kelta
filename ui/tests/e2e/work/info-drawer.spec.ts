@@ -1,5 +1,3 @@
-// The Info drawer (#582, DIRECTION §5.2): closed by default; ⌘I and the header's Info toggle it per tab and it
-// reopens open on its tab; tracker views add the stage track and the Ticket section.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, dispatch, SESSIONS, withTracker } from '../shell/helpers';
@@ -10,7 +8,6 @@ const drawer = (page: Page) => page.getByTestId('info-drawer');
 const infoButton = (page: Page) => page.getByTestId('view-header').getByRole('button', { name: 'Info' });
 const tabRow = (page: Page, id: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${id}"]`);
 
-/** A running workflow run on the shop Claude session. */
 const addRun = (page: Page) =>
   page.evaluate((session) => {
     window.__keltaMock!.emit({
@@ -38,7 +35,6 @@ test('⌘I opens and closes the drawer; it reopens open on the same tab after sw
 }) => {
   await boot(page, 'macos');
   await expect(drawer(page)).toHaveCount(0);
-  // Outside a terminal: a focused terminal keeps its own keys.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Meta+i');
   await expect(drawer(page)).toBeVisible();
@@ -77,7 +73,6 @@ test('tracker views on: the stage track and the Ticket section', async ({ page }
   await expect(ticket.locator('summary .k-icon')).toHaveCount(1);
 });
 
-// Screenshots for the PR: CHROME_SHOTS=1 pnpm exec playwright test info-drawer.spec.ts -g shots
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`shots: the drawer on a Claude tab with tasks and a workflow run, ${colorScheme}`, async ({
     page,

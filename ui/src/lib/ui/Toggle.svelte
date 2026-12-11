@@ -17,7 +17,6 @@
 </label>
 
 <style>
-  /* The whole label is the target, so the 20px track still meets the 28px floor. */
   .k-toggle {
     display: inline-flex;
     align-items: center;
@@ -71,7 +70,6 @@
     box-shadow: none;
   }
 
-  /* Notch on the on side, so state is not shown by colour alone. */
   input:checked + .track .thumb::after {
     content: '';
     position: absolute;

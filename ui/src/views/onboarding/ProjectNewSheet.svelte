@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "New project" (SPEC §2): pick a folder, `project_detect` infers repos, remotes and tracker
-  // hints, the user edits the draft and `project_create` writes projects/<id>.toml.
   import { t } from '$lib/i18n/index.svelte';
   import type { SheetProps } from '$app/registry';
   import type { ProjectDraft } from '$lib/gen';
@@ -219,7 +217,6 @@
 
   {#snippet actions()}
     <Button variant="ghost" onclick={onclose}>{t('Cancel')}</Button>
-    <!-- One primary throughout: scan the folder first, then create from what was found. -->
     {#if draft}
       <Button
         variant="primary"

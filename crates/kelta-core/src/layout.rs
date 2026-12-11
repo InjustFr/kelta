@@ -1,6 +1,3 @@
-//! Layout tree operations (ARCHITECTURE §5.1), mirroring `ui/src/lib/layout` for backend-initiated
-//! changes (`layout_open`, templates, session moves). Pure functions over `Layout`.
-
 use kelta_proto::ids::{PaneId, ProjectId, SessionId, TabId};
 use kelta_proto::model::{Layout, LayoutNode, OpenPaneRequest, PaneContent, Placement, SplitDir, Tab};
 
@@ -15,7 +12,6 @@ pub fn equal_ratios(n: usize) -> Vec<f32> {
     if n == 0 { Vec::new() } else { vec![1.0 / n as f32; n] }
 }
 
-/// Finite, ≥ `min`, summing to 1 (proportions kept where possible).
 pub fn normalize_ratios(ratios: &[f32], min: f32) -> Vec<f32> {
     let n = ratios.len();
     if n == 0 {
@@ -65,7 +61,6 @@ fn first_pane(node: &LayoutNode) -> Option<PaneId> {
     all_panes(node).first().map(|(id, _)| (*id).clone())
 }
 
-/// Session ids shown by terminal panes of a tree.
 pub fn sessions_in(node: &LayoutNode) -> Vec<SessionId> {
     all_panes(node)
         .into_iter()
@@ -76,7 +71,6 @@ pub fn sessions_in(node: &LayoutNode) -> Vec<SessionId> {
         .collect()
 }
 
-/// Every session id referenced by the layout.
 pub fn layout_sessions(l: &Layout) -> Vec<SessionId> {
     l.tabs.iter().flat_map(|t| sessions_in(&t.root)).collect()
 }
@@ -85,7 +79,6 @@ pub fn active_tab(l: &Layout) -> Option<&Tab> {
     l.active_tab.as_ref().and_then(|id| l.tabs.iter().find(|t| &t.id == id)).or_else(|| l.tabs.first())
 }
 
-/// Sessions on screen in this layout (see `visible_contents`).
 pub fn visible_sessions(l: &Layout, active: bool) -> Vec<SessionId> {
     visible_contents(l, active)
         .into_iter()
@@ -96,8 +89,6 @@ pub fn visible_sessions(l: &Layout, active: bool) -> Vec<SessionId> {
         .collect()
 }
 
-/// Content of the panes on screen: the active tab's when `active` (the main window shows this
-/// layout) plus every detached tab's (#342), only the zoomed pane of a zoomed tab.
 pub fn visible_contents(l: &Layout, active: bool) -> Vec<PaneContent> {
     let front = active.then(|| active_tab(l)).flatten().map(|t| &t.id);
     l.tabs
@@ -133,7 +124,6 @@ fn node_at_mut<'a>(node: &'a mut LayoutNode, path: &[usize]) -> Option<&'a mut L
     }
 }
 
-/// Split `pane_id` in `dir` and insert `new` after it (sibling when the parent has the same dir).
 pub fn split_pane(root: &mut LayoutNode, pane_id: &PaneId, dir: SplitDir, new: LayoutNode) -> bool {
     let Some(path) = path_to(root, pane_id) else { return false };
     if let Some((index, parent_path)) = path.split_last()
@@ -153,7 +143,6 @@ pub fn split_pane(root: &mut LayoutNode, pane_id: &PaneId, dir: SplitDir, new: L
     true
 }
 
-/// Replace the content of a pane.
 pub fn replace_content(root: &mut LayoutNode, pane_id: &PaneId, content: PaneContent) -> bool {
     let Some(path) = path_to(root, pane_id) else { return false };
     match node_at_mut(root, &path) {
@@ -183,7 +172,6 @@ fn remove_node(node: LayoutNode, pane_id: &PaneId) -> Option<LayoutNode> {
     }
 }
 
-/// Canonical form: single-child splits collapse, same-direction nesting flattens.
 pub fn normalize_tree(node: LayoutNode) -> LayoutNode {
     match node {
         LayoutNode::Pane { .. } => node,
@@ -225,7 +213,6 @@ fn fix_tab_refs(tab: &mut Tab) {
     }
 }
 
-/// Close a pane; the tab goes away with its last pane.
 pub fn close_pane(l: &mut Layout, tab_id: &TabId, pane_id: &PaneId) {
     let Some(idx) = l.tabs.iter().position(|t| &t.id == tab_id) else { return };
     let root = std::mem::replace(
@@ -246,7 +233,6 @@ pub fn close_pane(l: &mut Layout, tab_id: &TabId, pane_id: &PaneId) {
     }
 }
 
-/// Where a content is shown.
 pub fn find_content(l: &Layout, pred: impl Fn(&PaneContent) -> bool) -> Option<(TabId, PaneId)> {
     l.tabs.iter().find_map(|t| {
         all_panes(&t.root).into_iter().find(|(_, c)| pred(c)).map(|(p, _)| (t.id.clone(), p.clone()))
@@ -301,8 +287,6 @@ fn new_tab(title: String, root: LayoutNode, work_item_id: Option<kelta_proto::id
     }
 }
 
-/// Apply an `OpenPaneRequest` with a whole subtree (templates) or a single pane.
-/// Returns `(tab, pane)` of the first pane of `node`.
 pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (TabId, PaneId) {
     let focus = req.focus && req.placement != Placement::Background;
     let first = first_pane(&node).unwrap_or_else(|| PaneId::new(""));
@@ -364,7 +348,6 @@ pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (Ta
             (id, first.clone())
         }
     };
-    // A session lives in at most one pane: vacate the old one.
     if let Some((t, p)) = existing
         && !(t == location.0 && p == location.1)
         && matches!(req.content, PaneContent::Terminal { .. })
@@ -377,7 +360,6 @@ pub fn open_node(l: &mut Layout, node: LayoutNode, req: &OpenPaneRequest) -> (Ta
     location
 }
 
-/// Remove every pane showing `sid` (session removed).
 pub fn remove_session(l: &mut Layout, sid: &SessionId) -> bool {
     let mut changed = false;
     let is_sid = |c: &PaneContent| matches!(c, PaneContent::Terminal { session_id } if session_id == sid);
@@ -407,16 +389,13 @@ mod tests {
         open_node(&mut l, pane(term("b")), &req(term("b"), Placement::SplitRight));
         assert_eq!(l.tabs.len(), 1);
         assert_eq!(visible_sessions(&l, true), vec![SessionId::new("a"), SessionId::new("b")]);
-        // moving "a" to a new tab vacates its old pane
         open_node(&mut l, pane(term("a")), &req(term("a"), Placement::NewTab));
         assert_eq!(l.tabs.len(), 2);
         assert_eq!(layout_sessions(&l), vec![SessionId::new("b"), SessionId::new("a")]);
-        // a detached tab stays on screen whichever tab is active, and in a background project
         assert_eq!(visible_sessions(&l, true), vec![SessionId::new("a")]);
         l.tabs[0].detached = true;
         assert_eq!(visible_sessions(&l, true), vec![SessionId::new("b"), SessionId::new("a")]);
         assert_eq!(visible_sessions(&l, false), vec![SessionId::new("b")]);
-        // focused placement focuses the existing pane
         let (t, _) = open_node(&mut l, pane(term("b")), &req(term("b"), Placement::Focused));
         assert_eq!(l.active_tab.as_ref(), Some(&t));
         assert!(remove_session(&mut l, &SessionId::new("b")));

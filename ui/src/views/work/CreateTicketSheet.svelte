@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Create ticket (FLOW §4.3 step 5): title and body prefilled from the scratch item, filed in a tracker
-  // source of its project, then linked like Link to ticket.
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -39,7 +37,6 @@
   async function load(id: WorkItemId, branch: string): Promise<void> {
     const [d, g] = await Promise.allSettled([workPrDraft({ id }), workStatus({ id })]);
     const draft = d.status === 'fulfilled' ? d.value : null;
-    // Keep what was typed while the defaults loaded.
     title ||= draft?.title ?? item?.title ?? '';
     body ||= ticketBody(draft?.body ?? '', branch, g.status === 'fulfilled' ? g.value : null);
     loading = false;

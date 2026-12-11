@@ -1,4 +1,3 @@
-// Sentence case and no blue chrome (#649): blue lives only in the --line-azure and --line-cobalt project lines.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -6,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { oklab, parseHex } from '$lib/theme/hex';
 
-// Terminal palettes, imported themes and the pre-#253 project swatches are terminal colours, not chrome.
 const SKIP = /^lib\/(gen|terminal|theme)\/|\.test\.|(^|\/)mock\.ts$/;
 const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
   .filter((f) => /\.(svelte|css|ts)$/.test(f) && !SKIP.test(f))
@@ -89,7 +87,6 @@ describe('chrome', () => {
         .filter(([, s]) => re.test(s))
         .map(([f]) => f)
         .sort();
-    // projectLine() is the one way from a project's colour to paint; tags and status colours keep resolveProjectColor.
     expect(where(/projectLine\(/)).toEqual([
       'lib/ui/LineSwatch.svelte',
       'lib/ui/LineTrack.svelte',

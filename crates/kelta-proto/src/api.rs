@@ -1,8 +1,3 @@
-//! Service traits — the inter-lane contract (ARCHITECTURE §4, §8.1, §8.2).
-//!
-//! `ProviderFactory` lives in `kelta_http::provider` because its signature takes `kelta_http::HttpCtx`
-//! (proto cannot depend on kelta-http without a cycle). See `docs/contract-requests/S0.md`.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,13 +31,9 @@ use crate::tracker::{
     TrackerCaps, TrackerKind, Transition, User,
 };
 
-// ---- terminal (impl: kelta-term) ---------------------------------------------------------------
-
-/// `detach` generation matching any view; real generations start at 1.
 pub const ANY_VIEW: u32 = 0;
 
 pub trait TerminalHost: Send + Sync {
-    /// Id inside spec.
     fn spawn(&self, spec: PtySpawnSpec) -> Result<(), KeltaError>;
     fn attach(
         &self,
@@ -51,34 +42,22 @@ pub trait TerminalHost: Send + Sync {
         rows: u16,
         sink: Box<dyn FrameSink>,
     ) -> Result<AttachInfo, KeltaError>;
-    /// [`ANY_VIEW`] drops whatever view is attached (the window is gone).
     fn detach(&self, id: &SessionId, generation: u32);
     fn write(&self, id: &SessionId, bytes: &[u8]) -> Result<(), KeltaError>;
     fn resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(), KeltaError>;
     fn ack(&self, id: &SessionId, generation: u32, bytes: u32);
-    /// Hup|Term|Kill, to the process group.
     fn kill(&self, id: &SessionId, signal: KillSignal) -> Result<(), KeltaError>;
     /// OSC 4/10/11/12 replies.
     fn set_palette(&self, palette: TerminalPalette);
-    /// Scrollback per kind, memory cap.
     fn set_limits(&self, limits: TerminalLimits);
-    /// Plain text (search, persistence).
     fn text_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>;
-    /// Last lines of the on-disk history log (§9.6); works for sessions the host no longer runs.
     fn history_tail(&self, id: &SessionId, max_lines: u32) -> Result<String, KeltaError>;
-    /// Delete a session's history log (the session row is gone).
     fn history_delete(&self, id: &SessionId);
-    /// Per-session bytes, lines, inflight.
     fn stats(&self) -> TerminalStats;
-    /// The host outlives the app (keltad): quit leaves restorable sessions running.
     fn persistent(&self) -> bool {
         false
     }
-    /// Quit with "stop all sessions" (#305): kill what the host still runs and end it (keltad).
     fn shutdown(&self) {}
-    /// After an app restart, route a still-running session's events to `events`. Returns the
-    /// environment it was spawned with (hook tokens), `Ok(None)` when no such session is running,
-    /// `Err` when the host could not tell (it may still be running).
     fn adopt(
         &self,
         _id: &SessionId,
@@ -88,7 +67,6 @@ pub trait TerminalHost: Send + Sync {
     }
 }
 
-/// Receives encoded frames for one attached view. `false` = channel closed → auto-detach.
 pub trait FrameSink: Send {
     fn send(&mut self, frame: Vec<u8>) -> bool;
 }
@@ -97,15 +75,12 @@ pub trait TerminalEvents: Send + Sync {
     fn on_event(&self, id: &SessionId, ev: TerminalEvent);
 }
 
-// ---- providers (impl: kelta-trackers / kelta-codehosts) ----------------------------------------
-
 #[async_trait]
 pub trait Tracker: Send + Sync {
     fn kind(&self) -> TrackerKind;
     fn caps(&self) -> TrackerCaps;
     async fn me(&self) -> Result<User, KeltaError>;
     async fn list(&self, view: &TrackerView, cursor: Option<Cursor>) -> Result<Page<Ticket>, KeltaError>;
-    /// body_md + body_html (sanitized), last 20 comments.
     async fn get(&self, t: &TicketRef) -> Result<TicketDetail, KeltaError>;
     async fn columns(&self, b: &TrackerBinding) -> Result<Vec<Column>, KeltaError>;
     async fn transitions(&self, t: &TicketRef) -> Result<Vec<Transition>, KeltaError>;
@@ -118,43 +93,34 @@ pub trait Tracker: Send + Sync {
     async fn comment(&self, t: &TicketRef, markdown: &str) -> Result<(), KeltaError>;
     async fn assign(&self, t: &TicketRef, who: Assignee) -> Result<Ticket, KeltaError>;
     fn browser_url(&self, t: &TicketRef) -> String;
-    /// `"SHOP-123"` | `"4567"` | `"gh-12"` | `"gl-12"`.
     fn branch_key(&self, t: &TicketRef) -> String;
-    /// Ticket sources (boards, projects, filters...) matching `query`, as ready views.
     async fn sources(&self, _query: &str) -> Result<Vec<SourceHit>, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot list sources"))
     }
-    /// First page of `view`'s tickets matching the free `text`, searched by the provider (not the cache).
     async fn search(&self, _view: &TrackerView, _text: &str) -> Result<Vec<Ticket>, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot search"))
     }
 
-    /// The fields `view`'s tickets can show (`Source.fields`, #351): id and the tracker's name.
     async fn fields(&self, _view: &TrackerView) -> Result<Vec<SourceField>, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot list its fields"))
     }
 
-    /// Users `t` can be assigned to whose name or login matches `query` (empty = the first ones) (Tickets T8).
     async fn assignable_users(&self, _t: &TicketRef, _query: &str) -> Result<Vec<User>, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot list assignable users"))
     }
 
-    /// Priority names `t` can take, highest first (Tickets T8).
     async fn priorities(&self, _t: &TicketRef) -> Result<Vec<String>, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot set priorities"))
     }
 
-    /// Sets `t`'s priority to one of [`Self::priorities`], by name.
     async fn set_priority(&self, _t: &TicketRef, _priority: &str) -> Result<Ticket, KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot set priorities"))
     }
 
-    /// Replaces `t`'s description (MCP `update_ticket_body`).
     async fn set_body(&self, _t: &TicketRef, _body_md: &str) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this tracker cannot edit ticket descriptions"))
     }
 
-    /// Sets or clears `marker` on `t` (flag or label; kelta-core moves statuses itself) (#348).
     async fn set_blocked(
         &self,
         _t: &TicketRef,
@@ -164,12 +130,10 @@ pub trait Tracker: Send + Sync {
         Err(KeltaError::unsupported("this tracker cannot set this blocked marker"))
     }
 
-    /// Closes `t`, on trackers where closing is apart from the board status (MCP `close_ticket`).
     async fn close(&self, _t: &TicketRef) -> Result<Ticket, KeltaError> {
         Err(KeltaError::unsupported("this tracker has no close apart from its statuses"))
     }
 
-    /// Files a new ticket in the project (repo, team...) that `project` lists (Tickets T11).
     async fn create(
         &self,
         _project: &TrackerView,
@@ -184,27 +148,20 @@ pub trait Tracker: Send + Sync {
 pub trait CodeHost: Send + Sync {
     fn kind(&self) -> CodeHostKind;
     async fn me(&self) -> Result<User, KeltaError>;
-    /// Cheap gate; default `Ok(true)`.
     async fn changed_since_last(&self) -> Result<bool, KeltaError> {
         Ok(true)
     }
     async fn list_reviews(&self, q: &ReviewQuery) -> Result<Vec<Review>, KeltaError>;
-    /// Every open PR of `repos` (`ReviewKind::Team`: no `my_state` / `reviewed_head`, `waiting_on`
-    /// filled like authored). A separate call so a host that lacks it never answers with my PRs.
     async fn list_open(&self, _repos: &[String], _include_drafts: bool) -> Result<Vec<Review>, KeltaError> {
         Err(KeltaError::unsupported("can't list team PRs"))
     }
     async fn get(&self, r: &ReviewRef) -> Result<ReviewDetail, KeltaError>;
-    /// `approve`, `comment` and `request_changes` also publish my pending review (see
-    /// `add_pending_comment`), so its line comments go out with the decision.
     async fn approve(&self, r: &ReviewRef, head_sha: &str) -> Result<(), KeltaError>;
     async fn comment(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError>;
     async fn request_changes(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError>;
-    /// A plain conversation comment that leaves my pending review / draft notes unpublished.
     async fn post_note(&self, r: &ReviewRef, body: &str) -> Result<(), KeltaError> {
         self.comment(r, body).await
     }
-    /// Adds a line comment (new-side `line` of `path`) to my pending (draft) review, creating it.
     async fn add_pending_comment(
         &self,
         _r: &ReviewRef,
@@ -215,43 +172,33 @@ pub trait CodeHost: Send + Sync {
         Err(KeltaError::unsupported("pending review comments"))
     }
     async fn create(&self, d: &PrCreate) -> Result<Review, KeltaError>;
-    /// Renames a PR (the ticket key added after Link to ticket, FLOW §4.3 step 4).
     async fn update_title(&self, _r: &ReviewRef, _title: &str) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this code host cannot rename pull requests"))
     }
     async fn find_for_branch(&self, repo: &str, branch: &str) -> Result<Option<Review>, KeltaError>;
     /// `pull/N/head:…` | `merge-requests/N/head:…`.
     fn fetch_refspec(&self, r: &ReviewRef, local_branch: &str) -> String;
-    /// Unresolved threads, review summaries and failed checks of a PR (Fix with Claude).
     async fn feedback(&self, _r: &ReviewRef) -> Result<Feedback, KeltaError> {
         Err(KeltaError::unsupported("this code host cannot read review feedback"))
     }
-    /// Ask `who` (`Review::waiting_on` entries) to review again, or everyone who reviewed when
-    /// `who` is empty; returns the logins asked.
     async fn rerequest_review(&self, _r: &ReviewRef, _who: &[String]) -> Result<Vec<String>, KeltaError> {
         Err(KeltaError::unsupported("this code host cannot re-request reviews"))
     }
-    /// Resolve review threads by id (`FeedbackThread::id`).
     async fn resolve_threads(&self, _r: &ReviewRef, _ids: &[String]) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this code host cannot resolve threads"))
     }
-    /// Native auto-merge: the host merges once approvals and checks pass.
     async fn arm_auto_merge(&self, _r: &ReviewRef, _method: MergeMethod) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this code host cannot merge when ready"))
     }
     async fn disarm_auto_merge(&self, _r: &ReviewRef) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this code host cannot merge when ready"))
     }
-    /// Mark ready for review (`draft` false) or convert back to a draft.
     async fn set_draft(&self, _r: &ReviewRef, _draft: bool) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("this code host cannot change a pull request's draft state"))
     }
 }
 
-// ---- config / secrets (impl: kelta-config / kelta-secrets) ------------------------------------
-
 pub trait SettingsSource: Send + Sync {
-    /// Fully merged, validated.
     fn effective(&self, project: Option<&ProjectId>) -> Arc<Settings>;
     fn project(&self, id: &ProjectId) -> Option<Arc<ProjectConfig>>;
     fn projects(&self) -> Vec<Arc<ProjectConfig>>;
@@ -260,36 +207,27 @@ pub trait SettingsSource: Send + Sync {
 #[async_trait]
 pub trait SecretResolver: Send + Sync {
     async fn resolve(&self, r: &SecretRef, ctx: &SecretCtx) -> Result<Secret, KeltaError>;
-    /// keyring refs only.
     async fn set(&self, r: &SecretRef, value: &str) -> Result<(), KeltaError>;
     async fn delete(&self, r: &SecretRef) -> Result<(), KeltaError>;
     async fn backends_status(&self) -> Vec<SecretBackendStatus>;
     fn invalidate(&self, r: &SecretRef);
 }
 
-/// Implemented by `PluginHost`; handed by core to `ConfigService::set_plugin_schemas`.
 pub trait PluginSettingsSource: Send + Sync {
-    /// `(plugin id, flat JSON Schema)` of every enabled plugin with settings.
     fn fragments(&self) -> Vec<(PluginId, Value)>;
 }
 
-// ---- core API (impl: kelta-core) consumed by work, server, plugins ------------------------------
-
 #[async_trait]
 pub trait CoreApi: Send + Sync {
-    // sessions & layout
     async fn session_spawn(&self, req: SpawnRequest) -> Result<SessionInfo, KeltaError>;
     async fn session_write(&self, id: &SessionId, bytes: &[u8]) -> Result<(), KeltaError>;
     async fn session_kill(&self, id: &SessionId, force: bool) -> Result<(), KeltaError>;
     fn session_get(&self, id: &SessionId) -> Option<SessionInfo>;
     fn session_list(&self, project: Option<&ProjectId>) -> Vec<SessionInfo>;
     async fn session_apply_hook(&self, id: &SessionId, change: StatusChange) -> Result<(), KeltaError>;
-    /// Last statusline snapshot of a Claude session (`kelta-ctl statusline`).
     async fn session_set_usage(&self, _id: &SessionId, _usage: ClaudeUsage) -> Result<(), KeltaError> {
         Ok(())
     }
-    /// MCP `ask` (#356): show the question on the session (needs input) until its next input.
-    /// `body_md` comes from the session: core renders and sanitizes it.
     fn session_ask(
         &self,
         id: &SessionId,
@@ -297,31 +235,19 @@ pub trait CoreApi: Send + Sync {
         options: Vec<String>,
         body_md: Option<String>,
     ) -> Result<(), KeltaError>;
-    /// Every hook of a session, for its Claude `Workflow` runs (#272): core re-reads the runs the
-    /// hook concerns and emits `workflow.updated`; and for its task list (#406, `ClaudeMeta.tasks`).
-    /// Never fails: the files are Claude internals.
     fn session_claude_runs_hook(&self, _id: &SessionId, _payload: &crate::hooks::HookPayload) {}
-    /// The last permission mode a Claude session switched to (#277): sessions whose profile sets
-    /// none start in it; `None` = none seen, Claude's own default applies.
     fn claude_permission_mode(&self) -> Option<crate::settings::PermissionMode> {
         None
     }
-    /// New tab / split / focus.
     async fn layout_open(&self, project: &ProjectId, req: OpenPaneRequest) -> Result<PaneRef, KeltaError>;
-    // projects & settings
     fn project(&self, id: &ProjectId) -> Option<ProjectInfo>;
     fn settings(&self, project: Option<&ProjectId>) -> Arc<Settings>;
-    /// Every project, Home included (MCP setup tools, #343).
     fn project_list(&self) -> Vec<ProjectInfo> {
         Vec::new()
     }
-    /// MCP `add_project`: `project_detect` + `project_create`, as the New project sheet with its
-    /// suggestions; the draft carries the detected code host / tracker hints.
     fn project_add(&self, _path: &Path) -> Result<(ProjectInfo, ProjectDraft), KeltaError> {
         Err(KeltaError::unsupported("project_add"))
     }
-    /// MCP `set_setting`: `settings_set` at `layer` (Global or Project), the same validated write as
-    /// Settings; `null` resets the key.
     fn settings_write(
         &self,
         _layer: Layer,
@@ -331,17 +257,12 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("settings_write"))
     }
-    /// Settings → Accounts "Test" and MCP `test_account`: the account's provider `me()`; provider
-    /// failures are data, not errors.
     async fn account_test(&self, _account: &AccountId) -> Result<AccountTestResult, KeltaError> {
         Err(KeltaError::unsupported("account_test"))
     }
-    // providers
     async fn tracker_for(&self, account: &AccountId) -> Result<Arc<dyn Tracker>, KeltaError>;
     async fn code_host_for(&self, account: &AccountId) -> Result<Arc<dyn CodeHost>, KeltaError>;
     async fn review_list(&self, scope: Scope, kind: ReviewKind) -> Result<Vec<ReviewItem>, KeltaError>;
-    /// Tracker writes with core-owned side effects (cache invalidation, `ticket.transitioned` /
-    /// `ticket.commented`); `session` = the session acting (MCP), added as event context.
     async fn ticket_transition(
         &self,
         ticket: &TicketRef,
@@ -355,8 +276,6 @@ pub trait CoreApi: Send + Sync {
         markdown: &str,
         session: Option<&SessionId>,
     ) -> Result<(), KeltaError>;
-    /// Kelta's Tickets list (cached, merged views, with `work_item_id`, `prs`, `caps`); `view_id`
-    /// narrows to one view, `refresh` skips the cache (MCP `list_tickets`).
     async fn ticket_list(
         &self,
         _scope: Scope,
@@ -366,12 +285,9 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<TicketPage, KeltaError> {
         Ok(TicketPage::default())
     }
-    /// My local tags (#349; MCP `list_tickets` filter `tag`, read-only).
     async fn local_tags(&self) -> Result<crate::model::LocalTags, KeltaError> {
         Ok(crate::model::LocalTags::default())
     }
-    /// The listed ticket `key` names (on `account` when given) with its projects, without the
-    /// list's enrichment (MCP by-key tools).
     async fn ticket_by_key(
         &self,
         key: &str,
@@ -389,24 +305,19 @@ pub trait CoreApi: Send + Sync {
     async fn ticket_close(&self, ticket: &TicketRef) -> Result<Ticket, KeltaError> {
         self.tracker_for(&ticket.account).await?.close(ticket).await
     }
-    /// `ticket.assigned` + cache invalidation, like `ticket_transition`.
     async fn ticket_assign(&self, _ticket: &TicketRef, _who: Assignee) -> Result<Ticket, KeltaError> {
         Err(KeltaError::unsupported("ticket_assign"))
     }
-    /// A ticket with its `prs` and `caps`, like Kelta's detail view.
     async fn ticket_get(&self, _ticket: &TicketRef) -> Result<TicketDetail, KeltaError> {
         Err(KeltaError::unsupported("ticket_get"))
     }
-    // work & editor (core delegates to kelta-work)
     async fn work_for_session(&self, id: &SessionId) -> Option<WorkItem>;
-    /// The ticket MCP `get_ticket` reads for `id`: its work item's, or the ticket a refine runs on (T10).
     async fn ticket_for_session(&self, id: &SessionId) -> Option<TicketRef> {
         self.work_for_session(id).await.and_then(|w| w.ticket)
     }
     async fn work_get(&self, _id: &WorkItemId) -> Option<WorkItem> {
         None
     }
-    /// Work items of `project`, every project for `None`; newest first.
     async fn work_list(&self, _project: Option<&ProjectId>) -> Result<Vec<WorkItem>, KeltaError> {
         Ok(Vec::new())
     }
@@ -416,23 +327,16 @@ pub trait CoreApi: Send + Sync {
         draft: PrDraft,
         origin: ShipOrigin,
     ) -> Result<WorkItem, KeltaError>;
-    /// A PR from the review cache, fetched when cold (plugin action `{pr.*}` vars from a ref, #267).
     async fn review(&self, _r: &ReviewRef) -> Option<Review> {
         None
     }
-    /// A PR from the review feed cache by URL, never fetched (`context.md`); `None` when not cached.
     async fn cached_review(&self, _url: &str) -> Option<Review> {
         None
     }
-    /// Review feedback of the work item's PR (MCP `get_review_feedback`).
     async fn work_feedback(&self, id: &WorkItemId) -> Result<Feedback, KeltaError>;
-    /// The `fix_checks` trigger action (#252): `review`'s failed checks to the Claude of the work item
-    /// owning it, once per head SHA and failed-check set; `Ok` says what was sent or why nothing was.
     async fn work_fix_checks(&self, _review: &Review) -> Result<String, KeltaError> {
         Err(KeltaError::unsupported("work_fix_checks"))
     }
-    /// The `run_workflow` trigger action (#488) and MCP tool (#500): `workflow_run` on `ticket` (claims it; a live run on it
-    /// comes back `running`), else `workflow_run_on` of the `on = "global"` entry in `project`.
     async fn workflow_start(
         &self,
         _project: Option<&ProjectId>,
@@ -441,10 +345,6 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<WorkflowStart, KeltaError> {
         Err(KeltaError::unsupported("workflow_start"))
     }
-    /// MCP `claim_ticket` (#235): a work item for `ticket` adopting `worktree` (default: the project's
-    /// primary repo) and `branch`, claimed by `run`. `Conflict` naming the holder when it is taken.
-    /// The caller's live Claude, when in no unfinished item, becomes the item's Claude (#494), unless
-    /// `adopt` is false (a multi-ticket orchestrator, #497) or it re-claims a ticket it holds.
     async fn work_claim(
         &self,
         _project: &ProjectId,
@@ -456,7 +356,6 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<WorkItem, KeltaError> {
         Err(KeltaError::unsupported("work_claim"))
     }
-    /// MCP `report_progress`: the live claim on ticket `key`; `None` keeps the phase / note / sha.
     async fn work_report(
         &self,
         _key: &str,
@@ -468,8 +367,6 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<WorkItem, KeltaError> {
         Err(KeltaError::unsupported("work_report"))
     }
-    /// MCP `release_ticket`: finishes the claimed item without touching its worktree or branch.
-    /// A claim owned by a session answers only to that session (`caller` `None`: the global endpoint).
     async fn work_release(
         &self,
         _key: &str,
@@ -478,8 +375,6 @@ pub trait CoreApi: Send + Sync {
     ) -> Result<WorkItem, KeltaError> {
         Err(KeltaError::unsupported("work_release"))
     }
-    /// MCP `link_pr` (#453): the work item of `ticket` adopting `pr`'s head branch, created without
-    /// Claude or reused; `bool` is false when it was linked already (no change); `Conflict` naming the item that holds the ticket or the PR.
     async fn work_link_pr(
         &self,
         _project: &ProjectId,
@@ -503,7 +398,6 @@ pub trait CoreApi: Send + Sync {
         proposed: &Path,
         close: bool,
     ) -> Result<(), KeltaError>;
-    // tools / plugins / bus / ui
     async fn tool_open(
         &self,
         project: &ProjectId,
@@ -515,13 +409,10 @@ pub trait CoreApi: Send + Sync {
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<BusEvent>;
     async fn notify(&self, n: Notification) -> Result<(), KeltaError>;
     fn toast(&self, t: Toast);
-    /// Writes `text` to the system clipboard (`work_send` to a Claude without Kelta's hooks).
     async fn clipboard_copy(&self, _text: String) -> Result<(), KeltaError> {
         Err(KeltaError::unsupported("clipboard"))
     }
-    /// Plugin `net:` (allowlist checked by caller).
     async fn http_fetch(&self, req: ProxiedRequest) -> Result<ProxiedResponse, KeltaError>;
-    /// `PATH` of the user's login shell (what pty sessions search); `None` when unknown.
     fn login_path(&self) -> Option<String> {
         None
     }
@@ -530,26 +421,18 @@ pub trait CoreApi: Send + Sync {
     fn claude_config_dir(&self, _project: Option<&ProjectId>) -> Option<std::path::PathBuf> {
         None
     }
-    /// Dispatch of ctl socket commands.
     async fn ctl(&self, cmd: CtlCommand) -> Result<Value, KeltaError>;
 }
 
-// ---- UI bridge (impl: apps/desktop window/bridge.rs) consumed by kelta-core ---------------------
-
 pub trait UiBridge: Send + Sync {
-    /// Fan-out to all `events_subscribe` channels; dropped if none.
     fn emit(&self, ev: UiEvent);
     /// Linux urgency hint / macOS bounce (informational).
     fn request_attention(&self);
-    /// tauri-plugin-notification.
     fn notify(&self, n: Notification) -> Result<(), KeltaError>;
-    /// `{exists, visible, focused}`, any-of over every window (main and detached).
     fn window_state(&self) -> WindowState;
-    /// The main window alone shows the active tab; detached windows show their own tab.
     fn main_window_visible(&self) -> bool {
         self.window_state().visible
     }
-    /// Hang/crash recovery (§12.4): reloads the window `label`, the main one when `None`.
     fn reload_webview(&self, safe: bool, label: Option<&str>);
     /// WebKit helper pids for `perf_snapshot` (macOS WebContent etc.); default none.
     fn webview_pids(&self) -> Vec<u32> {
@@ -557,12 +440,9 @@ pub trait UiBridge: Send + Sync {
     }
 }
 
-// ---- stores (impl: kelta-core over SQLite; in-memory fakes in `testing`) ------------------------
-
 #[async_trait]
 pub trait WorkStore: Send + Sync {
     async fn put_item(&self, item: &WorkItem) -> Result<(), KeltaError>;
-    /// [`put_item`](Self::put_item) without recording outcome events (#666: a task item handed over to a ticket).
     async fn put_item_quiet(&self, item: &WorkItem) -> Result<(), KeltaError>;
     async fn get_item(&self, id: &WorkItemId) -> Result<Option<WorkItem>, KeltaError>;
     async fn list_items(&self, project: Option<&ProjectId>) -> Result<Vec<WorkItem>, KeltaError>;
@@ -574,16 +454,11 @@ pub trait WorkStore: Send + Sync {
         detail: Option<String>,
     ) -> Result<(), KeltaError>;
     async fn steps(&self, id: &WorkItemId) -> Result<Vec<WorkStepStatus>, KeltaError>;
-    /// Review notes of an item, by path then line.
     async fn notes(&self, id: &WorkItemId) -> Result<Vec<ReviewNote>, KeltaError>;
-    /// Insert (`id` 0) or update a note; returns its id.
     async fn put_note(&self, note: &ReviewNote) -> Result<i64, KeltaError>;
-    /// `claim_ticket` in one step (#235): puts `item` per [`WorkItem::claim_over`] against the unfinished
-    /// item of its ticket; `Ok(Err(holder))` when that item holds the ticket.
     async fn claim_item(&self, item: &WorkItem) -> Result<Result<WorkItem, Box<WorkItem>>, KeltaError>;
 }
 
-/// The unfinished item of `item`'s ticket, other than `item` itself (`WorkStore::claim_item`).
 pub fn claim_holder<'a>(items: impl IntoIterator<Item = &'a WorkItem>, item: &WorkItem) -> Option<WorkItem> {
     let t = item.ticket.as_ref()?;
     items
@@ -606,7 +481,6 @@ pub struct PluginGrant {
 #[async_trait]
 pub trait GrantStore: Send + Sync {
     async fn grants(&self, plugin: &PluginId) -> Result<Vec<PluginGrant>, KeltaError>;
-    /// Adds grants (existing ones are kept, their manifest hash updated).
     async fn grant(
         &self,
         plugin: &PluginId,
@@ -615,11 +489,7 @@ pub trait GrantStore: Send + Sync {
     ) -> Result<(), KeltaError>;
     async fn revoke_all(&self, plugin: &PluginId) -> Result<(), KeltaError>;
 
-    // Plugin KV (`plugin_kv`, PLUGINS §7 `kv.*`): per-plugin state, so it lives next to the grants.
-    /// The stored JSON text of `key`.
     async fn kv_get(&self, plugin: &PluginId, key: &str) -> Result<Option<String>, KeltaError>;
-    /// Upsert. `InvalidArgument` (nothing written) when the plugin's total key + value bytes would
-    /// exceed `quota`.
     async fn kv_set(
         &self,
         plugin: &PluginId,
@@ -628,19 +498,15 @@ pub trait GrantStore: Send + Sync {
         quota: usize,
     ) -> Result<(), KeltaError>;
     async fn kv_delete(&self, plugin: &PluginId, key: &str) -> Result<(), KeltaError>;
-    /// Keys, sorted.
     async fn kv_keys(&self, plugin: &PluginId) -> Result<Vec<String>, KeltaError>;
 }
 
-/// The `kv_set` quota error.
 pub fn kv_quota_error(quota: usize) -> KeltaError {
     KeltaError::invalid(format!("kv.set: plugin storage is limited to {quota} bytes"))
 }
 
 #[async_trait]
 pub trait TrustStore: Send + Sync {
-    /// SHA-256 recorded for a repo-local config path, if trusted.
     async fn trusted_hash(&self, path: &Path) -> Result<Option<String>, KeltaError>;
-    /// `Some(hash)` trusts, `None` revokes.
     async fn set_trust(&self, path: &Path, sha256: Option<String>) -> Result<(), KeltaError>;
 }

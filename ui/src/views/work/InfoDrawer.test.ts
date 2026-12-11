@@ -70,7 +70,6 @@ describe('Info drawer', () => {
     expect(info.isOpen('tab-x')).toBe(true);
     expect(info.isOpen('tab-y')).toBe(false);
     expect(JSON.parse(localStorage.getItem('kelta.story.v1')!).open['tab-x']).toBe(true);
-    // A legacy Story panel payload (width + open) still reads as open.
     localStorage.setItem('kelta.story.v1', JSON.stringify({ width: 404, open: { 'tab-z': true } }));
     vi.resetModules();
     const { info: fresh } = await import('./info.svelte');

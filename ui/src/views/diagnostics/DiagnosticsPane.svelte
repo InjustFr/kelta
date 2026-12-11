@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Diagnostics: dependency and environment checks (claude, nvim, git, gh, glab, secret backend,
-  // notification daemon, hooks) with a fix per failing row. Runs on open and on demand only.
   import { msg, t, tn } from '$lib/i18n/index.svelte';
   import type { PaneProps } from '$app/registry';
   import type { AppInfo, Diagnostics } from '$lib/gen';

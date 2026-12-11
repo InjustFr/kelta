@@ -1,6 +1,3 @@
-//! Shared by the snapshot tests and the criterion benches.
-
-/// Build-log-like workload (≈ 90 columns per line, a few SGR runs).
 pub fn build_log(lines: usize) -> Vec<u8> {
     let mut s = String::new();
     for i in 0..lines {

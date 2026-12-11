@@ -1,5 +1,3 @@
-// Tools per project (tool_list). Reloaded on settings.changed (tools come from config + plugins).
-
 import type { ProjectId, ToolInfo, UiEvent } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 
@@ -12,7 +10,6 @@ export class ToolsStore {
     return this.byProject[projectId]?.data ?? [];
   }
 
-  /** A tool by id from any loaded list (tools are global, so every project lists the same ones). */
   find(id: string): ToolInfo | undefined {
     for (const slot of Object.values(this.byProject)) {
       const t = slot.data?.find((x) => x.id === id);

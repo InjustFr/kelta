@@ -5,8 +5,6 @@
 
   import { pluginActions, runPluginAction } from './actions';
 
-  // Enabled plugins' ticket/review actions (PLUGINS §4), after the built-ins and with no key: one
-  // ghost button, or a `Plugins ▾` menu when there are several; nothing when there is none.
   interface Props {
     kind: 'ticket' | 'review';
     ctx: Partial<TemplateCtx>;

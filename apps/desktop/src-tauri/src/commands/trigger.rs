@@ -1,5 +1,3 @@
-//! `trigger` commands — triggers (owner: L8, ARCHITECTURE §6).
-
 use std::sync::Arc;
 
 use kelta_core::Core;

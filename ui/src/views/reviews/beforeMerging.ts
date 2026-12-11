@@ -1,7 +1,3 @@
-// "Before merging" (#401): the description's section on deploy steps, migrations and transitional code,
-// lifted out so it is not missed. Its source is the PR template: a heading (or a line in bold alone)
-// that names it, up to the next heading.
-
 const TITLE =
   /^(before merg|after merg|deploy|deployment|migrations?|rollout|release|post[- ]?(deploy|merge)|avant (de )?(merger|fusionner|déployer)|déploiement|vor dem (merge|deploy))/i;
 
@@ -12,7 +8,6 @@ const isHeading = (el: Element): boolean =>
     /^(STRONG|B)$/.test(el.children[0]!.tagName) &&
     el.textContent.trim() === el.children[0]!.textContent.trim());
 
-/** `body` (sanitized HTML) split into the before-merging section (`null`: none) and the rest. */
 export function beforeMerging(body: string): { before: string | null; rest: string } {
   const doc = new DOMParser().parseFromString(body, 'text/html');
   const start = [...doc.body.children].find((el) => isHeading(el) && TITLE.test(el.textContent.trim()));

@@ -18,7 +18,6 @@ use parking_lot::{Condvar, Mutex};
 
 use crate::service::ConfigService;
 
-/// Settle window after the last file event.
 pub const SETTLE: Duration = Duration::from_millis(250);
 
 struct Signal {
@@ -34,7 +33,6 @@ impl Signal {
     }
 }
 
-/// Keeps the watcher and the settle thread alive; dropping it stops both.
 pub struct WatchHandle {
     signal: Arc<Signal>,
     _watcher: Arc<Mutex<RecommendedWatcher>>,
@@ -83,7 +81,6 @@ fn sync_watches(svc: &ConfigService, watcher: &Mutex<RecommendedWatcher>, watche
 }
 
 pub(crate) fn start(svc: Arc<ConfigService>) -> Result<WatchHandle, notify::Error> {
-    // the watch dirs must exist before they can be watched
     let _ = std::fs::create_dir_all(svc.dirs.projects_dir());
     let signal =
         Arc::new(Signal { deadline: Mutex::new(None), cv: Condvar::new(), stop: AtomicBool::new(false) });
@@ -112,14 +109,12 @@ pub(crate) fn start(svc: Arc<ConfigService>) -> Result<WatchHandle, notify::Erro
         .spawn(move || {
             loop {
                 let mut guard = thread_signal.deadline.lock();
-                // wait for the first event
                 while guard.is_none() {
                     if thread_signal.stop.load(Ordering::Acquire) {
                         return;
                     }
                     thread_signal.cv.wait(&mut guard);
                 }
-                // wait until the deadline stops moving
                 loop {
                     if thread_signal.stop.load(Ordering::Acquire) {
                         return;

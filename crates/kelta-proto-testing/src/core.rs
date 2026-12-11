@@ -1,5 +1,3 @@
-//! `FakeCore`: records calls, configurable responses, in-memory sessions, real broadcast bus.
-
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,7 +22,6 @@ use kelta_proto::model::{
 use kelta_proto::settings::Settings;
 use kelta_proto::tracker::{Assignee, Cursor, Ticket, TicketDetail, TicketItem, TicketPage, TicketRef};
 
-/// A recorded `CoreApi` call: method name + JSON-ish argument summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
     pub method: &'static str,
@@ -77,19 +74,14 @@ impl FakeCore {
         })
     }
 
-    // ---- configuration ---------------------------------------------------------------------
-
-    /// Override the result of `method` (its JSON is deserialized into the return type).
     pub fn respond(&self, method: &'static str, value: Value) {
         self.responses.lock().insert(method, Ok(value));
     }
 
-    /// Make `method` fail.
     pub fn fail(&self, method: &'static str, e: KeltaError) {
         self.responses.lock().insert(method, Err(e));
     }
 
-    /// `session_write` records the call, then waits for a permit of the returned gate (`add_permits`).
     pub fn hold_writes(&self) -> Arc<tokio::sync::Semaphore> {
         self.write_gate.lock().insert(Arc::new(tokio::sync::Semaphore::new(0))).clone()
     }
@@ -126,7 +118,6 @@ impl FakeCore {
         self.sessions.lock().insert(s.id.clone(), s);
     }
 
-    /// Mark a session exited and publish `session.exited` (e.g. to unblock awaiting code).
     pub fn exit_session(&self, id: &SessionId, code: i32) {
         let project = {
             let mut s = self.sessions.lock();
@@ -146,8 +137,6 @@ impl FakeCore {
         self.publish_inner(ev);
     }
 
-    // ---- inspection --------------------------------------------------------------------------
-
     pub fn calls(&self) -> Vec<Call> {
         self.calls.lock().clone()
     }
@@ -160,7 +149,6 @@ impl FakeCore {
         self.writes.lock().clone()
     }
 
-    /// Concatenated bytes written to one session, as lossy UTF-8.
     pub fn written_text(&self, id: &SessionId) -> String {
         let bytes: Vec<u8> =
             self.writes.lock().iter().filter(|(s, _)| s == id).flat_map(|(_, b)| b.clone()).collect();
@@ -195,8 +183,6 @@ impl FakeCore {
         self.sessions.lock().values().cloned().collect()
     }
 
-    // ---- internals -----------------------------------------------------------------------------
-
     fn record(&self, method: &'static str, args: Value) {
         self.calls.lock().push(Call { method, args });
     }
@@ -211,7 +197,6 @@ impl FakeCore {
         let _ = self.bus.send(ev);
     }
 
-    /// Publish with the acting session (and its project) as context, like core.
     fn publish_from(&self, session: Option<&SessionId>, mut ev: BusEvent) {
         if let Some(sid) = session {
             ev = ev.with_session(sid.clone());
@@ -315,7 +300,6 @@ impl CoreApi for FakeCore {
         let Some(lifecycle) = self.sessions.lock().get(id).map(|s| s.lifecycle) else {
             return Err(KeltaError::not_found(format!("session {id}")));
         };
-        // Like Core: killing a Dormant session removes it (nothing runs to exit).
         if lifecycle == Lifecycle::Dormant {
             self.sessions.lock().remove(id);
         } else {
@@ -342,7 +326,6 @@ impl CoreApi for FakeCore {
         );
         let mut s = self.sessions.lock();
         let c = s.get_mut(id).and_then(|s| s.claude.as_mut());
-        // No sanitizer in proto: the fake keeps no body.
         let q = kelta_proto::model::ClaudeQuestion { question, options, body_html: None };
         c.ok_or_else(|| KeltaError::not_found(format!("Claude session {id}")))?.question = Some(Box::new(q));
         Ok(())
@@ -404,7 +387,6 @@ impl CoreApi for FakeCore {
         self.projects.lock().values().cloned().collect()
     }
 
-    /// Set with `respond("project_add", json!([project, draft]))`.
     fn project_add(
         &self,
         path: &Path,
@@ -425,7 +407,6 @@ impl CoreApi for FakeCore {
         self.overridden("settings_write").unwrap_or(Ok(()))
     }
 
-    /// Set with `respond("account_test", json!({ "ok": true, "user": user, "error": null }))`.
     async fn account_test(
         &self,
         account: &AccountId,
@@ -434,17 +415,14 @@ impl CoreApi for FakeCore {
         self.overridden("account_test").unwrap_or_else(|| Err(KeltaError::unsupported("account_test")))
     }
 
-    /// Set with `respond("claude_permission_mode", json!("auto"))`.
     fn claude_permission_mode(&self) -> Option<kelta_proto::settings::PermissionMode> {
         self.overridden("claude_permission_mode").and_then(Result::ok)
     }
 
-    /// Set with `respond("login_path", json!("/dir"))`.
     fn login_path(&self) -> Option<String> {
         self.overridden("login_path").and_then(Result::ok)
     }
 
-    /// Set with `respond("claude_config_dir", json!("/dir"))`.
     fn claude_config_dir(&self, _project: Option<&ProjectId>) -> Option<std::path::PathBuf> {
         self.overridden("claude_config_dir").and_then(Result::ok)
     }
@@ -535,7 +513,6 @@ impl CoreApi for FakeCore {
         Ok(t)
     }
 
-    /// Set with `respond("ticket_list", page)`; empty otherwise.
     async fn ticket_list(
         &self,
         scope: Scope,
@@ -550,12 +527,10 @@ impl CoreApi for FakeCore {
         self.overridden("ticket_list").unwrap_or_else(|| Ok(TicketPage::default()))
     }
 
-    /// Set with `respond("local_tags", tags)`; none otherwise.
     async fn local_tags(&self) -> Result<kelta_proto::model::LocalTags, KeltaError> {
         self.overridden("local_tags").unwrap_or_else(|| Ok(kelta_proto::model::LocalTags::default()))
     }
 
-    /// Set with `respond("ticket_by_key", item)`; not found otherwise.
     async fn ticket_by_key(
         &self,
         key: &str,
@@ -584,7 +559,6 @@ impl CoreApi for FakeCore {
             .collect())
     }
 
-    /// Set with `respond("work_claim", item)`; unsupported otherwise.
     async fn work_claim(
         &self,
         project: &ProjectId,
@@ -674,7 +648,6 @@ impl CoreApi for FakeCore {
             "workflow_start",
             serde_json::json!({ "project": project, "workflow": workflow, "ticket": ticket }),
         );
-        // A real start awaits Claude's spawn: parallel calls interleave there, then the run's Claude is live.
         tokio::task::yield_now().await;
         let r = self.overridden("workflow_start").unwrap_or_else(|| {
             Ok(kelta_proto::model::WorkflowStart {

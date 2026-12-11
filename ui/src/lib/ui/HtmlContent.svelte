@@ -2,9 +2,7 @@
   import { openExternal } from '$lib/ipc/commands';
 
   interface Props {
-    /** HTML already sanitized in Rust (ammonia, ARCH §11.2). Never pass unsanitized HTML. */
     html: string;
-    /** Reports a failed `open_external` (defaults to console.error). */
     onerror?: (err: unknown) => void;
     class?: string;
   }
@@ -17,7 +15,6 @@
 
   const ALLOWED = /^(https?|mailto):/i;
 
-  /** Every link opens in the system browser via `open_external`; the webview never navigates. */
   function intercept(e: MouseEvent): void {
     const target = e.target instanceof Element ? e.target.closest('a') : null;
     if (!target) return;
@@ -31,7 +28,6 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="k-html k-selectable {className}" onclick={intercept} onauxclick={intercept}>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in Rust -->
   {@html html}
 </div>
 
@@ -50,7 +46,6 @@
     margin-bottom: 0;
   }
 
-  /* Content headings stay at the body size: the pane's section titles are the largest headings. */
   .k-html :global(:is(h1, h2, h3, h4, h5, h6)) {
     margin: 1em 0 0.4em;
     font-size: 1em;
@@ -85,7 +80,6 @@
     border-top: 1px solid var(--k-border);
   }
 
-  /* Task lists are the tracker's to tick: shown, never toggled here. */
   .k-html :global(li:has(> input[type='checkbox'])) {
     list-style: none;
   }

@@ -31,6 +31,6 @@ it('keeps ticking with only idle rows and bumps now on a state change', () => {
   const before = clock.now;
   vi.advanceTimersByTime(60_000);
   flushSync();
-  expect(clock.now).toBeGreaterThan(before); // idle rows still re-arm
+  expect(clock.now).toBeGreaterThan(before);
   stop();
 });

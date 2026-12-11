@@ -20,7 +20,6 @@ const SHIFT = 1;
 const NUMPAD_LOCATION = 3;
 const RIGHT_LOCATION = 2;
 
-/** `KeyboardEvent.key` names (`ArrowUp`, `F5`…), as opposed to the text a key produces. */
 const NAMED = /^[A-Z][A-Za-z0-9]+$/;
 
 /** Named keys that produce text (C0 controls): legacy bytes unless disambiguated. */
@@ -124,11 +123,6 @@ function isControl(text: string): boolean {
   return text.length === 1 && (c < 0x20 || (c >= 0x7f && c <= 0x9f));
 }
 
-/**
- * Bytes for a keydown/keyup under the active kitty `flags`, or null when xterm's own (legacy)
- * handling is right. `altText = false` when Alt composes characters (macOS Option not used as Meta):
- * Alt then only modifies named keys.
- */
 export function encodeKittyKey(e: KittyKeyEvent, flags: number, altText = true): string | null {
   // Alternate keys and associated text only refine sequences that the other flags produce.
   if (!(flags & (DISAMBIGUATE | REPORT_EVENT_TYPES | REPORT_ALL_KEYS))) return null;

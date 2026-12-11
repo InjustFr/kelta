@@ -1,6 +1,3 @@
-// Scaffold smoke test on the IPC mock (VITE_IPC=mock). Must keep passing after every lane merge:
-// it only relies on the frozen contracts (main.ts debug handles, stores, registries), not on the
-// shell's markup.
 import { expect, test } from '@playwright/test';
 import type * as Icons from '$lib/ui/icons';
 
@@ -41,7 +38,6 @@ test.describe('scaffold', () => {
       mock: true,
     });
 
-    // Every registry entry is a separately loadable chunk.
     const loaded = await page.evaluate(async () => {
       const r = window.__kelta!.registry;
       const loaders = [
@@ -55,7 +51,6 @@ test.describe('scaffold', () => {
     });
     expect(loaded).toBe(11 + 22 + 2 + 20);
 
-    // UiEvents from the backend reach the stores.
     await page.evaluate(() => {
       window.__keltaMock!.emit({
         type: 'toast',

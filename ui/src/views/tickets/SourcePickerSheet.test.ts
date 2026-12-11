@@ -1,4 +1,3 @@
-// "Add a ticket source" against the mock transport (fixtures: mock/fixtures/sources.json).
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,7 +31,6 @@ const mount = (props: { sourceId?: string; projectId?: string }, onclose = vi.fn
   render(SourcePickerSheet, { props: { ...props, onclose } });
 const rows = () => screen.queryAllByTestId('source-hit');
 const labels = () => rows().map((r) => r.querySelector('.label')?.textContent);
-/** The last `sources` list written to the global settings. */
 const lastSources = () => lastSettingsValue<Source[]>(mock);
 const written = (id: string) => lastSources()?.find((s) => s.id === id);
 
@@ -88,7 +86,6 @@ describe('SourcePickerSheet', () => {
     await waitFor(() =>
       expect(rows().find((r) => r.textContent?.includes('Hot bugs'))?.textContent).toContain('Added'),
     );
-    // Enter on an added hit does nothing
     const calls = mock.calls.length;
     const hot = rows().findIndex((r) => r.textContent?.includes('Hot bugs'));
     const input = screen.getByTestId('source-search');
@@ -124,14 +121,13 @@ describe('SourcePickerSheet', () => {
       routes: [],
       tracker: { account: 'github-oss', views: [{ id: 'src-kelta-site', account: null, who: 'mine' }] },
     });
-    expect(lastSources()).toHaveLength(5); // the others are kept
+    expect(lastSources()).toHaveLength(5);
     const toast = await waitFor(() => toasts.list.at(-1)!.toast);
     expect(toast.text).toBe('kelta/site added · Choose its projects');
     expect(toast.action).toMatchObject({
       command: 'settings.open',
       args: { section: 'sources', source_id: 'kelta-site' },
     });
-    // a second pick adds to the new source instead of creating another
     await fireEvent.click(rows().find((r) => r.textContent?.includes('kelta/tools'))!);
     await waitFor(() => expect(written('kelta-site')?.tracker.views).toHaveLength(2));
     expect(lastSources()).toHaveLength(5);

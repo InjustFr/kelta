@@ -1,4 +1,3 @@
-// Settings > Keys recorder: chords are stored as the letters the active layout types.
 import { describe, expect, it } from 'vitest';
 
 import { ACTIONS } from '$lib/gen/actions';

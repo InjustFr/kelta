@@ -1,6 +1,3 @@
-//! Claude sessions Kelta did not start (#345): the user-scope hook relay (`kelta-ctl hook --outside`)
-//! in Claude Code's user settings, and the sessions it reports, keyed by Claude's session id.
-
 use std::io::{ErrorKind, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -21,7 +18,6 @@ use crate::claude_mcp::{ConfigLock, Json, Ordered};
 pub const INSTALL_ACTION: &str = "claude.hooks_install";
 pub const NEVER_ACTION: &str = "claude.hooks_never";
 
-/// Events the relay is registered for.
 const EVENTS: &[&str] = &[
     names::SESSION_START,
     names::SESSION_END,
@@ -35,19 +31,16 @@ const EVENTS: &[&str] = &[
 
 const TITLE_CHARS: usize = 60;
 
-/// The relay's command, whatever kelta-ctl path wrote it.
 fn is_relay_command(cmd: &str) -> bool {
     cmd.contains("kelta-ctl") && cmd.ends_with(" hook --outside")
 }
 
-/// A hook group (`{matcher?, hooks: [...]}`) running the relay.
 fn is_relay_group(group: &Value) -> bool {
     group.get("hooks").and_then(Value::as_array).is_some_and(|hs| {
         hs.iter().any(|h| h.get("command").and_then(Value::as_str).is_some_and(is_relay_command))
     })
 }
 
-/// Whether Claude Code's user settings run the relay.
 fn relay_in(settings: &[u8]) -> bool {
     let Ok(v) = serde_json::from_slice::<Value>(settings) else { return false };
     v.get("hooks")
@@ -67,14 +60,10 @@ fn relay_group(event: &str, command: &str) -> Value {
     }
 }
 
-/// Set (`Some(command)`) or drop (`None`) the relay's groups in Claude Code's user settings, every other
-/// key, group and event kept in its order and as written; the file keeps its permissions.
 fn write_relay(path: &Path, command: Option<&str>) -> Result<(), KeltaError> {
-    // A symlinked settings file (dotfiles) is updated where it points.
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let invalid = |what: &str| KeltaError::invalid(format!("{}: {what}", path.display()));
     let mut v: Ordered = match std::fs::read(&path) {
-        // Unparsable or not an object: refuse rather than clobber Claude Code's settings.
         Ok(b) => serde_json::from_slice(&b).map_err(|e| invalid(&e.to_string()))?,
         Err(e) if e.kind() == ErrorKind::NotFound && command.is_none() => return Ok(()),
         Err(e) if e.kind() == ErrorKind::NotFound => Ordered::default(),
@@ -84,7 +73,6 @@ fn write_relay(path: &Path, command: Option<&str>) -> Result<(), KeltaError> {
         Some(raw) => serde_json::from_str(raw.get()).map_err(|_| invalid("hooks is not an object"))?,
         None => Ordered::default(),
     };
-    // Each event's groups as written, the relay's left out; an event only the relay used goes.
     let (mut removed, mut emptied) = (false, Vec::new());
     for (event, groups) in &mut hooks.0 {
         let Json::Raw(raw) = groups else { continue };
@@ -140,8 +128,6 @@ fn write_relay(path: &Path, command: Option<&str>) -> Result<(), KeltaError> {
     Ok(())
 }
 
-/// A new, empty temp file with `mode` (a 0600 settings file can hold env tokens), so the content is
-/// never readable wider than the file it replaces; a stale one from an earlier run is replaced.
 fn create_tmp(tmp: &Path, mode: Option<u32>) -> std::io::Result<std::fs::File> {
     let _ = std::fs::remove_file(tmp);
     std::fs::OpenOptions::new()
@@ -151,7 +137,6 @@ fn create_tmp(tmp: &Path, mode: Option<u32>) -> std::io::Result<std::fs::File> {
         .open(tmp)
 }
 
-/// `key` in `hay` as a whole token, ignoring case: `SHOP-14` is not in `shop-142`.
 fn carries_key(hay: &str, key: &str) -> bool {
     if key.is_empty() {
         return false;
@@ -194,19 +179,16 @@ impl Core {
         crate::spawn_env::claude_config_dir(&self.login_env.vars).map(|d| d.join("settings.json"))
     }
 
-    /// `'<kelta-ctl>' hook --outside`.
     fn relay_command(&self) -> String {
         format!("{} --outside", kelta_work::claude::hook_command(&self.dirs))
     }
 
-    /// Settings → Claude: `None` = Claude Code not found, else whether the relay is registered.
     pub async fn claude_hooks_status(&self) -> Option<bool> {
         self.claude_bin()?;
         let file = self.claude_settings_file()?;
         Some(tokio::fs::read(file).await.is_ok_and(|b| relay_in(&b)))
     }
 
-    /// Startup: offer the relay when Claude Code is found and it is not registered.
     pub async fn claude_hooks_startup(&self) {
         if !self.cfg.effective(None).claude.hooks_offer || self.claude_hooks_status().await != Some(false) {
             return;
@@ -222,33 +204,26 @@ impl Core {
         self.toast(t);
     }
 
-    /// Install (toast or Settings → Claude): registers the relay in Claude Code's user settings.
     pub async fn claude_hooks_install(&self) -> Result<(), KeltaError> {
         self.claude_bin().ok_or_else(|| KeltaError::not_found("Claude Code not found in your login PATH"))?;
         self.write_relay(Some(&self.relay_command())).await
     }
 
-    /// Remove: drops the relay's groups only.
     pub async fn claude_hooks_remove(&self) -> Result<(), KeltaError> {
         self.write_relay(None).await
     }
 
     async fn write_relay(&self, command: Option<&str>) -> Result<(), KeltaError> {
         let file = self.claude_settings_file().ok_or_else(|| KeltaError::not_found("HOME is not set"))?;
-        // shortcut: Claude Code's `<file>.lock` convention is assumed to cover settings.json as it does
-        // `.claude.json`; harmless if it does not.
         let _lock = ConfigLock::acquire(&file).await?;
         write_relay(&file, command)
     }
 
-    /// The sessions the relay reported, without those whose process is gone.
     pub fn outside_list(&self) -> Vec<OutsideSession> {
         self.outside_prune();
         self.outside.lock().values().cloned().collect()
     }
 
-    /// Drops the sessions whose process is gone. Checked on each relayed hook and each list (Now's
-    /// refresh): no watcher, no polling.
     fn outside_prune(&self) {
         let gone: Vec<String> = {
             let mut m = self.outside.lock();
@@ -267,7 +242,6 @@ impl Core {
         }
     }
 
-    /// One relayed hook of a session Kelta did not start.
     pub async fn outside_hook(&self, payload: HookPayload, pid: Option<u32>) {
         self.outside_prune();
         let Some(id) = payload.session_id.clone().filter(|s| !s.is_empty()) else { return };
@@ -279,14 +253,12 @@ impl Core {
             return;
         }
         let Some(change) = kelta_server::hooks::map(&payload) else { return };
-        // The lookups first: hooks of one session arrive concurrently, the fold below holds the lock.
         let known = self.outside.lock().get(&id).map(|s| (s.branch.clone(), s.ticket.is_some()));
         let branch = match (&known, &payload.cwd) {
             (Some((b, _)), _) => b.clone(),
             (None, Some(d)) => branch_of(d).await,
             (None, None) => None,
         };
-        // Retried until a list holding it has loaded; PostToolUse is too frequent to look each time.
         let ticket = match known {
             Some((_, true)) => None,
             Some(_) if event == names::POST_TOOL_USE => None,
@@ -332,7 +304,6 @@ impl Core {
         self.emit(UiEvent::OutsideUpdated { session: s });
     }
 
-    /// A listed ticket whose `branch_key` the session's branch or cwd carries.
     async fn outside_ticket(&self, branch: Option<&str>, cwd: Option<&Path>) -> Option<TicketRef> {
         let hay: Vec<String> = [branch.map(str::to_owned), cwd.map(|c| c.to_string_lossy().into_owned())]
             .into_iter()
@@ -383,7 +354,6 @@ mod tests {
         let path = tmp.path().join("settings.json");
         let t = tmp.path().join("settings.json.kelta-1");
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-        // A stale temp left world-readable is not reused as it is.
         std::fs::write(&t, "stale").unwrap();
         std::fs::set_permissions(&t, std::fs::Permissions::from_mode(0o644)).unwrap();
         drop(create_tmp(&t, Some(0o100_600)).unwrap());
@@ -436,7 +406,6 @@ mod tests {
         assert_eq!(v["hooks"]["Notification"][0]["matcher"], names::NOTIFICATION_MATCHER);
         assert!(v["hooks"]["SessionEnd"][0]["hooks"][0].get("async").is_none());
 
-        // Installing again replaces the groups rather than doubling them.
         write_relay(&path, Some(cmd)).unwrap();
         let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(v["hooks"]["Stop"].as_array().unwrap().len(), 2);
@@ -445,7 +414,6 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
         assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1, "no temp file left");
 
-        // No hooks before: none after. Missing file: removing writes nothing.
         std::fs::write(&path, "{\n  \"model\": \"opus\"\n}").unwrap();
         write_relay(&path, Some(cmd)).unwrap();
         write_relay(&path, None).unwrap();
@@ -456,7 +424,6 @@ mod tests {
         write_relay(&fresh, Some(cmd)).unwrap();
         assert!(relay_in(&std::fs::read(&fresh).unwrap()));
 
-        // Unparsable: left as it is.
         std::fs::write(&path, "not json").unwrap();
         assert!(write_relay(&path, Some(cmd)).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"not json");

@@ -12,9 +12,7 @@ use serde_json::value::RawValue;
 
 use crate::Core;
 
-/// Server name in Claude Code's MCP list.
 const NAME: &str = "kelta";
-/// UI actions of the offer toast (registered in the settings view).
 pub const INSTALL_ACTION: &str = "claude.mcp_install";
 pub const NEVER_ACTION: &str = "claude.mcp_never";
 
@@ -36,18 +34,14 @@ fn install_token(current: Option<&Registration>) -> String {
         .map_or_else(crate::spawn_env::token, str::to_owned)
 }
 
-/// Port of a Kelta MCP URL (the global `/mcp` or a session's `/mcp/<sid>`).
 pub(crate) fn registered_port(url: &str) -> Option<u16> {
     let rest = url.split("http://127.0.0.1:").nth(1)?;
     let (port, path) = rest.split_once('/')?;
     path.starts_with("mcp").then(|| port.parse().ok()).flatten()
 }
 
-/// A user-scope registration as Claude Code keeps it: `(url, Authorization header value)`.
 pub(crate) type Registration = (String, String);
 
-/// The `kelta` entry of a Claude Code config file (`mcpServers.kelta`), read without running
-/// `claude` (a ~100 MB Node process).
 fn registration_in(config: &[u8]) -> Option<Registration> {
     let v: serde_json::Value = serde_json::from_slice(config).ok()?;
     let e = v.get("mcpServers")?.get(NAME)?;
@@ -62,7 +56,6 @@ fn registration_in(config: &[u8]) -> Option<Registration> {
 #[derive(Default)]
 pub(crate) struct Ordered(pub(crate) Vec<(String, Json)>);
 
-/// A value of an [`Ordered`] object: as read, or rebuilt by Kelta and so indented at its depth (#322).
 #[derive(serde::Serialize)]
 #[serde(untagged)]
 pub(crate) enum Json {
@@ -99,7 +92,6 @@ impl serde::Serialize for Ordered {
 }
 
 impl Ordered {
-    /// `key` as read from the file.
     pub(crate) fn get(&self, key: &str) -> Option<&RawValue> {
         self.0.iter().find_map(|(k, v)| match v {
             Json::Raw(raw) if k == key => Some(&**raw),
@@ -107,7 +99,6 @@ impl Ordered {
         })
     }
 
-    /// Replaces `key` in place, else appends it.
     pub(crate) fn set(&mut self, key: &str, value: Json) {
         match self.0.iter_mut().find(|(k, _)| k == key) {
             Some((_, v)) => *v = value,
@@ -126,11 +117,9 @@ impl Ordered {
 /// keys in their order: written beside it, 0600 (it holds the token), then renamed over it. Not
 /// `claude mcp add`: its argv would show the token to any local user in `ps` (#294).
 fn write_registration(path: &Path, reg: Option<&Registration>) -> Result<(), KeltaError> {
-    // A symlinked config (dotfiles) is updated where it points.
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let invalid = |e: serde_json::Error| KeltaError::invalid(format!("{}: {e}", path.display()));
     let mut v: Ordered = match std::fs::read(&path) {
-        // Unparsable or not an object: refuse rather than clobber Claude Code's settings.
         Ok(b) => serde_json::from_slice(&b).map_err(invalid)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ordered::default(),
         Err(e) => return Err(e.into()),
@@ -165,7 +154,6 @@ fn write_registration(path: &Path, reg: Option<&Registration>) -> Result<(), Kel
 pub(crate) struct ConfigLock(PathBuf);
 
 impl ConfigLock {
-    /// `None` when the config's directory does not exist yet: no Claude Code to race with.
     pub(crate) async fn acquire(config: &Path) -> Result<Option<Self>, KeltaError> {
         const STALE: Duration = Duration::from_secs(10);
         let mut dir = config.as_os_str().to_owned();
@@ -186,7 +174,6 @@ impl ConfigLock {
             } else if Instant::now() > deadline {
                 return Err(KeltaError::conflict(format!("{} is held by another process", dir.display())));
             } else {
-                // Bounded wait for a lock Claude Code holds for milliseconds, not a polling loop.
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
@@ -199,8 +186,6 @@ impl Drop for ConfigLock {
     }
 }
 
-/// Write `reg` under Claude Code's lock unless the config already holds it; true when it wrote. Also the
-/// check after a registration: a concurrent save that dropped it gets it back (#322).
 async fn ensure_registration(path: &Path, reg: &Registration) -> Result<bool, KeltaError> {
     let _lock = ConfigLock::acquire(path).await?;
     if std::fs::read(path).ok().and_then(|b| registration_in(&b)).as_ref() == Some(reg) {
@@ -210,7 +195,6 @@ async fn ensure_registration(path: &Path, reg: &Registration) -> Result<bool, Ke
     Ok(true)
 }
 
-/// Delay of the check after a registration write.
 const RECHECK: Duration = Duration::from_secs(5);
 
 impl Core {
@@ -224,13 +208,10 @@ impl Core {
         claude_config_file(&self.login_env)
     }
 
-    /// The user-scope registration in Claude Code's user config.
     async fn claude_mcp_registration(&self) -> Option<Registration> {
         registration_in(&tokio::fs::read(self.claude_config()).await.ok()?)
     }
 
-    /// Startup: offer the install when Claude Code is found and `kelta` is not registered; serve an
-    /// existing registration (consented to earlier), re-registering it when its port or token changed.
     pub async fn claude_mcp_startup(&self) {
         if self.claude_bin().is_none() {
             return;
@@ -257,8 +238,6 @@ impl Core {
         }
     }
 
-    /// Open the global `/mcp` and make the user-scope registration point at it. `current` = an
-    /// existing registration.
     async fn claude_mcp_serve(&self, current: Option<&Registration>) -> Result<(), KeltaError> {
         let mut held = self.claude_mcp_ref.lock().await;
         let token = install_token(current);
@@ -274,11 +253,9 @@ impl Core {
         }
         tracing::info!(port, "kelta MCP registered in Claude Code (user scope)");
         let me = self.me.clone();
-        // one-shot: armed by a registration write, re-armed only by the next one.
         self.claude_mcp_recheck.arm(&self.rt, RECHECK, async move {
             let Some(core) = me.upgrade() else { return };
             let held = core.claude_mcp_ref.lock().await;
-            // Removed since: nothing to restore.
             let Some(reg) = held.as_ref() else { return };
             match ensure_registration(&core.claude_config(), reg).await {
                 Ok(true) => tracing::info!("kelta MCP registration dropped by a concurrent save, restored"),
@@ -289,13 +266,11 @@ impl Core {
         Ok(())
     }
 
-    /// Settings → Claude: `None` = Claude Code not found, else whether `kelta` is registered.
     pub async fn claude_mcp_status(&self) -> Option<bool> {
         self.claude_bin()?;
         Some(self.claude_mcp_registration().await.is_some())
     }
 
-    /// Install (toast or Settings → Claude): registers `kelta` at user scope.
     pub async fn claude_mcp_install(&self) -> Result<(), KeltaError> {
         self.claude_bin().ok_or_else(|| KeltaError::not_found("Claude Code not found in your login PATH"))?;
         self.claude_mcp_serve(None).await
@@ -393,7 +368,6 @@ mod tests {
         assert_eq!(v, serde_json::json!({"numStartups":3,"mcpServers":{"other":{"type":"stdio"}}}));
         assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 2, "no temp file left");
 
-        // Unparsable: left as it is. Missing: created; removing from a missing file writes nothing.
         std::fs::write(&real, "not json").unwrap();
         assert!(write_registration(&link, None).is_err());
         assert_eq!(std::fs::read(&real).unwrap(), b"not json");
@@ -458,9 +432,7 @@ mod tests {
         assert!(ensure_registration(&path, &reg).await.unwrap());
         assert!(!ensure_registration(&path, &reg).await.unwrap(), "up to date: not rewritten");
 
-        // Claude Code saves the copy it read before Kelta's write: the next check puts the entry back.
         std::fs::write(&path, r#"{"numStartups":4,"mcpServers":{}}"#).unwrap();
-        // ... once Claude Code's lock (proper-lockfile's `<config>.lock` directory) is released.
         std::fs::create_dir(&lock).unwrap();
         let release = {
             let lock = lock.clone();
@@ -476,7 +448,6 @@ mod tests {
         assert_eq!(v["numStartups"], 4, "Claude Code's save kept");
         assert!(!lock.exists(), "Kelta's lock released");
 
-        // A lock left by a crashed Claude Code (older than 10 s) is taken over.
         std::fs::write(&path, "{}").unwrap();
         std::fs::create_dir(&lock).unwrap();
         let old = std::time::SystemTime::now() - Duration::from_secs(60);

@@ -1,6 +1,3 @@
-// VS Code colour theme (JSON / JSONC) -> Kelta theme (#231). Only `colors` is read: Kelta has no
-// editor, so `tokenColors` / `semanticTokenColors` are ignored. Loaded on demand by the picker.
-
 import { t } from '$lib/i18n/index.svelte';
 import type { ThemeBase, ThemeDef, ThemeTerminal, ThemeUi } from '$lib/gen';
 
@@ -8,7 +5,6 @@ import { BUILTIN } from '../builtin';
 import { parseHex } from '../hex';
 import { complete, type PartialTheme } from './derive';
 
-// First present key wins; complete() derives the rest.
 const UI: Record<keyof ThemeUi, string[]> = {
   well: ['editor.background'],
   bezel: ['sideBar.background', 'activityBar.background'],
@@ -42,7 +38,6 @@ const BASES: Record<string, ThemeBase> = {
   hcLight: 'light',
 };
 
-/** The mapping core, shared with other sources of VS Code `colors` (#232). */
 export function fromVscodeColors(
   colors: Record<string, unknown>,
   name: string,
@@ -67,7 +62,6 @@ export function fromVscodeColors(
   return complete({ name, ui, terminal, ...(base && { base }) });
 }
 
-/** Parses a theme file. Errors carry the message shown to the user. */
 export function fromVscode(text: string, fileName: string): ThemeDef | Error {
   let json: unknown;
   try {
@@ -96,7 +90,6 @@ export function fromVscode(text: string, fileName: string): ThemeDef | Error {
   return fromVscodeColors(colors as Record<string, unknown>, name, theme.type);
 }
 
-/** Kebab id for `[themes.<id>]` (no dots: settings paths split on them), never a built-in id. */
 export function themeId(name: string, fileName: string): string {
   const id = slug(name) || slug(stem(fileName)) || 'imported';
   return id in BUILTIN ? `${id}-custom` : id;
@@ -118,7 +111,6 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-/** JSONC -> JSON: drops comments and trailing commas, leaves strings untouched. */
 export function stripJsonc(text: string): string {
   let out = '';
   for (let i = 0; i < text.length; i++) {

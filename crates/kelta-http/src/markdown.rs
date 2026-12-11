@@ -1,10 +1,5 @@
-//! Markdown → sanitized HTML (ARCHITECTURE D12, §11.2): `pulldown-cmark` + `ammonia`.
-//! No scripts, styles or iframes; links get `rel="noopener noreferrer"` (the UI opens them via
-//! `open_external`).
-
 use pulldown_cmark::{Options, Parser, html};
 
-/// Render Markdown (CommonMark + tables, strikethrough, task lists) to sanitized HTML.
 pub fn to_html(md: &str) -> String {
     let mut opts = Options::empty();
     opts.insert(Options::ENABLE_TABLES);
@@ -16,17 +11,14 @@ pub fn to_html(md: &str) -> String {
     sanitize(&out)
 }
 
-/// Plain text (Textile, Jira wiki, anything not rendered) shown preformatted: escaped inside `<pre>`.
 pub fn plain_to_html(text: &str) -> String {
     sanitize(&format!("<pre>{}</pre>", crate::util::escape_html(text)))
 }
 
-/// Sanitize provider HTML (Jira rendered fields, GitLab/GitHub HTML bodies).
 pub fn sanitize(html: &str) -> String {
     ammonia::Builder::default()
         .link_rel(Some("noopener noreferrer"))
         .url_schemes(["http", "https", "mailto"].into_iter().collect())
-        // Task-list boxes only: any `<input>` is forced to a read-only checkbox.
         .add_tags(["input"])
         .add_tag_attributes("input", ["checked"])
         .set_tag_attribute_value("input", "type", "checkbox")

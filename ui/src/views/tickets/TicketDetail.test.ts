@@ -96,8 +96,7 @@ describe('TicketDetail', () => {
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-keyshortcuts')),
     ).toEqual(['s', 'm', 'p', 'c', 'Control+Shift+.']);
-    expect(action('Open PRs')).toBeTruthy(); // two PRs
-    // the rest under More (Mod+. while the detail has the keys, #404), each with its key
+    expect(action('Open PRs')).toBeTruthy();
     screen.getByTestId('ticket-detail').focus();
     await dispatch('work.menu');
     const more = await screen.findByRole('menu', { name: 'More actions' });
@@ -119,7 +118,6 @@ describe('TicketDetail', () => {
     await fireEvent.keyDown(more, { key: 'Escape' });
     const meta = screen.getByTestId('ticket-detail').querySelector('dl')!;
     expect(meta.textContent).toContain('SHOP Sprint 12');
-    // type and points sit beside the status, with where the ticket stands (#400)
     expect(screen.getByTestId('ticket-detail').querySelector('[data-kind]')?.textContent).toMatch(
       /5 points$/,
     );
@@ -129,7 +127,6 @@ describe('TicketDetail', () => {
     expect(prs.textContent).toContain('#309');
     expect(prs.textContent).toContain('#98');
     expect(await screen.findByText(/Mock body rendered/)).toBeTruthy();
-    // the latest comment opens the pane, before the spec, and stays in the comments (#400)
     const latest = screen.getAllByText('Can we keep the existing behaviour behind a flag?');
     expect(latest).toHaveLength(2);
     expect(screen.getByTestId('ticket-latest').contains(latest[0]!)).toBe(true);
@@ -215,25 +212,24 @@ describe('TicketDetail', () => {
   });
 
   it('marks a past due date as overdue', () => {
-    mount('SHOP-120'); // due 2026-10-09, in review
+    mount('SHOP-120');
     expect(screen.getByText('overdue')).toBeTruthy();
   });
 
   it('turns off what the tracker cannot do, with the reason, and a key says why', async () => {
-    mount('#88'); // gitlab-corp: no assign, no comment, no PR, no branch
+    mount('#88');
     expect(action('Comment').getAttribute('aria-disabled')).toBe('true');
     expect(action('Comment').title).toBe('This tracker does not let Kelta add comments.');
     expect(
       within(screen.getByRole('toolbar', { name: 'Ticket actions' })).queryByRole('button', {
         name: 'Open PR',
       }),
-    ).toBeNull(); // no PR
+    ).toBeNull();
     await fireEvent.click(action('More'));
     const branch = screen.getByRole('menuitem', { name: /^Copy branch/ });
     expect(branch.getAttribute('aria-disabled')).toBe('true');
     expect(branch.querySelector('.reason')?.textContent).toBe('No branch yet. Start work first.');
     expect(screen.getByText(/^Not available now \(\d\)$/)).toBeTruthy();
-    // Its letter flashes the reason (#405).
     await fireEvent.keyDown(screen.getByRole('menu'), { key: 'y' });
     expect(toasts.list.at(-1)?.toast.text).toBe('Copy branch: No branch yet. Start work first.');
     await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
@@ -296,8 +292,7 @@ describe('TicketDetail', () => {
   });
 
   it('the priority picker shows why a tracker cannot change it', async () => {
-    const root = mount('#88'); // gitlab-corp: read-only tracker
-    // no priority: the field is hidden (#400), `!` still opens its picker
+    const root = mount('#88');
     expect(root.querySelector('[data-field="priority"]')).toBeNull();
     await fireEvent.keyDown(root, { key: '!' });
     const menu = await screen.findByRole('menu', { name: 'Priority of #88' });
@@ -351,7 +346,7 @@ describe('TicketDetail', () => {
     expect(link.textContent).toContain('Rate-limit login');
     await waitFor(() => expect(tickets.details[ticketKey(itemOf('SHOP-160').ticket.ref)]?.data).toBeTruthy());
     link.focus();
-    await fireEvent.click(link); // a focused button's Enter is its click
+    await fireEvent.click(link);
     await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toMatch(/"ticket_detail".*"SHOP-142"/));
   });
 
@@ -363,7 +358,6 @@ describe('TicketDetail', () => {
     await fireEvent.keyDown(row, { key: 's' });
     await waitFor(() =>
       expect(mock.calls.filter((c) => c.cmd === 'work_plan').map((c) => c.args)).toEqual([
-        // the parent has no work item: no pick, the backend picks (not the account's project)
         {
           project_id: null,
           source: { kind: 'ticket', ticket: itemOf('SHOP-160').ticket.ref },

@@ -1,7 +1,3 @@
-//! Trigger engine: matchers (glob / regex / negation / any-of), recursion guard (depth ≤ 4, no
-//! re-fire within a chain), rate limit, `send_keys` gate, blocking veto/patch, debounce under paused
-//! time, `trigger_test`, `prompt`, plugin permissions.
-
 use crate::common;
 
 use std::collections::BTreeMap;
@@ -183,7 +179,6 @@ async fn self_triggering_chains_stop_at_depth_four() {
         .collect();
     assert_eq!(opened, ["t0", "t1", "t2", "t3", "t4", "t5"], "t6 is never opened");
 
-    // A trigger whose action re-emits its own event fires once per chain.
     env.host.tool_open(&shop, &ToolId::new("s"), TemplateCtx::default(), Placement::NewTab).await.unwrap();
     let host = env.host.clone();
     assert!(
@@ -287,12 +282,10 @@ async fn blocking_triggers_veto_and_patch() {
     let out = env.host.run_blocking(&ev(bus::WORK_BEFORE_FINISH, json!({}))).await.unwrap();
     assert_eq!(out, BlockingOutcome::Veto { trigger_id: "fails".into(), reason: "tests are red".into() });
 
-    // Not a blocking event: nothing runs inline.
     assert_eq!(
         env.host.run_blocking(&ev("custom.x", json!({}))).await.unwrap(),
         BlockingOutcome::Proceed { patch: None }
     );
-    // Blocking triggers do not run again through the async path.
     env.host.on_event(&ev(bus::TICKET_BEFORE_START, json!({"plan": {"branch": "main"}}))).await;
     env.host.settle().await;
     assert_eq!(env.host.trigger_log(100).await.unwrap().len(), 3);
@@ -316,7 +309,6 @@ async fn debounce_runs_once_after_quiet_period() {
     assert!(toasts(&env).is_empty(), "nothing before the quiet period");
     env.host.settle().await;
     assert_eq!(toasts(&env), ["lint c.rs"]);
-    // A new burst re-arms.
     env.host.on_event(&ev("claude.file_edited", json!({ "path": "d.rs" }))).await;
     env.host.settle().await;
     assert_eq!(toasts(&env), ["lint c.rs", "lint d.rs"]);
@@ -418,7 +410,6 @@ async fn plugin_triggers_are_permission_checked_and_listed() {
     assert_eq!(env.core.notifications()[0].title, "hi Shop");
 }
 
-// A trigger only sees bus events its `events:` grant covers (no exfiltration of claude.hook via net:).
 #[tokio::test]
 async fn plugin_trigger_needs_events_grant() {
     let env = common::Env::new()
@@ -517,7 +508,6 @@ do = [{ action = "toast", text = "{pr.number} {pr.head}" }]
     env.write_plugin("acts", &m, &[("s.html", "<p>s</p>")]);
     env.host.grant(&PluginId::new("acts"), vec!["ui.open".into()]).await.unwrap();
 
-    // A review ctx is the ref alone (the palette before the detail loads): core resolves `pr.*`.
     let rv = kelta_proto::samples::review();
     env.core.respond("review", json!(rv));
     let mut ctx = TemplateCtx { review: Some(rv.r#ref.clone()), ..Default::default() };
@@ -525,7 +515,6 @@ do = [{ action = "toast", text = "{pr.number} {pr.head}" }]
     env.host.command_run("acts/say", ctx).await.unwrap();
     assert_eq!(toasts(&env).pop().unwrap(), format!("87 {}", rv.source_branch));
 
-    // No project, no session: the work item gives the project (never Home) and `{work.id}`.
     let w = kelta_proto::samples::work_item();
     env.core.add_work_item(w.clone());
     let ctx =
@@ -567,7 +556,6 @@ do = [{ action = "toast", text = "{branch} {worktree} {work.id} {project.id}" }]
     assert_eq!(ids, ["acts/deploy", "acts/open:s", "acts/open:g"]);
     assert_eq!(cmds.iter().find(|c| c.id == "acts/open:s").unwrap().title, "Open Stats");
 
-    // The work menu's ctx: the work item and its project.
     let w = kelta_proto::samples::work_item();
     env.core.add_work_item(w.clone());
     let mut ctx = TemplateCtx { work_item_id: Some(w.id.clone()), ..Default::default() };
@@ -578,7 +566,6 @@ do = [{ action = "toast", text = "{branch} {worktree} {work.id} {project.id}" }]
         format!("{} {} {} {}", w.branch, w.worktree.display(), w.id, w.project_id)
     );
 
-    // `Open <screen>` is the user opening it: no `ui.open` grant needed, in the given project.
     for (cmd, project) in [("acts/open:s", "shop"), ("acts/open:g", ProjectId::HOME)] {
         let mut ctx = TemplateCtx::default();
         ctx.extra.insert("project_id".into(), project.into());
@@ -609,7 +596,6 @@ async fn fix_checks_sends_a_failed_ci_run_to_the_owning_claude() {
     let calls: Vec<_> = env.core.calls().into_iter().filter(|c| c.method == "work_fix_checks").collect();
     assert_eq!(calls.len(), 1, "only the failure");
     assert_eq!(calls[0].args["review"]["url"], review.url);
-    // Off any `pr.*` event there is no PR to fix.
     let off = trigger("bad", "custom.x", &[], vec![ActionDef::FixChecks]);
     let env = common::Env::new().with_settings(|st| st.triggers = vec![off]);
     let run = env.host.trigger_test("bad", json!({})).await.unwrap();
@@ -655,14 +641,12 @@ async fn run_workflow_starts_a_ticket_or_global_run_and_logs_it() {
     let started = format!("started: {}", samples::session_info().id);
     assert!(log.len() == 2 && log.iter().all(|r| r.ok && r.detail.as_deref().unwrap().contains(&started)));
 
-    // A run already live on the ticket is surfaced, not started again.
     env.core.respond("workflow_start", json!({ "session": samples::session_info(), "running": true }));
     env.host.on_event(&ev(bus::TICKET_TRANSITIONED, payload)).await;
     env.host.settle().await;
     let log = env.host.trigger_log(10).await.unwrap();
     assert!(log[0].detail.as_deref().unwrap().contains("already running"), "{:?}", log[0]);
 
-    // A plugin needs `sessions.spawn` for it.
     let m = common::manifest(
         "wfrun",
         &["events:ticket.*"],

@@ -1,5 +1,3 @@
-//! A tiny `tracing` subscriber that records every event field (to grep captured logs).
-
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -48,7 +46,6 @@ impl Subscriber for Sub {
     fn exit(&self, _: &Id) {}
 }
 
-/// Install for the current thread (tests use the current-thread runtime).
 pub fn install() -> Captured {
     let cap = Captured::default();
     let guard = tracing::subscriber::set_default(Sub(cap.clone()));

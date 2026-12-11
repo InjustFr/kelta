@@ -1,10 +1,4 @@
-// Every Tauri command of ARCHITECTURE §6, in catalogue order.
-// Shared by build.rs (app manifest → `allow-<command>` permissions) and tests that check
-// `generate_handler!` and `capabilities/main.json` stay in sync. Keep this file free of `use`.
-
-/// Command names (snake_case, as invoked from the UI).
 pub const COMMANDS: &[&str] = &[
-    // app
     "app_info",
     "app_ready",
     "bench_mark",
@@ -31,7 +25,6 @@ pub const COMMANDS: &[&str] = &[
     "app_quit",
     "app_close",
     "window_detach",
-    // settings
     "settings_schema",
     "settings_effective",
     "settings_layer_get",
@@ -50,7 +43,6 @@ pub const COMMANDS: &[&str] = &[
     "oauth_device_finish",
     "oauth_device_cancel",
     "account_test",
-    // projects
     "project_list",
     "project_detect",
     "project_create",
@@ -60,10 +52,8 @@ pub const COMMANDS: &[&str] = &[
     "project_close",
     "project_activate",
     "project_reorder",
-    // layout
     "layout_get",
     "layout_save",
-    // sessions
     "session_spawn",
     "session_spawn_template",
     "session_attach",
@@ -85,7 +75,6 @@ pub const COMMANDS: &[&str] = &[
     "workflow_runs_recent",
     "workflow_run_detail",
     "terminal_set_palette",
-    // tickets
     "tracker_list",
     "tracker_get",
     "tracker_columns",
@@ -114,7 +103,6 @@ pub const COMMANDS: &[&str] = &[
     "ticket_seen",
     "tags_get",
     "tags_set",
-    // reviews
     "review_list",
     "review_get",
     "review_approve",
@@ -122,7 +110,6 @@ pub const COMMANDS: &[&str] = &[
     "review_request_changes",
     "review_nudge",
     "review_set_draft",
-    // work
     "work_plan",
     "work_start",
     "work_list",
@@ -165,7 +152,6 @@ pub const COMMANDS: &[&str] = &[
     "editor_send_selection",
     "editor_quickfix",
     "fs_exists",
-    // tools / plugins / triggers
     "tool_list",
     "tool_check",
     "tool_open",

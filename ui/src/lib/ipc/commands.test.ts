@@ -100,8 +100,8 @@ describe('binary commands', () => {
     expect(info).toMatchObject({ cols: 80, rows: 24 });
     await commands.sessionWrite(id, 'x');
     await new Promise((r) => setTimeout(r, 0));
-    expect(frames[0]?.[0]).toBe(2); // FRAME_SNAPSHOT
-    expect(frames.at(-1)?.[0]).toBe(1); // FRAME_DATA
+    expect(frames[0]?.[0]).toBe(2);
+    expect(frames.at(-1)?.[0]).toBe(1);
     expect(new TextDecoder().decode(frames.at(-1)!.slice(1))).toBe('x');
   });
 

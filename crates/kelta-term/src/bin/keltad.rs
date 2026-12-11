@@ -1,8 +1,3 @@
-//! keltad: Kelta's session daemon (`keltad --socket <path> --history <dir>`; without `--history`
-//! no on-disk scrollback log). Binds the socket, forks into the background (the launcher's wait
-//! returns once the socket accepts), then serves until it has no client and no running session
-//! for `IDLE_GRACE`.
-
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -50,7 +45,6 @@ fn main() -> ExitCode {
     let _ = std::fs::write(&pidfile, std::process::id().to_string());
     tracing_subscriber::fmt().with_ansi(false).with_writer(std::io::stderr).init();
     tracing::info!(socket = %sock.display(), pid = std::process::id(), "keltad started");
-    // Spawn specs carry the complete environment.
     let limits = TerminalLimits::default();
     let host = match history {
         Some(dir) => PtyTerminalHost::with_history_dir(limits, kelta_term::backend::default_backend(), dir),

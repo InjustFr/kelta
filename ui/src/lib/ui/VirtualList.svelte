@@ -5,21 +5,14 @@
 
   interface Props {
     items: readonly T[];
-    /** Fixed row height in px; with `measure`, the height assumed for a row not rendered yet. */
     itemHeight: number;
-    /** Rows take their content's height (two-line rows whose chips wrap) instead of `itemHeight`. */
     measure?: boolean;
-    /** Extra rows rendered above/below the viewport. */
     overscan?: number;
-    /** Stable key per item (defaults to the index). */
     key?: (item: T, index: number) => string | number;
     row: Snippet<[T, number]>;
-    /** Accessible label of the list. */
     label?: string;
-    /** Called when the user scrolls within `threshold` rows of the end (load more). */
     onend?: () => void;
     endThreshold?: number;
-    /** Group headers: the one of the group in view stays pinned at the top while scrolling. */
     sticky?: (item: T) => boolean;
   }
 
@@ -40,9 +33,7 @@
   let scrollTop = $state(0);
   let height = $state(0);
 
-  /** Measured heights by row key (`measure` only). */
   let sizes = $state<Record<string, number>>({});
-  /** tops[i] is row i's offset; tops[items.length] the total height. Null on fixed heights. */
   const tops = $derived.by(() => {
     if (!measure) return null;
     const out = [0];
@@ -50,7 +41,6 @@
     return out;
   });
   const top = (i: number): number => (tops ? tops[i] : i * itemHeight);
-  /** Index of the row at offset `y`. */
   function at(y: number): number {
     if (!tops) return Math.floor(y / itemHeight);
     let lo = 0;
@@ -72,8 +62,6 @@
     ),
   );
   const heads = $derived(sticky ? items.flatMap((item, i) => (sticky(item) ? [i] : [])) : []);
-  // The last header scrolled above the top, pushed up by the next one as it arrives. It is the row
-  // itself, sticky instead of placed, so the list never holds a header twice and keeps its order.
   const pinned = $derived.by(() => {
     const h = heads.findLastIndex((i) => top(i) < scrollTop);
     if (h < 0) return null;
@@ -89,7 +77,6 @@
 
   let observer: ResizeObserver | undefined;
   const observed = new WeakMap<Element, string>();
-  /** Observes every row, so toggling `measure` on later still sizes the rows already mounted. */
   function sized(el: HTMLElement, k: string) {
     if (typeof ResizeObserver === 'undefined') return;
     observer ??= new ResizeObserver((entries) => {
@@ -98,7 +85,6 @@
         const h = (e.target as HTMLElement).offsetHeight;
         if (measure && id !== undefined && h > 0 && sizes[id] !== h) sizes[id] = h;
       }
-      // Measuring shifts every later offset: land the followed row again until the user takes over.
       if (followed !== undefined) scrollTo(followed);
     });
     observed.set(el, k);
@@ -109,18 +95,14 @@
     };
   }
 
-  /** When the list mounted, and when it last scrolled (user or `scrollTo`). */
   const born = performance.now();
   let scrolledAt = 0;
-  /** Rows landing at their first measured height, or entering/leaving the slice by scrolling, do not animate. */
   const quiet = (): boolean => performance.now() - Math.max(born, scrolledAt) < 500;
 
-  /** FLIP, but not for the pinned header (it moves with the scroll). */
   function move(node: Element, rects: { from: DOMRect; to: DOMRect }) {
     return node.classList.contains('pin') || quiet() ? { duration: 0 } : glide(node, rects);
   }
 
-  /** A row arriving with the data (a section unfolding, a row added) fades in/out; one scrolled in or out of view does not. */
   const fade = (node: Element) => (quiet() ? { duration: 0 } : fadeMove(node));
 
   let endNotifiedAt = -1;
@@ -137,18 +119,14 @@
     if (viewport) scrollTop = viewport.scrollTop;
   }
 
-  /** Row the last `scrollToIndex` targeted; re-applied after each measurement, cleared by user input. */
   let followed: number | undefined;
   const unpin = () => (followed = undefined);
 
   function scrollTo(index: number): void {
-    // Untracked: reading `tops` must not re-run the callers' effects on every row measurement.
     untrack(() => {
       if (!viewport) return;
-      // Keep a row clear of the pinned header above it.
       const y = top(index) - (heads.length > 0 && !heads.includes(index) ? itemHeight : 0);
       const bottom = top(index + 1);
-      // Stamp only when the viewport really moves (before the write, so the slice re-render sees it).
       if (y < viewport.scrollTop) {
         scrolledAt = performance.now();
         viewport.scrollTop = y;
@@ -160,7 +138,6 @@
     });
   }
 
-  /** Scrolls the minimum amount so that row `index` is fully visible, and keeps it so while rows measure. */
   export function scrollToIndex(index: number): void {
     followed = index;
     scrollTo(index);
@@ -181,9 +158,6 @@
   <div class="spacer" style:height="{top(items.length)}px">
     {#each slice as { item, index } (key(item, index))}
       {@const pin = index === pinned?.index}
-      <!-- One element for both cases: a row that changes place slides there (animate:), a row that
-           leaves fades while the rest close up (#398). The pinned header is in flow at the top of the
-           spacer (the rows are absolute), so sticky pins it. -->
       <div
         class={pin ? 'pin' : 'row'}
         class:measured={measure}
@@ -228,7 +202,6 @@
     right: 0;
   }
 
-  /* The one grid track stretches to the min-height, so a `height: 100%` child still fills the row. */
   .measured {
     display: grid;
   }

@@ -65,7 +65,6 @@ describe('start entry points', () => {
   });
 
   it('a guessed project shows the sheet even with no preview (S)', async () => {
-    // jira-acme feeds two projects: no usual one
     const billing = mock.state.projects.find((p) => p.id === 'billing')!;
     billing.tracker = { ...billing.tracker!, account: 'jira-acme' };
     mock.state.work = [];

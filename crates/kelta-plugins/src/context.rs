@@ -1,6 +1,3 @@
-//! Template variables / matcher context (PLUGINS §1, §6): project, repo, work item, ticket, PR,
-//! session, event envelope + payload, app focus, plugin namespace settings.
-
 use std::path::PathBuf;
 
 use kelta_proto::events::BusEvent;
@@ -12,7 +9,6 @@ use crate::PluginHost;
 use crate::registry::Entry;
 use crate::template::Vars;
 
-/// What a context is built from.
 #[derive(Default)]
 pub(crate) struct CtxSpec<'a> {
     pub project: Option<&'a ProjectId>,
@@ -21,7 +17,6 @@ pub(crate) struct CtxSpec<'a> {
     pub plugin: Option<&'a Entry>,
 }
 
-/// Ticket object (`{key, title, url, provider, account, id}`) from a Ticket or TicketRef JSON.
 pub(crate) fn ticket_value(v: &Value) -> Option<Value> {
     let (r, ticket) = match v.get("ref") {
         Some(r) => (r, Some(v)),
@@ -39,7 +34,6 @@ pub(crate) fn ticket_value(v: &Value) -> Option<Value> {
     }))
 }
 
-/// PR object (`{url, number, repo, head, base, title, account}`) from a Review JSON.
 pub(crate) fn pr_value(v: &Value) -> Option<Value> {
     let r = v.get("ref").unwrap_or(v);
     let number = r.get("number")?;
@@ -122,7 +116,6 @@ impl PluginHost {
             }
             v.set("branch", json!(w.branch));
             v.set("base", json!(w.base));
-            // `env` is not a placeholder: `launch_env` adds it to the tool's process.
             v.set("work", json!({ "id": w.id, "port": w.port_base, "env": w.env() }));
         }
         if let Some(s) = &session {
@@ -147,7 +140,6 @@ impl PluginHost {
             v.set("app", json!({ "focused": ui.window_state().focused }));
         }
 
-        // ticket / pr: explicit ctx, then the work item, then the event payload.
         let ticket = tctx
             .and_then(|t| t.ticket.as_ref())
             .and_then(|t| serde_json::to_value(t).ok())
@@ -160,7 +152,6 @@ impl PluginHost {
         if let Some(t) = ticket {
             v.set("ticket", t);
         }
-        // A ref alone (UI entry points) resolves to the full review, so `{pr.head}` etc. are set.
         let review_ref = tctx.and_then(|t| t.review.as_ref());
         let review = match (&core, review_ref) {
             (Some(c), Some(r)) => c.review(r).await.and_then(|rv| serde_json::to_value(rv).ok()),
@@ -193,7 +184,6 @@ impl PluginHost {
                 .get(p.id.as_str())
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            // A secret setting's SecretRef must not reach templates (http bodies, headers).
             if let Some(schema) = self.registry().get(p.id.as_str()).and_then(|e| e.settings_schema.clone()) {
                 crate::screens::mask_secrets(&mut ns, &schema);
             }

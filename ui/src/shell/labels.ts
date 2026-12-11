@@ -1,5 +1,3 @@
-// Display labels for sessions and panes (headers, palette, sidebar).
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import type { PaneContent, SessionInfo, SessionKind, ToolInfo } from '$lib/gen';
 import { effectiveChords } from '$lib/keys/manager';
@@ -77,7 +75,7 @@ export function sessionTitle(s: Pick<SessionInfo, 'name' | 'title'>): string {
 
 export function paneTitle(content: PaneContent, session: SessionInfo | null): string {
   if (content.kind === 'terminal') return (session && sessionTitle(session)) || t('Terminal');
-  return t(defaultTitle(content)); // stored English, shown translated
+  return t(defaultTitle(content));
 }
 
 const RUN_STATUS: Record<string, string> = {
@@ -89,12 +87,10 @@ const RUN_STATUS: Record<string, string> = {
   blocked: msg('Needs you'),
   done: msg('Finished'),
 };
-/** A Claude workflow run status (`completed`, `killed`, ...); an unknown one is shown as is. */
 export function runStatusLabel(status: string): string {
   return t(RUN_STATUS[status] ?? status);
 }
 
-// Well-known tools without an `icon`, by id or lower-cased label (#377).
 const TOOL_ICONS: Record<string, string> = {
   lazydocker: 'container',
   docker: 'container',
@@ -114,25 +110,21 @@ const TOOL_ICONS: Record<string, string> = {
   hx: 'file-code',
 };
 
-/** A tool's mark: its `icon` (Lucide name or 1-2 characters), a well-known tool's icon, else its label's first two letters. */
 export function toolIcon(tool: Pick<ToolInfo, 'id' | 'label' | 'icon'>): string {
   const icon = tool.icon?.trim();
   if (icon && (isIconName(icon) || [...icon].length <= 2)) return icon;
   return TOOL_ICONS[tool.id] ?? TOOL_ICONS[tool.label.toLowerCase()] ?? tool.label.slice(0, 2);
 }
 
-/** The user's first effective chord for an action (bindings override ⊕ platform default). */
 export function chordFor(actionId: string): string | undefined {
   return effectiveChords(actionId, settings.value()?.keys ?? null)[0];
 }
 
-/** `label (Ctrl+Shift+K)`: a tooltip that names the action's chord. */
 export function tip(text: string, id: string): string {
   const c = chordFor(id);
   return c ? `${text} (${formatChord(c).join(currentPlatform() === 'macos' ? '' : '+')})` : text;
 }
 
-/** "2m 5s" / "40s" of a run's duration. */
 export function runDuration(ms: number): string {
   const s = Math.round(ms / 1000);
   return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;

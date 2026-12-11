@@ -11,7 +11,6 @@
 
   const editor = useEditor(() => ({ layer: props.layer, projectId: props.projectId, repoId: props.repoId }));
   const v = (key: string) => editor.valueOf(`terminal.${key}`);
-  // The disk caps only matter while scrolled-off lines are saved: shown disabled, not skipped, so search hits still land.
   const disabled = $derived(
     v('history_log') === false ? ['terminal.history_log_mb', 'terminal.history_log_total_mb'] : [],
   );
@@ -65,7 +64,6 @@
     text-overflow: ellipsis;
   }
 
-  /* Lines kept per kind of session: one compact grid, not six full-width rows. Three attributes outrank SettingsGroup's own `.body` rule. */
   :global([data-testid='group'][data-path='terminal.scrollback'] > .body) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

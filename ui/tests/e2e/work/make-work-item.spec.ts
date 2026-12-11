@@ -1,12 +1,9 @@
-// Make this a work item (#502, FLOW §4.3) on the IPC mock: a plain Claude tab becomes a ticket item or a
-// scratch item, from the palette action or the sidebar row menu, and is not offered on a session in an item.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
-/** `kelta-ctl new` (Claude and the editor, a new tab), then the id of the new Claude: the only one in no item. */
 async function plainClaude(page: Page): Promise<string> {
   await page.evaluate(() =>
     window.__keltaMock!.emit({

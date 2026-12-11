@@ -3,12 +3,9 @@
   import { settings } from '$lib/stores';
   import { parseProjectColor, pickerSlots, resolveProjectColor, resolveTheme, slotLabel } from '$lib/theme';
 
-  // The active theme's slot colours, less the ones it paints alike, stored as `theme:<slot>` so they
-  // follow the theme, plus a custom hex kept as typed (DESIGN §2.7).
   interface Props {
     value: string | null;
     onchange: (color: string | null) => void;
-    /** The group's name, when a form holds several pickers. */
     label?: string;
   }
 

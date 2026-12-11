@@ -1,12 +1,9 @@
-// Key routing end to end: Kelta chords vs. terminal passthrough, the app prefix and the
-// disabled webview shortcuts.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 
-/** Bytes written to a session (decoded) by `session_write`. */
 async function written(page: Page, id: string): Promise<string[]> {
   const calls = await callsOf(page, 'session_write');
   return calls
@@ -18,7 +15,6 @@ async function written(page: Page, id: string): Promise<string[]> {
     });
 }
 
-/** Switches `keys.linux_modifier` the way Settings › Keys does (a live setting). */
 async function linuxModifier(page: Page, value: 'ctrl_shift' | 'super'): Promise<void> {
   await page.evaluate(async (v) => {
     const ipc = await import(/* @vite-ignore */ '/src/lib/ipc/commands.ts' as string);
@@ -58,26 +54,24 @@ test.describe('keys', () => {
       .poll(async () => (await written(page, SESSIONS.shopClaude)).length)
       .toBeGreaterThanOrEqual(12);
     const data = (await written(page, SESSIONS.shopClaude)).join('|');
-    expect(data).toContain('\x01'); // Ctrl+A
+    expect(data).toContain('\x01');
     expect(data).toContain('\x12'); // Ctrl+R (reverse search must not reload the webview)
-    expect(data).toContain('\x06'); // Ctrl+F
-    expect(data).toContain('\x17'); // Ctrl+W (pane.close outside a terminal)
-    expect(data).toContain('\x0b'); // Ctrl+K (palette.open outside a terminal)
-    expect(data).toContain('\x04'); // Ctrl+D (pane.split_right outside a terminal)
-    expect(data).toContain('\n'); // Ctrl+J (attention.next outside a terminal)
-    expect(data).toContain('\x02'); // Ctrl+B (rail.toggle outside a terminal)
+    expect(data).toContain('\x06');
+    expect(data).toContain('\x17');
+    expect(data).toContain('\x0b');
+    expect(data).toContain('\x04');
+    expect(data).toContain('\n');
+    expect(data).toContain('\x02');
     expect(data).toContain('\x1bb'); // Alt+B = ESC b
-    expect(data).toContain('\x1b[Z'); // Shift+Tab
-    expect(data).toContain('\x00'); // Ctrl+Space
-    expect(data).toContain('\x1c'); // Ctrl+\
-    // No Kelta action fired and the page was not reloaded.
+    expect(data).toContain('\x1b[Z');
+    expect(data).toContain('\x00');
+    expect(data).toContain('\x1c');
     await expect(page.getByTestId('palette')).toHaveCount(0);
     expect(await page.evaluate(() => window.__kelta!.stores.projects.loaded)).toBe(true);
   });
 
   test('typing and Shift+Enter: ESC CR in Claude panes, plain Enter elsewhere', async ({ page }) => {
     await boot(page);
-    // Focused pane is the Claude session.
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.type('hi');
     await page.keyboard.press('Shift+Enter');
@@ -95,7 +89,6 @@ test.describe('keys', () => {
     await boot(page);
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+K');
-    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('palette')).toHaveCount(0);
@@ -115,7 +108,7 @@ test.describe('keys', () => {
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
     await expect(page.getByTestId('status-prefix')).toBeVisible();
-    await page.keyboard.press('c'); // session.new
+    await page.keyboard.press('c');
     await expect(page.getByTestId('capture')).toBeVisible();
     await expect(page.getByTestId('status-prefix')).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -123,12 +116,10 @@ test.describe('keys', () => {
 
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
-    await page.keyboard.press('q'); // unknown: swallowed
+    await page.keyboard.press('q');
     await expect(page.getByTestId('status-prefix')).toHaveCount(0);
     expect((await written(page, SESSIONS.shopClaude)).join('')).not.toContain('q');
 
-    // which-key (#416): after keys.prefix_hint_ms (400 ms) a panel lists the keys, the prefix stays armed
-    // past keys.prefix_timeout_ms (1000 ms) until a key or Esc.
     await page.keyboard.press('Control+Shift+Space');
     const panel = page.getByTestId('which-key');
     await expect(panel).toBeVisible();
@@ -203,7 +194,7 @@ test.describe('keys', () => {
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('%');
     await expect(page.getByTestId('pane')).toHaveCount(3);
-    await page.keyboard.press('Control+Alt+Shift+Enter'); // pane.zoom
+    await page.keyboard.press('Control+Alt+Shift+Enter');
     await expect(page.locator('[data-testid="pane"]:visible')).toHaveCount(1);
   });
 
@@ -227,12 +218,10 @@ test.describe('keys', () => {
 
   test('macOS chords: Cmd+K opens the palette, Ctrl+Shift+K does not', async ({ page }) => {
     await boot(page, 'macos');
-    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.keyboard.press('Meta+k');
     await page.getByTestId('palette').waitFor();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('palette')).toHaveCount(0);
-    // The chunk is loaded now: a Ctrl+Shift+K that opened the palette would show at once.
     await page.keyboard.press('Control+Shift+K');
     await expect(page.getByTestId('palette')).toHaveCount(0);
   });

@@ -15,7 +15,6 @@ export const UNRECOGNISED = msg(
   'Kelta could not recognise this theme file. Supported: VS Code, iTerm2, Ghostty, Kitty, Alacritty, base16.',
 );
 
-/** First match wins, so the `background` lines shared by several formats are never ambiguous. */
 export function detect(text: string): Format | null {
   if (/^(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*\{/.test(text)) return 'vscode'; // JSONC may open with comments
   if (text.includes('<plist') && text.includes('Ansi 0 Color')) return 'iterm';
@@ -26,8 +25,6 @@ export function detect(text: string): Format | null {
   return null;
 }
 
-// VS Code key -> the file's own key (lowercase lookup). Terminal-only formats also colour the editor,
-// so the whole window matches the terminal.
 const term = (ansi: (i: number) => string, bg: string, fg: string, cursor: string, selection: string) => ({
   'editor.background': bg,
   'editor.foreground': fg,
@@ -58,14 +55,13 @@ const KEYS: Record<Exclude<Format, 'vscode'>, Record<string, string>> = {
   ),
   base16: {
     ...term((i) => `base${B16_ANSI[i]}`, 'base00', 'base05', 'base05', 'base02'),
-    'tab.inactiveBackground': 'base01', // bezel_raised
+    'tab.inactiveBackground': 'base01',
     'panel.border': 'base02',
-    'tab.inactiveForeground': 'base04', // fg_subtle
-    focusBorder: 'base0d', // accent
+    'tab.inactiveForeground': 'base04',
+    focusBorder: 'base0d',
   },
 };
 
-/** Parses any supported theme file. Errors carry the message shown to the user. */
 export function fromThemeFile(text: string, fileName: string): ThemeDef | Error {
   const format = detect(text);
   if (format === 'vscode') return fromVscode(text, fileName);
@@ -75,7 +71,7 @@ export function fromThemeFile(text: string, fileName: string): ThemeDef | Error 
   for (const [key, own] of Object.entries(KEYS[format])) {
     const v = vals[own.toLowerCase()];
     const hex = v && /^(?:#|0x)?([0-9a-f]{3,8})$/i.exec(v);
-    if (v) colors[key] = hex ? `#${hex[1]}` : v; // anything else is dropped by fromVscodeColors
+    if (v) colors[key] = hex ? `#${hex[1]}` : v;
   }
   const own = format === 'base16' ? (vals.name || vals.scheme)?.trim() : undefined;
   return fromVscodeColors(

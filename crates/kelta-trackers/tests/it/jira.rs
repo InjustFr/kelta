@@ -1,5 +1,3 @@
-//! Jira Cloud + Data Center against recorded-shape fixtures (wiremock, no network).
-
 use crate::support::*;
 use kelta_proto::error::ErrorCode;
 use kelta_proto::settings::{BlockedMarker, ColumnSpec, SourceField, TrackerBinding, TrackerView};
@@ -42,7 +40,6 @@ async fn flavor_is_detected_from_server_info_and_cached() {
     let t = tracker("jira-acme", "jira", &server.uri(), json!({"email": "louis@acme.test"}));
     let me = t.me().await.unwrap();
     assert_eq!(me.id, "5b10ac8d82e05b22cc7d4ef5");
-    // Further calls reuse the cached flavor: serverInfo is requested exactly once (expect(1) above).
     t.list(&jql_view(), None).await.unwrap();
     t.list(&jql_view(), None).await.unwrap();
 }
@@ -67,7 +64,6 @@ async fn unreachable_server_info_falls_back_to_the_host_name() {
     let server = MockServer::start().await;
     Mock::given(path("/rest/api/2/serverInfo")).respond_with(ResponseTemplate::new(401)).mount(&server).await;
     mount(&server, "GET", "/rest/api/2/myself", 200, "jira/myself_dc.json").await;
-    // 127.0.0.1 is not *.atlassian.net: Data Center, bearer.
     let t = tracker("jira-dc", "jira", &server.uri(), json!({}));
     assert_eq!(t.me().await.unwrap().id, "louis");
 }
@@ -407,7 +403,6 @@ async fn reassign_picker_and_priority_change() {
     let r = tref("jira-acme", "SHOP-142", "10142");
     let users = cloud(&server).assignable_users(&r, " ali ").await.unwrap();
     assert_eq!((users[0].id.as_str(), users[0].name.as_str()), ("acc-alice", "Alice Martin"));
-    // Data Center assigns by user name: the picker's ids are names too.
     assert_eq!(dc(&server).assignable_users(&r, "ali").await.unwrap()[0].id, "alice");
     assert_eq!(cloud(&server).priorities(&r).await.unwrap(), ["Highest", "Medium"]);
     let t = cloud(&server).set_priority(&r, "Highest").await.unwrap();
@@ -426,7 +421,6 @@ async fn columns_come_from_project_statuses_the_board_or_the_binding() {
     mount(&server, "GET", "/rest/agile/1.0/board/7/configuration", 200, "jira/board_config.json").await;
     let t = cloud(&server);
 
-    // 1. statuses of the project named in the JQL
     let b = TrackerBinding { views: vec![jql_view()], ..TrackerBinding::default() };
     let cols = t.columns(&b).await.unwrap();
     assert_eq!(
@@ -435,7 +429,6 @@ async fn columns_come_from_project_statuses_the_board_or_the_binding() {
     );
     assert_eq!(cols[2].match_names, vec!["In Review"]);
 
-    // 2. the board when the view names one
     let mut v = jql_view();
     v.board_id = Some(7);
     let cols = t.columns(&TrackerBinding { views: vec![v], ..TrackerBinding::default() }).await.unwrap();
@@ -447,7 +440,6 @@ async fn columns_come_from_project_statuses_the_board_or_the_binding() {
     assert_eq!(cols[2].category, StatusCategory::InReview);
     assert_eq!(cols[3].match_names, vec!["Done"]);
 
-    // 3. no project in the JQL: the global status list
     let mut v = view("all");
     v.jql = Some("assignee = currentUser()".into());
     assert_eq!(
@@ -455,7 +447,6 @@ async fn columns_come_from_project_statuses_the_board_or_the_binding() {
         4
     );
 
-    // 4. explicit columns win and cost no request
     let before = server.received_requests().await.unwrap().len();
     let b = TrackerBinding {
         columns: vec![ColumnSpec {
@@ -550,7 +541,6 @@ async fn a_view_without_jql_gets_a_default_from_its_project_or_board_or_who() {
         jql_sent(&t, &server, &b).await,
         "(filter = 10010 AND statusCategory != Done) AND assignee is EMPTY ORDER BY updated DESC"
     );
-    // `closed` (the core's recently-done fetch) flips the open clause, defaults and source JQL alike.
     v.status = Some("closed".into());
     assert_eq!(
         jql_sent(&t, &server, &v).await,
@@ -568,7 +558,6 @@ async fn a_view_without_jql_gets_a_default_from_its_project_or_board_or_who() {
     let mut m = view("m");
     m.who = Some(Who::Mine);
     assert_eq!(jql_sent(&t, &server, &m).await, "assignee = currentUser() ORDER BY updated DESC");
-    // Nothing bounds the search: still an error, as before.
     for bare in [view("n"), TrackerView { who: Some(Who::Anyone), ..view("a") }] {
         assert_eq!(t.list(&bare, None).await.unwrap_err().code, ErrorCode::InvalidArgument);
     }
@@ -580,7 +569,6 @@ async fn a_board_and_statuses_narrow_the_view() {
     mount(&server, "POST", "/rest/api/3/search/jql", 200, "jira/search_jql_p2.json").await;
     mount(&server, "GET", "/rest/agile/1.0/board/7/configuration", 200, "jira/board_config.json").await;
     let t = cloud(&server);
-    // Onboarding's default JQL, bound to a board and limited to two statuses.
     let mut v = view("mine");
     v.jql = Some("project = SHOP AND statusCategory != Done".into());
     v.board_id = Some(7);
@@ -589,13 +577,11 @@ async fn a_board_and_statuses_narrow_the_view() {
         jql_sent(&t, &server, &v).await,
         "(project = SHOP AND statusCategory != Done) AND filter = 10010 AND status in (\"In Progress\", \"Code \\\"Review\\\"\")"
     );
-    // The recently-done fetch keeps the board, not the open statuses.
     v.status = Some("closed".into());
     assert_eq!(
         jql_sent(&t, &server, &v).await,
         "(project = SHOP AND statusCategory = Done) AND filter = 10010"
     );
-    // No board, no status: the JQL as written.
     let mut plain = view("p");
     plain.jql = Some("project = SHOP AND statusCategory != Done".into());
     plain.statuses = Some(Vec::new());
@@ -750,7 +736,6 @@ async fn cloud_tickets_carry_rank_status_date_sprint_estimate_and_due() {
         (None, None, None, None)
     );
     assert_eq!(b.estimate.as_deref(), Some("1h 30m"));
-    // Only the needed fields are requested, custom ones included; the lookups run once.
     let req = &bodies(&server, "POST", "/rest/api/3/search/jql").await[0];
     let asked: Vec<&str> = req["fields"].as_array().unwrap().iter().filter_map(|f| f.as_str()).collect();
     for f in [
@@ -794,7 +779,6 @@ async fn dc_reads_the_legacy_string_sprint_and_a_refused_field_lookup_just_drops
     assert_eq!(sp.ends_at.as_deref(), Some("2026-10-20T08:00:00.000Z"));
     assert_eq!(t.priority_rank, Some(1));
 
-    // Lookups refused (403): the ticket still loads, without the discovered fields.
     let server = MockServer::start().await;
     Mock::given(path("/rest/api/2/field")).respond_with(ResponseTemplate::new(403)).mount(&server).await;
     Mock::given(path("/rest/api/2/priority")).respond_with(ResponseTemplate::new(403)).mount(&server).await;
@@ -926,7 +910,7 @@ async fn chosen_fields_are_fetched_and_shown_and_unknown_or_built_in_ids_are_lef
             chosen("customfield_10050", "Verified"),
             chosen("customfield_10051", ""),
             chosen("nope", "X"),
-            chosen("assignee", "Assignee"), // built in: shown already, not twice (#373)
+            chosen("assignee", "Assignee"),
         ],
         ..jql_view()
     };

@@ -30,11 +30,11 @@ describe('return strip', () => {
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
   it('shows the next: note, the delta and the last message after 20 min away; x dismisses', async () => {
-    const w = { ...item(3), left_at: ago(45) }; // SHOP-155: note, message and delta in the fixtures
+    const w = { ...item(3), left_at: ago(45) };
     work.upsert(w);
     mountHeader(w);
     const strip = await screen.findByTestId('return-brief');
-    await waitFor(() => expect(document.activeElement).toBe(strip)); // x / v reach it, not the pane
+    await waitFor(() => expect(document.activeElement).toBe(strip));
     expect(strip.textContent).toContain('next: check the retry path against staging');
     expect(strip.textContent).toMatch(/\+1890\/−122 since\s+you\s+reviewed/);
     expect(strip.textContent).toContain('Added the retry wrapper');
@@ -51,10 +51,9 @@ describe('return strip', () => {
     await Promise.resolve();
     expect(screen.queryByTestId('return-brief')).toBeNull();
     unmount();
-    // Leaving the item stamps when Louis left.
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'work_left')).toBe(true));
 
-    const busy = { ...item(0), left_at: ago(120), next_note: 'look at the cache' }; // Claude is working
+    const busy = { ...item(0), left_at: ago(120), next_note: 'look at the cache' };
     work.upsert(busy);
     mountHeader(busy);
     await Promise.resolve();

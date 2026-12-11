@@ -6,11 +6,9 @@
 
   interface Props extends HTMLButtonAttributes {
     icon: string;
-    /** Required accessible label (also the tooltip). */
     label: string;
     size?: 'sm' | 'md';
     active?: boolean;
-    /** Shown in the tooltip, e.g. `Close pane (⌘W)`. The accessible name stays `label`. */
     chord?: string;
   }
 

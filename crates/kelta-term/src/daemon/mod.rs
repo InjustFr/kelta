@@ -1,12 +1,3 @@
-//! keltad (ARCHITECTURE D3): a small process that owns the PTYs and terminal models (a
-//! [`PtyTerminalHost`](crate::PtyTerminalHost)) so sessions survive quitting the app, and the
-//! [`DaemonTerminalHost`] the app uses in its place.
-//!
-//! Transport: `<runtime>/keltad.sock` (0600 in a 0700 dir, peer uid checked on both ends).
-//! Message: `u32 LE len` + `u32 LE json_len` + JSON head + raw bytes (PTY input, terminal frames),
-//! so frames cross the socket without re-encoding.
-//! Client → daemon: [`Call`] (`seq` 0 = no reply). Daemon → client: [`Out`].
-
 mod client;
 mod server;
 
@@ -25,12 +16,9 @@ use serde::{Deserialize, Serialize};
 pub use client::{DaemonTerminalHost, kill_keltad};
 pub use server::{bind, serve};
 
-/// Bumped on any incompatible change of [`Req`] / [`Out`].
 pub const PROTOCOL_VERSION: u32 = 2;
-/// Largest accepted message (a full snapshot with 10k history lines fits easily).
 const MAX_MSG: usize = 64 << 20;
 
-/// `PtySpawnSpec` without the events sink (the daemon routes events to the owning client).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpawnSpec {
     pub id: SessionId,
@@ -47,66 +35,21 @@ pub struct SpawnSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Req {
-    Hello {
-        v: u32,
-    },
-    Spawn {
-        spec: SpawnSpec,
-    },
-    /// Route a running session's events to this client; replies its spawn env or null.
-    Adopt {
-        id: SessionId,
-    },
-    /// Frames follow as [`Out::Frame`] tagged with this call's `seq`.
-    Attach {
-        id: SessionId,
-        cols: u16,
-        rows: u16,
-    },
-    Detach {
-        id: SessionId,
-        generation: u32,
-    },
-    /// Bytes in the raw part.
-    Write {
-        id: SessionId,
-    },
-    Resize {
-        id: SessionId,
-        cols: u16,
-        rows: u16,
-    },
-    Ack {
-        id: SessionId,
-        generation: u32,
-        bytes: u32,
-    },
-    Kill {
-        id: SessionId,
-        signal: KillSignal,
-    },
-    SetPalette {
-        palette: TerminalPalette,
-    },
-    SetLimits {
-        limits: TerminalLimits,
-    },
-    TextTail {
-        id: SessionId,
-        max_lines: u32,
-    },
-    HistoryTail {
-        id: SessionId,
-        max_lines: u32,
-    },
-    HistoryDelete {
-        id: SessionId,
-    },
+    Hello { v: u32 },
+    Spawn { spec: SpawnSpec },
+    Adopt { id: SessionId },
+    Attach { id: SessionId, cols: u16, rows: u16 },
+    Detach { id: SessionId, generation: u32 },
+    Write { id: SessionId },
+    Resize { id: SessionId, cols: u16, rows: u16 },
+    Ack { id: SessionId, generation: u32, bytes: u32 },
+    Kill { id: SessionId, signal: KillSignal },
+    SetPalette { palette: TerminalPalette },
+    SetLimits { limits: TerminalLimits },
+    TextTail { id: SessionId, max_lines: u32 },
+    HistoryTail { id: SessionId, max_lines: u32 },
+    HistoryDelete { id: SessionId },
     Stats,
-    /// Kill every session and exit (quit with "stop all sessions", #305). Additive, so no protocol
-    /// bump (that would replace a keltad kept across an update): an older keltad drops the
-    /// connection instead and leaves after its idle grace. keltad closes the connection that sent
-    /// it; the client ends (SIGTERM, then SIGKILL) a keltad still running 1 s later (#550).
     Shutdown,
 }
 
@@ -119,22 +62,11 @@ pub struct Call {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Out {
-    Reply {
-        seq: u64,
-        result: Result<serde_json::Value, KeltaError>,
-    },
-    /// Terminal frame (raw part) for the view attached by call `token`.
-    Frame {
-        id: SessionId,
-        token: u64,
-    },
-    Event {
-        id: SessionId,
-        ev: TerminalEvent,
-    },
+    Reply { seq: u64, result: Result<serde_json::Value, KeltaError> },
+    Frame { id: SessionId, token: u64 },
+    Event { id: SessionId, ev: TerminalEvent },
 }
 
-/// Encode a message: length prefix, JSON head, raw tail.
 pub fn encode<T: Serialize>(head: &T, raw: &[u8]) -> Result<Vec<u8>, KeltaError> {
     let json = serde_json::to_vec(head)?;
     let total = 4 + json.len() + raw.len();
@@ -149,7 +81,6 @@ pub fn encode<T: Serialize>(head: &T, raw: &[u8]) -> Result<Vec<u8>, KeltaError>
     Ok(v)
 }
 
-/// Read one message body (after the length prefix); `None` on a clean EOF.
 pub fn read_msg(r: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
     let mut len = [0u8; 4];
     match r.read_exact(&mut len) {
@@ -166,7 +97,6 @@ pub fn read_msg(r: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(body))
 }
 
-/// Split a body into its decoded head and raw tail; `None` when malformed.
 pub fn decode<T: DeserializeOwned>(body: &[u8]) -> Option<(T, &[u8])> {
     let (n, rest) = body.split_first_chunk::<4>()?;
     let n = u32::from_le_bytes(*n) as usize;
@@ -177,7 +107,6 @@ pub fn decode<T: DeserializeOwned>(body: &[u8]) -> Option<(T, &[u8])> {
     Some((serde_json::from_slice(json).ok()?, raw))
 }
 
-/// Uid of the process on the other end of a unix socket.
 pub fn peer_uid(fd: impl AsFd) -> io::Result<u32> {
     #[cfg(target_os = "linux")]
     {
@@ -195,7 +124,6 @@ pub fn peer_uid(fd: impl AsFd) -> io::Result<u32> {
     }
 }
 
-/// Where keltad writes its pid (after forking) for the app that has to replace it.
 pub fn pidfile(sock: &std::path::Path) -> PathBuf {
     sock.with_extension("pid")
 }

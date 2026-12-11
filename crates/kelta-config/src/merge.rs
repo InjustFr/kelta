@@ -1,11 +1,3 @@
-//! Layer merge (SETTINGS §1) with a per-path provenance map.
-//!
-//! - tables deep-merge, scalars and plain arrays are replaced by the higher layer;
-//! - `by_id` lists merge by `id`: an entry with the same id replaces the inherited one
-//!   entirely, except that a stub holding only `id` / `enabled` toggles the inherited entry;
-//! - provenance records the winning layer for every leaf, every `by_id` entry
-//!   (`tools.lazydocker`) and, for tables, the highest layer found underneath.
-
 use std::collections::{BTreeMap, HashSet};
 
 use kelta_proto::settings::Layer;
@@ -29,14 +21,12 @@ fn entry_id(entry: &Value) -> Option<&str> {
 }
 
 impl<'a> Merger<'a> {
-    /// Start from a base layer (normally the compiled defaults).
     pub fn new(by_id: &'a HashSet<String>, base: &Value, layer: Layer) -> Self {
         let mut m = Self { by_id, prov: Prov::new() };
         m.record(&mut Vec::new(), base, layer);
         m
     }
 
-    /// Record `value` (just inserted at `path`) as coming from `layer`.
     fn record(&mut self, path: &mut Vec<String>, value: &Value, layer: Layer) {
         self.clear_under(path);
         match value {
@@ -81,7 +71,6 @@ impl<'a> Merger<'a> {
         }
     }
 
-    /// Merge a higher layer over `base`.
     pub fn apply(&mut self, base: &mut Value, over: &Value, layer: Layer) {
         self.merge(base, over, &mut Vec::new(), layer);
     }
@@ -130,7 +119,6 @@ impl<'a> Merger<'a> {
         self.record(path, over, layer);
     }
 
-    /// Final provenance map (dotted path → layer), ancestors carry the highest layer below them.
     pub fn finish(self) -> BTreeMap<String, Layer> {
         let mut all: Prov = self.prov.clone();
         for (k, layer) in &self.prov {

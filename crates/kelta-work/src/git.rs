@@ -13,10 +13,8 @@ use std::time::Duration;
 use kelta_proto::error::{ErrorCode, KeltaError};
 use tokio::io::AsyncReadExt;
 
-/// Default timeout for local git operations.
 pub const LOCAL_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Result of one git invocation.
 #[derive(Debug, Clone)]
 pub struct Output {
     pub code: i32,
@@ -30,7 +28,6 @@ impl Output {
     }
 }
 
-/// Environment applied to every git child (also used by tests to assert non-interactivity).
 pub fn git_env() -> BTreeMap<&'static str, String> {
     let mut env = BTreeMap::new();
     env.insert("GIT_TERMINAL_PROMPT", "0".to_owned());
@@ -50,12 +47,10 @@ pub fn git_env() -> BTreeMap<&'static str, String> {
     env
 }
 
-/// Run `git <args>` in `cwd` with `timeout`.
 pub async fn run(cwd: &Path, args: &[&str], timeout: Duration) -> Result<Output, KeltaError> {
     run_env(cwd, args, &[], timeout).await
 }
 
-/// [`run`] with extra environment (`GIT_INDEX_FILE`, ...).
 pub async fn run_env(
     cwd: &Path,
     args: &[&str],
@@ -74,7 +69,6 @@ pub async fn run_env(
         cmd.env(k, v);
     }
     cmd.envs(extra.iter().copied());
-    // Never let a GUI askpass pop up.
     cmd.env_remove("GIT_ASKPASS").env_remove("SSH_ASKPASS");
     let mut child = cmd.spawn().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
@@ -103,7 +97,6 @@ pub async fn run_env(
         let status = child.wait().await;
         (status, so, se)
     };
-    // one-shot: per-invocation deadline (armed by this git call, dropped when it finishes).
     match tokio::time::timeout(timeout, work).await {
         Ok((status, so, se)) => {
             let status = status.map_err(|e| KeltaError::internal(format!("git wait failed: {e}")))?;
@@ -122,12 +115,10 @@ pub async fn run_env(
     }
 }
 
-/// Run and require exit 0 (stderr in the error message).
 pub async fn run_ok(cwd: &Path, args: &[&str], timeout: Duration) -> Result<Output, KeltaError> {
     run_env_ok(cwd, args, &[], timeout).await
 }
 
-/// [`run_env`] requiring exit 0.
 pub async fn run_env_ok(
     cwd: &Path,
     args: &[&str],
@@ -146,7 +137,6 @@ pub async fn run_env_ok(
     }
 }
 
-/// `git check-ref-format --branch <name>`; returns the normalized name.
 pub async fn check_branch_name(cwd: &Path, name: &str) -> Result<String, KeltaError> {
     if name.is_empty() || name.starts_with('-') {
         return Err(KeltaError::invalid(format!("invalid branch name `{name}`")));
@@ -159,7 +149,6 @@ pub async fn check_branch_name(cwd: &Path, name: &str) -> Result<String, KeltaEr
     }
 }
 
-/// Make an arbitrary string a plausible branch name (used before `check_branch_name`).
 pub fn sanitize_branch(name: &str) -> String {
     let mut s: String =
         name.chars().map(|c| if c.is_control() || " ~^:?*[\\".contains(c) { '-' } else { c }).collect();
@@ -185,12 +174,10 @@ pub async fn ref_exists(repo: &Path, r: &str) -> Result<bool, KeltaError> {
     Ok(run(repo, &["rev-parse", "--verify", "--quiet", &spec], LOCAL_TIMEOUT).await?.ok())
 }
 
-/// One entry of `git worktree list --porcelain`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Worktree {
     pub path: PathBuf,
     pub head: Option<String>,
-    /// Short branch name (`refs/heads/` stripped).
     pub branch: Option<String>,
     pub bare: bool,
     pub prunable: bool,
@@ -243,17 +230,14 @@ pub fn same_path(a: &Path, b: &Path) -> bool {
     canon(a) == canon(b)
 }
 
-/// Worktree registered at `path`, if any.
 pub async fn worktree_at(repo: &Path, path: &Path) -> Result<Option<Worktree>, KeltaError> {
     Ok(worktrees(repo).await?.into_iter().find(|w| same_path(&w.path, path)))
 }
 
-/// Worktree that has `branch` checked out, if any.
 pub async fn worktree_for_branch(repo: &Path, branch: &str) -> Result<Option<Worktree>, KeltaError> {
     Ok(worktrees(repo).await?.into_iter().find(|w| w.branch.as_deref() == Some(branch)))
 }
 
-/// `git fetch <remote> <refspec>…` with a timeout.
 pub async fn fetch(
     repo: &Path,
     remote: &str,
@@ -281,7 +265,6 @@ async fn worktree_guard(repo: &Path) -> tokio::sync::OwnedMutexGuard<()> {
     lock.lock_owned().await
 }
 
-/// `git worktree add` (new branch from `start`, or existing `branch` when `start` is `None`).
 pub async fn worktree_add(
     repo: &Path,
     path: &Path,
@@ -323,7 +306,6 @@ pub async fn worktree_prune(repo: &Path) -> Result<(), KeltaError> {
     run_ok(repo, &["worktree", "prune"], LOCAL_TIMEOUT).await.map(|_| ())
 }
 
-/// `git status --porcelain` paths (tracked changes + untracked, ignored files excluded).
 pub async fn dirty_files(worktree: &Path) -> Result<Vec<String>, KeltaError> {
     let out =
         run_ok(worktree, &["status", "--porcelain=v1", "-z", "--untracked-files=all"], LOCAL_TIMEOUT).await?;
@@ -351,7 +333,6 @@ pub async fn snapshot(worktree: &Path, refname: &str) -> Result<String, KeltaErr
         let out = run_ok(worktree, &["rev-parse", "--git-path", &name], LOCAL_TIMEOUT).await?;
         Ok::<_, KeltaError>(worktree.join(out.stdout.trim()))
     };
-    // A unique name: a Stop and a Mark reviewed may snapshot the same worktree at once.
     let tmp_name = format!("kelta-snapshot-{}.index", uuid::Uuid::new_v4().simple());
     let (index, tmp) = (git_path("index".into()).await?, git_path(tmp_name).await?);
     match std::fs::copy(&index, &tmp) {
@@ -385,13 +366,10 @@ pub async fn snapshot(worktree: &Path, refname: &str) -> Result<String, KeltaErr
     res
 }
 
-/// Is `path` tracked in the index of `worktree`?
 pub async fn is_tracked(worktree: &Path, path: &str) -> Result<bool, KeltaError> {
     Ok(run(worktree, &["ls-files", "--error-unmatch", "--", path], LOCAL_TIMEOUT).await?.ok())
 }
 
-/// Commits on HEAD that neither a remote-tracking ref nor the local `base` branch contains
-/// (`base` keeps a repo without a remote from counting its whole history).
 pub async fn unpushed_count(worktree: &Path, base: &str) -> Result<u32, KeltaError> {
     let base = format!("refs/heads/{base}");
     let args = ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", "--remotes", &base];
@@ -399,8 +377,6 @@ pub async fn unpushed_count(worktree: &Path, base: &str) -> Result<u32, KeltaErr
     Ok(out.stdout.trim().parse().unwrap_or(0))
 }
 
-/// HEAD's changes are already in `target` (squash/rebase merge): merging HEAD into it is a no-op.
-/// shortcut: false when `target` later rewrote the same lines (conflict), the user then forces.
 pub async fn changes_merged(worktree: &Path, target: &str) -> Result<bool, KeltaError> {
     let out = run(worktree, &["merge-tree", "--write-tree", target, "HEAD"], LOCAL_TIMEOUT).await?;
     if !out.ok() {
@@ -410,14 +386,12 @@ pub async fn changes_merged(worktree: &Path, target: &str) -> Result<bool, Kelta
     Ok(out.stdout.lines().next() == Some(tree.stdout.trim()))
 }
 
-/// `git log --oneline` of HEAD's commits not in `base`, newest first, at most `max`.
 pub async fn log_since(worktree: &Path, base: &str, max: usize) -> Result<Vec<String>, KeltaError> {
     let (n, range) = (format!("-{max}"), format!("{base}..HEAD"));
     let out = run_ok(worktree, &["log", "--oneline", "--no-decorate", &n, &range], LOCAL_TIMEOUT).await?;
     Ok(out.stdout.lines().map(str::to_owned).collect())
 }
 
-/// `(ahead, behind)` of HEAD relative to `upstream`.
 pub async fn ahead_behind(worktree: &Path, upstream: &str) -> Result<(u32, u32), KeltaError> {
     let range = format!("HEAD...{upstream}");
     let out = run_ok(worktree, &["rev-list", "--left-right", "--count", &range], LOCAL_TIMEOUT).await?;
@@ -425,14 +399,12 @@ pub async fn ahead_behind(worktree: &Path, upstream: &str) -> Result<(u32, u32),
     Ok((it.next().unwrap_or(0), it.next().unwrap_or(0)))
 }
 
-/// `git rev-parse` of a commit-ish (`None` when it does not resolve).
 pub async fn rev(worktree: &Path, r: &str) -> Result<Option<String>, KeltaError> {
     let spec = format!("{r}^{{commit}}");
     let out = run(worktree, &["rev-parse", "--verify", "--quiet", &spec], LOCAL_TIMEOUT).await?;
     Ok(out.ok().then(|| out.stdout.trim().to_owned()))
 }
 
-/// `git merge-base --is-ancestor <a> <b>`.
 pub async fn is_ancestor(worktree: &Path, a: &str, b: &str) -> Result<bool, KeltaError> {
     let out = run(worktree, &["merge-base", "--is-ancestor", a, b], LOCAL_TIMEOUT).await?;
     match out.code {
@@ -456,14 +428,12 @@ pub async fn in_head_reflog(worktree: &Path, sha: &str) -> Result<bool, KeltaErr
         }))
 }
 
-/// `git rev-list --count <args>`.
 pub async fn count(worktree: &Path, args: &[&str]) -> Result<u32, KeltaError> {
     let mut a = vec!["rev-list", "--count"];
     a.extend_from_slice(args);
     Ok(run_ok(worktree, &a, LOCAL_TIMEOUT).await?.stdout.trim().parse().unwrap_or(0))
 }
 
-/// A stopped rebase of `worktree`: `(conflicted files, step, total)`; `None` when no rebase runs.
 pub async fn rebase_progress(worktree: &Path) -> Result<Option<(Vec<PathBuf>, u32, u32)>, KeltaError> {
     let mut dir = None;
     for name in ["rebase-merge", "rebase-apply"] {
@@ -483,8 +453,6 @@ pub async fn rebase_progress(worktree: &Path) -> Result<Option<(Vec<PathBuf>, u3
     Ok(Some((files, step, total)))
 }
 
-/// `(files, insertions, deletions)` from the merge base of HEAD and `base` to the working tree, so
-/// uncommitted work counts; untracked files count in `files` only. Zeros when there is no merge base.
 pub async fn diffstat(worktree: &Path, base: &str) -> Result<(u32, u32, u32), KeltaError> {
     let mb = run(worktree, &["merge-base", base, "HEAD"], LOCAL_TIMEOUT).await?;
     if !mb.ok() {
@@ -504,14 +472,12 @@ pub async fn diffstat(worktree: &Path, base: &str) -> Result<(u32, u32, u32), Ke
     Ok((files, ins, del))
 }
 
-/// `git rev-parse --git-common-dir` as an absolute path.
 pub async fn common_dir(repo: &Path) -> Result<PathBuf, KeltaError> {
     let out = run_ok(repo, &["rev-parse", "--git-common-dir"], LOCAL_TIMEOUT).await?;
     let p = PathBuf::from(out.stdout.trim());
     Ok(if p.is_absolute() { p } else { repo.join(p) })
 }
 
-/// Append `pattern` to `<common-dir>/info/exclude` unless already present.
 pub async fn ensure_excluded(repo: &Path, pattern: &str) -> Result<(), KeltaError> {
     let info = common_dir(repo).await?.join("info");
     std::fs::create_dir_all(&info).map_err(|e| KeltaError::internal(format!("{}: {e}", info.display())))?;
@@ -529,20 +495,17 @@ pub async fn ensure_excluded(repo: &Path, pattern: &str) -> Result<(), KeltaErro
     std::fs::write(&file, text).map_err(|e| KeltaError::internal(format!("{}: {e}", file.display())))
 }
 
-/// `git branch -d|-D <branch>`.
 pub async fn delete_branch(repo: &Path, branch: &str, force: bool) -> Result<(), KeltaError> {
     run_ok(repo, &["branch", if force { "-D" } else { "-d" }, branch], LOCAL_TIMEOUT).await.map(|_| ())
 }
 
-/// Subject of the last commit on HEAD.
 pub async fn last_subject(worktree: &Path) -> Result<String, KeltaError> {
     Ok(run_ok(worktree, &["log", "-1", "--format=%s"], LOCAL_TIMEOUT).await?.stdout.trim().to_owned())
 }
 
-/// The first tag (oldest, then lowest version) whose history has `sha`; None when none does or `sha` is not known here.
 pub async fn first_tag_containing(repo: &Path, sha: &str) -> Result<Option<String>, KeltaError> {
     if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Ok(None); // host data: never passed to git as an option
+        return Ok(None);
     }
     let o =
         run(repo, &["tag", "--contains", sha, "--sort=version:refname", "--sort=creatordate"], LOCAL_TIMEOUT)
@@ -552,7 +515,6 @@ pub async fn first_tag_containing(repo: &Path, sha: &str) -> Result<Option<Strin
         .flatten())
 }
 
-/// Untracked paths (non-ignored and ignored), fully-untracked directories collapsed (`dir/`).
 pub async fn untracked_candidates(repo: &Path) -> Result<Vec<String>, KeltaError> {
     let mut out = Vec::new();
     for extra in [&[][..], &["--ignored"][..]] {

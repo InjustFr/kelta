@@ -1,7 +1,3 @@
-//! In-app updates (ARCHITECTURE §2 "Bundling"): tauri-plugin-updater driven from Rust. The channel
-//! comes from the running version. Checks run after `app_ready` and on window focus (6 h throttle),
-//! never on a timer. An update found is installed right away and runs from the next start.
-
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -16,13 +12,11 @@ use tauri_plugin_updater::UpdaterExt;
 const NIGHTLY_URL: &str = "https://github.com/InjustFr/kelta/releases/download/nightly/latest.json";
 /// GitHub's "latest" skips prereleases, so it never serves a nightly.
 const RELEASE_URL: &str = "https://github.com/InjustFr/kelta/releases/latest/download/latest.json";
-/// Focus checks wait this long after the previous check.
 const THROTTLE: Duration = Duration::from_secs(6 * 3600);
 
 struct Inner {
     state: UpdateState,
     checked_at: Option<String>,
-    /// Start of the last check (throttle; memory only).
     last: Option<Instant>,
 }
 
@@ -41,8 +35,6 @@ pub fn endpoint(channel: UpdateChannel) -> &'static str {
     }
 }
 
-/// The manifest's version is worth installing. Nightly: the manifest is the build to run, so any
-/// version other than the running one (or the one already installed). Release: a higher one.
 pub fn wanted(
     channel: UpdateChannel,
     current: &Version,
@@ -55,18 +47,15 @@ pub fn wanted(
     }
 }
 
-/// An automatic check is due: `app.updates` on and none in the last 6 h.
 pub fn due(updates: bool, last: Option<Instant>, now: Instant) -> bool {
     updates && last.is_none_or(|t| now.saturating_duration_since(t) >= THROTTLE)
 }
 
-/// The app runs from a place the updater can replace: not the dmg, not an App Translocation copy.
 pub fn writable_bundle(exe: &Path) -> bool {
     let p = exe.to_string_lossy();
     !p.starts_with("/Volumes/") && !p.contains("/AppTranslocation/")
 }
 
-/// The updater plugin is registered: release overlay (`plugins.updater`), not a debug build.
 pub fn enabled(config: &tauri::Config, debug: bool) -> bool {
     !debug && config.plugins.0.contains_key("updater")
 }
@@ -83,7 +72,6 @@ fn unsupported(app: &AppHandle) -> Option<&'static str> {
     }
 }
 
-/// Ready is sticky: once installed, only a newer install replaces it.
 fn set(inner: &mut Inner, next: UpdateState) {
     if !matches!(inner.state, UpdateState::Ready { .. }) || matches!(next, UpdateState::Ready { .. }) {
         inner.state = next;
@@ -106,7 +94,6 @@ pub fn status(app: &AppHandle) -> UpdateStatus {
     }
 }
 
-/// `app_ready` and window focus: check in the background when due.
 pub fn auto_check(app: &AppHandle) {
     let updates = crate::window::core(app).is_some_and(|c| c.config().effective(None).app.updates);
     if !due(updates, STATE.lock().last, Instant::now()) {
@@ -116,7 +103,6 @@ pub fn auto_check(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { check_and_install(&app).await });
 }
 
-/// Check, then download, verify and install. Returns at once when a check is already running.
 pub async fn check_and_install(app: &AppHandle) {
     if unsupported(app).is_some() || RUNNING.swap(true, Ordering::SeqCst) {
         return;
@@ -140,7 +126,6 @@ pub async fn check_and_install(app: &AppHandle) {
         time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).ok();
     drop(inner);
     RUNNING.store(false, Ordering::SeqCst);
-    // The banner reads the status when told: a background check ends after its first read.
     let _ = app.emit("kelta://update", ());
 }
 

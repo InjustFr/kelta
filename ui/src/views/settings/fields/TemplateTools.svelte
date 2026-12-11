@@ -1,6 +1,4 @@
 <script lang="ts">
-  // A template field's Insert menu and live example (#479): wraps the field's input (`children`, found by
-  // `id`), inserts a placeholder at its cursor and shows the core's rendering for the sample ticket KEL-214.
   import { tick, type Snippet } from 'svelte';
 
   import type { TemplatePreview } from '$lib/gen';
@@ -13,11 +11,8 @@
   import { PLACEHOLDER_GROUPS } from '../lib/placeholders';
 
   interface Props {
-    /** Id of the wrapped input. */
     id: string;
-    /** Settings path: a branch name or worktree folder renders exactly as Start work makes it. */
     path: string;
-    /** The field's text; drafts typed into the input are followed too. */
     value: string;
     readonly?: boolean;
     children: Snippet;
@@ -26,7 +21,6 @@
 
   const input = () => document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
 
-  // Follows the field's text and the drafts typed into the input.
   let text = $derived(value);
   $effect(() => {
     const el = input();
@@ -62,7 +56,6 @@
   );
 
   let menu = $state<{ x: number; y: number } | null>(null);
-  // Where the caret goes back once the save that disabled the input is over (Field: readonly while saving).
   let caret = -1;
   function restore(): void {
     const el = input();
@@ -80,8 +73,8 @@
     if (!el) return;
     const at = el.selectionStart ?? el.value.length;
     el.value = el.value.slice(0, at) + token + el.value.slice(el.selectionEnd ?? at);
-    el.dispatchEvent(new Event('input', { bubbles: true })); // the field's draft follows
-    el.dispatchEvent(new Event('change', { bubbles: true })); // and commits, as on blur
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
     caret = at + token.length;
     await tick();
     restore();

@@ -1,6 +1,3 @@
-//! Plugin screens: instances (`plugin_screen_open/close`), the `plugin_call` dispatch to `CoreApi`
-//! behind the permission gate (PLUGINS §7), and the relay of granted bus events to screens.
-
 use globset::GlobMatcher;
 use kelta_proto::codehost::{ReviewKind, ReviewRef};
 use kelta_proto::error::KeltaError;
@@ -23,7 +20,6 @@ use crate::PluginHost;
 use crate::matcher;
 use crate::perms::{self, Granted};
 
-/// One open screen instance.
 #[derive(Debug, Clone)]
 pub(crate) struct Screen {
     pub plugin: PluginId,
@@ -32,14 +28,10 @@ pub(crate) struct Screen {
     pub subscriptions: Vec<(String, GlobMatcher)>,
 }
 
-/// Max `net.fetch` response body (PLUGINS §7).
 pub const NET_FETCH_CAP: usize = 5 * 1024 * 1024;
-/// `kv.*` limits (PLUGINS §7): key bytes, one value's JSON bytes, keys + values of one plugin.
 pub const KV_KEY_CAP: usize = 256;
 pub const KV_VALUE_CAP: usize = 64 * 1024;
 pub const KV_QUOTA: usize = 1024 * 1024;
-/// Host-reserved `kv` prefix: `{prefix}/{key}` holds a value the plugin wrote through
-/// `settings.set` (#331). One entry per key: a single upsert, so concurrent calls cannot lose a mark.
 pub(crate) const PLUGIN_SET_KEY: &str = "$kelta/settings.set";
 
 #[derive(Deserialize)]
@@ -73,7 +65,6 @@ fn to_value<T: serde::Serialize>(v: T) -> Result<Value, KeltaError> {
     Ok(serde_json::to_value(v)?)
 }
 
-/// A work item without the fields private to the Claude / nvim integration.
 fn public_work(w: WorkItem) -> Result<Value, KeltaError> {
     let mut v = to_value(w)?;
     if let Some(o) = v.as_object_mut() {
@@ -152,7 +143,6 @@ impl PluginHost {
         })
     }
 
-    /// Open a plugin screen pane from the backend (trigger/command action, `ui.open_screen`).
     pub(crate) async fn open_screen_pane(
         &self,
         plugin: &PluginId,
@@ -210,8 +200,6 @@ impl PluginHost {
         screen.project.clone().ok_or_else(|| KeltaError::invalid("this screen is not bound to a project"))
     }
 
-    /// The project a screen reads (`None` = all): a project screen only ever its own; a global one
-    /// what it `asked` for (`Some(None)` = all), else the project it was opened in.
     fn read_scope(
         &self,
         screen: &Screen,
@@ -386,7 +374,6 @@ impl PluginHost {
                 Ok(Value::Null)
             }
             PluginMethod::WorkList => {
-                // absent = the screen's project, `null` = every project (global screens only)
                 let asked = match params.get("project") {
                     None => None,
                     Some(v) => Some(serde_json::from_value::<Option<ProjectId>>(v.clone())?),
@@ -545,7 +532,6 @@ impl PluginHost {
                     .wiring()
                     .settings_writer
                     .ok_or_else(|| KeltaError::unsupported("settings.set is not available"))?;
-                // Marked before the write: `secret_ref` refuses a value the plugin chose (#331).
                 let mark = serde_json::to_string(&q.value)?;
                 let mark_key = format!("{PLUGIN_SET_KEY}/{}", q.key);
                 let _serialized = self.settings_set.lock().await;
@@ -567,7 +553,6 @@ impl PluginHost {
                     secret_headers: std::collections::BTreeMap<String, SecretHeader>,
                 }
                 let q: Q = p(method, params)?;
-                // Without its entry a setting name would be read as a raw SecretRef: refuse.
                 let entry = self.registry().get(screen.plugin.as_str()).cloned();
                 if entry.is_none() && !q.secret_headers.is_empty() {
                     return Err(KeltaError::not_found(format!("plugin {}", screen.plugin)));
@@ -590,7 +575,6 @@ impl PluginHost {
                     json!({ "status": resp.status, "headers": resp.headers, "body": resp.body, "body_base64": resp.body_base64 }),
                 )
             }
-            // Namespaced by `screen.plugin` (host-side, never from params).
             PluginMethod::KvGet => {
                 let key = p::<KvKey>(method, params)?.checked()?;
                 let v = self.grant_store().kv_get(&screen.plugin, &key).await?;
@@ -698,13 +682,11 @@ impl PluginHost {
                     text: String,
                 }
                 let q: Q = p(method, params)?;
-                // Approved here; the screen host performs the write with `clipboard_write`.
                 Ok(json!({ "approved": true, "text": q.text }))
             }
         }
     }
 
-    /// `"k9s"` from plugin `tools-pack` → `tools-pack/k9s` when that exists.
     fn qualify_tool(&self, plugin: &PluginId, id: &str) -> ToolId {
         if id.contains('/') {
             return ToolId::new(id);
@@ -717,7 +699,6 @@ impl PluginHost {
         }
     }
 
-    /// Spawn a session (`sessions.spawn` / `spawn_session` action): template via ctl, or a command.
     pub(crate) async fn spawn_session(
         &self,
         project: &ProjectId,
@@ -769,7 +750,6 @@ impl PluginHost {
         to_value(session)
     }
 
-    /// Focus a project (ctl) and/or a session (layout focus).
     pub(crate) async fn focus(
         &self,
         project: Option<ProjectId>,
@@ -796,7 +776,6 @@ impl PluginHost {
         Ok(())
     }
 
-    /// Relay a bus event to screens subscribed (and granted `events:<glob>`).
     pub(crate) async fn relay_to_screens(&self, ev: &BusEvent) {
         let targets: Vec<(ScreenInstanceId, PluginId)> = self
             .screens
@@ -824,10 +803,8 @@ impl PluginHost {
     }
 }
 
-/// Bytes for `send_keys` / `sessions.send_text` (bracketed paste by default).
 pub(crate) fn keys_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     if bracketed {
-        // Until stable: one pass over `\x1b[2\x1b[201~01~` would reassemble a closing marker.
         let mut clean = text.to_owned();
         while clean.contains("\x1b[201~") {
             clean = clean.replace("\x1b[201~", "");
@@ -838,7 +815,6 @@ pub(crate) fn keys_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     }
 }
 
-/// Fill missing top-level keys from `properties.*.default`.
 pub(crate) fn apply_schema_defaults(values: &mut Value, schema: &Value) {
     if !values.is_object() {
         *values = json!({});
@@ -857,12 +833,10 @@ pub(crate) fn apply_schema_defaults(values: &mut Value, schema: &Value) {
     }
 }
 
-/// `x-kelta-secret` property of a plugin settings schema (its value is a SecretRef).
 pub(crate) fn is_secret_prop(prop: &Value) -> bool {
     prop.get("x-kelta-secret").and_then(Value::as_bool) == Some(true)
 }
 
-/// `settings.get`: a set secret key reads `"***"`, an unset one is omitted.
 pub(crate) fn mask_secrets(values: &mut Value, schema: &Value) {
     let (Some(props), Value::Object(m)) = (schema.get("properties").and_then(Value::as_object), values)
     else {
@@ -880,9 +854,6 @@ pub(crate) fn mask_secrets(values: &mut Value, schema: &Value) {
     }
 }
 
-/// Effective settings without secrets (`settings.read`): accounts' secret refs, plugin `x-kelta-secret` settings, every `env`,
-/// `headers` and `secret_headers` map (tools, triggers, terminal, project), and tool URLs marked
-/// `url_is_secret`.
 fn non_secret_settings(s: &kelta_proto::settings::Settings, reg: &crate::registry::Registry) -> Value {
     fn scrub(v: &mut Value) {
         match v {
@@ -907,7 +878,6 @@ fn non_secret_settings(s: &kelta_proto::settings::Settings, reg: &crate::registr
         }
     }
     scrub(&mut v);
-    // Plugin-declared secrets (`x-kelta-secret`): drop the SecretRef of every plugin.
     for e in &reg.entries {
         let props = e.settings_schema.as_ref().and_then(|s| s.get("properties")).and_then(Value::as_object);
         if let (Some(props), Some(Value::Object(ns))) =

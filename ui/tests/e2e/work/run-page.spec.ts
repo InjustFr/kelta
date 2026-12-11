@@ -1,4 +1,3 @@
-// The page of a workflow run (#901): subject, PR, checks, timeline, decisions and failure, from the run contract alone.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS } from '../shell/helpers';

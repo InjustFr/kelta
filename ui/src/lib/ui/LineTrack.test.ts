@@ -39,7 +39,7 @@ describe('LineTrack (#650)', () => {
     const { q } = draw({ at: 'plan', state: 'needs' });
     expect(q('.lamp')!.style.fill).toBe('var(--signal-mark)');
     expect(q('.ahead')).toBeNull();
-    expect(q('.travelled')).toBeNull(); // at Plan nothing is travelled yet
+    expect(q('.travelled')).toBeNull();
   });
 
   it('failed: a 3×16 red bar where it stopped', () => {

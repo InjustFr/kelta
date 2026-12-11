@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The stage block at the top of the Info drawer (#582): with `app.tracker_views` on, why in one sentence,
-  // the stage track and the primary step (moved from the work tab's strip, #428, #576).
   import { t } from '$lib/i18n/index.svelte';
 
   import { projects, settings, work } from '$lib/stores';
@@ -18,7 +16,6 @@
   const phase = $derived(item ? phaseNow(item) : null);
   const head = $derived(item && phase ? workHeader(item, phase, prOf(item)) : null);
   const primaryBlocked = $derived(item && phase?.primary ? blockedReason(phase.primary, item, phase) : null);
-  // ⌘↵ runs the primary from any pane (#441): the button shows the chord, its tooltip spells it out.
   const startChord = $derived(chordFor('work.start'));
   const primaryTip = $derived(
     startChord && phase
@@ -79,7 +76,6 @@
     color: var(--k-fg-muted);
   }
 
-  /* Room for the six names in French and German (~240px, #438, DESIGN §6.14); 300px leaves the text block room above the 640px drop. */
   .stage {
     flex: 1 1 100%;
     min-width: 0;
@@ -90,7 +86,6 @@
     flex: none;
   }
 
-  /* A long primary label ("Retry …") ellipsises instead of pushing the strip out. */
   .primary :global(.k-button) {
     max-width: 28ch;
   }

@@ -1,11 +1,3 @@
-//! OAuth 2.0 device authorization grant (RFC 8628) for GitHub and GitLab, and the refresh of
-//! expiring tokens (SETTINGS §5). Tokens go straight to the secret backend: never logged, never
-//! returned. Only the user code and the verification URL leave this module.
-//!
-//! An OAuth account (`auth = "oauth"`) keeps, at `<secret>.oauth`, a JSON [`Grant`]: client id,
-//! token URL, access token, refresh token and expiry, written as one entry so a rotated refresh
-//! token is never stored apart from its access token. A copy of the access token sits at `secret`.
-
 use std::time::Duration;
 
 use kelta_proto::api::SecretResolver;
@@ -20,15 +12,12 @@ use crate::HttpClient;
 use crate::ctx::map_reqwest_error;
 
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
-/// Refresh this long before the access token expires.
 const REFRESH_MARGIN_SECS: i64 = 60;
 
 /// Serializes refreshes: GitLab rotates refresh tokens, so two concurrent refreshes would revoke
 /// each other.
 static REFRESH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// Web root of the account: GitHub's API host maps to `github.com`, GHE drops `/api/v3`,
-/// GitLab drops `/api/v4`.
 fn web_root(kind: AccountKind, base_url: &str) -> Result<String, KeltaError> {
     let base = base_url.trim().trim_end_matches('/');
     let root = match kind {
@@ -40,13 +29,11 @@ fn web_root(kind: AccountKind, base_url: &str) -> Result<String, KeltaError> {
     Ok(root.to_owned())
 }
 
-/// The host `oauth.client_ids` is keyed by (`github.com`, `gitlab.com`, `gitlab.acme.example`).
 pub fn client_host(kind: AccountKind, base_url: &str) -> Result<String, KeltaError> {
     crate::util::url_host(&web_root(kind, base_url)?)
         .ok_or_else(|| KeltaError::invalid(format!("invalid server URL `{base_url}`")))
 }
 
-/// A started device authorization. The device code never leaves the backend.
 #[derive(Debug)]
 pub struct DeviceAuth {
     pub user_code: String,
@@ -57,12 +44,10 @@ pub struct DeviceAuth {
     grant: Grant,
 }
 
-/// Stored at `<secret>.oauth`.
 #[derive(Serialize, Deserialize)]
 struct Grant {
     client_id: String,
     token_url: String,
-    /// `None` in grants written before it moved here: the token is then read from `secret`.
     #[serde(default)]
     access_token: Option<String>,
     refresh_token: Option<String>,
@@ -82,7 +67,6 @@ impl Grant {
     }
 }
 
-/// Every field any of the three endpoints may answer (RFC 8628 §3.2, §3.5; RFC 6749 §5).
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Resp {
@@ -105,7 +89,6 @@ fn sign_in_again(why: &str) -> KeltaError {
     KeltaError::needs_auth(format!("{why}: sign in again"))
 }
 
-/// The derived ref holding the [`Grant`] of an OAuth secret.
 pub fn grant_ref(secret: &SecretRef) -> SecretRef {
     SecretRef::new(format!("{}.oauth", secret.as_str()))
 }
@@ -128,8 +111,6 @@ async fn post_form<T: DeserializeOwned>(
     let body = res.bytes().await.map_err(map_reqwest_error)?;
     serde_json::from_slice(&body).map_err(|_| {
         let msg = format!("unexpected answer from {} (HTTP {status})", kelta_proto::redact::redact_url(url));
-        // a 5xx, timeout or rate-limit page is transient (Upstream keeps the device flow polling);
-        // another non-JSON 4xx (wrong server URL, a proxy login page) will not get better
         if status >= 500 || matches!(status, 408 | 429) {
             KeltaError::upstream(msg)
         } else {
@@ -151,7 +132,6 @@ fn oauth_error(r: &Resp) -> KeltaError {
     KeltaError::new(ErrorCode::Upstream, format!("sign-in failed: {code}{desc}{hint}"))
 }
 
-/// Ask for a device code (RFC 8628 §3.1). `base_url` is the account's (API) base URL.
 pub async fn device_start(
     http: &HttpClient,
     kind: AccountKind,
@@ -160,7 +140,6 @@ pub async fn device_start(
 ) -> Result<DeviceAuth, KeltaError> {
     let root = web_root(kind, base_url)?;
     let (device_url, token_url, scope) = match kind {
-        // scopes = what the providers call: issues/PRs, org teams, Projects v2 status moves
         AccountKind::Github => (
             format!("{root}/login/device/code"),
             format!("{root}/login/oauth/access_token"),
@@ -193,7 +172,6 @@ pub async fn device_start(
     })
 }
 
-/// Poll until the user answers (RFC 8628 §3.4-3.5), then store the tokens at `secret`.
 pub async fn device_finish(
     http: &HttpClient,
     secrets: &dyn SecretResolver,
@@ -204,7 +182,6 @@ pub async fn device_finish(
     let deadline = Instant::now() + Duration::from_secs(auth.expires_in);
     let mut interval = auth.interval;
     loop {
-        // one-shot: RFC 8628 wait between polls, re-armed only while the user has not answered
         tokio::time::sleep(Duration::from_secs(interval)).await;
         if Instant::now() >= deadline {
             return Err(expired());
@@ -236,8 +213,6 @@ pub async fn device_finish(
     }
 }
 
-/// Write the grant (access + refresh token in one entry), then the access token copy at `secret`.
-/// Returns the access token.
 async fn store(
     secrets: &dyn SecretResolver,
     secret: &SecretRef,
@@ -267,9 +242,6 @@ async fn read_grant(secrets: &dyn SecretResolver, secret: &SecretRef, ctx: &Secr
     serde_json::from_str(blob.expose()).ok()
 }
 
-/// For an OAuth secret: the grant's access token, refreshed first when it expires within a minute.
-/// `None` when the grant holds no token (no grant, e.g. a token stored by hand, or an older grant):
-/// the caller then reads `secret`. A failed refresh is `NeedsAuth`.
 pub async fn refreshed(
     http: &HttpClient,
     secrets: &dyn SecretResolver,
@@ -281,7 +253,6 @@ pub async fn refreshed(
         g => return Ok(g.and_then(|g| g.access_token).map(Secret::new)),
     }
     let _one_at_a_time = REFRESH.lock().await;
-    // another request may have refreshed while this one waited
     let grant = match read_grant(secrets, secret, ctx).await {
         Some(g) if g.expiring() => g,
         g => return Ok(g.and_then(|g| g.access_token).map(Secret::new)),
@@ -294,11 +265,9 @@ pub async fn refreshed(
         ("grant_type", "refresh_token"),
         ("refresh_token", refresh_token),
     ];
-    // offline or a 5xx page: the refresh token is still good, the next request retries
     let r: Resp = post_form(http, &grant.token_url, &form).await?;
     if let Some(code) = &r.error {
         tracing::warn!(error = %code, "oauth refresh refused");
-        // the cached grant may be a stale copy (rotated refresh token): re-read the store next time
         secrets.invalidate(&grant_ref(secret));
         return Err(sign_in_again("the OAuth token could not be refreshed"));
     }

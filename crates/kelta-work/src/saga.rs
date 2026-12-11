@@ -1,11 +1,3 @@
-//! Start-work saga (SPEC §3.1 step 2): journaled, idempotent steps with Retry/Skip.
-//!
-//! Every step is recorded in `WorkStore` (`work_steps`) before and after it runs; the plan and the
-//! side effects already performed live in a small journal file `<data>/work/<id>.json` (0600). A
-//! resumed saga skips `done`/`skipped` steps and every step re-checks the world before acting
-//! (existing worktree, sessions of this work item, tracker effects already applied), so a crash after
-//! any step never duplicates worktrees, sessions or tracker calls.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -33,11 +25,9 @@ use crate::plan::{self, TicketSnap};
 use crate::template::{Ctx, Mode, render, render_shell, shell_quote, shell_words, slugify};
 use crate::{WorkService, editor, files, git};
 
-/// Default PTY size for sessions spawned before a view attaches (resized on attach).
 pub(crate) const COLS: u16 = 120;
 pub(crate) const ROWS: u16 = 40;
 
-/// Saga context persisted next to the work item.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Journal {
     pub plan: Option<StartWorkPlan>,
@@ -46,36 +36,25 @@ pub(crate) struct Journal {
     pub claude_run: Option<PathBuf>,
     pub editor_run: Option<PathBuf>,
     pub editor_session_file: Option<PathBuf>,
-    /// Kelta session id we asked core to use for Claude (mcp/hook URLs).
     pub claude_sid_hint: Option<SessionId>,
     pub claude_session: Option<SessionId>,
-    /// Template leaf index → session (editor / shell leaves).
     pub sessions: BTreeMap<usize, SessionId>,
     pub setup_session: Option<SessionId>,
     pub progress_pane: bool,
     pub arranged: bool,
     pub worktree_created: bool,
     pub http_port: Option<u16>,
-    /// Worktree-relative files `include_files` copied (finish may delete only these).
     #[serde(default)]
     pub include_copies: Vec<String>,
-    /// SHA-256 of each include copy at copy time: Finish compares the copy to it, not to the main checkout.
     #[serde(default)]
     pub include_hashes: BTreeMap<String, String>,
-    /// Tracker side effects done (`assign`, `transition` on success; `comment` once attempted); a flow
-    /// step's as `<step>:transition` / `<step>:comment` (#461); `entered` once this item entered the
-    /// ticket's start step, so its Retry runs the start effects and siblings do not (#466).
     pub effects_done: BTreeSet<String>,
-    /// A prompt for Claude held while it works, delivered on its next `Stop` (`deliver_prompt`).
     #[serde(default)]
     pub pending_prompt: Option<String>,
-    /// `head sha:failed check names` the `fix_checks` trigger action last sent (once per failure).
     #[serde(default)]
     pub checks_sent: Option<String>,
-    /// The Claude of the Kelta-started run this item adopted (`adopt_run`, #491): Finish leaves it running, as before.
     #[serde(default)]
     pub run_session: Option<SessionId>,
-    /// Where the item's Claude runs when not the worktree: the adopted run's cwd, so `--resume` finds its conversation.
     #[serde(default)]
     pub claude_cwd: Option<PathBuf>,
 }
@@ -86,7 +65,6 @@ impl Journal {
     }
 }
 
-/// Resolved project/repo/settings for one work item.
 pub(crate) struct Env {
     pub core: Arc<dyn CoreApi>,
     pub project: ProjectInfo,
@@ -107,12 +85,10 @@ fn repo_of(project: &ProjectInfo, id: &str) -> Result<RepoInfo, KeltaError> {
         .ok_or_else(|| KeltaError::not_found(format!("repo {id} in project {}", project.id)))
 }
 
-/// The state a work item settles in once its saga has run.
 fn started_state(item: &WorkItem) -> WorkState {
     if item.pr_url.is_some() { WorkState::PrOpen } else { WorkState::Active }
 }
 
-/// Await `session.exited` for `sid` (subscribe *before* the session can exit).
 pub(crate) async fn await_exit(
     core: &Arc<dyn CoreApi>,
     rx: &mut broadcast::Receiver<BusEvent>,
@@ -125,7 +101,6 @@ pub(crate) async fn await_exit(
     if let Some(code) = exited(core) {
         return Ok(code);
     }
-    // one-shot: bounded wait for this session's exit (armed by the spawn that preceded it).
     let wait = async {
         loop {
             match rx.recv().await {
@@ -151,8 +126,6 @@ pub(crate) async fn await_exit(
 }
 
 impl WorkService {
-    // ---- journal ---------------------------------------------------------------------------
-
     pub(crate) fn journal_path(&self, id: &WorkItemId) -> PathBuf {
         self.dirs.data.join("work").join(format!("{}.json", id.as_str()))
     }
@@ -172,8 +145,6 @@ impl WorkService {
         files::write_private(&path, &serde_json::to_vec_pretty(j)?)
     }
 
-    /// `save_journal` from a copy loaded a while ago: a message held / checks sent meanwhile (not
-    /// under the item lock) are newer than that copy, so they are kept.
     pub(crate) fn save_journal_fresh(&self, id: &WorkItemId, j: &mut Journal) -> Result<(), KeltaError> {
         let cur = self.load_journal(id);
         (j.pending_prompt, j.checks_sent) = (cur.pending_prompt, cur.checks_sent);
@@ -188,7 +159,6 @@ impl WorkService {
         Ok(Env { core, project, repo, settings })
     }
 
-    /// Placeholder context for a work item (SETTINGS §6).
     pub(crate) fn item_ctx(&self, env: &Env, item: &WorkItem, j: &Journal) -> Ctx {
         let mut c = plan::base_ctx(&env.project, Some(&env.repo), &self.dirs);
         c.set("worktree", item.worktree.to_string_lossy().into_owned());
@@ -197,7 +167,6 @@ impl WorkService {
         if let Some(WorkSource::Branch { task: Some(task), .. }) = j.plan.as_ref().map(|p| &p.source) {
             c.set("task", task.clone());
         }
-        // `editor.review_args`: own work diffs merge base to working tree, a review the PR's commits.
         let range = format!("{}/{}", env.repo.remote, item.base);
         c.set("range", if item.kind == WorkKind::Review { format!("{range}...HEAD") } else { range });
         if let Some(t) = &j.ticket {
@@ -222,7 +191,6 @@ impl WorkService {
         c
     }
 
-    /// Tab title: `KEY title`, `PR #n title`, `wip title` (scratch) or the branch.
     pub(crate) fn tab_title(item: &WorkItem, j: &Journal) -> String {
         if let Some(t) = &j.ticket {
             return format!("{} {}", t.key, t.title);
@@ -242,29 +210,21 @@ impl WorkService {
         }
     }
 
-    // ---- plan ------------------------------------------------------------------------------
-
     pub(crate) async fn build_plan(
         &self,
         project_id: &ProjectId,
         source: WorkSource,
         repo_hint: Option<String>,
         another: bool,
-        // The ticket's [[sources]] id (Core's hint), whose `status_map` / `work.on_start` give the start effects (#466).
         ticket_source: Option<&str>,
     ) -> Result<StartWorkPlan, KeltaError> {
-        // A ticket or PR resumes its work item where it lives, across projects. Branch sources
-        // stay per project, the same `wip/` name can exist in two repos. `another` (a ticket only,
-        // #456) plans a new item beside the ticket's unfinished ones.
         let core = self.api()?;
         if !another && !matches!(source, WorkSource::Branch { .. }) {
             let all = self.store.list_items(None).await?;
-            // Skip a work item whose project was removed (or has no repository): start in the requested one.
             let hosts = |w: &&WorkItem| core.project(&w.project_id).is_some_and(|p| !p.repos.is_empty());
             if let Some(w) =
                 plan::existing_for(&all, &source).filter(|w| &w.project_id != project_id).filter(hosts)
             {
-                // The route's repo belongs to the planned project: dropped here.
                 return Box::pin(self.build_plan(&w.project_id, source, None, false, ticket_source)).await;
             }
         }
@@ -280,11 +240,9 @@ impl WorkService {
         match &source {
             WorkSource::Ticket { ticket } => {
                 let tracker = core.tracker_for(&ticket.account).await?;
-                // Core's detail: its `prs` name my open PRs on this ticket (`ticket_prs`).
                 let detail = core.ticket_get(ticket).await?;
                 let snap =
                     TicketSnap::from_ticket(&detail.ticket, tracker.branch_key(ticket), tracker.kind());
-                // No work item yet: Start work resumes the head branch of my PR naming it (#453).
                 let pr_choices = match &existing {
                     None => self.pr_choices(&core, &project, &items, &detail.prs).await,
                     Some(_) => Vec::new(),
@@ -316,12 +274,10 @@ impl WorkService {
                         let branch = plan::valid_branch(&repo.path, &raw).await?;
                         ctx.set("branch", branch.clone());
                         let path = plan::worktree_path(&settings, &ctx)?;
-                        // The PR's branch is reused, never suffixed: a suffix would not update the PR.
                         let exists = match adopt {
                             Some(_) => None,
                             None => plan::branch_exists(&repo.path, &branch).await?,
                         };
-                        // Another PR: the template's branch is a sibling's, take the next free suffix.
                         match exists {
                             Some(_) if another => {
                                 let (branch, path) = plan::suffixed(&repo.path, &branch, &path).await?;
@@ -362,10 +318,8 @@ impl WorkService {
             WorkSource::Review { review } => {
                 let host = core.code_host_for(&review.account).await?;
                 let r = host.get(review).await?.review;
-                // B2: my own PR is the work item on its head branch, never a `kelta/pr-N` checkout.
                 let existing = existing.or_else(|| plan::owner_of_pr(&items, &project, &r).cloned());
                 if existing.is_none() {
-                    // My PR adopted (or opened by Claude) in another project: plan there, no second worktree.
                     let all = self.store.list_items(None).await?;
                     let elsewhere = all.iter().filter(|w| &w.project_id != project_id).find(|w| {
                         core.project(&w.project_id).is_some_and(|p| {
@@ -378,7 +332,6 @@ impl WorkService {
                     }
                 }
                 if existing.is_none() && r.kind == ReviewKind::Authored {
-                    // Made outside Kelta: adopt its head branch as a scratch item so pushes update it.
                     let source = WorkSource::Branch { name: r.source_branch.clone(), task: None, repo: None };
                     let mut plan = Box::pin(self.build_plan(project_id, source, None, false, None)).await?;
                     plan.base = r.target_branch.clone();
@@ -450,7 +403,6 @@ impl WorkService {
                 } else {
                     git::check_branch_name(&repo.path, name.trim()).await?
                 };
-                // The resolved branch (not the possibly empty name) identifies the item.
                 let by_branch =
                     WorkSource::Branch { name: branch.clone(), task: None, repo: Some(repo_id.clone()) };
                 let existing = plan::existing_for(&items, &by_branch).cloned();
@@ -464,7 +416,6 @@ impl WorkService {
                         plan::branch_exists(&repo.path, &branch).await?,
                     ),
                 };
-                // New work item: never adopt an existing branch or item behind the user's back.
                 if task.is_some() && (existing.is_some() || exists.is_some()) {
                     let what = if existing.is_some() { "has a work item" } else { "already exists" };
                     return Err(KeltaError::conflict(format!(
@@ -491,8 +442,6 @@ impl WorkService {
         }
     }
 
-    /// My open PRs among a ticket's `prs` (key matches of the polled feeds) on a repo of `project`
-    /// that no work item owns yet (#453).
     async fn pr_choices(
         &self,
         core: &Arc<dyn CoreApi>,
@@ -507,7 +456,6 @@ impl WorkService {
             return Vec::new();
         }
         let scope = Scope::Project { id: project.id.clone() };
-        // Not mine (a review request) or not listed: Start work plans a new branch as before.
         let Ok(mine) = core.review_list(scope, ReviewKind::Authored).await else { return Vec::new() };
         mine.into_iter()
             .map(|i| i.review)
@@ -528,8 +476,6 @@ impl WorkService {
             })
             .collect()
     }
-
-    // ---- start -----------------------------------------------------------------------------
 
     pub(crate) async fn create_item(&self, mut plan: StartWorkPlan) -> Result<WorkItemId, KeltaError> {
         let env = self.env(&plan.project_id, &plan.repo_id)?;
@@ -559,7 +505,6 @@ impl WorkService {
                 (WorkKind::Branch, None, None, task.as_deref().map(plan::task_title))
             }
         };
-        // Under `start_lock`: no two new items can pick the same free block.
         let taken: Vec<u16> = self.store.list_items(None).await?.iter().filter_map(|w| w.port_base).collect();
         let port_base = plan::alloc_ports(&env.settings.ports.range, &taken, *self.port_free.lock())?;
         let mut item = WorkItem {
@@ -593,14 +538,12 @@ impl WorkService {
     pub(crate) async fn run_saga_locked(&self, id: &WorkItemId) -> Result<WorkItem, KeltaError> {
         let r = self.run_saga(id, None).await;
         self.release_slot(id);
-        // A slot may have freed while this saga ran: re-check now that the item is in the queue.
         if r.as_ref().is_ok_and(|w| matches!(w.state, WorkState::Queued { .. })) {
             self.kick_queue();
         }
         r
     }
 
-    /// `last`: stop once that step is done (MCP `link_pr` stops after `worktree`: no Claude yet).
     pub(crate) async fn run_saga(&self, id: &WorkItemId, last: Option<&str>) -> Result<WorkItem, KeltaError> {
         let mut item = self.load(id).await?;
         let mut j = self.load_journal(id);
@@ -608,7 +551,6 @@ impl WorkService {
             return Err(KeltaError::invalid(format!("work item {id} has no start journal")));
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
-        // A queued item that goes back through the saga keeps its place in the queue.
         let queued_pos = match item.state {
             WorkState::Queued { pos } => Some(pos),
             _ => None,
@@ -626,7 +568,6 @@ impl WorkService {
             if matches!(status, StepStatus::Done | StepStatus::Skipped) {
                 continue;
             }
-            // Worktree ready: the Claude half waits for a slot (#141), also when a rerun starts past claude_files.
             if i >= gate
                 && claude_pending
                 && layout::slots(&self.template_of(&env, &j).layout)
@@ -670,7 +611,6 @@ impl WorkService {
                             command: "work.retry_step".into(),
                             args: Some(serde_json::json!({ "id": id, "step": step })),
                         }),
-                        // An error naming a setting (`detail.setting`) offers to open it (#477).
                         secondary: e.detail.as_ref().and_then(|d| d.get("setting")?.as_str()).map(|k| {
                             ToastAction {
                                 label: "Open setting".into(),
@@ -683,7 +623,6 @@ impl WorkService {
                 }
             }
         }
-        // `persist` already done (a dequeued step retry): nothing else ends `Starting`.
         if item.state == WorkState::Starting {
             item.state = started_state(&item);
             self.save(&mut item).await?;
@@ -721,7 +660,6 @@ impl WorkService {
             item.state,
             WorkState::Active | WorkState::PrOpen | WorkState::Merged { .. } | WorkState::PrClosed
         ) {
-            // Re-running a finished saga step keeps the item's state afterwards.
             let state = item.state.clone();
             let mut out = self.run_saga_locked(id).await?;
             if !matches!(out.state, WorkState::Failed { .. } | WorkState::Queued { .. }) {
@@ -732,8 +670,6 @@ impl WorkService {
         }
         self.run_saga_locked(id).await
     }
-
-    // ---- steps -----------------------------------------------------------------------------
 
     async fn exec_step(
         &self,
@@ -759,7 +695,6 @@ impl WorkService {
         }
     }
 
-    /// Run a blocking pre-event through the trigger engine (or just publish it when not wired).
     pub(crate) async fn blocking(
         &self,
         core: &Arc<dyn CoreApi>,
@@ -818,7 +753,6 @@ impl WorkService {
             return Ok(r.clone());
         }
         let run = match &j.claude_run {
-            // Runtime dir wiped (reboot): recreate the same path.
             Some(r) => {
                 files::private_dir(r)?;
                 r.clone()
@@ -882,7 +816,6 @@ impl WorkService {
                 return Ok(Some(format!("fetched {spec}")));
             }
         }
-        // An adopted PR's head branch comes from the remote.
         let refs: Vec<&str> =
             if item.pr_url.is_some() { vec![&item.base, &item.branch] } else { vec![&item.base] };
         match git::fetch(repo, remote, &refs, timeout).await {
@@ -903,7 +836,6 @@ impl WorkService {
         let repo = env.repo.path.as_path();
         let detail;
         if !item.worktree.exists() {
-            // Deleted outside Kelta (Recreate): drop the stale registration first.
             git::worktree_prune(repo).await?;
         }
         if let Some(w) = git::worktree_at(repo, &item.worktree).await? {
@@ -938,8 +870,6 @@ impl WorkService {
             } else {
                 let remote_base = format!("{}/{}", env.repo.remote, item.base);
                 let remote_branch = format!("{}/{}", env.repo.remote, item.branch);
-                // Only an adopted PR or a review starts from its remote branch: a stale same-named
-                // branch (merged and not deleted, a teammate's) must not seed a new item.
                 let from_remote = item.pr_url.is_some() || item.review.is_some();
                 let start = if from_remote
                     && git::ref_exists(repo, &format!("refs/remotes/{remote_branch}")).await?
@@ -974,7 +904,6 @@ impl WorkService {
         if git::same_path(&env.repo.path, &item.worktree) {
             return Ok(Some("nothing to copy".into()));
         }
-        // Before the copies, so the main checkout's `.env` does not take the rendered file's place.
         let tmpl = env.settings.worktree.env_template.trim();
         let rendered = if tmpl.is_empty() {
             None
@@ -1027,7 +956,6 @@ impl WorkService {
             .unwrap_or_default()
     }
 
-    /// Port of the lazy HTTP server when MCP or HTTP hooks need it (`None` = not wired / failed).
     pub(crate) async fn http_port(&self, settings: &Settings) -> Option<u16> {
         let needs = settings.claude.mcp
             || settings.claude.hook_transport == kelta_proto::settings::HookTransport::Http;
@@ -1044,7 +972,6 @@ impl WorkService {
         }
     }
 
-    /// Give back the consumer `http_port` took (no-op when it returned `None`).
     pub(crate) fn release_port(&self, port: Option<u16>) {
         if port.is_some()
             && let Some(h) = self.host()
@@ -1053,8 +980,6 @@ impl WorkService {
         }
     }
 
-    /// (Re)write `claude-settings.json`, `mcp.json`, `context.md` for `sid` / `port`. Every launch
-    /// (start, resume, restore, fresh-Claude fallback) calls it, so `context.md` holds the item's current state.
     pub(crate) async fn write_claude_files(
         &self,
         env: &Env,
@@ -1067,7 +992,6 @@ impl WorkService {
         let cfg = &env.settings.claude;
         let settings = claude::settings_json(&self.dirs, cfg, port.map(|p| (p, sid.as_str())));
         let mcp = port.filter(|_| cfg.mcp).map(|p| claude::mcp_json(p, sid.as_str()));
-        // The review feed's copy only: no network call on a launch.
         let own_pr = match item.pr_url.clone().filter(|u| j.review.as_ref().is_none_or(|r| &r.url != u)) {
             Some(url) => {
                 let cached = env.core.cached_review(&url).await;
@@ -1080,11 +1004,9 @@ impl WorkService {
             Ok(Some(_)) => remote_base,
             _ => item.base.clone(),
         };
-        // A worktree git cannot read (gone after a reboot, mid-rebase) just leaves these out.
         let commits =
             git::log_since(&item.worktree, &base, claude::CONTEXT_LIST_MAX + 1).await.unwrap_or_default();
         let dirty = git::dirty_files(&item.worktree).await.unwrap_or_default();
-        // The ticket's other work items (#456): each Claude knows the rest of the ticket's work.
         let all = self.store.list_items(None).await.unwrap_or_default();
         let siblings = plan::siblings(&all, item)
             .map(|w| match &w.pr_url {
@@ -1131,14 +1053,12 @@ impl WorkService {
         let run = self.ensure_claude_run(item, j)?;
         let sid = j.claude_sid_hint.get_or_insert_with(SessionId::generate).clone();
         let port = self.http_port(&env.settings).await;
-        // The Claude step takes its own consumer; this one only learned the port.
         self.release_port(port);
         j.http_port = port;
         self.write_claude_files(env, item, j, &run, &sid, port).await?;
         Ok(Some(format!("{}", run.display())))
     }
 
-    /// Open (or re-focus) a pane; returns nothing, records the tab.
     pub(crate) async fn open_pane(
         &self,
         env: &Env,
@@ -1245,7 +1165,6 @@ impl WorkService {
         }
     }
 
-    /// The setup-pane runner: `cmds` as one `set -e` script in the item's worktree.
     pub(crate) async fn spawn_script(
         &self,
         env: &Env,
@@ -1283,7 +1202,6 @@ impl WorkService {
             .await
     }
 
-    /// Spawn one editor/shell leaf.
     pub(crate) async fn spawn_leaf(
         &self,
         env: &Env,
@@ -1377,7 +1295,6 @@ impl WorkService {
                 Ok(info.id)
             }
             SlotKind::Shell { command } => {
-                // Render first: a rejected value must not leave an unjournaled orphan shell behind.
                 let line = command
                     .as_ref()
                     .filter(|c| !c.trim().is_empty())
@@ -1411,7 +1328,6 @@ impl WorkService {
             if j.sessions.get(&slot.idx).is_some_and(|s| Self::session_live(&env.core, s)) {
                 continue;
             }
-            // Crash between spawn and journal: adopt a live session of this item with the same kind.
             let adopted = env
                 .core
                 .session_list(Some(&item.project_id))
@@ -1443,7 +1359,6 @@ impl WorkService {
         }))
     }
 
-    /// Resolve the Claude binary (process PATH) and warn once when older than `min_version`.
     pub(crate) async fn version_gate(&self, core: &Arc<dyn CoreApi>, settings: &Settings) {
         let Ok(bin) = which::which(&settings.claude.binary) else { return };
         if self.versions.lock().contains_key(&bin) {
@@ -1489,8 +1404,6 @@ impl WorkService {
         }
     }
 
-    /// `SpawnRequest` for Claude in `item`'s worktree, spawned as session `sid` (the id the
-    /// per-session files name).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn claude_request(
         &self,
@@ -1531,7 +1444,6 @@ impl WorkService {
     ) -> Result<SessionId, KeltaError> {
         self.version_gate(&env.core, &env.settings).await;
         let run = self.ensure_claude_run(item, j)?;
-        // The files name the session id: spawn under the journaled id unless a session holds it.
         let hint = match j.claude_sid_hint.clone().filter(|s| env.core.session_get(s).is_none()) {
             Some(s) => s,
             None => j.claude_sid_hint.insert(SessionId::generate()).clone(),
@@ -1610,7 +1522,6 @@ impl WorkService {
         Ok(Some(detail))
     }
 
-    /// Place the template's sessions into the work item's tab.
     pub(crate) async fn arrange(
         &self,
         env: &Env,
@@ -1681,7 +1592,6 @@ impl WorkService {
                             opened.insert(op.leaf, c.clone());
                             last = Some(c);
                         }
-                        // External tools have no pane; the template leaf just stays empty.
                         Ok(ToolHandle::External) => {}
                         Err(e) => env.core.toast(Toast::warn(format!("Tool {id}: {}", e.message))),
                     }
@@ -1716,15 +1626,9 @@ impl WorkService {
         let Some(t) = item.ticket.clone() else { return Ok(Some("no ticket".into())) };
         let Some(plan) = j.plan.clone() else { return Ok(None) };
         let fx = plan.side_effects;
-        // Once per ticket while it is worked (#466): a sibling that entered the start and is before its PR end
-        // owns it; the item that entered it keeps it on Retry; after every such sibling is merged or closed a
-        // Start restarts the flow. Under the ticket lock (#481) so two sibling Starts at once run it once.
         let lock = self.step_lock(&t);
         let guard = lock.lock().await;
         let all = self.store.list_items(None).await?;
-        // Also back when this item is already past its start (its PR opened or merged before a crashed Start
-        // resumed, or a Retry of a first transition that failed), entered or not: never move the ticket back
-        // or comment late.
         let past = item.state.pr_done()
             || j.effects_done.iter().any(|k| k.starts_with("pr:") || k.starts_with("done:"));
         let back = past
@@ -1753,7 +1657,6 @@ impl WorkService {
             .filter(|_| !back && !j.effects_done.contains("comment"))
             .and_then(|c| render(c, &ctx, Mode::Lenient).ok())
             .filter(|c| !c.trim().is_empty());
-        // At most once: a comment cut off mid-step (quit, crash) is never posted again on Retry.
         if comment.is_some() {
             j.effects_done.insert("comment".to_owned());
             self.save_journal(&item.id, j)?;
@@ -1800,7 +1703,6 @@ impl WorkService {
             let Some(res) = res else { continue };
             match res {
                 Ok(msg) => {
-                    // assign / transition are idempotent: only a success stops a Retry from redoing them.
                     j.effects_done.insert(name.to_owned());
                     parts.push(msg);
                 }
@@ -1851,7 +1753,6 @@ impl WorkService {
     }
 }
 
-/// Does `status` already satisfy `target`?
 pub(crate) fn status_matches(status: &Status, target: &TransitionTarget) -> bool {
     match target {
         TransitionTarget::Category { category } => &status.category == category,
@@ -1859,7 +1760,6 @@ pub(crate) fn status_matches(status: &Status, target: &TransitionTarget) -> bool
     }
 }
 
-/// Resolve `target` through `transitions()` and apply it (skips when already there).
 pub(crate) async fn transition_ticket(
     core: &Arc<dyn CoreApi>,
     tracker: &dyn Tracker,
@@ -1871,7 +1771,6 @@ pub(crate) async fn transition_ticket(
     apply_transition(core, tracker, t, target, project, work, false).await
 }
 
-/// Transitions leading to `target`; strict = exactly one and it needs no fields, else `Conflict`.
 pub(crate) fn pick_transition<'a>(
     transitions: &'a [Transition],
     target: &TransitionTarget,

@@ -1,15 +1,9 @@
-//! Dotted settings paths (`keys.bindings."palette.open"`) and JSON navigation helpers.
-//!
-//! A segment containing anything but `[A-Za-z0-9_-]` is double-quoted when joined, and quoted
-//! segments are understood when splitting, so map keys that contain dots (ActionIds) round-trip.
-
 use serde_json::{Map, Value};
 
 fn bare(seg: &str) -> bool {
     !seg.is_empty() && seg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// Join segments into a dotted path.
 pub fn join_path(segs: &[String]) -> String {
     let mut out = String::new();
     for (i, s) in segs.iter().enumerate() {
@@ -32,7 +26,6 @@ pub fn join_path(segs: &[String]) -> String {
     out
 }
 
-/// Split a dotted path; quoted segments may contain dots. Empty input yields no segments.
 pub fn split_path(path: &str) -> Result<Vec<String>, String> {
     let mut segs = Vec::new();
     let mut cur = String::new();
@@ -75,12 +68,10 @@ pub fn split_path(path: &str) -> Result<Vec<String>, String> {
     Ok(segs)
 }
 
-/// Segments of a JSON pointer (`/a/b~1c`).
 pub fn pointer_segments(pointer: &str) -> Vec<String> {
     pointer.split('/').skip(1).map(|s| s.replace("~1", "/").replace("~0", "~")).collect()
 }
 
-/// Navigate an object tree (arrays are addressed by numeric segments).
 pub fn get<'a>(v: &'a Value, segs: &[String]) -> Option<&'a Value> {
     let mut cur = v;
     for s in segs {
@@ -93,7 +84,6 @@ pub fn get<'a>(v: &'a Value, segs: &[String]) -> Option<&'a Value> {
     Some(cur)
 }
 
-/// Set a value, creating intermediate objects. Fails if an intermediate is not an object.
 pub fn set(root: &mut Value, segs: &[String], value: Value) -> Result<(), String> {
     if segs.is_empty() {
         *root = value;
@@ -121,8 +111,6 @@ pub fn set(root: &mut Value, segs: &[String], value: Value) -> Result<(), String
     }
 }
 
-/// Remove a value (array items are addressed by index); parents that become empty objects are pruned.
-/// Returns whether it existed.
 pub fn remove(root: &mut Value, segs: &[String]) -> bool {
     fn rec(v: &mut Value, segs: &[String]) -> bool {
         if let Value::Array(a) = v {
@@ -150,7 +138,6 @@ pub fn remove(root: &mut Value, segs: &[String]) -> bool {
     rec(root, segs)
 }
 
-/// Dotted paths of every leaf (scalars, arrays, empty objects).
 pub fn leaves(v: &Value) -> Vec<Vec<String>> {
     fn rec(v: &Value, cur: &mut Vec<String>, out: &mut Vec<Vec<String>>) {
         match v {

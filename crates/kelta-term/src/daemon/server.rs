@@ -1,8 +1,3 @@
-//! keltad side: one [`PtyTerminalHost`], a thread per client connection, events routed to the
-//! client that spawned or last adopted each session. Exits after `idle_grace` with no client and no
-//! running session (the grace is armed by the disconnect / exit that made it idle), or at once on
-//! [`Req::Shutdown`].
-
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -24,14 +19,13 @@ use crate::PtyTerminalHost;
 
 const THREAD_STACK: usize = 256 * 1024;
 
-/// Bind `<runtime>/keltad.sock`: 0600 in a private 0700 directory owned by us.
 pub fn bind(path: &Path) -> Result<UnixListener, KeltaError> {
     kelta_proto::dirs::bind_private_socket(path)
 }
 
 #[derive(Default)]
 struct Idle {
-    st: Mutex<(usize, usize)>, // (clients, running sessions)
+    st: Mutex<(usize, usize)>,
     cv: Condvar,
     stop: AtomicBool,
 }
@@ -52,7 +46,6 @@ impl Idle {
                 self.cv.wait(&mut st);
                 continue;
             }
-            // one-shot: idle grace, armed by the disconnect / exit that left nothing to serve.
             if self.cv.wait_for(&mut st, grace).timed_out() && *st == (0, 0) {
                 return;
             }
@@ -60,7 +53,6 @@ impl Idle {
     }
 }
 
-/// Per-session route: where its events go, plus what an adopting client needs.
 struct Route {
     out: Mutex<Option<Sender<Vec<u8>>>>,
     env: BTreeMap<String, String>,
@@ -76,7 +68,6 @@ impl Route {
     }
 }
 
-// A route dropped while running never gets its Exited (a panic mid-Spawn): release the count.
 impl Drop for Route {
     fn drop(&mut self) {
         self.exited();
@@ -89,7 +80,6 @@ impl TerminalEvents for Route {
             self.exited();
         }
         let mut out = self.out.lock();
-        // shortcut: events while no client owns the session are dropped (title, OSC 7 cwd), resent only by the program.
         let Some(tx) = out.as_ref() else { return };
         let sent = encode(&Out::Event { id: id.clone(), ev }, &[]).is_ok_and(|m| tx.send(m).is_ok());
         if !sent {
@@ -98,7 +88,6 @@ impl TerminalEvents for Route {
     }
 }
 
-/// Frames of one attached view, tagged with the attach call's seq.
 struct ConnSink {
     tx: Sender<Vec<u8>>,
     id: SessionId,
@@ -112,7 +101,6 @@ impl FrameSink for ConnSink {
     }
 }
 
-/// Ends a connection on return or panic: stops its writer, releases its client count.
 struct ConnGuard {
     idle: Arc<Idle>,
     tx: Sender<Vec<u8>>,
@@ -129,11 +117,9 @@ struct Daemon {
     host: PtyTerminalHost,
     routes: Mutex<HashMap<SessionId, Arc<Route>>>,
     idle: Arc<Idle>,
-    /// Only this uid may connect (ours).
     uid: u32,
 }
 
-/// Serve `listener` until idle, then remove the socket file and return.
 pub fn serve(listener: UnixListener, host: PtyTerminalHost, idle_grace: Duration) {
     serve_as(listener, host, idle_grace, kelta_proto::dirs::my_uid());
 }
@@ -195,8 +181,6 @@ impl Daemon {
             Err(e) => return tracing::warn!(error = %e, "keltad: cannot clone the connection"),
         };
         let (tx, rx) = mpsc::channel::<Vec<u8>>();
-        // Writer: an empty message (sent when the reader ends) stops it, so frames / events
-        // queued for a gone client fail fast and their sinks auto-detach.
         let writer = std::thread::Builder::new().name("keltad-write".into()).stack_size(THREAD_STACK).spawn(
             move || {
                 for m in rx {
@@ -219,8 +203,6 @@ impl Daemon {
             };
             let seq = call.seq;
             if matches!(call.req, Req::HistoryTail { .. }) {
-                // Scans of the on-disk logs take a while: keystrokes, resizes and acks of every
-                // terminal on this connection must not wait behind them.
                 let (d, t, req) = (self.clone(), tx.clone(), call.req);
                 let r = std::thread::Builder::new()
                     .name("keltad-history".into())
@@ -233,7 +215,6 @@ impl Daemon {
             }
             let stop = matches!(call.req, Req::Shutdown);
             reply(&tx, seq, self.handle(&tx, seq, call.req, raw));
-            // The client waits for this EOF (#550); an in-process keltad's connection threads outlive `serve`.
             if stop {
                 break;
             }
@@ -307,7 +288,6 @@ impl Daemon {
             }
             Req::Kill { id, signal } => {
                 h.kill(&id, signal)?;
-                // Killing an exited session closed it in the host.
                 let mut routes = self.routes.lock();
                 if routes.get(&id).is_some_and(|r| !r.running.load(Ordering::SeqCst)) {
                     routes.remove(&id);
@@ -330,7 +310,6 @@ impl Daemon {
             }
             Req::Stats => Ok(serde_json::to_value(h.stats())?),
             Req::Shutdown => {
-                // SIGKILL each process group (as `session_kill`), exited ones are just closed.
                 for s in h.stats().sessions {
                     let _ = h.kill(&s.id, KillSignal::Kill);
                 }
@@ -352,7 +331,6 @@ mod tests {
 
     use super::*;
 
-    /// Spawn program that makes the handler panic.
     pub(super) const PANIC: &str = "!panic";
 
     fn host() -> PtyTerminalHost {
@@ -369,9 +347,7 @@ mod tests {
         let _l = bind(&sock).unwrap();
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
         assert_eq!(std::fs::metadata(&sock).unwrap().permissions().mode() & 0o777, 0o600);
-        // a live daemon is never replaced
         assert!(bind(&sock).is_err());
-        // a symlinked runtime dir is refused
         let link = tmp.path().join("link");
         std::os::unix::fs::symlink(&dir, &link).unwrap();
         assert!(bind(&link.join("other.sock")).is_err());
@@ -419,7 +395,6 @@ mod tests {
         assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
     }
 
-    /// #299: a stalled history writer (full queue) must not hold up the connection loop.
     #[test]
     fn calls_are_answered_while_the_history_writer_is_stalled() {
         let tmp = tempfile::tempdir().unwrap();
@@ -446,7 +421,6 @@ mod tests {
             }
         };
         let cat = SessionId::new("cat");
-        // A restored session reads its log without waiting for the writer.
         let start = std::time::Instant::now();
         s.write_all(&encode(&Call { seq: 1, req: Req::Spawn { spec: cat_spec(&cat) } }, &[]).unwrap())
             .unwrap();
@@ -467,8 +441,6 @@ mod tests {
         assert!(start.elapsed() < Duration::from_millis(100), "{:?}", start.elapsed());
     }
 
-    /// #299: a hung history disk must not hold up a spawn: the restore read is bounded, the session
-    /// starts without its old output.
     #[test]
     fn spawn_restores_without_history_when_the_disk_hangs() {
         struct NoEvents;
@@ -502,18 +474,15 @@ mod tests {
         })
         .unwrap();
         assert!(c.adopt(&id, Arc::new(NoEvents)).unwrap().is_some());
-        // Release the abandoned read.
         std::fs::write(&fifo, "").unwrap();
         c.kill(&id, KillSignal::Kill).unwrap();
     }
 
-    /// #262: a client's slow history read must not hold up its other calls.
     #[test]
     fn write_completes_while_a_history_read_blocks() {
         let tmp = tempfile::tempdir().unwrap();
         let hist = tmp.path().join("history");
         std::fs::create_dir(&hist).unwrap();
-        // The read opens `slow.1.log`: a FIFO blocks it until a writer opens it.
         let fifo = hist.join("slow.1.log");
         mkfifo(&fifo);
         let sock = tmp.path().join("run/keltad.sock");
@@ -547,7 +516,6 @@ mod tests {
         assert_eq!(reply().0, 2);
     }
 
-    /// #305: Shutdown kills the sessions and exits at once, a client still connected.
     #[test]
     fn shutdown_kills_sessions_and_exits() {
         use super::super::SpawnSpec;
@@ -609,7 +577,6 @@ mod tests {
         assert!(!sock.exists());
     }
 
-    /// #291: a handler panic (here mid-Spawn) releases its client and running counts.
     #[test]
     fn exits_when_idle_after_a_handler_panic() {
         use super::super::SpawnSpec;
@@ -630,7 +597,6 @@ mod tests {
             kind: kelta_proto::model::SessionKind::Shell,
         };
         s.write_all(&encode(&Call { seq: 1, req: Req::Spawn { spec } }, &[]).unwrap()).unwrap();
-        // The panic closes the connection (no reply); the client side stays open.
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let mut buf = Vec::new();
         let _ = s.read_to_end(&mut buf);

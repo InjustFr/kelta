@@ -1,7 +1,3 @@
-//! `work` commands — work items (start work saga, PRs, finish) (owner: L6, ARCHITECTURE §6).
-//!
-//! Thin delegation to `kelta_work::WorkService` (through `Core::work()`).
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -37,20 +33,17 @@ pub async fn work_resume(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Work
     core.work().resume(&id).await
 }
 
-/// `step` is a saga step id; `skip:<step>` marks it skipped and continues the saga.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_retry_step(core: State<'_, Arc<Core>>, id: WorkItemId, step: String) -> Res<WorkItem> {
     core.work().retry_step(&id, &step).await
 }
 
-/// Ship from the UI (`origin: ui`, counts as review, FLOW §2.3; the MCP `create_pr` tool is the `mcp` caller).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_create_pr(core: State<'_, Arc<Core>>, id: WorkItemId, draft: PrDraft) -> Res<WorkItem> {
     core.work().create_pr(&id, draft, ShipOrigin::Ui).await?;
     core.work().mark_reviewed(&id).await
 }
 
-/// Title, body and draft flag Ship would use (prefills the Ship dialog).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_pr_draft(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<PrDraft> {
     core.work().pr_draft(&id).await
@@ -61,7 +54,6 @@ pub async fn work_finish_merged(core: State<'_, Arc<Core>>, ids: Vec<WorkItemId>
     core.work().finish_merged(&ids).await
 }
 
-/// Missed merges / closes of work-item PRs (Now open; also run on startup).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_check_prs(core: State<'_, Arc<Core>>) -> Res<()> {
     core.check_work_prs().await
@@ -77,7 +69,6 @@ pub async fn work_status(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<GitS
     core.work().status(&id).await
 }
 
-/// Prompt (and brief files) into the item's previous Claude conversation (FLOW §4.2).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_send(
     core: State<'_, Arc<Core>>,
@@ -137,14 +128,11 @@ pub async fn work_create_ticket(
     core.work().create_ticket(&id, &view_id, &title, &body_md, apply_side_effects).await
 }
 
-/// Every unfinished item, keyed by id (one fetch per repo, 5 min floor).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_status_all(core: State<'_, Arc<Core>>) -> Res<BTreeMap<WorkItemId, GitStatus>> {
     core.work().status_all().await
 }
 
-/// The review diff session (the UI places it zoomed in the work tab). `delta`: only what changed
-/// since the last review; `from`: a review item's reviewed PR head; `path`: at that file.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_diff(
     core: State<'_, Arc<Core>>,
@@ -156,13 +144,11 @@ pub async fn work_diff(
     core.work().diff(&id, delta.unwrap_or(false), from.as_deref(), path.as_deref()).await
 }
 
-/// Per-file diff text of `<base>...HEAD` in the item's worktree (the session page's review, #669).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_diff_text(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<FileDiff>> {
     core.work().diff_text(&id).await
 }
 
-/// The files of the delta since the last review (`reviewed..last`), for the Story panel's Changes.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_delta_files(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<Vec<DeltaFile>> {
     core.work().delta_files(&id).await
@@ -173,8 +159,6 @@ pub async fn work_mark_reviewed(core: State<'_, Arc<Core>>, id: WorkItemId) -> R
     core.work().mark_reviewed(&id).await
 }
 
-/// Merge when ready: the host's native auto-merge, then Finish once the merge is seen (#143).
-/// `deploy`: then deploy to production (`WorkItem.deploy_after_merge`).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_arm_merge(
     core: State<'_, Arc<Core>>,
@@ -190,7 +174,6 @@ pub async fn work_disarm_merge(core: State<'_, Arc<Core>>, id: WorkItemId) -> Re
     core.work().disarm_merge(&id).await
 }
 
-/// Louis's `next:` note on the item (null or blank clears it).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_set_note(
     core: State<'_, Arc<Core>>,
@@ -200,7 +183,6 @@ pub async fn work_set_note(
     core.work().set_note(&id, note).await
 }
 
-/// Review notes of the item (#133), with `+N/−M since feedback`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_notes(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<ReviewNotes> {
     core.work().notes(&id).await
@@ -211,55 +193,46 @@ pub async fn work_note_resolve(core: State<'_, Arc<Core>>, id: WorkItemId, note:
     core.work().note_resolve(&id, note).await
 }
 
-/// The open notes in one message to the item's Claude (held while it works).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_notes_send(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<ReviewNotes> {
     core.work().notes_send(&id).await
 }
 
-/// Louis left the item's tab (the return strip's clock).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_left(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().left(&id).await
 }
 
-/// "Since you looked": the outcomes after the cursor (#666).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_since(core: State<'_, Arc<Core>>) -> Res<SinceYouLooked> {
     core.work_since().await
 }
 
-/// Leaving Home moves the cursor (never back).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_since_mark(core: State<'_, Arc<Core>>, seq: i64) -> Res<()> {
     core.work_since_mark(seq).await
 }
 
-/// The item's tab is shown in the focused window: Claude's reply is read (#489).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_seen(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().seen(&id).await
 }
 
-/// Start a queued item now, over `claude.max_live` (#141).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_start_now(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().start_now(&id).await
 }
 
-/// A Claude for an item that has none alive (closed, lost, or a template without one).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_start_claude(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().start_claude(&id).await
 }
 
-/// The queued item starts next.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_queue_front(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work().queue_front(&id).await
 }
 
-/// Park (#142): stop the item's Claude (and nvim without unsaved buffers); showing it resumes them.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn work_park(core: State<'_, Arc<Core>>, id: WorkItemId) -> Res<WorkItem> {
     core.work_park(&id, false).await

@@ -8,7 +8,6 @@ import { BUILTIN } from './builtin';
 import { BELOW_FLOOR, BEZEL_UI, contrast, floor, type FloorUi } from './floor';
 import { resolveTheme } from './index';
 
-// An imported Arctis Moon (#387): rail, toolbars, menus and wells one plane, faint subtle text.
 const moon: FloorUi = {
   bezel: '#212337',
   bezel_raised: '#212337',

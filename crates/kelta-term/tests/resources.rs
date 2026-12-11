@@ -1,8 +1,4 @@
-//! Resource acceptance (BUILD_PLAN §4 L1): 10 idle sessions with 500 lines each add ≤ 20 MB RSS;
-//! no fd or thread leak after 100 spawn/kill cycles. One test so nothing else runs in this process
-//! while it measures.
-
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)] // test helpers outside #[test] fns
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
 
 #[path = "it/common/mod.rs"]
 mod common;
@@ -57,7 +53,6 @@ fn threads() -> u64 {
 }
 
 fn idle_sessions_stay_small(h: &PtyTerminalHost, concurrent: bool) {
-    // Warm up lazily initialised state (thread-locals, allocator pools, tracing) once.
     let ev = Arc::new(Events::default());
     h.spawn(spec("warm", "/bin/sh", &["-c", "echo warm"], 80, 24, ev.clone())).unwrap();
     ev.wait_exit(T);
@@ -83,7 +78,6 @@ fn idle_sessions_stay_small(h: &PtyTerminalHost, concurrent: bool) {
     for s in st.sessions.iter().filter(|s| s.id.as_str().starts_with("idle")) {
         assert!(s.history_lines >= 470, "{s:?}");
     }
-    // Readers release the grid cache once idle.
     #[allow(clippy::disallowed_methods)] // allowlisted: let reader threads go idle
     std::thread::sleep(Duration::from_millis(300));
     let (after, _) = rss_and_threads();
@@ -102,7 +96,6 @@ fn spawn_kill_cycles_do_not_leak(h: &PtyTerminalHost) {
             (open_fds() <= fds && threads() <= thr && h.stats().reader_threads == 0).then_some(())
         })
     };
-    // One cycle first so one-time descriptors (e.g. /dev/ptmx clones, tty lookups) exist.
     let ev = Arc::new(Events::default());
     h.spawn(spec("cycle", "/bin/sh", &["-c", "exec sleep 30"], 80, 24, ev.clone())).unwrap();
     h.kill(&SessionId::new("cycle"), KillSignal::Kill).unwrap();
@@ -111,9 +104,7 @@ fn spawn_kill_cycles_do_not_leak(h: &PtyTerminalHost) {
     let (fds, thr) = (open_fds(), threads());
     for i in 0..100 {
         let ev = Arc::new(Events::default());
-        // Alternate between reusing one id (replacing an exited session) and fresh ids.
         let id = if i % 2 == 0 { "cycle".to_owned() } else { format!("cycle{i}") };
-        // Retry: the replaced session's `exited` flag lands just after its Exited callback.
         wait_until(T, || {
             h.spawn(spec(&id, "/bin/sh", &["-c", "echo up; exec sleep 30"], 80, 24, ev.clone())).ok()
         })
@@ -142,7 +133,6 @@ fn memory_and_leaks() {
     // arena and the runner measures ~21 MB, a footprint production never has.
     kelta_term::limit_malloc_arenas();
     let h = PtyTerminalHost::new(TerminalLimits::default());
-    // Sessions fill one after another.
     idle_sessions_stay_small(&h, false);
     spawn_kill_cycles_do_not_leak(&h);
 }

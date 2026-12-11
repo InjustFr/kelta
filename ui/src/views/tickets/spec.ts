@@ -1,26 +1,16 @@
-// The ticket's description read as a spec (#400): one foldable section per heading, the section that
-// says what is still open pulled out, raw ticket links turned into labelled chips, and acceptance
-// criteria written Given / When / Then laid out as such. Works on HTML already sanitized in Rust:
-// it only moves that HTML around and adds text through `textContent`.
-
 export interface SpecSection {
-  /** The heading's text; '' for what comes before the first heading. */
   title: string;
   html: string;
-  /** Items of a section that is only a list (References 5). */
   count: number | null;
 }
 
 export interface Spec {
   sections: SpecSection[];
-  /** What the spec still leaves open: a section headed Open questions, Missing, To clarify… */
   open: SpecSection | null;
 }
 
-/** A ticket a link points to: its key and title. */
 export type RefLabel = (href: string) => { key: string; title: string } | null;
 
-/** Heading names that mark what is still open. shortcut: a fixed list, a Claude summary could replace it. */
 const OPEN =
   /^(open questions?|questions?|missing|still open|to clarify|unknowns?|tbd|questions ouvertes|à préciser|manquant|offene fragen|fehlt)\b/i;
 const HEADING = /^H[1-6]$/;
@@ -73,7 +63,6 @@ function keyOf(href: string): string | null {
   return m ? (m[1] ?? `#${m[2]}`) : null;
 }
 
-/** Links shown as their raw URL become a chip: the ticket's key, then its title when known. */
 function chips(body: HTMLElement, label: RefLabel): void {
   for (const a of body.querySelectorAll('a[href]')) {
     const href = a.getAttribute('href') ?? '';
@@ -100,7 +89,6 @@ function line(html: string): Line | null {
   return m ? { word: m[2]!, html: html.slice(m[0].length) } : null;
 }
 
-/** The criterion as a definition list: Given / When / Then on the left, the rest on the right. */
 function list(lines: Line[]): HTMLElement {
   const dl = document.createElement('dl');
   dl.className = 'gwt';
@@ -118,7 +106,6 @@ const complete = (lines: Line[]): boolean =>
   lines.some((l) => /^given$/i.test(l.word)) && lines.some((l) => /^(when|then)$/i.test(l.word));
 
 function gwt(body: HTMLElement): void {
-  // One block holding the whole criterion, a line each (`<br>` or newlines): the lines before Given title it.
   for (const el of body.querySelectorAll('p, li')) {
     if (el.querySelector('p, li, ul, ol')) continue;
     const raw = el.innerHTML
@@ -147,7 +134,6 @@ function gwt(body: HTMLElement): void {
     box.append(list(lines));
     if (box !== el) el.replaceWith(box);
   }
-  // Or one paragraph per keyword: the run becomes one list in place of its first paragraph.
   let run: { el: Element; line: Line }[] = [];
   const flush = (): void => {
     const lines = run.map((r) => r.line);
@@ -172,17 +158,11 @@ export interface Criterion {
 
 export interface Criteria {
   items: Criterion[];
-  /** The description's first paragraph, for a ticket without criteria. */
   intro: string;
 }
 
-/** Heading names of the acceptance criteria. */
 const ACCEPTANCE = /^(acceptance|acceptance criteria|ac)\s*:?$/i;
 
-/**
- * The acceptance criteria of a description: its task-list items, else the list under a heading named
- * Acceptance, Acceptance criteria or AC. shortcut: English headings only, like the Open questions list.
- */
 export function readCriteria(html: string): Criteria {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;

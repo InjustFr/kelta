@@ -42,7 +42,6 @@ describe('fromThemeFile', () => {
         ...['#6272a4', '#ff6e6e', '#69ff94', '#ffffa5', '#d6acff', '#ff92df', '#a4ffff', '#ffffff'],
       ],
     });
-    // Chrome derived from the terminal: well = background, accent = ANSI blue.
     expect(def.ui).toMatchObject({
       well: '#282a36',
       fg: '#f8f8f2',
@@ -126,7 +125,6 @@ describe('fromThemeFile', () => {
         ...['#a0a1a7', '#ca1243', '#50a14f', '#c18401', '#4078f2', '#a626a4', '#0184bc', '#090a0b'],
       ],
     });
-    // variant wins over luminance; old `scheme:` names, flat keys without quotes or `#`.
     const old = 'scheme: "Old"\nvariant: dark\nbase00: fafafa # bg\nbase0D: 4078f2\n';
     expect(load(old, 'x.yaml')).toMatchObject({ name: 'Old', base: 'dark', ui: { accent: '#4078f2' } });
   });

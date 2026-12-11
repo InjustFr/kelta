@@ -11,7 +11,6 @@
     size?: 'sm' | 'md';
     icon?: string;
     loading?: boolean;
-    /** Chord shown in the tooltip only (#661): keycaps live in the footer, tooltips and menus. */
     chord?: string;
     children?: Snippet;
   }
@@ -27,7 +26,6 @@
     children,
     ...rest
   }: Props = $props();
-  // Plain glyphs for the tooltip.
   const glyphs = $derived(chord ? formatChord(chord).join(currentPlatform() === 'macos' ? '' : '+') : '');
 </script>
 
@@ -93,7 +91,6 @@
     background-image: linear-gradient(var(--k-bg-hover), var(--k-bg-hover));
   }
 
-  /* Transparent, but outlined so it reads as a control next to data and plain text (#384). */
   .k-button.ghost {
     background: transparent;
   }

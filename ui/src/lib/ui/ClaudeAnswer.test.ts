@@ -8,7 +8,7 @@ import { sessions } from '$lib/stores';
 
 import ClaudeAnswer from './ClaudeAnswer.svelte';
 
-const ID = '0199a6b2-0000-7000-8000-000000000005'; // billing Claude, in the mock state
+const ID = '0199a6b2-0000-7000-8000-000000000005';
 
 let mock: MockControls;
 let base: SessionInfo;

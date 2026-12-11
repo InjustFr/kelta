@@ -9,7 +9,6 @@ import { toIpcError } from '$lib/ipc/transport';
 
 export const SCREEN_API = '0.1';
 
-/** Theme tokens pushed to screens (a stable subset of tokens.css; plugins style against these). */
 const THEME_TOKENS = [
   '--k-bg',
   '--k-bg-elev',
@@ -36,7 +35,6 @@ const THEME_TOKENS = [
   '--k-radius',
 ];
 
-/** Current theme as a CSS variable map (+ `color-scheme`). */
 export function themeTokens(scheme: 'dark' | 'light'): Record<string, string> {
   const cs = getComputedStyle(document.documentElement);
   const out: Record<string, string> = { 'color-scheme': scheme };
@@ -47,7 +45,6 @@ export function themeTokens(scheme: 'dark' | 'light'): Record<string, string> {
   return out;
 }
 
-/** Calls `cb` when the theme may have changed (`data-theme`, the project accent on <html>, or the OS preference). */
 export function onThemeChange(cb: () => void): () => void {
   const mo = new MutationObserver(cb);
   mo.observe(document.documentElement, {
@@ -72,15 +69,10 @@ export interface ScreenInit {
 export type ScreenCall = (method: PluginMethod, params: JsonValue) => Promise<JsonValue>;
 
 export interface ScreenBridge {
-  /** Host push (`event`, `theme`, `params`, `visibility`); dropped until the screen connected. */
   push(message: { type: string } & Record<string, unknown>): void;
   destroy(): void;
 }
 
-/**
- * Serves one plugin iframe. `call` defaults to `plugin_call` for `init.instance`.
- * `theme` is read when the screen connects.
- */
 export function connectScreen(
   iframe: HTMLIFrameElement,
   init: ScreenInit,
@@ -95,7 +87,6 @@ export function connectScreen(
     if (typeof id !== 'number' || typeof method !== 'string') return;
     try {
       const result = await call(method as PluginMethod, (params ?? {}) as JsonValue);
-      // Rust only approves `clipboard.write` (grant check); the host performs the write.
       const ok = result as { approved?: unknown; text?: unknown } | null;
       if (method === 'clipboard.write' && ok?.approved === true && typeof ok.text === 'string') {
         await clipboardWrite({ kind: 'clipboard', text: ok.text });
@@ -109,7 +100,6 @@ export function connectScreen(
 
   function onMessage(ev: MessageEvent): void {
     const win = iframe.contentWindow;
-    // A foreign window (another frame, an injected opener) never gets a port.
     if (!win || ev.source !== win) return;
     const data = ev.data as { type?: unknown } | null;
     if (data?.type !== 'kelta:ready') return;

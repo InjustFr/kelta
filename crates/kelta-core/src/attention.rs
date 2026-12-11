@@ -1,6 +1,3 @@
-//! Attention aggregation (ARCHITECTURE §5: max-aggregated) → `attention.changed` and
-//! `request_attention`.
-
 use std::collections::BTreeMap;
 
 use kelta_proto::events::UiEvent;
@@ -11,12 +8,10 @@ use crate::Core;
 
 #[derive(Debug, Default)]
 pub struct AttentionState {
-    /// Last emitted summary per project.
     pub last: BTreeMap<ProjectId, AttentionSummary>,
     pub total_needs_input: u32,
 }
 
-/// Max level + needs-input count per project, and the total needs-input count.
 pub fn summarize<'a>(
     sessions: impl IntoIterator<Item = (&'a ProjectId, Attention)>,
 ) -> (BTreeMap<ProjectId, AttentionSummary>, u32) {
@@ -34,7 +29,6 @@ pub fn summarize<'a>(
 }
 
 impl Core {
-    /// Recompute and emit what changed.
     pub(crate) fn refresh_attention(&self) {
         let (now, total) = {
             let s = self.sessions.lock();

@@ -1,5 +1,3 @@
-// The mouse path for the main flows (#397): start work, review and ship with clicks only, every control
-// found by what it says. The keyboard path stays covered by now.spec.ts, ship.spec.ts and the views specs.
 import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -8,7 +6,7 @@ test.beforeEach(({ page }) => withTracker(page));
 
 const now = (page: Page) => page.getByTestId('inbox-pane');
 const detail = (page: Page) => now(page).getByTestId('now-brief');
-const FLAKY = '0199a6b2-0000-7000-8000-00000000a004'; // SHOP-155, Ready for review in the mock
+const FLAKY = '0199a6b2-0000-7000-8000-00000000a004';
 
 test.use({ viewport: { width: 1280, height: 1200 } });
 
@@ -20,7 +18,7 @@ test('start work from Now: the row, its Start work button, the sheet', async ({ 
     .getByRole('button', { name: /Start work$/ })
     .click();
   const sheet = page.getByRole('dialog', { name: /Start work on SHOP-151/ });
-  await sheet.getByRole('button', { name: 'Start anyway' }).click(); // the mock has unfinished work (#354)
+  await sheet.getByRole('button', { name: 'Start anyway' }).click();
   await sheet.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect.poll(() => activeProject(page)).toBe('shop');

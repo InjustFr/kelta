@@ -1,4 +1,3 @@
-// The work session page (#657): ↩ on a Home lane opens it, Esc returns, T opens the terminal.
 import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, hostClaude, SESSIONS } from '../shell/helpers';

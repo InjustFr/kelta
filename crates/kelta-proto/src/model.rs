@@ -1,5 +1,3 @@
-//! Domain model (ARCHITECTURE §5, §5.1): projects, sessions, layout, work items.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -14,10 +12,6 @@ use crate::settings::{
     ClaudeEffort, ClaudeHost, CodeHostBinding, PermissionMode, StartOption, TrackerBinding, TransitionTarget,
 };
 use crate::tracker::{TicketGroupBy, TicketRef, TicketSort, Who};
-
-// ---------------------------------------------------------------------------------------------
-// Projects
-// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ProjectInfo {
@@ -133,10 +127,6 @@ pub struct ProjectPatch {
     #[serde(default)]
     pub remove_tracker: bool,
 }
-
-// ---------------------------------------------------------------------------------------------
-// Sessions
-// ---------------------------------------------------------------------------------------------
 
 /// Serialized `{"type":"shell"}`, `{"type":"editor","adapter":"nvim"}`, `{"type":"tool","tool_id":"lazygit"}`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -478,10 +468,6 @@ pub struct StatusChange {
     pub session_uuid: Option<String>,
 }
 
-// ---------------------------------------------------------------------------------------------
-// Scope
-// ---------------------------------------------------------------------------------------------
-
 /// `{"kind":"project","id":"shop"}` | `{"kind":"source","id":"product"}` | `{"kind":"all"}`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -496,10 +482,6 @@ pub enum Scope {
     #[default]
     All,
 }
-
-// ---------------------------------------------------------------------------------------------
-// Layout (§5.1)
-// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Layout {
@@ -662,7 +644,6 @@ pub enum Placement {
     ReplaceFocused,
     /// Focus an existing pane with the same content if any.
     Focused,
-    // A new tab that takes no focus and leaves the active tab as it is (quick capture, #578).
     Background,
 }
 
@@ -683,10 +664,6 @@ pub struct PaneRef {
     pub tab_id: TabId,
     pub pane_id: PaneId,
 }
-
-// ---------------------------------------------------------------------------------------------
-// Work items (SPEC §3.1)
-// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -935,7 +912,6 @@ fn one_line(s: &str) -> String {
 }
 
 impl WorkStatus {
-    // shortcut: English only (like core toasts, i18n.rs); translate through the i18n table when #658/#668 render them.
     /// The one formatter every surface shows.
     pub fn words(&self) -> String {
         match self {
@@ -1885,22 +1861,18 @@ mod tests {
     fn claim_over_gives_the_holder_session_its_item_but_not_another_lane() {
         let held = |sid, run_id| item("held", sid, run_id, "/old");
         let new = |sid, run_id| item("new", sid, run_id, "/new");
-        // The holder's own re-claim: same run id, or either one missing.
         for (h, n) in [(Some("r1"), Some("r1")), (Some("r1"), None), (None, Some("r1"))] {
             let got = new(Some("a"), n).claim_over(Some(held(Some("a"), h))).unwrap();
             assert_eq!((got.id, got.worktree), (WorkItemId::new("held"), "/new".into()));
         }
-        // The item's own Claude (an item with no run) claims it: `run` is set.
         let mut start = item("held", None, None, "/old");
         (start.run, start.session_ids) = (None, vec![SessionId::new("a")]);
         let got = new(Some("a"), None).claim_over(Some(start.clone())).unwrap();
         assert!(got.run.is_some());
         assert!(new(Some("b"), None).claim_over(Some(start)).is_err());
-        // #544: a done run has ended: any session takes the claim over.
         let mut done = held(Some("a"), Some("r1"));
         done.run.as_mut().unwrap().state = RunState::Done;
         assert!(new(Some("b"), Some("r2")).claim_over(Some(done)).is_ok());
-        // Another lane of one session, another session, and unowned claims still conflict.
         assert!(new(Some("a"), Some("r2")).claim_over(Some(held(Some("a"), Some("r1")))).is_err());
         assert!(new(Some("b"), None).claim_over(Some(held(Some("a"), None))).is_err());
         assert!(new(None, None).claim_over(Some(held(None, None))).is_err());

@@ -1,7 +1,3 @@
-//! The report channel of a workflow run (docs/workflow-contract.md): a run opts in by putting
-//! `{"kelta": {"v": 1, "facts": [...]}}` in its args, in an agent's structured result or in the script's
-//! return value. Kelta validates the facts and never reads any other shape of the workflow.
-
 use kelta_proto::codehost::PrState;
 use kelta_proto::model::{Fact, FactCheckStatus, FactSource, FindingSeverity, RunFact, RunOutcome, RunPr};
 use serde_json::Value;
@@ -173,8 +169,6 @@ impl Facts {
     }
 }
 
-/// The facts of a run, in order: its args, the agent results as they ended, then the return value.
-/// `agent_end` gives the time an agent ended; at most [`MAX_FACTS`] are kept (the last ones).
 pub(crate) fn collect(
     args: Option<&Value>,
     start_ms: Option<u64>,
@@ -202,7 +196,6 @@ pub(crate) fn collect(
     facts
 }
 
-/// A result or return value for display: no `kelta` key, pretty, at most `max` chars; `None` for null.
 pub(crate) fn preview(v: &Value, max: usize) -> Option<String> {
     let shown = match v {
         Value::Null => return None,

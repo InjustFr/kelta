@@ -1,5 +1,3 @@
-//! Terminal contract types (ARCHITECTURE §4, §6.1, §7.3, §7.4).
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -12,38 +10,25 @@ use crate::ids::SessionId;
 use crate::model::SessionKind;
 use crate::settings::{KeyboardProtocol, ScrollbackSettings};
 
-// ---- frames (§6.1) ------------------------------------------------------------------------------
-
 /// Raw PTY bytes → `term.write(bytes, () => ack(n))`.
 pub const FRAME_DATA: u8 = 0x01;
 /// ANSI repaint (§9.3) → `term.reset()` then write, ack.
 pub const FRAME_SNAPSHOT: u8 = 0x02;
-/// `i32` LE exit code (`-1` = signal) → exit banner.
 pub const FRAME_EXIT: u8 = 0x03;
-/// `u8` kitty keyboard flags of the active screen; sent when they change and after a Snapshot
-/// when non-zero (a Snapshot resets them to 0 in the view). Not acknowledged.
 pub const FRAME_KEYBOARD: u8 = 0x04;
 
-/// Flow control: stop sending Data frames above this many unacked bytes.
 pub const HIGH_WATERMARK: u32 = 256 * 1024;
-/// Resume (with a Snapshot) below this many unacked bytes.
 pub const LOW_WATERMARK: u32 = 64 * 1024;
-/// Ack watchdog deadline while `inflight > 0`.
 pub const ACK_TIMEOUT_MS: u64 = 5_000;
-/// Reader thread stack size.
 pub const READER_STACK_SIZE: usize = 256 * 1024;
-/// Reader buffer size.
 pub const READ_CHUNK: usize = 64 * 1024;
 
-/// Build a frame: tag byte followed by payload.
 pub fn encode_frame(tag: u8, payload: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(payload.len() + 1);
     v.push(tag);
     v.extend_from_slice(payload);
     v
 }
-
-// ---- query swallowing (§7.4) ----------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,9 +49,7 @@ pub struct TerminalQuery {
     #[serde(rename = "final")]
     pub final_byte: Option<&'static str>,
     pub osc: Option<u16>,
-    /// CSI: only swallow when the first param is one of these (empty = any).
     pub params: &'static [u16],
-    /// OSC: only swallow the `?` query form.
     pub query_only: bool,
 }
 
@@ -102,8 +85,6 @@ const fn osc(name: &'static str, ident: u16) -> TerminalQuery {
     }
 }
 
-/// Initial list (ARCHITECTURE §7.4). L1 records the exact answered set in
-/// `docs/contracts/terminal-queries.md` and files a contract request if it differs.
 pub const SWALLOWED_QUERIES: &[TerminalQuery] = &[
     csi("DA1", None, None, "c", &[]),
     csi("DA2", Some(">"), None, "c", &[]),
@@ -117,8 +98,6 @@ pub const SWALLOWED_QUERIES: &[TerminalQuery] = &[
     osc("OSC11_BG", 11),
     osc("OSC12_CURSOR", 12),
 ];
-
-// ---- runtime types ----------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -136,7 +115,6 @@ pub enum ClipboardKind {
     Primary,
 }
 
-/// Events from a terminal session to core (`TerminalEvents::on_event`; keltad sends them as JSON).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum TerminalEvent {
@@ -162,9 +140,7 @@ pub enum TerminalEvent {
     ClipboardLoad {
         kind: ClipboardKind,
     },
-    /// First output since `mark_seen`.
     Activity,
-    /// Output arrived; at most one a second per session (#651), core stamps SessionInfo.last_output_ms.
     Output,
     Exited {
         code: Option<i32>,
@@ -173,8 +149,6 @@ pub enum TerminalEvent {
     AckTimeout {
         generation: u32,
     },
-    /// The global scrollback memory cap (§9.5) trimmed sessions; emitted once per host, on one of
-    /// the trimmed sessions.
     MemoryCapReached {
         cap_mb: u32,
     },
@@ -186,7 +160,6 @@ pub struct TerminalPalette {
     pub foreground: String,
     pub background: String,
     pub cursor: String,
-    /// 16 ANSI colours (0-15).
     pub ansi: Vec<String>,
 }
 
@@ -205,21 +178,16 @@ impl Default for TerminalPalette {
     }
 }
 
-/// Scrollback per kind + global memory cap (§9.5), and the keyboard protocol of the models.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct TerminalLimits {
     pub scrollback: ScrollbackSettings,
     pub memory_cap_mb: u32,
-    /// History lines sent with a snapshot (`terminal.view_scrollback`; 0 = default 1000).
     pub view_scrollback: u32,
     pub keyboard_protocol: KeyboardProtocol,
     /// `terminal.osc52`: `read-write` makes the models answer OSC 52 queries (write is the default).
     pub osc52: crate::settings::Osc52,
-    /// On-disk history log (`terminal.history_log`; ARCHITECTURE §9.6).
     pub history_log: bool,
-    /// Per-session log cap in MiB (`terminal.history_log_mb`; 0 = default 16).
     pub history_log_mb: u32,
-    /// Cap of all logs in MiB (`terminal.history_log_total_mb`; 0 = default 512).
     pub history_log_total_mb: u32,
 }
 
@@ -247,7 +215,6 @@ pub struct SessionTermStats {
     pub rows: u16,
     pub inflight: u32,
     pub attached: bool,
-    /// Estimated model memory (`history_lines × cols × 24 B` + grid).
     pub memory_bytes: u64,
 }
 
@@ -258,7 +225,6 @@ pub struct TerminalStats {
     pub reader_threads: u32,
 }
 
-/// Where the login environment came from (§7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum LoginEnvSource {
@@ -269,12 +235,10 @@ pub enum LoginEnvSource {
     Inherited,
 }
 
-/// Login environment resolved once per app start.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct LoginEnv {
     pub vars: BTreeMap<String, String>,
     pub source: LoginEnvSource,
-    /// Shell used for the probe.
     pub shell: Option<PathBuf>,
 }
 
@@ -282,7 +246,6 @@ impl LoginEnv {
     /// The inherited process environment without the AppImage runtime's variables
     /// ([`strip_appimage_env`]): what a child process of Kelta should start from.
     pub fn inherited() -> Self {
-        // A non-UTF-8 pair can't live in the map: drop it rather than panic like `vars()`.
         let mut vars = std::env::vars_os()
             .filter_map(|(k, v)| Some((k.to_str()?.to_owned(), v.to_str()?.to_owned())))
             .collect();
@@ -369,8 +332,6 @@ pub fn strip_appimage_env(vars: &mut BTreeMap<String, String>) {
     }
 }
 
-/// A child process of Kelta: starts from [`LoginEnv::inherited`] (what Kelta was launched with,
-/// without the AppImage runtime's variables). Every spawn goes through here (clippy.toml).
 #[allow(clippy::disallowed_methods)] // allowlisted: the one place a child process starts
 pub fn command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     let mut cmd = std::process::Command::new(program);
@@ -378,20 +339,16 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     cmd
 }
 
-/// [`command`] for async callers.
 pub fn async_command(program: impl AsRef<std::ffi::OsStr>) -> tokio::process::Command {
     command(program).into()
 }
 
-/// Fully resolved spawn request handed to the `TerminalHost` by core.
 #[derive(Clone)]
 pub struct PtySpawnSpec {
     pub id: SessionId,
-    /// Absolute, resolved.
     pub program: PathBuf,
     pub args: Vec<String>,
     pub cwd: PathBuf,
-    /// Complete environment.
     pub env: BTreeMap<String, String>,
     pub cols: u16,
     pub rows: u16,
@@ -487,7 +444,6 @@ mod tests {
         ]);
         assert_eq!(vars, expected);
 
-        // Not an AppImage: untouched.
         let plain = env(&[("PATH", "/usr/bin".to_owned()), ("PYTHONHOME", "/opt/py".to_owned())]);
         let mut vars = plain.clone();
         strip_appimage_env(&mut vars);
@@ -499,7 +455,6 @@ mod tests {
     fn inherited_drops_non_utf8_vars() {
         use std::os::unix::ffi::OsStrExt;
         const NAME: &str = "term::tests::inherited_drops_non_utf8_vars";
-        // Inner run, re-executed below with a Latin-1 variable (no `set_var` in a threaded test).
         if std::env::var_os("KELTA_TEST_NON_UTF8").is_some() {
             let env = LoginEnv::inherited();
             assert!(env.get("KELTA_TEST_NON_UTF8").is_none());
@@ -517,7 +472,6 @@ mod tests {
     #[test]
     fn command_child_gets_no_appimage_env() {
         const NAME: &str = "term::tests::command_child_gets_no_appimage_env";
-        // Inner run, re-executed below as a fake AppImage launch: print what its child sees.
         if std::env::var_os("KELTA_TEST_FAKE_LAUNCH").is_some() {
             let out = command("env").output().unwrap();
             std::io::Write::write_all(&mut std::io::stdout(), &out.stdout).unwrap();

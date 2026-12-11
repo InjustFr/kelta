@@ -1,6 +1,4 @@
 <script lang="ts">
-  // One sentence, one or two actions (DESIGN §6.13): rebase refusals, fetch failure, force push.
-  // Opened as a sheet entry so any caller (palette, toast, Now) can show it.
   import type { SheetProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
   import { Button, Dialog } from '$lib/ui';

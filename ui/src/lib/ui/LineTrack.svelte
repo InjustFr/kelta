@@ -1,27 +1,17 @@
 <script lang="ts">
-  // The compact line track (#650): one SVG, only 0°, 45° and 90°. The travelled part is the project's
-  // line (4px), the way ahead is dashed, the mark says where the work stands. Colour is stroke only.
-  // aria-hidden: the row carries the status word.
   import { projectLine } from '$lib/theme/projectColor';
 
   import { LINE_STAGES, stationPitch, trackBox, type LineStage, type LineState } from './lineStage';
   import { advance, amber, pulse } from './motion';
 
   interface Props {
-    /** The project's stored colour (projectLine); none draws --ink-4. */
     color: string | null | undefined;
-    /** A tracker stage, or a station index of `count`. */
     at: LineStage | number;
-    /** The number of stations: a workflow's steps on Home, five for the tracker's stages. */
     count?: number;
     state?: LineState;
-    /** 200×24 for 24px rows; default 280×28 for 28px rows. */
     compact?: boolean;
-    /** The 45° elbow off the project trunk (drawn at x = 2) on the left. */
     branch?: boolean;
-    /** Home rows: the 6px line with a lead from x = 0 to the first station, and larger marks (#912). */
     lane?: boolean;
-    /** The current station's name: the svg's tooltip. */
     station?: string;
   }
 

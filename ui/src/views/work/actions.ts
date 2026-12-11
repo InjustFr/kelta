@@ -1,8 +1,3 @@
-// Work actions (FLOW §2.5): one registry for the work menu (⌘.), the work bar's primary button,
-// Now's row keys and the palette's "Work: …" commands. Actions another lane builds (push, fix,
-// rebase, link…) are listed with `run: null` and show disabled with "not available yet".
-// Also owns `work.start`.
-
 import { msg, t } from '$lib/i18n/index.svelte';
 import { dispatch, registerAction } from '$lib/actions';
 import type { ReviewRef, TicketRef, WorkItem } from '$lib/gen';
@@ -54,21 +49,14 @@ interface Ctx {
 
 export interface WorkAction {
   id: WorkActionId;
-  /** Letter in the work menu and on Now rows (`F` = Shift+F). Null: primary-only. */
   key: string | null;
   label: (c: Ctx) => string;
-  /** Why it cannot run now, or null. */
   blocked: (c: Ctx) => string | null;
-  /** Null until the owning lane wires it. */
   run: ((c: Ctx) => Promise<void>) | null;
-  /** What it acts on: the menu groups by it (#405). */
   group: WorkGroup;
-  /** Blocked, it can still run soon in this phase (#439): the menu lists it under "Not available now".
-   *  Any other blocked action is ruled out for the phase (Claude already running, no PR…) and left out. */
   soon?: true;
 }
 
-/** The work menu's groups, in order (#405, #439). */
 type WorkGroup = 'work' | 'ticket' | 'branch' | 'pr';
 
 // A rebase is stopped while git has it open, also after Claude staged the last conflict.
@@ -83,13 +71,10 @@ async function step(c: Ctx, step: string): Promise<void> {
 
 async function goClaude({ item }: Ctx): Promise<void> {
   const claude = askerOf(item) ?? claudeOf(item);
-  // An adopted run's Claude moves into the item's tab when that tab first opens (#491): open it, not the
-  // run's tab. An MCP claim from another session does not adopt: its asker stays where it is.
   const tabless =
     !!claude &&
     item.session_ids.includes(claude.id) &&
     !layout.get(item.project_id)?.tabs.some((t) => t.work_item_id === item.id);
-  // A live or dormant Claude is shown (attaching resumes a dormant one); a dead one is respawned.
   if (claude && claude.lifecycle !== 'exited' && !tabless && (await revealSession(claude.id))) return;
   await goToWork(item);
 }
@@ -103,11 +88,9 @@ async function reviewDiff(
   showZoomedInWorkTab(item, s);
 }
 
-/** A Story › Changes row: the delta since the last look, at `path`. */
 export const reviewDeltaFile = (item: WorkItem, path: string): Promise<void> =>
   reviewDiff({ item, phase: phaseNow(item) }, { delta: true, path });
 
-/** `v`: own items since the last review; a review item since the PR head I reviewed. */
 const reviewDelta = (c: Ctx): Promise<void> =>
   reviewDiff(c, c.item.kind === 'review' ? { from: prOf(c.item)?.reviewed_head ?? null } : { delta: true });
 
@@ -352,7 +335,6 @@ export const WORK_ACTIONS: readonly WorkAction[] = [
       ui.openSheet('finish', { item });
     },
   },
-  // Primary-only actions (no letter of their own).
   {
     id: 'retry',
     group: 'work',
@@ -426,28 +408,19 @@ export function workAction(id: WorkActionId): WorkAction {
   return a;
 }
 
-/** Why `id` cannot run on `item` now (null = it can). */
 export function blockedReason(
   id: WorkActionId,
   item: WorkItem,
   phase: Phase = phaseNow(item),
 ): string | null {
   const a = workAction(id);
-  // Review items: p/r/f/l are read-only (#131), whatever the action's own check says.
   return workActionDisabled(item, a.key ?? '') ?? a.blocked({ item, phase }) ?? (a.run ? null : t(NOT_YET));
 }
 
 const chordOf = (key: string): string => (key === key.toLowerCase() ? key : `shift+${key.toLowerCase()}`);
 
-/**
- * The work menu's entries (FLOW §2.5, #405, #439): the next step first, then what can run now grouped
- * by object under a header (the work item, Ticket KEY, Branch name, Pull request #n), then the
- * blocked `soon` ones. Other blocked actions are left out; every letter still answers, the blocked
- * ones with their reason.
- */
 export function workMenu(item: WorkItem, phase: Phase = phaseNow(item)): MenuItem[] {
   const c = { item, phase };
-  // Tracker views off: no tracker next step, no ticket or pull request groups, none of the hidden lifecycle actions.
   const hidden = (a: WorkAction) =>
     !settings.trackerViews && (a.group === 'ticket' || a.group === 'pr' || settings.hides(`work.${a.id}`));
   const primary = phase.primary && !hidden(workAction(phase.primary)) ? workAction(phase.primary) : null;
@@ -471,7 +444,6 @@ export function workMenu(item: WorkItem, phase: Phase = phaseNow(item)): MenuIte
   });
   const now: MenuItem[] = [];
   if (primary) {
-    // Its letter, if it has one, runs it from here: the lettered entry is not listed twice.
     const reason = blockedReason(primary.id, item, phase);
     now.push({
       id: 'primary',
@@ -496,7 +468,6 @@ export function workMenu(item: WorkItem, phase: Phase = phaseNow(item)): MenuIte
   return [...now, ...off];
 }
 
-/** Runs a work action; a blocked one flashes its reason instead. */
 export async function runWorkAction(id: WorkActionId, item: WorkItem): Promise<void> {
   const phase = phaseNow(item);
   const a = workAction(id);
@@ -512,7 +483,6 @@ export async function runWorkAction(id: WorkActionId, item: WorkItem): Promise<v
   }
 }
 
-/** `v` on someone's PR (#417): the whole diff of its review checkout; without one, how to get it. */
 export async function viewPrChanges(ref: ReviewRef): Promise<void> {
   const key = reviewKey(ref);
   const item = work.all.find(
@@ -522,22 +492,18 @@ export async function viewPrChanges(ref: ReviewRef): Promise<void> {
   else toasts.info(t('View changes: review it locally first (s)'));
 }
 
-/** The phase's next action (`Enter` everywhere). */
 export async function runPrimary(item: WorkItem): Promise<void> {
   const phase = phaseNow(item);
   if (phase.primary) await runWorkAction(phase.primary, item);
   else await goToWork(item);
 }
 
-/** Work item of the active project's focused tab. */
 export function focusedWorkItem(): WorkItem | null {
   if (ui.view || !projects.activeId) return null;
   const id = currentTab()?.work_item_id;
   return id ? work.get(id) : null;
 }
 
-/** `args.id` names the item (palette, Now rows); default: the focused tab's. Without one, the palette
- *  opens on its commands (#404). */
 function onFocused(
   fn: (item: WorkItem) => void | Promise<void>,
 ): (args?: Record<string, unknown>) => Promise<void> {
@@ -550,8 +516,6 @@ function onFocused(
 }
 
 const openWorkMenu = onFocused((item) => void (workUi.menu = item.id));
-// `⌘.` (#404): whatever has the keys opens its menu (a list's selected row, a detail's More menu);
-// else the focused tab's work menu; else the palette.
 registerAction('work.menu', async (args) => {
   if (args?.id || !askFocused(ACTIONS_EVENT)) await openWorkMenu(args);
 });
@@ -570,19 +534,15 @@ for (const a of WORK_ACTIONS)
 registerAction('work.finish_merged', () => ui.openSheet('finish_merged'));
 
 registerAction('work.start', async (args) => {
-  // Marked tickets (#141): the chord starts them, as the key hints say ("Start marked").
   if (!args?.ticket && batch.list.length > 0) return void ui.openSheet('start_batch');
   const ticket = (args?.ticket as TicketRef | undefined) ?? selection.ticket;
   if (!ticket && settings.hides('work.start')) return void dispatch('capture.open');
-  // No ticket on a work tab (#441): the chord runs the next step, as the header's primary does.
   const item = ticket ? null : focusedWorkItem();
   if (item) return runPrimary(item);
   if (!ticket) return void dispatch('capture.open');
-  // Only an explicit pick (a trigger's project_id): the backend picks the default (SPEC §3.1).
   await startWorkOnTicket(ticket, args?.project_id as string | undefined);
 });
 
-/** Make this a work item (#502): `args.session_id` (sidebar row menu), else the focused session. */
 registerAction('session.make_work', (args) => {
   const id = args?.session_id as string | undefined;
   const s = id ? sessions.get(id) : focusedSession();

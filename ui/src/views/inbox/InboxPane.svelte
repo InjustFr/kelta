@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The Queue (FLOW §3): one screen across projects answering "review Claude's work, or grab a feature?".
-  // It keeps the Inbox slot (`inbox.open`, ⇧⌘0 with `app.tracker_views` on; pane kind `inbox`).
   import { t, tn } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -117,15 +115,11 @@
   $effect(() => {
     untrack(() => void refreshNow());
   });
-  // once at mount, not in an $effect: load() writes the state value() reads (a loop while pending)
   if (settings.value() === null) void settings.load().catch(() => undefined);
 
-  /** No ticket source at all: Now says so and offers the source picker. */
   const noSource = $derived(settings.hasSources() === false);
   const pickBoard = () => ui.openSheet('tracker.source_picker', {});
-  /** First run (#422): the loop's steps from real state, until a first item has shipped. */
   const loop = $derived(loopDone(projects.list, settings.hasSources(), work.all));
-  // Steps 3-5 (start, review, ship) are part of the loop: it stays until a first item has shipped.
   const showLoop = $derived(!loop.ship && !loopShipped());
 
   function refresh(): void {
@@ -137,7 +131,6 @@
   let filterEl = $state<HTMLInputElement>();
 
   const summary = $derived(nowSummary());
-  /** The sections in the lists' scope (#409). */
   const sections = $derived(scopeSections(summary.sections, listScope.project));
   const yours = $derived(zoneCount(sections, 'yours'));
   const claude = $derived(zoneCount(sections, 'claude'));
@@ -162,29 +155,17 @@
     title: string;
     project: string | null;
     color: string | null;
-    /** The row's state ("Changes requested", "Claude working"): the brief's first line, and the row's
-     *  next-step cell when it has no next action. */
     reason: string;
-    /** The row's line 2: the one detail that says why (Claude's words, failed checks, who asked). */
     hint: string;
-    /** The brief's why sentence when it says more than `reason` (#438): the phase and its detail. */
     why?: string;
-    /** Where it is on the way to deploy, and whose move (#399). */
     stage: Stage;
-    /** The brief's facts: status and numbers. */
     facts: Fact[];
-    /** Claude's last words, in the brief. */
     message: string;
-    /** Work rows with a task list: how far Claude got (tasks, changes so far, top files). */
     progress?: { tasks: ClaudeTask[]; changes: string | null; files: string[] };
-    /** Ticket and review rows: where their local tags live (#349). */
     tagged?: { kind: TagKind; key: string };
-    /** Shown as a warning on the row (`tests: none` when source changed). */
     warn?: string;
     age: string;
-    /** The brief's buttons, the key on each; the `enter` one is the primary and the row's next step. */
     actions: BriefAction[];
-    /** A Claude session Kelta did not start: shown dimmed. */
     dim?: boolean;
   }
 
@@ -197,8 +178,6 @@
   const fact = (label: string, value: string | null | undefined, tone?: Fact['tone']): Fact[] =>
     value ? [{ label, value, ...(tone ? { tone } : {}) }] : [];
 
-  // Work row letters in the Queue (FLOW §3.3): the work menu's, but for Continue / Abort rebase and
-  // Skip step, which only the work menu (`⌘.`) runs: `c` and `s` mean the same in every list (#417).
   const NOW_KEYS: Partial<Record<string, WorkActionId>> = {
     v: 'review_delta',
     V: 'review_diff',
@@ -257,8 +236,6 @@
           : phase.section === 'needs_you' && phase.detail
             ? phase.detail
             : phase.label;
-        // Waiting to deploy or In flight on a status (#492): its tracker status is the news; Claude asking: its question. A bare `#309`
-        // (Merged, Reviewed) only repeats the id: the state says more.
         const hint = row.status || !more || /^#\d+$/.test(more) ? reason : more;
         const changes =
           git && (git.insertions || git.deletions)
@@ -312,7 +289,6 @@
             ),
           ],
           message: item.claude_message?.trim() || preview,
-          // shortcut: the top files are the first ones Claude touched, unranked; work_delta_files (#425) only covers reviewed..last, not the whole branch.
           progress: claude?.tasks.length
             ? {
                 tasks: claude.tasks,
@@ -323,7 +299,6 @@
               }
             : undefined,
           warn: delta && testsMissing(delta) ? t('tests: none') : row.blocked ? t('Blocked') : undefined,
-          // Ready for review: how long it has waited since Claude stopped.
           age: age(delta ? (item.claude_at ?? item.created_at) : item.created_at),
           actions,
         };
@@ -367,7 +342,6 @@
       case 'review': {
         const r = row.review.review;
         const p = projectOf(row.review.project_ids);
-        // Who is waiting on whom: only while it sits with the reviewers, not once they sent it back to me.
         const chip =
           row.mine && row.reason === 'In review'
             ? waitingChip(row.review, settings.value()?.reviews.sla_hours ?? 24)
@@ -384,8 +358,6 @@
           project: p.name ?? r.ref.repo,
           color: p.color,
           reason: t(row.reason),
-          // A plain request reads as who asked; mine and "Updated since your review" read as the reason.
-          // Red CI does not hide a pending review (#369): `Checks failed · review required`.
           hint:
             !row.mine && row.reason === 'Review requested'
               ? t('from {name}', { name: r.author.name })
@@ -483,26 +455,20 @@
 
   type Line =
     | { type: 'zone'; id: string; zone: Zone; label: string; hint: string; count: number }
-    /** A folded section's header (Waiting to deploy). */
     | { type: 'fold'; id: string; section: Section; count: number; open: boolean }
     | { type: 'row'; id: string; row: NowRow; section: NowSection }
-    /** The option buttons of the row's question (#356). */
     | { type: 'ask'; id: string; session: SessionInfo }
     | { type: 'more'; id: string; count: number };
 
   let selId = $state<string | null>(null);
-  /** The brief shows every action (`.`); closes when the selection moves. */
   let allActions = $state(false);
-  /** The brief's reply to Claude (#414); cleared when the selection moves. */
   let draft = $state('');
-  /** Folded sections (Waiting to deploy) opened by their header. */
   let unfolded = $state<string[]>([]);
   const isOpen = (s: Section): boolean => !s.folded || unfolded.includes(s.id);
   const toggleSection = (s: Section): void => {
     unfolded = isOpen(s) ? unfolded.filter((id) => id !== s.id) : [...unfolded, s.id];
   };
 
-  // Sections in zone order (#399, #413): Yours, Working, Waiting on others, each keeping its section order.
   const visible = $derived(
     ZONES.flatMap((z) => sections.filter((s) => zoneOf(s.id) === z.id))
       .map((s) => ({ ...s, rows: s.rows.filter((r) => matches(r, s.id, filter.trim())) }))
@@ -514,7 +480,6 @@
   const cur = $derived(curAt?.row ?? null);
   const curView = $derived(curAt ? view(curAt.row, curAt.s) : null);
 
-  // A primitive: a store update that rebuilds the same row must not clear a draft being typed.
   const curId = $derived(cur?.id);
   $effect(() => {
     void curId;
@@ -586,7 +551,6 @@
     else if (row.type === 'work') void runWorkAction('open_ticket', row.item);
   }
 
-  /** A letter on the selected row: one verb per letter, whatever the row (#417, FLOW §3.3). */
   function letter(row: NowRow, key: string): void {
     if (key === 'o') return browse(row);
     if (key === 'e') return brief?.toggleMessage();
@@ -603,7 +567,6 @@
     else if (key === 'v' && row.type === 'review' && !row.mine) void viewPrChanges(row.review.review.ref);
   }
 
-  /** `m`: the ticket's status picker; a work row's is its ticket's. */
   async function moveTicket(row: NowRow): Promise<void> {
     if (row.type === 'ticket') {
       const pid = row.ticket.project_ids[0] ?? null;
@@ -617,7 +580,6 @@
     else if (d.error) toasts.error(d.error, t('Move the ticket'));
   }
 
-  /** `c`: a comment on the ticket, or on someone's PR. */
   function comment(row: NowRow): void {
     if (row.type === 'review' && !row.mine)
       return ui.openSheet('reviews.comment', { review: row.review.review.ref });
@@ -633,18 +595,15 @@
       );
   }
 
-  /** Next up as shown (in scope, unfiltered): `S` starts its top ones, `J`/`K` reorder within it. */
   const nextUpRows = (): NowRow[] => sections.find((s) => s.id === 'next_up')?.rows ?? [];
 
   const nextUpRefs = (): TicketRef[] =>
     nextUpRows().flatMap((r) => (r.type === 'ticket' ? [r.ticket.ticket.ref] : []));
 
-  /** `J` / `K` and the Down / Up buttons: one place in Next up. */
   function reorder(row: NowRow, delta: 1 | -1): void {
     if (row.type === 'ticket') void nextUp.move(row.ticket.ticket.ref, delta, nextUpRefs());
   }
 
-  // ---- drag to reorder Next up (#397) --------------------------------------------------------
   let dragId = $state<string | null>(null);
   let overId = $state<string | null>(null);
 
@@ -657,15 +616,12 @@
     void nextUp.moveTo(from.ticket.ticket.ref, to, refs);
   }
 
-  /** Up next's "Show all": the rail's Tickets view, on Mine. */
   async function showAll(): Promise<void> {
-    // The layout may have failed to load at startup: without it the patch would be dropped.
     if (!layout.get(GLOBAL)) await loadGlobalLayout().catch(() => null);
     persistPaneContent(GLOBAL, 'tickets', { who: 'mine', person: null });
     openView('tickets');
   }
 
-  /** `?` opens the key panel, `?` again or its button the full key list (#437). */
   let keysPanel = $state(false);
   let keysOpen = $state(false);
   function allKeys(): void {
@@ -673,13 +629,10 @@
     keysOpen = true;
   }
   const hints = $derived(queueKeys());
-  /** Space shows or hides the brief (#440); per mount, like the Tickets split. */
   let briefShown = $state(true);
 
   function onkeydown(e: KeyboardEvent): void {
-    // The filter and the brief's reply field keep their keys.
     if (e.target instanceof HTMLInputElement) return;
-    // `?`'s key panel goes with the next key (#437); Esc only closes it.
     if (keysPanel && e.key !== '?' && e.key !== 'Shift') {
       keysPanel = false;
       if (e.key === 'Escape') {
@@ -687,9 +640,7 @@
         return;
       }
     }
-    // A section header keeps its own keys (Enter, Space); they must not act on the selected row.
     if (e.target instanceof HTMLButtonElement && e.target.classList.contains('fold')) return;
-    // A brief button pressed with the keyboard runs itself, not the row's next action too. (The row itself is a button: don't match it.)
     if (e.target instanceof Element && e.target.closest('.side') && (e.key === 'Enter' || e.key === ' '))
       return;
     const ticket =
@@ -740,7 +691,6 @@
         briefShown = !briefShown;
         break;
       case 'Escape':
-        // #415: clears what the list holds first (filter, marks, the brief's actions), then goes back.
         if (activeFilters.length > 0) clearAll(activeFilters);
         else if (batch.list.length > 0) batch.clear();
         else if (allActions) allActions = false;
@@ -757,11 +707,9 @@
         if (cur && isNextUp(cur)) reorder(cur, e.key === 'J' ? 1 : -1);
         break;
       default: {
-        // `1`–`9` answer the brief's question (#414).
         const asker = cur && /^[1-9]$/.test(e.key) ? answerable(cur) : null;
         const option = asker && questionOf(asker)?.options[Number(e.key) - 1];
         if (asker && option) {
-          // One answer at a time: a held or repeated key must not type the option again.
           if (!inflight.has(cur.id)) void inflight.track(cur.id, () => answer(asker.id, option));
           break;
         }
@@ -772,7 +720,6 @@
     e.preventDefault();
   }
 
-  // Right-click on a queued row: Start now (over cap), Move to front.
   const QUEUE_MENU: WorkActionId[] = ['start_now', 'queue_front'];
   let queueMenu = $state<{ x: number; y: number; row: NowRow & { type: 'work' } } | null>(null);
 
@@ -781,19 +728,15 @@
     return row.type === 'work' ? askerOf(row.item) : null;
   }
 
-  /** The question the brief answers: not behind a permission prompt (Kelta never types into one). */
   function answerable(row: NowRow): SessionInfo | null {
     const s = rowAsker(row);
     return s && s.status !== 'needs_input' ? s : null;
   }
 
-  /** The reply field: types into Claude's question, or sends to a Claude that replied by `work_send`'s
-   *  rules (pasted when idle, held until its Stop, or copied; core toasts the last two). */
   async function sendDraft(row: NowRow): Promise<void> {
     const text = draft.trim();
     const asker = answerable(row);
     if (!text) return;
-    // Emptied first so a second Enter cannot send it twice; put back if it failed.
     draft = '';
     const sent = asker
       ? await answer(asker.id, text)
@@ -809,8 +752,6 @@
     e.stopPropagation();
   }
 
-  // `⌘.` (#404): the brief's actions in a menu under the selected row's next step, that step first; a
-  // work row's is the work menu, where Continue / Abort rebase and Skip step keep their letters (#417).
   let more = $state.raw<{ x: number; y: number; actions: RowAction[] } | null>(null);
   let workMenuAt = $state.raw<{ x: number; y: number; row: NowRow & { type: 'work' } } | null>(null);
   let brief = $state<ReturnType<typeof Brief>>();
@@ -1030,7 +971,6 @@
                       </span>
                     </span>
                     <span class="stage"><LineTrack color={v.color} compact {...lineOf(v.stage)} /></span>
-                    <!-- The next step is a real control (#399): it runs, it is not a styled label. -->
                     <span class="next">
                       {#if next}<RowButton
                           label={next.label}
@@ -1187,7 +1127,7 @@
 <style>
   .pane {
     container: now / inline-size;
-    position: relative; /* places the key panel */
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -1221,8 +1161,6 @@
     color: var(--ink-2);
   }
 
-  /* The list, and the selected item's brief beside it (#399): 340px, 300px below 1180px, under the
-     list below 900px. */
   .body {
     flex: 1;
     min-height: 0;
@@ -1254,7 +1192,6 @@
     background: var(--surface-3);
   }
 
-  /* id, title and why, the stage track, the next step, the age: one grid for the header and the rows. */
   .grid {
     display: grid;
     grid-template-columns: 76px minmax(0, 1fr) 216px 180px 64px;
@@ -1319,7 +1256,6 @@
     cursor: pointer;
   }
 
-  /* The chevron turns as the section folds or opens; the rows fade in and out (VirtualList). */
   .chevron {
     display: inline-flex;
   }
@@ -1352,7 +1288,6 @@
     min-width: 0;
   }
 
-  /* Titles wrap to two lines instead of one cut line (#399). */
   .ttl {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -1404,7 +1339,6 @@
     max-width: 100%;
   }
 
-  /* The next step: outlined, in strong ink when it is my move. */
   .act {
     max-width: 100%;
     display: inline-flex;
@@ -1462,7 +1396,6 @@
     padding-left: calc(var(--k-space-4) + 76px + var(--k-space-4));
   }
 
-  /* Next up drag (#397): the row it lands on carries the accent line. */
   .row.over {
     box-shadow: inset 0 2px 0 var(--ink-1);
   }
@@ -1515,7 +1448,6 @@
     }
   }
 
-  /* Narrow: the brief stacks under the list, which keeps at least half the height. Pane widths: the window minus the 64px compact rail (835 = a 900px window, 1115 = 1180px). */
   @container now (max-width: 835px) {
     .body {
       display: flex;
@@ -1569,12 +1501,10 @@
     }
   }
 
-  /* The brief's reply field (#414). */
   .reply {
     width: 100%;
   }
 
-  /* Claude's progress in the brief (#434). */
   .progress h4 {
     display: flex;
     justify-content: space-between;

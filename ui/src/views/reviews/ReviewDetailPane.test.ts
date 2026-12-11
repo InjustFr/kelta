@@ -132,7 +132,7 @@ describe('ReviewDetailPane', () => {
     const shown = sha.getAttribute('title') as string;
     const item = mock.state.reviews.find((r) => r.review.ref.number === 311);
     if (!item) throw new Error('fixture missing');
-    item.review.head_sha = 'f'.repeat(40); // someone pushed after the page loaded
+    item.review.head_sha = 'f'.repeat(40);
 
     await fireEvent.keyDown(screen.getByTestId('review-detail'), { key: 'a' });
     await waitFor(() => expect(approveCalls()).toHaveLength(1));
@@ -223,7 +223,7 @@ describe('ReviewDetailPane', () => {
     const check = reviewDetail.checks[0]!;
     reviewDetail.checks.push({ ...check, state: 'failure', url: null });
     const files = mock.state.reviews.find((r) => r.review.ref.number === 311)!.review.files;
-    files.push({ ...files[0]! }); // the same path twice
+    files.push({ ...files[0]! });
     try {
       mountDetail();
       const checks = within(await screen.findByRole('region', { name: 'Checks' }));

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Raw TOML editor for one layer file with live validation (positions from Rust) and an
-  // "Open in editor" shortcut. Saving goes through `settings_write_raw`, which validates first.
   import { t } from '$lib/i18n/index.svelte';
   import { untrack } from 'svelte';
 
@@ -37,7 +35,6 @@
     const t = doc?.text ?? '';
     untrack(() => {
       if (text === loadedText) {
-        // no pending edit: follow the file (external change, other layer)
         text = t;
         loadedText = t;
         saveError = null;
@@ -76,7 +73,6 @@
   function oninput(): void {
     saveError = null;
     clearTimeout(timer);
-    // one-shot: validate 300 ms after the last keystroke
     timer = setTimeout(() => void validate(text), 300);
   }
 

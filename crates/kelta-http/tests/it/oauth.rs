@@ -1,6 +1,3 @@
-//! Device flow (RFC 8628) and token refresh against wiremock, under paused time. Captured logs
-//! must never contain a token, refresh token or device code.
-
 use kelta_http::oauth::{device_finish, device_start, grant_ref};
 use kelta_http::{AuthScheme, Authed, HttpClient, HttpCtx, HttpPolicy, HttpRequest};
 use kelta_proto::api::SecretResolver;
@@ -47,7 +44,6 @@ async fn mount_device(server: &MockServer, url: &str) {
         .await;
 }
 
-/// One token-endpoint answer, used once, in mount order.
 async fn answer(server: &MockServer, url: &str, status: u16, body: serde_json::Value) {
     Mock::given(method("POST"))
         .and(path(url))
@@ -90,7 +86,6 @@ async fn github_device_flow_pending_slow_down_success() {
     let secrets = FakeSecrets::new();
     let t0 = Instant::now();
     device_finish(&http, &*secrets, &SecretRef::new("keyring:gh"), auth).await.unwrap();
-    // 5 s, 5 s, then 10 s after slow_down
     assert_eq!(t0.elapsed().as_secs(), 20);
     assert_eq!(stored(&secrets, "keyring:gh").await, "gho_ACCESS");
     let grant: serde_json::Value = serde_json::from_str(&stored(&secrets, "keyring:gh.oauth").await).unwrap();
@@ -104,7 +99,6 @@ async fn gitlab_device_flow_stores_refresh_token_and_expiry() {
     let server = MockServer::start().await;
     mount_device(&server, "/oauth/authorize_device").await;
     answer(&server, "/oauth/token", 400, json!({"error": "authorization_pending"})).await;
-    // a deploy's 502 page or a CDN's 429 page mid-poll does not end the sign-in
     for status in [502, 429] {
         Mock::given(path("/oauth/token"))
             .respond_with(ResponseTemplate::new(status).set_body_string("<html>try later</html>"))
@@ -223,7 +217,6 @@ async fn expiring_token_is_refreshed_before_use() {
     let a = oauth_authed(&server, secrets.clone());
     let url = format!("{}/api/v4/user", server.uri());
     a.send_json::<serde_json::Value>(HttpRequest::get(&url)).await.unwrap();
-    // the second request uses the stored token: no second refresh (expect(1) above)
     a.send_json::<serde_json::Value>(HttpRequest::get(&url)).await.unwrap();
     assert_eq!(stored(&secrets, "keyring:gl").await, "glpat_NEW");
     let g: serde_json::Value =
@@ -249,7 +242,6 @@ async fn refresh_keeps_the_rotated_refresh_token_when_the_token_copy_cannot_be_w
     let a = oauth_authed(&server, secrets.clone());
     assert!(a.prepare(HttpRequest::get("http://h/")).await.is_err());
     assert!(stored(&secrets, "keyring:gl.oauth").await.contains("REFRESH_NEW"));
-    // the grant alone carries the new token: no second refresh (expect(1) above)
     let req = a.prepare(HttpRequest::get("http://h/")).await.unwrap();
     assert!(req.headers.contains(&("Authorization".to_owned(), "Bearer glpat_NEW".to_owned())));
 }
@@ -278,7 +270,6 @@ async fn failed_refresh_is_needs_auth() {
     let e = oauth_authed(&server, secrets.clone()).prepare(HttpRequest::get("http://h/")).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::NeedsAuth);
     assert!(e.message.contains("sign in again"), "{}", e.message);
-    // a cached grant may be stale: the next request must read the stored one again
     assert_eq!(secrets.invalidated(), ["keyring:gl.oauth"]);
     assert_no_secret(&log.contents());
 }

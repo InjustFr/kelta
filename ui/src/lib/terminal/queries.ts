@@ -10,7 +10,6 @@ interface Disposable {
   dispose(): void;
 }
 
-/** The slice of `term.parser` used here (xterm and @xterm/headless both satisfy it). */
 export interface ParserLike {
   registerCsiHandler(
     id: { prefix?: string; intermediates?: string; final: string },
@@ -24,7 +23,6 @@ function firstParam(params: (number | number[])[]): number | undefined {
   return Array.isArray(p) ? p[0] : p;
 }
 
-/** Whether an OSC payload is a query (`?`) rather than a colour change. */
 export function isOscQuery(query: OscQuery, data: string): boolean {
   if (!query.queryOnly) return true;
   const parts = data.split(';');

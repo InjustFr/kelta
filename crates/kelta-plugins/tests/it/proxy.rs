@@ -1,6 +1,3 @@
-//! Reverse proxy against local axum test servers: frame-blocking headers stripped, Location
-//! rewritten, WebSocket echo passed through, loopback-only upstreams, Host guard on the own listener.
-
 use axum::Router;
 use axum::extract::ws::{Message, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -102,7 +99,6 @@ async fn strips_frame_blocking_headers_and_rewrites_location() {
     assert_eq!(status, 303);
     assert!(resp.contains(&format!("location: /proxy/{inst}/dashboard?x=1")), "{resp}");
 
-    // Host and Origin are rewritten to the upstream.
     let (_, resp) = raw_get(px, &format!("/proxy/{inst}/echo-headers"), &host).await;
     assert!(resp.contains(&format!("host=Some(\"127.0.0.1:{up}\")")), "{resp}");
     assert!(resp.contains(&format!("origin=Some(\"http://127.0.0.1:{up}\")")), "{resp}");
@@ -139,7 +135,6 @@ async fn own_listener_guards_host_and_stops_when_idle() {
     proxy::register(inst, &format!("http://127.0.0.1:{up}/")).unwrap();
     let port = proxy::ensure_listener(inst).await.unwrap();
     assert_eq!(proxy::ensure_listener(inst).await.unwrap(), port);
-    // Each instance gets its own listener (origin), which serves only that instance.
     let other = "4123456789abcdef0123456789abcdef";
     proxy::register(other, &format!("http://127.0.0.1:{up}/")).unwrap();
     let other_port = proxy::ensure_listener(other).await.unwrap();
@@ -151,7 +146,6 @@ async fn own_listener_guards_host_and_stops_when_idle() {
     assert_eq!(status, 200);
     let (status, _) = raw_get(port, &format!("/proxy/{inst}/page"), "evil.example:80").await;
     assert_eq!(status, 421, "DNS-rebinding guard");
-    // Path-absolute subresources of the proxied page are routed by Referer.
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     s.write_all(
         format!("GET /page HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nReferer: http://127.0.0.1:{port}/proxy/{inst}/\r\nConnection: close\r\n\r\n")
@@ -162,7 +156,6 @@ async fn own_listener_guards_host_and_stops_when_idle() {
     let mut buf = String::new();
     s.read_to_string(&mut buf).await.unwrap();
     assert!(buf.starts_with("HTTP/1.1 200"), "{buf}");
-    // A foreign page without the instance id gets nothing (no single-instance fallback for it).
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     s.write_all(
         format!("GET /page HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://evil.example\r\nConnection: close\r\n\r\n")
@@ -174,7 +167,6 @@ async fn own_listener_guards_host_and_stops_when_idle() {
     s.read_to_string(&mut buf).await.unwrap();
     assert!(buf.starts_with("HTTP/1.1 404"), "{buf}");
     proxy::unregister(inst);
-    // The aborted accept task drops its socket shortly after.
     let mut closed = false;
     for _ in 0..200 {
         if TcpStream::connect(("127.0.0.1", port)).await.is_err() {

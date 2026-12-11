@@ -1,5 +1,3 @@
-//! Browser sign-in: closing the wizard (`oauth_device_cancel`) stops the device-flow polling.
-
 use std::time::Duration;
 
 use crate::common::*;
@@ -36,7 +34,6 @@ async fn cancel_ends_a_pending_sign_in() {
     let core = h.core.clone();
     let code = p.user_code.clone();
     let finish = tokio::spawn(async move { core.oauth_device_finish(&code).await });
-    // let it reach the polling loop (first poll after the 1 s interval), then close the wizard
     let polled = async {
         while !server.received_requests().await.unwrap().iter().any(|r| r.url.path() == "/oauth/token") {
             tokio::time::sleep(Duration::from_millis(20)).await;

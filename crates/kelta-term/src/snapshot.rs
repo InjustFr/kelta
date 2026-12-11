@@ -1,17 +1,3 @@
-//! Snapshot encoder (ARCHITECTURE §9.3): an ANSI byte stream that, written into a freshly reset
-//! terminal, reproduces the model's state.
-//!
-//! Coverage: alternate screen with the main scrollback (`?1049`), the last N history lines, every
-//! visible cell with SGR runs (bold/dim/italic/inverse/hidden/strike, colon underline styles
-//! `4:2..4:5`, underline colour `58`, truecolor / 256 / 16 colours), OSC 8 hyperlinks (with their
-//! ids), wide and combining characters, soft wraps, tab cells, DECSTBM + origin mode, saved cursor
-//! (DECSC, incl. attributes and charsets), G0-G3 charsets (DEC line drawing) and SO/SI, cursor
-//! position (incl. the pending-wrap state), shape (DECSCUSR) and visibility (`?25`), DECCKM,
-//! DECKPAM, auto-wrap `?7`, insert mode, LNM, bracketed paste `?2004`, mouse `?1000/1002/1003` with
-//! encodings `?1005/1006/1015`, focus `?1004`, alternate scroll `?1007`, urgency `?1042`, sync
-//! `?2026` (always off), OSC 4/10/11/12 colour overrides, title (OSC 2), cwd (OSC 7), and the
-//! unfinished escape sequence / UTF-8 character at the end of the stream.
-
 use std::io::Write as _;
 
 use alacritty_terminal::grid::{Cursor, Dimensions, Grid, Row};
@@ -30,12 +16,10 @@ const STYLE: Flags = Flags::BOLD
     .union(Flags::STRIKEOUT)
     .union(Flags::ALL_UNDERLINES);
 
-/// Shortest run of blank cells replaced by a cursor move.
 const SKIP_RUN: usize = 6;
 
 const CHARSETS: [CharsetIndex; 4] = [CharsetIndex::G0, CharsetIndex::G1, CharsetIndex::G2, CharsetIndex::G3];
 
-/// Graphic rendition of a cell (what SGR + OSC 8 can set).
 #[derive(Debug, Clone, PartialEq)]
 struct Pen {
     fg: Color,
@@ -76,18 +60,13 @@ impl Pen {
     }
 }
 
-/// How a row relates to the previous one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cont {
-    /// Starts a new line (CR LF or CUP).
     None,
-    /// Soft-wrapped continuation.
     Wrap,
-    /// Continuation whose first (wide) character re-creates the previous row's leading spacer.
     LeadingSpacer,
 }
 
-/// A cell that a fresh terminal already holds (nothing to write).
 fn is_blank(cell: &Cell) -> bool {
     cell.c == ' '
         && cell.fg == Color::Named(NamedColor::Foreground)
@@ -196,7 +175,6 @@ impl Writer<'_> {
             }
             self.s("m");
             if from_default && self.out.len() > start + 4 {
-                // From the default pen the attributes are additive: drop the leading `0;`.
                 self.out.drain(start + 2..start + 4);
             }
         }
@@ -235,8 +213,6 @@ impl Writer<'_> {
         }
     }
 
-    /// Write cells `0..end` of a row starting at column 0 with the cursor at column 0 (or, for a
-    /// continuation row, pending wrap at the end of the previous row).
     fn row(&mut self, row: &Row<Cell>, end: usize, wrapped: bool, next_starts_wide: bool, cont: Cont) {
         let last = self.cols - 1;
         let mut skip = 0;
@@ -261,7 +237,6 @@ impl Writer<'_> {
             }
             if cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
                 if c == last && wrapped && next_starts_wide {
-                    // Re-created by the wide character on the next row.
                     continue;
                 }
                 self.glyph(cell, ' ');
@@ -278,7 +253,6 @@ impl Writer<'_> {
                 continue;
             }
             if is_blank(cell) {
-                // Skip runs of untouched cells inside the row with a cursor move.
                 let run = (c..end).take_while(|&i| is_blank(&row[Column(i)])).count();
                 if allow_skip && run >= SKIP_RUN && c + run < end {
                     skip = c + run;
@@ -292,13 +266,11 @@ impl Writer<'_> {
             self.glyph(cell, ch);
         }
         if cont == Cont::LeadingSpacer && end < self.cols {
-            // The wide character wrapped with its own pen: clear the rest with the default one.
             self.reset_pen();
             self.s("\x1b[K");
         }
     }
 
-    /// How a row continues the previous one.
     fn cont(&self, prev: Option<&Row<Cell>>, row: &Row<Cell>) -> Cont {
         let Some(prev) = prev.filter(|p| self.wrapped(p)) else { return Cont::None };
         let last = &prev[Column(self.cols - 1)];
@@ -311,7 +283,6 @@ impl Writer<'_> {
         }
     }
 
-    /// Number of cells to write for a row.
     fn extent(&self, row: &Row<Cell>, wrapped: bool) -> usize {
         if wrapped {
             return self.cols;
@@ -327,8 +298,6 @@ impl Writer<'_> {
         row[Column(self.cols - 1)].flags.contains(Flags::WRAPLINE)
     }
 
-    /// Primary screen: history (at most `max_history` lines) then the visible rows, so the
-    /// receiving terminal scrolls the same lines into its scrollback.
     fn primary(&mut self, g: &Grid<Cell>, max_history: usize) {
         let hist = g.history_size().min(max_history) as i32;
         let rows = g.screen_lines() as i32;
@@ -348,7 +317,6 @@ impl Writer<'_> {
         }
     }
 
-    /// Alternate screen rows (no scrollback): each row is positioned explicitly.
     fn alternate(&mut self, g: &Grid<Cell>) {
         let rows = g.screen_lines() as i32;
         let mut prev: Option<&Row<Cell>> = None;
@@ -378,7 +346,6 @@ impl Writer<'_> {
         self.s("H");
     }
 
-    /// Move to `cursor` and reproduce its pending-wrap state, pen and charsets.
     fn cursor(&mut self, g: &Grid<Cell>, cursor: &Cursor<Cell>, origin: usize) {
         let Point { line, column } = cursor.point;
         let line_idx = line.0.max(0) as usize;
@@ -433,7 +400,6 @@ impl Writer<'_> {
         self.set_charsets(&ascii);
     }
 
-    /// DECSC state of a grid (skipped when it is the power-on default).
     fn saved_cursor(&mut self, g: &Grid<Cell>) {
         if g.saved_cursor == Cursor::default() {
             return;
@@ -449,7 +415,6 @@ fn sanitize(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).collect()
 }
 
-/// Encode the snapshot of `term` into `out` (see the module docs for the coverage).
 pub fn encode(
     term: &mut Term<Listener>,
     shadow: &Shadow,
@@ -464,10 +429,8 @@ pub fn encode(
     out.reserve((rows + max_history.min(term.grid().history_size())) * (cols + 4) + 256);
 
     let mut w = Writer { out, pen: Pen::default(), charsets: [StandardCharset::Ascii; 4], cols };
-    // Full reset: the receiving terminal may not be fresh.
     w.s("\x1bc");
 
-    // Colour overrides set by the application (OSC 4 / 10 / 11 / 12).
     {
         let colors = term.colors();
         for i in 0..256 {
@@ -541,7 +504,6 @@ pub fn encode(
         w.s("\x1b[?6h");
     }
 
-    // Cursor: position (+ pending wrap), pen, charsets, shift state.
     let origin = if mode.contains(TermMode::ORIGIN) { origin } else { 0 };
     let cursor = term.grid().cursor.clone();
     w.cursor(term.grid(), &cursor, origin);
@@ -557,7 +519,6 @@ pub fn encode(
         w.s("\x1b[20h");
     }
 
-    // Cursor shape (DECSCUSR).
     let style = term.cursor_style();
     if style != Config::default().default_cursor_style {
         let base = match style.shape {
@@ -582,7 +543,6 @@ pub fn encode(
         w.s(&sanitize(uri));
         w.s("\x07");
     }
-    // Synchronized output is never left on by a snapshot.
     w.s("\x1b[?2026l");
     w.out.extend_from_slice(pending);
 }

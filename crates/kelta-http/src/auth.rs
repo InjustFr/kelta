@@ -1,6 +1,3 @@
-//! Provider authentication: resolve the account secret per request, apply the right header,
-//! invalidate the cached secret on 401 (SETTINGS §5).
-
 use std::sync::Arc;
 
 use kelta_proto::api::SecretResolver;
@@ -11,21 +8,19 @@ use serde::de::DeserializeOwned;
 
 use crate::{HttpCtx, HttpRequest, HttpResponse};
 
-/// How the secret is presented.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthScheme {
-    /// `Authorization: Bearer <secret>`.
     Bearer,
     /// `Authorization: Basic base64(<user>:<secret>)` (Jira Cloud: email + API token).
-    Basic { user: String },
+    Basic {
+        user: String,
+    },
     /// `<name>: <secret>` (`X-Redmine-API-Key`, `PRIVATE-TOKEN`).
     Header(String),
-    /// Bearer token from the device flow, refreshed before it expires ([`crate::oauth`]).
     OAuth,
 }
 
 impl AuthScheme {
-    /// The scheme an account asks for explicitly through `auth`, if any.
     pub fn from_account(account: &AccountConfig) -> Option<Self> {
         let user = || account.email.clone().or_else(|| account.user.clone()).unwrap_or_default();
         account.auth.map(|a| match a {
@@ -38,7 +33,6 @@ impl AuthScheme {
     }
 }
 
-/// `HttpCtx` + account credentials. Cheap to clone.
 #[derive(Clone)]
 pub struct Authed {
     http: HttpCtx,
@@ -64,7 +58,6 @@ impl Authed {
         Self { http, secrets, secret, secret_ctx, scheme, headers: Vec::new() }
     }
 
-    /// Header added to every request (`Accept`, API version, ...).
     pub fn with_header(mut self, k: impl Into<String>, v: impl Into<String>) -> Self {
         self.headers.push((k.into(), v.into()));
         self
@@ -83,7 +76,6 @@ impl Authed {
         &self.http
     }
 
-    /// The resolved secret (never log it).
     pub async fn token(&self) -> Result<Secret, KeltaError> {
         let Some(r) = &self.secret else {
             return Err(KeltaError::needs_auth(format!(
@@ -100,7 +92,6 @@ impl Authed {
         self.secrets.resolve(r, &self.secret_ctx).await
     }
 
-    /// Resolve the secret and add the auth + default headers to `req`.
     pub async fn prepare(&self, mut req: HttpRequest) -> Result<HttpRequest, KeltaError> {
         let token = self.token().await?;
         let token = token.expose();

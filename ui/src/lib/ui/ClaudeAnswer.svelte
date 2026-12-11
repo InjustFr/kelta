@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Answer Claude (#580): its MCP `ask` question with one numbered button per option (AskBar) and a reply
-  // field. The Overview detail and the session (#581) share it; it sends through `answer` (lib/claudeAnswer).
   import { t } from '$lib/i18n/index.svelte';
   import type { SessionInfo } from '$lib/gen';
   import { sessionWrite } from '$lib/ipc/commands';
@@ -13,12 +11,9 @@
 
   interface Props {
     session: SessionInfo;
-    /** After an answer or Esc: the caller takes the keys back (the answered block goes away). */
     onleave?: () => void;
     onsent?: () => void;
-    /** The session's last lines: Claude's own numbered prompt (needs_input) is read from them. */
     tail?: string;
-    /** Digit hints on the option buttons: off where nothing handles the keys (the terminal owns the digits). */
     numbered?: boolean;
     placeholder?: string;
     draft?: string;
@@ -51,7 +46,6 @@
   async function send(): Promise<void> {
     const text = draft.trim();
     if (!text || busy) return;
-    // Emptied first so a second Enter cannot send it twice; put back if it failed.
     draft = '';
     if (await answer(session.id, text)) {
       onsent?.();

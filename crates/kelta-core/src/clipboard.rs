@@ -1,6 +1,3 @@
-//! Clipboard backends (ARCHITECTURE D13). `SystemClipboard` (arboard) serves macOS, tests and headless runs; the
-//! Linux desktop injects its GTK backend through `CoreDeps::clipboard`. PRIMARY is emulated in-process on macOS.
-
 use kelta_proto::error::KeltaError;
 use kelta_proto::term::ClipboardKind;
 use parking_lot::Mutex;
@@ -88,7 +85,6 @@ impl ClipboardBackend for SystemClipboard {
     }
 }
 
-/// In-memory clipboard (tests, headless).
 #[derive(Default)]
 pub struct MemClipboard {
     clipboard: Mutex<String>,
@@ -113,13 +109,11 @@ impl ClipboardBackend for MemClipboard {
 }
 
 impl crate::Core {
-    /// `clipboard_read` (blocking work off the async workers).
     pub async fn clipboard_read(&self, kind: ClipboardKind) -> Result<String, KeltaError> {
         let clip = self.clip.clone();
         self.rt.blocking(move || clip.read(kind)).await
     }
 
-    /// `clipboard_write`.
     pub async fn clipboard_write(&self, kind: ClipboardKind, text: String) -> Result<(), KeltaError> {
         let clip = self.clip.clone();
         self.rt.blocking(move || clip.write(kind, &text)).await

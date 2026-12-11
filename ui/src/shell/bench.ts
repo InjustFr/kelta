@@ -1,8 +1,3 @@
-// kelta-bench in-app scenarios (ARCHITECTURE §13, gate G2). The bench sends `custom.bench.run`
-// (forwarded only when KELTA_BENCH_MARKS is set) after its fixture setup; the scenario opens its own
-// panes in the active project and reports each metric with `bench_mark`. The last key written is
-// the one kelta-bench waits for.
-
 import type { Placement } from '$lib/gen';
 import { benchMark, perfSnapshot, sessionSpawn, sessionWrite } from '$lib/ipc/commands';
 import { projects, sessions } from '$lib/stores';
@@ -12,10 +7,8 @@ import { measureFps } from '$lib/terminal/raf';
 import { openContent } from './nav';
 
 const FRAME_MS = 1000 / 60;
-/** Upper bound for waits (frames), well under kelta-bench's 60 s timeout. */
 const WAIT_FRAMES = 1800;
 
-/** Nearest-rank percentile. */
 export function percentile(values: readonly number[], p: number): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)] ?? NaN;
@@ -33,7 +26,6 @@ async function until<T>(get: () => T | null | undefined, what: string): Promise<
   throw new Error(`bench: ${what} timed out`);
 }
 
-/** Opens `program` in a new pane of the active project; resolves with its attached view. */
 async function openPane(program: string, args: string[], placement: Placement): Promise<TerminalView> {
   const projectId = await until(() => projects.activeId, 'active project');
   const created = await sessionSpawn({
@@ -62,11 +54,6 @@ async function openPane(program: string, args: string[], placement: Placement): 
   }, `${program} pane`);
 }
 
-/**
- * Writes one byte to `cat` (the tty echoes it) and times it until the frame that paints it.
- * shortcut: `writeMs` is the `session_write` round trip, an upper bound of keydown → PTY write;
- * upgrade to a Rust-side write timestamp if the keydown budget gets tight.
- */
 async function echo(view: TerminalView): Promise<{ paintMs: number; writeMs: number }> {
   const parsed = new Promise<void>((resolve) => {
     const d = view.term.onWriteParsed(() => {
@@ -81,7 +68,6 @@ async function echo(view: TerminalView): Promise<{ paintMs: number; writeMs: num
   return { paintMs: (await nextFrame()) - t0, writeMs };
 }
 
-/** Durations of the UI frames over `ms` (the first, partial one dropped). */
 async function frameTimes(ms: number, onFrame?: () => void): Promise<number[]> {
   const times: number[] = [];
   let last = performance.now();
@@ -117,11 +103,10 @@ async function echoLatency(): Promise<void> {
 
 async function inkRedraw(): Promise<void> {
   await openPane('tui-sim', ['--ink', '--fps', '30'], 'new_tab');
-  for (let i = 0; i < 60; i++) await nextFrame(); // let the redraw loop start
+  for (let i = 0; i < 60; i++) await nextFrame();
   await benchMark({ key: 'frame_p95_ms', value: percentile(await frameTimes(5000), 95) });
 }
 
-/** `tui-sim --flood 200` in one pane while `cat` echoes in the other. */
 async function flood(): Promise<void> {
   const cat = await openPane('cat', [], 'new_tab');
   const before = await webviewKb();

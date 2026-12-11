@@ -1,6 +1,3 @@
-// The change map (#401): a PR's changed lines split by area (code, tests, config, other) from file paths.
-// The row bar grows linearly with the lines up to CAP, then shows a cut.
-
 import { msg } from '$lib/i18n/index.svelte';
 import type { FileChange, Review } from '$lib/gen';
 
@@ -14,7 +11,6 @@ export const AREA_LABEL: Record<Area, string> = {
   other: msg('Other'),
 };
 
-/** Lines past which the row bar stops growing. */
 export const CAP = 2000;
 
 const TEST_DIR = /(^|\/)(tests?|__tests__|spec|specs|e2e|fixtures|testdata)\//i;
@@ -33,7 +29,6 @@ export function areaOf(path: string): Area {
 }
 
 export interface ChangeMap {
-  /** Changed lines per area; lines the file list does not cover count as other. */
   areas: Record<Area, number>;
   lines: number;
   files: number | null;
@@ -55,17 +50,14 @@ export function changeMap(
   return { areas, lines, files: rv.changed_files ?? (files.length || null) };
 }
 
-/** The row bar's width (0..1) and whether it is cut. */
 export function barOf(lines: number): { width: number; capped: boolean } {
   return { width: Math.min(lines, CAP) / CAP, capped: lines > CAP };
 }
 
-/** `85`, `1.3k`, `7k`. */
 export function kLines(n: number): string {
   return n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
 }
 
-/** Files grouped by area (code, tests, config, other), biggest first within each. */
 export function filesByArea(files: readonly FileChange[]): { area: Area; files: FileChange[] }[] {
   const size = (f: FileChange) => f.additions + f.deletions;
   return AREAS.map((area) => ({

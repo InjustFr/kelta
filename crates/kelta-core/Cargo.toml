@@ -15,7 +15,6 @@ kelta-term = { workspace = true }
 kelta-config = { workspace = true }
 kelta-secrets = { workspace = true }
 kelta-http = { workspace = true }
-# plugin http_fetch needs its own no-redirect client (L3.md deviation 4)
 reqwest = { workspace = true }
 kelta-trackers = { workspace = true }
 kelta-codehosts = { workspace = true }
@@ -46,7 +45,6 @@ kelta-workspace-hack.workspace = true
 kelta-proto-testing = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = { workspace = true }
-# work_list test counts the statements it runs
 rusqlite = { workspace = true, features = ["trace"] }
 insta = { workspace = true }
 wiremock = { workspace = true }

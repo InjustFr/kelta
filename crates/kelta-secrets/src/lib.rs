@@ -1,13 +1,3 @@
-//! # kelta-secrets (L4)
-//!
-//! `SecretRef` resolution chain (SETTINGS §5): `keyring:` (macOS Keychain / Linux Secret Service
-//! via keyring-core), `file:` (passphrase-encrypted file, unlocked once per run), `gh-cli`, `glab-cli`, `command:`, `env:`. Resolution runs off the caller's
-//! thread with a 5 s timeout, results are cached in memory only (zeroized on drop), keyed by the
-//! ref and host (everything the settings feed into a lookup, so a settings reload keeps them). The
-//! cache is dropped when the login environment changes (except `keyring:` values, which it cannot
-//! change and which may cost a Keychain prompt each), on [`SecretResolver::invalidate`] (401) and on
-//! `set` / `delete`. Secret values are never logged, serialized or put in error messages.
-
 mod file;
 mod glab;
 mod words;
@@ -24,27 +14,20 @@ use kelta_proto::secret::{KEYRING_SERVICE, Secret, SecretBackendStatus, SecretCt
 use keyring_core::CredentialStore;
 use parking_lot::{Mutex, RwLock};
 
-/// Timeout of every external lookup (SETTINGS §5).
 pub const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Extra directories searched for `gh` / `glab` / `command:` programs when `PATH` (possibly the
 /// minimal Dock-launch one on macOS) does not contain them.
 const FALLBACK_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
 
-/// Test and embedding hooks.
 #[derive(Default)]
 pub struct SecretsOptions {
-    /// Credential store used for `keyring:` refs (default: the platform store, created lazily).
     pub store: Option<Arc<CredentialStore>>,
-    /// Complete environment of child processes and `env:` lookups (default: this process, minus the AppImage runtime's variables).
     pub env: Option<BTreeMap<String, String>>,
-    /// Lookup timeout (default [`RESOLVE_TIMEOUT`]).
     pub timeout: Option<Duration>,
-    /// Encrypted secrets file for `file:` refs (default: none, `file:` refs are unsupported).
     pub file: Option<PathBuf>,
 }
 
-/// Name of the encrypted secrets file in the data dir.
 pub const SECRETS_FILE: &str = "secrets.enc";
 
 pub struct Secrets {
@@ -127,7 +110,6 @@ impl Secrets {
         &self.settings
     }
 
-    /// Use the login environment (full `PATH`) for child processes and `env:` refs.
     pub fn set_env(&self, env: BTreeMap<String, String>) {
         *self.env.write() = Some(env);
         self.clear_cache();
@@ -139,8 +121,6 @@ impl Secrets {
             None => std::env::var(key).ok(),
         }
     }
-
-    // ---- cache -----------------------------------------------------------------------------
 
     /// Drop every entry but `keyring:` ones: the environment cannot change them, and re-reading
     /// one can prompt for Keychain access again (#275).
@@ -159,8 +139,6 @@ impl Secrets {
     fn remember(&self, key: String, secret: &Secret) {
         self.cache.lock().insert(key, secret.clone());
     }
-
-    // ---- processes -------------------------------------------------------------------------
 
     fn find_program(&self, name: &str) -> Option<PathBuf> {
         let is_exec = |p: &Path| {
@@ -198,7 +176,6 @@ impl Secrets {
         if let Some(env) = &*self.env.read() {
             cmd.env_clear().envs(env);
         }
-        // one-shot: bound every external secret lookup (SETTINGS §5)
         match tokio::time::timeout(self.timeout, cmd.output()).await {
             Err(_) => Err(RunError::Timeout),
             Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => Err(RunError::NotFound),
@@ -215,7 +192,6 @@ impl Secrets {
         }
     }
 
-    /// First non-empty trimmed line of stdout as a secret.
     fn secret_from_stdout(out: &Captured, what: &str) -> Result<Secret, KeltaError> {
         let text = String::from_utf8_lossy(&out.stdout);
         let line = text.lines().map(str::trim).find(|l| !l.is_empty());
@@ -224,8 +200,6 @@ impl Secrets {
             None => Err(KeltaError::needs_auth(format!("`{what}` returned an empty token"))),
         }
     }
-
-    // ---- sources ---------------------------------------------------------------------------
 
     async fn resolve_command(&self, argv: &str) -> Result<Secret, KeltaError> {
         let words =
@@ -311,14 +285,10 @@ impl Secrets {
         }
     }
 
-    // ---- encrypted file --------------------------------------------------------------------
-
     fn secret_file(&self) -> Result<&Arc<file::SecretFile>, KeltaError> {
         self.file.as_ref().ok_or_else(|| KeltaError::unsupported("no encrypted secrets file in this process"))
     }
 
-    /// Unlock the encrypted secrets file for this run (`create`: make it if it does not exist).
-    /// UI-only (Tauri IPC): kelta-ctl has no way to send a passphrase.
     pub async fn unlock(&self, passphrase: String, create: bool) -> Result<(), KeltaError> {
         let passphrase = zeroize::Zeroizing::new(passphrase);
         if passphrase.is_empty() {
@@ -332,8 +302,6 @@ impl Secrets {
         Ok(())
     }
 
-    // ---- keyring ---------------------------------------------------------------------------
-
     async fn credential_store(&self) -> Result<Arc<CredentialStore>, KeltaError> {
         if let Some(s) = &*self.store.lock() {
             return Ok(s.clone());
@@ -345,7 +313,6 @@ impl Secrets {
         Ok(self.store.lock().get_or_insert(s).clone())
     }
 
-    /// Run a blocking keyring operation off-thread under the lookup timeout.
     async fn keyring_op<T, F>(&self, name: &str, op: F) -> Result<T, KeltaError>
     where
         T: Send + 'static,
@@ -374,7 +341,6 @@ impl Secrets {
     }
 }
 
-/// Zero a `String`'s buffer before it is freed.
 fn wipe_string(s: String) {
     let mut bytes = s.into_bytes();
     wipe(&mut bytes);

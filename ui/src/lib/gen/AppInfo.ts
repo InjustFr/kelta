@@ -2,17 +2,4 @@
 import type { Decorations } from "./Decorations";
 import type { ToolVersion } from "./ToolVersion";
 
-export type AppInfo = { version: string, 
-/**
- * `macos` | `linux`.
- */
-platform: string, 
-/**
- * `aarch64` | `x86_64`.
- */
-arch: string, data_dir: string, config_dir: string, runtime_dir: string, claude: ToolVersion | null, safe_graphics: boolean, 
-/**
- * Effective window decorations (`native` | `none` | `custom`; the desktop resolves `auto`).
- * `custom` = the UI draws the drag region and resize handles.
- */
-decorations: Decorations, };
+export type AppInfo = { version: string, platform: string, arch: string, data_dir: string, config_dir: string, runtime_dir: string, claude: ToolVersion | null, safe_graphics: boolean, decorations: Decorations, };

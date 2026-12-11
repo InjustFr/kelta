@@ -1,9 +1,4 @@
 <script lang="ts">
-  // A list's keys (#437): `?` opens the floating panel of the prefix (KeyPanel) with the list's keys
-  // in the groups of the verb table (keymap.ts); its `? All keys` opens the dialog instead.
-  // With `onclose` it is that `?` dialog: every key of the view, then the global chords. Render the
-  // dialog outside the pane's key handler, so keys typed in it do not reach the list; the panel inside
-  // the pane, which places it.
   import { msg, t } from '$lib/i18n/index.svelte';
   import { Dialog, Kbd } from '$lib/ui';
 
@@ -14,11 +9,8 @@
   type Hint = readonly [string, string, ...unknown[]];
 
   interface Props {
-    /** `[keys, label]`, most useful first; alternative keys are separated by a space (`'j k'`), a sequence by `then` (`'f then s'`). */
     hints: readonly ListKey[];
-    /** Shows the full key list as a dialog, closed by this. */
     onclose?: () => void;
-    /** The panel's `? All keys` button: opens the dialog. */
     onopen?: () => void;
   }
 

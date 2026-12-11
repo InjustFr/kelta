@@ -1,9 +1,3 @@
-//! Control socket protocol (ARCHITECTURE §2, §7.3, SPEC §8): one JSON object per line.
-//!
-//! Request: `{"v":1,"cmd":"hook","session":"…","token":"…","payload":{…}}`
-//! Response: `{"ok":true,"result":…}` | `{"ok":false,"error":{KeltaError}}`.
-//! `kelta-ctl` re-implements this wire format with serde_json only (it does not link kelta-proto).
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -14,25 +8,18 @@ use crate::hooks::HookPayload;
 use crate::ids::{ProjectId, SessionId};
 use crate::tracker::TicketRef;
 
-/// Protocol version.
 pub const CTL_PROTOCOL_VERSION: u32 = 1;
-/// Max request line size (hook payloads are capped at 1 MiB by kelta-ctl).
 pub const CTL_MAX_LINE: usize = 1024 * 1024 + 4096;
-/// Socket file name under the runtime dir.
 pub const CTL_SOCKET_NAME: &str = "ctl.sock";
 
-/// Commands accepted on the ctl socket. Serde tag `cmd`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum CtlCommand {
-    /// Claude hook relay (token-checked).
     Hook {
         session: SessionId,
         token: String,
         payload: Box<HookPayload>,
     },
-    /// Hook of a Claude session Kelta did not start (`kelta-ctl hook --outside`, #345); `pid` = the
-    /// relay's parent process.
     OutsideHook {
         payload: Box<HookPayload>,
         #[serde(default)]
@@ -40,9 +27,7 @@ pub enum CtlCommand {
     },
     Toggle,
     Palette,
-    /// Jump to the next thing waiting on me (`attention.next`).
     Next,
-    /// Walk the jumplist back (`nav.back`).
     Back,
     Open {
         path: PathBuf,
@@ -50,16 +35,13 @@ pub enum CtlCommand {
     FocusProject {
         id: ProjectId,
     },
-    /// Ticket key or URL.
     Start {
         ticket: String,
         #[serde(default)]
         project: Option<ProjectId>,
-        /// Set by the backend when it asks the app to show the Start sheet: the ticket `ticket` resolved to.
         #[serde(default)]
         resolved: Option<TicketRef>,
     },
-    /// Scratch work item from a task (`kelta-ctl start --task`), same saga as New work item.
     StartTask {
         task: String,
         #[serde(default)]
@@ -72,15 +54,12 @@ pub enum CtlCommand {
         #[serde(default)]
         project: Option<ProjectId>,
     },
-    /// Only `custom.*` names are accepted.
     Emit {
         name: String,
         payload: serde_json::Value,
-        /// The event's project (`kelta-ctl emit --project`): triggers resolve and run in it (#500).
         #[serde(default)]
         project: Option<ProjectId>,
     },
-    /// Trust `<repo>/.kelta/config.toml` if it still hashes to `sha256` (the content kelta-ctl showed).
     Trust {
         repo: PathBuf,
         sha256: String,
@@ -93,7 +72,6 @@ pub enum CtlCommand {
     PluginInstall {
         source: String,
     },
-    /// Review note from a Kelta-spawned nvim (`kelta.lua`); `session` is that editor session.
     NoteAdd {
         session: SessionId,
         path: PathBuf,
@@ -101,15 +79,12 @@ pub enum CtlCommand {
         line_end: u32,
         body: String,
     },
-    /// Notes of the editor session's work item → `{worktree, notes}` (resolved ones left out).
     NoteList {
         session: SessionId,
     },
-    /// Send the open notes of the editor session's work item to its Claude.
     NoteSend {
         session: SessionId,
     },
-    /// Resolve one note of the editor session's work item.
     NoteResolve {
         session: SessionId,
         note: i64,

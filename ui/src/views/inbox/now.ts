@@ -1,6 +1,3 @@
-// The Queue, fed from the stores: sections, header, freshness, row actions (FLOW §3).
-// Used by the Queue pane and the rail tile (badge + tooltip).
-
 import { formatDate, t, tn } from '$lib/i18n/index.svelte';
 import type { KeltaError, TicketRef } from '$lib/gen';
 import { outsideJump } from '$lib/ipc/commands';
@@ -17,7 +14,6 @@ import { nowSections, waitingCount, zoneCount, type NowRow, type Section } from 
 import { inFlightStatuses, loadPool, nextUp, ticketPool, waitingStatuses } from './nextUp.svelte';
 
 const ALL = { kind: 'all' } as const;
-/** Up next is my tickets across every source, whatever each view's own `who` says. */
 const MINE = 'mine' as const;
 
 export function currentSections(): Section[] {
@@ -33,7 +29,6 @@ export function currentSections(): Section[] {
     requested: reviews.items(ALL, 'review_requested'),
     authored: reviews.items(ALL, 'authored'),
     tickets: mine,
-    // shortcut: a Next up ticket neither list has (a later page) is not shown until it loads.
     nextUp: nextUp.ordered(now).flatMap((e) => pool.get(ticketKey(e.ticket)) ?? []),
     parked: keys((ref) => nextUp.parked(ref, now)),
     fresh: keys((ref) => nextUp.isNew(ref)),
@@ -44,13 +39,10 @@ export function currentSections(): Section[] {
 
 export interface NowSummary {
   sections: Section[];
-  /** Rows in Yours, Working and Waiting on others (#399, #413). */
   yours: number;
   claude: number;
   others: number;
-  /** The rail's Queue line. */
   top: string;
-  /** The rail badge: what waits on Louis now (Claude asking, diffs, fixes, review requests). */
   waiting: number;
 }
 
@@ -75,7 +67,6 @@ export function nowSummary(): NowSummary {
   };
 }
 
-/** "as of hh:mm" when a source is stale or failed; null when everything is fresh. */
 export function asOf(): { at: string; ms: number; error: KeltaError | null } | null {
   const lists = [
     tickets.list(ALL, null, MINE),
@@ -92,10 +83,6 @@ export function asOf(): { at: string; ms: number; error: KeltaError | null } | n
   return { at, ms, error: bad.find((l) => l.error)?.error ?? null };
 }
 
-/**
- * Startup, window focus and Now open (no polling): cached lists unless `force`, fresh git status,
- * and my review state + head of review items (FLOW §3.6).
- */
 export async function refreshNow(force = false): Promise<void> {
   await Promise.allSettled([
     loadPool(force),
@@ -108,7 +95,6 @@ export async function refreshNow(force = false): Promise<void> {
   await nextUp.prune();
 }
 
-/** `S` on Next up: its top N through batch start (#141), N = the free Claude slots (all when uncapped). */
 export function startNextUp(rows: readonly NowRow[]): void {
   const { live, max } = claudeSlots();
   const n = startsNow(rows.length, live, max);
@@ -126,7 +112,6 @@ function rowProject(ids: readonly string[]): string | null {
   return ids[0] ?? projects.activeId;
 }
 
-/** `g`: the row's place, without acting. Leaves Now. */
 export async function goToRow(row: NowRow): Promise<void> {
   switch (row.type) {
     case 'work':
@@ -150,7 +135,6 @@ export async function goToRow(row: NowRow): Promise<void> {
   }
 }
 
-/** A Claude session Kelta did not start: its pane and window, else a toast with where it runs (#346). */
 export async function jumpOutside(id: string): Promise<void> {
   try {
     const place = await outsideJump({ id });
@@ -165,16 +149,13 @@ export async function jumpOutside(id: string): Promise<void> {
   }
 }
 
-/** `Enter`: the row's next action. */
 export async function enterRow(row: NowRow): Promise<void> {
   if (row.type === 'work') await runPrimary(row.item);
   else if (row.type === 'ticket')
     await startWorkOnTicket(row.ticket.ticket.ref, null, { source: row.ticket.source_ids[0] ?? null });
-  // shortcut: a PR of mine without a work item opens its review until Fix with Claude adopts it.
   else await goToRow(row);
 }
 
-/** `s` on a Review requests row. */
 export function reviewRowLocally(row: Extract<NowRow, { type: 'review' }>): void {
   void reviewLocally(row.review.review.ref, row.review.project_ids[0]);
 }

@@ -1,5 +1,3 @@
-// Ticket detail and status picker (TICKETS.md T2/T3) on the IPC mock: action bar keys, the picker's
-// filter + Enter, and the palette's "Move KEY to…" with a move the tracker refuses.
 import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
@@ -33,7 +31,7 @@ test('palette move refused by the tracker: its message and Open in browser', asy
     window.__kelta!.stores.ui.openSheet('tickets.move', { ticket: t.ticket, project_id: 'shop' });
   });
   await expect(page.getByRole('menu', { name: 'Move 4567' })).toBeVisible();
-  await page.keyboard.press('2'); // Resolved
+  await page.keyboard.press('2');
   const toast = page.getByTestId('toasts');
   await expect(toast).toContainText('Redmine: status transition not allowed (422)');
   await toast.getByRole('button', { name: 'Open in browser' }).click();
@@ -53,7 +51,6 @@ test('the spec folds by heading (#400): sections ruled off, content headings nev
   await expect(acceptance).not.toHaveAttribute('open');
   await acceptance.locator('summary').click();
   const body = acceptance.locator('.k-html');
-  // `#` headings: kept out of the shared fixture, where one would be a second level-1 heading.
   await body.evaluate((el) => el.insertAdjacentHTML('afterbegin', '<h1>Context</h1><h3>More</h3>'));
   const px = (sel: string) =>
     body

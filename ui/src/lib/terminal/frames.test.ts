@@ -20,7 +20,6 @@ function exitFrame(code: number): Uint8Array {
   return frame(FRAME_EXIT, payload);
 }
 
-/** Frame driver that runs when the test says so. */
 class ManualDriver implements FrameDriver {
   callbacks: (() => void)[] = [];
   request(cb: () => void): unknown {
@@ -60,7 +59,7 @@ describe('decodeFrame', () => {
   it('survives malformed frames', () => {
     expect(decodeFrame(new Uint8Array(0)).kind).toBe('unknown');
     expect(decodeFrame(new Uint8Array([9, 1, 2])).kind).toBe('unknown');
-    expect(decodeFrame(new Uint8Array([FRAME_EXIT, 1])).kind).toBe('exit'); // truncated: code -1
+    expect(decodeFrame(new Uint8Array([FRAME_EXIT, 1])).kind).toBe('exit');
     expect(decodeFrame(new Uint8Array([FRAME_KEYBOARD])).kind).toBe('unknown');
     const empty = decodeFrame(new Uint8Array([FRAME_DATA]));
     expect(empty.kind === 'data' && empty.bytes.length).toBe(0);
@@ -81,7 +80,6 @@ describe('FrameScheduler', () => {
     expect(calls).toEqual(['a2', 'b']);
     expect(s.armed).toBe(false);
     expect(s.pending).toBe(0);
-    // Idle: nothing armed, no callback queued.
     expect(driver.callbacks).toHaveLength(0);
   });
 
@@ -145,7 +143,7 @@ describe('AckBatcher', () => {
       [7, 10],
     ]);
     driver.runFrame();
-    expect(sent).toHaveLength(2); // nothing pending → no extra ack
+    expect(sent).toHaveLength(2);
   });
 
   it('holds acks until the generation is known', () => {

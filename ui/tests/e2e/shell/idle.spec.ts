@@ -1,9 +1,7 @@
-// Performance contract (ARCH §13): no timers, frame callbacks or animations at idle.
 import { expect, test } from '@playwright/test';
 
 import { boot } from './helpers';
 
-// With motion on (#398): loaders and pulses must still stop at idle.
 test.use({ reducedMotion: 'no-preference' });
 
 test('an idle shell arms no intervals, timeouts or animation frames', async ({ page }) => {
@@ -22,7 +20,6 @@ test('an idle shell arms no intervals, timeouts or animation frames', async ({ p
     wrap('requestAnimationFrame');
   });
   await boot(page);
-  // Let startup work (first paint mark, layout loads, toasts) finish, then watch an idle window.
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
     const w = window as unknown as { __timers: Record<string, number> };
@@ -33,7 +30,6 @@ test('an idle shell arms no intervals, timeouts or animation frames', async ({ p
     () => (window as unknown as { __timers: Record<string, number> }).__timers,
   );
   expect(counts).toEqual({ setInterval: 0, setTimeout: 0, requestAnimationFrame: 0 });
-  // No running CSS animations either.
   const animations = await page.evaluate(() => document.getAnimations().length);
   expect(animations).toBe(0);
 });

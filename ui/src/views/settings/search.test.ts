@@ -1,4 +1,3 @@
-// Settings search (#469): the ranking of the ticket's query table, what is indexed, and the results list.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +28,6 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// built per test: the platform is read at build time
 const index = () =>
   buildSearchIndex(
     schema,
@@ -114,7 +112,6 @@ describe('settings search ranking', () => {
 
   it('section names, TOML-only keys, custom rows and actions are hits', () => {
     expect(first('Work items')).toMatchObject({ kind: 'section', id: 'section:worktree' });
-    // The Open Workflows action (#564) outranks the key for this word, the key still is a hit.
     expect(searchSettings(index(), 'workflows')).toContainEqual(
       expect.objectContaining({ id: 'key:workflows', toml: true, section: 'triggers' }),
     );

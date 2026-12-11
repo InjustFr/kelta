@@ -52,7 +52,7 @@ describe('Story > Pull request', () => {
   });
 
   it('no PR: says what Ship does and offers Ship', async () => {
-    mount(item(0)); // SHOP-142
+    mount(item(0));
     const pr = await screen.findByTestId('story-pr');
     expect(pr.textContent).toContain('Ship pushes the branch and opens a draft PR.');
     expect(buttons()).toEqual(['Ship']);

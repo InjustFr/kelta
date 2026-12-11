@@ -105,7 +105,6 @@ describe('every schema key stays reachable (#282)', () => {
     const advanced = container.querySelector('[data-testid="advanced"]');
     expect(advanced?.hasAttribute('open') ?? false).toBe(false);
     for (const leaf of leafFields(schema, SECTION_ROOTS[sectionId] ?? [])) {
-      // the leaf itself, or the nearest rendered ancestor (a keyed list or a map renders as one field)
       const el = leaf.segs
         .map((_, i) => leaf.segs.slice(0, leaf.segs.length - i).join('.'))
         .map((p) => container.querySelector(`[data-path="${CSS.escape(p)}"]`))
@@ -228,7 +227,6 @@ describe('Control', () => {
   });
 
   it('plugin secret setting renders the SecretRef picker', () => {
-    // `schema_full` inserts each `plugins.<id>` fragment verbatim.
     const full: SchemaNode = {
       type: 'object',
       properties: {

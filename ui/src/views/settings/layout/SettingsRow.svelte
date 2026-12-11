@@ -1,20 +1,14 @@
 <script lang="ts">
-  // The one settings row (DESIGN §6.12): label, markers and help on the left, the control in its own
-  // right-hand column; one column when the row is narrow. Field and every custom panel use it.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     label?: string;
-    /** id of the control the label names (a plain text label otherwise). */
     for?: string;
-    /** Badges and reset, right of the label. */
     markers?: Snippet;
     control: Snippet;
-    /** The control column holds buttons: right-aligned. */
     actions?: boolean;
     readonly?: boolean;
-    /** Help, warnings and errors under the label. */
     children?: Snippet;
   }
 
@@ -96,8 +90,6 @@
     margin: 0;
   }
 
-  /* A toggle carries its own label: it spans the row with its text left and the switch in the
-     control column, and the head (markers) sits over column 1 so badges keep one slot per row. */
   .s-row[data-kind='bool'] > .control {
     grid-column: 1 / -1;
     grid-row: 1;
@@ -119,8 +111,6 @@
     pointer-events: auto;
   }
 
-  /* Narrow (a split pane): one column, label then control then help. The row is its own container,
-     so its two tracks stay; every child spans both instead. A toggle's badges move under it. */
   @container (max-width: 560px) {
     .head,
     .control,

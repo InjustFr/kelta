@@ -1,9 +1,3 @@
-//! Login environment (ARCHITECTURE §7.1, D6), resolved once per app start.
-//!
-//! `$SHELL -l -i -c '<probe>'` prints the environment between NUL-delimited sentinels; rc files
-//! may print anything around them. Fallbacks: `$SHELL -l -c`, then (macOS) `path_helper -s` over
-//! the inherited environment, then the inherited environment.
-
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
@@ -14,21 +8,15 @@ use std::time::{Duration, Instant};
 use kelta_proto::term::{LoginEnv, LoginEnvSource};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
-/// Start sentinel (between NUL bytes).
 pub const BEGIN: &[u8] = b"\0__KELTA_ENV_BEGIN__\0";
-/// End sentinel.
 pub const END: &[u8] = b"\0__KELTA_ENV_END__\0";
-/// Probe output cap (a runaway rc file must not exhaust memory).
 const MAX_OUTPUT: usize = 4 * 1024 * 1024;
-/// Variables describing the probe process itself, not the user's environment.
 const DROP: &[&str] = &["_", "SHLVL", "PWD", "OLDPWD"];
 
-/// Default shell when `$SHELL` is unset.
 pub fn default_shell() -> PathBuf {
     if cfg!(target_os = "macos") { PathBuf::from("/bin/zsh") } else { PathBuf::from("/bin/bash") }
 }
 
-/// Probe command for a shell (by basename).
 pub fn probe_for(shell: &Path) -> String {
     let name = shell.file_name().and_then(|n| n.to_str()).unwrap_or("sh");
     if name == "nu" || name == "nushell" {
@@ -46,11 +34,8 @@ fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     hay[from..].windows(needle.len()).position(|w| w == needle).map(|p| p + from)
 }
 
-/// Parse the environment between the sentinels; `None` when they are missing or nothing valid
-/// was found. Noise before/after the sentinels is ignored.
 pub fn parse_env_block(output: &[u8]) -> Option<BTreeMap<String, String>> {
     let start = find(output, BEGIN, 0)? + BEGIN.len();
-    // The env block ends with a NUL that may also be the first byte of the END sentinel.
     let end = find(output, &END[1..], start).map(|e| e.saturating_sub(1).max(start))?;
     let block = &output[start..end.max(start)];
     let mut vars = BTreeMap::new();
@@ -89,8 +74,6 @@ pub fn parse_path_helper(output: &str) -> BTreeMap<String, String> {
     vars
 }
 
-/// Spawn `program args` without a controlling terminal, stdin `/dev/null`, and collect stdout
-/// until EOF or `timeout`. The process group is killed on timeout.
 pub fn run_capture(program: &Path, args: &[&str], timeout: Duration) -> Option<Vec<u8>> {
     // The probed shell starts from the user's environment, not the AppImage runtime's.
     let mut cmd = kelta_proto::term::command(program);
@@ -132,7 +115,6 @@ fn kill_group(child: &Child) {
     }
 }
 
-/// Read stdout until EOF; None on timeout.
 fn collect(child: &mut Child, timeout: Duration) -> Option<Vec<u8>> {
     let deadline = Instant::now() + timeout;
     let mut stdout = child.stdout.take()?;
@@ -169,7 +151,6 @@ fn probe(shell: &Path, interactive: bool, timeout: Duration) -> Option<BTreeMap<
     vars.contains_key("PATH").then_some(vars)
 }
 
-/// Resolve the login environment (blocking, at most ~2 × `timeout`).
 pub fn resolve(timeout: Duration) -> LoginEnv {
     let shell = std::env::var_os("SHELL")
         .map(PathBuf::from)
@@ -178,7 +159,6 @@ pub fn resolve(timeout: Duration) -> LoginEnv {
     resolve_with(&shell, timeout)
 }
 
-/// [`resolve`] with an explicit shell.
 pub fn resolve_with(shell: &Path, timeout: Duration) -> LoginEnv {
     let shell = shell.to_path_buf();
     if let Some(vars) = probe(&shell, true, timeout) {
@@ -242,7 +222,6 @@ mod tests {
         out.extend_from_slice(b"PATH=/bin\0");
         assert!(parse_env_block(&out).is_none(), "no END sentinel");
         assert!(parse_env_block(&block(&[])).is_none(), "empty block");
-        // Garbage entries without '=' are skipped.
         let mut out = BEGIN.to_vec();
         out.extend_from_slice(b"garbage\0=nokey\0HOME=/h\0");
         out.extend_from_slice(END);
@@ -280,7 +259,6 @@ mod tests {
 
     #[test]
     fn sh_probe_round_trip() {
-        // A real POSIX shell prints the sentinels around `env -0`, with rc-like noise.
         let probe = format!("echo noise; {}; echo trailing", probe_for(Path::new("/bin/sh")));
         let out = run_capture(Path::new("/bin/sh"), &["-c", &probe], Duration::from_secs(5)).unwrap();
         let vars = parse_env_block(&out).unwrap();

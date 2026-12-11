@@ -41,7 +41,7 @@ describe('WebGL context accounting', () => {
     releaseWebglContext();
     expect(acquireWebglContext()).toBe(true);
     resetWebglContextsForTests();
-    releaseWebglContext(); // never negative
+    releaseWebglContext();
     expect(activeWebglContexts()).toBe(0);
   });
 });

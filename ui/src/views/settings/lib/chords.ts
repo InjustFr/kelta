@@ -1,6 +1,3 @@
-// Chord strings (`ctrl+shift+k`, `cmd+alt+left`): capture from a KeyboardEvent (layout character,
-// like the key manager) and helpers for the keybinding editor.
-
 import { msg } from '$lib/i18n/index.svelte';
 import { ACTIONS, type ActionMeta } from '$lib/gen/actions';
 import { eventCode } from '$lib/keys/chords';
@@ -50,7 +47,6 @@ const MODIFIER_CODES = new Set([
   'OSRight',
 ]);
 
-/** Name of the physical key, or null for a bare modifier / unknown key. */
 export function keyName(code: string): string | null {
   if (MODIFIER_CODES.has(code)) return null;
   if (CODE_NAMES[code]) return CODE_NAMES[code]!;
@@ -71,7 +67,6 @@ export interface ChordEvent {
   getModifierState?: (key: string) => boolean;
 }
 
-/** `cmd+ctrl+alt+shift+<key>`; null while only modifiers are held. */
 export function chordFromEvent(e: ChordEvent): string | null {
   const key = keyName(eventCode(e));
   if (!key) return null;
@@ -84,7 +79,6 @@ export function chordFromEvent(e: ChordEvent): string | null {
   return parts.join('+');
 }
 
-/** Normalizes spelling for comparisons (`opt`/`option` → `alt`, `meta`/`super` → `cmd`, order). */
 export function normalizeChord(chord: string): string {
   const parts = chord
     .toLowerCase()
@@ -103,7 +97,6 @@ export function defaultChords(meta: ActionMeta, platform: Platform): readonly st
   return macKeymap(platform) ? meta.mac : meta.linux;
 }
 
-/** Effective chords per action: catalog default overridden by `keys.bindings` (`[]` unbinds). */
 export function effectiveBindings(
   overrides: Record<string, readonly string[]> | undefined,
   platform: Platform,
@@ -120,7 +113,6 @@ export interface BindingConflict {
   reserved: boolean;
 }
 
-/** Chords bound to more than one action (the reserved-list check lives in L2's `findConflicts`). */
 export function duplicateChords(bindings: Record<string, readonly string[]>): BindingConflict[] {
   const byChord = new Map<string, string[]>();
   for (const [action, chords] of Object.entries(bindings)) {
@@ -136,7 +128,6 @@ export function duplicateChords(bindings: Record<string, readonly string[]>): Bi
 
 export type KeyArea = 'app' | 'home' | 'projects' | 'panes' | 'tickets' | 'terminal' | 'work';
 
-/** Groups of the Keys table, in display order (labels go through `t`). */
 export const KEY_AREAS: readonly { id: KeyArea; label: string }[] = [
   { id: 'app', label: msg('App') },
   { id: 'home', label: msg('Home and work pages') },
@@ -163,24 +154,20 @@ const AREA_OF: Record<string, KeyArea> = {
   page: 'home',
 };
 
-/** Area of an action by the first segment of its id; unknown ids (new or plugin actions) go under App. */
 export function actionArea(id: string): KeyArea {
   return AREA_OF[id.split('.')[0]!] ?? 'app';
 }
 
-/** Text filter: the trimmed query, any case, inside the label or the id. */
 export function matchesText(query: string, label: string, id: string): boolean {
   const q = query.trim().toLowerCase();
   return q === '' || label.toLowerCase().includes(q) || id.toLowerCase().includes(q);
 }
 
-/** A press in Press keys mode: its chord, and the keys the manager would try as a prefix key (empty when Cmd/Ctrl/Alt was held). */
 export interface KeyPress {
   chord: string;
   keys: readonly string[];
 }
 
-/** Prefix-key candidates of a keydown, mirroring `KeyManager.#prefixBinding`: the key, Shift+letter as lowercase, the Digit code. */
 export function prefixCandidates(
   e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
 ): string[] {
@@ -193,7 +180,6 @@ export function prefixCandidates(
   ];
 }
 
-/** Whether an action answers a press: one of its chords, or its key after the prefix (candidates as the key manager). */
 export function matchesPress(press: KeyPress, chords: readonly string[], prefixKey: string | null): boolean {
   const c = normalizeChord(press.chord);
   return (
@@ -201,7 +187,6 @@ export function matchesPress(press: KeyPress, chords: readonly string[], prefixK
   );
 }
 
-/** Actions other than `except` already bound to `chord`. */
 export function actionsOn(
   bindings: Record<string, readonly string[]>,
   chord: string,
@@ -219,7 +204,6 @@ export interface Snippet {
   lines: string[];
 }
 
-/** Compositor / desktop snippets that bind `kelta-ctl toggle` (SPEC §8). */
 export const TOGGLE_SNIPPETS: readonly Snippet[] = [
   {
     id: 'hyprland',

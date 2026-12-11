@@ -1,5 +1,3 @@
-// Sessions across all projects. Fed by session.* UiEvents.
-
 import type {
   ClaudeRun,
   KeltaError,
@@ -43,25 +41,20 @@ export class SessionsStore {
     return nextNeedingInput(this.all, projectOrder, afterId);
   }
 
-  /** Claude `Workflow` runs per session, in first-seen order (#272). */
   runs = $state<Record<SessionId, ClaudeRun[]>>({});
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a load guard, never rendered
   #runsLoaded = new Set<SessionId>();
 
-  /** Claude sessions Kelta did not start, by Claude session id (#345). */
   outside = $state<Record<string, OutsideSession>>({});
 
   get elsewhere(): OutsideSession[] {
     return Object.values(this.outside);
   }
 
-  /** Startup and Now's refresh: core also drops the ones whose process is gone. */
   async loadOutside(): Promise<void> {
     try {
       this.outside = Object.fromEntries((await ipc.outsideList()).map((s) => [s.id, s]));
-    } catch {
-      // Kept as the events left it.
-    }
+    } catch {}
   }
 
   apply(ev: UiEvent): void {
@@ -83,7 +76,6 @@ export class SessionsStore {
     }
   }
 
-  /** Once per session: the runs core saw before this window listened (events keep them current). */
   async loadRuns(id: SessionId): Promise<void> {
     if (this.#runsLoaded.has(id)) return;
     this.#runsLoaded.add(id);
@@ -107,7 +99,6 @@ export class SessionsStore {
     this.runs = { ...this.runs, [run.session_id]: next };
   }
 
-  /** Loads every session (or one project's, merged into the map). */
   async load(projectId?: ProjectId): Promise<void> {
     try {
       const list = await ipc.sessionList({ project_id: projectId ?? null });
@@ -127,7 +118,6 @@ export class SessionsStore {
     }
   }
 
-  /** Records a session returned by a command (spawn, rename, restart…). */
   upsert(session: SessionInfo): SessionInfo {
     this.apply({ type: 'session.updated', session });
     return session;
@@ -145,7 +135,6 @@ export class SessionsStore {
     await ipc.sessionKill({ id, force });
   }
 
-  /** Clears attention locally right away; the backend confirms with session.updated. */
   async markSeen(id: SessionId): Promise<void> {
     const s = this.byId[id];
     if (s && !s.seen) this.byId = { ...this.byId, [id]: { ...s, seen: true } };

@@ -1,8 +1,3 @@
-//! Log redaction helpers (ARCHITECTURE §11.1): tokens, secrets and tokenized URLs are never logged.
-//!
-//! Use `tracing::info!(url = %redact_url(&u))`.
-
-/// Strip userinfo, query string and fragment from a URL (`https://u:p@h/x?token=1` → `https://h/x?[redacted]`).
 pub fn redact_url(url: &str) -> String {
     let (scheme, rest) = match url.split_once("://") {
         Some((s, r)) => (Some(s), r),
@@ -34,8 +29,6 @@ pub fn redact_url(url: &str) -> String {
 const TOKEN_PREFIXES: &[&str] =
     &["ghp_", "gho_", "ghs_", "ghu_", "github_pat_", "glpat-", "xoxb-", "xoxp-", "ATATT", "eyJ"];
 
-/// Mask secrets inside free text: `Bearer <tok>`, `token=<tok>`, `Authorization: <x>`,
-/// `PRIVATE-TOKEN: <x>`, and words starting with a known token prefix.
 pub fn redact_text(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut mask_next = false;

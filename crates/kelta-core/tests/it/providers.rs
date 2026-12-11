@@ -1,5 +1,3 @@
-//! ProviderRegistry: the tracker and code host of one account share one `HttpCtx`.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -15,7 +13,6 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::common::account;
 
-/// Keeps the ctx each provider was built with (and builds nothing).
 #[derive(Default)]
 struct Recorder(Mutex<Vec<HttpCtx>>);
 

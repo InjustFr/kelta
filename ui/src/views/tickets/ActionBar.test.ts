@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('ActionBar', () => {
   it('without a PR: Start work is the primary, then Move and Comment with their keys; Assign to me is under More', async () => {
-    const b = bar(item('SHOP-151')); // no PR
+    const b = bar(item('SHOP-151'));
     expect(row(b)).toEqual(['Start work', 'Move', 'Comment', 'More']);
     expect(b.getByRole('button', { name: 'Start work' }).classList.contains('primary')).toBe(true);
     expect(b.getByRole('button', { name: 'Move' }).classList.contains('primary')).toBe(false);

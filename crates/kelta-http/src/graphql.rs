@@ -1,5 +1,3 @@
-//! GraphQL over the per-account [`Authed`] client (GitHub).
-
 use kelta_proto::error::{ErrorCode, KeltaError};
 use serde_json::{Value, json};
 

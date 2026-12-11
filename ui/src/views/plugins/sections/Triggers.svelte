@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Settings → Triggers: list with origin, test with a sample payload, and the recent run log.
   import { t } from '$lib/i18n/index.svelte';
   import { onMount } from 'svelte';
 

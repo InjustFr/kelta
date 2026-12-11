@@ -18,12 +18,11 @@ pkgs=("${@:2}")
 want() { [[ "$part" == all || "$part" == "$1" ]]; }
 section() { printf '\n==> %s\n' "$*"; }
 qa_failed=0
-# Runs one QA command. On failure it exits, or with QA_KEEP_GOING=1 notes the failure and carries on.
 step() {
   "$@" && return 0
   fail $? "$*"
 }
-fail() { # fail <exit code> <command>
+fail() {
   [ "${QA_KEEP_GOING:-0}" = 1 ] || exit "$1"
   printf '\n==> FAILED (exit %s): %s\n' "$1" "$2"
   qa_failed=1
@@ -41,11 +40,10 @@ else
   step pnpm --filter @kelta/ui run build
 fi
 
-# check, lint and test are independent: run them at once, wait for all three, then print each log in order.
 ui_checks() {
   local d i cmds=(check lint test) pids=() rcs=()
   d="$(mktemp -d "${TMPDIR:-/tmp}/kelta-qa-ui-checks.XXXXXX")"
-  trap "rm -rf '$d'" EXIT  # ui_checks runs in a subshell (all) or in a shell with no EXIT trap (ui)
+  trap "rm -rf '$d'" EXIT
   for i in 0 1 2; do
     pnpm -r --if-present run "${cmds[$i]}" >"$d/$i.log" 2>&1 &
     pids[$i]=$!
@@ -61,7 +59,6 @@ ui_checks() {
   done
 }
 ui_pid=
-# Prints the log of the UI checks running alongside the Rust steps once they end; fails when they failed.
 ui_wait() {
   [ -n "$ui_pid" ] || return 0
   local rc=0
@@ -73,7 +70,6 @@ ui_wait() {
   return "$rc"
 }
 clippy_pid=
-# Prints the log of clippy, which runs alongside the Rust tests, once it ends; fails when it failed.
 clippy_wait() {
   [ -n "$clippy_pid" ] || return 0
   local rc=0
@@ -88,13 +84,11 @@ if [[ "$part" == all ]]; then
   ui_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-ui.XXXXXX")"
   (qa_failed=0 && ui_checks && exit "$qa_failed") >"$ui_log" 2>&1 &
   ui_pid=$!
-  # A failing Rust step exits early: still wait for the UI checks and show their log.
   trap 'rc=$?; ui_wait || rc=1; exit "$rc"' EXIT
 elif want ui; then
   ui_checks
 fi
 
-# Scans both TypeScript and Rust sources; cheap, so it runs in every part.
 section "bash scripts/check-no-timers.sh"
 step bash scripts/check-no-timers.sh
 step bash scripts/check-no-timers.test.sh
@@ -142,14 +136,10 @@ if want rust; then
     clippy_log="$(mktemp "${TMPDIR:-/tmp}/kelta-qa-clippy.XXXXXX")"
     cargo clippy "${scope[@]}" --all-targets --locked --target-dir target/clippy $keep_going -- -D warnings >"$clippy_log" 2>&1 &
     clippy_pid=$!
-    # A failing step exits early: still wait for clippy and the UI checks, and show their logs.
     trap 'rc=$?; clippy_wait || rc=1; ui_wait || rc=1; exit "$rc"' EXIT
   fi
 
   if [ "${QA_CLIPPY:-1}" != only ]; then
-    # Tests that exec a sibling binary (tui-sim for kelta-term, kelta-ctl for kelta-server, RUNTIME_DEPS in affected.py): build it
-    # here, not inside a test's own nextest clock (#517). The tests find target/debug/<bin> and build nothing, or a cold
-    # build of kelta-ctl runs under the 90 s test timeout when the scope is a package list that does not name it.
     runtime=$(python3 scripts/affected.py runtime ${pkgs[@]+"${pkgs[@]}"})
     for p in $runtime; do
       section "cargo build -p $p --locked"

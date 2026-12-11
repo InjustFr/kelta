@@ -1,5 +1,3 @@
-//! `layout` commands — layouts (optimistic `rev`) (owner: L3, ARCHITECTURE §6).
-
 use std::sync::Arc;
 
 use kelta_core::Core;
@@ -14,8 +12,6 @@ pub async fn layout_get(core: State<'_, Arc<Core>>, project_id: ProjectId) -> Re
     core.layout_get(&project_id)
 }
 
-/// Stale `rev` → `Conflict` with `detail.rev` (the UI refetches). The other windows (#342) get the
-/// saved layout as `layout.changed`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn layout_save(
     window: Window,

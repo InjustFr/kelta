@@ -3,13 +3,12 @@ import { msg } from '$lib/i18n/index.svelte';
 import type { CopyTable } from './index';
 
 export const APPEARANCE = msg('Appearance');
-export const COLOURS = msg('Colours'); // Terminal › Colours, where the theme picker lives
+export const COLOURS = msg('Colours');
 const STARTUP = msg('Startup & quit');
 export const UPDATES = msg('Updates');
 const WORKSPACE = msg('Workspace');
 
 export default {
-  // roots: not shown as rows, required by the COPY_DONE test
   app: { label: msg('General') },
   window: { label: msg('Window') },
   'app.tracker_views': {
@@ -106,6 +105,5 @@ export default {
     help: msg('On start and when Kelta gets focus, at most every 6 hours. Check now works either way.'),
     keywords: [msg('upgrade'), msg('new version')],
   },
-  // Advanced
   'app.log_level': { label: msg('Log detail'), help: msg('How much Kelta writes to its log file.') },
 } satisfies CopyTable;

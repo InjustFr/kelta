@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Releases go through main's pull requests like every change, and a pushed vX.Y.Z tag starts release.yml.
-//   node scripts/release.mjs       on an up-to-date main: semantic-release (dry run) reads the conventional commits
-//                                  since the last tag for the version and the notes; this sets the version
-//                                  (scripts/set-version.py), prepends the notes to CHANGELOG.md and opens the
-//                                  release PR `chore(release): X.Y.Z` from release/vX.Y.Z.
-//   node scripts/release.mjs tag   once that PR is merged: tags its squash commit on origin/main and pushes the tag.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import semanticRelease from 'semantic-release';
@@ -18,7 +12,6 @@ const fail = (msg) => {
 const TITLE =
   '# Changelog\n\nAll notable changes are listed here, generated from the commit messages at each release. Versions follow semver.';
 
-// What set-version.py and the notes change: the release commit takes only these (main may hold unrelated edits).
 const FILES = [
   'CHANGELOG.md',
   'Cargo.toml',

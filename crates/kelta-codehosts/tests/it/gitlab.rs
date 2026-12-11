@@ -1,5 +1,3 @@
-//! GitLab code host: MR lists, version-gated draft/wip, approvals, sha approve (409), todos gate.
-
 use crate::support::*;
 use kelta_proto::codehost::{
     CiState, MergeMethod, MyReviewState, PrCreate, PrState, ReviewDecision, ReviewKind, ReviewQuery,
@@ -32,7 +30,6 @@ async fn review_requested_list_uses_reviewer_username_updated_after_and_draft_no
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture_text("gitlab/mrs_review.json")))
         .mount(&server)
         .await;
-    // !8: I was asked on 09-29 and mine is the one approval left; !9 has neither endpoint (best effort).
     let reply = |body: serde_json::Value| ResponseTemplate::new(200).set_body_json(body);
     let mr8 = "/api/v4/projects/grp%2Fother/merge_requests/8";
     Mock::given(path(format!("{mr8}/reviewers")))
@@ -86,7 +83,6 @@ async fn review_requested_list_uses_reviewer_username_updated_after_and_draft_no
     assert_eq!(list[1].mergeable, Some(false));
     assert_eq!(list[1].ci, CiState::Failure);
 
-    // the version is cached: a second list does not call /version again
     h.list_reviews(&query(ReviewKind::ReviewRequested, true, false)).await.unwrap();
     assert_eq!(count(&server, "GET", "/api/v4/version").await, 1);
 }
@@ -124,7 +120,6 @@ async fn authored_list_uses_created_by_me_and_assigned_to_me() {
         .expect(1)
         .mount(&server)
         .await;
-    // Self-assigned: the same MR again, listed once.
     Mock::given(path("/api/v4/merge_requests"))
         .and(query_param("scope", "assigned_to_me"))
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture_text("gitlab/mrs_authored.json")))
@@ -178,7 +173,6 @@ async fn authored_threads_are_fetched_only_when_the_stamp_moves() {
     for _ in 0..3 {
         let r = h.list_reviews(&query(ReviewKind::Authored, true, false)).await.unwrap().remove(0);
         assert_eq!(r.unresolved_threads, Some(2), "resolvable and unresolved: d-open, d-new");
-        // d-open's last note is mine; d-new's (system notes skipped) is zed's.
         assert_eq!(r.last_comment_at.as_deref(), Some("2026-10-02T09:00:00.000+02:00"));
     }
 }
@@ -189,7 +183,6 @@ async fn authored_threads_follow_x_next_page() {
     common(&server, "gitlab/version_16.json").await;
     mount(&server, "GET", "/api/v4/merge_requests", 200, "gitlab/mrs_authored.json").await;
     let discussions = "/api/v4/projects/grp%2Fsub%2Fproj/merge_requests/21/discussions";
-    // Mounted first so it wins for page 2; the newest thread lives there.
     Mock::given(path(discussions))
         .and(query_param("page", "2"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([{ "id": "d-late", "notes": [
@@ -508,7 +501,6 @@ async fn past_the_page_cap_the_newest_discussions_are_kept() {
             { "id": 1, "system": false, "resolvable": true, "resolved": false, "body": "x", "author": { "username": "zed" } }
         ]}])
     };
-    // 7 pages, oldest first: pages 3..=7 are read, 1 and 2 dropped.
     for page in 2..=7 {
         let next = if page < 7 { (page + 1).to_string() } else { String::new() };
         Mock::given(path(&discussions))
@@ -599,7 +591,6 @@ async fn draft_notes_are_the_pending_review() {
     let r = rref("gitlab-acme", "grp/other", 8);
     assert_eq!(gl(&server).get(&r).await.unwrap().pending_comments, 2);
 
-    // a line comment becomes a draft note positioned on the MR diff refs
     mount(&server, "POST", &format!("{MR}/draft_notes"), 201, "gitlab/note.json").await;
     gl(&server).add_pending_comment(&r, "src/a.rs", 12, "nit").await.unwrap();
     let body = &bodies(&server, "POST", &format!("{MR}/draft_notes")).await[0];
@@ -623,7 +614,6 @@ async fn decisions_publish_the_drafts_first_and_an_empty_comment_sends_no_note()
     h.comment(&r, "").await.unwrap();
     assert_eq!(count(&server, "POST", &format!("{MR}/draft_notes/bulk_publish")).await, 2);
     assert_eq!(count(&server, "POST", &format!("{MR}/notes")).await, 0);
-    // a nudge ping is a plain note: the drafts stay drafts
     mount(&server, "POST", &format!("{MR}/notes"), 201, "gitlab/note.json").await;
     h.post_note(&r, "ping").await.unwrap();
     assert_eq!(count(&server, "POST", &format!("{MR}/draft_notes/bulk_publish")).await, 2);
@@ -682,7 +672,6 @@ async fn team_list_reads_each_projects_open_mrs_and_who_they_wait_on() {
             .cloned()
             .collect()
     };
-    // grp/sub/proj spans two pages: MR 9 only shows on page 2.
     Mock::given(method("GET"))
         .and(path("/api/v4/projects/grp%2Fsub%2Fproj/merge_requests"))
         .and(query_param("page", "2"))

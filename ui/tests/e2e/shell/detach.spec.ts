@@ -1,5 +1,3 @@
-// Move a pane or a tab to its own window (ticket #342). The mock has no native windows: these specs
-// check the layout side (detached flag, main window placeholder, window_detach) and the detached page.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, waitForAttached } from './helpers';
@@ -13,7 +11,6 @@ interface SavedTab {
 
 async function savedTabs(page: Page): Promise<SavedTab[]> {
   const saves = await callsOf(page, 'layout_save');
-  // The global views' layout is saved too, in any order: only the shop project's last save counts.
   const layouts = saves.map((c) => (c.args as { layout: { project_id: string; tabs: SavedTab[] } }).layout);
   return layouts.findLast((l) => l.project_id === 'shop')?.tabs ?? [];
 }
@@ -25,7 +22,6 @@ test.describe('detached windows', () => {
     await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Move to new window' }).click();
 
-    // The pane left the main window in a tab of its own, saved before the window opens.
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await callsOf(page, 'window_detach')).length).toBe(1);
     const [call] = await callsOf(page, 'window_detach');
@@ -33,7 +29,6 @@ test.describe('detached windows', () => {
     expect(call!.args).toMatchObject({ project_id: 'shop' });
     await expect.poll(async () => (await savedTabs(page)).find((t) => t.id === tabId)?.detached).toBe(true);
 
-    // Its rail row shows the placeholder in the main window; "Move back here" brings it back.
     await page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tabId}"]`).click();
     await expect(page.getByText('This tab is in its own window')).toBeVisible();
     await page.getByRole('button', { name: 'Move back here' }).click();

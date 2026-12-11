@@ -1,11 +1,8 @@
-//! Per-session tokens and constant-time comparison (ARCHITECTURE §11.1). Tokens are never logged.
-
 use std::collections::HashMap;
 
 use kelta_proto::ids::SessionId;
 use parking_lot::RwLock;
 
-/// Constant-time equality for equal-length inputs (the length itself is not secret).
 pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -20,7 +17,6 @@ struct Tokens {
     mcp: Option<String>,
 }
 
-/// Which token a request must present.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TokenKind {
     Hook,
@@ -30,7 +26,6 @@ pub(crate) enum TokenKind {
 #[derive(Default)]
 pub(crate) struct TokenTable {
     map: RwLock<HashMap<SessionId, Tokens>>,
-    /// Install token of the global `/mcp` (Claude sessions Kelta did not spawn); `None` = closed.
     global: RwLock<Option<String>>,
 }
 
@@ -47,16 +42,13 @@ impl TokenTable {
         *self.global.write() = token.filter(|t| !t.is_empty()).map(str::to_owned);
     }
 
-    /// True iff the global `/mcp` is open and `presented` is its install token.
     pub(crate) fn check_global(&self, presented: &str) -> bool {
         self.global.read().as_deref().is_some_and(|e| ct_eq(e.as_bytes(), presented.as_bytes()))
     }
 
-    /// True iff `sid` is registered and `presented` equals its token of `kind` (non-empty).
     pub(crate) fn check(&self, sid: &SessionId, kind: TokenKind, presented: &str) -> bool {
         let map = self.map.read();
         let Some(t) = map.get(sid) else {
-            // Burn a comparison so unknown sessions are not distinguishable by timing.
             let _ = ct_eq(presented.as_bytes(), presented.as_bytes());
             return false;
         };
@@ -71,7 +63,6 @@ impl TokenTable {
     }
 }
 
-/// `Authorization: Bearer <token>` → token.
 pub(crate) fn bearer(value: Option<&str>) -> Option<&str> {
     let v = value?.trim();
     let (scheme, token) = v.split_once(' ')?;

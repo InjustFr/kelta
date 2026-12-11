@@ -1,5 +1,3 @@
-//! One conformance harness, run against every code-host provider (GitHub, GitLab, Gitea, Bitbucket).
-
 use std::sync::Arc;
 
 use crate::support::*;
@@ -17,11 +15,8 @@ struct Case {
     kind: CodeHostKind,
     account_id: &'static str,
     kind_str: &'static str,
-    /// Repo used for create / find_for_branch.
     repo: &'static str,
-    /// Start of the fetch refspec of review `#{n}` (the rest is `:<local branch>`).
     refspec: &'static str,
-    /// The provider has a cheap change gate (`changed_since_last`); without one it always says yes.
     gate: bool,
     mock_ok: Mocks,
 }
@@ -167,7 +162,6 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-/// The account base URL: the mock server, or for the remote-parsing assertions a fixed host.
 fn build(case: &Case, base: &str) -> Arc<dyn CodeHost> {
     host(case.account_id, case.kind_str, base)
 }

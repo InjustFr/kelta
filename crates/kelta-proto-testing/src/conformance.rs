@@ -1,7 +1,3 @@
-//! Provider conformance contract, shared by the built-in providers' tests (wiremock) and by
-//! `cargo run -p xtask -- kpp-check <plugin dir>` (process plugins, PLUGINS §9.4). Returns the
-//! first broken rule instead of panicking so the author tool can report it.
-
 use std::collections::HashSet;
 
 use kelta_proto::api::{CodeHost, Tracker};
@@ -18,19 +14,15 @@ macro_rules! ensure {
     };
 }
 
-/// Inputs of the tracker contract.
 pub struct TrackerCase {
     pub kind: TrackerKind,
     pub account_id: String,
     pub view: TrackerView,
     pub binding: TrackerBinding,
-    /// Ticket used for detail / moves / writes; `None` = the first listed one.
     pub ticket: Option<TicketRef>,
-    /// Expected `branch_key` of `ticket`; `None` = any non-empty key without whitespace.
     pub branch_key: Option<String>,
 }
 
-/// Every rule a `Tracker` must honour (read paths, discovered moves, column order, writes per caps).
 pub async fn tracker_contract(t: &dyn Tracker, case: &TrackerCase) -> Result<(), String> {
     ensure!(t.kind() == case.kind, "kind: {:?}, expected {:?}", t.kind(), case.kind);
     let caps = t.caps();
@@ -72,7 +64,6 @@ pub async fn tracker_contract(t: &dyn Tracker, case: &TrackerCase) -> Result<(),
         ensure!(!c.body_html.to_ascii_lowercase().contains("<script"), "comment html must be sanitized");
     }
 
-    // moves are discovered, never assumed
     let ts = t.transitions(&ticket).await.map_err(|e| format!("transitions: {e}"))?;
     ensure!(!ts.is_empty(), "no transitions");
     let ids: HashSet<_> = ts.iter().map(|t| t.id.clone()).collect();
@@ -88,7 +79,6 @@ pub async fn tracker_contract(t: &dyn Tracker, case: &TrackerCase) -> Result<(),
         "column order must be 0..n"
     );
 
-    // writes, as advertised by caps
     if caps.comment {
         t.comment(&ticket, "hello\nworld").await.map_err(|e| format!("comment: {e}"))?;
     } else {
@@ -105,13 +95,10 @@ pub async fn tracker_contract(t: &dyn Tracker, case: &TrackerCase) -> Result<(),
     Ok(())
 }
 
-/// Inputs of the code-host contract.
 pub struct CodeHostCase {
     pub kind: CodeHostKind,
     pub account_id: String,
-    /// Repo used for create / find_for_branch; `None` = the repo of the first requested review.
     pub repo: Option<String>,
-    /// Start of the fetch refspec of review `{n}` (the rest is `:<local branch>`); `None` = any.
     pub refspec: Option<String>,
 }
 
@@ -126,7 +113,6 @@ pub fn pr_create(repo: &str) -> PrCreate {
     }
 }
 
-/// Every rule a `CodeHost` must honour (both lists, detail, review actions, create, find, refspec).
 pub async fn code_host_contract(h: &dyn CodeHost, case: &CodeHostCase) -> Result<(), String> {
     ensure!(h.kind() == case.kind, "kind: {:?}, expected {:?}", h.kind(), case.kind);
     let me = h.me().await.map_err(|e| format!("me: {e}"))?;

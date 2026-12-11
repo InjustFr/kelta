@@ -1,4 +1,3 @@
-// Project colours (#650): Settings offers the six lines; a project's swatch strokes its stored line.
 import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch } from '../shell/helpers';
@@ -8,9 +7,7 @@ test.use({ colorScheme: 'dark' });
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-/** The stroke of a project's first rail row swatch, as painted. */
 async function swatch(page: Page, id: string): Promise<string> {
-  // The sidebar only shows outside Settings.
   await page.evaluate(() => (window.__kelta!.stores.ui.settings = null));
   return page
     .locator(`[data-testid="sidebar-tab"][data-project-id="${id}"] [data-testid="line-swatch"] line`)

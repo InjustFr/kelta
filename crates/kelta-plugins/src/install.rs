@@ -1,8 +1,3 @@
-//! Plugin install (PLUGINS §4): from a directory, a git URL (`<url>#<tag>`, shallow clone of the
-//! tag) or a `.tar.gz`. `inspect` stages the source and returns the manifest, plain-language
-//! permissions, the manifest SHA-256 and warnings; `install` re-stages, checks the hash the user
-//! saw, copies into `<data>/plugins/<id>/` (atomic rename) and records the grants.
-
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -17,7 +12,6 @@ use crate::registry;
 use crate::screens::PLUGIN_SET_KEY;
 use crate::util::io_err;
 
-/// Where a plugin comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     Dir(PathBuf),
@@ -25,7 +19,6 @@ pub enum Source {
     Git { url: String, tag: Option<String> },
 }
 
-/// Classify an install source string.
 pub fn classify(source: &str) -> Result<Source, KeltaError> {
     let s = source.trim();
     if s.is_empty() {
@@ -62,7 +55,6 @@ pub fn classify(source: &str) -> Result<Source, KeltaError> {
     Err(KeltaError::not_found(format!("plugin source `{s}` not found")))
 }
 
-/// A staged copy of a source; temporary directories are removed on drop.
 struct Staged {
     root: PathBuf,
     temp: Option<PathBuf>,
@@ -79,7 +71,6 @@ impl Drop for Staged {
 
 async fn run(cmd: &mut tokio::process::Command, what: &str, limit: Duration) -> Result<String, KeltaError> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    // one-shot: install step deadline
     let out = tokio::time::timeout(limit, cmd.output())
         .await
         .map_err(|_| KeltaError::timeout(format!("{what} timed out")))?
@@ -101,7 +92,6 @@ fn safe_archive_entry(name: &str) -> bool {
         && p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
-/// Every symlink under `dir` must resolve inside it.
 fn check_symlinks(dir: &Path, root: &Path) -> Result<(), KeltaError> {
     let rd = std::fs::read_dir(dir).map_err(|e| io_err(dir.display(), e))?;
     for entry in rd.filter_map(Result::ok) {
@@ -291,7 +281,6 @@ fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
         } else if ft.is_file() {
             std::fs::copy(entry.path(), &to)?;
         }
-        // symlinks are not copied: installed plugins are self-contained.
     }
     Ok(())
 }
@@ -377,8 +366,6 @@ pub(crate) async fn uninstall(host: &PluginHost, id: &PluginId) -> Result<(), Ke
         .await
         .map_err(|e| KeltaError::internal(e.to_string()))??;
     host.grant_store().revoke_all(id).await?;
-    // Keep the `settings.set` marks: the values they guard stay in global settings, and dropping the
-    // marks would let a reinstall with a flipped `x-kelta-secret` schema resolve them as user refs.
     for k in host.grant_store().kv_keys(id).await? {
         if !k.starts_with(PLUGIN_SET_KEY) {
             host.grant_store().kv_delete(id, &k).await?;

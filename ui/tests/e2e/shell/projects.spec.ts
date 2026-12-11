@@ -1,4 +1,3 @@
-// Project switching keeps sessions alive and re-uses pooled terminal views (ARCH §9.1, SPEC §1).
 import { expect, type Page, test } from '@playwright/test';
 
 import {
@@ -22,30 +21,24 @@ test.describe('project switching', () => {
       (await callsOf(page, 'session_attach')).filter((c) => c.args?.id === id).length;
     for (const id of shopSessions) expect(await attachesOf(id)).toBe(1);
 
-    // shop → billing (three panes: Claude, nvim, an exited shell)
     await page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]').click();
     await expect.poll(() => activeProject(page)).toBe('billing');
     await expect(page.locator('[data-testid="workspace"][data-project-id="billing"]')).toBeVisible();
     await waitForAttached(page, 3);
 
-    // billing → shop: the two shop views come back from the pool.
     await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]').click();
     await expect.poll(() => activeProject(page)).toBe('shop');
     await waitForAttached(page, 2);
 
     expect((await callLog(page)).filter((c) => c.cmd === 'session_kill')).toEqual([]);
-    // Hiding billing's three views may evict one beyond `max_live_views` (2); the shop views were never detached.
     const detached = (await callsOf(page, 'session_detach')).map((c) => c.args?.id);
     for (const id of shopSessions) expect(detached).not.toContain(id);
     for (const id of shopSessions) expect(await attachesOf(id)).toBe(1);
-    // The views are visible again and still hold their content (no snapshot repaint needed).
     await expect(page.locator('[data-project-id="shop"] .xterm')).toHaveCount(2);
   });
 
-  // SPEC §8 warm switch: shop ⇄ billing 8 times after visiting both, timing each until the target's views show.
   const warmSwitches = async (page: Page): Promise<{ ms: number[]; created: number; attached: number }> => {
     await boot(page);
-    // Room for billing's three views while hidden (default 2), so every switch is warm.
     await page.evaluate(() => {
       const mock = window.__keltaMock!;
       (mock.state.settings.value as { terminal: { max_live_views: number } }).terminal.max_live_views = 3;
@@ -57,19 +50,17 @@ test.describe('project switching', () => {
       });
     });
     await page.waitForFunction(() => window.__kelta!.stores.settings.value()?.terminal.max_live_views === 3);
-    // Visit every project once so layouts and views are warm (mount lazy chunks, create views).
     const goto = async (n: number): Promise<void> => {
       await page.evaluate((i) => window.__kelta!.actions.dispatch(`project.goto.${i}`), n);
     };
-    // Hidden views leave the document: tag each view's node while it shows.
     const tag = (): Promise<void> =>
       page.evaluate(() =>
         document.querySelectorAll('.xterm').forEach((x) => x.setAttribute('data-warm', '')),
       );
-    await goto(4); // billing's first tab (sidebar rows: shop's 3, then billing's)
+    await goto(4);
     await expect(page.locator('[data-testid="workspace"][data-project-id="billing"] .xterm')).toHaveCount(3);
     await tag();
-    await goto(1); // shop's work tab
+    await goto(1);
     await expect(page.locator('[data-testid="workspace"][data-project-id="shop"] .xterm')).toHaveCount(2);
     await tag();
 
@@ -88,7 +79,6 @@ test.describe('project switching', () => {
             }
           });
           obs.observe(document.body, { childList: true, subtree: true });
-          // The switch is triggered after the observer exists.
           window.__kelta!.actions.dispatch(window.__switchTo!);
         });
       const ms: number[] = [];
@@ -100,7 +90,6 @@ test.describe('project switching', () => {
             : '[data-testid="workspace"][data-project-id="shop"] .xterm';
         ms.push(await wait(sel, i % 2 === 0 ? 3 : 2));
         created += document.querySelectorAll(`${sel}:not([data-warm])`).length;
-        // let the previous workspace settle
         await new Promise((r) => setTimeout(r, 50));
       }
       return { ms, created };
@@ -109,19 +98,15 @@ test.describe('project switching', () => {
   };
 
   test('a warm project switch re-parents pooled views and attaches nothing', async ({ page }) => {
-    // Runner-independent: the work a switch does (views created, sessions attached), not how fast the runner does it.
     const { created, attached } = await warmSwitches(page);
     expect({ created, attached }).toEqual({ created: 0, attached: 0 });
   });
 
   test('a warm project switch takes at most 50 ms', async ({ page }) => {
-    // shortcut: the CI runner is 5-8x slower than a dev machine on the same commit (#256), so the absolute
-    // budget is checked locally only; move it to a perf job if switches regress unnoticed.
     test.skip(!!process.env.CI, 'absolute budget measures the runner');
     const { ms } = await warmSwitches(page);
     test.info().annotations.push({ type: 'timings-ms', description: ms.map((t) => t.toFixed(1)).join(', ') });
     for (const t of ms) expect(t).toBeLessThanOrEqual(50);
-    // The in-app mark (ARCH §13) agrees.
     const measures = await page.evaluate(() =>
       performance.getEntriesByName('kelta.project_switch').map((e) => e.duration),
     );
@@ -199,10 +184,8 @@ test.describe('project switching', () => {
       await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
       await expect(tools).toHaveCount(0);
     };
-    // A closed project is a Work row of the palette (#660).
     await close();
     await page.keyboard.press('Control+Shift+K');
-    // A load, not an assertion: the palette chunk is lazy and takes seconds on a loaded machine (#485).
     await page.getByTestId('palette').waitFor();
     await page.getByTestId('palette-input').fill('kelta tools');
     await items.filter({ has: page.locator('.label', { hasText: /^Kelta tools$/ }) }).click();

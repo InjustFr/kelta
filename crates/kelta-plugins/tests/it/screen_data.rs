@@ -1,5 +1,3 @@
-//! Screen ticket / work-item API (PLUGINS §7): served through core paths, scoped to the screen's project.
-
 use std::sync::Arc;
 
 use crate::common;
