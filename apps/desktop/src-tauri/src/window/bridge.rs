@@ -203,6 +203,8 @@ pub fn needs_window(ev: &UiEvent) -> bool {
 impl UiBridge for TauriBridge {
     fn emit(&self, ev: UiEvent) {
         match &ev {
+            e if super::shutdown::started()
+                && (needs_window(e) || matches!(e, UiEvent::CtlCommand { cmd: CtlCommand::Toggle })) => {}
             UiEvent::CtlCommand { cmd: CtlCommand::Emit { name, .. } }
                 if name == "custom.bench.close_window" && super::bench::enabled() =>
             {
@@ -230,7 +232,8 @@ impl UiBridge for TauriBridge {
     }
 
     fn request_attention(&self) {
-        if let Some(w) = self.handle.get_webview_window(MAIN_WINDOW)
+        if !super::shutdown::started()
+            && let Some(w) = self.handle.get_webview_window(MAIN_WINDOW)
             && !w.is_focused().unwrap_or(false)
         {
             let _ = w.request_user_attention(Some(UserAttentionType::Informational));
@@ -255,15 +258,19 @@ impl UiBridge for TauriBridge {
 
     /// Any Kelta window (main or detached): a session in a detached window is on screen too.
     fn window_state(&self) -> WindowState {
-        self.handle.webview_windows().values().fold(WindowState::default(), |a, w| WindowState {
-            exists: true,
-            visible: a.visible || w.is_visible().unwrap_or(false),
-            focused: a.focused || w.is_focused().unwrap_or(false),
+        super::shutdown::window_getter(|| {
+            self.handle.webview_windows().values().fold(WindowState::default(), |a, w| WindowState {
+                exists: true,
+                visible: a.visible || w.is_visible().unwrap_or(false),
+                focused: a.focused || w.is_focused().unwrap_or(false),
+            })
         })
     }
 
     fn main_window_visible(&self) -> bool {
-        self.handle.get_webview_window(MAIN_WINDOW).is_some_and(|w| w.is_visible().unwrap_or(false))
+        super::shutdown::window_getter(|| {
+            self.handle.get_webview_window(MAIN_WINDOW).is_some_and(|w| w.is_visible().unwrap_or(false))
+        })
     }
 
     fn reload_webview(&self, safe: bool) {

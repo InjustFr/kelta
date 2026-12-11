@@ -170,6 +170,15 @@ fn keltad_pid(sock: &Path) -> Option<i32> {
     from_file.filter(is_keltad).or_else(from_lsof)
 }
 
+/// SIGKILLs the keltad whose pidfile sits next to `sock`: no connection, no async runtime, no
+/// lsof (the quit watchdog's last resort). `None` when there is none or the pid is not a keltad.
+pub fn kill_keltad(sock: &Path) -> Option<i32> {
+    let pid: i32 = std::fs::read_to_string(pidfile(sock)).ok()?.trim().parse().ok().filter(is_keltad)?;
+    rustix::process::kill_process(rustix::process::Pid::from_raw(pid)?, rustix::process::Signal::KILL)
+        .ok()?;
+    Some(pid)
+}
+
 /// Pids in `lsof -F pn -- <sock>` output whose socket is bound to `sock`. Linux lsof selects unix
 /// sockets by the inode bound at bind time, and the filesystem reuses the inode of a deleted
 /// socket file: sockets of other keltads whose files are gone match too (#309). The name tells.

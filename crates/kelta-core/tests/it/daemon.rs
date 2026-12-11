@@ -119,6 +119,28 @@ async fn sessions_survive_an_app_restart() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_second_quit_during_the_shutdown_does_not_start_another() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let sock = Dirs::under(root).keltad_socket();
+    let l = daemon::bind(&sock).unwrap();
+    let host = PtyTerminalHost::new(TerminalLimits::default());
+    let keltad = std::thread::spawn(move || daemon::serve(l, host, Duration::from_millis(200)));
+    let term = DaemonTerminalHost::connect(&sock).unwrap();
+    let core = app(root, term.clone());
+    core.session_spawn(req(SessionKind::Shell)).await.unwrap();
+    assert_eq!(core.quit_step(), "not started");
+    core.stop_sessions_on_quit();
+    let (first, second) = tokio::join!(core.shutdown(), core.shutdown());
+    first.unwrap();
+    second.unwrap();
+    assert_eq!(core.quit_step(), "store_flush");
+    assert!(core.quit_stops_sessions());
+    term.close();
+    keltad.join().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn quit_asks_when_keltad_will_not_keep_a_working_claude() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
