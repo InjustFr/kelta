@@ -100,19 +100,17 @@ A workflow is a task for Claude that runs in the background in its own tab. Kelt
 `~/.claude/workflows/`. On a ticket, `w` runs one: Kelta claims the ticket for it, starts Claude in a new tab and
 tells it to run that workflow on the ticket. The run reports its phase, and the ticket's row shows it.
 
-Every run shows as a row on Home and as a card on the Workflows board. A run that claimed a ticket shows its phase
+Every run shows as a row on Home. A run that claimed a ticket shows its phase
 on that ticket (its row in the Queue, with tickets on). The session's runs are also in its Info drawer (`Cmd+I`), beside
 its terminal, so you can follow the run and talk to Claude at once.
 
-### Workflow board
+### Workflow runs on Home
 
-**Workflows** in the sidebar (or "Open Workflows" in the palette) shows one workflow's runs on this machine from the
-last 24 hours, one column per phase the script declares in its `meta.phases`. A card sits in the phase its run is in
-now (a pull request waiting on CI stays in PR) and moves to the next column when the run does; a finished run goes to
-**Finished**, and a failed or stalled run stays where it stopped. The arrows (or `h` `j` `k` `l`) move between cards and
-columns, Space shows the run's detail and Enter opens its session. Session, Ticket and PR open the run's
-session, the ticket and the pull request. The board reads Claude's files and changes nothing; it is not linked to the
-Tickets view.
+Home (`Cmd+0`) lists every workflow's runs on this machine from the last 24 hours, with the phases the script declares in
+its `meta.phases` as stations on the row's line. The mark sits on the phase the run is in now (a pull request waiting on
+CI stays in PR); a failed or stalled run stays where it stopped. Opening a row shows the run's page: the current step, the
+activity by step, the pull request, the questions and results it reported, and the log. Home reads Claude's files and
+changes nothing.
 
 **Workflows from your config**: a prompt or a slash command, in `config.toml`:
 

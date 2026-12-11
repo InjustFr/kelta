@@ -131,7 +131,7 @@ pub enum Matcher { Str(String) /* exact; "glob:…" ; "re:…" ; "!…" negation
 ```
 
 - No expression language: a payload path matches if its value equals / globs / regexes the matcher; a list = any-of; `!` prefix negates. Missing path → no match.
-- Triggers run in parallel; actions within a trigger sequentially (async). Each run is logged (`trigger_log`, last 1000) with depth and outcome.
+- Triggers run in parallel; actions within a trigger sequentially (async). Each run is logged (`trigger_log`, last 1000, in memory) with depth and outcome.
 - **Guards:** chain depth ≤ 4 (events emitted by actions carry `chain`); a trigger never fires twice within one chain; rate limit 10 runs / 60 s per trigger (excess logged as `rate_limited`); `send_keys` needs `allow_send_keys = true` and is limited to 1 per 2 s per session.
 - **Blocking pre-events** (`ticket.before_start`, `work.before_finish`, `pr.before_create`): a `run` action with non-zero exit or stdout JSON `{"veto": "reason"}` aborts the operation with that reason; `{"patch": {...}}` may patch the plan (only `branch`, `template_id`, `claude.prompt`).
 - Origins: global, project, repo-local (trusted only), plugin (`<plugin>/<id>`, needs the plugin's permissions for its actions).
@@ -545,7 +545,7 @@ branch_key = "{key}"                     # tracker branch_key (default "{key}")
 fetch_refspec = "pull/{number}/head:{branch}" # code host (this default)
 ```
 
-The synchronous trait methods (`kind`, `caps`, `browser_url`, `branch_key`, `fetch_refspec`) are answered from these fields without a round trip. Placeholders: `{base_url}`, `{web_url}` (falls back to `base_url`), `{key}`, `{id}` (tickets), `{repo}`, `{number}`, `{branch}` (reviews). `kind()` is `plugin` for both. `repo_from_remote` returns nothing (no core caller).
+The synchronous trait methods (`kind`, `caps`, `browser_url`, `branch_key`, `fetch_refspec`) are answered from these fields without a round trip. Placeholders: `{base_url}`, `{web_url}` (falls back to `base_url`), `{key}`, `{id}` (tickets), `{repo}`, `{number}`, `{branch}` (reviews). `kind()` is `plugin` for both.
 
 **Accounts** point at the plugin (SETTINGS §2): `[accounts.demo] kind = "plugin_tracker" | "plugin_codehost", plugin = "json-tracker"`, plus any `base_url`, `web_url`, `user`, `email`, `secret`… the plugin wants. `TrackerFactory` / `CodeHostFactory` are wrapped by `KppFactory`, which builds plugin accounts and passes every other kind through.
 

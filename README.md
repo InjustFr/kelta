@@ -42,7 +42,7 @@ Svelte 5 and Rust. The [user guide](docs/user/README.md) covers everything below
 
 **Workflows**
 
-- Every workflow run is a row on Home, its phases as stations on the line; its session page shows the phases, log and links: [workflow runs](docs/user/claude-code.md#workflow-board).
+- Every workflow run is a row on Home, its phases as stations on the line; its session page shows the phases, log and links: [workflow runs](docs/user/claude-code.md#workflow-runs-on-home).
 - Hand a ticket to a workflow from quick capture; write your own orchestrator: [orchestrators](docs/user/orchestrators.md).
 
 **Panes and tools**
