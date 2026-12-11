@@ -75,9 +75,8 @@
   data-project={row.project?.id}
   style:--trunk-end={track || row.run ? undefined : 4}
   aria-selected={selected}
-  onclick={(e) => {
+  onclick={() => {
     onselect();
-    if (!(e.target as Element).closest('.title')) return;
     onopen();
     dropRepeatClicks();
   }}

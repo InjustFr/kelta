@@ -1,5 +1,5 @@
 // Helpers shared by the shell e2e specs (mock IPC, deterministic Linux platform).
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export type Platform = 'linux' | 'macos';
 
@@ -131,4 +131,12 @@ export function clippedText(page: Page, testid: string): Promise<string[]> {
     }
     return bad;
   }, testid);
+}
+
+export async function selectRow(page: Page, row: Locator): Promise<void> {
+  await page.getByTestId('home-listbox').focus();
+  for (const key of ['j', 'k'])
+    for (let i = 0; i < 60 && (await row.getAttribute('aria-selected')) !== 'true'; i++)
+      await page.keyboard.press(key);
+  await expect(row).toHaveAttribute('aria-selected', 'true');
 }

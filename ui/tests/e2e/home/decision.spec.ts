@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { SessionInfo } from '../../../src/lib/gen';
-import { boot, callsOf, contrast, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, contrast, selectRow, SESSIONS } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -57,7 +57,6 @@ async function setPr(page: Page, patch: Record<string, unknown>): Promise<void> 
 }
 
 /** A click in the trunk gutter selects a row; one on its title opens it, and the 332px column moved the row centre onto the title. */
-const GUTTER = { position: { x: 8, y: 14 } };
 
 const rowOf = (page: Page) => page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
 
@@ -216,7 +215,7 @@ test('the open decision stays in its lane: each lane counts its needs-you rows, 
   expect(at).toBeGreaterThanOrEqual(0);
   const target = rows.nth(at);
   await expect(target).toHaveAttribute('data-target', 'true');
-  await rows.last().click(GUTTER);
+  await selectRow(page, rows.last());
   for (let i = at; i < ids.length - 1; i++) await page.keyboard.press('k');
   await expect(target).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('home-listbox')).toHaveAttribute(
@@ -380,7 +379,7 @@ test('a review-ready row reads Review ready on its row, in the panel and in the 
   await expect(meta(page)).toContainText('Review ready · 1 of 1');
   const row = page.locator(`[data-testid="home-row"][data-id="${REVIEW}"]`);
   await expect(row.locator('.word')).toHaveText('Review ready');
-  await row.click(GUTTER);
+  await selectRow(page, row);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-status')).toHaveText(/^Review ready/);
 });
@@ -772,7 +771,7 @@ test('CI failed: Checks failed names the check, no Review ready on Home or the p
   await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
   await expect(rowOf(page).locator('.status')).toContainText('Checks failed');
   await expect(page.getByText('Review ready')).toHaveCount(0);
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-status')).toHaveText(/^Checks failed/);
   await expect(page.getByTestId('ship-title')).toHaveText('Checks failed');
@@ -793,7 +792,7 @@ test('conflict: Conflicts with main on Home and the page, the primary rebases (#
   await setPr(page, { mergeable: false });
   await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
   await expect(rowOf(page).locator('.status')).toContainText('Conflicts with main');
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-status')).toHaveText(/^Conflicts with main/);
   await expect(page.getByTestId('ship-title')).toHaveText('Conflicts with main');
@@ -814,13 +813,13 @@ test('no CI and clean: Review ready on Home, A arms on Home and on the page, the
     /^1 review ready/,
   );
   await expect(rowOf(page).locator('.word')).toHaveText('Review ready');
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
   expect((await callsOf(page, 'work_arm_merge'))[0]!.args?.id).toBe(A003);
   await page.keyboard.press('u');
   await expect.poll(() => callsOf(page, 'work_disarm_merge')).toHaveLength(1);
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ship-title')).toHaveText('Review ready');
   await expect(page.getByTestId('ship-approve')).toHaveText('Approve and merge');
@@ -834,7 +833,7 @@ test('one approve label on the Home panel, both footers and the page; the review
   await boot(page);
   await setPr(page, { ci: 'none' });
   await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await expect(panel(page).getByTestId('decision-option').first()).toContainText('Approve and merge');
   await expect(page.getByTestId('key-footer')).toContainText('Approve and merge');
   await page.keyboard.press('Enter');
@@ -853,11 +852,11 @@ test('an armed merge keeps its Cancel through a drop and U; then U on the armed 
     [REVIEW]: { status: 'done', attention: 'done' },
     [SESSIONS.billingClaude]: { exit_code: 1 },
   });
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
   const failed = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`);
-  await failed.click(GUTTER);
+  await selectRow(page, failed);
   await page.keyboard.press(DROP);
   await page.keyboard.press(DROP);
   await expect(failed).toHaveCount(0);
@@ -870,7 +869,7 @@ test('an armed merge keeps its Cancel through a drop and U; then U on the armed 
   await expect(toasts).toContainText('merges when ready');
   await dismissToast(page);
   await expect(toasts).not.toContainText('merges when ready');
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await expect(page.getByTestId('key-footer')).toContainText('Cancel the merge');
   expect(await callsOf(page, 'work_disarm_merge')).toEqual([]);
   await page.keyboard.press('u');
@@ -882,7 +881,7 @@ test('an armed row whose merge already happened offers no Cancel the merge', asy
   await boot(page);
   await setPr(page, { ci: 'none' });
   await only(page, { [REVIEW]: { status: 'done', attention: 'done' } });
-  await rowOf(page).click(GUTTER);
+  await selectRow(page, rowOf(page));
   await page.keyboard.press('a');
   await expect.poll(() => callsOf(page, 'work_arm_merge')).toHaveLength(1);
   await dismissToast(page);
