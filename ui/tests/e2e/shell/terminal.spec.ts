@@ -134,7 +134,7 @@ test.describe('terminal pane', () => {
     await expect(toast).toHaveCount(0);
   });
 
-  test('exit banner: x closes the pane without killing anything', async ({ page }) => {
+  test('exit banner: x closes the pane and removes its exited session', async ({ page }) => {
     await boot(page);
     await dispatch(page, 'project.goto.4'); // sidebar row 4: billing's first tab
     await expect(
@@ -143,7 +143,9 @@ test.describe('terminal pane', () => {
     await page.locator(`[data-session-id="${SESSIONS.billingExited}"] .xterm-helper-textarea`).focus();
     await page.keyboard.press('x');
     await expect(page.locator(`[data-session-id="${SESSIONS.billingExited}"]`)).toHaveCount(0);
-    expect((await callsOf(page, 'session_kill')).length).toBe(0);
+    expect((await callsOf(page, 'session_kill')).map((c) => (c.args as { id: string }).id)).toEqual([
+      SESSIONS.billingExited,
+    ]);
   });
 
   test('copy writes the selection through clipboard_write; paste reads clipboard_read', async ({ page }) => {

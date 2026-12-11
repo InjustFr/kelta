@@ -481,6 +481,7 @@ describe('Session page (work_item pane)', () => {
     it('a dormant Claude is parked until Resume, and opening the page attaches nothing', async () => {
       Object.assign(live(), { lifecycle: 'dormant', status_at_ms: Date.now() });
       await sessions.load();
+      await layout.ensure('shop');
       mount(LIVE);
       const resume = await screen.findByTestId('session-resume');
       expect(screen.getByText('Resume it to keep working here.')).toBeTruthy();

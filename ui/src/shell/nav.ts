@@ -439,7 +439,7 @@ export function closePaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId
 
 /**
  * Closes a pane (pane ✕, pane menu, `pane.close`). A live session asks first: stop it, or keep it
- * running in the background. Cancel and Escape keep the pane.
+ * running in the background. Cancel and Escape keep the pane. A dormant or exited session goes with it.
  */
 export async function requestClosePane(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
   const tab = layout.get(projectId)?.tabs.find((t) => t.id === tabId);
@@ -461,7 +461,9 @@ export async function requestClosePane(projectId: ProjectId, tabId: TabId, paneI
     if (answer === null) return;
     if (answer === 'kill') return closePaneAndStop(projectId, tabId, paneId);
   }
-  closePaneById(projectId, tabId, paneId);
+  return session && session.lifecycle !== 'live'
+    ? closePaneAndStop(projectId, tabId, paneId)
+    : closePaneById(projectId, tabId, paneId);
 }
 
 export async function closeFocusedPane(): Promise<void> {
@@ -605,7 +607,7 @@ export function hasInfo(tab: Tab): boolean {
 
 /**
  * Closes a tab (middle click, tab menu). With live processes it asks first: sessions can keep
- * running in the background or be stopped with the tab.
+ * running in the background or be stopped with the tab. Its dormant and exited sessions go with it.
  */
 export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promise<void> {
   const l = layout.get(projectId);
@@ -632,13 +634,17 @@ export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promi
   }
   const sids = layoutSessionsOfTab(tab);
   layout.update(projectId, (cur) => closeTab(cur, tabId));
-  if (stop) {
-    await Promise.all(
-      sids.map((sid) =>
-        sessions.kill(sid).catch((err: unknown) => toasts.error(err, t('Stopping the session failed'))),
-      ),
-    );
-  }
+  const doomed = stop
+    ? sids
+    : sids.filter((sid) => {
+        const s = sessions.get(sid);
+        return s !== null && s.lifecycle !== 'live';
+      });
+  await Promise.all(
+    doomed.map((sid) =>
+      sessions.kill(sid).catch((err: unknown) => toasts.error(err, t('Stopping the session failed'))),
+    ),
+  );
 }
 
 export function layoutSessionsOfTab(tab: Tab): SessionId[] {

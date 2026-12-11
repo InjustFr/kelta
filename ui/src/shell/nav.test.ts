@@ -32,6 +32,8 @@ import {
 } from './nav';
 
 const SHOP_CLAUDE = '0199a6b2-0000-7000-8000-000000000001';
+const SHOP_SHELL = '0199a6b2-0000-7000-8000-000000000003';
+const SHOP_TOOL = '0199a6b2-0000-7000-8000-000000000004';
 const BILLING_CLAUDE = '0199a6b2-0000-7000-8000-000000000005';
 
 let mock: MockControls;
@@ -326,6 +328,19 @@ describe('panes and tabs', () => {
     expect(layout.get('shop')!.tabs[0]!.root.type).toBe('pane');
   });
 
+  it('closing a pane whose session exited or is dormant removes the session without asking', async () => {
+    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, lifecycle: 'dormant' });
+    await closeFocusedPane();
+    expect(confirms.current).toBeNull();
+    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_CLAUDE]);
+  });
+
+  it('closing a pane whose session exited removes the session', async () => {
+    sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, lifecycle: 'exited' });
+    await closeFocusedPane();
+    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_CLAUDE]);
+  });
+
   it('cycles tabs with wrap-around', () => {
     expect(currentTab()!.id).toBe('shop-t1');
     cycleTab(-1);
@@ -364,6 +379,26 @@ describe('panes and tabs', () => {
         .map((c) => (c.args as { id: string }).id)
         .sort(),
     ).toEqual([SHOP_CLAUDE, '0199a6b2-0000-7000-8000-000000000002']);
+  });
+
+  it('closing a tab with only dormant sessions removes them without asking', async () => {
+    for (const id of [SHOP_SHELL, SHOP_TOOL]) sessions.upsert({ ...sessions.get(id)!, lifecycle: 'dormant' });
+    await requestCloseTab('shop', 'shop-t2');
+    expect(confirms.current).toBeNull();
+    expect(
+      calls('session_kill')
+        .map((c) => (c.args as { id: string }).id)
+        .sort(),
+    ).toEqual([SHOP_SHELL, SHOP_TOOL]);
+  });
+
+  it('closing a tab and keeping its live session still removes its dormant ones', async () => {
+    sessions.upsert({ ...sessions.get(SHOP_TOOL)!, lifecycle: 'dormant' });
+    const keep = requestCloseTab('shop', 'shop-t2');
+    await Promise.resolve();
+    confirms.answer('keep');
+    await keep;
+    expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_TOOL]);
   });
 
   it('closing a tab without processes does not ask', async () => {

@@ -544,6 +544,24 @@ test('a plain session that ended or was restored dormant is never "done today" (
         Object.assign(s, over);
         mock.emit({ type: 'session.updated', session: structuredClone(s) });
       };
+      for (const id of [r!, y!]) {
+        const project = mock.state.sessions.find((x) => x.id === id)!.project_id;
+        window.__kelta!.stores.layout.update(project, (l) => ({
+          ...l,
+          tabs: [
+            ...l.tabs,
+            {
+              id: `held-${id}`,
+              title: 'held',
+              work_item_id: null,
+              root: { type: 'pane', id: `held-p-${id}`, content: { kind: 'terminal', session_id: id } },
+              focused_pane: `held-p-${id}`,
+              zoomed_pane: null,
+              detached: false,
+            },
+          ],
+        }));
+      }
       const midnight = new Date().setHours(0, 0, 0, 0);
       patch(a!, { lifecycle: 'exited', status: 'exited', exit_code: 0, status_at_ms: Date.now() });
       patch(r!, { created_at: new Date().toISOString(), status_at_ms: null });
@@ -588,6 +606,50 @@ test('after a restart every open session tab is listed muted, in no count, and o
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', claude.id);
   await expect(page.getByTestId('session-resume')).toBeVisible();
   await expect(page.getByTestId('terminal-pane')).toHaveCount(0);
+});
+
+test('after a restart only the sessions a tab still holds are on Home, and a closed tab stays gone (#931)', async ({
+  page,
+}) => {
+  await open(page);
+  const restart = () =>
+    page.evaluate(() => {
+      const mock = window.__keltaMock!;
+      for (const s of mock.state.sessions.filter((x) => x.lifecycle === 'live')) {
+        Object.assign(s, { lifecycle: 'dormant', status: 'unknown', status_at_ms: null, pid: null });
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    });
+  const orphans = await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    return ['orphan-claude', 'orphan-shell'].map((id, i) => {
+      const from = mock.state.sessions.find((s) => s.id.endsWith(i === 0 ? '0001' : '0003'))!;
+      const s = { ...structuredClone(from), id, work_item_id: null };
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      return id;
+    });
+  });
+  await restart();
+  const shell = '0199a6b2-0000-7000-8000-000000000003';
+  const tool = '0199a6b2-0000-7000-8000-000000000004';
+  await expect(row(page, shell)).toBeVisible();
+  await expect(row(page, tool)).toBeVisible();
+  for (const id of orphans) await expect(row(page, id)).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Terminals/ }).click();
+  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click({ button: 'middle' });
+  await page.getByTestId('header-home').click();
+  await expect(row(page, shell)).toHaveCount(0);
+  await expect(row(page, tool)).toHaveCount(0);
+  expect((await callsOf(page, 'session_kill')).map((c) => (c.args as { id: string }).id).sort()).toEqual([
+    shell,
+    tool,
+  ]);
+
+  await restart();
+  await expect(row(page, shell)).toHaveCount(0);
+  await expect(row(page, tool)).toHaveCount(0);
 });
 
 test('a workflow with nothing running has no header, its finished runs are in the project fold (#923)', async ({

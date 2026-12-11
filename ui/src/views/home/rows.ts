@@ -71,7 +71,12 @@ function lastActiveMs(s: SessionInfo): number {
   return s.status_at_ms ?? s.last_output_ms ?? Date.parse(s.created_at);
 }
 
-/** Kelta's Claude sessions Home lists: those of open projects, and every restored (dormant) one until it is closed. */
+const inTab = (s: SessionInfo): boolean => {
+  const l = layout.get(s.project_id);
+  return l !== null && findSession(l, s.id) !== null;
+};
+
+/** Kelta's Claude sessions Home lists: those of open projects, and a restored (dormant) one only while a tab still holds it. */
 export function listedSessions(
   all: readonly SessionInfo[],
   isOpen: (id: ProjectId) => boolean,
@@ -81,8 +86,9 @@ export function listedSessions(
     (s) =>
       s.kind.type === 'claude' &&
       isOpen(s.project_id) &&
-      (s.lifecycle === 'dormant' ||
-        !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS)),
+      (s.lifecycle === 'dormant'
+        ? inTab(s)
+        : !(stateOf(s, now) === 'finished' && now - lastActiveMs(s) > FINISHED_LIST_MS)),
   );
 }
 
@@ -99,7 +105,11 @@ export function terminalRows(): BaseRow[] {
   return sessions.all
     .filter(
       (s) =>
-        s.kind.type !== 'claude' && s.lifecycle !== 'exited' && isOpen(s.project_id) && !dropped.has(s.id),
+        s.kind.type !== 'claude' &&
+        s.lifecycle !== 'exited' &&
+        isOpen(s.project_id) &&
+        !dropped.has(s.id) &&
+        (s.lifecycle !== 'dormant' || inTab(s)),
     )
     .map((s) => ({
       id: s.id,
