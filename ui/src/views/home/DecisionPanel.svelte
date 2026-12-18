@@ -143,7 +143,7 @@
     if (!r || !kind) return [];
     const open = {
       label: t('Open'),
-      run: () => void (r.launcher ? dispatch('decision.open', { id: r.id }) : openRow(r)),
+      run: () => void (r.launcher ? dispatch('decision.open', { id: r.id }) : openRow(r, true)),
     };
     const item = r.item;
     if (kind === 'review' && item) {

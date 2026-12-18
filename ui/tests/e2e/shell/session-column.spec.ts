@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, contrast, cssColor, dispatch, SESSIONS } from './helpers';
+import { boot, contrast, cssColor, dispatch, SESSIONS, toShopPage } from './helpers';
 
 const homeIds = (page: Page) =>
   page.getByTestId('home-row').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
@@ -57,7 +57,7 @@ test.describe('the column beside a page at 1440x900', () => {
 
   test('absent on the Home list and in Settings; Terminals keeps its tab rows', async ({ page }) => {
     await boot(page);
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(9);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(9);
     await dispatch(page, 'overview.open');
     await expect(column(page)).toHaveCount(0);
     await dispatch(page, 'settings.open', { section: 'general' });
@@ -89,11 +89,11 @@ test.describe('the column beside a page at 1440x900', () => {
     expect(aside.x).toBeGreaterThanOrEqual(centre.x + centre.width - 1);
     await page.reload();
     await expect(column(page)).toHaveCount(0);
-    await page.getByTestId('header-terminals').click();
+    await toShopPage(page);
     await expect(page.getByTestId('workspace')).toBeVisible();
     await expect(column(page)).toHaveCount(0);
     await page.keyboard.press('Control+Shift+B');
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(9);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(9);
   });
 
   test('dragged to its 360px maximum the column never takes the page under 1100px', async ({ page }) => {

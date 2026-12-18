@@ -19,29 +19,19 @@
     toasts,
     tools,
     ui,
+    work,
     type GlobalView,
   } from '$lib/stores';
-  import { findTab } from '$lib/layout';
+  import { activateTab, findTab } from '$lib/layout';
   import { configFromSettings, terminalPool, type TerminalView } from '$lib/terminal';
   import { terminalPalette } from '$lib/terminal/theme';
-  import type { RunState } from '$lib/state';
   import { resolveTheme } from '$lib/theme';
   import { compact } from '$lib/ui/density';
   import { viewport } from '$lib/ui/viewport.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
-  import {
-    Badge,
-    Button,
-    currentPlatform,
-    EmptyState,
-    Icon,
-    IconButton,
-    LineSwatch,
-    resolveMotion,
-    setMotion,
-  } from '$lib/ui';
+  import { Badge, Button, currentPlatform, IconButton, resolveMotion, setMotion } from '$lib/ui';
   import { startWorkOnTicket } from '../views/work/startWork';
-  import { decisions } from '../views/home/rows';
+  import { decisions, rowOfPage, tabOfRow } from '../views/home/rows';
   import { info } from '../views/work/info.svelte';
 
   import { confirms, prompts } from './confirm.svelte';
@@ -52,14 +42,13 @@
   import JumpHud from './JumpHud.svelte';
   import StopConfirm from './StopConfirm.svelte';
   import GlobalHost from './GlobalHost.svelte';
-  import { noteFocus } from './jumplist';
+  import { noteFocus, PAGE_STOP } from './jumplist';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
   import {
     activateProject,
-    currentTab,
     focusedPane,
     focusedSessionId,
     hasInfo,
@@ -67,10 +56,8 @@
     openContent,
     openNotification,
     openView,
+    pageTab,
     railToolsOf,
-    tabIcon,
-    tabState,
-    tabTitle,
     viewHidden,
     VIEW_NAMES,
     visibleSessions,
@@ -90,7 +77,7 @@
   import ViewHeader from './ViewHeader.svelte';
   import WhichKey from './WhichKey.svelte';
   import Workspace from './Workspace.svelte';
-  import { GLOBAL_VIEWS, loadGlobalLayout } from '../views/work/nav';
+  import { GLOBAL_VIEWS, goToWork, loadGlobalLayout } from '../views/work/nav';
 
   let prefixArmed = $state(false);
   let prefixHint = $state(false);
@@ -174,7 +161,7 @@
     const away = !(ui.view === 'overview' && !ui.page && !ui.settings);
     const page = ui.page?.id ?? null;
     const id = projects.activeId;
-    const visible = !ui.view && !ui.settings && id ? visibleSessions(id) : [];
+    const visible = ui.pagePanes && !ui.settings && id ? visibleSessions(id) : [];
     untrack(() => announce(q, away, page, visible));
   });
 
@@ -193,16 +180,58 @@
     }
   });
 
+  const at = $derived(pageTab());
   $effect(() => {
-    const project = projects.activeId;
-    if (ui.view) {
+    const page = ui.page;
+    if (ui.view !== 'overview' || !page) {
       noteFocus({ project: GLOBAL, tab: ui.view, pane: ui.view });
       return;
     }
-    const tab = currentTab();
-    const pane = tab ? focusedPane() : null;
-    if (project && tab && pane) noteFocus({ project, tab: tab.id, pane: pane.id });
+    if (!at) {
+      noteFocus({ project: GLOBAL, tab: `${PAGE_STOP}${page.id}`, pane: `${PAGE_STOP}${page.id}` });
+      return;
+    }
+    const pane = focusedPane(at.project);
+    if (pane) noteFocus({ project: at.project, tab: at.tab.id, pane: pane.id });
   });
+
+  let seenActive: string | null = null;
+  let tabbed = false;
+  let pageSeen: string | null = null;
+  $effect(() => {
+    const project = projects.activeId;
+    const active = project ? (layout.get(project)?.active_tab ?? null) : null;
+    const key = project && active ? `${project}/${active}` : null;
+    const page = ui.page;
+    const row = page ? rowOfPage(page.id) : null;
+    const place = row ? tabOfRow(row) : null;
+    untrack(() => {
+      if (detached || ui.settings || ui.view !== 'overview') return;
+      const gone = !!page && !row && pageSeen === page.id;
+      const orphan = !!row && !place && tabbed && row.terminal != null;
+      pageSeen = page && row ? page.id : null;
+      if (gone || orphan) {
+        tabbed = false;
+        openView('overview');
+        return;
+      }
+      tabbed = !!place;
+      if (key === seenActive) {
+        if (place && (place.project !== project || place.tab.id !== active)) {
+          if (place.project !== project) void projects.activate(place.project).catch(() => {});
+          layout.update(place.project, (l) => activateTab(l, place.tab.id));
+        }
+        return;
+      }
+      seenActive = key;
+      if (!project || !active) return;
+      if (place || (!page && ui.follow === project)) void followActive(project, active);
+    });
+  });
+  async function followActive(project: string, tab: string): Promise<void> {
+    const { openTabPage } = await import('./nav');
+    openTabPage(project, tab);
+  }
 
   let placeRestored = false;
   $effect(() => {
@@ -213,12 +242,13 @@
     const saved = global.active_tab;
     if (!placeRestored) {
       placeRestored = true;
-      const start = projects.list.every((p) => p.builtin) || saved === 'workflows' ? 'overview' : saved;
-      if (view === null && GLOBAL_VIEWS.includes(start as GlobalView) && !viewHidden(start as GlobalView)) {
+      const start = GLOBAL_VIEWS.includes(saved as GlobalView) ? saved : 'overview';
+      if (start !== 'overview' && !viewHidden(start as GlobalView)) {
         openView(start as GlobalView);
-        if (start === 'overview') restorePage();
         return;
       }
+      restorePage();
+      return;
     }
     if (saved !== view) layout.update(GLOBAL, (l) => ({ ...l, active_tab: view }));
   });
@@ -230,7 +260,7 @@
   });
 
   $effect(() => {
-    if (ui.view && viewHidden(ui.view)) ui.view = null;
+    if (viewHidden(ui.view)) openView('overview');
   });
 
   $effect(() => {
@@ -269,7 +299,7 @@
       queueMicrotask(() => {
         const pane = focusedPane();
         const id = focusedSessionId();
-        if (pane && id && ui.view === null) terminalPool.focus(id);
+        if (pane && id && ui.pagePanes) terminalPool.focus(id);
       });
     }
     overlayWasOpen = open;
@@ -300,8 +330,11 @@
     });
     const offClick = onUiEvent('notification.clicked', (ev) => void openNotification(ev));
     const offCtl = ui.onCtl((cmd) => {
-      if (cmd.cmd === 'focus_project') void activateProject(cmd.id);
-      else if (cmd.cmd === 'next') void dispatch('attention.next');
+      if (cmd.cmd === 'focus_project') {
+        const item = cmd.work_item_id ? work.get(cmd.work_item_id) : null;
+        if (item) void goToWork(item);
+        else void activateProject(cmd.id);
+      } else if (cmd.cmd === 'next') void dispatch('attention.next');
       else if (cmd.cmd === 'back') void dispatch('nav.back');
       else if (cmd.cmd === 'emit' && cmd.name === 'custom.bench.run')
         import('./bench')
@@ -374,8 +407,6 @@
     };
   });
 
-  const active = $derived(projects.active);
-
   const VIEW_ICONS: Record<GlobalView, string> = {
     overview: ICON_FOR.overview,
     now: ICON_FOR.queue,
@@ -384,11 +415,12 @@
   };
   const SCOPED: GlobalView[] = ['now', 'tickets', 'reviews'];
   const scoped = $derived(
-    ui.view && !ui.settings && SCOPED.includes(ui.view) && listScope.project
+    !ui.settings && SCOPED.includes(ui.view) && listScope.project
       ? (projects.byId(listScope.project)?.name ?? null)
       : null,
   );
-  const tab = $derived(!ui.settings && !ui.view && active ? currentTab(active.id) : null);
+  const tab = $derived(ui.settings ? null : (at?.tab ?? null));
+  const active = $derived(tab && at ? projects.byId(at.project) : null);
   const tabItem = $derived(tab ? workItemOfTab(tab) : null);
   const claude = $derived(
     tab ? (liveSessionsOfTab(tab).find((s) => s.kind.type === 'claude') ?? null) : null,
@@ -410,18 +442,12 @@
       .filter(Boolean)
       .join(' ') || undefined,
   );
-  const header = $derived.by(
-    (): { icon: string; title: string; state?: RunState | null; description?: string } => {
-      if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
-      if (ui.view === 'overview' && ui.page)
-        return { icon: VIEW_ICONS.overview, title: `${VIEW_NAMES.overview} › ${ui.page.title}` };
-      if (ui.view) return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
-      if (!active) return { icon: ICON_FOR.project, title: 'Kelta' };
-      return tab
-        ? { icon: tabIcon(tab), title: tabTitle(tab), state: tabState(tab) }
-        : { icon: ICON_FOR.project, title: active.name };
-    },
-  );
+  const header = $derived.by((): { icon: string; title: string } => {
+    if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
+    if (ui.view === 'overview' && ui.page)
+      return { icon: VIEW_ICONS.overview, title: `${VIEW_NAMES.overview} › ${ui.page.title}` };
+    return { icon: VIEW_ICONS[ui.view], title: VIEW_NAMES[ui.view] };
+  });
 </script>
 
 <main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme} data-fit={fit}>
@@ -441,23 +467,8 @@
         <ViewHeader
           icon={header.icon}
           title={header.title}
-          runState={header.state}
-          description={header.description}
           bare={ui.view === 'overview' && (!ui.page || compact.current)}
-          wide={!ui.view && !ui.settings}
         >
-          {#snippet meta()}
-            {#if tab && active}
-              <span class="project" data-testid="view-header-project"
-                ><LineSwatch color={active.color} />{active.name}</span
-              >
-              {#if tabItem}
-                <span class="branch" data-testid="view-header-branch"
-                  ><Icon name={ICON_FOR.branch} size={14} />{tabItem.branch}</span
-                >
-              {/if}
-            {/if}
-          {/snippet}
           {#if scoped}
             <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
               {scoped} · {t('Show all projects')}
@@ -493,7 +504,7 @@
               ></span
             >
           {/if}
-          {#if tab && hasInfo(tab)}
+          {#if tab && ui.pagePanes && hasInfo(tab)}
             <IconButton
               icon={ICON_FOR.info}
               label={t('Info')}
@@ -507,27 +518,8 @@
         </ViewHeader>
         {#if ui.settings}
           <GlobalHost view="settings" />
-        {:else if ui.view}
-          <GlobalHost view={ui.view} />
-        {:else if active}
-          <Workspace projectId={active.id} />
-        {:else if projects.loaded}
-          <EmptyState
-            icon="folder"
-            title={t('No project open')}
-            body={t('Switch to a project, or create one from a code folder.')}
-          >
-            {#snippet actions()}
-              <Button variant="primary" onclick={() => ui.openSheet('project_new')}
-                >{t('Create project from folder')}</Button
-              >
-              <Button chord={chordFor('project.switcher')} onclick={() => ui.openOverlay('palette')}
-                >{t('Switch project')}</Button
-              >
-            {/snippet}
-          </EmptyState>
         {:else}
-          <div class="grow"></div>
+          <GlobalHost view={ui.view} />
         {/if}
         {#if prefixHint}<WhichKey />{/if}
         {#if prefixArmed}
@@ -584,31 +576,6 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-  }
-
-  .grow {
-    flex: 1;
-  }
-
-  .project {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--k-s1);
-    flex: none;
-    color: var(--k-fg-muted);
-    font-weight: normal;
-  }
-
-  .branch {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--k-s1);
-    min-width: 0;
-    overflow: hidden;
-    color: var(--k-fg-muted);
-    font-family: var(--k-font-mono);
-    font-size: 12px;
-    font-weight: normal;
   }
 
   .usage {

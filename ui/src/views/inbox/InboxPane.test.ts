@@ -293,7 +293,7 @@ describe('Now', () => {
     await fireEvent.keyDown(pane, { key: 'j' });
     await fireEvent.keyDown(pane, { key: 'Enter' });
     await waitFor(() => expect(mock.calls.some((c) => c.cmd === 'work_diff')).toBe(true));
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
     expect(projects.activeId).toBe('shop');
     await waitFor(() => {
       const l = layout.get('shop')!;
@@ -342,7 +342,7 @@ describe('Now', () => {
     );
     await fireEvent.keyDown(menu, { key: 'Escape' });
     await fireEvent.keyDown(pane, { key: 's' });
-    await waitFor(() => expect(ui.view).toBeNull());
+    await waitFor(() => expect(ui.view).toBe('overview'));
   });
 
   it('m moves the ticket and c comments, on a ticket row and on someone else’s PR (#417)', async () => {
@@ -402,7 +402,7 @@ describe('Now', () => {
     await waitFor(() => expect(container.querySelector('.row[data-row^="r:"]')).not.toBeNull());
     await nextWaitingTo(container, 'r:');
     await fireEvent.keyDown(screen.getByTestId('inbox-pane'), { key: 'Enter' });
-    await waitFor(() => expect(ui.view).toBeNull());
+    await waitFor(() => expect(ui.view).toBe('overview'));
     const tabs = () => layout.get('shop')!.tabs.filter((t) => t.title === 'Pull requests');
     await waitFor(() => expect(tabs()).toHaveLength(1));
   });

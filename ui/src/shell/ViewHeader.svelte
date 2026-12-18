@@ -3,26 +3,19 @@
 
   import { t } from '$lib/i18n/index.svelte';
   import { appInfo } from '$lib/ipc';
-  import type { RunState } from '$lib/state';
-  import { currentPlatform, Icon, IconButton, StateIcon } from '$lib/ui';
+  import { currentPlatform, Icon, IconButton } from '$lib/ui';
 
   let {
     icon,
     title,
-    runState = null,
-    meta,
     description,
     bare = false,
-    wide = false,
     children,
   }: {
     icon: string;
     title: string;
-    runState?: RunState | null;
-    meta?: Snippet;
     description?: string;
     bare?: boolean;
-    wide?: boolean;
     children?: Snippet;
   } = $props();
 
@@ -77,13 +70,8 @@
   class:bare={bare && !(custom && !mac)}
 >
   <span class="title" data-tauri-drag-region data-testid="view-header-title"
-    >{#if runState}<StateIcon state={runState} label />{:else}<Icon name={icon} size={16} />{/if}<span
-      class="text"
-      class:k-type-status={wide}
-      data-tauri-drag-region>{title}</span
-    ></span
+    ><Icon name={icon} size={16} /><span class="text" data-tauri-drag-region>{title}</span></span
   >
-  {@render meta?.()}
   {#if description}<span class="description" data-tauri-drag-region data-testid="view-header-description"
       >{description}</span
     >{/if}

@@ -22,7 +22,7 @@ Home is the list of all work, one lane per project, under a headline that counts
 ## How to get to it (user POV)
 
 - Click **Home** in the header, press Meta+0, or the palette action `Home`. Esc from a session page returns here.
-- Keys on the list (`home-listbox` has focus): J and K move, Enter opens, T opens a terminal, D diff, A approve, R write a reply, Space next decision, digits answer, N new work, Meta+Backspace drop, U undo, Esc back.
+- Keys on the list (`home-listbox` has focus): J and K move, Enter opens, T opens the page with its terminal focused, D diff, A approve, R write a reply, Space next decision, digits answer, N new work, Meta+Backspace drop, U undo, Esc back.
 - Workflows: the action `Open Workflows` (Meta+E) also opens Home.
 - Decision kinds: question, permission, review ready, failed run, your turn.
 

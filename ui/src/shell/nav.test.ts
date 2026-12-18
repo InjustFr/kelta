@@ -5,6 +5,9 @@ import { setTransport } from '$lib/ipc/transport';
 import { activeTab, movePane } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
+import { openRow, pageOfTab, tabRowId } from '../views/home/rows';
+
+import { columnRows } from './column.svelte';
 import { confirms } from './confirm.svelte';
 import {
   activateProject,
@@ -15,17 +18,17 @@ import {
   cycleTab,
   focusedSessionId,
   gotoRailRow,
+  pageRow,
+  pageTab,
+  panesOnScreen,
+  openTabPage,
   openContent,
   openNotification,
-  openTerminals,
   openView,
   railProjects,
   requestCloseTab,
   revealSession,
-  selectRow,
-  sidebarRows,
   splitFocused,
-  tabState,
   toggleZoomFocused,
   viewKey,
 } from './nav';
@@ -36,7 +39,6 @@ const SHOP_TOOL = '0199a6b2-0000-7000-8000-000000000004';
 const BILLING_CLAUDE = '0199a6b2-0000-7000-8000-000000000005';
 
 let mock: MockControls;
-const A = (n: string) => `0199a6b2-0000-7000-8000-00000000${n}`;
 
 beforeEach(async () => {
   const created = createMockTransport();
@@ -44,7 +46,9 @@ beforeEach(async () => {
   setTransport(created.transport);
   layout.byProject = {};
   reviews.lists = {};
-  ui.view = null;
+  ui.view = 'overview';
+  ui.page = null;
+  ui.pagePanes = true;
   toasts.clear();
   await Promise.all([projects.load(), sessions.load(), work.load()]);
   await layout.ensure('shop');
@@ -65,52 +69,73 @@ describe('projects', () => {
     expect(calls('project_activate')).toHaveLength(1);
   });
 
-  it('tabState (#573): a Claude tab takes its most urgent state; a shell tab none, or Failed when it exited with an error', async () => {
-    await Promise.all(['billing', 'kelta-tools'].map((id) => layout.ensure(id)));
-    const tab = (project: string, id: string) => layout.get(project)!.tabs.find((t) => t.id === id)!;
-    expect(tabState(tab('shop', 'shop-t1'))).toBe('working');
-    expect(tabState(tab('billing', 'billing-t1'))).toBe('needs');
-    expect(tabState(tab('kelta-tools', 'kt-t1'))).toBeNull();
-    expect(tabState(tab('shop', 'shop-t2'))).toBeNull();
-    sessions.upsert({ ...sessions.get(A('0003'))!, exit_code: 1 });
-    expect(tabState(tab('shop', 'shop-t2'))).toBe('failed');
-  });
-
-  it('cycleTab follows sidebarRows across projects, wraps at both ends', async () => {
+  it('cycleTab walks the column rows across projects, skips nested ones, wraps at both ends', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
-    const at = () => [projects.activeId, currentTab()!.id];
-    const ids = () => sidebarRows().map((r) => [r.project, r.tab.id]);
-    const walk = (delta: 1 | -1) => {
-      const seen = [at()];
-      for (let i = 1; i < sidebarRows().length; i++) {
-        cycleTab(delta);
-        seen.push(at());
-      }
-      return seen;
-    };
-    const first = sidebarRows()[0]!;
-    const last = sidebarRows().at(-1)!;
-    selectRow(first.project, first.tab.id);
-    expect(walk(1)).toEqual(ids());
+    const rows = () => columnRows().filter((r) => !r.launcher);
+    const at = () => ui.page?.id;
+    openView('overview');
+    await openRow(rows()[0]!);
+    const ids = rows().map((r) => r.id);
+    const seen = [at()];
+    for (let i = 1; i < ids.length; i++) {
+      cycleTab(1);
+      seen.push(at());
+    }
+    expect(seen).toEqual(ids);
     cycleTab(1);
-    expect(at()).toEqual([first.project, first.tab.id]);
+    expect(at()).toBe(ids[0]);
     cycleTab(-1);
-    expect(at()).toEqual([last.project, last.tab.id]);
-    expect(walk(-1)).toEqual(ids().reverse());
+    expect(at()).toBe(ids.at(-1));
   });
 
-  it('⌘3 (project.goto.3) opens the third open terminal, from Home too (#655)', async () => {
+  it('⌘3 (project.goto.3) opens the third column row, from Home too (#655)', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
     openView('overview');
+    const third = columnRows()[2]!;
     gotoRailRow(3);
-    expect([ui.view, projects.activeId, currentTab()!.id]).toEqual([null, 'shop', 'shop-t3']);
-    expect(sidebarRows()[2]).toMatchObject({ project: 'shop', tab: { id: 'shop-t3' } });
+    expect(ui.view).toBe('overview');
+    expect(ui.page?.id).toBe(third.id);
+    expect(projects.activeId).toBe(third.project!.id);
+    gotoRailRow(99);
+    expect(ui.page?.id).toBe(third.id);
   });
 
-  it('Terminals (#655): from Home back to the active project', async () => {
+  it('a page resolves to its tab: Claude row, then item row, then the tab on its own', async () => {
+    await layout.ensure('billing');
+    const claude = pageOfTab('shop', 'shop-t1')!;
+    expect(claude.session?.id).toBe(SHOP_CLAUDE);
+    expect(pageOfTab('shop', 'shop-t2')!.id).toBe(SHOP_SHELL);
+    expect(pageOfTab('shop', 'shop-t3')!.id).toBe(tabRowId('shop', 'shop-t3'));
+    openTabPage('shop', 'shop-t3');
+    expect(pageTab()).toMatchObject({ project: 'shop', tab: { id: 'shop-t3' } });
+    expect(pageRow()?.terminal).toContain('Diagnostics');
+    expect(projects.activeId).toBe('shop');
+    expect(activeTab(layout.get('shop')!)!.id).toBe('shop-t3');
+  });
+
+  it('opening a page makes its tab the project active tab and keeps both', async () => {
+    await layout.ensure('billing');
+    openTabPage('billing', 'billing-t1');
+    expect([projects.activeId, ui.page?.id]).toEqual(['billing', pageOfTab('billing', 'billing-t1')!.id]);
+    expect(layout.get('billing')!.active_tab).toBe('billing-t1');
+  });
+
+  it('pane commands do nothing on Home and act on the page tab otherwise', async () => {
     openView('overview');
-    openTerminals();
-    expect([ui.view, projects.activeId]).toEqual([null, 'shop']);
+    ui.pagePanes = false;
+    expect(panesOnScreen()).toBe(false);
+    const before = JSON.stringify(layout.get('shop'));
+    await splitFocused('row');
+    toggleZoomFocused();
+    await closeFocusedPane();
+    expect(JSON.stringify(layout.get('shop'))).toBe(before);
+    expect(calls('session_spawn')).toEqual([]);
+    expect(confirms.current).toBeNull();
+    openTabPage('shop', 'shop-t1', true);
+    ui.pagePanes = true;
+    expect(panesOnScreen()).toBe(true);
+    toggleZoomFocused();
+    expect(currentTab()!.zoomed_pane).toBe(currentTab()!.focused_pane);
   });
 
   it('records the project switch measure', async () => {
@@ -119,68 +144,44 @@ describe('projects', () => {
     expect(performance.getEntriesByName('kelta.project_switch').length).toBeGreaterThan(0);
   });
 
-  it('goto N follows the sidebar tab rows, tab next/prev walk every row and wrap around', async () => {
+  it('project cycling goes to the next open project with a tab, on its active tab page', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
-    const at = () => [projects.activeId, currentTab()!.id];
-    gotoRailRow(4);
-    expect(at()).toEqual(['billing', 'billing-t1']);
-    gotoRailRow(10);
-    expect(at()).toEqual(['billing', 'billing-t1']);
-    cycleTab(1);
-    expect(at()).toEqual(['billing', 'billing-t2']);
-    cycleTab(1);
-    expect(at()).toEqual(['kelta-tools', 'kt-t1']);
-    cycleTab(-1);
-    expect(at()).toEqual(['billing', 'billing-t2']);
-    selectRow('home', 'home-t2');
-    cycleTab(1);
-    expect(at()).toEqual(['shop', 'shop-t1']);
-    cycleTab(-1);
-    expect(at()).toEqual(['home', 'home-t2']);
-    openView('now');
-    cycleTab(1);
-    expect([ui.view, ...at()]).toEqual([null, 'shop', 'shop-t1']);
-  });
-
-  it('project cycling follows the rail order and wraps around', async () => {
-    await activateProject('billing');
+    await activateProject('shop');
     cycleProject(1);
-    expect(projects.activeId).toBe('kelta-tools');
-    cycleProject(1);
-    expect(projects.activeId).toBe('home');
-    cycleProject(1);
+    expect(projects.activeId).toBe('billing');
+    expect(ui.page?.id).toBe(pageOfTab('billing', 'billing-t1')!.id);
+    cycleProject(-1);
     expect(projects.activeId).toBe('shop');
     cycleProject(-1);
     expect(projects.activeId).toBe('home');
   });
 
-  it('leaves a global view when a project is activated, even the active one', async () => {
+  it('activating a project opens the page of its active tab, or Home when it has none', async () => {
     ui.view = 'now';
     await activateProject('shop');
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
+    expect(ui.page?.id).toBe(pageOfTab('shop', 'shop-t1')!.id);
+    await layout.ensure('billing');
+    layout.update('billing', (l) => ({ ...l, tabs: [], active_tab: null }));
+    await activateProject('billing');
+    expect([ui.view, ui.page]).toEqual(['overview', null]);
   });
 
-  it('a global view keeps the active project; next/prev from it go to the first/last project', () => {
+  it('a global view keeps the active project', () => {
     openView('tickets');
     expect(ui.view).toBe('tickets');
     expect(projects.activeId).toBe('shop');
-    cycleProject(-1);
-    expect([ui.view, projects.activeId]).toEqual([null, 'home']);
-    openView('reviews');
-    cycleProject(1);
-    expect([ui.view, projects.activeId]).toEqual([null, 'shop']);
   });
 });
 
 describe('viewKey', () => {
-  it('is the global view, else project/tab, else null before the layouts load', async () => {
+  it('is the global view, or overview/<page> on a page', async () => {
     await activateProject('shop');
-    expect(viewKey()).toBe(`shop/${currentTab()!.id}`);
+    expect(viewKey()).toBe(`overview/${ui.page!.id}`);
     openView('now');
     expect(viewKey()).toBe('now');
-    layout.byProject = {};
-    ui.view = null;
-    expect(viewKey()).toBeNull();
+    openView('overview');
+    expect(viewKey()).toBe('overview');
   });
 });
 
@@ -262,11 +263,16 @@ describe('panes and tabs', () => {
     expect(after.focused_pane).not.toBe(before.focused_pane);
   });
 
-  it('a split from a global view shows the active project with the new pane', async () => {
+  it('a split on a page with hidden panes asks to show them, on a global view it does nothing', async () => {
     openView('tickets');
     await splitFocused('row');
-    expect(ui.view).toBeNull();
-    expect(calls('session_spawn')).toHaveLength(1);
+    expect(calls('session_spawn')).toEqual([]);
+    openTabPage('shop', 'shop-t1');
+    ui.pagePanes = false;
+    ui.pageTerm = false;
+    await splitFocused('row');
+    expect(ui.pageTerm).toBe(true);
+    expect(calls('session_spawn')).toEqual([]);
   });
 
   it('toggles zoom on the focused pane', () => {
@@ -332,14 +338,6 @@ describe('panes and tabs', () => {
     sessions.upsert({ ...sessions.get(SHOP_CLAUDE)!, lifecycle: 'exited' });
     await closeFocusedPane();
     expect(calls('session_kill').map((c) => (c.args as { id: string }).id)).toEqual([SHOP_CLAUDE]);
-  });
-
-  it('cycles tabs with wrap-around', () => {
-    expect(currentTab()!.id).toBe('shop-t1');
-    cycleTab(-1);
-    expect(currentTab()!.id).toBe('shop-t3');
-    cycleTab(1);
-    expect(currentTab()!.id).toBe('shop-t1');
   });
 
   it('openContent opens a pane in the requested project and activates it', async () => {

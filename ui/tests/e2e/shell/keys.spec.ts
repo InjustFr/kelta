@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function written(page: Page, id: string): Promise<string[]> {
@@ -138,7 +140,7 @@ test.describe('keys', () => {
 
   test('which-key panel: no work group off a work tab, ? opens Settings › Keys', async ({ page }) => {
     await boot(page);
-    await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click();
+    await page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]').first().click();
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
     const panel = page.getByTestId('which-key');

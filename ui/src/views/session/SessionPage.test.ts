@@ -35,6 +35,7 @@ beforeEach(async () => {
   workflowRuns.list = [];
   layout.byProject = {};
   await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
+  await layout.ensure('shop');
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -351,6 +352,7 @@ describe('Session page (work_item pane)', () => {
     it("a session that only carries a run keeps today's page", async () => {
       await workflowRuns.load();
       mount('0199a6b2-0000-7000-8000-000000000001');
+      await fireEvent.click(await screen.findByRole('tab', { name: /plan/ }));
       await screen.findByTestId('session-task-list');
       expect(screen.queryByTestId('run-aside')).toBeNull();
       expect(screen.queryByTestId('run-rail')).toBeNull();
@@ -476,12 +478,37 @@ describe('Session page (work_item pane)', () => {
 
     it('a live Claude in Kelta shows its terminal in the centre, not the summary', async () => {
       mount(LIVE);
-      const pane = await screen.findByTestId('terminal-pane');
-      expect(pane.dataset.sessionId).toBe(LIVE);
-      expect(within(screen.getByTestId('session-centre')).getByTestId('terminal-pane')).toBe(pane);
+      const panes = await screen.findAllByTestId('terminal-pane');
+      const pane = panes.find((p) => p.dataset.sessionId === LIVE)!;
+      expect(pane).toBeTruthy();
+      expect(within(screen.getByTestId('session-centre')).getAllByTestId('terminal-pane')).toEqual(panes);
       expect(screen.queryByTestId('session-turn')).toBeNull();
       expect(screen.queryByTestId('session-said')).toBeNull();
       expect(screen.queryByTestId('session-terminal')).toBeNull();
+    });
+
+    it('Open terminal swaps the centre for the panes, Hide terminal swaps back', async () => {
+      await hostClaude(LIVE);
+      live().status = 'waiting_user';
+      await sessions.load();
+      mount(LIVE);
+      await screen.findByTestId('session-turn');
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      expect((await screen.findAllByTestId('terminal-pane')).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('session-terminal').textContent).toContain('Hide terminal');
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      await screen.findByTestId('session-turn');
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
+    });
+
+    it('a tab that only has panes gets a header and the panes, nothing else', async () => {
+      mount('tab:shop:shop-t3');
+      const centre = await screen.findByTestId('session-centre');
+      expect(centre.querySelector('[data-testid="pane-diagnostics"], .pane')).toBeTruthy();
+      expect(screen.getByTestId('session-kind').textContent).toContain('Diagnostics');
+      for (const id of ['session-status', 'session-left', 'session-reply', 'session-stop'])
+        expect(screen.queryByTestId(id)).toBeNull();
     });
 
     it('a host Claude, a finished session and a failed one keep their centre', async () => {
@@ -504,18 +531,19 @@ describe('Session page (work_item pane)', () => {
       mount(LIVE);
       const resume = await screen.findByTestId('session-resume');
       expect(screen.getByText('Resume it to keep working here.')).toBeTruthy();
-      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
       expect(mock.calls.some((c) => c.cmd === 'session_attach')).toBe(false);
       await fireEvent.click(resume);
-      expect(await screen.findByTestId('terminal-pane')).toBeTruthy();
+      expect((await screen.findAllByTestId('terminal-pane')).length).toBeGreaterThan(0);
     });
 
     it('paused: the header says Paused and Continue sends continue; Looks done opens the review', async () => {
       live().status = 'waiting_user';
       await sessions.load();
       mount(LIVE);
-      await screen.findByTestId('terminal-pane');
+      await screen.findAllByTestId('terminal-pane');
       expect(screen.getByTestId('session-ship-open')).toBeTruthy();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Tests and changes' }));
       expect(screen.getByTestId('session-changed')).toBeTruthy();
       paused.add(LIVE);
       expect((await screen.findByTestId('session-status')).textContent).toMatch(/^Paused/);

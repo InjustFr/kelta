@@ -4,6 +4,8 @@ import type * as Ipc from '$lib/ipc/commands';
 
 import { boot, cssColor, dispatch, withTracker } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 const HARNESS = '/tests/e2e/settings/harness.html';

@@ -40,8 +40,7 @@ class SidebarStore {
   }
 
   get shown(): boolean {
-    if (this.onPage) return this.wide ? !this.collapsed : this.overlay;
-    return !detached && !ui.view && !ui.settings && !this.collapsed;
+    return this.onPage && (this.wide ? !this.collapsed : this.overlay);
   }
 
   get pageWidth(): number {

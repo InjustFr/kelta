@@ -1,11 +1,11 @@
 # Terminals
 
-Terminals is the workspace: the sidebar lists every tab, each tab is a split layout of panes (Claude, nvim, shell, tools). This is where the user works beside Claude.
+There is no Terminals section: every tab opens through its page. A tab is a split layout of panes (Claude, nvim, shell, tools) drawn in the centre of the page of its piece of work, or alone on a pane-only page (header and panes) when no Claude session or work item on Home leads to it. The sessions column lists the rows.
 
 ## Sub-features
 
-- `term-tabs` sidebar rows with state words; click opens a tab; project switching (Meta+Ctrl+] and [) and tab switching (Meta+Shift+] and [).
-- `term-empty` **Nothing open in {project} yet** with **Start Claude and nvim**, **New session...**, **Tickets** (tracker views); **Nothing open on Home** with **Open a terminal**.
+- `term-tabs` column rows (`sidebar-session`) with state words and a kind word for shells, editors and tools; click opens the page of the tab; project switching (Meta+Ctrl+] and [) and row switching (Meta+Shift+] and [, nested rows skipped).
+- `term-hide` **Open terminal** / **Hide terminal** in the page header swaps the centre between the page and the panes; Esc swaps back, the next Esc leaves the page.
 - `term-pane` a pane and its header (icon, title, state) when the tab has several; a tab with one pane has a **...** button (**Pane actions**) instead.
 - `term-pane-menu` Split right, Split down, Zoom, Move to new window, Rename, Restart, Stop, Stop and close, Font size..., Lines kept..., Terminal settings, Close.
 - `term-split` Meta+D and Meta+Shift+D; drag the bar between panes (`gutter`); drag a pane header to move a pane; the blue-print shows where it lands.
@@ -23,7 +23,7 @@ Terminals is the workspace: the sidebar lists every tab, each tab is a split lay
 
 ## How to get to it (user POV)
 
-- The app opens on Terminals; **Terminals** in the header; a row in the sidebar; Meta+1 to 9 for the nth row.
+- The app opens on Home; a Home row or a column row opens its page; Meta+1 to 9 for the nth column row, also from Home; T on a Home row opens the page with the terminal focused.
 - Right-click a pane header (several panes) or click the `...` (one pane) for the pane menu.
 - Palette: `Split right`, `Zoom pane`, `Rename session`, `Restart session`, `Stop session`, `Move pane to new window`.
 - Info drawer: Meta+I or the **Info** button in the view header.
@@ -33,7 +33,7 @@ Terminals is the workspace: the sidebar lists every tab, each tab is a split lay
 
 Preconditions: `verify up`; run with `--settings '{"terminal.renderer":"dom"}'` to read terminal text. Runnable: `steps/terminals.mjs`; tour parts `terminals`, `exited-terminal`.
 
-- **Look.** Boot shows panes with `terminal-pane` `data-attached="true"`; `[data-session-id="0199a6b2-0000-7000-8000-000000000001"] .xterm-rows` contains `kelta mock session claude`.
+- **Look.** Click the shop Claude row (`#home-row-0199a6b2-0000-7000-8000-000000000001`): the page shows panes with `terminal-pane` `data-attached="true"`; `[data-session-id="0199a6b2-0000-7000-8000-000000000001"] .xterm-rows` contains `kelta mock session claude`.
 - **Pane menu.** Right-click `pane-header`: menu items above.
 - **Split.** `Meta+D`: `pane` count 3; layout saved (`layout_save` in `calls()`).
 - **Zoom and close.** Meta+Shift+Enter toggles zoom; Meta+W opens the close dialog; Cancel.

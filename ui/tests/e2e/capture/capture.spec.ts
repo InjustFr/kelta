@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const dialog = (page: Page) => page.getByTestId('capture');
 const text = (page: Page) => page.locator('#capture-text');
 const activeTestId = (page: Page) =>
@@ -125,7 +127,7 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
     for (const name of ['Fix the login flake', 'Rewrite the invoice totals so that', 'Bump deps']) {
       const row = page
-        .locator('[data-testid="sidebar-tab"][data-project-id="shop"]')
+        .locator('[data-testid="sidebar-session"][data-project-id="shop"]')
         .filter({ hasText: name });
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute('data-state', 'working');

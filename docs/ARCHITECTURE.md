@@ -181,7 +181,7 @@ claude_uuid follows the session id of any hook of the item's Claude (/clear, in-
 
 ### 5.1 Layout model
 
-- Window = app header (Home, Terminals, Find work, New work), then the active view under the ViewHeader: GlobalHost for Home, Settings and the tracker views, else the active project workspace (LayoutNode tree) beside the Terminals sidebar (a page opened over Home gets the same sidebar as a sessions column, `shell/SessionList.svelte`).
+- Window = app header (Home, Find work, New work, Settings), then the active view under the ViewHeader: GlobalHost for Home, every page and the tracker views. A page is a `work_item` pane (`SessionPage`) keyed by a row id (`views/home/rows.ts`: `rowOfPage`, `tabOfRow`, `pageOfTab`); it draws its tab's panes with `Workspace` (embedded) in the centre. The sessions column (`shell/SessionList.svelte`, order shared through `shell/column.svelte.ts`) sits beside every page.
 - Only the active project workspace is mounted. A session is shown in **at most one pane**; opening it elsewhere moves it.
 - Layout is saved by the UI via `layout_save` debounced 500 ms after a change (timer exists only while dirty) with optimistic `rev` (stale rev → `Conflict`, UI refetches). The other windows get the saved layout as `layout.changed`.
 - Project switch never touches processes; detached xterm instances go to the LRU (§9.4).

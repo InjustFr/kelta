@@ -28,7 +28,7 @@ What Kelta does beyond its main window: the macOS menu bar, notifications, quit,
 Preconditions: `verify up`. Tour part `outside` covers the quit and update dialogs; the rest is proven by Rust tests.
 
 - **Quit dialog.** `__keltaMock.emit({type: 'app.quit_requested', live: 2, busy: ['claude']})`: dialog `Quit Kelta?` with Keep sessions running, Stop all sessions, **Don't ask again**.
-- **Restart dialog.** Set `__keltaMock.state.update` to a ready status and emit; `sidebar-update` shows, click it for `Restart Kelta?`.
+- **Restart dialog.** Set `__keltaMock.state.update` to a ready status and emit; `header-update` shows, click it for `Restart Kelta?`.
 - **Notifications and ctl.** Not drivable from the mock. `verify rust kelta-ctl kelta-server` runs the ctl and hook tests; `verify rust kelta-core` the notifier and status rules.
 - **MCP tools.** `verify rust kelta-server` covers the MCP routes against a fake core.
 

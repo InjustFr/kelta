@@ -845,7 +845,7 @@ describe('which-key panel', () => {
     expect(off.groups.map((g) => g.group)).toEqual(['goto', 'panes', 'tools']);
     const goto = off.groups.find((g) => g.group === 'goto')!.hints;
     expect(goto).toContainEqual({ key: 't', action: 'tickets.open', label: 'Tickets' });
-    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Terminal 1–9' });
+    expect(goto).toContainEqual({ key: '1–9', action: 'project.goto.1', label: 'Session 1–9' });
     const keys = off.groups.flatMap((g) => g.hints.map((h) => h.key));
     expect(keys).not.toContain('ArrowLeft');
     expect(keys).not.toContain('h');

@@ -1,34 +1,45 @@
 <script lang="ts">
   import { t } from '$lib/i18n/index.svelte';
   import { tabHeaderRegistry, type AnyComponent } from '$app/registry';
-  import { dispatch } from '$lib/actions';
   import type { ProjectId, TabId } from '$lib/gen';
-  import { activeTab, findTab, nodeAt, resizeGutter, updateTab } from '$lib/layout';
-  import { layout, projects, settings } from '$lib/stores';
+  import { activeTab, equalRatios, findTab, nodeAt, replaceAt, resizeGutter, updateTab } from '$lib/layout';
+  import { layout } from '$lib/stores';
   import { Button, EmptyState, ErrorState, Spinner } from '$lib/ui';
 
   import { info } from '../views/work/info.svelte';
-  import { applyZoom, dropTarget, layoutGeometry, type Gutter as GutterSpec } from './geometry';
+  import {
+    applyZoom,
+    dropTarget,
+    drawnTree,
+    layoutGeometry,
+    type Drawn,
+    type Gutter as GutterSpec,
+  } from './geometry';
   import GutterView from './Gutter.svelte';
-  import { chordFor } from './labels';
   import { lazyComponents } from './lazy.svelte';
   import { attachTab, detachTab, hasInfo } from './nav';
   import PaneHost from './PaneHost.svelte';
   import { paneDrag } from './paneDrag.svelte';
-  import { spawnTemplate } from './spawn';
 
   interface Props {
     projectId: ProjectId;
     tabId?: TabId;
+    embedded?: boolean;
+    active?: boolean;
   }
 
-  let { projectId, tabId }: Props = $props();
+  let { projectId, tabId, embedded = false, active = true }: Props = $props();
 
   const current = $derived(layout.get(projectId));
   const failure = $derived(layout.errors[projectId] ?? null);
   const tab = $derived(current ? (tabId ? findTab(current, tabId) : activeTab(current)) : null);
+  const drawn = $derived<Drawn>(
+    tab
+      ? drawnTree(tab.root, (p) => embedded && p.content.kind === 'work_item')
+      : { root: null, src: new Map() },
+  );
   const geometry = $derived(
-    tab ? applyZoom(layoutGeometry(tab.root), tab.zoomed_pane) : { panes: [], gutters: [] },
+    drawn.root ? applyZoom(layoutGeometry(drawn.root), tab?.zoomed_pane ?? null) : { panes: [], gutters: [] },
   );
 
   let width = $state(0);
@@ -67,15 +78,29 @@
   }
 
   function ratioOf(g: GutterSpec): number {
-    const node = tab ? nodeAt(tab.root, g.path) : null;
+    const node = drawn.root ? nodeAt(drawn.root, g.path) : null;
     return node && node.type === 'split' ? (node.ratios[g.index] ?? 0.5) : 0.5;
   }
 
   function resize(g: GutterSpec, delta: number): void {
     const tabId = tab?.id;
-    if (!tabId) return;
+    const root = drawn.root;
+    const at = drawn.src.get(g.path.join('.'));
+    if (!tabId || !root || !at) return;
+    const moved = nodeAt(resizeGutter(root, g.path, g.index, delta), g.path);
+    if (!moved || moved.type !== 'split') return;
     layout.update(projectId, (l) =>
-      updateTab(l, tabId, (t) => ({ ...t, root: resizeGutter(t.root, g.path, g.index, delta) })),
+      updateTab(l, tabId, (t) => {
+        const target = nodeAt(t.root, at.path);
+        if (!target || target.type !== 'split') return t;
+        const ratios =
+          target.ratios.length === target.children.length
+            ? [...target.ratios]
+            : equalRatios(target.children.length);
+        const total = at.keep.reduce((sum, i) => sum + (ratios[i] ?? 0), 0);
+        at.keep.forEach((i, k) => (ratios[i] = (moved.ratios[k] ?? 0) * total));
+        return { ...t, root: replaceAt(t.root, at.path, { ...target, ratios }) };
+      }),
     );
   }
 </script>
@@ -96,45 +121,8 @@
   {:else if !current}
     <div class="loading" aria-busy="true"><Spinner size={18} /></div>
   {:else if !tab}
-    {#if projectId === projects.home?.id}
-      <EmptyState
-        icon="square-terminal"
-        title={t('Nothing open on Home')}
-        body={t('Home runs terminals in your home folder, outside any project.')}
-      >
-        {#snippet actions()}
-          <Button variant="primary" icon="square-terminal" onclick={() => spawnTemplate(projectId, 'shell')}
-            >{t('Open a terminal')}</Button
-          >
-          <Button icon="plus" chord={chordFor('session.new')} onclick={() => dispatch('session.new')}
-            >{t('New session…')}</Button
-          >
-        {/snippet}
-      </EmptyState>
-    {:else}
-      <EmptyState
-        icon="square-terminal"
-        title={t('Nothing open in {project} yet', {
-          project: projects.byId(projectId)?.name ?? t('this project'),
-        })}
-        body={t("A session is a terminal running Claude Code, nvim or a shell in this project's folder.")}
-      >
-        {#snippet actions()}
-          <Button variant="primary" icon="play" onclick={() => spawnTemplate(projectId, 'claude+editor')}
-            >{t('Start Claude and nvim')}</Button
-          >
-          <Button icon="plus" chord={chordFor('session.new')} onclick={() => dispatch('session.new')}
-            >{t('New session…')}</Button
-          >
-          {#if !settings.hides('tickets.open')}
-            <Button icon="ticket" chord={chordFor('tickets.open')} onclick={() => dispatch('tickets.open')}
-              >{t('Tickets')}</Button
-            >
-          {/if}
-        {/snippet}
-      </EmptyState>
-    {/if}
-  {:else if tab.detached && !tabId}
+    {null}
+  {:else if tab.detached && embedded}
     <EmptyState
       icon="app-window"
       title={t('This tab is in its own window')}
@@ -161,7 +149,7 @@
             node={placed.pane}
             rect={placed.rect}
             visible={!tab.zoomed_pane || zoomed}
-            focused={tab.focused_pane === placed.pane.id}
+            focused={active && tab.focused_pane === placed.pane.id}
             {zoomed}
             labelled={geometry.panes.length > 1}
           />

@@ -114,13 +114,12 @@ the marks, then goes back.
 
 ## The sidebar
 
-The bar at the top of the window has **Home** (`Cmd+0`) with the number of decisions waiting for you, **Terminals**,
-**Find work** (`Cmd+K`) and **New work** (`Cmd+N`).
+The bar at the top of the window has **Home** (`Cmd+0`) with the number of decisions waiting for you,
+**Find work** (`Cmd+K`), **New work** (`Cmd+N`) and **Settings**.
 
-The sidebar, on the left of Terminals, has one row per open tab across projects, in the order you opened them.
-`Cmd+1` to `Cmd+9` jump to the first nine. A session you keep running after closing its tab is listed in the command
-palette. The footer shows how many Claudes are live, "Restart needed" or "Update ready · Restart" when there is one,
-and **Settings**.
+The sidebar, on the left of a page, lists what is open across projects, in the same order as Home, plus your shells,
+editors and tools. `Cmd+1` to `Cmd+9` jump to the first nine. A session you keep running after closing its tab is
+listed in the command palette. The footer shows how many Claudes are live and "Restart needed" when there is one.
 
 - **Width.** Drag the edge of the sidebar to resize it (200 to 360 px). With the edge focused, the arrow keys move
   it by 16 px (64 with Shift).

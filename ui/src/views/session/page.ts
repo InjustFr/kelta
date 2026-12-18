@@ -2,7 +2,7 @@ import { t } from '$lib/i18n/index.svelte';
 import { ui } from '$lib/stores';
 
 import { stationsOf } from '../home/lanes';
-import { isRunRow, type BaseRow } from '../home/rows';
+import { isRunRow, openPage, type BaseRow } from '../home/rows';
 import { doing } from '../work/phase';
 
 export type StationState = 'passed' | 'now' | 'failed' | 'ahead';
@@ -31,7 +31,7 @@ export const pageAtLoad = readPage();
 
 export function savePage(): void {
   try {
-    if (ui.page) sessionStorage.setItem(PAGE_KEY, JSON.stringify({ ...ui.page, term: ui.pageTerm }));
+    if (ui.page) sessionStorage.setItem(PAGE_KEY, JSON.stringify({ ...ui.page, term: ui.pagePanes }));
     else sessionStorage.removeItem(PAGE_KEY);
   } catch {}
 }
@@ -42,9 +42,7 @@ export function restorePage(): void {
   ui.pageTerm = pageAtLoad.term;
 }
 
-export function openPage(r: Pick<BaseRow, 'id' | 'key' | 'title'>): void {
-  ui.page = { id: r.id, title: r.key ? `${r.key} ${r.title}` : r.title };
-}
+export { openPage };
 
 export function retryLabel(r: Pick<BaseRow, 'id' | 'run' | 'item'>): string {
   if (r.run && isRunRow(r))

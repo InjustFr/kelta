@@ -130,7 +130,7 @@ test('in place, nav.back and the Back button land on the Home row, also from the
   await expect(back).toHaveAttribute('aria-label', 'Back to Home');
   await expect(back).toHaveAttribute('title', /\(Esc\)$/);
   await page.keyboard.press('t');
-  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea').first()).toBeFocused();
   await page.keyboard.press('Control+Alt+Shift+[');
   await expect(page.getByTestId('home-listbox')).toHaveAttribute(
     'aria-activedescendant',
@@ -161,7 +161,7 @@ test('a parked Claude waits for Resume, and opening the page attaches nothing', 
   expect(await attaches(page, SESSIONS.shopClaude)).toHaveLength(1);
   await page.keyboard.press('t');
   await expect(page.getByTestId('terminal-pane')).toBeVisible();
-  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea').first()).toBeFocused();
 });
 
 test('search finds the terminal in place; the Terminals view shows the same view and the page takes it back', async ({
@@ -176,7 +176,7 @@ test('search finds the terminal in place; the Terminals view shows the same view
   await expect(page.getByTestId('terminal-search')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('terminal-search')).toHaveCount(0);
-  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea')).toBeFocused();
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea').first()).toBeFocused();
   const live = () => page.evaluate(() => window.__kelta!.stores.sessions.all.length);
   const before = await live();
 

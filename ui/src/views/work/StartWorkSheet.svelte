@@ -25,7 +25,7 @@
   import { projects, settings, tickets, toasts, work } from '$lib/stores';
   import { Button, Icon, Select, Sheet, Spinner, TextInput, Toggle } from '$lib/ui';
 
-  import { activateProject } from '../../shell/nav';
+  import { showWork } from './nav';
   import { withCriteria } from '../tickets/refine.svelte';
   import {
     applyOptions,
@@ -202,7 +202,7 @@
         const item = await workResume({ id: seed.existing });
         work.upsert(item);
         toasts.info(t('Resumed {branch}', { branch: item.branch }), { view: null });
-        void activateProject(item.project_id);
+        void showWork(item);
         onclose();
       } catch (err) {
         failure = toIpcError('work_resume', err).toKeltaError();
@@ -227,7 +227,7 @@
           : t('Started {branch}', { branch: item.branch }),
         { view: null },
       );
-      void activateProject(item.project_id);
+      void showWork(item);
       onclose();
     } catch (err) {
       failure = toIpcError('work_start', err).toKeltaError();

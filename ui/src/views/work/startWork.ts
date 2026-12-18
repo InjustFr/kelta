@@ -14,7 +14,7 @@ import * as ipc from '$lib/ipc/commands';
 import { toIpcError } from '$lib/ipc/transport';
 import { settings, toasts, ui, work } from '$lib/stores';
 
-import { activateProject } from '../../shell/nav';
+import { showWork } from './nav';
 import { withCriteria } from '../tickets/refine.svelte';
 import { finishFirst } from './finishFirst';
 
@@ -91,7 +91,7 @@ export async function beginStartWork(
           : t('Started {branch}', { branch }),
       { view: null },
     );
-    void activateProject(item.project_id);
+    void showWork(item);
     return item;
   } catch (err) {
     const e = toIpcError('work_plan', err);
@@ -125,7 +125,7 @@ export async function resumeWork(item: WorkItem): Promise<void> {
     const resumed = await ipc.workResume({ id: item.id });
     work.upsert(resumed);
     toasts.info(t('Resumed {branch}', { branch: resumed.branch }), { view: null });
-    void activateProject(resumed.project_id);
+    void showWork(resumed);
   } catch (err) {
     toasts.error(err, t('Resume work'));
   }

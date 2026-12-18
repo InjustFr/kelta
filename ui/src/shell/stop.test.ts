@@ -26,7 +26,7 @@ beforeEach(async () => {
   mock = created.controls;
   setTransport(created.transport);
   layout.byProject = {};
-  ui.view = null;
+  ui.view = 'overview';
   resetStop();
   toasts.clear();
   await Promise.all([projects.load(), sessions.load(), work.load()]);

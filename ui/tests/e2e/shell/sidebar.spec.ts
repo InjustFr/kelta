@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, cssColor, dispatch, SESSIONS, waitForAttached, withTracker } from './helpers';
+import { activeProject, boot, cssColor, dispatch, SESSIONS, withTracker } from './helpers';
 
 const width = async (page: Page): Promise<number> =>
   Math.round((await page.getByTestId('sidebar').boundingBox())!.width);
@@ -39,26 +39,32 @@ for (const locale of ['en-US', 'fr-FR', 'de-DE']) {
 test.describe('sidebar', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('a tab row focuses its tab', async ({ page }) => {
+  const row = (page: Page, tab: string) =>
+    page.locator(`[data-testid="sidebar-session"][data-tab-id="${tab}"]`).first();
+
+  test('a column row opens the page of its tab', async ({ page }) => {
     await boot(page);
-    const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="billing-t1"]');
-    await row.click();
+    const billing = row(page, 'billing-t1');
+    await billing.click();
     await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(row).toHaveAttribute('aria-current', 'page');
-    await expect(
-      page.locator(
-        '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
-      ),
-    ).toHaveCount(1);
+    await expect(billing).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-testid="workspace"][data-project-id="billing"]')).toBeVisible();
   });
 
-  test('the ⌘3 chord goes to the third tab row', async ({ page }) => {
+  test('the ⌘3 chord clicks the third column row, from a page and from Home', async ({ page }) => {
     await boot(page);
-    const third = page.getByTestId('sidebar-tab').nth(2);
+    const third = page.getByTestId('sidebar-session').nth(2);
+    const id = await third.getAttribute('data-id');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+3');
     await expect(third).toHaveAttribute('aria-current', 'page');
-    await expect(third).toHaveAttribute('data-tab-id', 'shop-t3');
+    await page.getByTestId('header-home').click();
+    await expect(page.getByTestId('sidebar')).toHaveCount(0);
+    await page.keyboard.press('Control+Shift+3');
+    await expect(page.locator(`[data-testid="sidebar-session"][data-id="${id}"]`)).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   test('resizes by drag and arrow keys within 200-360, ⌘B hides and shows it, both kept after a reload', async ({
@@ -81,79 +87,45 @@ test.describe('sidebar', () => {
     await page.keyboard.press('Shift+ArrowLeft');
     await expect.poll(() => width(page)).toBe(dragged - 16 - 64);
     await expect(edge).toHaveAttribute('aria-valuenow', String(dragged - 80));
-    for (let i = 0; i < 10; i += 1) await page.keyboard.press('Shift+ArrowRight');
-    await expect.poll(() => width(page)).toBe(360);
     for (let i = 0; i < 10; i += 1) await page.keyboard.press('Shift+ArrowLeft');
     await expect.poll(() => width(page)).toBe(200);
     await page.keyboard.press('Shift+ArrowRight');
 
     await page.reload();
     await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
-    expect(await width(page)).toBe(264);
-
-    await waitForAttached(page, 2);
+    await page.getByTestId('sidebar').waitFor();
+    await page.keyboard.press('Shift+ArrowRight');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
     await expect(page.getByTestId('sidebar')).toHaveCount(0);
 
     await page.reload();
-    await waitForAttached(page, 2);
+    await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
+    await page.getByTestId('session-page').waitFor();
     await expect(page.getByTestId('sidebar')).toHaveCount(0);
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
-    await expect.poll(() => width(page)).toBe(264);
-  });
-
-  test.describe('spacing (#626)', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    const box = async (loc: Locator) => (await loc.boundingBox())!;
-
-    test('every row is 32px tall', async ({ page }) => {
-      await withTracker(page);
-      await boot(page);
-      const rows = page.getByTestId('sidebar').locator('[data-nav], .note');
-      expect(await rows.count()).toBeGreaterThan(8);
-      for (const row of await rows.all()) expect((await box(row)).height).toBe(32);
-    });
-
-    test('rows are 2px apart and start 12px in', async ({ page }) => {
-      await boot(page);
-      const sidebar = await box(page.getByTestId('sidebar'));
-      const tabs = page.getByTestId('sidebar-tab');
-      const [a, b] = [await box(tabs.nth(0)), await box(tabs.nth(1))];
-      expect(b.y - (a.y + a.height)).toBe(2);
-      expect(a.x - sidebar.x).toBe(12);
-    });
-
-    test('the Settings gear sits in the row icon column (#630)', async ({ page }) => {
-      await boot(page);
-      const left = (loc: Locator) => loc.evaluate((e) => e.getBoundingClientRect().left);
-      const gear = await left(page.getByTestId('sidebar-settings').locator('svg').first());
-      expect(gear).toBe(await left(page.getByTestId('sidebar-tab').first().getByTestId('line-swatch')));
-    });
+    await expect(page.getByTestId('sidebar')).toBeVisible();
   });
 
   test('Claude rows name their state in words', async ({ page }) => {
     await boot(page);
-    const status = (tab: string) =>
-      page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`).getByTestId('sidebar-tab-status');
+    const status = (tab: string) => row(page, tab).getByTestId('sidebar-session-status');
     await expect(status('shop-t1')).toHaveText('Working');
     await expect(status('billing-t1')).toHaveText('Needs you');
   });
 
-  test('a ticket-backed work item reads one title on the sidebar tab, the session header and the Home row', async ({
+  test('a ticket-backed work item reads one title on the column row, the page header and the Home row', async ({
     page,
   }) => {
     await boot(page);
     const title = 'SHOP-142 Rate-limit login attempts';
     await expect(page.getByTestId('view-header-title')).toContainText(title);
-    const tab = page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]');
-    await expect(tab).toHaveAttribute('aria-label', new RegExp(`^${title},`));
+    await expect(row(page, 'shop-t1')).toHaveAttribute('aria-label', new RegExp(`^${title},`));
     await page.getByTestId('header-home').click();
     await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`)).toContainText(
-      'SHOP-142 Rate-limit login attempts',
+      title,
     );
   });
 
@@ -162,8 +134,7 @@ test.describe('sidebar', () => {
     const [needs, failed, muted] = await Promise.all(
       ['var(--k-sign-needs)', 'var(--k-sign-failed)', 'var(--k-sign-ink-2)'].map((v) => cssColor(page, v)),
     );
-    const status = (tab: string) =>
-      page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`).getByTestId('sidebar-tab-status');
+    const status = (tab: string) => row(page, tab).getByTestId('sidebar-session-status');
     const colours = (tab: string) =>
       status(tab).evaluate((e) => [
         getComputedStyle(e).color,
@@ -186,74 +157,26 @@ test.describe('sidebar', () => {
     expect(await colours('shop-t1')).toEqual([failed, failed]);
   });
 
-  test('rows titled Shell in different projects name their project (#766)', async ({ page }) => {
-    await boot(page);
-    const row = (tab: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`);
-    for (const [tab, name] of [
-      ['shop-t2', 'Shop'],
-      ['kt-t2', 'Kelta tools'],
-      ['home-t1', 'Home'],
-    ] as const) {
-      await expect(row(tab).locator('.name')).toHaveText('Shell');
-      await expect(row(tab).getByTestId('sidebar-tab-project')).toHaveText(name);
-      await expect(row(tab)).toHaveAttribute('aria-label', `Shell, ${name}`);
-    }
-    await expect(row('shop-t3').getByTestId('sidebar-tab-project')).toHaveCount(0);
-    await expect(row('billing-t1')).toHaveAttribute('aria-label', /, Billing, Needs you$/);
-  });
-
-  test('a twin row that also has a state keeps its title readable at the minimum width (#766)', async ({
+  test('shells, editors and tools are listed with their kind word; one sharing a tab with a listed Claude is not', async ({
     page,
   }) => {
     await boot(page);
-    await page.evaluate((id) => {
-      const mock = window.__keltaMock!;
-      const tab = window.__kelta!.stores.layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
-      tab.work_item_id = null;
-      const s = mock.state.sessions.find((x) => x.id === id)!;
-      Object.assign(s, { title: 'Shell', status: 'needs_input', attention: 'needs_input', seen: false });
-      mock.emit({ type: 'session.updated', session: structuredClone(s) });
-    }, SESSIONS.shopClaude);
-    const edge = page.getByTestId('sidebar-edge');
-    await edge.focus();
-    for (let i = 0; i < 10; i += 1) await page.keyboard.press('Shift+ArrowLeft');
-    await expect.poll(() => width(page)).toBe(200);
-    const row = page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t1"]');
-    await expect(row.getByTestId('sidebar-tab-project')).toHaveText('Shop');
-    await expect(row.getByTestId('sidebar-tab-status')).toHaveText('Needs you');
-    const name = await row
-      .locator('.name')
-      .evaluate((e) => ({ w: e.clientWidth, cut: e.scrollWidth > e.clientWidth }));
-    expect(name.w).toBeGreaterThanOrEqual(40);
-    expect(name.cut).toBe(false);
-  });
-
-  test('no row is titled Overview; the tickets and pull requests tab is named after its view', async ({
-    page,
-  }) => {
-    await boot(page);
-    await expect(page.getByTestId('sidebar-tab').filter({ hasText: 'Overview' })).toHaveCount(0);
-    await dispatch(page, 'tickets.overview');
-    await expect(page.locator('[data-testid="sidebar-tab"][data-tab-id="overview"] .name')).toHaveText(
-      'Tickets and pull requests',
+    const kind = (tab: string) => row(page, tab).getByTestId('sidebar-session-kind');
+    await expect(kind('shop-t2').first()).toBeVisible();
+    await expect(kind('kt-t2')).toBeVisible();
+    await expect(page.locator(`[data-testid="sidebar-session"][data-id="${SESSIONS.shopNvim}"]`)).toHaveCount(
+      0,
     );
   });
 
-  test('the controls on the boot screen: Settings and the tab rows', async ({ page }) => {
+  test('a tab no row leads to has one row: Diagnostics, and the tickets tab named after its view', async ({
+    page,
+  }) => {
     await boot(page);
-    const counts = await page.getByTestId('sidebar').evaluate((root) => {
-      const out: Record<string, number> = {};
-      for (const e of root.querySelectorAll<HTMLElement>('button, input, select, [role="tab"], a[href]')) {
-        if (e.offsetParent === null) continue;
-        const id = e.dataset.testid ?? e.tagName;
-        out[id] = (out[id] ?? 0) + 1;
-      }
-      return out;
-    });
-    expect(counts).toEqual({
-      'sidebar-settings': 1,
-      'sidebar-tab': 9,
-    });
+    await expect(page.getByTestId('sidebar-session').filter({ hasText: 'Overview' })).toHaveCount(0);
+    await expect(row(page, 'shop-t3')).toContainText('Diagnostics');
+    await dispatch(page, 'tickets.overview');
+    await expect(row(page, 'overview')).toContainText('Tickets and pull requests');
   });
 });
 

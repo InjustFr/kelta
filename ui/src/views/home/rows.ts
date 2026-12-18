@@ -7,10 +7,12 @@ import type {
   ProjectId,
   ProjectInfo,
   SessionInfo,
+  Tab,
+  TabId,
   WorkItem,
   WorkflowRecentRun,
 } from '$lib/gen';
-import { findSession } from '$lib/layout';
+import { activateTab, allPanes, defaultTitle, findSession, paneSession } from '$lib/layout';
 import {
   FINISHED_LIST_MS,
   STATE_WORD,
@@ -20,14 +22,13 @@ import {
   stateOfRun,
   type RunState,
 } from '$lib/state';
-import { layout, projects, sessions, toasts, tools, work, workflowRuns } from '$lib/stores';
+import { layout, projects, sessions, toasts, tools, ui, work, workflowRuns } from '$lib/stores';
 
 import { hud } from '../../shell/hud.svelte';
 import { flushJump } from '../../shell/jumplist';
 import { sessionTitle } from '../../shell/labels';
-import { closePaneAndStop, railProjects, revealSession } from '../../shell/nav';
-import { jumpOutside } from '../inbox/now';
-import { openContent } from '../work/nav';
+import { closePaneAndStop, openRowPage, railProjects, revealSession, rowLabel } from '../../shell/nav';
+import { jumpOutside } from '../../shell/outside';
 import { prOf, sessionWorkTitle, workTitle } from '../work/live';
 import { shipState } from '../work/phase';
 
@@ -115,6 +116,145 @@ export function terminalRows(): BaseRow[] {
       item: null,
       terminal: kindWord(s),
     }));
+}
+
+export const tabRowId = (project: ProjectId, tab: TabId): string => `tab:${project}:${tab}`;
+
+const overviewOnly = (tab: Tab): boolean => allPanes(tab.root).every((p) => p.content.kind === 'overview');
+
+const goneOnly = (tab: Tab): boolean =>
+  allPanes(tab.root).every((p) => {
+    const sid = paneSession(p);
+    return !!sid && !sessions.get(sid);
+  });
+
+export function tabOfSession(s: SessionInfo): Tab | null {
+  const l = layout.get(s.project_id);
+  const at = l ? findSession(l, s.id) : null;
+  return (at && l?.tabs.find((tab) => tab.id === at.tabId)) || null;
+}
+
+function openTabs(): { project: ProjectInfo; tab: Tab }[] {
+  return railProjects().flatMap((project) =>
+    (layout.get(project.id)?.tabs ?? []).map((tab) => ({ project, tab })),
+  );
+}
+
+function leadsToRow(tab: Tab, heads: readonly BaseRow[]): boolean {
+  const own = heads.filter((r) => !isRunRow(r));
+  const ids = new Set(own.flatMap((r) => (r.session ? [r.session.id] : [])));
+  const items = new Set(own.flatMap((r) => (r.item ? [r.item.id] : [])));
+  return (
+    (!!tab.work_item_id && items.has(tab.work_item_id)) ||
+    allPanes(tab.root).some((p) => {
+      const sid = paneSession(p);
+      return !!sid && ids.has(sid);
+    })
+  );
+}
+
+function tabRow(project: ProjectInfo, tab: Tab): BaseRow {
+  const panes = allPanes(tab.root);
+  const mine = panes.flatMap((p) => {
+    const sid = paneSession(p);
+    return sid ? [sessions.get(sid)] : [];
+  });
+  const session = mine.find((s): s is SessionInfo => !!s) ?? null;
+  const first = panes[0];
+  const kind = session
+    ? kindWord(session)
+    : first
+      ? t(defaultTitle(first.content))
+      : t(defaultTitle({ kind: 'empty' }));
+  const ended = session?.lifecycle === 'exited' ? (session.exit_code ? t('Failed') : t('Finished')) : '';
+  const at = session ? Date.parse(session.created_at) : 0;
+  return {
+    id: tabRowId(project.id, tab.id),
+    state: 'finished',
+    title: rowLabel(tab),
+    key: null,
+    project,
+    started: at,
+    since: at,
+    session: null,
+    outside: null,
+    run: null,
+    item: null,
+    terminal: [kind, ended].filter(Boolean).join(', '),
+  };
+}
+
+export function shownRows(now = Date.now()): BaseRow[] {
+  const heads = homeRows(now);
+  const shells = terminalRows().filter((r) => {
+    const tab = tabOfSession(r.session!);
+    return !tab || !leadsToRow(tab, heads);
+  });
+  const shellIds = new Set(shells.map((r) => r.id));
+  const tabs = openTabs()
+    .filter(
+      ({ tab }) =>
+        !overviewOnly(tab) &&
+        !goneOnly(tab) &&
+        !leadsToRow(tab, heads) &&
+        !allPanes(tab.root).some((p) => shellIds.has(paneSession(p) ?? '')),
+    )
+    .map(({ project, tab }) => tabRow(project, tab));
+  return [...heads, ...shells, ...tabs];
+}
+
+export function openPage(
+  r: Pick<BaseRow, 'id' | 'key' | 'title' | 'session' | 'item' | 'run'>,
+  panes = false,
+): void {
+  const at = tabOfRow(r);
+  if (at) {
+    if (projects.activeId !== at.project)
+      projects.activate(at.project).catch((err: unknown) => toasts.error(err, t('Switching project failed')));
+    layout.update(at.project, (l) => activateTab(l, at.tab.id));
+  }
+  ui.settings = null;
+  ui.view = 'overview';
+  ui.select = null;
+  ui.follow = null;
+  ui.page = { id: r.id, title: r.key ? `${r.key} ${r.title}` : r.title };
+  ui.pageTerm = panes;
+}
+
+export function tabOfRow(
+  r: Pick<BaseRow, 'id' | 'session' | 'item' | 'run'>,
+): { project: ProjectId; tab: Tab } | null {
+  if (r.id.startsWith('tab:')) {
+    const hit = openTabs().find((x) => tabRowId(x.project.id, x.tab.id) === r.id);
+    return hit ? { project: hit.project.id, tab: hit.tab } : null;
+  }
+  if (isRunRow(r)) return null;
+  const bySession = r.session ? tabOfSession(r.session) : null;
+  if (bySession && r.session) return { project: r.session.project_id, tab: bySession };
+  const item = r.item;
+  const tab = item ? layout.get(item.project_id)?.tabs.find((x) => x.work_item_id === item.id) : null;
+  return item && tab ? { project: item.project_id, tab } : null;
+}
+
+export function rowOfPage(id: string, now = Date.now()): BaseRow | null {
+  const has = (r: BaseRow) => r.id === id;
+  return shownRows(now).find(has) ?? homeRows(now, true).find(has) ?? null;
+}
+
+export function pageOfTab(project: ProjectId, tabId: TabId): BaseRow | null {
+  const hits = shownRows().filter((r) => {
+    const at = tabOfRow(r);
+    return at?.project === project && at.tab.id === tabId;
+  });
+  const focused = layout.get(project)?.tabs.find((x) => x.id === tabId)?.focused_pane;
+  const focusedSession = (r: BaseRow): number => {
+    const tab = tabOfRow(r)?.tab;
+    const p = tab && allPanes(tab.root).find((x) => x.id === focused);
+    return p && paneSession(p) === r.session?.id ? 0 : 1;
+  };
+  const rank = (r: BaseRow): number =>
+    r.terminal != null ? 3 : r.session?.kind.type === 'claude' ? 0 : r.item ? 1 : 2;
+  return [...hits].sort((a, b) => rank(a) - rank(b) || focusedSession(a) - focusedSession(b))[0] ?? null;
 }
 
 export function projectOfCwd(list: readonly ProjectInfo[], cwd: string | null): ProjectInfo | null {
@@ -391,11 +531,12 @@ async function closeSession(s: SessionInfo): Promise<void> {
   await sessions.kill(s.id).catch((err: unknown) => toasts.error(err, t('Stopping the session failed')));
 }
 
-export async function openRow(r: HomeRow | BaseRow): Promise<void> {
-  if (r.session) await revealSession(r.session.id);
-  else if (r.item && !r.run && !r.outside)
-    await openContent(r.item.project_id, { kind: 'work_item', id: r.item.id }, { placement: 'new_tab' });
-  else await jumpOutside(r.run?.session_uuid ?? r.id);
+export async function openRow(r: HomeRow | BaseRow, panes = false): Promise<void> {
+  if (r.run && isRunRow(r)) {
+    if (r.session) await revealSession(r.session.id);
+    else await jumpOutside(r.run.session_uuid);
+  } else if (r.outside && !r.session && !r.item) await jumpOutside(r.id);
+  else await openRowPage(r, panes);
 }
 
 let lastJump: string | null = null;

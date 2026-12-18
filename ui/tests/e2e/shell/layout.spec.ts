@@ -12,6 +12,8 @@ import {
   withTracker,
 } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
@@ -124,7 +126,7 @@ test.describe('layout', () => {
     const last = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await last;
-    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="sidebar-session"][data-project-id="shop"]')).toHaveCount(2);
   });
 
   test('closed sessions stay in the palette and open in place on their page', async ({ page }) => {
@@ -176,7 +178,7 @@ test.describe('layout', () => {
     const closeTab = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await closeTab;
-    await expect(page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="sidebar-session"][data-project-id="shop"]')).toHaveCount(2);
     expect((await callsOf(page, 'session_kill')).length).toBe(1);
   });
 
@@ -228,7 +230,7 @@ test.describe('layout', () => {
 
   test('rail rows: next/prev, middle click closes, live sessions ask first', async ({ page }) => {
     await boot(page);
-    const tabs = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
+    const tabs = page.locator('[data-testid="sidebar-session"][data-project-id="shop"]');
     await expect(tabs).toHaveCount(3);
     await dispatch(page, 'tab.next');
     await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
@@ -283,8 +285,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
         await expect(page.getByTestId('app-header'), name).toBeInViewport({ ratio: 1 });
         await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
         if (name === 'work tab') {
-          await page.getByTestId('sidebar-settings').scrollIntoViewIfNeeded();
-          await expect(page.getByTestId('sidebar-settings'), name).toBeInViewport({ ratio: 1 });
+          await page.getByTestId('header-settings-open').scrollIntoViewIfNeeded();
+          await expect(page.getByTestId('header-settings-open'), name).toBeInViewport({ ratio: 1 });
         }
       }
     });
@@ -294,8 +296,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await customChrome(page);
       await boot(page, 'macos');
       await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
-      const settings = page.getByTestId('sidebar-settings');
-      expect((await page.getByTestId('sidebar-tab').first().boundingBox())!.height).toBe(32);
+      const settings = page.getByTestId('header-settings-open');
+      expect((await page.getByTestId('sidebar-session').first().boundingBox())!.height).toBe(32);
       await settings.scrollIntoViewIfNeeded();
       await expect(settings).toBeInViewport({ ratio: 1 });
       expect(await page.getByTestId('app-header').evaluate((e) => getComputedStyle(e).paddingLeft)).toBe(

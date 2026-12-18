@@ -11,7 +11,7 @@
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { detailOf } from '../home/lanes';
-  import { bareWork, canDrop, dropQuestion, dropRow, isRunRow, openRow, type BaseRow } from '../home/rows';
+  import { bareWork, canDrop, dropQuestion, dropRow, isRunRow, type BaseRow } from '../home/rows';
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
@@ -23,9 +23,10 @@
     detail?: WorkflowRunDetail | null;
     keys: boolean;
     onreply: (text: string) => void;
+    onterminal: () => void;
     onleave: () => void;
   }
-  let { row, detail = null, keys, onreply, onleave }: Props = $props();
+  let { row, detail = null, keys, onreply, onterminal, onleave }: Props = $props();
 
   const ERROR = /error|failed|panicked|timed out/i;
   const reason = $derived(sentence(detailOf(row) ?? t('Failed')));
@@ -73,7 +74,7 @@
       const from = ui.page?.id;
       void runWorkflow(runRow.ticket, runRow.workflow).then((start) => {
         if (start && !start.running && ui.view === 'overview' && ui.page?.id === from)
-          openPage({ id: start.session.id, key, title: row.title });
+          openPage({ id: start.session.id, key, title: row.title, session: null, item: null, run: null });
       });
     } else if (row.item?.state.kind === 'failed') void runWorkAction('retry', row.item);
     else if (row.session?.lifecycle === 'live' && row.session.kind.type === 'claude')
@@ -92,7 +93,7 @@
     if (!keys) return;
     const off = pageKeys({
       'decision.choose.1': retry,
-      ...(noTerminal ? {} : { 'decision.choose.2': () => void openRow(row) }),
+      ...(noTerminal ? {} : { 'decision.choose.2': onterminal }),
     });
     return () => {
       off();
@@ -122,7 +123,7 @@
       onclick={retry}><span class="num">1</span>{retryLabel(row)}</Button
     >
     {#if !noTerminal}
-      <Button size="sm" data-testid="failed-terminal" onclick={() => void openRow(row)}
+      <Button size="sm" data-testid="failed-terminal" onclick={onterminal}
         ><span class="num">2</span>{t('Open terminal')}</Button
       >
     {/if}

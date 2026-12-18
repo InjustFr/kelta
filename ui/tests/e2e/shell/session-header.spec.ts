@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, SESSIONS, waitForAttached } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const labels = (page: Page) => panes(page).getByTestId('pane-header');
 
@@ -114,7 +116,7 @@ test('right-click on a label row offers the pane actions; ⌘W still closes with
 
 test('a single-pane shell tab has no label row', async ({ page }) => {
   await boot(page);
-  await page.locator('[data-testid="sidebar-tab"][data-tab-id="home-t1"]').click();
+  await page.locator('[data-testid="sidebar-session"][data-tab-id="home-t1"]').click();
   await waitForAttached(page, 1);
   await expect(panes(page)).toHaveCount(1);
   await expect(labels(page)).toHaveCount(0);
@@ -155,7 +157,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await setUsage(page, 43, 1.2);
     await expect(page.getByTestId('view-header-usage')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`session-claude-nvim-${colorScheme}.png`) });
-    await page.locator('[data-testid="sidebar-tab"][data-tab-id="home-t1"]').click();
+    await page.locator('[data-testid="sidebar-session"][data-tab-id="home-t1"]').click();
     await waitForAttached(page, 1);
     await page.screenshot({ path: test.info().outputPath(`session-shell-${colorScheme}.png`) });
   });

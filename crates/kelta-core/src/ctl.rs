@@ -8,6 +8,7 @@ use kelta_proto::dirs::Dirs;
 use kelta_proto::error::KeltaError;
 use kelta_proto::events::{BusEvent, UiEvent, bus};
 use kelta_proto::ext::{ProxiedRequest, ProxiedResponse};
+use kelta_proto::ids::{ProjectId, WorkItemId};
 use kelta_proto::ipc::ToolVersion;
 use kelta_proto::model::{EditorTarget, Lifecycle, Placement, SessionKind, TemplateCtx, WorkSource};
 use kelta_proto::settings::ClaudeSettings;
@@ -241,12 +242,12 @@ impl Core {
                     }
                 };
                 let info = self.project_activate(&id)?;
-                self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id } });
+                self.emit(focus_project(id, None));
                 Ok(serde_json::to_value(info)?)
             }
-            CtlCommand::FocusProject { id } => {
+            CtlCommand::FocusProject { id, .. } => {
                 let info = self.project_activate(&id)?;
-                self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id } });
+                self.emit(focus_project(id, None));
                 Ok(serde_json::to_value(info)?)
             }
             CtlCommand::Start { ticket, project, .. } => {
@@ -304,11 +305,11 @@ impl Core {
                             resolved: Some(tref),
                         },
                     });
-                    self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id: project } });
+                    self.emit(focus_project(project, None));
                     Ok(serde_json::to_value(plan)?)
                 } else {
                     let w = self.work.start(plan).await?;
-                    self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id: project } });
+                    self.emit(focus_project(project, Some(w.id.clone())));
                     Ok(serde_json::to_value(w)?)
                 }
             }
@@ -318,7 +319,7 @@ impl Core {
                 let plan = self.work.plan(&project, source).await?;
                 let w = self.work.start(plan).await?;
                 self.project_activate(&project)?;
-                self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id: project } });
+                self.emit(focus_project(project, Some(w.id.clone())));
                 Ok(serde_json::to_value(w)?)
             }
             CtlCommand::New { template, cwd, project } => {
@@ -327,7 +328,7 @@ impl Core {
                 let sessions =
                     self.session_spawn_template(&project, &template, ctx, Placement::NewTab).await?;
                 self.project_activate(&project)?;
-                self.emit(UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id: project } });
+                self.emit(focus_project(project, None));
                 Ok(serde_json::to_value(sessions)?)
             }
             CtlCommand::Emit { name, payload, project } => {
@@ -409,9 +410,26 @@ impl Core {
     }
 }
 
+fn focus_project(id: ProjectId, work_item_id: Option<WorkItemId>) -> UiEvent {
+    UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { id, work_item_id } }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn focus_project_carries_the_started_work_item_and_parses_without_it() {
+        let UiEvent::CtlCommand { cmd } = focus_project("shop".into(), Some(WorkItemId::from("w1"))) else {
+            panic!("not a ctl command");
+        };
+        let json = serde_json::to_value(&cmd).unwrap();
+        assert_eq!(json["work_item_id"], "w1");
+        let bare: CtlCommand = serde_json::from_str(r#"{"cmd":"focus_project","id":"shop"}"#).unwrap();
+        assert_eq!(bare, CtlCommand::FocusProject { id: "shop".into(), work_item_id: None });
+        let UiEvent::CtlCommand { cmd } = focus_project("shop".into(), None) else { panic!() };
+        assert!(serde_json::to_value(&cmd).unwrap().get("work_item_id").is_none());
+    }
 
     #[test]
     fn helpers() {

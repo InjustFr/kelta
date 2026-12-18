@@ -1,10 +1,10 @@
 import { formatDate, t, tn } from '$lib/i18n/index.svelte';
 import type { KeltaError, TicketRef } from '$lib/gen';
-import { outsideJump } from '$lib/ipc/commands';
 import { projects, reviews, sessions, tickets, toasts, ui, work } from '$lib/stores';
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
 import { revealSession } from '../../shell/nav';
+import { jumpOutside } from '../../shell/outside';
 import { runPrimary } from '../work/actions';
 import { batch, claudeSlots, startsNow } from '../work/batch.svelte';
 import { phaseNow, unfinishedWork } from '../work/live';
@@ -132,20 +132,6 @@ export async function goToRow(row: NowRow): Promise<void> {
       const pid = rowProject(row.ticket.project_ids);
       if (pid) await openFromNow(pid, { kind: 'ticket_detail', ticket: row.ticket.ticket.ref });
     }
-  }
-}
-
-export async function jumpOutside(id: string): Promise<void> {
-  try {
-    const place = await outsideJump({ id });
-    if (place !== null)
-      toasts.info(
-        place
-          ? t('Kelta cannot bring its window forward: it runs in {place}.', { place })
-          : t('Kelta cannot bring its window forward.'),
-      );
-  } catch (err) {
-    toasts.error(err, t('Could not reach that Claude session'));
   }
 }
 

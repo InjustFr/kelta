@@ -2,12 +2,12 @@ import type { SessionId, SessionInfo, WorkflowBoardRun } from '$lib/gen';
 import { findSession } from '$lib/layout';
 import { sessionStop } from '$lib/ipc/commands';
 import { t } from '$lib/i18n/index.svelte';
-import { layout, sessions, toasts, ui } from '$lib/stores';
+import { layout, sessions, toasts } from '$lib/stores';
 import type { MenuItem } from '$lib/ui';
 
 import { askFocused, STOP_EVENT } from '../views/work/ui.svelte';
 import { chordFor } from './labels';
-import { closePaneAndStop, focusedSession } from './nav';
+import { closePaneAndStop, focusedSession, panesOnScreen } from './nav';
 
 export type Anchor = { x: number; y: number };
 
@@ -124,7 +124,7 @@ export function runStopItem(id: string, sessionId: SessionId, at: Anchor): boole
 export async function stopAction(): Promise<void> {
   if (stopUi.confirm) return;
   if (askFocused(STOP_EVENT)) return;
-  const s = ui.view ? null : focusedSession();
+  const s = panesOnScreen() ? focusedSession() : null;
   if (s?.lifecycle === 'live')
     return stopSession(s.id, anchorOf(document.querySelector('[data-testid="pane"][data-focused="true"]')));
   if (last && recentStop()) return stopSession(last.id, last.anchor);

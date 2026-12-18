@@ -237,14 +237,14 @@
       <p class="meta" role="status" data-testid="run-steer-waiting">
         {t('{session} is waiting for your answer. Answer it, then steer.', { session: name })}
       </p>
-      <Button size="sm" variant="ghost" onclick={() => void openRow(row)}>{t('Open session')}</Button>
+      <Button size="sm" variant="ghost" onclick={() => void openRow(row, true)}>{t('Open session')}</Button>
     {:else if pending}
       <p class="meta" role="status" data-testid="run-steer-pending">{pending}</p>
     {:else if late}
       <p class="meta" role="status" data-testid="run-steer-late">
         {t('Nothing changed yet. Check what the session said.')}
       </p>
-      <Button size="sm" variant="ghost" onclick={() => void openRow(row)}>{t('Open session')}</Button>
+      <Button size="sm" variant="ghost" onclick={() => void openRow(row, true)}>{t('Open session')}</Button>
     {:else if hint && !panel}
       <p class="meta">{hint}</p>
     {/if}

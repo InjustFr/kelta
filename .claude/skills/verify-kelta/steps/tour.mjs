@@ -55,14 +55,20 @@ export default async ({ page, shot, calls, expect }) => {
     await key('Escape');
     await expect(page.locator('[role=dialog]:visible')).toHaveCount(0);
   };
+  const shop = async () => {
+    await T('header-home').click();
+    await page.locator('[id="home-row-0199a6b2-0000-7000-8000-000000000001"]').click();
+    await expect(T('workspace')).toBeVisible();
+  };
   const tracker = await page.evaluate(() => window.__kelta.stores.settings.trackerViews);
 
   await part('frame', async () => {
-    for (const id of ['app-header', 'header-home', 'header-terminals', 'header-find', 'header-new', 'sidebar', 'sidebar-usage', 'sidebar-settings', 'view-header', 'view-header-info'])
+    await shop();
+    for (const id of ['app-header', 'header-home', 'header-find', 'header-new', 'header-settings-open', 'sidebar', 'sidebar-usage', 'view-header', 'view-header-info'])
       await expect(T(id)).toBeVisible();
-    await expect(T('sidebar-tab')).toHaveCount(9);
+    await expect(T('sidebar-session').first()).toBeVisible();
     await snap('terminals');
-    await T('sidebar-tab').nth(1).click({ button: 'right' });
+    await T('sidebar-session').nth(1).click({ button: 'right' });
     expect(await menuItems()).toEqual(expect.arrayContaining(['Close', 'Move to new window', 'Close project']));
     await snap('sidebar-row-menu');
     await closeMenu();
@@ -108,7 +114,7 @@ export default async ({ page, shot, calls, expect }) => {
         { seq: 2, work_item_id: '0199a6b2-0000-7000-8000-00000000a002', project_id: 'billing', title: '4567', at, status: { kind: 'failed', phase: 'gate', reason: 'tests failed' }, words: 'Failed at gate: tests failed' },
       );
     });
-    await T('header-terminals').click();
+    await shop();
     await home();
     await expect(T('home-since')).toBeVisible();
     await snap('home-since-you-looked');
@@ -136,7 +142,7 @@ export default async ({ page, shot, calls, expect }) => {
   });
 
   await part('terminals', async () => {
-    await T('header-terminals').click();
+    await shop();
     await expect(T('workspace')).toBeVisible();
     await T('pane-header').first().click({ button: 'right' });
     expect(await menuItems()).toEqual(
@@ -177,7 +183,7 @@ export default async ({ page, shot, calls, expect }) => {
   });
 
   await part('work-menu', async () => {
-    await T('header-terminals').click();
+    await shop();
     await T('terminal-pane').first().click();
     await palette('>Work menu', 'Work menu');
     await expect(page.getByRole('menuitem').first()).toBeVisible();
@@ -241,7 +247,7 @@ export default async ({ page, shot, calls, expect }) => {
       mock.emit({ type: 'work.updated', work: structuredClone(w) });
     });
     await reveal('12');
-    await T('sidebar-tab').filter({ hasText: 'retry spike' }).click({ button: 'right' });
+    await T('sidebar-session').filter({ hasText: 'retry spike' }).click({ button: 'right' });
     await page.getByRole('menuitem', { name: /Make this a work item/ }).click();
     await dialog('Make this a work item', 'make-work');
     await dismiss();
@@ -315,7 +321,7 @@ export default async ({ page, shot, calls, expect }) => {
   });
 
   await part('tools-and-diagnostics', async () => {
-    await T('header-terminals').click();
+    await shop();
     await key('Meta+Alt+3');
     await expect(page.getByRole('button', { name: 'Open in browser' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Restart' })).toBeVisible();
@@ -324,7 +330,7 @@ export default async ({ page, shot, calls, expect }) => {
     await expect(T('palette')).toBeVisible();
     await snap('choose-a-project');
     await key('Escape');
-    await T('sidebar-tab').filter({ hasText: 'Diagnostics' }).click();
+    await T('sidebar-session').filter({ hasText: 'Diagnostics' }).click();
     await expect(T('diagnostics-summary')).toBeVisible();
     await expect(T('app-info')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copy report' })).toBeVisible();
@@ -428,7 +434,7 @@ export default async ({ page, shot, calls, expect }) => {
   });
 
   await part('outside', async () => {
-    await T('header-terminals').click();
+    await shop();
     await page.evaluate(() => window.__keltaMock.emit({ type: 'app.quit_requested', live: 2, busy: ['claude'] }));
     await expect(T('confirm-dialog')).toContainText('2 sessions are running');
     await expect(T('confirm-keep')).toHaveText('Keep sessions running');
