@@ -199,6 +199,33 @@ test('rows are two lines of 52px: the name above, the line unbroken into the tra
   expect(Math.abs(lead - (track.top + track.height / 2))).toBeLessThanOrEqual(1);
 });
 
+const centres = (page: Page) => {
+  const wf = lane(page, 'shop').locator('[data-testid="home-row"]:has([data-testid="line-track"])').first();
+  return wf.evaluate((r) => {
+    const trunk = r.querySelector('[data-testid="line-trunk"]')!;
+    const track = r.querySelector('[data-testid="line-track"]')!.getBoundingClientRect();
+    const title = r.querySelector('.title')!;
+    return {
+      trunk: trunk.getBoundingClientRect().top + Number(trunk.querySelector('line')!.getAttribute('y1')),
+      track: track.top + track.height / 2,
+      row: r.getBoundingClientRect(),
+      title: title.getBoundingClientRect(),
+      clipped: title.scrollHeight > title.clientHeight,
+    };
+  });
+};
+
+test('the track line sits at the trunk line, no 1px step, and the title is not clipped (#957)', async ({
+  page,
+}) => {
+  await open(page);
+  const c = await centres(page);
+  expect(Math.abs(c.track - c.trunk)).toBeLessThan(0.5);
+  expect(c.row.height).toBe(52);
+  expect(c.title.top).toBeGreaterThanOrEqual(c.row.top);
+  expect(c.clipped).toBe(false);
+});
+
 test('a plain session and a terminal draw the line across the title and track columns (#912)', async ({
   page,
 }) => {
@@ -1682,6 +1709,17 @@ test('holding J moves the focus and runs no animation (#662)', async ({ page }) 
 
 test.describe('compact at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
+
+  test('the track line sits at the trunk line, no 1px step, and the title is not clipped (#957)', async ({
+    page,
+  }) => {
+    await open(page);
+    const c = await centres(page);
+    expect(Math.abs(c.track - c.trunk)).toBeLessThan(0.5);
+    expect(c.row.height).toBe(44);
+    expect(c.title.top).toBeGreaterThanOrEqual(c.row.top - 1);
+    expect(c.clipped).toBe(false);
+  });
 
   test('30 items: at least 6 lanes in view, 44px rows, no view header, the headline at the top, nothing cut', async ({
     page,

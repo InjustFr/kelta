@@ -129,7 +129,7 @@
     grid-template-columns: var(--home-cols);
     align-items: center;
     width: 100%;
-    grid-template-rows: 1fr var(--k-h-lane);
+    grid-template-rows: minmax(0, 1fr) var(--k-h-lane);
     height: var(--k-h-lane-row);
     padding: 0;
     border: 0;
