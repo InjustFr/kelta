@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS, waitForAttached } from './helpers';
+import { boot, callsOf, dispatch, gotoTab, SESSIONS, waitForAttached } from './helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
 
 async function openPane(page: Page, content: Record<string, unknown>): Promise<void> {
   await page.evaluate((c) => {
@@ -48,7 +50,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: Enter restarts the session and re-attaches', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
     await expect(pane.getByTestId('exit-banner')).toContainText('Failed with exit code 1');
     await page.locator(`[data-pane-id="billing-p3"]`).click();
@@ -67,7 +69,7 @@ test.describe('terminal pane', () => {
   }) => {
     await page.setViewportSize({ width: 900, height: 600 });
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
     await expect(pane.getByTestId('exit-banner')).toBeVisible();
     await page.evaluate(() => {
@@ -90,7 +92,7 @@ test.describe('terminal pane', () => {
   }) => {
     await page.setViewportSize({ width: 900, height: 600 });
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const banner = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner');
     await expect(banner).toBeVisible();
     await page.evaluate(() => {
@@ -133,7 +135,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: x closes the pane and removes its exited session', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     await expect(
       page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner'),
     ).toBeVisible();
@@ -306,7 +308,7 @@ test.describe('terminal pane', () => {
         message: '`claude` not found in your login PATH',
       }),
     );
-    await dispatch(page, 'project.goto.6');
+    await gotoTab(page, 'kelta-tools', 'kt-t1');
     const error = page.getByTestId('terminal-error');
     await expect(error).toContainText('not found in your login PATH');
     await expect(error.getByRole('button', { name: 'Open diagnostics' })).toBeVisible();

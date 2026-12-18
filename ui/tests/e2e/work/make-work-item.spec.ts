@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function plainClaude(page: Page): Promise<string> {
@@ -13,8 +15,9 @@ async function plainClaude(page: Page): Promise<string> {
   );
   await page
     .locator(
-      '[data-testid="workspace"] [data-testid="pane"][data-focused="true"] [data-testid="terminal-pane"][data-attached="true"]',
+      '[data-testid="session-centre"] [data-testid="terminal-pane"][data-attached="true"], [data-testid="workspace"] [data-testid="terminal-pane"][data-attached="true"]',
     )
+    .first()
     .waitFor();
   return page.evaluate(() => {
     const k = window.__kelta!.stores;

@@ -208,12 +208,10 @@
     narrow.current || (showPanes && !onlyPanes && !tab?.detached && (paneCount >= 2 || infoOpen)),
   );
   $effect(() => {
-    if (tabId !== GLOBAL || !ui.pageTerm) return;
+    if (tabId !== GLOBAL || !ui.pageTerm || !hasPanes) return;
     untrack(() => {
-      if (hasPanes) {
-        forced = true;
-        inTerm = true;
-      }
+      forced = true;
+      inTerm = true;
     });
     ui.pageTerm = false;
   });

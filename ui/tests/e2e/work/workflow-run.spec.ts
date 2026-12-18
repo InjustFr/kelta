@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { boot, callsOf, dispatch, withTracker } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 test('detail w: the run opens a background tab, the toast opens its session', async ({ page }) => {

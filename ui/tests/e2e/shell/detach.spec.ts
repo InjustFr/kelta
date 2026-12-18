@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, waitForAttached } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 
 interface SavedTab {

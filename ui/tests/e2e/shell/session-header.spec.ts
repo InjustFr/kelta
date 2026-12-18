@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, SESSIONS, waitForAttached } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const labels = (page: Page) => panes(page).getByTestId('pane-header');
 

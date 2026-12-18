@@ -1798,7 +1798,7 @@ test('T on a row opens its terminal; the footer lists T and Esc (#877)', async (
   await expect(footer).toContainText('Open terminal');
   await expect(footer).toContainText('Back');
   await page.keyboard.press('t');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
@@ -1861,7 +1861,7 @@ test('terminal rows: a live shell and nvim show their kind word, no track, no co
   await expect(page.getByTestId('home-headline')).toHaveText(headline!);
   await selectRow(page, shell);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
@@ -1964,7 +1964,7 @@ test('the projects section starts Claude or a terminal in a project, or puts it 
     template_id: 'claude',
     placement: 'new_tab',
   });
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
@@ -1977,7 +1977,7 @@ test('the projects section starts Claude or a terminal in a project, or puts it 
     project_id: 'billing',
     template_id: 'shell',
   });
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await page.getByTestId('header-home').click();
   await page
     .getByTestId('home-projects')

@@ -25,6 +25,32 @@ export async function toShopPage(page: Page): Promise<void> {
   await page.getByTestId('workspace').waitFor();
 }
 
+const PROJECT_NAMES: Record<string, string> = {
+  shop: 'Shop',
+  billing: 'Billing',
+  'kelta-tools': 'Kelta tools',
+  home: 'Home',
+};
+
+export async function gotoTab(page: Page, project: string, tab: string): Promise<void> {
+  if ((await activeProject(page)) !== project || (await page.getByTestId('workspace').count()) === 0) {
+    await dispatch(page, 'palette.open');
+    await page.getByTestId('palette-input').fill(PROJECT_NAMES[project] ?? project);
+    await page
+      .getByTestId('palette-item')
+      .filter({ has: page.locator('.label', { hasText: new RegExp(`^${PROJECT_NAMES[project]}$`) }) })
+      .click();
+  }
+  await page.evaluate(
+    ([p, t]) => window.__kelta!.stores.layout.update(p!, (l) => ({ ...l, active_tab: t! })),
+    [project, tab],
+  );
+  await expect.poll(() => page.evaluate(() => window.__kelta!.stores.ui.page?.id ?? null)).not.toBeNull();
+  if ((await page.locator('[data-testid="workspace"]:visible').count()) === 0)
+    await dispatch(page, 'page.terminal');
+  await page.locator('[data-testid="workspace"]:visible').waitFor();
+}
+
 export async function openShopClaude(page: Page): Promise<void> {
   await toShopPage(page);
   await waitForAttached(page, 2);

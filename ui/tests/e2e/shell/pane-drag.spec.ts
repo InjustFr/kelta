@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const header = (page: Page, i: number) => panes(page).nth(i).getByTestId('pane-header');
 const rows = (page: Page) => page.locator('[data-testid="sidebar-session"][data-project-id="shop"]');

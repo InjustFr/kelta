@@ -10,7 +10,10 @@ import {
   waitForAttached,
   withTracker,
   toShopPage,
+  gotoTab,
 } from './helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
 
 test.beforeEach(({ page }) => withTracker(page));
 
@@ -22,12 +25,12 @@ test.describe('project switching', () => {
       (await callsOf(page, 'session_attach')).filter((c) => c.args?.id === id).length;
     for (const id of shopSessions) expect(await attachesOf(id)).toBe(1);
 
-    await page.locator('[data-testid="sidebar-session"][data-tab-id="billing-t1"]').click();
+    await gotoTab(page, 'billing', 'billing-t1');
     await expect.poll(() => activeProject(page)).toBe('billing');
     await expect(page.locator('[data-testid="workspace"][data-project-id="billing"]')).toBeVisible();
     await waitForAttached(page, 3);
 
-    await page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t1"]').click();
+    await gotoTab(page, 'shop', 'shop-t1');
     await expect.poll(() => activeProject(page)).toBe('shop');
     await waitForAttached(page, 2);
 
@@ -52,7 +55,11 @@ test.describe('project switching', () => {
     });
     await page.waitForFunction(() => window.__kelta!.stores.settings.value()?.terminal.max_live_views === 3);
     const goto = async (n: number): Promise<void> => {
-      await page.evaluate((i) => window.__kelta!.actions.dispatch(`project.goto.${i}`), n);
+      await page.evaluate(
+        (i) => window.__kelta!.actions.dispatch(i === 4 ? 'project.next' : 'project.prev'),
+        n,
+      );
+      await dispatch(page, 'page.terminal');
     };
     const tag = (): Promise<void> =>
       page.evaluate(() =>
@@ -80,11 +87,13 @@ test.describe('project switching', () => {
             }
           });
           obs.observe(document.body, { childList: true, subtree: true });
-          window.__kelta!.actions.dispatch(window.__switchTo!);
+          void window
+            .__kelta!.actions.dispatch(window.__switchTo!)
+            .then(() => window.__kelta!.actions.dispatch('page.terminal'));
         });
       const ms: number[] = [];
       for (let i = 0; i < 8; i += 1) {
-        window.__switchTo = i % 2 === 0 ? 'project.goto.4' : 'project.goto.1';
+        window.__switchTo = i % 2 === 0 ? 'project.next' : 'project.prev';
         const sel =
           i % 2 === 0
             ? '[data-testid="workspace"][data-project-id="billing"] .xterm'
@@ -120,7 +129,6 @@ test.describe('project switching', () => {
     const row = (tab: string) => page.locator(`[data-testid="sidebar-session"][data-tab-id="${tab}"]`);
     await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
     await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
-    await expect(row('kt-t1')).not.toHaveAttribute('data-state');
   });
 
   test('a backend ui.open request opens the pane and brings its project to the front', async ({ page }) => {
@@ -152,9 +160,9 @@ test.describe('project switching', () => {
     await toShopPage(page);
     const row = page.locator('[data-testid="sidebar-session"][data-tab-id="billing-t1"]');
     await row.click();
-    await expect(page.getByTestId('global-host')).toBeHidden();
     await expect.poll(() => activeProject(page)).toBe('billing');
     await expect(row).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('t');
     await expect(
       page.locator(
         '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',

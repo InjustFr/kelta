@@ -4,6 +4,8 @@ import type { Layout } from '$lib/gen';
 
 import { activeProject, boot, callsOf, cssColor, dispatch, withTracker } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function globalSave(page: Page): Promise<unknown> {

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const dialog = (page: Page) => page.getByTestId('capture');
 const text = (page: Page) => page.locator('#capture-text');
 const activeTestId = (page: Page) =>

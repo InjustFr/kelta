@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { boot, callsOf } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test('no tab list or tool strip in the view header; a work tab shows its key in the header title', async ({
   page,
 }) => {
@@ -16,10 +18,11 @@ test('no tab list or tool strip in the view header; a work tab shows its key in 
 test('a sidebar row closes with a middle click, after the tab confirm', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page);
-  const rows = page.locator('[data-testid="sidebar-session"][data-project-id="shop"]');
-  await rows.nth(1).click({ button: 'middle' });
+  const rows = page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]');
+  await expect(rows.first()).toBeVisible();
+  await rows.first().click({ button: 'middle' });
   await page.getByRole('button', { name: 'Close tab, keep sessions' }).click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(0);
 });
 
 test('⌥⌘1 opens the first tool zoomed in the current tab, and again hides it (#412)', async ({ page }) => {
