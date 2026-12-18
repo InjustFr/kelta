@@ -42,6 +42,7 @@ export class UiStore {
   select = $state<{ view: GlobalView; key: string } | null>(null);
   page = $state<{ id: string; title: string } | null>(null);
   pageTerm = $state(false);
+  pageRow = $state<string | null>(null);
   captureProject = $state<ProjectId | null>(null);
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive listener list

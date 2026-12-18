@@ -88,3 +88,13 @@ test('Settings: a select keeps its border without the native look (#878)', async
   await expect(select).toHaveCSS('border-top-style', 'solid');
   await expect(select).toHaveCSS('border-top-width', '1px');
 });
+
+test('Session column: the current row keeps an outline', async ({ page }) => {
+  await boot(page, 'macos');
+  await dispatch(page, 'overview.open');
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+  await page.keyboard.press('Enter');
+  const row = page.locator('[data-testid="sidebar-session"][aria-current="page"]');
+  await expect(row).toHaveCSS('outline-style', 'solid');
+  await expect(row).toHaveCSS('outline-width', '2px');
+});

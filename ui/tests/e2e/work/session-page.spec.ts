@@ -112,6 +112,7 @@ test("T opens the item's terminal", async ({ page }) => {
 });
 
 test('at 1440 a 120-char branch never shortens the title', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await boot(page);
   await page.evaluate((id) => {
     const mock = window.__keltaMock!;

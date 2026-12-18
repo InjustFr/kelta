@@ -27,6 +27,7 @@
   import type { RunState } from '$lib/state';
   import { resolveTheme } from '$lib/theme';
   import { compact } from '$lib/ui/density';
+  import { viewport } from '$lib/ui/viewport.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
   import {
     Badge,
@@ -80,7 +81,7 @@
   import { restorePage, savePage } from '../views/session/page';
   import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
-  import { sidebar } from './sidebar-state.svelte';
+  import { PAGE_THREE_COLUMNS, sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
   import ToastHost from './ToastHost.svelte';
   import { listScope } from './scope.svelte';
@@ -401,6 +402,14 @@
         settings.value(active.id)?.claude.budget_usd,
       ),
   );
+  $effect(() => {
+    if (!sidebar.onPage || sidebar.wide) sidebar.overlay = false;
+  });
+  const fit = $derived(
+    [sidebar.pageWidth < PAGE_THREE_COLUMNS && 'narrow', viewport.height < 700 && 'short']
+      .filter(Boolean)
+      .join(' ') || undefined,
+  );
   const header = $derived.by(
     (): { icon: string; title: string; state?: RunState | null; description?: string } => {
       if (ui.settings) return { icon: ICON_FOR.settings, title: t('Settings') };
@@ -415,13 +424,13 @@
   );
 </script>
 
-<main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme}>
+<main class="shell" data-testid="shell" data-theme-resolved={resolvedTheme} data-fit={fit}>
   {#if !detached}<AppHeader {waiting} />{/if}
   <div class="row">
-    {#if !detached && !ui.view && !ui.settings && !sidebar.collapsed}
+    {#if sidebar.shown}
       <Sidebar />
     {/if}
-    <div class="main">
+    <div class="main" onpointerdowncapture={() => (sidebar.overlay = false)}>
       {#if detached}
         {#if ui.settings}
           <GlobalHost view="settings" />
@@ -561,6 +570,7 @@
   }
 
   .row {
+    position: relative;
     flex: 1;
     display: flex;
     min-width: 0;

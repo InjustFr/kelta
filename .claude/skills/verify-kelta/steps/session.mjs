@@ -6,6 +6,17 @@ export default async ({ page, shot, calls, expect }) => {
   await expect(page.getByTestId('session-page')).toBeFocused();
   await expect(page.getByTestId('session-status')).toContainText('Working');
   await shot('1-session');
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.locator('[data-testid="sidebar-session"][aria-current="page"]')).toHaveAttribute(
+    'data-id',
+    SHOP_CLAUDE,
+  );
+  await page.locator('[data-testid="sidebar-session"]:not([aria-current])').first().click();
+  await expect(page.getByTestId('session-page')).not.toHaveAttribute('data-id', SHOP_CLAUDE);
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await shot('1b-switched');
+  await page.locator(`[data-testid="sidebar-session"][data-id="${SHOP_CLAUDE}"]`).click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SHOP_CLAUDE);
   await page.getByTestId('steer-field').fill('use the ledger');
   await page.getByTestId('steer-note').click();
   const sent = async () =>

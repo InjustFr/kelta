@@ -126,6 +126,11 @@ and **Settings**.
   it by 16 px (64 with Shift).
 - **Hide.** `Cmd+B` (`Ctrl+Shift+B` on Linux) hides the sidebar entirely and brings it back. The width and the
   state are remembered.
+- **Beside a session page.** When a session, run or work item page is open over Home, the sidebar lists the open
+  sessions and runs, grouped by project, in Home's order. The one on screen is marked; click or press `Enter` on
+  another to switch without going back to Home. Right-click a row for Make this a work item, Stop, Stop and close or
+  Close project. Under 1300 px of window width the column is hidden: `Cmd+B` opens it over the page until you pick a
+  row, press `Esc` or click the page.
 - Tools (lazygit, lazydocker...) are not in the sidebar: their key or the palette opens them in the tab you are on
   ([tools](tools.md)).
 

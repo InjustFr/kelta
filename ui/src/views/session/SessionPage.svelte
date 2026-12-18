@@ -190,6 +190,11 @@
     ui.pageTerm = inTerm;
     return () => (ui.pageTerm = false);
   });
+  $effect(() => {
+    if (tabId !== GLOBAL) return;
+    ui.pageRow = row?.id ?? null;
+    return () => (ui.pageRow = null);
+  });
   const status = $derived(inPlace && isPaused ? t('Paused') : plainStatus);
   const turnHeading = $derived(isPaused ? t('Paused') : word || t('Claude answered'));
   const announced = $derived(word || (waiting ? t('Claude answered') : ''));
@@ -962,38 +967,32 @@
     }
   }
 
-  @media (max-width: 1279px) {
-    .cols,
-    .cols:has(> .right) {
-      grid-template-columns: 260px minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr) fit-content(50%);
-    }
-
-    .left {
-      grid-row: 1 / -1;
-    }
-
-    .right {
-      grid-area: 2 / 2;
-      border-left: 0;
-      border-top: 1px solid var(--rule-1);
-    }
+  :global(:where(.shell[data-fit~='narrow'])) .cols,
+  :global(:where(.shell[data-fit~='narrow'])) .cols:has(> .right) {
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) fit-content(50%);
   }
 
-  @media not all and (min-width: 1280px) and (min-height: 700px) {
-    .right {
-      height: 56px;
-      overflow: hidden;
-    }
+  :global(:where(.shell[data-fit~='narrow'])) .left {
+    grid-row: 1 / -1;
   }
 
-  @media not all and (min-width: 1280px) and (min-height: 700px) {
-    .right.run,
-    .right.plain {
-      height: auto;
-      max-height: 40vh;
-      overflow: auto;
-    }
+  :global(:where(.shell[data-fit~='narrow'])) .right {
+    grid-area: 2 / 2;
+    border-left: 0;
+    border-top: 1px solid var(--rule-1);
+  }
+
+  :global(:where(.shell[data-fit])) .right {
+    height: 56px;
+    overflow: hidden;
+  }
+
+  :global(:where(.shell[data-fit])) .right.run,
+  :global(:where(.shell[data-fit])) .right.plain {
+    height: auto;
+    max-height: 40vh;
+    overflow: auto;
   }
 
   .key {

@@ -347,9 +347,11 @@ The cursor is neutral, never project-coloured.
 
 The Terminals tab of the app header carries the open-tab count. The sidebar (`shell/Sidebar.svelte`, width in `shell/sidebar-state.svelte.ts`) shows only in Terminals. It holds one 32px row per open tab across projects, in the `⌘1`-`⌘9` order: the line swatch, the title, and the status word for a Claude tab. Right-click a row for Close, Move to new window or back, Make this a work item and Close project; drag a row out of the window to detach it.
 
+Beside a session, run or work item page opened over Home, in the main window only, the same sidebar is the sessions column (#959). It lists Home's open rows in Home's order (`homeRows`, `lanes`, `openOf`), one small `--k-sign-ink-2` heading per project, the line swatch, the key and title, and Home's status word when there is one; the done fold and plain terminals, editors and tools are left out. The row of the page is `aria-current="page"` (`ui.pageRow`, set by `SessionPage`). A click or `Enter` opens that page in place and moves focus to it. Rows keep their places while the pointer or focus is in the list. The menu offers Make this a work item, Stop, Stop and close and Close project; a run row only Close project. With nothing open it reads "No open sessions".
+
 The footer is pinned: the usage line (`sidebar-usage`, `gauge`) as "Claude 3/4 · 5h 41%", "Restart needed" or "Update ready · Restart" when there is one, and the Settings gear.
 
-Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column.
+Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column. Beside a page the column is at most the window width minus 1100px (the page never goes under the width where it turns into tabs) and collapses by itself under 1300px, where `⌘B` opens it over the page's left edge (`--k-z-drawer`, no scrim, not saved) until `Esc`, a row, a click on the page or a wider window. The hidden state and the width are the ones of Terminals.
 
 ### 6.3 App header and view header
 
@@ -406,7 +408,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 - The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline.
 - The strip map (`StripMap.svelte`) shows only for a run that declares phases, with those phases as its stations (a plain session's page and a run without phases have none, and the header goes straight to the columns), with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI. In compact density the notes move into each station's tooltip.
-- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of width it is 260px and the ship panel moves under the centre. Below 700px of height the ship panel becomes a 56px bar under the centre and the left column keeps its width (316px, or 260px below 1280px), so a short but wide review keeps its columns.
+- The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. Below 1280px of the page's own width (the window's, less the sessions column when it is beside the page; `Shell.svelte` sets `data-fit` on `.shell` and the page, the ship panel and the toasts read it) it is 260px and the ship panel moves under the centre, so at 1440px with the column shown the three columns need 1544px and the right column sits under the centre. Below 700px of height the ship panel becomes a 56px bar under the centre and the left column keeps its width (316px, or 260px below 1280px), so a short but wide review keeps its columns.
 - The centre depends on the state:
   - Working, Needs you, Your turn: `ClaudeCentre.svelte`, with the reply field "Write to Claude while it works". On Your turn the reply field takes focus.
   - Failed: `FailedCentre.svelte` with "Why it failed", "Failing check: {name}", Retry (`1`), Open terminal (`2`) and Drop.
@@ -542,7 +544,7 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 ## 10. Decisions
 
 - A work desk, not a multiplexer: the unit is a piece of work from intent to merged change.
-- One app header; the sidebar only in Terminals.
+- One app header; the sidebar in Terminals, and beside a session page as the sessions column.
 - Home is lanes: one list grouped by project, with the headline counts matching the rows (#658).
 - One loud thing: only the open decision gets the amber ground (#656).
 - Keys live in the footer, tooltips and menus (#661).

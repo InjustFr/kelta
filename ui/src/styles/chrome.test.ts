@@ -54,6 +54,7 @@ describe('chrome', () => {
       'lib/ui/StateIcon.svelte',
       'shell/AppHeader.svelte',
       'shell/PaneHost.svelte',
+      'shell/SessionList.svelte',
       'shell/Sidebar.svelte',
       'styles/tokens.css',
       'views/home/DecisionPanel.svelte',
