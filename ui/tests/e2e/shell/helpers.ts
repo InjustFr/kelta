@@ -2,7 +2,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export type Platform = 'linux' | 'macos';
 
-export async function boot(page: Page, platform: Platform = 'linux'): Promise<void> {
+export async function boot(
+  page: Page,
+  platform: Platform = 'linux',
+  opts: { home?: boolean } = {},
+): Promise<void> {
   await page.addInitScript((p) => {
     Object.defineProperty(Navigator.prototype, 'platform', {
       get: () => (p === 'linux' ? 'Linux x86_64' : 'MacIntel'),
@@ -10,8 +14,22 @@ export async function boot(page: Page, platform: Platform = 'linux'): Promise<vo
   }, platform);
   await page.goto('/');
   await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
+  await page.getByTestId('home-pane').waitFor();
+  if (opts.home) return;
+  await openShopClaude(page);
+}
+
+export async function toShopPage(page: Page): Promise<void> {
+  await page.getByTestId('header-home').click();
+  await page.locator(`[id="home-row-${SESSIONS.shopClaude}"]`).click();
   await page.getByTestId('workspace').waitFor();
+}
+
+export async function openShopClaude(page: Page): Promise<void> {
+  await toShopPage(page);
   await waitForAttached(page, 2);
+  await page.keyboard.press('t');
+  await page.locator('[data-testid="pane"][data-focused="true"]').waitFor();
 }
 
 export async function withTracker(page: Page): Promise<void> {

@@ -6,7 +6,8 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const drawer = (page: Page) => page.getByTestId('info-drawer');
 const infoButton = (page: Page) => page.getByTestId('view-header').getByRole('button', { name: 'Info' });
-const tabRow = (page: Page, id: string) => page.locator(`[data-testid="sidebar-tab"][data-tab-id="${id}"]`);
+const tabRow = (page: Page, id: string) =>
+  page.locator(`[data-testid="sidebar-session"][data-tab-id="${id}"]`);
 
 const addRun = (page: Page) =>
   page.evaluate((session) => {

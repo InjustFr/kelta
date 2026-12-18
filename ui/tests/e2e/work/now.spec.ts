@@ -148,7 +148,7 @@ test('Now open refreshes review items: a moved head reads Updated since your rev
   );
 
   await page.evaluate(() => {
-    window.__kelta!.stores.ui.view = null;
+    window.__kelta!.stores.ui.view = 'overview';
     const pr = window.__keltaMock!.state.reviews.find((r) => r.review.ref.number === 309)!;
     pr.review.head_sha = '3'.repeat(40);
   });

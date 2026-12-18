@@ -1,11 +1,11 @@
 # Session page
 
-The page of one Claude session or workflow run: status, project, branch, what Claude is doing, its plan, the changes and the buttons to steer, review or stop. It opens over Home and also as the first pane of a work tab.
+The page of one Claude session or workflow run: status, project, branch, what Claude is doing, its plan, the changes and the buttons to steer, review or stop. Every tab has one page: a tab with a Claude session on Home opens that session's page, else a work item's page, else a pane-only page with a header and the panes.
 
 ## Sub-features
 
 - `session-header` **Home** back button, title with ticket key, status word with time in state, project, workflow and start time, branch.
-- `session-actions` header buttons: **Continue**, **Looks done, open review**, **Open terminal**, **Write to Claude** / **Request changes**, **Stop**.
+- `session-actions` header buttons: **Continue**, **Looks done, open review**, **Open terminal** / **Hide terminal**, **Write to Claude** / **Request changes**, **Stop**.
 - `session-strip` the strip of phases with the dot (workflow runs: Triage, Spec, Code, Review, PR, Merge, Deploy).
 - `session-steer` while Claude works: **Write to Claude while it works** with **Send note**, **Redirect**, **Pause**.
 - `session-left` left column: **Claude's plan** (3 of 5 done), **Tests Claude ran**, **Changed so far**, run **Subject**, **Pull request** with its checks, **Checks the run reported**, work item **Log** with **Retry** and **Skip step**.
@@ -20,7 +20,8 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 - `session-ship` the ship panel: **Approve and merge**, **Cancel the merge**, **Send failures to Claude**, **Rebase**, **Then deploy to production**, **Request changes** text with **Send back to Claude**.
 - `session-narrow` on a narrow window the side columns become tabs: Run, Claude's plan, Tests and changes, Pull request, Log.
 - `session-column` the open sessions listed in the sidebar beside the page (see Window frame): the page's row is current, a click or Enter switches page in place with focus on it.
-- `session-terminal` a live terminal shown in place.
+- `session-terminal` a live Claude page shows its whole tab (the panes) in the centre; with two or more panes, or the Info drawer open, the side columns fold into tabs and the panes take the full width. Pages with something else to say first (diff and ship panel, failed, run, waiting, parked) show that first until **Open terminal**, T or choice 2 on a failed page.
+- `session-pane-only` a tab no Claude session or work item leads to (shell, editor, tool, Diagnostics, ticket or PR detail, plugin screen, web tool, exited session): header with Home button, title, project and kind word, then the panes; no status, steer or side columns.
 
 ## How to get to it (user POV)
 
@@ -28,7 +29,7 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 - Find work: Enter on a session or work row.
 - The decision panel's Open, a "needs you" toast, a desktop notification click.
 - The `Open` button of a failed decision.
-- Keys on the page: R write to Claude, T open terminal, D diff, A approve, P ship, Shift+P pause, U undo, Meta+Backspace drop, Esc back.
+- Keys on the page: R write to Claude, T open terminal, D diff, A approve, P ship, Shift+P pause, U undo, Meta+Backspace drop, Esc hides the terminal first (when swapped in), then goes back Home with the row selected.
 
 ## Driving it with verify
 

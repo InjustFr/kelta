@@ -19,7 +19,7 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
 
   await dispatch(page, 'tickets.open');
   await expect(host).toHaveAttribute('data-view', 'tickets');
-  await expect(page.locator('[data-testid="sidebar-tab"][aria-current="page"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="sidebar-session"][aria-current="page"]')).toHaveCount(0);
   const pane = host.getByTestId('tickets-pane');
   await expect(pane.locator('[data-key]').first()).toBeVisible();
   expect(await activeProject(page)).toBe('shop');

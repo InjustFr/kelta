@@ -25,7 +25,9 @@ import {
 } from '$lib/layout';
 import { GLOBAL, layout, projects, toasts, ui, work, type GlobalView } from '$lib/stores';
 
-import { activateProject } from '../../shell/nav';
+import { openTabPage, pageTab } from '../../shell/nav';
+import { isRunRow, openPage, shownRows } from '../home/rows';
+import { workTitle } from './live';
 
 export interface OpenOptions {
   placement?: Placement;
@@ -41,11 +43,7 @@ export async function openContent(
   opts: OpenOptions = {},
 ): Promise<boolean> {
   ui.settings = null;
-  if (ui.view !== null) {
-    await activateProject(projectId);
-    if (ui.view !== null) return false;
-    opts = { placement: 'new_tab', ...opts };
-  }
+  if (pageTab()?.project !== projectId) opts = { placement: 'new_tab', ...opts };
   try {
     await layout.ensure(projectId);
   } catch {
@@ -62,15 +60,17 @@ export async function openContent(
         : l;
       return activateTab(focusPane(shown, hit.tabId, hit.paneId), hit.tabId);
     });
+    openTabPage(projectId, hit.tabId, true);
     return true;
   }
-  layout.open(projectId, {
+  const at = layout.open(projectId, {
     content,
     placement: opts.placement ?? 'split_right',
     focus: true,
     tab_title: opts.title ?? null,
     work_item_id: opts.workItemId ?? null,
   });
+  if (at) openTabPage(projectId, at.tabId, true);
   return true;
 }
 
@@ -171,7 +171,6 @@ export async function openFromNow(
   content: PaneContent,
   opts: OpenOptions = {},
 ): Promise<void> {
-  await activateProject(projectId);
   await openContent(projectId, content, { placement: 'new_tab', ...opts });
 }
 
@@ -186,16 +185,36 @@ export function openReview(
   });
 }
 
-export async function goToWork(item: WorkItem): Promise<boolean> {
-  await activateProject(item.project_id);
+async function pageOfWork(item: WorkItem): Promise<boolean> {
+  await layout.ensure(item.project_id);
+  const tab = layout.get(item.project_id)?.tabs.find((t) => t.work_item_id === item.id);
+  if (tab && openTabPage(item.project_id, tab.id)) return true;
+  const row = shownRows().find((r) => r.item?.id === item.id && !isRunRow(r));
+  if (!row) return false;
+  openPage(row);
+  return true;
+}
+
+export async function showWork(item: WorkItem): Promise<void> {
   try {
-    await layout.ensure(item.project_id);
-    const tab = layout.get(item.project_id)?.tabs.find((t) => t.work_item_id === item.id);
-    if (tab) {
-      layout.update(item.project_id, (l) => activateTab(l, tab.id));
-      return true;
-    }
-    work.upsert(await workResume({ id: item.id }));
+    if (await pageOfWork(item)) return;
+  } catch {}
+  openPage({
+    id: item.id,
+    key: item.ticket?.key ?? null,
+    title: workTitle(item),
+    session: null,
+    item,
+    run: null,
+  });
+}
+
+export async function goToWork(item: WorkItem): Promise<boolean> {
+  try {
+    if (await pageOfWork(item)) return true;
+    const resumed = await workResume({ id: item.id });
+    work.upsert(resumed);
+    await showWork(resumed);
     return false;
   } catch (err) {
     toasts.error(err, t('Open work item'));
@@ -208,13 +227,14 @@ export function showZoomedInWorkTab(item: WorkItem, session: SessionInfo): void 
   const tab = layout.get(pid)?.tabs.find((t) => t.work_item_id === item.id);
   const content: PaneContent = { kind: 'terminal', session_id: session.id };
   if (!tab) {
-    layout.open(pid, {
+    const at = layout.open(pid, {
       content,
       placement: 'new_tab',
       focus: true,
       tab_title: 'diff',
       work_item_id: item.id,
     });
+    if (at) openTabPage(pid, at.tabId, true);
     return;
   }
   const node = makePane(content);
@@ -231,4 +251,5 @@ export function showZoomedInWorkTab(item: WorkItem, session: SessionInfo): void 
       tab.id,
     ),
   );
+  openTabPage(pid, tab.id, true);
 }

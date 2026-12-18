@@ -27,7 +27,7 @@ Preconditions: `verify up`. Tour parts `tools-and-diagnostics`, `integrations-di
 
 - **Web tool.** Meta+Alt+3 (Sapling ISL in the fixtures): buttons `Open in browser` and `Restart` visible.
 - **Picker.** Palette `Open Sapling ISL for project`, Enter: the palette lists projects.
-- **Diagnostics.** Click the sidebar row `Diagnostics`: `diagnostics-summary`, `check`, `app-info`; buttons `Copy report`, `Check again`.
+- **Diagnostics.** Click the column row `Diagnostics` (a `sidebar-session` with the kind word Diagnostics): `diagnostics-summary`, `check`, `app-info`; buttons `Copy report`, `Check again`.
 - **Plugin install.** Settings > Integrations > `Install plugin...`: dialog `Install plugin`. Typing a Source and Inspect needs a plugin on disk: `ui/tests/e2e/plugins/hello-screen.spec.ts` does it with the example plugin.
 
 ## Gotchas

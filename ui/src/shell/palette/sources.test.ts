@@ -3,15 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sheetRegistry } from '$app/registry';
 
-import type {
-  ActionButtonDef,
-  PaneContent,
-  PluginInfo,
-  ScreenDef,
-  SessionInfo,
-  Tab,
-  TemplateCtx,
-} from '$lib/gen';
+import type { ActionButtonDef, PaneContent, PluginInfo, ScreenDef, SessionInfo, TemplateCtx } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -38,7 +30,7 @@ import { takeChangedRequest, takeKeyRequest, takeTomlRequest } from '../../views
 import { trackOf } from '../../views/home/lanes';
 import { homeRows, isIdle } from '../../views/home/rows';
 import { stations } from '../../views/session/page';
-import { tabState } from '../nav';
+import { openTabPage } from '../nav';
 import { rank } from './fuzzy';
 import Palette from './Palette.svelte';
 import {
@@ -70,7 +62,9 @@ beforeEach(async () => {
   await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
   await tools.load('shop');
   await plugins.load();
-  ui.view = null;
+  ui.view = 'overview';
+  ui.page = null;
+  ui.pagePanes = false;
 });
 
 it('hides the tracker actions, pull requests and tracker settings sections while app.tracker_views is off', async () => {
@@ -109,6 +103,9 @@ function focus(content: PaneContent, workItemId: string | null = null): void {
       ],
     },
   } as unknown as typeof layout.byProject;
+  ui.view = 'overview';
+  openTabPage(id, 'tab-1', true);
+  ui.pagePanes = true;
 }
 
 const say = (id: string): ActionButtonDef => ({
@@ -294,7 +291,7 @@ describe('palette sources', () => {
     expect(find().label).toBe('SHOP-155 Flaky cart test');
   });
 
-  it('palette rows show the word and icon of the sidebar and Overview rows, for each state (#660)', () => {
+  it('palette rows show the word and icon of the Overview rows, for each state (#660)', () => {
     Element.prototype.scrollIntoView ??= () => {};
     const now = Date.now();
     const base = sessions.all.find((s) => s.kind.type === 'claude' && s.lifecycle === 'live')!;
@@ -323,14 +320,7 @@ describe('palette sources', () => {
     render(Palette, { onclose: () => {}, initialQuery: 'state' });
     for (const s of six) {
       const want = s.id.slice(3) as RunState;
-      const sidebar = tabState(
-        {
-          root: { type: 'pane', id: 'p', content: { kind: 'terminal', session_id: s.id } },
-        } as unknown as Tab,
-        now,
-      );
-      const plain = want === 'turn' || want === 'finished';
-      expect([stateOf(s, now), overview.get(s.id), sidebar]).toEqual([want, want, plain ? null : want]);
+      expect([stateOf(s, now), overview.get(s.id)]).toEqual([want, want]);
       const row = screen
         .getAllByRole('option')
         .find((o) => o.querySelector('.label')?.textContent === s.name)!;
@@ -340,7 +330,7 @@ describe('palette sources', () => {
         continue;
       }
       expect(row.querySelector('.state')!.textContent).toBe(
-        want === 'needs' ? 'Asks you' : STATE_WORD[sidebar!],
+        want === 'needs' ? 'Asks you' : STATE_WORD[want as Exclude<RunState, 'turn' | 'finished'>],
       );
       const { container } = render(StateIcon, { state: overview.get(s.id)! });
       expect(row.querySelector('.k-state')!.outerHTML).toBe(container.querySelector('.k-state')!.outerHTML);

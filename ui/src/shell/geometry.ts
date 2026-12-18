@@ -60,6 +60,47 @@ export function layoutGeometry(root: LayoutNode): Geometry {
   return { panes, gutters };
 }
 
+export interface Drawn {
+  root: LayoutNode | null;
+  src: Map<string, { path: NodePath; keep: number[] }>;
+}
+
+export function drawnTree(root: LayoutNode, hide: (pane: PaneNode) => boolean): Drawn {
+  const note = new WeakMap<LayoutNode, { path: NodePath; keep: number[] }>();
+  const prune = (node: LayoutNode, path: NodePath): LayoutNode | null => {
+    if (node.type === 'pane') return hide(node) ? null : node;
+    const kept: { child: LayoutNode; i: number }[] = [];
+    node.children.forEach((c, i) => {
+      const child = prune(c, [...path, i]);
+      if (child) kept.push({ child, i });
+    });
+    if (kept.length === 0) return null;
+    if (kept.length === 1) return kept[0]!.child;
+    const base =
+      node.ratios.length === node.children.length ? node.ratios : equalRatios(node.children.length);
+    const out: LayoutNode = {
+      ...node,
+      children: kept.map((k) => k.child),
+      ratios: normalizeRatios(
+        kept.map((k) => base[k.i] ?? 0),
+        0,
+      ),
+    };
+    note.set(out, { path, keep: kept.map((k) => k.i) });
+    return out;
+  };
+  const tree = prune(root, []);
+  const src: Drawn['src'] = new Map();
+  const walk = (n: LayoutNode, at: NodePath): void => {
+    if (n.type !== 'split') return;
+    const a = note.get(n);
+    if (a) src.set(at.join('.'), a);
+    n.children.forEach((c, i) => walk(c, [...at, i]));
+  };
+  if (tree) walk(tree, []);
+  return { root: tree, src };
+}
+
 export function applyZoom(geometry: Geometry, zoomed: PaneId | null): Geometry {
   if (!zoomed || !geometry.panes.some((p) => p.pane.id === zoomed)) return geometry;
   return {

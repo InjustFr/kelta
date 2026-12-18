@@ -162,7 +162,7 @@ describe('ReviewsPane in the rail Reviews view', () => {
     });
     await waitFor(() => expect(document.querySelector('.row.selected')).not.toBeNull());
     await fireEvent.keyDown(screen.getByTestId('reviews-pane'), { key: 'Enter', shiftKey: true });
-    await waitFor(() => expect(ui.view).toBeNull());
+    await waitFor(() => expect(ui.view).toBe('overview'));
     const pid = projects.activeId!;
     expect(pid).not.toBe(GLOBAL);
     await waitFor(() =>
@@ -250,7 +250,7 @@ describe('ReviewsPane cross links (rail views)', () => {
 
     ui.view = 'tickets';
     openPr({ ...pr, number: 4242 }, 'billing');
-    await waitFor(() => expect(ui.view).toBeNull());
+    await waitFor(() => expect(ui.view).toBe('overview'));
     await waitFor(() =>
       expect(findContent(layout.get('billing')!, (c) => c.kind === 'review_detail')).toBeTruthy(),
     );

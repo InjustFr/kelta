@@ -83,7 +83,7 @@ export const HINT_TABLE: Record<HintGroup, readonly { actions: readonly string[]
     { actions: ['tickets.open'], label: msg('Tickets') },
     { actions: ['reviews.open'], label: msg('Pull requests') },
     { actions: ['palette.open'], label: msg('Find work') },
-    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Terminal 1–9') },
+    { actions: Array.from({ length: 9 }, (_, i) => `project.goto.${i + 1}`), label: msg('Session 1–9') },
   ],
   work: [
     { actions: ['work.next'], label: msg('Next step') },

@@ -28,6 +28,14 @@ async function firstRun(page: Page, setupSession = false): Promise<void> {
   await expect(pane(page)).toBeVisible();
 }
 
+const dropDiagnostics = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    window.__kelta!.stores.layout.update('shop', (l) => ({
+      ...l,
+      tabs: l.tabs.filter((t) => t.id !== 'shop-t3'),
+    }));
+  });
+
 async function emptyHome(page: Page): Promise<void> {
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
@@ -39,10 +47,11 @@ async function emptyHome(page: Page): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
+  await dropDiagnostics(page);
 }
 
 async function nothingRunning(page: Page, key = false): Promise<void> {
-  await boot(page, 'macos');
+  await boot(page, 'macos', { home: !key });
   await emptyHome(page);
   if (key) await page.keyboard.press('Meta+0');
   else await page.getByTestId('header-home').click();
@@ -129,7 +138,7 @@ test('first run: the setup session row stays on screen under the block (#768)', 
 test('the last row dropped under a focused listbox: focus moves to the first control, not body', async ({
   page,
 }) => {
-  await boot(page, 'macos');
+  await boot(page, 'macos', { home: true });
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
@@ -140,6 +149,7 @@ test('the last row dropped under a focused listbox: focus moves to the first con
     mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.run_id === 'wf_f6a7b8c9');
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
+  await dropDiagnostics(page);
   await page.getByTestId('header-home').click();
   const failed = pane(page).locator('[id="home-row-wf_f6a7b8c9"]');
   await selectRow(page, failed);
@@ -284,6 +294,7 @@ test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stay
       mock.emit({ type: 'workflow.updated', run: structuredClone(run) } as never);
     }
   });
+  await dropDiagnostics(page);
   await page.keyboard.press('Meta+0');
   await expect(listbox(page)).toBeFocused();
   await expect(pane(page).getByTestId('home-fold').first()).toBeVisible();

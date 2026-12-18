@@ -5,11 +5,12 @@
   import { t, tn } from '$lib/i18n/index.svelte';
   import { appInfo } from '$lib/ipc';
   import { ui } from '$lib/stores';
-  import { Button, currentPlatform, Icon, Mark } from '$lib/ui';
+  import { Button, currentPlatform, Icon, IconButton, Mark } from '$lib/ui';
+  import { ICON_FOR } from '$lib/ui/icons';
 
   import { flushJump } from './jumplist';
-  import { tip } from './labels';
-  import { openTerminals, sidebarRows } from './nav';
+  import { chordFor, tip } from './labels';
+  import { updates } from './updates.svelte';
 
   let { waiting }: { waiting: number } = $props();
 
@@ -23,8 +24,6 @@
 
   const home = $derived(ui.view === 'overview' && !ui.settings);
   const list = $derived(home && !ui.page);
-  const terminals = $derived(!ui.view && !ui.settings);
-  const count = $derived(sidebarRows().length);
 </script>
 
 <header class="app-header" class:lights data-tauri-drag-region data-testid="app-header">
@@ -46,17 +45,6 @@
       >{t('Home')}{#if waiting && !list}
         <span class="count needs k-num" data-testid="header-home-count">{waiting}</span>{/if}</button
     >
-    <button
-      type="button"
-      class="tab"
-      aria-current={terminals ? 'page' : undefined}
-      title={tip(t('Terminals'), 'project.goto.1')}
-      data-testid="header-terminals"
-      onclick={() => {
-        flushJump();
-        openTerminals();
-      }}>{t('Terminals')} <span class="count k-num">{count}</span></button
-    >
     {#if ui.settings}
       <span class="tab here" aria-current="page" data-testid="header-settings">{t('Settings')}</span>
     {/if}
@@ -76,6 +64,27 @@
     data-testid="header-new"
     onclick={() => void dispatch('capture.open')}>{t('New work')}</Button
   >
+  {#if updates.banner}
+    <button
+      type="button"
+      class="update"
+      aria-label={t('Update ready · Restart')}
+      title={t('Kelta {version} is installed. Restart to use it.', { version: updates.banner })}
+      data-testid="header-update"
+      onclick={() => void dispatch('app.restart')}
+      ><Icon name={ICON_FOR.restart} size={16} /><span class="label">{t('Update ready · Restart')}</span
+      ></button
+    >
+  {/if}
+  <IconButton
+    icon={ICON_FOR.settings}
+    label={t('Settings')}
+    chord={chordFor('settings.open')}
+    size="sm"
+    active={ui.settings !== null}
+    data-testid="header-settings-open"
+    onclick={() => void dispatch('settings.open')}
+  />
 </header>
 
 <style>
@@ -165,8 +174,30 @@
     text-overflow: ellipsis;
   }
 
+  .update {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s2);
+    flex: none;
+    height: var(--k-h-control-sm);
+    padding: 0 var(--k-s3);
+    border: 1px solid var(--rule-control);
+    border-radius: var(--k-r-button);
+    background: var(--surface-2);
+    color: var(--ink-1);
+    font: var(--type-meta);
+    cursor: pointer;
+  }
+
+  @media (max-width: 899px) {
+    .update .label {
+      display: none;
+    }
+  }
+
   .tab:focus-visible,
-  .find:focus-visible {
+  .find:focus-visible,
+  .update:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }

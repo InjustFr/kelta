@@ -10,7 +10,7 @@ const rgb = (hex: string): string =>
 async function swatch(page: Page, id: string): Promise<string> {
   await page.evaluate(() => (window.__kelta!.stores.ui.settings = null));
   return page
-    .locator(`[data-testid="sidebar-tab"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
+    .locator(`[data-testid="sidebar-session"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
     .first()
     .evaluate((el) => getComputedStyle(el).stroke);
 }

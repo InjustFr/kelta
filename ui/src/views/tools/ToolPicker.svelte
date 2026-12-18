@@ -4,8 +4,9 @@
   import type { SheetProps } from '$app/registry';
   import type { ToolCheck, ToolInfo } from '$lib/gen';
   import * as ipc from '$lib/ipc/commands';
-  import { projects, tools, ui } from '$lib/stores';
+  import { projects, tools } from '$lib/stores';
   import { fold } from '$lib/text';
+  import { pageTab } from '../../shell/nav';
   import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
   import EmptyState from '$lib/ui/EmptyState.svelte';
@@ -53,7 +54,7 @@
   async function open(t: ToolInfo): Promise<void> {
     if (!projectId) return;
     if (
-      ui.view !== null ||
+      !pageTab() ||
       ((t.needs_project || t.scope === 'project') && projectId === (projects.home?.id ?? 'home'))
     ) {
       onclose();

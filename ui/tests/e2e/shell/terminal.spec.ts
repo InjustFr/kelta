@@ -328,9 +328,9 @@ test.describe('terminal pane', () => {
     const badge = page.getByTestId('view-header').getByTestId('hooks-badge');
     await expect(badge).toContainText('Live status off');
     await expect(page.getByText('Live status off')).toHaveCount(1);
-    const tabs = await page.getByTestId('sidebar-tab').count();
+    const tabs = await page.getByTestId('sidebar-session').count();
     await badge.getByRole('button', { name: 'Fix' }).click();
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(tabs + 1);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(tabs + 1);
   });
 
   test('theme changes re-theme terminals and push the palette to Rust', async ({ page }) => {
@@ -455,7 +455,7 @@ test.describe('terminal pane', () => {
     await expect(page.getByText('boom from diagnostics')).toBeVisible();
     await expect(page.getByTestId('view-header')).toBeVisible();
     await page.getByRole('button', { name: 'Close pane' }).last().click();
-    await page.getByTestId('sidebar-tab').first().click();
+    await page.getByTestId('sidebar-session').first().click();
     await waitForAttached(page, 2);
   });
 });

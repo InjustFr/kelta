@@ -4,7 +4,7 @@ import type { ProjectId } from '$lib/gen';
 import { projects, tickets, toasts, ui } from '$lib/stores';
 import { ticketKey } from '$lib/stores/tickets.svelte';
 
-import { activateProject, openView } from '../../shell/nav';
+import { openView } from '../../shell/nav';
 import { globalContent, openContent } from '../work/nav';
 
 // `#12` badges: GitHub/GitLab/Gitea name tickets `repo#12`, Redmine uses the bare `12`.
@@ -19,7 +19,7 @@ export async function openLinkedTicket(
   projectId: ProjectId | null,
   repo: string,
 ): Promise<void> {
-  const tv = ui.view !== null ? globalContent('tickets') : null;
+  const tv = ui.view !== 'overview' ? globalContent('tickets') : null;
   const loaded =
     tv?.kind === 'tickets' &&
     tickets
@@ -43,7 +43,6 @@ export async function openLinkedTicket(
         ? projectId
         : (hit.project_ids[0] ?? projectId ?? projects.activeId);
     if (!target) return;
-    await activateProject(target);
     await openContent(target, { kind: 'ticket_detail', ticket: hit.ticket.ref }, { placement: 'new_tab' });
   } catch (err) {
     toasts.error(err, t('Opening {key}', { key }));

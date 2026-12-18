@@ -77,7 +77,7 @@ describe('lastMessage', () => {
 
 describe('openPage', () => {
   it('keys the page by row id with key and title', () => {
-    openPage({ id: 'x', key: 'SHOP-142', title: 'Rate-limit login' });
+    openPage({ id: 'x', key: 'SHOP-142', title: 'Rate-limit login', session: null, item: null, run: null });
     expect(ui.page).toEqual({ id: 'x', title: 'SHOP-142 Rate-limit login' });
   });
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS, toShopPage } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -692,7 +692,7 @@ test('after a restart only the sessions a tab still holds are on Home, and a clo
   for (const id of orphans) await expect(row(page, id)).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Terminals/ }).click();
-  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click({ button: 'middle' });
+  await page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]').click({ button: 'middle' });
   await page.getByTestId('header-home').click();
   await expect(row(page, shell)).toHaveCount(0);
   await expect(row(page, tool)).toHaveCount(0);
@@ -760,7 +760,7 @@ test('the selected row survives a visit to Terminals and ⌘0', async ({ page })
   const all = await laneRowIds(page);
   for (let i = 0; i < 3; i++) await page.keyboard.press('j');
   await expect(row(page, all[3]!)).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await expect(pane(page)).toHaveCount(0);
   await page.keyboard.press(HOME);
   await expect(listbox(page)).toBeFocused();
@@ -789,7 +789,7 @@ test('an opened "N done today" fold stays open across Terminals and ⌘0', async
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
   await expect(fold).toHaveAttribute('aria-label', /shown$/);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await page.keyboard.press(HOME);
   await expect(fold).toHaveAttribute('aria-label', /shown$/);
   await expect(done).toHaveCount(n);
@@ -896,7 +896,7 @@ for (const pointer of [false, true]) {
         mock.emit({ type: 'session.updated', session: structuredClone(s) });
       }
     });
-    await page.getByTestId('header-terminals').click();
+    await toShopPage(page);
     await expect(pane(page)).toHaveCount(0);
     await page.evaluate(() => {
       window.__keltaMock!.delay('workflow_runs_recent', 500);
@@ -920,7 +920,7 @@ test('the restored selection is scrolled into view on a short window', async ({ 
   const last = all.at(-1)!;
   for (let i = 0; i < all.length - 1; i++) await page.keyboard.press('j');
   await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await page.keyboard.press(HOME);
   await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
   await expect(row(page, last)).toBeInViewport();
@@ -1148,7 +1148,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await expect(page.getByTestId('home-list').locator('[aria-selected="true"]')).toHaveCount(1);
   await expect(listbox(page)).toBeFocused();
   await page.waitForTimeout(3100);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
@@ -1275,7 +1275,7 @@ test('since you looked: a visit with nothing new still records the looked-at tim
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
   await expect.poll(async () => (await callsOf(page, 'work_since')).length).toBeGreaterThan(0);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('kelta.since.v1'))).not.toBeNull();
   expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
 });
@@ -1306,7 +1306,7 @@ test('since you looked: leaving Home within 3 s with the line collapsed marks no
   await page.getByTestId('header-home').click();
   const line = page.getByTestId('home-since-line');
   await expect(line).toHaveText(/^Since \d\d:\d\d: 1 merged, 1 failed\s*$/);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await page.getByTestId('header-home').click();
   await expect(line).toBeVisible();
   expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
@@ -1903,7 +1903,7 @@ test('the right column holds Since you looked when there are events, then New wo
     );
   expect(await order()).toEqual(['home-new-work-panel', 'home-projects']);
   expect((await side(page).boundingBox())!.width).toBe(332);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await pushEvents(page, 2);
   await page.getByTestId('header-home').click();
   await expect(page.getByTestId('home-since')).toBeVisible();

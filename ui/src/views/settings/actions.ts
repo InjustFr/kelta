@@ -4,7 +4,7 @@ import type { JsonValue } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 import { toasts, sessions, ui } from '$lib/stores';
 
-import { activateProject } from '../../shell/nav';
+import { revealSession } from '../../shell/nav';
 
 import { SettingsEditor } from './lib/editor.svelte';
 
@@ -118,7 +118,7 @@ registerAction('claude.setup', async () => {
   try {
     const info = await ipc.claudeSetup();
     sessions.upsert(info);
-    await activateProject(info.project_id);
+    await revealSession(info.id);
   } catch (err) {
     toasts.error(err, t('Could not start the setup with Claude'));
   }

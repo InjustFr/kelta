@@ -758,7 +758,7 @@ impl PluginHost {
         let core = self.core_or_err()?;
         let session_project = session.as_ref().and_then(|s| core.session_get(s)).map(|s| s.project_id);
         if let Some(p) = project.clone().or_else(|| session_project.clone()) {
-            core.ctl(kelta_proto::ctl::CtlCommand::FocusProject { id: p }).await?;
+            core.ctl(kelta_proto::ctl::CtlCommand::FocusProject { id: p, work_item_id: None }).await?;
         }
         if let (Some(s), Some(p)) = (session, session_project.or(project)) {
             core.layout_open(

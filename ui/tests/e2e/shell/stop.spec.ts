@@ -12,7 +12,7 @@ test('sidebar menu: Stop interrupts with no confirm and the tab shows no state w
   page,
 }) => {
   await boot(page);
-  const tab = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]').first();
+  const tab = page.locator('[data-testid="sidebar-session"][data-project-id="shop"]').first();
   const item = (name: RegExp) =>
     page.getByRole('menuitem').filter({ has: page.locator('.label', { hasText: name }) });
   await tab.click({ button: 'right' });

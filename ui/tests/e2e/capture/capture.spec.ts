@@ -125,7 +125,7 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
     for (const name of ['Fix the login flake', 'Rewrite the invoice totals so that', 'Bump deps']) {
       const row = page
-        .locator('[data-testid="sidebar-tab"][data-project-id="shop"]')
+        .locator('[data-testid="sidebar-session"][data-project-id="shop"]')
         .filter({ hasText: name });
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute('data-state', 'working');

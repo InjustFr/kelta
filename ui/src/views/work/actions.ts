@@ -14,15 +14,16 @@ import {
   workStartClaude,
   workStartNow,
 } from '$lib/ipc/commands';
-import { layout, projects, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
+import { layout, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
 import { reviewKey } from '$lib/stores/reducers';
 
 import { prompts } from '../../shell/confirm.svelte';
-import { currentTab, focusedSession, hasInfo, revealSession } from '../../shell/nav';
+import { currentTab, focusedSession, hasInfo, panesOnScreen, revealSession } from '../../shell/nav';
 import {
   askClaudeToResolve,
   fixChecks,
   fixItem,
+  focusedWorkItem as focusedWorkItemId,
   forcePushItem,
   openConflicts,
   pushItem,
@@ -499,8 +500,7 @@ export async function runPrimary(item: WorkItem): Promise<void> {
 }
 
 export function focusedWorkItem(): WorkItem | null {
-  if (ui.view || !projects.activeId) return null;
-  const id = currentTab()?.work_item_id;
+  const id = focusedWorkItemId();
   return id ? work.get(id) : null;
 }
 
@@ -521,7 +521,7 @@ registerAction('work.menu', async (args) => {
 });
 registerAction('work.next', onFocused(runPrimary));
 registerAction('info.toggle', () => {
-  const tab = ui.view ? null : currentTab();
+  const tab = panesOnScreen() ? currentTab() : null;
   if (tab && hasInfo(tab)) info.toggle(tab.id);
   else ui.openOverlay('palette');
 });

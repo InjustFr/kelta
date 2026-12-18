@@ -26,7 +26,7 @@ test('detail w: the run opens a background tab, the toast opens its session', as
   const [run] = await callsOf(page, 'workflow_run');
   expect(run?.args).toMatchObject({ ticket: { key: 'SHOP-151' }, workflow: 'kelta-ticket-pass' });
   await expect(detail).toBeFocused();
-  const tab = page.locator('[data-testid="sidebar-tab"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
+  const tab = page.locator('[data-testid="sidebar-session"]', { hasText: 'kelta-ticket-pass · SHOP-151' });
   await expect(row).toHaveAttribute('title', /kelta-ticket-pass · Starting/);
   await expect(detail.locator('[data-run]')).toContainText('kelta-ticket-pass · Starting');
 
@@ -90,11 +90,11 @@ test("the claimed item adopts the run: opening it moves the run into the item's 
     return { id: w.id, sid: w.run!.session_id! };
   });
   await dispatch(page, 'work.go_claude', { id });
-  const runRow = page.locator('[data-testid="sidebar-tab"]:not([data-work-id])', {
+  const runRow = page.locator('[data-testid="sidebar-session"]:not([data-work-id])', {
     hasText: 'kelta-ticket-pass · SHOP-151',
   });
   await expect(runRow).toHaveCount(0);
-  await expect(page.locator(`[data-testid="sidebar-tab"][data-work-id="${id}"]`)).toHaveCount(1);
+  await expect(page.locator(`[data-testid="sidebar-session"][data-work-id="${id}"]`)).toHaveCount(1);
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);

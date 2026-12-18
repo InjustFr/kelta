@@ -5,7 +5,7 @@ use ts_rs::TS;
 
 use crate::error::KeltaError;
 use crate::hooks::HookPayload;
-use crate::ids::{ProjectId, SessionId};
+use crate::ids::{ProjectId, SessionId, WorkItemId};
 use crate::tracker::TicketRef;
 
 pub const CTL_PROTOCOL_VERSION: u32 = 1;
@@ -34,6 +34,8 @@ pub enum CtlCommand {
     },
     FocusProject {
         id: ProjectId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        work_item_id: Option<WorkItemId>,
     },
     Start {
         ticket: String,

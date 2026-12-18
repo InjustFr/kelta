@@ -3,8 +3,11 @@ import { registerAction, type ActionArgs } from '$lib/actions';
 import type { Feedback, ProjectId, ReviewRef, SessionInfo, Toast, WorkItem, WorkItemId } from '$lib/gen';
 import * as ipc from '$lib/ipc/commands';
 import { isIpcError } from '$lib/ipc/transport';
-import { activeTab } from '$lib/layout';
+import { findTab } from '$lib/layout';
 import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
+
+import { detached } from '../../shell/detached';
+import { pageRow, pageTab } from '../../shell/nav';
 
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once when a toast is built
 const reviewersOf = new Map<WorkItemId, string[]>();
@@ -41,9 +44,11 @@ export function openWorkDialog(p: WorkDialogProps): void {
 }
 
 export function focusedWorkItem(): WorkItemId | null {
-  const pid = projects.activeId;
-  const l = pid ? layout.get(pid) : null;
-  return (l && activeTab(l)?.work_item_id) ?? null;
+  if (detached) {
+    const l = layout.get(detached.project_id);
+    return (l && findTab(l, detached.tab_id)?.work_item_id) ?? null;
+  }
+  return pageTab()?.tab.work_item_id ?? pageRow()?.item?.id ?? null;
 }
 
 function target(args: ActionArgs): WorkItem | null {

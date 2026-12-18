@@ -77,15 +77,15 @@ pub const ACTIONS: &[ActionMeta] = &[
     a!("project.switcher", "Switch project", ["cmd+p"], Some("p"), Global),
     a!("project.open", "Open project…", [], None, Global),
     a!("project.new", "Add project", [], None, Global),
-    a!("project.goto.1", "Terminal 1", ["cmd+1"], Some("1"), Global),
-    a!("project.goto.2", "Terminal 2", ["cmd+2"], Some("2"), Global),
-    a!("project.goto.3", "Terminal 3", ["cmd+3"], Some("3"), Global),
-    a!("project.goto.4", "Terminal 4", ["cmd+4"], Some("4"), Global),
-    a!("project.goto.5", "Terminal 5", ["cmd+5"], Some("5"), Global),
-    a!("project.goto.6", "Terminal 6", ["cmd+6"], Some("6"), Global),
-    a!("project.goto.7", "Terminal 7", ["cmd+7"], Some("7"), Global),
-    a!("project.goto.8", "Terminal 8", ["cmd+8"], Some("8"), Global),
-    a!("project.goto.9", "Terminal 9", ["cmd+9"], Some("9"), Global),
+    a!("project.goto.1", "Session 1", ["cmd+1"], Some("1"), Global),
+    a!("project.goto.2", "Session 2", ["cmd+2"], Some("2"), Global),
+    a!("project.goto.3", "Session 3", ["cmd+3"], Some("3"), Global),
+    a!("project.goto.4", "Session 4", ["cmd+4"], Some("4"), Global),
+    a!("project.goto.5", "Session 5", ["cmd+5"], Some("5"), Global),
+    a!("project.goto.6", "Session 6", ["cmd+6"], Some("6"), Global),
+    a!("project.goto.7", "Session 7", ["cmd+7"], Some("7"), Global),
+    a!("project.goto.8", "Session 8", ["cmd+8"], Some("8"), Global),
+    a!("project.goto.9", "Session 9", ["cmd+9"], Some("9"), Global),
     a!("tool.goto.1", "Open tool 1", ["cmd+alt+1"], None, Global),
     a!("tool.goto.2", "Open tool 2", ["cmd+alt+2"], None, Global),
     a!("tool.goto.3", "Open tool 3", ["cmd+alt+3"], None, Global),
@@ -100,8 +100,8 @@ pub const ACTIONS: &[ActionMeta] = &[
     // `cmd+ctrl` has no Linux twin: `ctrl+<arrow>` is word motion in shells and editors.
     a!("project.next", "Next project", ["cmd+ctrl+]"], linux["ctrl+shift+pagedown"], Some(")"), Global),
     a!("project.prev", "Previous project", ["cmd+ctrl+["], linux["ctrl+shift+pageup"], Some("("), Global),
-    a!("tab.next", "Next tab", ["cmd+shift+]"], Some("n"), Global),
-    a!("tab.prev", "Previous tab", ["cmd+shift+["], Some("N"), Global),
+    a!("tab.next", "Next session", ["cmd+shift+]"], Some("n"), Global),
+    a!("tab.prev", "Previous session", ["cmd+shift+["], Some("N"), Global),
     a!("session.new", "New session", ["cmd+t"], Some("c"), Global),
     a!("session.rename", "Rename session", [], None, Global),
     a!("session.restart", "Restart session", [], None, Global),
@@ -328,7 +328,7 @@ mod tests {
         assert_eq!(find("work.ship").unwrap().prefix, None);
         assert_eq!(find("palette.open").unwrap().label, "Find work");
         assert_eq!(find("overview.open").unwrap().label, "Home");
-        assert_eq!(find("project.goto.1").unwrap().label, "Terminal 1");
+        assert_eq!(find("project.goto.1").unwrap().label, "Session 1");
     }
 
     #[test]

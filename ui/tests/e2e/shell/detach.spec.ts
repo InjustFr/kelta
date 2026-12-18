@@ -29,7 +29,7 @@ test.describe('detached windows', () => {
     expect(call!.args).toMatchObject({ project_id: 'shop' });
     await expect.poll(async () => (await savedTabs(page)).find((t) => t.id === tabId)?.detached).toBe(true);
 
-    await page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tabId}"]`).click();
+    await page.locator(`[data-testid="sidebar-session"][data-tab-id="${tabId}"]`).click();
     await expect(page.getByText('This tab is in its own window')).toBeVisible();
     await page.getByRole('button', { name: 'Move back here' }).click();
     await expect(page.locator(`[data-pane-id="${moved}"]`)).toBeVisible();
@@ -55,7 +55,7 @@ test.describe('detached windows', () => {
     await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
     await expect(page.getByTestId('workspace')).toHaveAttribute('data-project-id', 'shop');
     await waitForAttached(page, 2);
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(0);
     await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Move back to main window' })).toBeVisible();
   });

@@ -2,7 +2,7 @@
 
 Kelta lets a developer take a ticket from their tracker (Jira, Redmine, GitHub Issues, GitLab Issues, Gitea Issues, Linear) and build it in a git worktree with **Claude Code and a terminal editor (nvim) side by side** in built-in terminals; review the PRs/MRs they are asked to review; move tickets; run tools (lazydocker, lazygit, sl web) inside the app; work on **several projects in one window**; extend everything with tools, triggers and plugin screens; configure everything through settings. Open source (MIT). macOS 13+ and Ubuntu 24.04+ (Hyprland, Sway, GNOME). It must be **fast and small** (ARCHITECTURE §13).
 
-Glossary: **Project** = named set of local repos + tracker binding + code-host bindings + defaults. **Session** = one PTY process (Claude, nvim, shell, tool). **Tab** = split layout of panes within a project. **WorkItem** = ticket/review/branch ↔ worktree ↔ branch ↔ sessions ↔ PR link. **Home** = every Claude session and workflow run grouped by project on line tracks, with one decision asked at a time. **Session page** = one piece of work: status, stations, plan, diff and ship panel. **Terminals** = the open tabs and their panes. **New** = quick capture. Queue, Tickets and Pull requests exist only with `app.tracker_views` on (DESIGN §1.2).
+Glossary: **Project** = named set of local repos + tracker binding + code-host bindings + defaults. **Session** = one PTY process (Claude, nvim, shell, tool). **Tab** = split layout of panes within a project. **WorkItem** = ticket/review/branch ↔ worktree ↔ branch ↔ sessions ↔ PR link. **Home** = every Claude session and workflow run grouped by project on line tracks, with one decision asked at a time. **Session page** = one piece of work: status, stations, plan, diff and ship panel. **Panes** = the terminals of a tab, drawn in the centre of its page. **New** = quick capture. Queue, Tickets and Pull requests exist only with `app.tracker_views` on (DESIGN §1.2).
 
 ---
 
@@ -10,7 +10,7 @@ Glossary: **Project** = named set of local repos + tracker binding + code-host b
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ ● ● ●  K  Home  Terminals 4                      Find work ⌘K   + New    │ ← app header, 44px
+│ ● ● ●  K  Home                                   Find work ⌘K   + New    │ ← app header, 44px
 ├──────────────────────────────────────────────────────────────────────────┤
 │ 2 need you, 1 failed, 4 working, 2 done today.                           │
 │ ┌──────────────────────────────────────────────────────────────────────┐ │
@@ -31,9 +31,9 @@ Glossary: **Project** = named set of local repos + tracker binding + code-host b
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **App header** (`AppHeader.svelte`, 44 px; DESIGN §6.3): the mark, **Home** (`⌘0`), **Terminals** with the open-tab count, **Find work** (`⌘K`) and **New** (`⌘N`). Queue, Tickets and Pull requests have no entry there: with the tracker setting on they open from their keys and the palette.
-- **Sidebar** (`Sidebar.svelte`, Terminals only; DESIGN §6.2): one row per open tab across projects (`⌘1`–`⌘9`), a footer with the Claude usage line, "Restart needed" or "Update ready · Restart", and Settings. 264 px by default, 200–360 px by dragging its edge, `rail.toggle` hides it; there is no icon column. A global view renders outside any project and does not change the active project. Kelta reopens on the last place, a global one or a project. Tools are not in the sidebar: a terminal tool opens zoomed in the current tab (§3.5).
-- **View header** (`ViewHeader`, 40 px, top of the content; DESIGN §6.3): under the app header: bare on Home, "Home › {title}" on a session page (bare there too in compact density), and in Terminals the tab's icon or state, the project and branch and at most two controls. With custom decorations the macOS traffic lights sit in the app header and the view header carries Kelta's Linux window buttons (so it is not bare on Home there); with native ones the window title follows the view.
+- **App header** (`AppHeader.svelte`, 44 px; DESIGN §6.3): the mark, **Home** (`⌘0`), **Find work** (`⌘K`), **New** (`⌘N`), **Update ready · Restart** and the Settings gear. Queue, Tickets and Pull requests have no entry there: with the tracker setting on they open from their keys and the palette.
+- **Sessions column** (`Sidebar.svelte`, beside every page; DESIGN §6.2): Home's open rows plus shells, editors and tools in the same order (`⌘1`–`⌘9` click the nth row, nested rows counted), a footer with the Claude usage line and "Restart needed". 264 px by default, 200–360 px by dragging its edge, `rail.toggle` hides it; there is no icon column. A global view renders outside any project and does not change the active project. Kelta opens on Home; a reload returns to the open page. Tools open in the page's tab (§3.5).
+- **View header** (`ViewHeader`, 40 px, top of the content; DESIGN §6.3): under the app header: bare on Home, "Home › {title}" on a session page (bare there too in compact density), and "Home › {title}" on a page with usage, Live status off and Info while panes are drawn. With custom decorations the macOS traffic lights sit in the app header and the view header carries Kelta's Linux window buttons (so it is not bare on Home there); with native ones the window title follows the view.
 - **Switching projects** never stops or pauses sessions; attention keeps updating on Home and in the sidebar. Target ≤ 50 ms warm.
 - **Panes** contain: terminal, web tool, plugin screen, Home (`overview`), the session page (`work_item`), Settings, Diagnostics, and with the tracker setting on Tickets (list/board), Ticket detail, Pull requests, Review detail and Queue (`inbox`). Drag the gutter to resize; zoom a pane; move a pane to its own window (`pane.detach`, #342) and back. A pane gets a label row only when its tab has two or more panes; pane actions are in the palette, the keys and the label row's right-click menu. Closing a pane with a live session asks first: kill the process, move it to the background, or cancel. **Background sessions** stay listed in the palette (Sessions).
 - **Info drawer** (`⌘I`, 320 px, per tab; DESIGN §6.4): the Claude task list, files touched, workflow runs, worktree, model and spend; with the tracker setting on, also Ticket, Changes and Pull request.
@@ -160,12 +160,12 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `palette.open` (label "Find work") | Cmd+K | Ctrl+Shift+K | `:` |
 | `project.switcher` (the palette filtered to projects) | Cmd+P | Ctrl+Shift+P | `p` |
 | `project.open` ("Open project…": the palette listing only closed projects; picking one opens and activates it) | unbound | unbound | |
-| `project.goto.1..9` (label "Terminal N": tab row N of the sidebar across projects; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
+| `project.goto.1..9` (label "Session N": column row N, nested rows counted, also from Home; the id is kept so overrides still apply) | Cmd+1..9 | Ctrl+Shift+1..9 | `1..9` |
 | `tool.goto.1..9` (tool N in config order: opens it zoomed in the current tab, pressed again while in front hides it; a web tool in front goes back with `nav.back`, one that takes a project asks for another project) | Cmd+Alt+1..9 | Ctrl+Alt+Shift+1..9 | |
 | `overview.open` (label "Home") | Cmd+0 | Ctrl+Shift+0 | `0` |
 | `inbox.open` (label "Open Queue"; only with `app.tracker_views` on; on the Queue the chord goes back, FLOW §7) | Cmd+Shift+0 | Ctrl+Alt+Shift+0 | |
 | `project.next` / `project.prev` (the next band's last row; from a global view: first / last project) | Cmd+Ctrl+] / [ | Ctrl+Shift+PageDown / PageUp | `)` / `(` |
-| `tab.next` / `tab.prev` (every sidebar row, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
+| `tab.next` / `tab.prev` (labels "Next session" / "Previous session": every column row except nested ones, across projects) | Cmd+Shift+] / [ | Ctrl+Shift+] / [ | `n` / `N` |
 | `session.new` | Cmd+T | Ctrl+Shift+T | `c` |
 | `pane.split_right` / `pane.split_down` | Cmd+D / Cmd+Shift+D | Ctrl+Shift+D / Ctrl+Alt+Shift+D | `%` / `"` |
 | `pane.focus_left/down/up/right` | Cmd+Opt+←↓↑→ | Ctrl+Alt+Shift+←↓↑→ | `h j k l` / arrows |
@@ -200,7 +200,7 @@ Principles: Linux has one trigger, `keys.linux_modifier` (Settings › Keys, app
 | `terminal.copy` / `terminal.paste` | Cmd+C / Cmd+V | Ctrl+Shift+C / Ctrl+Shift+V | `[` / `]` |
 | `settings.open` | Cmd+, | Ctrl+Shift+, | `,` |
 | `rail.toggle` ("Toggle sidebar": hides or shows the sidebar; no icon column) | Cmd+B | Ctrl+Shift+B | `b` |
-| `app.restart` (the sidebar footer's Update ready · Restart; asks first when a working Claude session would stop) | unbound | unbound | |
+| `app.restart` (the app header's Update ready · Restart; asks first when a working Claude session would stop) | unbound | unbound | |
 | `window.toggle` (global) | via `kelta-ctl toggle` bound in the compositor/system | | |
 
 With `keys.linux_modifier = "super"` the Linux column is the macOS one with Super for Cmd.

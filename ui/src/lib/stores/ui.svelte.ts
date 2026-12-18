@@ -37,12 +37,14 @@ export class UiStore {
   sheets = $state<SheetEntry[]>([]);
   pick = $state<{ placeholder: string; resolve: (id: string | null) => void } | null>(null);
   focused = $state(true);
-  view = $state<GlobalView | null>(null);
+  view = $state<GlobalView>('overview');
   settings = $state<{ section: string | null } | null>(null);
   select = $state<{ view: GlobalView; key: string } | null>(null);
   page = $state<{ id: string; title: string } | null>(null);
   pageTerm = $state(false);
+  pagePanes = $state(false);
   pageRow = $state<string | null>(null);
+  follow = $state<ProjectId | null>(null);
   captureProject = $state<ProjectId | null>(null);
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive listener list

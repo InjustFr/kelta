@@ -79,12 +79,12 @@ describe('Jumplist', () => {
     j.record(loc(1));
     expect(j.step(-1)).toEqual(now);
 
-    ui.view = null;
+    ui.view = 'overview';
     jumplist.list = [view('reviews'), loc(1)];
     jumplist.at = 1;
     navStep(-1);
     expect([ui.view, jumplist.at]).toEqual(['reviews', 0]);
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('loads pre-#270 view entries as GLOBAL places', async () => {
@@ -99,11 +99,52 @@ describe('Jumplist', () => {
   });
 });
 
+describe('stops that are pages', () => {
+  beforeEach(async () => {
+    setTransport(createMockTransport().transport);
+    layout.byProject = {};
+    ui.view = 'overview';
+    ui.page = null;
+    ui.settings = null;
+    await Promise.all([projects.load(), sessions.load(), work.load()]);
+    await layout.ensure('shop');
+  });
+
+  it('back opens the page of an old project stop, and skips a stop whose pane is gone', () => {
+    const tab = currentTab('shop')!;
+    const pane = allPanes(tab.root)[0]!;
+    jumplist.list = [
+      { project: 'shop', tab: tab.id, pane: pane.id },
+      { project: 'shop', tab: tab.id, pane: 'gone' },
+      view('now'),
+    ];
+    jumplist.at = 2;
+    expect(navStep(-1)).toBe(true);
+    expect(jumplist.at).toBe(0);
+    expect(ui.view).toBe('overview');
+    expect(ui.page).not.toBeNull();
+    expect(projects.activeId).toBe('shop');
+  });
+
+  it('a page stop is dead when its row is gone', () => {
+    jumplist.list = [
+      { project: GLOBAL, tab: 'page:nope', pane: 'nope' },
+      { project: GLOBAL, tab: 'page:0199a6b2-0000-7000-8000-000000000001', pane: 'x' },
+      view('now'),
+    ];
+    jumplist.at = 2;
+    expect(navStep(-1)).toBe(true);
+    expect(ui.page?.id).toBe('0199a6b2-0000-7000-8000-000000000001');
+    expect(navStep(-1)).toBe(false);
+    expect(jumplist.at).toBe(1);
+  });
+});
+
 describe('toggleNow (#415)', () => {
   beforeEach(async () => {
     setTransport(createMockTransport().transport);
     layout.byProject = {};
-    ui.view = null;
+    ui.view = 'overview';
     ui.settings = null;
     await Promise.all([projects.load(), sessions.load(), work.load()]);
     await layout.ensure('shop');
@@ -121,7 +162,7 @@ describe('toggleNow (#415)', () => {
     expect(ui.view).toBe('now');
     noteFocus(view('now'));
     toggleNow();
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
     expect(projects.activeId).toBe('shop');
     expect(focusedPane('shop')?.id).toBe(pane.id);
     expect(jumplist.list).toEqual([here, view('now')]);

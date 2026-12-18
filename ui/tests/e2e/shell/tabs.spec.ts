@@ -16,7 +16,7 @@ test('no tab list or tool strip in the view header; a work tab shows its key in 
 test('a sidebar row closes with a middle click, after the tab confirm', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page);
-  const rows = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]');
+  const rows = page.locator('[data-testid="sidebar-session"][data-project-id="shop"]');
   await rows.nth(1).click({ button: 'middle' });
   await page.getByRole('button', { name: 'Close tab, keep sessions' }).click();
   await expect(rows).toHaveCount(2);

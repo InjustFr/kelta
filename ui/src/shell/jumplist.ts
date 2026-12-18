@@ -4,7 +4,9 @@ import { GLOBAL, layout, projects, ui, type GlobalView } from '$lib/stores';
 
 import { GLOBAL_VIEWS } from '../views/work/nav';
 
-import { activateProject, focusPaneById, openView, viewHidden } from './nav';
+import { openPage, rowOfPage } from '../views/home/rows';
+
+import { focusPaneById, openTabPage, openView, viewHidden } from './nav';
 
 export interface JumpLoc {
   project: ProjectId;
@@ -81,30 +83,43 @@ export function flushJump(): void {
   pending = null;
 }
 
+export const PAGE_STOP = 'page:';
+
 function alive(loc: JumpLoc): boolean {
+  if (loc.project === GLOBAL && loc.tab.startsWith(PAGE_STOP))
+    return !!rowOfPage(loc.tab.slice(PAGE_STOP.length));
   if (loc.project === GLOBAL)
     return GLOBAL_VIEWS.includes(loc.tab as GlobalView) && !viewHidden(loc.tab as GlobalView);
   const tab = layout.get(loc.project)?.tabs.find((t) => t.id === loc.tab);
   return !!projects.byId(loc.project)?.open && !!tab && !!findPane(tab.root, loc.pane);
 }
 
-export function navStep(delta: 1 | -1): void {
+export function navStep(delta: 1 | -1): boolean {
   flushJump();
   const from = jumplist.at;
   for (let loc = jumplist.step(delta); loc; loc = jumplist.step(delta)) {
     if (!alive(loc)) continue;
     save();
-    if (loc.project === GLOBAL) return openView(loc.tab as GlobalView);
-    void activateProject(loc.project);
+    if (loc.project === GLOBAL && loc.tab.startsWith(PAGE_STOP)) {
+      const row = rowOfPage(loc.tab.slice(PAGE_STOP.length));
+      if (row) openPage(row);
+      return true;
+    }
+    if (loc.project === GLOBAL) {
+      openView(loc.tab as GlobalView);
+      return true;
+    }
+    if (!openTabPage(loc.project, loc.tab)) continue;
     focusPaneById(loc.project, loc.tab, loc.pane);
-    return;
+    return true;
   }
   jumplist.at = from;
   save();
+  return false;
 }
 
 export function toggleNow(): void {
-  if (ui.view === 'now' && !ui.settings) return navStep(-1);
+  if (ui.view === 'now' && !ui.settings) return void navStep(-1);
   flushJump();
   openView('now');
 }

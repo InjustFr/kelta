@@ -9,7 +9,14 @@ import { activeTab, allPanes, findSession, paneSession } from '$lib/layout';
 import { GLOBAL, layout, projects, sessions, tools, ui } from '$lib/stores';
 
 import { noteFocus } from '../../shell/jumplist';
-import { activateProject, currentTab, focusedPane, focusPaneById, selectTab } from '../../shell/nav';
+import {
+  activateProject,
+  currentTab,
+  focusedPane,
+  focusPaneById,
+  openTabPage,
+  selectTab,
+} from '../../shell/nav';
 import './actions';
 import ToolPicker from './ToolPicker.svelte';
 
@@ -23,6 +30,8 @@ describe('missing tools', () => {
   it('picker shows the install hint when opening fails on a missing binary', async () => {
     const m = setup();
     await tools.load('shop');
+    await Promise.all([projects.load(), sessions.load(), layout.ensure('shop')]);
+    openTabPage('shop', activeTab(layout.get('shop')!)!.id);
     const t = tools.list('shop')[0];
     m.state.tools.find((x) => x.id === t.id)!.installed = false;
     m.failNext('tool_open', { code: 'internal', message: 'spawn failed' });
@@ -56,7 +65,7 @@ describe('missing tools', () => {
 describe('tools.open', () => {
   async function inTab(workItemId: string | null) {
     const m = setup();
-    ui.view = null;
+    ui.view = 'overview';
     layout.byProject = {};
     tools.byProject = {};
     m.state.sessions = m.state.sessions.filter((s) => s.kind.type !== 'tool');
@@ -65,6 +74,8 @@ describe('tools.open', () => {
     const tab = activeTab(m.state.layouts.shop);
     tab!.work_item_id = workItemId;
     await Promise.all([layout.ensure('shop'), tools.load('shop')]);
+    openTabPage('shop', tab!.id, true);
+    ui.pagePanes = true;
     const id = m.state.tools.find((t) => t.kind === 'pty')!.id;
     const open = async (ctx?: object) => {
       await dispatch('tools.open', { tool_id: id, ...(ctx ? { ctx } : {}) });
@@ -156,7 +167,7 @@ describe('tools.open', () => {
     const { open, opens } = await inTab('W1');
     ui.view = 'now';
     await open();
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
     expect(projects.activeId).toBe('home');
     expect(opens()[0].args).toMatchObject({ project_id: 'home', ctx: { work_item_id: null } });
   });
@@ -177,7 +188,7 @@ describe('tools.open', () => {
     expect([ui.overlay, ui.pick!.placeholder]).toEqual(['switcher', `Open ${label} for project…`]);
     ui.resolvePick('billing');
     await done;
-    expect([ui.overlay, ui.view, projects.activeId]).toEqual([null, null, 'billing']);
+    expect([ui.overlay, ui.view, projects.activeId]).toEqual([null, 'overview', 'billing']);
     expect(opens()).toHaveLength(1);
     expect(opens()[0].args).toMatchObject({ project_id: 'billing', ctx: { work_item_id: null } });
   });
@@ -186,9 +197,10 @@ describe('tools.open', () => {
     const { m, id, opens } = await needsProject();
     const label = m.state.tools.find((x) => x.id === id)!.label;
     for (const [view, projectId] of [
-      [null, 'home'],
+      ['overview', 'home'],
       ['now', 'shop'],
     ] as const) {
+      ui.page = null;
       ui.view = view;
       projects.list = projects.list.map((p) => ({ ...p, active: p.id === projectId }));
       await tools.load(projectId);
@@ -245,7 +257,7 @@ describe('tool scope', () => {
     const m = createMockTransport();
     setTransport(m.transport);
     const c = m.controls;
-    ui.view = null;
+    ui.view = 'overview';
     layout.byProject = {};
     tools.byProject = {};
     c.state.sessions = c.state.sessions.filter((s) => s.kind.type !== 'tool');
@@ -260,6 +272,8 @@ describe('tool scope', () => {
       layout.ensure('billing'),
       tools.load('shop'),
     ]);
+    openTabPage('shop', activeTab(layout.get('shop')!)!.id, true);
+    ui.pagePanes = true;
     const open = async (args: object = {}) => {
       await dispatch('tools.open', { tool_id: id, ...args });
       await Promise.all([sessions.load(), layout.flush()]);
@@ -322,7 +336,7 @@ describe('tool scope', () => {
     await dispatch('tools.open', { tool_id: 'sl-web' });
     await layout.load('home');
     expect(opens()[0].args).toMatchObject({ project_id: 'home', placement: 'new_tab' });
-    expect([ui.view, projects.activeId, focusedPane()?.content.kind]).toEqual([null, 'home', 'web']);
+    expect([ui.view, projects.activeId, focusedPane()?.content.kind]).toEqual(['overview', 'home', 'web']);
     noteFocus({ project: 'home', tab: currentTab()!.id, pane: focusedPane()!.id });
     await dispatch('tools.open', { tool_id: 'sl-web' });
     expect(opens()).toHaveLength(1);
