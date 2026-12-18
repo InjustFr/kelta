@@ -14,6 +14,7 @@ import {
   reviews,
   sessions,
   settings,
+  ui,
   work,
   workflowRuns,
 } from '$lib/stores';
@@ -44,11 +45,11 @@ const hostClaude = async (id: string): Promise<void> => {
   s.claude = { ...s.claude!, host: 'terminal' };
   await sessions.load();
 };
-const mount = (id: string) =>
+const mount = (id: string, tabId = 'tab-x') =>
   render(SessionPage, {
     props: {
       projectId: 'shop',
-      tabId: 'tab-x',
+      tabId,
       paneId: 'p',
       content: { kind: 'work_item', id },
       visible: true,
@@ -57,6 +58,24 @@ const mount = (id: string) =>
   });
 
 describe('Session page (work_item pane)', () => {
+  it('a page over Home publishes the id of the row it resolved to; a missing row publishes none', async () => {
+    await workflowRuns.load();
+    const rows = homeRows(Date.now());
+    const byItem = rows.find((r) => r.item && !r.run)!;
+    const expected = [
+      ['wf_f6a7b8c9', 'wf_f6a7b8c9'],
+      ['0199a6b2-0000-7000-8000-000000000001', '0199a6b2-0000-7000-8000-000000000001'],
+      [byItem.item!.id, byItem.id],
+      ['no-such-id', null],
+    ] as const;
+    for (const [id, row] of expected) {
+      const view = mount(id, GLOBAL);
+      await waitFor(() => expect(ui.pageRow).toBe(row));
+      view.unmount();
+      expect(ui.pageRow).toBeNull();
+    }
+  });
+
   it('a work item without a row: header, and Log opens on a failed step; Skip step reruns the saga', async () => {
     mount(item(1).id);
     const log = await screen.findByTestId('story-log');

@@ -34,4 +34,46 @@ describe('sidebar', () => {
     const { sidebar: other } = await import('./sidebar-state.svelte');
     expect(other.width).toBe(250);
   });
+
+  it('beside a page: a narrow window opens the unsaved overlay, a wide one saves collapsed', async () => {
+    const { ui } = await import('$lib/stores');
+    const { viewport } = await import('$lib/ui/viewport.svelte');
+    const { sidebar } = await import('./sidebar-state.svelte');
+    ui.view = 'overview';
+    ui.page = { id: 'x', title: 'x' };
+    viewport.width = 1299;
+    expect(sidebar.shown).toBe(false);
+    sidebar.toggle();
+    expect(sidebar.overlay).toBe(true);
+    expect(sidebar.shown).toBe(true);
+    sidebar.toggle();
+    expect(sidebar.overlay).toBe(false);
+    expect(sidebar.collapsed).toBe(false);
+    expect(localStorage.getItem('kelta.sidebar.v1')).toBeNull();
+
+    viewport.width = 1300;
+    expect(sidebar.shown).toBe(true);
+    sidebar.toggle();
+    expect(sidebar.collapsed).toBe(true);
+    expect(JSON.parse(localStorage.getItem('kelta.sidebar.v1')!)).toMatchObject({ collapsed: true });
+    expect(sidebar.shown).toBe(false);
+  });
+
+  it('the page keeps 1100px: the column takes at most the window minus 1100', async () => {
+    const { ui } = await import('$lib/stores');
+    const { viewport } = await import('$lib/ui/viewport.svelte');
+    const { sidebar } = await import('./sidebar-state.svelte');
+    ui.view = 'overview';
+    ui.page = { id: 'x', title: 'x' };
+    viewport.width = 1440;
+    expect(sidebar.pageWidth).toBe(1440 - 264);
+    sidebar.resize(360);
+    expect(sidebar.pageWidth).toBe(1100);
+    viewport.width = 1500;
+    expect(sidebar.pageWidth).toBe(1500 - 360);
+    viewport.width = 1350;
+    expect(sidebar.pageWidth).toBe(1100);
+    ui.page = null;
+    expect(sidebar.pageWidth).toBe(1350);
+  });
 });

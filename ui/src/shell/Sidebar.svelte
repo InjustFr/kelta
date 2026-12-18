@@ -8,6 +8,7 @@
   import { Icon, IconButton, LineSwatch, Menu, StateIcon, type MenuItem } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
+  import SessionList from './SessionList.svelte';
   import { claudeSlots } from '../views/work/batch.svelte';
   import { canMakeWorkItem } from '../views/work/live';
   import { chordFor, tip } from './labels';
@@ -24,7 +25,7 @@
     tabTitle,
   } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
-  import { SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
+  import { focusPage, SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
   import { runStopItem, stopItems, type Anchor } from './stop.svelte';
   import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
@@ -109,6 +110,14 @@
   }
 
   let nav = $state<HTMLElement>();
+  const onPage = $derived(sidebar.onPage);
+  $effect(() => {
+    if (!sidebar.overlay) return;
+    (
+      nav?.querySelector<HTMLElement>('[aria-current="page"]') ??
+      nav?.querySelector<HTMLElement>('[data-nav]')
+    )?.focus();
+  });
   let dragging = $state(false);
   let dragX = 0;
   const dragKey = {};
@@ -142,6 +151,12 @@
   }
 
   function onNavKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && sidebar.onPage) {
+      e.preventDefault();
+      sidebar.overlay = false;
+      focusPage();
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const items = [...nav!.querySelectorAll<HTMLElement>('[data-nav]')];
     const at = items.indexOf(document.activeElement as HTMLElement);
@@ -154,112 +169,120 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav
   class="sidebar"
-  aria-label={t('Sidebar')}
+  class:overlay={sidebar.overlay}
+  class:beside={onPage}
+  aria-label={onPage ? t('Sessions') : t('Sidebar')}
   data-testid="sidebar"
   style:--w="{sidebar.width}px"
   bind:this={nav}
   onkeydown={onNavKey}
 >
   <div class="body">
-    <ul
-      class="scroll"
-      class:pane-target={listOver && paneDrag.current}
-      data-testid="sidebar-list"
-      ondragover={(e) => {
-        if (!paneDrag.current) return;
-        listOver = !e.defaultPrevented; // a row took it
-        e.preventDefault();
-      }}
-      ondragleave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) listOver = false;
-      }}
-      ondrop={(e) => {
-        listOver = false;
-        const from = paneDrag.current;
-        if (!from) return;
-        e.preventDefault();
-        paneDrag.drop(from.projectId, { tabId: null });
-      }}
-    >
-      {#each rows as r, i (`${r.project}/${r.tab.id}`)}
-        {@const p = projects.byId(r.project)}
-        {@const st = tabState(r.tab)}
-        {@const text = tabTitle(r.tab)}
-        {@const twin = titles.indexOf(text) !== titles.lastIndexOf(text)}
-        {@const active = isFront(r.project, r.tab.id)}
-        <li class:pane-over={rowOver === r.tab.id && paneDrag.current && paneDrag.current.tabId !== r.tab.id}>
-          <button
-            type="button"
-            data-nav
-            class="item"
-            class:active
-            title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
-            aria-label={st
-              ? t('{title}, {project}, {state}', {
-                  title: text,
-                  project: p?.name ?? '',
-                  state: t(STATE_WORD[st]),
-                })
-              : t('{title}, {project}', { title: text, project: p?.name ?? '' })}
-            aria-current={active ? 'page' : undefined}
-            data-testid="sidebar-tab"
-            data-project-id={r.project}
-            data-tab-id={r.tab.id}
-            data-work-id={r.tab.work_item_id ?? undefined}
-            data-state={st ?? undefined}
-            draggable="true"
-            onclick={() => selectRow(r.project, r.tab.id)}
-            onauxclick={(e) => {
-              if (e.button !== 1) return;
-              e.preventDefault();
-              void requestCloseTab(r.project, r.tab.id);
-            }}
-            onmousedown={(e) => {
-              if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
-            }}
-            oncontextmenu={(e) => {
-              e.preventDefault();
-              rowMenu = {
-                project: r.project,
-                tab: r.tab,
-                session: liveSessionsOfTab(r.tab).find((s) => s.kind.type === 'claude') ?? null,
-                x: e.clientX,
-                y: e.clientY,
-              };
-            }}
-            ondragstart={(e) => {
-              rowDrag = { project: r.project, tab: r.tab.id };
-              e.dataTransfer?.setData('text/plain', r.tab.id);
-            }}
-            ondragover={(e) => {
-              if (paneDrag.current?.projectId !== r.project) return;
-              e.preventDefault();
-              rowOver = r.tab.id;
-            }}
-            ondragleave={() => (rowOver = null)}
-            ondrop={(e) => {
-              // A foreign project's pane bubbles to the list, which opens it in a new tab of its own project.
-              if (paneDrag.current?.projectId !== r.project) return;
-              e.preventDefault();
-              rowOver = null;
-              paneDrag.drop(r.project, { tabId: r.tab.id });
-            }}
-            ondragend={(e) => {
-              if (rowDrag && droppedOutside(e)) void detachTab(r.project, r.tab.id);
-              rowDrag = null;
-              rowOver = null;
-            }}
+    {#if onPage}
+      <SessionList {closeProject} />
+    {:else}
+      <ul
+        class="scroll"
+        class:pane-target={listOver && paneDrag.current}
+        data-testid="sidebar-list"
+        ondragover={(e) => {
+          if (!paneDrag.current) return;
+          listOver = !e.defaultPrevented; // a row took it
+          e.preventDefault();
+        }}
+        ondragleave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) listOver = false;
+        }}
+        ondrop={(e) => {
+          listOver = false;
+          const from = paneDrag.current;
+          if (!from) return;
+          e.preventDefault();
+          paneDrag.drop(from.projectId, { tabId: null });
+        }}
+      >
+        {#each rows as r, i (`${r.project}/${r.tab.id}`)}
+          {@const p = projects.byId(r.project)}
+          {@const st = tabState(r.tab)}
+          {@const text = tabTitle(r.tab)}
+          {@const twin = titles.indexOf(text) !== titles.lastIndexOf(text)}
+          {@const active = isFront(r.project, r.tab.id)}
+          <li
+            class:pane-over={rowOver === r.tab.id && paneDrag.current && paneDrag.current.tabId !== r.tab.id}
           >
-            <LineSwatch color={p?.color} />
-            <span class="name">{text}</span>
-            {#if twin}<span class="project" data-testid="sidebar-tab-project">{p?.name}</span>{/if}
-            {#if st}<span class="status" data-testid="sidebar-tab-status" data-mark={STATE_MARK[st]}
-                ><StateIcon state={st} label /></span
-              >{/if}
-          </button>
-        </li>
-      {/each}
-    </ul>
+            <button
+              type="button"
+              data-nav
+              class="item"
+              class:active
+              title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
+              aria-label={st
+                ? t('{title}, {project}, {state}', {
+                    title: text,
+                    project: p?.name ?? '',
+                    state: t(STATE_WORD[st]),
+                  })
+                : t('{title}, {project}', { title: text, project: p?.name ?? '' })}
+              aria-current={active ? 'page' : undefined}
+              data-testid="sidebar-tab"
+              data-project-id={r.project}
+              data-tab-id={r.tab.id}
+              data-work-id={r.tab.work_item_id ?? undefined}
+              data-state={st ?? undefined}
+              draggable="true"
+              onclick={() => selectRow(r.project, r.tab.id)}
+              onauxclick={(e) => {
+                if (e.button !== 1) return;
+                e.preventDefault();
+                void requestCloseTab(r.project, r.tab.id);
+              }}
+              onmousedown={(e) => {
+                if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
+              }}
+              oncontextmenu={(e) => {
+                e.preventDefault();
+                rowMenu = {
+                  project: r.project,
+                  tab: r.tab,
+                  session: liveSessionsOfTab(r.tab).find((s) => s.kind.type === 'claude') ?? null,
+                  x: e.clientX,
+                  y: e.clientY,
+                };
+              }}
+              ondragstart={(e) => {
+                rowDrag = { project: r.project, tab: r.tab.id };
+                e.dataTransfer?.setData('text/plain', r.tab.id);
+              }}
+              ondragover={(e) => {
+                if (paneDrag.current?.projectId !== r.project) return;
+                e.preventDefault();
+                rowOver = r.tab.id;
+              }}
+              ondragleave={() => (rowOver = null)}
+              ondrop={(e) => {
+                // A foreign project's pane bubbles to the list, which opens it in a new tab of its own project.
+                if (paneDrag.current?.projectId !== r.project) return;
+                e.preventDefault();
+                rowOver = null;
+                paneDrag.drop(r.project, { tabId: r.tab.id });
+              }}
+              ondragend={(e) => {
+                if (rowDrag && droppedOutside(e)) void detachTab(r.project, r.tab.id);
+                rowDrag = null;
+                rowOver = null;
+              }}
+            >
+              <LineSwatch color={p?.color} />
+              <span class="name">{text}</span>
+              {#if twin}<span class="project" data-testid="sidebar-tab-project">{p?.name}</span>{/if}
+              {#if st}<span class="status" data-testid="sidebar-tab-status" data-mark={STATE_MARK[st]}
+                  ><StateIcon state={st} label /></span
+                >{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     <div class="footer" data-testid="sidebar-footer">
       {#if usage}
@@ -355,6 +378,17 @@
     border-right: 1px solid var(--k-line);
   }
 
+  .sidebar.beside {
+    width: min(var(--w), 30vw, calc(100vw - 1100px));
+  }
+
+  .sidebar.overlay {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: var(--k-z-drawer);
+    width: min(var(--w), 30vw);
+  }
+
   .body {
     flex: 1;
     min-width: 0;
@@ -374,7 +408,7 @@
     font: inherit;
   }
 
-  .item {
+  .sidebar :global(.item) {
     display: flex;
     align-items: center;
     gap: var(--k-s2);
@@ -389,25 +423,25 @@
     cursor: pointer;
   }
 
-  .item:hover {
+  .sidebar :global(.item:hover) {
     background: var(--k-sign-hover);
   }
 
-  .item.active {
+  .sidebar :global(.item.active) {
     background: var(--k-sign-selected);
   }
 
-  .item:focus-visible,
+  .sidebar :global(.item:focus-visible),
   .edge:focus-visible {
     outline: 2px solid var(--k-focus);
     outline-offset: 1px;
   }
 
-  .item:focus-visible {
+  .sidebar :global(.item:focus-visible) {
     outline-offset: -2px;
   }
 
-  .name {
+  .sidebar :global(.name) {
     flex: 1;
     min-width: 6ch;
     overflow: hidden;
@@ -437,13 +471,13 @@
     color: var(--k-sign-ink-2);
   }
 
-  .scroll {
+  .sidebar :global(.scroll) {
     flex: 1;
     min-height: calc(2 * var(--k-h-sidebar-row));
     overflow: auto;
   }
 
-  ul {
+  .sidebar :global(ul) {
     display: flex;
     flex-direction: column;
     gap: var(--row-gap);
