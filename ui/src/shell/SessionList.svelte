@@ -6,7 +6,7 @@
   import type { ProjectId } from '$lib/gen';
   import { STATE_MARK } from '$lib/state';
   import { ui } from '$lib/stores';
-  import { LineSwatch, Menu, type MenuItem } from '$lib/ui';
+  import { LineSwatch, type MenuItem } from '$lib/ui';
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { type Lane, lanes, openOf, shownState, wordOf } from '../views/home/lanes';
