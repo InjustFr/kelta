@@ -50,7 +50,7 @@
     openOf,
     phrases,
     rowsOf,
-    shownState,
+    runningIn,
     stateTime,
     uncounted,
     type Lane,
@@ -154,7 +154,8 @@
       seen = [];
       return live;
     }
-    const watched = rows.filter((r) => r.terminal != null || r.id === panelId);
+    const heads = new Set(heldBy.values());
+    const watched = rows.filter((r) => r.terminal != null || r.id === panelId || heads.has(r.id));
     seen = [...seen.filter((r) => !watched.some((w) => w.id === r.id)), ...watched];
     const gone = seen.filter(
       (r) =>
@@ -165,7 +166,13 @@
     return lanes(
       [
         ...rows,
-        ...gone.map((r): HomeRow => (r.terminal != null ? r : { ...r, state: 'working', session: null })),
+        ...gone.map((r): HomeRow =>
+          r.terminal != null
+            ? r
+            : heads.has(r.id)
+              ? { ...r, state: 'finished' }
+              : { ...r, state: 'working', session: null },
+        ),
       ],
       rail,
       clock.now,
@@ -201,9 +208,7 @@
           groups: l.groups
             .map((g) => ({
               ...g,
-              running: g.open.filter(
-                (r) => !r.launcher && ['working', 'needs', 'stalled'].includes(shownState(r)),
-              ).length,
+              running: runningIn(g),
               open: narrowed(g.open),
             }))
             .filter((g) => !home.filter || g.open.length),

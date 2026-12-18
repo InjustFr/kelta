@@ -24,6 +24,7 @@ import {
   openOf,
   phrases,
   rowsOf,
+  runningIn,
   shownState,
   stateTime,
   statusOf,
@@ -744,7 +745,7 @@ describe('runs launched by a session, nested under it (#958)', () => {
     expect(ids(ls[0]!.plain)).toEqual(['a', 'r1', 'r2']);
   });
 
-  it('keeps the runs under a launcher inside a group, which does not count them as running', () => {
+  it('keeps the runs under a launcher inside a group, whose header does not count them as running', () => {
     const l = lanes(
       [row({ id: 'h', state: 'working', run: run('Code') }), child('r1', 'h'), child('r2', 'h')],
       PROJECTS,
@@ -752,6 +753,7 @@ describe('runs launched by a session, nested under it (#958)', () => {
     )[0]!;
     expect(l.groups).toHaveLength(1);
     expect(ids(l.groups[0]!.open)).toEqual(['h', 'r1', 'r2']);
+    expect(runningIn(l.groups[0]!)).toBe(1);
   });
 
   it('is not nested when the launcher is not placed or the run is finished', () => {

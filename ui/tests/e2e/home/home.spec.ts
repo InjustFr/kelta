@@ -2072,44 +2072,49 @@ test('finishing a waiting item from its page leaves the page (#944)', async ({ p
 });
 
 const LAUNCHER = 'launcher-958';
+const LAUNCHER_UUID = '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0958';
+const LONG = 'Reconcile the payment retry pipeline so that ledger writes stay idempotent across restarts';
 
-async function launch(page: Page): Promise<void> {
-  await page.evaluate((id) => {
-    const mock = window.__keltaMock!;
-    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
-    const uuid = '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0958';
-    const s = {
-      ...structuredClone(src),
-      id,
-      title: 'Launcher session',
-      name: id,
-      work_item_id: null,
-      status: 'working' as const,
-      hosts_run: false,
-      claude: { ...structuredClone(src.claude!), session_uuid: uuid },
-    };
-    mock.state.sessions.push(s);
-    mock.emit({ type: 'session.updated', session: s });
-    const base = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
-    for (const [run_id, status, outcome] of [
-      ['wf_n1', null, undefined],
-      ['wf_n2', 'failed', 'failed'],
-    ] as const) {
-      const run = {
-        ...structuredClone(base),
-        run_id,
-        session_uuid: uuid,
-        ticket_key: null,
-        title: run_id === 'wf_n1' ? 'Nested working run' : 'Nested failed run',
-        status,
-        outcome,
-        started_at_ms: Date.now() - 60_000,
-        last_activity_ms: Date.now(),
+async function launch(page: Page, long = false): Promise<void> {
+  await page.evaluate(
+    ([id, uuid, long]) => {
+      const mock = window.__keltaMock!;
+      const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+      const s = {
+        ...structuredClone(src),
+        id,
+        title: 'Launcher session',
+        name: id,
+        work_item_id: null,
+        status: 'working' as const,
+        hosts_run: false,
+        claude: { ...structuredClone(src.claude!), session_uuid: uuid },
       };
-      mock.state.workflowRuns.push(run as never);
-      mock.emit({ type: 'workflow.updated', run } as never);
-    }
-  }, LAUNCHER);
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: s });
+      const base = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
+      for (const [run_id, status, outcome] of [
+        ['wf_n1', null, undefined],
+        ['wf_n2', 'failed', 'failed'],
+      ] as const) {
+        const run = {
+          ...structuredClone(base),
+          run_id,
+          session_uuid: uuid,
+          ticket_key: null,
+          title: run_id === 'wf_n1' ? (long ? long : 'Nested working run') : 'Nested failed run',
+          workflow: long && run_id === 'wf_n2' ? `${long.slice(0, 70).replaceAll(' ', '-')}` : base.workflow,
+          status,
+          outcome,
+          started_at_ms: Date.now() - 60_000,
+          last_activity_ms: Date.now(),
+        };
+        mock.state.workflowRuns.push(run as never);
+        mock.emit({ type: 'workflow.updated', run } as never);
+      }
+    },
+    [LAUNCHER, LAUNCHER_UUID, long ? LONG : ''] as const,
+  );
   await expect(row(page, 'wf_n2')).toBeVisible();
 }
 
@@ -2158,6 +2163,7 @@ test('runs a session launched sit muted right under it, in no group, and open th
   await page.keyboard.press('Escape');
   await selectRow(page, row(page, 'wf_n2'));
   await page.keyboard.press('t');
+  await expect(page.locator(`[data-testid="terminal-pane"][data-session-id="${LAUNCHER}"]`)).toBeVisible();
   expect(await callsOf(page, 'outside_jump')).toHaveLength(0);
   await expect(page.getByTestId('toasts')).not.toContainText('Could not reach');
 });
@@ -2186,4 +2192,133 @@ test('Open in the decision panel on a failed nested run opens the run itself (#9
   await page.waitForTimeout(400);
   await panel.getByTestId('decision-option').filter({ hasText: 'Open' }).click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_n2');
+});
+
+test('J and K visit a launcher, then its nested runs, in screen order (#958)', async ({ page }) => {
+  await open(page);
+  await launch(page);
+  const all = await laneRowIds(page);
+  const at = all.indexOf(LAUNCHER);
+  expect(all.slice(at, at + 3)).toEqual([LAUNCHER, 'wf_n2', 'wf_n1']);
+  await selectRow(page, row(page, LAUNCHER));
+  for (const id of all.slice(at + 1, at + 4)) {
+    await page.keyboard.press('j');
+    await expect(row(page, id)).toHaveAttribute('aria-selected', 'true');
+  }
+  for (const id of [all[at + 2]!, all[at + 1]!, LAUNCHER]) {
+    await page.keyboard.press('k');
+    await expect(row(page, id)).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
+test('Find work on a nested run opens the run itself (#958)', async ({ page }) => {
+  await open(page);
+  await launch(page);
+  await page.keyboard.press('Control+Shift+K');
+  await page.getByTestId('palette-input').fill('Nested working run');
+  await page.getByTestId('palette-item').filter({ hasText: 'Nested working run' }).first().click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_n1');
+});
+
+test('a finished run is not nested in "N done today" and opens its own page (#958)', async ({ page }) => {
+  await open(page);
+  await launch(page);
+  await page.evaluate((uuid) => {
+    const mock = window.__keltaMock!;
+    const base = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
+    const run = {
+      ...structuredClone(base),
+      run_id: 'wf_n3',
+      session_uuid: uuid,
+      ticket_key: null,
+      title: 'Nested finished run',
+      status: 'completed',
+      outcome: 'completed',
+      started_at_ms: Date.now() - 120_000,
+      ended_at_ms: Date.now() - 60_000,
+      last_activity_ms: Date.now() - 60_000,
+    };
+    mock.state.workflowRuns.push(run as never);
+    mock.emit({ type: 'workflow.updated', run } as never);
+  }, LAUNCHER_UUID);
+  await lane(page, 'shop').getByTestId('home-fold').click();
+  await expect(row(page, 'wf_n3')).toBeVisible();
+  await expect(row(page, 'wf_n3')).not.toHaveAttribute('data-nested', /.*/);
+  await row(page, 'wf_n3').click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_n3');
+});
+
+for (const [name, size, height] of [
+  ['compact', { width: 900, height: 600 }, 44],
+  ['680px wide', { width: 680, height: 900 }, 44],
+] as const) {
+  test(`a long title and a long workflow name on nested rows ellipsize with nothing cut, ${name} (#958)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await open(page);
+    await launch(page, true);
+    expect(
+      await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+    ).toEqual([height]);
+    await expect(row(page, 'wf_n1')).toHaveAttribute('data-nested', 'true');
+    await expect(row(page, 'wf_n2')).toHaveAttribute('data-nested', 'true');
+    expect(
+      await row(page, 'wf_n1')
+        .locator('.title')
+        .evaluate((e) => e.scrollWidth > e.clientWidth),
+    ).toBe(true);
+    expect(await clippedText(page, 'home-listbox')).toEqual([]);
+  });
+}
+
+test('a held nested run stays under an outside launcher that ends until the hold is released (#958)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    const o = {
+      id: 'out-958',
+      cwd: '/Users/ada/code/shop-web',
+      title: 'Outside launcher',
+      status: 'working' as const,
+      pid: 43,
+      branch: null,
+      ticket: null,
+      preview: null,
+      updated_at: new Date().toISOString(),
+    };
+    mock.state.outside = [...mock.state.outside, o];
+    mock.emit({ type: 'outside.updated', session: o });
+    const base = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
+    const run = {
+      ...structuredClone(base),
+      run_id: 'wf_o1',
+      session_uuid: o.id,
+      ticket_key: null,
+      title: 'Outside child run',
+      status: null,
+      outcome: undefined,
+      started_at_ms: Date.now() - 60_000,
+      last_activity_ms: Date.now(),
+    };
+    mock.state.workflowRuns.push(run as never);
+    mock.emit({ type: 'workflow.updated', run } as never);
+  });
+  await expect(row(page, 'wf_o1')).toHaveAttribute('data-nested', 'true');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await row(page, 'wf_o1').hover();
+  await page.evaluate(() => {
+    const mock = window.__keltaMock!;
+    mock.state.outside = mock.state.outside.filter((x) => x.id !== 'out-958');
+    mock.emit({ type: 'outside.removed', id: 'out-958' });
+  });
+  await page.waitForTimeout(300);
+  const ids = await laneIds(page, 'shop');
+  expect(ids.slice(ids.indexOf('out-958'), ids.indexOf('out-958') + 2)).toEqual(['out-958', 'wf_o1']);
+  await expect(row(page, 'wf_o1')).toHaveAttribute('data-nested', 'true');
+  await page.getByTestId('header-home').hover();
+  await expect(row(page, 'out-958')).toHaveCount(0);
+  await expect(row(page, 'wf_o1')).not.toHaveAttribute('data-nested', /.*/);
 });

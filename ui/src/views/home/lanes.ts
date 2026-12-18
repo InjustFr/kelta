@@ -141,6 +141,9 @@ export interface Lane {
   done: HomeRow[];
 }
 
+export const runningIn = (g: Pick<Group, 'open'>): number =>
+  g.open.filter((r) => !r.launcher && ['working', 'needs', 'stalled'].includes(shownState(r))).length;
+
 export const openOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
   ...l.plain,
   ...l.groups.flatMap((g) => g.open),
