@@ -141,7 +141,10 @@
   const options = $derived.by((): Option[] => {
     const r = cur;
     if (!r || !kind) return [];
-    const open = { label: t('Open'), run: () => void openRow(r) };
+    const open = {
+      label: t('Open'),
+      run: () => void (r.launcher ? dispatch('decision.open', { id: r.id }) : openRow(r)),
+    };
     const item = r.item;
     if (kind === 'review' && item) {
       return [
