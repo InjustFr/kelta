@@ -713,11 +713,42 @@ describe('runs nested under the session that launched them (#958)', () => {
     ['a closed project', () => (projects.list = projects.list.map((p) => ({ ...p, open: false })))],
     ['an unknown session', () => launch({ session_uuid: 'nobody' })],
     ['a finished run', () => launch({ status: 'killed' })],
+    [
+      'an ended plain session',
+      () =>
+        (sessions.byId[PLAIN] = {
+          ...sessions.byId[PLAIN]!,
+          lifecycle: 'exited',
+          status: 'exited',
+          exit_code: 0,
+          status_at_ms: Date.now(),
+        }),
+    ],
   ])('does not nest under %s', (_n, undo) => {
     launch();
     undo();
     dropped.delete('never');
     expect(homeRows().find((x) => x.id === 'wf_n')?.launcher).toBeUndefined();
     dropped.clear();
+  });
+
+  it('names an outside session as the launcher by its uuid', () => {
+    launch({ session_uuid: 'out-958' });
+    sessions.outside = {
+      'out-958': {
+        id: 'out-958',
+        cwd: '/Users/ada/code/shop-web',
+        title: 'Outside launcher',
+        status: 'working',
+        pid: 42,
+        branch: null,
+        ticket: null,
+        preview: null,
+        updated_at: new Date().toISOString(),
+      },
+    };
+    const r = homeRows().find((x) => x.id === 'wf_n')!;
+    expect(r.launcher).toBe('out-958');
+    expect(r.session).toBeNull();
   });
 });
