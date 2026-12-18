@@ -24,6 +24,7 @@ import {
   openOf,
   phrases,
   rowsOf,
+  runningIn,
   shownState,
   stateTime,
   statusOf,
@@ -704,5 +705,110 @@ describe('rows of work waiting for Claude (#944)', () => {
       'Starting',
     ]);
     expect(Object.values(counts([waiting('queued'), waiting('starting')])).every((n) => n === 0)).toBe(true);
+  });
+});
+
+describe('runs launched by a session, nested under it (#958)', () => {
+  const session = (id: string, over: Omit<Partial<HomeRow>, 'project'> & { project?: string | null } = {}) =>
+    row({ id, state: 'working', ...over });
+  const child = (
+    id: string,
+    launcher: string,
+    over: Omit<Partial<HomeRow>, 'project'> & { project?: string | null } = {},
+  ) => row({ id, state: 'working', run: run('Code'), launcher, ...over });
+
+  it('puts the runs right under their launcher in the in-lane order, in no workflow group', () => {
+    const l = lanes(
+      [
+        session('a', { started: NOW - 300 * MIN }),
+        session('b', { started: NOW - 200 * MIN }),
+        child('r1', 'a', { started: NOW - 50 * MIN }),
+        child('r2', 'a', { state: 'failed' }),
+        child('r3', 'a', { started: NOW - 90 * MIN }),
+      ],
+      PROJECTS,
+      NOW,
+    )[0]!;
+    expect(ids(l.plain)).toEqual(['a', 'r2', 'r3', 'r1', 'b']);
+    expect(l.groups).toEqual([]);
+    expect(l.plain.map((r) => r.launcher)).toEqual([undefined, 'a', 'a', 'a', undefined]);
+    expect(phrases(counts(rowsOf(l))).map((p) => p.text)).toEqual(['1 failed', '4 working']);
+  });
+
+  it('sits in the launcher lane when the run belongs to another project or to none', () => {
+    const ls = lanes(
+      [session('a'), child('r1', 'a', { project: 'billing' }), child('r2', 'a', { project: null })],
+      PROJECTS,
+      NOW,
+    );
+    expect(ls.map((l) => l.key)).toEqual(['shop']);
+    expect(ids(ls[0]!.plain)).toEqual(['a', 'r1', 'r2']);
+  });
+
+  it('keeps the runs under a launcher inside a group, whose header does not count them as running', () => {
+    const l = lanes(
+      [row({ id: 'h', state: 'working', run: run('Code') }), child('r1', 'h'), child('r2', 'h')],
+      PROJECTS,
+      NOW,
+    )[0]!;
+    expect(l.groups).toHaveLength(1);
+    expect(ids(l.groups[0]!.open)).toEqual(['h', 'r1', 'r2']);
+    expect(runningIn(l.groups[0]!)).toBe(1);
+  });
+
+  it('is not nested when the launcher is not placed or the run is finished', () => {
+    const ended = session('a', { state: 'finished', at: NOW - MIN });
+    const l = lanes(
+      [ended, child('r1', 'a'), child('r2', 'zzz'), child('r3', 'a', { state: 'finished', at: NOW - MIN })],
+      PROJECTS,
+      NOW,
+    )[0]!;
+    expect(ids(l.groups[0]!.open)).toEqual(['r1', 'r2']);
+    expect(l.groups[0]!.open.every((r) => !r.launcher)).toBe(true);
+    expect(ids(l.done)).toEqual(['r3']);
+  });
+
+  it('keeps a held run under its launcher when it finishes or its launcher ends, and puts a new one last', () => {
+    const rows = [session('a'), child('r1', 'a'), session('b'), child('r2', 'b')];
+    const live = lanes(rows, PROJECTS, NOW)[0]!;
+    const held = ids(openOf(live));
+    const heldBy = new Map([
+      ['r1', 'a'],
+      ['r2', 'b'],
+    ]);
+    const after = [
+      session('a', { state: 'finished' }),
+      child('r1', 'a', { state: 'finished' }),
+      { ...child('r0', 'a'), launcher: 'a' },
+      session('b'),
+      { ...child('r2', 'b'), launcher: undefined },
+    ];
+    const l = lanes(after, PROJECTS, NOW, held, new Map(), heldBy)[0]!;
+    expect(ids(l.plain)).toEqual(['a', 'r1', 'r0', 'b', 'r2']);
+    expect(ids(lanes(after, PROJECTS, NOW)[0]!.plain)).not.toContain('r1');
+  });
+
+  it('sends the runs of a dropped launcher back to their group at once', () => {
+    const l = lanes(
+      [child('r1', 'a', { launcher: undefined })],
+      PROJECTS,
+      NOW,
+      ['a', 'r1'],
+      new Map(),
+      new Map([['r1', 'a']]),
+    )[0]!;
+    expect(ids(l.groups[0]!.open)).toEqual(['r1']);
+  });
+
+  it('orders the decisions as the lanes show them, a nested one at its launcher', () => {
+    const rows = [
+      session('a'),
+      session('b', { state: 'needs' }),
+      child('r1', 'a', { state: 'failed' }),
+      child('r2', 'b', { state: 'failed', project: 'billing' }),
+    ];
+    const screen = openOf(lanes(rows, PROJECTS, NOW)[0]!).filter((r) => kindOf(r));
+    expect(ids(decisions(rows, PROJECTS))).toEqual(ids(screen));
+    expect(ids(screen)).toEqual(['b', 'r2', 'r1']);
   });
 });

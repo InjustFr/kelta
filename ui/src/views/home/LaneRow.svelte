@@ -24,10 +24,11 @@
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf, wordOf } from './lanes';
-  import { isIdle, type HomeRow } from './rows';
+  import { isIdle, kindOf, type HomeRow } from './rows';
 
   interface Props {
     row: HomeRow;
+    launcher?: HomeRow | null;
     selected: boolean;
     target?: boolean;
     time: string;
@@ -36,13 +37,21 @@
     onopen: () => void;
   }
 
-  let { row, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
+  let { row, launcher = null, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
 
   const shown = $derived(shownState(row));
   const word = $derived(wordOf(row));
   const detail = $derived(detailOf(row));
   const track = $derived(trackOf(row));
-  const settled = $derived(track?.state === 'merged' || track?.state === 'released');
+  const muted = $derived(!!launcher && !kindOf(row));
+  const settled = $derived(muted || track?.state === 'merged' || track?.state === 'released');
+  const color = $derived((launcher ?? row).project?.color);
+  const label = $derived.by(() => {
+    if (!launcher || !row.run) return '';
+    const step = track?.station ?? row.run.phase;
+    const own = row.project && row.project.id !== launcher.project?.id ? row.project.name : '';
+    return [row.run.workflow, step && step !== 'Other' ? step : '', own].filter(Boolean).join(', ');
+  });
 
   let tip = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,6 +71,9 @@
   class="row"
   class:selected
   class:target
+  class:nested={!!launcher}
+  class:muted
+  data-nested={!!launcher || undefined}
   data-testid="home-row"
   data-id={row.id}
   data-lane
@@ -70,7 +82,7 @@
   data-dormant={((row.terminal != null || isIdle(row)) && row.session?.lifecycle === 'dormant') || undefined}
   data-target={target || undefined}
   data-project={row.project?.id}
-  style:--trunk-end={track || row.run ? undefined : 4}
+  style:--trunk-end={track || (row.run && !launcher) ? undefined : 4}
   aria-selected={selected}
   onclick={() => {
     onselect();
@@ -78,19 +90,20 @@
     dropRepeatClicks();
   }}
 >
-  <LineTrunk color={row.project?.color} dim={settled} />
+  <LineTrunk {color} dim={settled} />
   <span
     class="title"
     role="presentation"
     onpointerenter={() => hover(true)}
     onpointerleave={() => hover(false)}
-    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}{#if track}<span
+    >{#if row.key}<span class="key">{`${row.key} `}</span>{/if}{row.title}{#if track && !launcher}<span
         class="k-visually-hidden">, {row.run?.workflow}, {track.station}</span
       >{/if}</span
   >
+  {#if label}<span class="label">{label}</span>{/if}
   {#if track}
-    <LineTrack color={row.project?.color} compact={compact.current} lane {...track} />
-  {:else if row.run}
+    <LineTrack {color} compact={compact.current} lane {...track} />
+  {:else if row.run && !launcher}
     <span class="phase">{row.run.phase}</span>
   {/if}
   <span class="status">
@@ -103,6 +116,9 @@
         >{/if}{#if detail}<span class="detail">{word ? ', ' : ''}{detail}</span>{/if}{/if}
   </span>
   <span class="time k-num">{time}</span>
+  {#if launcher}<span class="k-visually-hidden"
+      >, {t('launched by {session}', { session: launcher.title })}</span
+    >{/if}
   {#if tip}<span class="tip" role="tooltip">{row.key ? `${row.key} ` : ''}{row.title}</span>{/if}
 </button>
 
@@ -151,6 +167,29 @@
     grid-row: 1;
     grid-column: 2 / 4;
     align-self: end;
+  }
+  .nested .title {
+    font: var(--type-meta);
+    color: var(--ink-2);
+    padding-left: calc(var(--k-s1) + var(--k-s5));
+  }
+  .label {
+    grid-row: 1;
+    grid-column: 4 / 6;
+    align-self: end;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 var(--k-s2) 0 var(--k-s4);
+    font: var(--type-meta);
+    color: var(--ink-3);
+  }
+  .muted > :global(.k-line-track) {
+    opacity: 0.55;
+  }
+  .muted .word {
+    color: var(--ink-2);
   }
   .row > :global(.k-line-track) {
     grid-row: 2;

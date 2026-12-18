@@ -141,6 +141,9 @@ export interface Lane {
   done: HomeRow[];
 }
 
+export const runningIn = (g: Pick<Group, 'open'>): number =>
+  g.open.filter((r) => !r.launcher && ['working', 'needs', 'stalled'].includes(shownState(r))).length;
+
 export const openOf = (l: Pick<Lane, 'plain' | 'groups'>): HomeRow[] => [
   ...l.plain,
   ...l.groups.flatMap((g) => g.open),
@@ -165,17 +168,29 @@ export function lanes(
   now: number,
   held: readonly string[] | null = null,
   heldIn: ReadonlyMap<string, string> = new Map(),
+  heldBy: ReadonlyMap<string, string> = new Map(),
 ): Lane[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const keep = held ? new Set(held) : null;
   const known = new Set(projects.map((p) => p.id));
+  const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
+  const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
+  const restored = (r: HomeRow) => r.session?.lifecycle === 'dormant';
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const placed = rows.map((r): HomeRow => {
+    const p = byId.get(heldBy.get(r.id) ?? r.launcher ?? '');
+    const nests = !!p && !p.launcher && isOpen(r) && (isOpen(p) || (!sectionIn(p) && restored(p)));
+    const launcher = nests ? p.id : undefined;
+    return launcher === r.launcher ? r : { ...r, launcher };
+  });
   const laneOf = (r: HomeRow) => (r.project && known.has(r.project.id) ? r.project.id : '');
   const make = (key: string, project: ProjectInfo | null): Lane => {
-    const mine = rows.filter((r) => laneOf(r) === key);
-    const isOpen = (r: HomeRow) => r.state !== 'finished' || r.terminal != null || keep?.has(r.id);
-    const ordered = (open: HomeRow[]) => (held ? holdOrder(open.sort(inLane), held) : open.sort(inLane));
-    const sectionIn = (r: HomeRow) => heldIn.get(r.id) ?? sectionOf(r);
-    const restored = (r: HomeRow) => r.session?.lifecycle === 'dormant';
+    const heads = placed.filter((r) => !r.launcher);
+    const mine = heads.filter((r) => laneOf(r) === key);
+    const ordered = (open: HomeRow[]) => {
+      const sort = (rs: HomeRow[]) => (held ? holdOrder(rs.sort(inLane), held) : rs.sort(inLane));
+      return sort(open).flatMap((r) => [r, ...sort(placed.filter((c) => c.launcher === r.id))]);
+    };
     const plain = ordered(mine.filter((r) => !sectionIn(r) && (isOpen(r) || restored(r))));
     const byKey = new Map<string, Group>();
     const finished: HomeRow[] = [];
