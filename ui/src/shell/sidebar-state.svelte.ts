@@ -52,6 +52,12 @@ class SidebarStore {
   }
 
   toggle(): void {
+    if (
+      this.onPage &&
+      this.shown &&
+      document.querySelector('[data-testid="sidebar"]')?.contains(document.activeElement)
+    )
+      focusPage();
     if (this.onPage && !this.wide) {
       this.overlay = !this.overlay;
       return;

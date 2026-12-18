@@ -52,24 +52,35 @@
     x: number;
     y: number;
   } | null>(null);
+  let listMenu = $state<{
+    items: MenuItem[];
+    x: number;
+    y: number;
+    onselect: (id: string) => void;
+  } | null>(null);
   let rowDrag = $state<{ project: ProjectId; tab: string } | null>(null);
   let rowOver = $state<string | null>(null);
   let listOver = $state(false);
 
-  function fallbackActive(): void {
-    const next = railProjects()[0];
-    if (next) void activateProject(next.id);
-  }
-
   async function closeProject(id: ProjectId): Promise<void> {
     const wasActive = projects.activeId === id;
+    const beside = sidebar.onPage;
     try {
       await projects.close(id, false);
     } catch (err) {
       toasts.error(err, t('Project action failed'));
       return;
     }
-    if (wasActive) fallbackActive();
+    if (!wasActive) return;
+    const next = railProjects()[0];
+    if (!next) return;
+    if (!beside) void activateProject(next.id);
+    else
+      try {
+        await projects.activate(next.id);
+      } catch (err) {
+        toasts.error(err, t('Project action failed'));
+      }
   }
 
   function rowMenuItems(project: ProjectId, tab: Tab, session: SessionInfo | null): MenuItem[] {
@@ -179,7 +190,7 @@
 >
   <div class="body">
     {#if onPage}
-      <SessionList {closeProject} />
+      <SessionList {closeProject} onmenu={(m) => (listMenu = m)} />
     {:else}
       <ul
         class="scroll"
@@ -341,6 +352,17 @@
   ></div>
 </nav>
 
+{#if listMenu}
+  <Menu
+    items={listMenu.items}
+    x={listMenu.x}
+    y={listMenu.y}
+    label={t('Row actions')}
+    onselect={listMenu.onselect}
+    onclose={() => (listMenu = null)}
+  />
+{/if}
+
 {#if rowMenu}
   {@const target = rowMenu}
   <Menu
@@ -429,6 +451,13 @@
 
   .sidebar :global(.item.active) {
     background: var(--k-sign-selected);
+  }
+
+  @media (forced-colors: active) {
+    .sidebar :global(.item[aria-current='page']) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .sidebar :global(.item:focus-visible),

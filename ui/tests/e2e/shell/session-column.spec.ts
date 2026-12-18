@@ -145,6 +145,16 @@ test.describe('the column under 1300px', () => {
     await expect(page.getByTestId('session-page')).toBeFocused();
 
     await page.keyboard.press('Control+Shift+B');
+    await expect(current(page)).toBeFocused();
+    await page.keyboard.press('Control+Shift+B');
+    await expect(column(page)).toHaveCount(0);
+    await expect(page.getByTestId('session-page')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('home-listbox')).toBeVisible();
+    await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`).click();
+    await page.keyboard.press('Enter');
+
+    await page.keyboard.press('Control+Shift+B');
     await page.locator('[data-testid="sidebar-session"]:not([aria-current])').first().click();
     await expect(column(page)).toHaveCount(0);
 
@@ -172,6 +182,15 @@ for (const [locale, colorScheme] of [
         'var(--k-sign-failed)',
       ])
         expect(await contrast(page, await cssColor(page, ink), sign)).toBeGreaterThanOrEqual(4.5);
+      await rows(page).first().click({ button: 'right' });
+      const menu = page.getByRole('menu');
+      const bg = await menu.evaluate((e) => getComputedStyle(e).backgroundColor);
+      const ink = await menu
+        .getByRole('menuitem')
+        .first()
+        .evaluate((e) => getComputedStyle(e).color);
+      expect(await contrast(page, ink, bg)).toBeGreaterThanOrEqual(4.5);
+      await page.keyboard.press('Escape');
       await page.getByTestId('sidebar-edge').focus();
       for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowLeft');
       expect(Math.round((await column(page).boundingBox())!.width)).toBe(200);

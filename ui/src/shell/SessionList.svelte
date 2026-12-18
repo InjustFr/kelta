@@ -17,7 +17,13 @@
   import { focusPage, sidebar } from './sidebar-state.svelte';
   import { runStopItem, stopItems } from './stop.svelte';
 
-  let { closeProject }: { closeProject: (id: ProjectId) => Promise<void> } = $props();
+  let {
+    closeProject,
+    onmenu,
+  }: {
+    closeProject: (id: ProjectId) => Promise<void>;
+    onmenu: (m: { items: MenuItem[]; x: number; y: number; onselect: (id: string) => void }) => void;
+  } = $props();
 
   const now = () => clock.now;
   const base = $derived(homeRows(now()).map((r): HomeRow => ({ ...r, at: r.since })));
@@ -30,7 +36,6 @@
   let heldIn = $state(new Map<string, string>());
   let over = $state(false);
   let list = $state<HTMLElement>();
-  let menu = $state<{ row: HomeRow; x: number; y: number } | null>(null);
 
   const hold = (): void => {
     if (held) return;
@@ -48,12 +53,17 @@
   );
   const flat = $derived(groups.flatMap((g) => g.rows.map((r) => r.id)));
 
+  let revealed: string | null = null;
   $effect(() => {
-    void ui.pageRow;
+    const id = ui.pageRow;
     void flat;
-    void tick().then(() =>
-      list?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' }),
-    );
+    if (!id || id === revealed) return;
+    void tick().then(() => {
+      const el = list?.querySelector('[aria-current="page"]');
+      if (!el) return;
+      el.scrollIntoView?.({ block: 'nearest' });
+      revealed = id;
+    });
   });
 
   let focused: string | null = null;
@@ -61,10 +71,16 @@
   $effect(() => {
     const now = flat;
     const gone = focused && !now.includes(focused) ? focused : null;
-    const left = gone ? before.slice(0, before.indexOf(gone)).findLast((id) => now.includes(id)) : null;
+    const at = gone ? before.indexOf(gone) : -1;
+    const left =
+      at < 0
+        ? null
+        : (before.slice(0, at).findLast((id) => now.includes(id)) ??
+          before.slice(at + 1).find((id) => now.includes(id)));
     before = now;
-    if (!gone || document.activeElement !== document.body) return;
+    if (!gone) return;
     focused = null;
+    if (document.activeElement !== document.body) return;
     void tick().then(() => {
       const row = left && list?.querySelector<HTMLElement>(`[data-id="${CSS.escape(left)}"]`);
       if (row) row.focus();
@@ -116,7 +132,12 @@
     focused = (e.target as HTMLElement).dataset.id ?? null;
   }}
   onfocusout={(e) => {
-    if (!list?.contains(e.relatedTarget as Node | null)) queueMicrotask(release);
+    const row = e.target as HTMLElement;
+    if (!list?.contains(e.relatedTarget as Node | null))
+      queueMicrotask(() => {
+        if (row.isConnected && !list?.contains(document.activeElement)) focused = null;
+        release();
+      });
   }}
 >
   {#each groups as g (g.key)}
@@ -144,7 +165,11 @@
               onclick={() => void open(r)}
               oncontextmenu={(e) => {
                 e.preventDefault();
-                if (items(r).length) menu = { row: r, x: e.clientX, y: e.clientY };
+                {
+                  const its = items(r);
+                  const at = { x: e.clientX, y: e.clientY };
+                  if (its.length) onmenu({ items: its, ...at, onselect: (id) => select(r, id, at) });
+                }
               }}
             >
               <LineSwatch color={r.project?.color} />
@@ -163,18 +188,6 @@
     <li class="empty" data-testid="sidebar-empty">{t('No open sessions')}</li>
   {/each}
 </ul>
-
-{#if menu}
-  {@const target = menu}
-  <Menu
-    items={items(target.row)}
-    x={target.x}
-    y={target.y}
-    label={t('Row actions')}
-    onselect={(id) => select(target.row, id, target)}
-    onclose={() => (menu = null)}
-  />
-{/if}
 
 <style>
   .head {

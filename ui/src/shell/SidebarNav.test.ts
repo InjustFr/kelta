@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
@@ -253,5 +253,49 @@ describe('Sidebar beside a page', () => {
     expect(ids(r)).toEqual(before);
     await fireEvent.pointerLeave(r.getByTestId('sidebar-list'));
     await waitFor(() => expect(ids(r)).not.toEqual(before));
+  });
+
+  it('the row menu opens outside the nav, so it keeps its own ink', async () => {
+    const r = await page(SHOP_WORKING);
+    await fireEvent.contextMenu(sess(r, 'wf_f6a7b8c9'));
+    expect(r.getByRole('navigation').contains(r.getByRole('menuitem', { name: /Close project/ }))).toBe(
+      false,
+    );
+  });
+
+  it('Close project on the active project keeps the page open', async () => {
+    const r = await page(SHOP_WORKING);
+    const live = homeRows().find((x) => x.project && !x.project.builtin && !x.run)!;
+    await projects.activate(live.project!.id);
+    await fireEvent.contextMenu(sess(r, live.id));
+    await fireEvent.click(r.getByRole('menuitem', { name: /Close project/ }));
+    await waitFor(() => expect(projects.byId(live.project!.id)?.open).toBe(false));
+    expect(ui.view).toBe('overview');
+    expect(ui.page?.id).toBe(SHOP_WORKING);
+  });
+
+  it('scrolls to the current row when it changes, not on every update', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const r = await page(SHOP_WORKING);
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    mock.state.sessions.find((x) => x.id === BILLING_NEEDS)!.title = 'renamed';
+    await sessions.load();
+    await waitFor(() => expect(sess(r, BILLING_NEEDS).title).toContain('renamed'));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    ui.pageRow = BILLING_NEEDS;
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+  });
+
+  it('a focused row that goes away hands focus to the nearest remaining row, else the page', async () => {
+    const r = await page(SHOP_WORKING);
+    workflowRuns.list = [];
+    await waitFor(() => expect(ids(r).every((id) => !id?.startsWith('wf_'))).toBe(true));
+    const [first, second] = ids(r) as string[];
+    expect(mock.state.sessions.some((x) => x.id === first)).toBe(true);
+    sess(r, first).focus();
+    mock.state.sessions = mock.state.sessions.filter((x) => x.id !== first);
+    await sessions.load();
+    await waitFor(() => expect(document.activeElement).toBe(sess(r, second)));
   });
 });
