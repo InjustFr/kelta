@@ -55,6 +55,7 @@ export interface HomeRow {
   item: WorkItem | null;
   sending?: boolean;
   terminal?: string;
+  launcher?: string;
 }
 export type BaseRow = Omit<HomeRow, 'at'>;
 
@@ -313,7 +314,21 @@ export function homeRows(now = Date.now(), asked = false): BaseRow[] {
     .map((r) => {
       const a = answered.get(answerKey(r));
       return a ? { ...r, state: 'working' as const, sending: a === 'sending' } : r;
-    });
+    })
+    .map((r, _i, all) => nest(r, all));
+}
+
+function nest(r: BaseRow, all: readonly BaseRow[]): BaseRow {
+  if (!isRunRow(r) || r.session || r.state === 'finished') return r;
+  const uuidOf = (x: BaseRow) => (x.session ? x.session.claude?.session_uuid : x.outside?.id);
+  const hosts = all.filter(
+    (x) =>
+      !isRunRow(x) &&
+      uuidOf(x) === r.run!.session_uuid &&
+      (x.state !== 'finished' || x.session?.lifecycle === 'dormant'),
+  );
+  const l = hosts.find((x) => x.state !== 'finished') ?? hosts[0];
+  return l && !l.session?.hosts_run ? { ...r, launcher: l.id } : r;
 }
 
 export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boolean =>
@@ -454,7 +469,21 @@ export function decisions<T extends BaseRow = BaseRow>(
     const i = rail.findIndex((p) => p.id === r.project?.id);
     return i < 0 ? rail.length : i;
   };
-  return rows.filter((r) => kindOf(r)).sort((a, b) => lane(a) - lane(b) || bySection(a, b) || inLane(a, b));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const head = (r: T): T => (r.launcher && (byId.get(r.launcher) as T | undefined)) || r;
+  return rows
+    .filter((r) => kindOf(r))
+    .sort((a, b) => {
+      const x = head(a);
+      const y = head(b);
+      return (
+        lane(x) - lane(y) ||
+        bySection(x, y) ||
+        (x === y ? 0 : inLane(x, y)) ||
+        Number(a !== x) - Number(b !== y) ||
+        inLane(a, b)
+      );
+    });
 }
 
 export async function nextAttention(delta: 1 | -1 = 1): Promise<void> {

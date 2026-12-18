@@ -2032,3 +2032,120 @@ test('finishing a waiting item from its page leaves the page (#944)', async ({ p
   await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByTestId('waiting-centre')).toHaveCount(0);
 });
+
+const LAUNCHER = 'launcher-958';
+
+async function launch(page: Page): Promise<void> {
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const src = mock.state.sessions.find((x) => x.id.endsWith('0001'))!;
+    const uuid = '8d0f1c1e-5c43-4a43-9e57-0b7f3c1a0958';
+    const s = {
+      ...structuredClone(src),
+      id,
+      title: 'Launcher session',
+      name: id,
+      work_item_id: null,
+      status: 'working' as const,
+      hosts_run: false,
+      claude: { ...structuredClone(src.claude!), session_uuid: uuid },
+    };
+    mock.state.sessions.push(s);
+    mock.emit({ type: 'session.updated', session: s });
+    const base = mock.state.workflowRuns.find((r) => r.run_id === 'wf_f6a7b8c9')!;
+    for (const [run_id, status, outcome] of [
+      ['wf_n1', null, undefined],
+      ['wf_n2', 'failed', 'failed'],
+    ] as const) {
+      const run = {
+        ...structuredClone(base),
+        run_id,
+        session_uuid: uuid,
+        ticket_key: null,
+        title: run_id === 'wf_n1' ? 'Nested working run' : 'Nested failed run',
+        status,
+        outcome,
+        started_at_ms: Date.now() - 60_000,
+        last_activity_ms: Date.now(),
+      };
+      mock.state.workflowRuns.push(run as never);
+      mock.emit({ type: 'workflow.updated', run } as never);
+    }
+  }, LAUNCHER);
+  await expect(row(page, 'wf_n2')).toBeVisible();
+}
+
+test('runs a session launched sit muted right under it, in no group, and open that session (#958)', async ({
+  page,
+}) => {
+  await open(page);
+  await launch(page);
+  const ids = await laneIds(page, 'shop');
+  const at = ids.indexOf(LAUNCHER);
+  expect(ids.slice(at, at + 3)).toEqual([LAUNCHER, 'wf_n2', 'wf_n1']);
+  for (const id of ['wf_n1', 'wf_n2']) {
+    await expect(row(page, id)).toHaveAttribute('data-nested', 'true');
+    await expect(row(page, id).locator('xpath=ancestor::*[@data-testid="home-group"]')).toHaveCount(0);
+    await expect(row(page, id)).toHaveAccessibleName(
+      /^Nested (working|failed) run.*launched by Launcher session$/,
+    );
+  }
+  await expect(row(page, LAUNCHER)).not.toHaveAttribute('data-nested', /.*/);
+  await expect(row(page, 'wf_n1').locator('.label')).toContainText('kelta-ticket-pass');
+  expect(
+    await rowsOf(page).evaluateAll((l) => [...new Set(l.map((e) => e.getBoundingClientRect().height))]),
+  ).toEqual([52]);
+  const indent = (id: string) =>
+    row(page, id)
+      .locator('.title')
+      .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
+  expect(await indent('wf_n1')).toBeGreaterThan(await indent(LAUNCHER));
+  const dim = (id: string) =>
+    row(page, id).evaluate((e) => [
+      getComputedStyle(e.querySelector('.lead')!).opacity,
+      getComputedStyle(e.querySelector('[data-testid="line-track"]')!).opacity,
+    ]);
+  expect(await dim('wf_n1')).toEqual(['0.55', '0.55']);
+  expect(await dim('wf_n2')).toEqual(['1', '1']);
+  expect(await clippedText(page, 'home-listbox')).toEqual([]);
+
+  await row(page, 'wf_n1').click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', LAUNCHER);
+  await page.keyboard.press('Escape');
+  await expect(row(page, LAUNCHER)).toHaveAttribute('aria-selected', 'true');
+
+  await selectRow(page, row(page, 'wf_n2'));
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', LAUNCHER);
+  await page.keyboard.press('Escape');
+  await selectRow(page, row(page, 'wf_n2'));
+  await page.keyboard.press('t');
+  expect(await callsOf(page, 'outside_jump')).toHaveLength(0);
+  await expect(page.getByTestId('toasts')).not.toContainText('Could not reach');
+});
+
+test('the failed filter keeps the launcher above a matching nested run and drops its siblings (#958)', async ({
+  page,
+}) => {
+  await open(page);
+  await launch(page);
+  await page.getByTestId('home-headline').locator('[data-bucket="failed"]').click();
+  const ids = await laneIds(page, 'shop');
+  expect(ids.slice(ids.indexOf(LAUNCHER), ids.indexOf(LAUNCHER) + 2)).toEqual([LAUNCHER, 'wf_n2']);
+  expect(ids).not.toContain('wf_n1');
+  await page.keyboard.press('Escape');
+  await expect(row(page, 'wf_n1')).toBeVisible();
+});
+
+test('Open in the decision panel on a failed nested run opens the run itself (#958)', async ({ page }) => {
+  await open(page);
+  await launch(page);
+  const panel = page.getByTestId('decision-panel');
+  for (let i = 0; i < 12 && (await panel.getAttribute('data-id')) !== 'wf_n2'; i++)
+    await panel.getByTestId('decision-next').click();
+  await expect(panel).toHaveAttribute('data-id', 'wf_n2');
+  await expect(page.getByTestId('home-headline')).toContainText('failed');
+  await page.waitForTimeout(400);
+  await panel.getByTestId('decision-option').filter({ hasText: 'Open' }).click();
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', 'wf_n2');
+});

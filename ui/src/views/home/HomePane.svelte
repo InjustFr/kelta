@@ -80,8 +80,11 @@
   const preloadForMorph = () =>
     Promise.race([preloadPage(), new Promise((done) => setTimeout(done, PRELOAD_CAP))]);
 
-  const open = (r: HomeRow): void =>
-    tabId === GLOBAL && r.terminal == null
+  const launcherOf = (r: HomeRow): HomeRow | null =>
+    (r.launcher && all.find((x) => x.id === r.launcher)) || null;
+  const open = (row: HomeRow): void => {
+    const r = launcherOf(row) ?? row;
+    return tabId === GLOBAL && r.terminal == null
       ? morph(
           root?.querySelector<SVGElement>(`#home-row-${CSS.escape(r.id)} [data-testid="line-track"]`),
           async () => {
@@ -93,6 +96,7 @@
           preloadForMorph,
         )
       : void openRow(r);
+  };
 
   const now = () => clock.now;
   const base = $derived([...homeRows(now()), ...terminalRows()]);
@@ -122,6 +126,7 @@
   const openIds = (ls: Lane[]) => ls.flatMap((l) => openOf(l).map((r) => r.id));
   let held = $state<string[] | null>(null);
   let heldIn = $state(new Map<string, string>());
+  let heldBy = $state(new Map<string, string>());
   let over = $state(false);
   let slot = $state<number | null>(null);
   const release = (): void => {
@@ -132,6 +137,11 @@
   const hold = (): void => {
     if (held) return;
     heldIn = new Map(live.flatMap((l) => openOf(l).map((r): [string, string] => [r.id, sectionOf(r)])));
+    heldBy = new Map(
+      live.flatMap((l) =>
+        openOf(l).flatMap((r): [string, string][] => (r.launcher ? [[r.id, r.launcher]] : [])),
+      ),
+    );
     held = openIds(live);
     slot = decision?.measure() ?? 0;
   };
@@ -161,6 +171,7 @@
       clock.now,
       held,
       heldIn,
+      heldBy,
     );
   });
 
@@ -175,8 +186,12 @@
   const view = $derived(
     settled
       .map((l) => {
-        const narrowed = (rs: HomeRow[]) =>
-          home.filter ? rs.filter((r) => !uncounted(r) && bucketOf(r) === home.filter) : rs;
+        const narrowed = (rs: HomeRow[]) => {
+          if (!home.filter) return rs;
+          const hit = rs.filter((r) => !uncounted(r) && bucketOf(r) === home.filter);
+          const heads = new Set(hit.map((r) => r.launcher));
+          return rs.filter((r) => hit.includes(r) || heads.has(r.id));
+        };
         return {
           ...l,
           words: phrases(counts(rowsOf(l)))
@@ -186,7 +201,9 @@
           groups: l.groups
             .map((g) => ({
               ...g,
-              running: g.open.filter((r) => ['working', 'needs', 'stalled'].includes(shownState(r))).length,
+              running: g.open.filter(
+                (r) => !r.launcher && ['working', 'needs', 'stalled'].includes(shownState(r)),
+              ).length,
               open: narrowed(g.open),
             }))
             .filter((g) => !home.filter || g.open.length),
@@ -340,7 +357,7 @@
         if (cur) open(cur);
       },
       'page.terminal': () => {
-        if (cur) void openRow(cur);
+        if (cur) void openRow(launcherOf(cur) ?? cur);
       },
       'lane.diff': () => {
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
@@ -647,6 +664,7 @@
 {#snippet laneRow(row: HomeRow)}
   <LaneRow
     {row}
+    launcher={launcherOf(row)}
     selected={cur?.id === row.id}
     target={row.id === panelId}
     time={stateTime(clock.now - row.at)}
