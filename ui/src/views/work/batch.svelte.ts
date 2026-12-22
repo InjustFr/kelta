@@ -9,6 +9,17 @@ export interface Marked {
 
 class Batch {
   marked = $state<Record<string, Marked>>({});
+  #panes = 0;
+
+  /** A focused pane that marks tickets registers itself; call the result when it leaves. */
+  show(): () => void {
+    this.#panes++;
+    return () => void this.#panes--;
+  }
+
+  get onScreen(): boolean {
+    return this.#panes > 0;
+  }
 
   has(ref: TicketRef): boolean {
     return ticketKey(ref) in this.marked;

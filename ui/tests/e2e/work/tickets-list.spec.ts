@@ -147,3 +147,42 @@ test("a source's chosen tracker fields show as chips on the row and in the detai
     expect(out, `chips past the title at ${width}px`).toBe(0);
   }
 });
+
+test('mod+Enter in Tickets starts the selected ticket', async ({ page }) => {
+  await openTickets(page);
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('start-work-form')).toBeVisible();
+  await expect.poll(async () => (await callsOf(page, 'work_plan')).length).toBeGreaterThan(0);
+});
+
+test('mod+Enter on Home ignores the ticket selected in Tickets (#887)', async ({ page }) => {
+  await openTickets(page);
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-pane')).toBeVisible();
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('capture')).toBeVisible();
+  expect(await callsOf(page, 'work_plan')).toHaveLength(0);
+});
+
+test('mod+Enter on Home ignores the tickets marked in Tickets (#887)', async ({ page }) => {
+  await openTickets(page);
+  await page.keyboard.press('b');
+  await page.getByTestId('header-home').click();
+  await expect(page.getByTestId('home-pane')).toBeVisible();
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('capture')).toBeVisible();
+  await expect(page.getByTestId('batch-start')).toHaveCount(0);
+});
+
+test('mod+Enter still starts the marked tickets in Tickets and in the Queue', async ({ page }) => {
+  await openTickets(page);
+  await page.keyboard.press('b');
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('batch-start')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('batch-start')).toHaveCount(0);
+  await dispatch(page, 'inbox.open');
+  await expect(page.getByTestId('inbox-pane')).toBeVisible();
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(page.getByTestId('batch-start')).toBeVisible();
+});

@@ -432,6 +432,10 @@
     return () => selectTicket(null, null);
   });
 
+  $effect(() => {
+    if (focused) return batch.show();
+  });
+
   let vlist = $state<{ scrollToIndex(i: number): void }>();
   $effect(() => {
     if (mode === 'list') {
