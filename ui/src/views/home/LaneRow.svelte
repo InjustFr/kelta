@@ -85,6 +85,7 @@
   data-project={row.project?.id}
   style:--trunk-end={track || (row.run && !launcher) ? undefined : 4}
   aria-selected={selected}
+  aria-label={confirm ?? undefined}
   onclick={() => {
     onselect();
     onopen();

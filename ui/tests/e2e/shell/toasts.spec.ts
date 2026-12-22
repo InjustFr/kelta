@@ -215,6 +215,7 @@ async function expectWholeConfirm(page: Page, row: Locator, ellipsized: string[]
     ];
   });
   expect(cut).toEqual(ellipsized);
+  await expect(row).toHaveAccessibleName((await confirm.locator('.q').textContent())!);
   expect(await covered(page, '[data-testid="inline-confirm"] > *')).toEqual([]);
 }
 
