@@ -2,6 +2,29 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.37.0](https://github.com/InjustFr/kelta/compare/v1.36.4...v1.37.0) (2026-12-22)
+
+### Features
+
+* **ui:** ? lists every key of Home and the session page, and Find work puts Open settings first ([#978](https://github.com/InjustFr/kelta/issues/978)) ([c3a8a0e](https://github.com/InjustFr/kelta/commit/c3a8a0e0b0bd52e7025a93a034eee4cb9f988ec5))
+* **ui:** a left column on the session page lists the running sessions ([#963](https://github.com/InjustFr/kelta/issues/963)) ([59a13fa](https://github.com/InjustFr/kelta/commit/59a13fadfaf420ba8a117dbd167ba57619e52607))
+* **ui:** after Start the new work is selected and one chord starts and opens it ([#970](https://github.com/InjustFr/kelta/issues/970)) ([269836e](https://github.com/InjustFr/kelta/commit/269836e72356aa1c2cabff9dd3fcfd2d1e76e062))
+* **ui:** nest workflow runs under the session that launched them on Home ([#964](https://github.com/InjustFr/kelta/issues/964)) ([2906355](https://github.com/InjustFr/kelta/commit/2906355be555e250e500a4e36ac3a96ac29bee27)), closes [#958](https://github.com/InjustFr/kelta/issues/958)
+* **ui:** remove the Terminals section, everything opens through its work page ([#965](https://github.com/InjustFr/kelta/issues/965)) ([41fc8c4](https://github.com/InjustFr/kelta/commit/41fc8c4ed35c2991c308aa6e56601940e595d8f5))
+
+### Bug Fixes
+
+* **core:** keep Claude sessions through a broken project file or a dead keltad ([#955](https://github.com/InjustFr/kelta/issues/955)) ([4dbc22d](https://github.com/InjustFr/kelta/commit/4dbc22df6a47a4f18baafb41a120879eb4754a8a))
+* **desktop:** wait for notification clicks off the runtime's blocking pool ([#968](https://github.com/InjustFr/kelta/issues/968)) ([feaa9fc](https://github.com/InjustFr/kelta/commit/feaa9fc792c357fc2357cb8cf92d9238cd74285f))
+* **ui:** ⌘↩ away from Tickets and the Queue no longer starts marked tickets ([#977](https://github.com/InjustFr/kelta/issues/977)) ([56eaed6](https://github.com/InjustFr/kelta/commit/56eaed60227383142678f62dadf434ad80ca54a6))
+* **ui:** align the Home station track with the project line ([#961](https://github.com/InjustFr/kelta/issues/961)) ([b5e8a6c](https://github.com/InjustFr/kelta/commit/b5e8a6c6124d591fd57a1f1524364eb8fca7d655))
+* **ui:** capture says what it starts and names the run row after the ticket ([#969](https://github.com/InjustFr/kelta/issues/969)) ([3379440](https://github.com/InjustFr/kelta/commit/3379440f93ea8a69ba5d8b7d5fedb2eb7b09d5fa))
+* **ui:** Esc closes the New work sheet after Start now ([#975](https://github.com/InjustFr/kelta/issues/975)) ([66f179b](https://github.com/InjustFr/kelta/commit/66f179b97dde60fd26845e3523a9d9515078a71f))
+* **ui:** Esc still closes a sheet when its focused button goes away ([#979](https://github.com/InjustFr/kelta/issues/979)) ([1427675](https://github.com/InjustFr/kelta/commit/1427675ceeda4ddb1f35a5ac6a03a79c786d05c8))
+* **ui:** the palette keeps the selected row when its list updates ([#974](https://github.com/InjustFr/kelta/issues/974)) ([d3d2704](https://github.com/InjustFr/kelta/commit/d3d270406b03d3e2574446f170358541a2721247))
+* **work:** keep a held message and a new claim that overlap a link, push or release ([#954](https://github.com/InjustFr/kelta/issues/954)) ([e8e0a44](https://github.com/InjustFr/kelta/commit/e8e0a443ddb19678ec81da64fd21aecd9fb66ba6))
+* **work:** keep a held message when the journal is saved at the same moment ([#967](https://github.com/InjustFr/kelta/issues/967)) ([f11b608](https://github.com/InjustFr/kelta/commit/f11b608493e0c974f4c28bd0e80053b0136e056b))
+
 ## [1.36.4](https://github.com/InjustFr/kelta/compare/v1.36.3...v1.36.4) (2026-12-11)
 
 ### Bug Fixes
