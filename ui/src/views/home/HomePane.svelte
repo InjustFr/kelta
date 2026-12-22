@@ -515,7 +515,7 @@
   <div
     class="list"
     class:toasted={toasts.list.length > 0}
-    style:--home-word={wordWidth && `${wordWidth}px`}
+    style:--home-word={wordWidth === undefined ? undefined : `${wordWidth + 1}px`}
     data-testid="home-list"
     bind:this={list}
   >
@@ -1029,7 +1029,7 @@
         minmax(
           min(
             var(--home-word, 96px) + var(--k-s4),
-            100% - 88px - var(--k-w-lane-track) - var(--k-w-lane-time)
+            100% - 64px - var(--k-w-lane-track) - var(--k-w-lane-time)
           ),
           1fr
         )

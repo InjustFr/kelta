@@ -112,7 +112,7 @@ function cutWords(page: Page): Promise<string[]> {
     [...document.querySelectorAll<HTMLElement>('[data-testid="home-row"] .status .word')]
       .filter((word) => {
         const w = word.getBoundingClientRect();
-        return w.width === 0 || w.right > word.parentElement!.getBoundingClientRect().right + 0.5;
+        return w.width === 0 || w.right > word.parentElement!.getBoundingClientRect().right + 0.01;
       })
       .map((word) => word.textContent!),
   );
@@ -125,6 +125,7 @@ async function expectWholeWords(page: Page): Promise<void> {
 
 for (const [width, height] of [
   [1440, 900],
+  [1280, 800],
   [1000, 700],
   [900, 600],
 ] as const) {
@@ -158,4 +159,24 @@ test('the longest state word, on a queued row, stays whole while a toast shows (
   await expect(queued).toHaveCount(1);
   await threeToasts(page);
   await expectWholeWords(page);
+});
+
+test('a toast leaves the first-run row in its five columns, with no state word (#973)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    window.__keltaMockInit = (state) => {
+      state.projects = state.projects.filter((p) => p.builtin);
+      state.sessions = [];
+      state.outside = [];
+      state.workflowRuns = [];
+    };
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
+  const sample = page.getByTestId('home-specimen').locator('.sample');
+  const tracks = () => sample.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  await expect(sample).toBeVisible();
+  expect(await tracks()).toBe(5);
+  await threeToasts(page);
+  await expect.poll(tracks).toBe(5);
 });
