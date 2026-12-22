@@ -7,7 +7,7 @@ New work turns a sentence into a Claude session in a new worktree. The same form
 - `new-open` the overlay opens with focus in **What should get done?**; Esc closes and gives focus and view back.
 - `new-project` **Project** select; it follows the row you are on (Home) or the active project; Alt+Up and Alt+Down change it.
 - `new-start` **Start** (Meta+Enter): Claude in a new worktree in that project.
-- `new-ticket` Meta+Shift+Enter files a ticket and hands it to a workflow (needs a ticket source; tracker views).
+- `new-ticket` Meta+Shift+Enter files a ticket and hands it to a workflow (needs a ticket source; tracker views). The overlay's key hint reads "File ticket and run {workflow}" (plain "File ticket" when no workflow takes a ticket), and the Home row is named after the ticket title.
 - `new-log` after Start the log lists what started: "Started Claude in Shop" with its state, or "Waiting for a Claude slot in Shop" with **Start now**, or a start failure.
 - `new-queue` text typed while a start is running is queued, not lost; the field empties and keeps focus.
 - `new-error` an error line with **Open sources** when no ticket source is set up for the ticket path.
@@ -26,6 +26,7 @@ Preconditions: `verify up`. Runnable: `steps/new-work.mjs`; tour part `new-work`
 - **Open.** Press `Meta+N` or click `header-new`: `capture` visible, `#capture-text` focused, placeholder `What should get done?`.
 - **Fill.** `#capture-project` `selectOption('shop')`, type in `#capture-text`.
 - **Start.** `Meta+Enter`: one `capture-log-line` reading `Started Claude in Shop` and `Working`; `calls()` holds one `work_plan` with `source` `{kind: 'branch', task}` and one `work_start`. Handles: `capture-start`, `capture-log-line`.
+- **Ticket.** `Meta+Shift+Enter` in `shop`: `capture-keys` reads `File ticket and run kelta-ticket-pass`; the log reads `Filed SHOP-… in Shop` and `Started kelta-ticket-pass on SHOP-…`; on Home the `home-row` shows the key and the typed first line, not `kelta-ticket-pass · SHOP-…`.
 - **Home panel.** `home-new-work-panel`, ids `#home-capture-text`, `#home-capture-project`.
 
 ## Gotchas

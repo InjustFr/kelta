@@ -3001,6 +3001,7 @@
   "Done: {task}": "Erledigt: {task}",
   "Phases": "Phasen",
   "{start} Start · {ticket} File ticket · {project} Project": "{start} Starten · {ticket} Ticket anlegen · {project} Projekt",
+  "{start} Start · {ticket} File ticket and run {workflow} · {project} Project": "{start} Starten · {ticket} Ticket anlegen und {workflow} ausführen · {project} Projekt",
   "Describe the work first.": "Beschreiben Sie zuerst die Arbeit.",
   "Project: {project}": "Projekt: {project}",
   "Decision": "Entscheidung",
