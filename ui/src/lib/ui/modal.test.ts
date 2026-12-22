@@ -111,6 +111,28 @@ describe.each(['dialog', 'sheet'] as const)('%s keyboard', (kind) => {
   });
 });
 
+it.each([
+  ['removed', (b: HTMLElement) => b.remove()],
+  ['disabled', (b: HTMLElement) => b.setAttribute('disabled', '')],
+])('nested: a %s button of the inner modal keeps the focus in the inner one', async (_, goAway) => {
+  const outer = document.createElement('div');
+  outer.innerHTML = '<div aria-modal="true" tabindex="-1"><button>Move</button></div>';
+  outer.setAttribute('aria-modal', 'true');
+  outer.tabIndex = -1;
+  document.body.append(outer);
+  const inner = outer.querySelector<HTMLElement>('[aria-modal="true"]')!;
+  const move = inner.querySelector('button')!;
+  const closeOuter = focusModal(outer);
+  const closeInner = focusModal(inner);
+  move.focus();
+  goAway(move);
+  await new Promise((r) => setTimeout(r));
+  expect(document.activeElement).toBe(inner);
+  closeInner();
+  closeOuter();
+  outer.remove();
+});
+
 it('⌘↵ and first focus skip a danger-only footer', () => {
   const el = document.createElement('div');
   el.tabIndex = -1;

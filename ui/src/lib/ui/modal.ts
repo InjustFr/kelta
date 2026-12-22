@@ -10,7 +10,8 @@ export function focusModal(el: HTMLElement): () => void {
   const below = previous?.closest<HTMLElement>('[aria-modal="true"]');
   let held: HTMLElement | undefined;
   const hold = (e: FocusEvent): void => {
-    held = el.contains(e.target as Node) ? (e.target as HTMLElement) : undefined;
+    const target = e.target as HTMLElement;
+    held = target.closest('[aria-modal="true"]') === el ? target : undefined;
   };
   const observer = new MutationObserver(() => {
     if (!held || (held.isConnected && !held.matches(':disabled'))) return;
