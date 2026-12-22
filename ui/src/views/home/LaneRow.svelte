@@ -85,6 +85,7 @@
   data-project={row.project?.id}
   style:--trunk-end={track || (row.run && !launcher) ? undefined : 4}
   aria-selected={selected}
+  aria-label={confirm ?? undefined}
   onclick={() => {
     onselect();
     onopen();
@@ -222,18 +223,18 @@
     white-space: nowrap;
     padding-left: var(--k-s4);
   }
-  :global(.list.toasted) .confirming > :is(.title, .label, :global(.k-line-track), .phase, .time) {
+  .confirming > :is(.title, .label, :global(.k-line-track), .phase, .time) {
     display: none;
   }
-  :global(.list.toasted) .confirming > :global(.k-line-trunk) {
+  .confirming > :global(.k-line-trunk) {
     grid-column-end: 2;
   }
-  :global(.list.toasted) .confirming .status {
+  .confirming .status {
     grid-row: 1 / 3;
     grid-column: 2 / -1;
     padding-left: var(--k-s1);
   }
-  :global(.list.toasted) .confirming .status > :global(.k-inline-confirm) {
+  .confirming .status > :global(.k-inline-confirm) {
     flex-direction: column;
     gap: 0;
   }
