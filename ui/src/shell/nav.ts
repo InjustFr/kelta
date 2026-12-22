@@ -493,16 +493,24 @@ async function openTabWindow(projectId: ProjectId, tabId: TabId): Promise<void> 
 
 export async function detachPaneToWindow(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
   let target: TabId | null = null;
+  const shown = isPageTab(projectId, tabId);
   layout.update(projectId, (l) => {
     const r = detachPane(l, { tabId, paneId });
     target = r.tabId;
-    return r.layout;
+    return shown && r.tabId === tabId ? activateTab(r.layout, tabId) : r.layout;
   });
   if (target) await openTabWindow(projectId, target);
 }
 
+const isPageTab = (projectId: ProjectId, tabId: TabId): boolean => {
+  const at = pageTab();
+  return at?.project === projectId && at.tab.id === tabId;
+};
+
 export async function detachTab(projectId: ProjectId, tabId: TabId): Promise<void> {
+  const shown = isPageTab(projectId, tabId);
   layout.update(projectId, (l) => setDetached(l, tabId, true));
+  if (shown) layout.update(projectId, (l) => activateTab(l, tabId));
   await openTabWindow(projectId, tabId);
 }
 

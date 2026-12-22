@@ -13,11 +13,11 @@ afterEach(() => {
 });
 
 describe('AppHeader', () => {
-  it('has no Terminals tab; Update ready · Restart and the Settings gear live here', async () => {
+  it('keeps Update ready · Restart and the Settings gear here, and no other section tab', async () => {
     setTransport(createMockTransport().transport);
     await Promise.all([projects.load(), sessions.load(), work.load()]);
     render(AppHeader);
-    expect(screen.queryByTestId('header-terminals')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Terminals/ })).toBeNull();
     expect(screen.queryByTestId('header-update')).toBeNull();
     expect(screen.getByTestId('header-settings-open').getAttribute('aria-label')).toBe('Settings');
     updates.status = { state: { type: 'ready', version: '9.9.9' } } as typeof updates.status;
