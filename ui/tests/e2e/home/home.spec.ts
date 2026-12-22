@@ -692,6 +692,11 @@ test('after a restart only the sessions a tab still holds are on Home, and a clo
   for (const id of orphans) await expect(row(page, id)).toHaveCount(0);
 
   await row(page, shell).click();
+  await expect
+    .poll(() =>
+      page.evaluate((id) => window.__keltaMock!.state.sessions.find((s) => s.id === id)?.lifecycle, shell),
+    )
+    .toBe('live');
   await page
     .locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]')
     .first()
