@@ -196,7 +196,7 @@ test.describe('new work', () => {
     await page.keyboard.press('Meta+N');
     const keys = page.getByTestId('capture-keys');
     await expect(keys).toContainText('⌘↩ Start');
-    await expect(keys).toContainText('⌘⇧↩ File ticket');
+    await expect(keys).toContainText('⌘⇧↩ File ticket and run kelta-ticket-pass');
     await expect(keys).toContainText('⌥↑/⌥↓ Project');
   });
 
@@ -313,6 +313,12 @@ test.describe('new work', () => {
     }
     await expect(lines.locator('use[href="#i-ticket"]')).toHaveCount(2);
     await expect(lines.locator('use[href="#i-workflow"]')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Meta+0');
+    const rows = page.getByTestId('home-row');
+    await expect(rows.filter({ hasText: 'Ticket 1' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Ticket 2' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'kelta-ticket-pass · SHOP' })).toHaveCount(0);
   });
 
   test('a project without a tracker keeps the text on ⌘⇧↩ and still starts Claude with ⌘↩', async ({

@@ -2972,6 +2972,7 @@
   "Done: {task}": "Terminé : {task}",
   "Phases": "Phases",
   "{start} Start · {ticket} File ticket · {project} Project": "{start} Démarrer · {ticket} Créer un ticket · {project} Projet",
+  "{start} Start · {ticket} File ticket and run {workflow} · {project} Project": "{start} Démarrer · {ticket} Créer un ticket et lancer {workflow} · {project} Projet",
   "Describe the work first.": "Décrivez d'abord le travail.",
   "Project: {project}": "Projet : {project}",
   "Decision": "Décision",
