@@ -73,6 +73,7 @@
   class:target
   class:nested={!!launcher}
   class:muted
+  class:confirming={!!confirm}
   data-nested={!!launcher || undefined}
   data-testid="home-row"
   data-id={row.id}
@@ -219,6 +220,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding-left: var(--k-s4);
+  }
+  :global(.list.toasted) .confirming > :is(:global(.k-line-track), .phase, .time) {
+    display: none;
+  }
+  :global(.list.toasted) .confirming > :global(.k-line-trunk) {
+    grid-column-end: 2;
+  }
+  :global(.list.toasted) .confirming .status {
+    grid-column: 2 / -1;
+    padding-left: var(--k-s1);
   }
   .word {
     font-weight: 600;
