@@ -135,8 +135,13 @@ describe('L9 actions', () => {
   it('work.start with marked tickets opens the batch start instead (#141, #397)', async () => {
     selectTicket({ account: 'jira-acme', key: 'SHOP-151', id: '10151' }, 'shop');
     batch.toggle({ account: 'jira-acme', key: 'SHOP-160', id: '10160' }, 'shop');
+    const leave = batch.show();
     await dispatch('work.start');
     expect(ui.sheet?.key).toBe('start_batch');
+    leave();
+    ui.closeSheet();
+    await dispatch('work.start');
+    expect(ui.sheet?.key).toBe('start_work');
     batch.clear();
     ui.closeSheet();
   });

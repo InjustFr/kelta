@@ -527,6 +527,10 @@
   });
 
   $effect(() => {
+    if (focused) return batch.show();
+  });
+
+  $effect(() => {
     if (focused && !filtering && root && !root.contains(document.activeElement))
       root.focus({ preventScroll: true });
   });

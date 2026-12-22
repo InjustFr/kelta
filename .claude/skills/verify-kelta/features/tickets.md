@@ -12,7 +12,7 @@ The ticket list or board of the project's tracker (Jira, GitHub, ...) with a det
 - `tix-board` the project board: columns (To do, In progress, In review, Done) with counts and cards (key, work badge, title, assignee, priority, tags, age, `...` menu), drag to move a card; opening it scopes Tickets to the project and shows **{project} · Show all projects** (`scope-clear`).
 - `tix-detail` the detail: status chip with its menu, assignee and priority menus, buttons **Start work** / **Resume**, **Move**, **Comment**, **Open PR**, **More**; latest comment, open question, Description, Acceptance, Notes, fields (Assignee, Priority, Sprint, Updated), Comments with **Add a comment**, **Refinement** proposal (**Post as comment**, **Copy**, **Discard**), linked PRs, sub-tasks, tags.
 - `tix-start` **Start work on {key}**: shows unfinished work to finish first, **Start anyway**, **Don't ask again**, progress steps.
-- `tix-batch` mark rows with B or X and **Start marked** (Meta+Enter).
+- `tix-batch` mark rows with B or X and **Start marked** (Meta+Enter). Meta+Enter starts the marks only from Tickets or the Queue; on Home it opens New work.
 - `tix-move` **Move** menu and sheet: statuses, missing fields and choices before the move.
 - `tix-comment` **Comment on {key}** (Markdown, Meta+Enter sends).
 - `tix-workflow` **Run workflow on {key}**: lists workflows such as kelta-ticket-pass.
