@@ -692,6 +692,8 @@ test('after a restart only the sessions a tab still holds are on Home, and a clo
   for (const id of orphans) await expect(row(page, id)).toHaveCount(0);
 
   await row(page, shell).click();
+  await expect(page.getByTestId('terminal-pane')).toHaveCount(2);
+  await expect(page.getByTestId('parked-banner')).toHaveCount(0);
   await page
     .locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]')
     .first()
