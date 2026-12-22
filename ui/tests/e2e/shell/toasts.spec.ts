@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, clippedText, dispatch } from './helpers';
+import { boot, clippedText, dispatch, selectRow, SESSIONS } from './helpers';
 
 const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
+const DROP = 'Control+Shift+Backspace';
 
 async function threeToasts(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -179,4 +180,95 @@ test('a toast leaves the first-run row in its five columns, with no state word (
   expect(await tracks()).toBe(5);
   await threeToasts(page);
   await expect.poll(tracks).toBe(5);
+});
+
+async function selectShopRow(page: Page): Promise<Locator> {
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  const shop = page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`);
+  await selectRow(page, shop);
+  return shop;
+}
+
+function rowBoxes(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="home-row"]')].map((e) => {
+      const b = e.getBoundingClientRect();
+      return `${b.x},${b.y},${b.width},${b.height}`;
+    }),
+  );
+}
+
+async function expectReadableConfirm(page: Page, row: Locator, ellipsized: string[] = []): Promise<void> {
+  await threeToasts(page);
+  const before = await rowBoxes(page);
+  await page.keyboard.press(DROP);
+  const confirm = row.getByTestId('inline-confirm');
+  await expect(confirm).toBeVisible();
+  const cut = await confirm.evaluate((el) => {
+    const edge = el.closest('[data-testid="home-row"]')!.getBoundingClientRect().right;
+    const trunk = el.closest('[data-testid="home-row"]')!.querySelector('[data-testid="line-trunk"] .lead')!;
+    return [
+      ...[...el.querySelectorAll('span')]
+        .filter((c) => c.scrollWidth > c.clientWidth || c.getBoundingClientRect().right > edge)
+        .map((c) => c.className.split(' ')[0]!),
+      ...(trunk.getBoundingClientRect().right > el.getBoundingClientRect().left
+        ? ['struck by the line']
+        : []),
+    ];
+  });
+  expect(cut).toEqual(ellipsized);
+  expect(await covered(page, '[data-testid="inline-confirm"] > *')).toEqual([]);
+  expect(await rowBoxes(page)).toEqual(before);
+}
+
+for (const locale of ['en-US', 'de-DE', 'fr-FR']) {
+  test.describe(`in ${locale}`, () => {
+    test.use({ locale });
+
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 800],
+      [1000, 700],
+      [900, 600],
+    ] as const) {
+      test(`at ${width}x${height} a Home row's drop confirmation stays readable while a toast shows (#985)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        const shop = await selectShopRow(page);
+        await expectReadableConfirm(page, shop);
+      });
+    }
+  });
+}
+
+test('without a toast the drop confirmation leaves the track and the time in place (#985)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const shop = await selectShopRow(page);
+  await page.keyboard.press(DROP);
+  await expect(shop.getByTestId('inline-confirm')).toBeVisible();
+  await expect(shop.locator('.time')).toBeVisible();
+});
+
+test.describe('with a long keyless title in de-DE', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('only the title inside the drop question is cut (#985)', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await page.addInitScript((id) => {
+      window.__keltaMockInit = (state) => {
+        const s = state.sessions.find((x) => x.id === id)!;
+        s.work_item_id = null;
+        s.title = 'Fix the flaky login rate limiter test on CI and on the release runners too';
+      };
+    }, SESSIONS.shopClaude);
+    const shop = await selectShopRow(page);
+    await expectReadableConfirm(page, shop, ['what']);
+    const suffix = shop.getByTestId('inline-confirm').locator('.q > :last-child');
+    await expect(suffix).toHaveText(' verwerfen?');
+    await expect(suffix).toBeInViewport({ ratio: 1 });
+  });
 });

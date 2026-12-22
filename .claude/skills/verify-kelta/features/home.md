@@ -10,7 +10,7 @@ Home is the list of all work, one lane per project, under a headline that counts
 - `home-row` a row: key, title, line track with the dot, status word and detail, age.
 - `home-row-nested` a workflow run launched by a session listed on Home: right under that session's row (`data-nested`), muted (title in smaller grey type, dimmed branch and track), a label `{workflow}, {step}` above its status; a failed or needs-you one keeps its coloured word and undimmed track. Click or Enter opens the launcher's session page, T its terminal; the decision panel's **Open** opens the run's own page. Not nested: runs of a session Kelta spawned to host them, finished runs, and runs whose launcher is not listed.
 - `home-row-waiting` a work row with no Claude session yet: "Waiting for a Claude slot, 2 of 3", "Starting", or a failed start; **A** starts a waiting one now.
-- `home-drop` **Drop** a row (Meta+Backspace) with an inline confirm.
+- `home-drop` **Drop** a row (Meta+Backspace) with an inline confirm. While a toast shows, the confirm takes the whole row, the question above its keys: the title, track and time are hidden until Esc or the drop, and only a long title inside the question ends with an ellipsis.
 - `home-panel` the decision panel: `Needs you · 1 of 3, waiting 4 min`, previous and next arrows, the question, numbered answers (Claude's options, **Allow once** / **Always allow in {project}** / **Deny**, **Approve and merge** / **Open the review**, **Restart from Triage** / **Retry** / **Open**), **Or answer in your own words** field, **Up next** previews.
 - `home-answer` a digit answers; the answer is sent after its Undo toast (U within 10 s brings the question back).
 - `home-step` Space moves to the next decision; arrows do too.

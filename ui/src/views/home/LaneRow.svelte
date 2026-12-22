@@ -24,7 +24,7 @@
 
   import { chordFor } from '../../shell/labels';
   import { detailOf, shownState, trackOf, wordOf } from './lanes';
-  import { isIdle, kindOf, type HomeRow } from './rows';
+  import { isIdle, kindOf, type HomeRow, dropWhat } from './rows';
 
   interface Props {
     row: HomeRow;
@@ -73,6 +73,7 @@
   class:target
   class:nested={!!launcher}
   class:muted
+  class:confirming={!!confirm}
   data-nested={!!launcher || undefined}
   data-testid="home-row"
   data-id={row.id}
@@ -109,6 +110,7 @@
   <span class="status">
     {#if confirm}<InlineConfirm
         question={confirm}
+        what={dropWhat(row)}
         chord={chordFor('lane.drop') ?? 'mod+backspace'}
       />{:else if row.terminal != null}<span class="kind">{row.terminal}</span>{:else}{#if word}<span
           class="word"
@@ -219,6 +221,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding-left: var(--k-s4);
+  }
+  :global(.list.toasted) .confirming > :is(.title, .label, :global(.k-line-track), .phase, .time) {
+    display: none;
+  }
+  :global(.list.toasted) .confirming > :global(.k-line-trunk) {
+    grid-column-end: 2;
+  }
+  :global(.list.toasted) .confirming .status {
+    grid-row: 1 / 3;
+    grid-column: 2 / -1;
+    padding-left: var(--k-s1);
+  }
+  :global(.list.toasted) .confirming .status > :global(.k-inline-confirm) {
+    flex-direction: column;
+    gap: 0;
   }
   .word {
     font-weight: 600;

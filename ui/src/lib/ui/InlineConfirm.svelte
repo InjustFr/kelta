@@ -14,14 +14,22 @@
   interface Props {
     question: string;
     chord: string;
+    what?: string;
   }
 
-  let { question, chord }: Props = $props();
+  let { question, chord, what }: Props = $props();
   const keys = $derived(keysOf(chord));
+  const at = $derived(what ? question.indexOf(what) : -1);
 </script>
 
 <span class="k-inline-confirm" aria-hidden="true" data-testid="inline-confirm"
-  ><span class="q">{question}</span><span class="tail">{t('{keys} again, Esc to keep', { keys })}</span></span
+  >{#if what && at >= 0}<span class="q split"
+      ><span class="fixed">{question.slice(0, at)}</span><span class="what">{what}</span><span class="fixed"
+        >{question.slice(at + what.length)}</span
+      ></span
+    >{:else}<span class="q">{question}</span>{/if}<span class="tail"
+    >{t('{keys} again, Esc to keep', { keys })}</span
+  ></span
 >
 
 <style>
@@ -32,10 +40,18 @@
     color: var(--k-danger);
     white-space: nowrap;
   }
-  .q {
+  .q,
+  .what {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .split {
+    display: flex;
+  }
+  .fixed {
+    flex: none;
+    white-space: pre;
   }
   .tail {
     flex: none;
