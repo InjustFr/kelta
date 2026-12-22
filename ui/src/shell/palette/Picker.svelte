@@ -64,13 +64,20 @@
       .join(' '),
   );
 
-  let selected = $state(0);
+  let picked = $state<string>();
+  const selected = $derived(
+    Math.max(
+      0,
+      shown.findIndex((i) => i.id === picked),
+    ),
+  );
   let list = $state<HTMLElement>();
   const current = $derived(shown[selected]);
 
+  const typed = $derived(query);
   $effect(() => {
-    void shown;
-    selected = 0;
+    void typed;
+    picked = undefined;
   });
 
   $effect(() => {
@@ -81,10 +88,10 @@
   function onkeydown(e: KeyboardEvent): void {
     if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
       e.preventDefault();
-      selected = shown.length === 0 ? 0 : (selected + 1) % shown.length;
+      picked = shown[(selected + 1) % shown.length]?.id;
     } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) {
       e.preventDefault();
-      selected = shown.length === 0 ? 0 : (selected - 1 + shown.length) % shown.length;
+      picked = shown[(selected - 1 + shown.length) % shown.length]?.id;
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const item = shown[selected];
@@ -138,7 +145,7 @@
           data-index={i}
           data-testid="{testid}-item"
           data-group={item.group}
-          onpointermove={() => (selected = i)}
+          onpointermove={() => (picked = item.id)}
           onclick={(e) => onpick(item.id, e.metaKey || e.ctrlKey)}
         >
           <span class="mark"
