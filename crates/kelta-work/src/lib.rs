@@ -75,6 +75,8 @@ pub struct WorkService {
     hold_wake: std::sync::atomic::AtomicBool,
     crash_after: Mutex<Option<String>>,
     port_free: Mutex<fn(u16) -> bool>,
+    journal_locks: Mutex<HashMap<WorkItemId, Arc<Mutex<()>>>>,
+    journal_gap: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 impl WorkService {
@@ -99,6 +101,8 @@ impl WorkService {
             hold_wake: std::sync::atomic::AtomicBool::new(false),
             crash_after: Mutex::new(None),
             port_free: Mutex::new(plan::port_free),
+            journal_locks: Mutex::new(HashMap::new()),
+            journal_gap: Mutex::new(None),
         })
     }
 
@@ -116,6 +120,11 @@ impl WorkService {
 
     pub fn set_host(&self, host: Arc<dyn WorkHost>) {
         *self.host.write() = Some(host);
+    }
+
+    #[doc(hidden)]
+    pub fn set_journal_gap(&self, hook: Option<Arc<dyn Fn() + Send + Sync>>) {
+        *self.journal_gap.lock() = hook;
     }
 
     #[doc(hidden)]
@@ -449,6 +458,10 @@ impl WorkService {
 
     pub(crate) fn item_lock(&self, id: &WorkItemId) -> Arc<tokio::sync::Mutex<()>> {
         self.item_locks.lock().entry(id.clone()).or_default().clone()
+    }
+
+    pub(crate) fn journal_lock(&self, id: &WorkItemId) -> Arc<Mutex<()>> {
+        self.journal_locks.lock().entry(id.clone()).or_default().clone()
     }
 
     pub(crate) fn step_lock(&self, t: &TicketRef) -> Arc<tokio::sync::Mutex<()>> {

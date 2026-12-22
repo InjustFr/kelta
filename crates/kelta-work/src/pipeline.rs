@@ -99,7 +99,7 @@ impl WorkService {
         }
         if let Some(body) = comment {
             j.effects_done.insert(ck);
-            if let Err(e) = self.save_journal_fresh(&item.id, &mut j) {
+            if let Err(e) = self.save_journal(&item.id, &mut j) {
                 tracing::warn!(error = %e.message, "step comment journal not saved");
             }
             match tracker.comment(t, &body).await {
@@ -114,7 +114,7 @@ impl WorkService {
                 Err(e) => env.core.toast(Toast::warn(format!("{}: comment failed — {}", t.key, e.message))),
             }
         }
-        if let Err(e) = self.save_journal_fresh(&item.id, &mut j) {
+        if let Err(e) = self.save_journal(&item.id, &mut j) {
             tracing::warn!(error = %e.message, "step effects journal not saved");
         }
         why

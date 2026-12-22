@@ -57,9 +57,30 @@ pub(crate) struct Journal {
     pub run_session: Option<SessionId>,
     #[serde(default)]
     pub claude_cwd: Option<PathBuf>,
+    #[serde(skip)]
+    loaded: serde_json::Value,
 }
 
 impl Journal {
+    fn take_changes(&mut self, mine: &Journal) -> Result<(), KeltaError> {
+        let was: BTreeSet<String> =
+            serde_json::from_value(mine.loaded["effects_done"].clone()).unwrap_or_default();
+        let mut done = std::mem::take(&mut self.effects_done);
+        done.retain(|k| mine.effects_done.contains(k) || !was.contains(k));
+        done.extend(mine.effects_done.difference(&was).cloned());
+        let mut now = serde_json::to_value(&*self)?;
+        if let serde_json::Value::Object(fields) = serde_json::to_value(mine)? {
+            for (k, v) in fields {
+                if mine.loaded.get(&k) != Some(&v) {
+                    now[k] = v;
+                }
+            }
+        }
+        *self = serde_json::from_value(now)?;
+        self.effects_done = done;
+        Ok(())
+    }
+
     pub fn template_id(&self) -> String {
         self.plan.as_ref().map(|p| p.template_id.clone()).unwrap_or_else(|| "claude+editor".to_owned())
     }
@@ -130,14 +151,17 @@ impl WorkService {
         self.dirs.data.join("work").join(format!("{}.json", id.as_str()))
     }
 
-    pub(crate) fn load_journal(&self, id: &WorkItemId) -> Journal {
-        std::fs::read(self.journal_path(id))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+    fn read_journal(&self, id: &WorkItemId) -> Option<Journal> {
+        std::fs::read(self.journal_path(id)).ok().and_then(|b| serde_json::from_slice(&b).ok())
     }
 
-    pub(crate) fn save_journal(&self, id: &WorkItemId, j: &Journal) -> Result<(), KeltaError> {
+    pub(crate) fn load_journal(&self, id: &WorkItemId) -> Journal {
+        let mut j = self.read_journal(id).unwrap_or_default();
+        j.loaded = serde_json::to_value(&j).unwrap_or_default();
+        j
+    }
+
+    fn write_journal(&self, id: &WorkItemId, j: &Journal) -> Result<(), KeltaError> {
         let path = self.journal_path(id);
         if let Some(dir) = path.parent() {
             files::private_dir(dir)?;
@@ -145,10 +169,34 @@ impl WorkService {
         files::write_private(&path, &serde_json::to_vec_pretty(j)?)
     }
 
-    pub(crate) fn save_journal_fresh(&self, id: &WorkItemId, j: &mut Journal) -> Result<(), KeltaError> {
-        let cur = self.load_journal(id);
-        (j.pending_prompt, j.checks_sent) = (cur.pending_prompt, cur.checks_sent);
-        self.save_journal(id, j)
+    pub(crate) fn save_journal(&self, id: &WorkItemId, j: &mut Journal) -> Result<(), KeltaError> {
+        let lock = self.journal_lock(id);
+        let _guard = lock.lock();
+        let mut cur = self.read_journal(id).unwrap_or_else(|| j.clone());
+        let hook = self.journal_gap.lock().clone();
+        if let Some(h) = hook {
+            h();
+        }
+        cur.take_changes(j)?;
+        self.write_journal(id, &cur)?;
+        cur.loaded = serde_json::to_value(&cur)?;
+        *j = cur;
+        Ok(())
+    }
+
+    pub(crate) fn update_journal<T>(
+        &self,
+        id: &WorkItemId,
+        f: impl FnOnce(&mut Journal) -> T,
+    ) -> Result<T, KeltaError> {
+        let lock = self.journal_lock(id);
+        let _guard = lock.lock();
+        let mut j = self.load_journal(id);
+        let out = f(&mut j);
+        if serde_json::to_value(&j)? != j.loaded {
+            self.write_journal(id, &j)?;
+        }
+        Ok(out)
     }
 
     pub(crate) fn env(&self, project: &ProjectId, repo_id: &str) -> Result<Env, KeltaError> {
@@ -525,8 +573,8 @@ impl WorkService {
             ticket_source: plan.ticket_source.clone(),
             ..WorkItem::default()
         };
-        let journal = Journal { plan: Some(plan), ..Journal::default() };
-        self.save_journal(&item.id, &journal)?;
+        let mut journal = Journal { plan: Some(plan), ..Journal::default() };
+        self.save_journal(&item.id, &mut journal)?;
         for step in WORK_STEPS {
             self.store.set_step(&item.id, step, StepStatus::Pending, None).await?;
         }
@@ -585,7 +633,7 @@ impl WorkService {
             }
             self.set_step(&mut item, step, StepStatus::Running, None).await?;
             let res = self.exec_step(step, &env, &mut item, &mut j).await;
-            self.save_journal_fresh(id, &mut j)?;
+            self.save_journal(id, &mut j)?;
             match res {
                 Ok(detail) => {
                     self.set_step(&mut item, step, StepStatus::Done, detail).await?;
@@ -653,7 +701,7 @@ impl WorkService {
                 "claude" => j.arranged = false,
                 _ => {}
             }
-            self.save_journal(id, &j)?;
+            self.save_journal(id, &mut j)?;
             self.set_step(&mut item, name, StepStatus::Pending, None).await?;
         }
         if matches!(
@@ -1638,7 +1686,7 @@ impl WorkService {
                 }));
         if !back {
             j.effects_done.insert("entered".to_owned());
-            self.save_journal_fresh(&item.id, j)?;
+            self.save_journal(&item.id, j)?;
         }
         drop(guard);
         let tracker = match env.core.tracker_for(&t.account).await {
@@ -1659,7 +1707,7 @@ impl WorkService {
             .filter(|c| !c.trim().is_empty());
         if comment.is_some() {
             j.effects_done.insert("comment".to_owned());
-            self.save_journal_fresh(&item.id, j)?;
+            self.save_journal(&item.id, j)?;
         }
         let core = env.core.clone();
         let (pid, wid) = (item.project_id.clone(), item.id.clone());
@@ -1833,6 +1881,21 @@ mod tests {
     use kelta_proto::tracker::StatusCategory;
 
     use super::*;
+
+    #[test]
+    fn take_changes_keeps_what_others_saved() {
+        let mut saved = Journal { effects_done: ["assign".to_owned()].into(), ..Journal::default() };
+        let mut mine = saved.clone();
+        mine.loaded = serde_json::to_value(&mine).unwrap();
+        mine.arranged = true;
+        mine.effects_done = ["comment".to_owned()].into();
+        saved.pending_prompt = Some("held".into());
+        saved.effects_done.insert("pr:transition".into());
+        saved.take_changes(&mine).unwrap();
+        assert!(saved.arranged);
+        assert_eq!(saved.pending_prompt.as_deref(), Some("held"));
+        assert_eq!(saved.effects_done, ["comment".to_owned(), "pr:transition".to_owned()].into());
+    }
 
     fn tr(id: &str, name: &str, category: StatusCategory, needs_fields: bool) -> Transition {
         Transition { id: id.into(), name: name.into(), to: status(id, name, category), needs_fields }

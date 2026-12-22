@@ -11,6 +11,7 @@ use crate::fixloop::{busy, claude_of};
 use crate::git::{self, LOCAL_TIMEOUT};
 use crate::nvim::{LUA_NOTES, NvimClient};
 use crate::review::{numstat, shape, wi_ref};
+use crate::saga::Journal;
 use crate::{WorkService, files};
 
 const NEAR: u32 = 5;
@@ -94,6 +95,13 @@ pub(crate) fn touched(hunks: &[(&str, u32, u32)], n: &ReviewNote) -> bool {
     hunks.iter().any(|&(p, s, e)| p == n.path && s <= n.line_end + NEAR && e + NEAR >= n.line_start)
 }
 
+fn hold_back(j: &mut Journal, p: String) {
+    j.pending_prompt = Some(match j.pending_prompt.take() {
+        Some(newer) => format!("{p}\n\n{newer}"),
+        None => p,
+    });
+}
+
 impl WorkService {
     pub async fn deliver_prompt(&self, id: &WorkItemId, text: &str) -> Result<bool, KeltaError> {
         self.ensure_listener();
@@ -102,49 +110,42 @@ impl WorkService {
             return Err(KeltaError::invalid("this work item has no Claude conversation"));
         }
         let env = self.env(&item.project_id, &item.repo_id)?;
-        let mut j = self.load_journal(id);
+        let j = self.load_journal(id);
         if let Some(s) = claude_of(&env.core, &item, &j).filter(|s| s.lifecycle == Lifecycle::Live) {
             s.refuse_hosted()?;
         }
-        let held = j.pending_prompt.take();
-        let text = match &held {
-            Some(p) => format!("{p}\n\n{text}"),
-            None => text.to_owned(),
+        let (held, now) = self.update_journal(id, |j| {
+            let held = j.pending_prompt.take();
+            let text = match &held {
+                Some(p) => format!("{p}\n\n{text}"),
+                None => text.to_owned(),
+            };
+            if route(claude_of(&env.core, &item, j).as_ref()) != Route::AtStop {
+                return (held, Some(text));
+            }
+            j.pending_prompt = Some(text);
+            (None, None)
+        })?;
+        let Some(text) = now else {
+            env.core.toast(Toast::info("Claude is working: it gets your message when it stops."));
+            return Ok(true);
         };
-        if route(claude_of(&env.core, &item, &j).as_ref()) != Route::AtStop {
-            if held.is_some() {
-                self.save_journal(id, &j)?;
+        if let Err(e) = self.resume_item(id, Some(text)).await {
+            if let Some(p) = held {
+                self.update_journal(id, |j| hold_back(j, p))?;
             }
-            if let Err(e) = self.resume_item(id, Some(text)).await {
-                if held.is_some() {
-                    let mut j = self.load_journal(id);
-                    j.pending_prompt = held;
-                    self.save_journal(id, &j)?;
-                }
-                return Err(e);
-            }
-            return Ok(false);
+            return Err(e);
         }
-        j.pending_prompt = Some(text);
-        self.save_journal(id, &j)?;
-        env.core.toast(Toast::info("Claude is working: it gets your message when it stops."));
-        Ok(true)
+        Ok(false)
     }
 
     pub(crate) async fn flush_pending(&self, sid: &SessionId) -> Result<bool, KeltaError> {
         let Some(item) = self.for_session(sid).await else { return Ok(false) };
-        let mut j = self.load_journal(&item.id);
-        let Some(p) = j.pending_prompt.take() else { return Ok(false) };
-        self.save_journal(&item.id, &j)?;
+        let Some(p) = self.update_journal(&item.id, |j| j.pending_prompt.take())? else { return Ok(false) };
         let delivered = self.resume_item(&item.id, Some(p.clone())).await;
         let Err(e) = delivered else { return Ok(true) };
         if e.message == self.busy(&item.id).message {
-            let mut j = self.load_journal(&item.id);
-            j.pending_prompt = Some(match j.pending_prompt.take() {
-                Some(newer) => format!("{p}\n\n{newer}"),
-                None => p,
-            });
-            self.save_journal(&item.id, &j)?;
+            self.update_journal(&item.id, |j| hold_back(j, p))?;
             return Ok(true);
         }
         for mut n in self.store.notes(&item.id).await?.into_iter().filter(|n| n.state == NoteState::Sent) {
