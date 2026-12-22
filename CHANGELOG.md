@@ -2,6 +2,14 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.37.1](https://github.com/InjustFr/kelta/compare/v1.37.0...v1.37.1) (2026-12-22)
+
+### Bug Fixes
+
+* **ui:** keep a Home row's drop confirmation readable while a toast shows ([#986](https://github.com/InjustFr/kelta/issues/986)) ([af2a778](https://github.com/InjustFr/kelta/commit/af2a7784ebd3b88a39411452918ca7f7dc2835bc))
+* **ui:** keep a Home row's drop confirmation readable without a toast ([#989](https://github.com/InjustFr/kelta/issues/989)) ([c35b92e](https://github.com/InjustFr/kelta/commit/c35b92e3999f1c71b042245571d28f083bb6cc70))
+* **ui:** keep Home rows' state words while a toast shows ([#984](https://github.com/InjustFr/kelta/issues/984)) ([ba8839a](https://github.com/InjustFr/kelta/commit/ba8839acf2d830b9cc0e83bfb8c6f115defab976))
+
 ## [1.37.0](https://github.com/InjustFr/kelta/compare/v1.36.4...v1.37.0) (2026-12-22)
 
 ### Features
