@@ -7,12 +7,28 @@ const MAIN = [
 
 export function focusModal(el: HTMLElement): () => void {
   const previous = document.activeElement;
+  const below = previous?.closest<HTMLElement>('[aria-modal="true"]');
+  let held: HTMLElement | undefined;
+  const hold = (e: FocusEvent): void => {
+    held = el.contains(e.target as Node) ? (e.target as HTMLElement) : undefined;
+  };
+  const observer = new MutationObserver(() => {
+    if (!held || (held.isConnected && !held.matches(':disabled'))) return;
+    const now = document.activeElement;
+    if (now === null || now === document.body || now === held) el.focus();
+  });
+  document.addEventListener('focusin', hold);
+  observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
   const main = MAIN.map((s) => el.querySelector<HTMLElement>(s)).find((x) => x !== null);
   (main ?? el).focus();
   return () => {
+    observer.disconnect();
+    document.removeEventListener('focusin', hold);
     const now = document.activeElement;
     const lost = now === null || now === document.body || el.contains(now);
-    if (lost && previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    if (!lost || !(previous instanceof HTMLElement)) return;
+    if (previous.isConnected && !previous.matches(':disabled')) previous.focus();
+    else if (below?.isConnected) below.focus();
   };
 }
 

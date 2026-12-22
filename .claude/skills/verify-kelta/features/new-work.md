@@ -11,7 +11,7 @@ New work turns a sentence into a Claude session in a new worktree. The same form
 - `new-select` after the overlay closes, Home's selected row is the newest work it started.
 - `new-draft` Esc with unsent text keeps it for the next Meta+N (a `New work: {text}` palette line wins over it).
 - `new-ticket` Meta+Shift+Enter files a ticket and hands it to a workflow (needs a ticket source; tracker views). The overlay's key hint reads "File ticket and run {workflow}" (plain "File ticket" when no workflow takes a ticket), and the Home row is named after the ticket title.
-- `new-log` after Start the log lists what started: "Started Claude in Shop" with its state, or "Waiting for a Claude slot in Shop" with **Start now** (a click puts the focus back in the task field), or a start failure.
+- `new-log` after Start the log lists what started: "Started Claude in Shop" with its state, or "Waiting for a Claude slot in Shop" with **Start now** (a click puts the focus back in the task field; if it goes away on its own while focused, Esc still closes), or a start failure.
 - `new-queue` text typed while a start is running is queued, not lost; the field empties and keeps focus.
 - `new-error` an error line with **Open sources** when no ticket source is set up for the ticket path.
 
