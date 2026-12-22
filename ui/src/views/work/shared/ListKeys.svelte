@@ -41,22 +41,25 @@
 </script>
 
 {#snippet keys(k: string)}
-  {#each k.split(' ') as part (part)}{#if part === 'then'}<span class="then">{t('then')}</span>{:else}<Kbd
-        chord={part}
-      />{/if}{/each}
+  {#each k.split(' ') as part (part)}{#if part === 'then' || part === '–'}<span class="then"
+        >{part === 'then' ? t('then') : part}</span
+      >{:else}<Kbd chord={part} />{/if}{/each}
 {/snippet}
 
 {#if onclose}
   <Dialog title={t('All keys')} width={420} {onclose}>
-    {#each [hints, global] as list, i (i)}
-      {#if i === 1 && list.length}<h3>{t('Global')}</h3>{/if}
-      <dl class="keys">
-        {#each list as [k, label] (`${k} ${label}`)}
-          <dt>{@render keys(k)}</dt>
-          <dd>{t(label)}</dd>
-        {/each}
-      </dl>
-    {/each}
+    <!-- svelte-ignore a11y_autofocus, a11y_no_noninteractive_tabindex -->
+    <div class="scroll" tabindex="0" autofocus>
+      {#each [hints, global] as list, i (i)}
+        {#if i === 1 && list.length}<h3>{t('Global')}</h3>{/if}
+        <dl class="keys">
+          {#each list as [k, label] (`${k} ${label}`)}
+            <dt>{@render keys(k)}</dt>
+            <dd>{t(label)}</dd>
+          {/each}
+        </dl>
+      {/each}
+    </div>
   </Dialog>
 {:else}
   <KeyPanel label={t('Keys')} groups={panel} data-testid="list-keys">
@@ -86,6 +89,11 @@
   .all:hover {
     background: var(--surface-3);
     color: var(--ink-1);
+  }
+
+  .scroll {
+    max-height: calc(70vh - 6rem);
+    overflow: auto;
   }
 
   .then {

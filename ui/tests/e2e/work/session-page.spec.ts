@@ -479,6 +479,7 @@ test('? lists the keys of the session page, but is typed in the steer field (#87
   await expect(dialog).toContainText('Open terminal');
   await expect(dialog).toContainText('Stop session');
   await expect(dialog).toContainText('Find work');
+  await expect(dialog.locator('dt:has(+ dd:text-is("New work"))').first()).toContainText('N');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('session-page')).toBeFocused();

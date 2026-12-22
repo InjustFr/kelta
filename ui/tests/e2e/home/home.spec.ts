@@ -2359,3 +2359,14 @@ test('? lists every key of Home, ⌘. T ⌘J included, but is typed in the New w
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('home-listbox')).toBeFocused();
 });
+
+test('at 1000x700 the key panel of Home scrolls from the keyboard (#876)', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await open(page);
+  await selectRow(page, row(page, SESSIONS.shopClaude));
+  await page.keyboard.press('?');
+  const last = page.getByRole('dialog', { name: 'All keys' }).getByText('Next waiting', { exact: true });
+  await expect(last).not.toBeInViewport();
+  await page.keyboard.press('End');
+  await expect(last).toBeInViewport();
+});

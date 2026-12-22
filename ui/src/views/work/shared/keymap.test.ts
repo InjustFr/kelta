@@ -78,10 +78,10 @@ describe('page key panels (#876)', () => {
 
   it('the session page lists only the keys its state has', () => {
     const off = {
-      panesOnly: false,
       panes: false,
       terminal: true,
       session: true,
+      reply: true,
       toShip: false,
       shippable: false,
       plain: false,
@@ -92,6 +92,12 @@ describe('page key panels (#876)', () => {
     };
     const labels = (s: typeof off): string[] => sessionKeys(s).map(([, label]) => label);
     expect(labels(off)).not.toContain('Comment on line');
+    expect(labels(off)).toEqual(expect.arrayContaining(['New work', 'Undo, or cancel the merge']));
+    expect(labels(off)).not.toContain('Split');
+    expect(labels({ ...off, panes: true, reply: false })).toEqual(
+      expect.arrayContaining(['Split', 'Close pane']),
+    );
+    expect(labels({ ...off, reply: false })).not.toContain('Send, in the reply field');
     expect(labels({ ...off, review: true })).toContain('Comment on line');
     expect(labels({ ...off, steering: true })).toContain('Redirect, in the steer field');
   });

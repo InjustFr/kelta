@@ -891,10 +891,10 @@
 {#if keysOpen}
   <ListKeys
     hints={sessionKeys({
-      panesOnly: onlyPanes,
       panes: showPanes,
       terminal: !!row && !noTerminal,
       session: !!session && !onlyPanes,
+      reply: !!session && !showPanes && !parked,
       toShip,
       shippable,
       plain: plain && !!item,
