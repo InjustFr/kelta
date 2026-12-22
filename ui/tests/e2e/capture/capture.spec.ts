@@ -458,6 +458,7 @@ test.describe('new work', () => {
       await submitTask(page, 'shop', 'Fix the login flake');
       await expect(page.getByTestId('capture-log-line')).toContainText('Waiting for a Claude slot');
       await page.getByTestId('capture-log-start').click();
+      await expect(text(page)).toBeFocused();
       await expect.poll(() => sessionOf(page, 'Fix the login flake')).toBeTruthy();
       await page.evaluate(
         (id) => {
@@ -468,7 +469,6 @@ test.describe('new work', () => {
         },
         (await sessionOf(page, 'Fix the login flake'))!,
       );
-      await text(page).focus();
       await page.keyboard.press('Escape');
       await expect(dialog(page)).toBeHidden();
       await page.keyboard.press('Meta+0');
@@ -476,6 +476,23 @@ test.describe('new work', () => {
       await expect(row).toHaveAttribute('aria-selected', 'true');
     });
   }
+
+  test('a failed Start now keeps the focus in the sheet (#971)', async ({ page }) => {
+    await page.evaluate(() => {
+      (
+        window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+      ).claude.max_live = 1;
+      window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+      window.__keltaMock!.failNext('work_start_now', { code: 'network', message: 'no claude' });
+    });
+    await page.keyboard.press('Meta+N');
+    await submitTask(page, 'shop', 'Fix the login flake');
+    await page.getByTestId('capture-log-start').click();
+    await expect(page.getByTestId('toasts')).toContainText('Start now');
+    await expect(text(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+  });
 
   for (const from of ['Home', 'a session tab']) {
     test(`⌥↩ from ${from} starts and opens the session page (#873)`, async ({ page }) => {
