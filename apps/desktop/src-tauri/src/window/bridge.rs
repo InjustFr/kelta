@@ -130,9 +130,8 @@ impl TauriBridge {
             &self.handle.config().identifier
         });
         let shown = note.show().map_err(|e| KeltaError::unsupported(format!("notification failed: {e}")))?;
-        CLICK_WAITS.fetch_add(1, Ordering::Relaxed);
         let app = self.handle.clone();
-        tauri::async_runtime::spawn_blocking(move || {
+        spawn_click_wait(move || {
             shown.wait_for_action(|action| {
                 if action == "default"
                     && let Some(b) = app.try_state::<Arc<TauriBridge>>()
@@ -140,7 +139,6 @@ impl TauriBridge {
                     b.emit(ev);
                 }
             });
-            CLICK_WAITS.fetch_sub(1, Ordering::Relaxed);
         });
         Ok(())
     }
@@ -153,11 +151,24 @@ fn queue_capped<E>(p: &mut Vec<E>, ev: E) {
     p.push(ev);
 }
 
-/// Notifications waiting for their click: each holds a blocking thread until clicked or dismissed (macOS: until it leaves Notification Center).
+/// Notifications waiting for their click: each holds its own thread until clicked or dismissed (macOS: until it leaves Notification Center).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 static CLICK_WAITS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 const MAX_CLICK_WAITS: usize = 16;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn spawn_click_wait(wait: impl FnOnce() + Send + 'static) {
+    CLICK_WAITS.fetch_add(1, Ordering::Relaxed);
+    let spawned = std::thread::Builder::new().name("kelta-click-wait".into()).spawn(move || {
+        wait();
+        CLICK_WAITS.fetch_sub(1, Ordering::Relaxed);
+    });
+    if let Err(e) = spawned {
+        CLICK_WAITS.fetch_sub(1, Ordering::Relaxed);
+        tracing::warn!("notification click wait not started: {e}");
+    }
+}
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn click_event(n: &Notification) -> Option<UiEvent> {
@@ -344,5 +355,32 @@ mod tests {
             click_event(&Notification { project_id: None, session_id: None, run_id: None, ..n }),
             None
         );
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn pending_click_waits_leave_the_blocking_pool_free() {
+        let rt = crate::build_runtime().unwrap();
+        let _guard = rt.enter();
+        let (started, on_runtime) = std::sync::mpsc::channel();
+        let releases: Vec<_> = (0..MAX_CLICK_WAITS)
+            .map(|_| {
+                let (release, released) = std::sync::mpsc::channel::<()>();
+                let started = started.clone();
+                spawn_click_wait(move || {
+                    let _ = started.send(tokio::runtime::Handle::try_current().is_ok());
+                    let _ = released.recv();
+                });
+                release
+            })
+            .collect();
+        for _ in 0..MAX_CLICK_WAITS {
+            assert!(!on_runtime.recv_timeout(std::time::Duration::from_secs(5)).unwrap());
+        }
+        let call = rt.block_on(async {
+            tokio::time::timeout(std::time::Duration::from_secs(5), tokio::task::spawn_blocking(|| ())).await
+        });
+        drop(releases);
+        assert!(matches!(call, Ok(Ok(()))));
     }
 }
