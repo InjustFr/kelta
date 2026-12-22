@@ -14,7 +14,6 @@
   interface Props {
     question: string;
     chord: string;
-    /** The part of `question` that may end with an ellipsis; the words around it are never cut. */
     what?: string;
   }
 
