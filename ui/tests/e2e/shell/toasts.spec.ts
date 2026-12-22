@@ -199,10 +199,7 @@ function rowBoxes(page: Page): Promise<string[]> {
   );
 }
 
-async function expectReadableConfirm(page: Page, row: Locator, ellipsized: string[] = []): Promise<void> {
-  await threeToasts(page);
-  const before = await rowBoxes(page);
-  await page.keyboard.press(DROP);
+async function expectWholeConfirm(page: Page, row: Locator, ellipsized: string[]): Promise<void> {
   const confirm = row.getByTestId('inline-confirm');
   await expect(confirm).toBeVisible();
   const cut = await confirm.evaluate((el) => {
@@ -219,7 +216,38 @@ async function expectReadableConfirm(page: Page, row: Locator, ellipsized: strin
   });
   expect(cut).toEqual(ellipsized);
   expect(await covered(page, '[data-testid="inline-confirm"] > *')).toEqual([]);
+}
+
+async function expectReadableConfirm(page: Page, row: Locator, ellipsized: string[] = []): Promise<void> {
+  const before = await rowBoxes(page);
+  await page.keyboard.press(DROP);
+  await expectWholeConfirm(page, row, ellipsized);
   expect(await rowBoxes(page)).toEqual(before);
+}
+
+function confirmLayout(row: Locator): Promise<string[]> {
+  return row.getByTestId('inline-confirm').evaluate((el) =>
+    [el, el.querySelector('.q')!, el.querySelector('.tail')!].map((e) => {
+      const b = e.getBoundingClientRect();
+      return `${b.x},${b.y},${b.height}`;
+    }),
+  );
+}
+
+async function expectSameConfirmThroughToasts(
+  page: Page,
+  row: Locator,
+  ellipsized: string[] = [],
+): Promise<void> {
+  await expectReadableConfirm(page, row, ellipsized);
+  const layout = await confirmLayout(row);
+  await threeToasts(page);
+  await expectWholeConfirm(page, row, ellipsized);
+  expect(await confirmLayout(row)).toEqual(layout);
+  await page.evaluate(() => window.__kelta!.stores.toasts.clear());
+  await expect(page.getByTestId('toasts').locator('.k-toast')).toHaveCount(0);
+  await expectWholeConfirm(page, row, ellipsized);
+  expect(await confirmLayout(row)).toEqual(layout);
 }
 
 for (const locale of ['en-US', 'de-DE', 'fr-FR']) {
@@ -237,38 +265,42 @@ for (const locale of ['en-US', 'de-DE', 'fr-FR']) {
       }) => {
         await page.setViewportSize({ width, height });
         const shop = await selectShopRow(page);
+        await threeToasts(page);
         await expectReadableConfirm(page, shop);
+      });
+
+      test(`at ${width}x${height} a Home row's drop confirmation is readable without a toast and keeps its layout (#987)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        const shop = await selectShopRow(page);
+        await expectSameConfirmThroughToasts(page, shop);
       });
     }
   });
 }
 
-test('without a toast the drop confirmation leaves the track and the time in place (#985)', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const shop = await selectShopRow(page);
-  await page.keyboard.press(DROP);
-  await expect(shop.getByTestId('inline-confirm')).toBeVisible();
-  await expect(shop.locator('.time')).toBeVisible();
-});
-
 test.describe('with a long keyless title in de-DE', () => {
   test.use({ locale: 'de-DE' });
 
-  test('only the title inside the drop question is cut (#985)', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 600 });
-    await page.addInitScript((id) => {
-      window.__keltaMockInit = (state) => {
-        const s = state.sessions.find((x) => x.id === id)!;
-        s.work_item_id = null;
-        s.title = 'Fix the flaky login rate limiter test on CI and on the release runners too';
-      };
-    }, SESSIONS.shopClaude);
-    const shop = await selectShopRow(page);
-    await expectReadableConfirm(page, shop, ['what']);
-    const suffix = shop.getByTestId('inline-confirm').locator('.q > :last-child');
-    await expect(suffix).toHaveText(' verwerfen?');
-    await expect(suffix).toBeInViewport({ ratio: 1 });
-  });
+  for (const toasted of [true, false]) {
+    test(`only the title inside the drop question is cut, ${toasted ? 'with' : 'without'} a toast (#985, #987)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 900, height: 600 });
+      await page.addInitScript((id) => {
+        window.__keltaMockInit = (state) => {
+          const s = state.sessions.find((x) => x.id === id)!;
+          s.work_item_id = null;
+          s.title = 'Fix the flaky login rate limiter test on CI and on the release runners too'.repeat(2);
+        };
+      }, SESSIONS.shopClaude);
+      const shop = await selectShopRow(page);
+      if (toasted) await threeToasts(page);
+      await expectReadableConfirm(page, shop, ['what']);
+      const suffix = shop.getByTestId('inline-confirm').locator('.q > :last-child');
+      await expect(suffix).toHaveText(' verwerfen?');
+      await expect(suffix).toBeInViewport({ ratio: 1 });
+    });
+  }
 });
