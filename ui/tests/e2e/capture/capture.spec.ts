@@ -434,6 +434,41 @@ test.describe('new work', () => {
   });
 
   for (const from of ['Home', 'a session tab']) {
+    test(`a start from ${from} that waited for a Claude slot is selected (#873)`, async ({ page }) => {
+      if (from === 'Home') {
+        await page.getByTestId('header-home').click();
+        await page.getByTestId('home-pane').waitFor();
+      }
+      await page.evaluate(() => {
+        (
+          window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+        ).claude.max_live = 1;
+        window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+      });
+      await page.keyboard.press('Meta+N');
+      await submitTask(page, 'shop', 'Fix the login flake');
+      await expect(page.getByTestId('capture-log-line')).toContainText('Waiting for a Claude slot');
+      await page.getByTestId('capture-log-start').click();
+      await expect.poll(() => sessionOf(page, 'Fix the login flake')).toBeTruthy();
+      await page.evaluate(
+        (id) => {
+          const mock = window.__keltaMock!;
+          const s = mock.state.sessions.find((x) => x.id === id)!;
+          Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
+          mock.emit({ type: 'session.updated', session: structuredClone(s) });
+        },
+        (await sessionOf(page, 'Fix the login flake'))!,
+      );
+      await text(page).focus();
+      await page.keyboard.press('Escape');
+      await expect(dialog(page)).toBeHidden();
+      await page.keyboard.press('Meta+0');
+      const row = homeRow(page, (await sessionOf(page, 'Fix the login flake'))!);
+      await expect(row).toHaveAttribute('aria-selected', 'true');
+    });
+  }
+
+  for (const from of ['Home', 'a session tab']) {
     test(`⌥↩ from ${from} starts and opens the session page (#873)`, async ({ page }) => {
       if (from === 'Home') {
         await page.getByTestId('header-home').click();
