@@ -22,7 +22,7 @@ Home is the list of all work, one lane per project, under a headline that counts
 ## How to get to it (user POV)
 
 - Click **Home** in the header, press Meta+0, or the palette action `Home`. Esc from a session page returns here.
-- Keys on the list (`home-listbox` has focus): J and K move, Enter opens, T opens the page with its terminal focused, D diff, A approve, R write a reply, Space next decision, digits answer, N new work, Meta+Backspace drop, U undo, Esc back.
+- Keys on the list (`home-listbox` has focus): J and K move, Enter opens, T opens the page with its terminal focused, D diff, A approve, R write a reply, Space next decision, digits answer, N new work, Meta+Backspace drop, U undo, Esc back. `?` (not in a text field) opens **All keys**, every key of Home; Esc closes it.
 - Workflows: the action `Open Workflows` (Meta+E) also opens Home.
 - Decision kinds: question, permission, review ready, failed run, your turn.
 
@@ -31,6 +31,7 @@ Home is the list of all work, one lane per project, under a headline that counts
 Preconditions: `verify up`. Runnable: `steps/home-answer.mjs`; tour parts `home` and `home-since`.
 
 - **Open.** Click `header-home`; `home-pane` visible and `home-listbox` focused.
+- **All keys.** Press `?`: dialog `All keys` lists Stop session, Open terminal and Next waiting; Esc closes it and `home-listbox` is focused again.
 - **Headline and rows.** `home-headline`, `home-lane`, `home-row` (each has `data-id`), `home-fold`, `home-group`.
 - **Question setup.** Give session `0199a6b2-0000-7000-8000-000000000001` a `claude.question` in `__keltaMock.state.sessions` and emit `session.updated`; press Space until `decision-panel` has `data-kind="question"`.
 - **Answer.** Wait 400 ms, press `2`: toast `Answered: Stripe` in `toasts`; dismiss it (`__kelta.stores.toasts.dismiss(undoId)`); `calls()` holds a `session_write` whose bytes spell `Stripe`.

@@ -111,3 +111,100 @@ export const reviewsKeys = (): ListKey[] => [
   ['shift+m', msg('Merge when ready')],
   refreshKey(),
 ];
+
+const bound = (label: string, ...ids: string[]): ListKey[] => {
+  const chords = ids.map(chordFor);
+  return chords.every(Boolean) ? [[chords.join(' '), label]] : [];
+};
+
+const range = (label: string, first: string, last: string): ListKey[] => {
+  const from = chordFor(first);
+  const to = chordFor(last);
+  return from && to ? [[`${from} – ${to}`, label]] : [];
+};
+
+export const pageGlobals = (home = false): ListKey[] => [
+  ...bound(msg('Find work'), 'palette.open'),
+  ...bound(msg('New work'), 'capture.open'),
+  ...bound(msg('Next waiting'), 'attention.next'),
+  ...(home ? [] : bound(msg('Home'), 'overview.open')),
+  ...range(msg('Open session 1 to 9 of the column'), 'project.goto.1', 'project.goto.9'),
+];
+
+export const homeKeys = (): ListKey[] => [
+  ...bound(msg('Move'), 'lane.prev', 'lane.next'),
+  ['right', msg('Show done rows')],
+  ...bound(msg('Open'), 'lane.open'),
+  ...bound(msg('Open terminal'), 'page.terminal'),
+  ...bound(msg('Stop session'), 'session.stop'),
+  ...range(msg('Answer'), 'decision.choose.1', 'decision.choose.9'),
+  ...bound(msg('Write a reply'), 'lane.reply'),
+  ...bound(msg('Next decision'), 'decision.next'),
+  ...bound(msg('Diff'), 'lane.diff'),
+  ...bound(msg('Start now, or approve and merge'), 'lane.approve'),
+  ...bound(msg('Drop'), 'lane.drop'),
+  ...bound(msg('Undo, or cancel the merge'), 'page.undo'),
+  ...bound(msg('Back'), 'page.leave'),
+  ...bound(msg('New work'), 'page.new'),
+  ['mod+enter', msg('Start, in the New work field')],
+  ['alt+enter', msg('Start and open, in the New work field')],
+  ['mod+shift+enter', msg('File ticket, in the New work field')],
+  ['alt+up alt+down', msg('Project, in the New work field')],
+];
+
+export interface SessionSurface {
+  panes: boolean;
+  terminal: boolean;
+  session: boolean;
+  reply: boolean;
+  toShip: boolean;
+  shippable: boolean;
+  plain: boolean;
+  steering: boolean;
+  review: boolean;
+  failed: boolean;
+  droppable: boolean;
+}
+
+export const sessionKeys = (s: SessionSurface): ListKey[] => [
+  ...bound(msg('Back'), 'page.leave'),
+  ...(s.terminal ? bound(msg('Open terminal'), 'page.terminal') : []),
+  ...(s.panes ? bound(msg('Leave the terminal'), 'page.focus') : []),
+  ...(s.panes ? bound(msg('Search in the terminal'), 'terminal.search') : []),
+  ...(s.panes ? bound(msg('Split'), 'pane.split_right') : []),
+  ...(s.panes ? bound(msg('Close pane'), 'pane.close') : []),
+  ...(s.failed ? bound(msg('Retry'), 'decision.choose.1') : []),
+  ...(s.failed && s.terminal ? bound(msg('Open terminal'), 'decision.choose.2') : []),
+  ...(s.toShip
+    ? bound(msg('Request changes'), 'lane.reply')
+    : s.session
+      ? bound(msg('Write to Claude'), 'lane.reply')
+      : []),
+  ...(s.shippable ? bound(msg('Ship'), 'page.ship') : []),
+  ...(s.plain ? bound(msg('Pause or continue Claude'), 'page.pause') : []),
+  ...(s.plain ? bound(msg('Full diff'), 'lane.diff') : []),
+  ...(s.review
+    ? [
+        ...bound(msg('Approve and merge'), 'lane.approve'),
+        ...bound(msg('File'), 'diff.prev_file', 'diff.next_file'),
+        ...bound(msg('Line'), 'lane.prev', 'lane.next'),
+        ...bound(msg('Hunk'), 'diff.prev_hunk', 'diff.next_hunk'),
+        ...bound(msg('Comment on line'), 'diff.comment'),
+        ...bound(msg('Mark viewed'), 'diff.viewed'),
+      ]
+    : []),
+  ...(s.droppable ? bound(msg('Drop'), 'lane.drop') : []),
+  ...bound(msg('Next decision'), 'decision.next'),
+  ...bound(msg('New work'), 'page.new'),
+  ...bound(msg('Undo, or cancel the merge'), 'page.undo'),
+  ...bound(msg('Stop session'), 'session.stop'),
+  ...(s.steering
+    ? ([
+        ['enter', msg('Send note, in the steer field')],
+        ['mod+enter', msg('Redirect, in the steer field')],
+        ['shift+enter', msg('New line, in the steer field')],
+      ] as ListKey[])
+    : s.reply
+      ? ([['enter', msg('Send, in the reply field')]] as ListKey[])
+      : []),
+];

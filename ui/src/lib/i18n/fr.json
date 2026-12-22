@@ -3250,5 +3250,19 @@
   "Session 7": "Session 7",
   "Session 8": "Session 8",
   "Session 9": "Session 9",
-  "Session 1–9": "Session 1–9"
+  "Session 1–9": "Session 1–9",
+  "Open session 1 to 9 of the column": "Ouvrir la session 1 à 9 de la colonne",
+  "Show done rows": "Afficher les lignes terminées",
+  "Start now, or approve and merge": "Démarrer maintenant, ou approuver et fusionner",
+  "Undo, or cancel the merge": "Annuler l’action ou la fusion",
+  "Start, in the New work field": "Démarrer, dans le champ Nouvelle tâche",
+  "Start and open, in the New work field": "Démarrer et ouvrir, dans le champ Nouvelle tâche",
+  "File ticket, in the New work field": "Créer un ticket, dans le champ Nouvelle tâche",
+  "Project, in the New work field": "Projet, dans le champ Nouvelle tâche",
+  "Search in the terminal": "Rechercher dans le terminal",
+  "Pause or continue Claude": "Suspendre ou reprendre Claude",
+  "Send note, in the steer field": "Envoyer la note, dans le champ de pilotage",
+  "Redirect, in the steer field": "Rediriger, dans le champ de pilotage",
+  "New line, in the steer field": "Nouvelle ligne, dans le champ de pilotage",
+  "Send, in the reply field": "Envoyer, dans le champ de réponse"
 }

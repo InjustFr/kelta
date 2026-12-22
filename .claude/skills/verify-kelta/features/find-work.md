@@ -10,7 +10,7 @@ The palette finds work items, sessions, projects, actions, tickets, pull request
 - `find-actions` `>` prefix: every command with its key (Split right, Open Queue, Zoom pane...), **Open {tool}** and **Open {tool} for project...** (with "not installed" when missing), **Run {workflow}**, plugin commands, **New work: {text}**.
 - `find-tickets` `#` prefix (tracker views): **Start work on**, **Run workflow on**, **Move ... to**, **Assign ... to me**, **Open ... in browser**.
 - `find-prs` `!` prefix (tracker views): pull requests with repo, number, title, author.
-- `find-settings` `,` prefix: **Settings: Keys**, **Settings: Notifications**, **Changed by you**, **Edit settings file**, and individual settings with their value (changing a switch there writes it).
+- `find-settings` `,` prefix: **Settings: Keys**, **Settings: Notifications**, **Changed by you**, **Edit settings file**, and individual settings with their value (changing a switch there writes it). Typing `settings` without a prefix puts **Open settings** first.
 - `find-project` **Choose a project** picker: the same component restricted to projects (Meta+P, and after **for project...**).
 
 ## How to get to it (user POV)
@@ -27,6 +27,7 @@ Preconditions: `verify up`; tracker views on for `#` and `!`. Runnable: `steps/p
 - **Search.** Fill `billing claude`: first row contains `Billing` and `Asks you`.
 - **Jump.** Enter: palette closes, `session-page` has `data-id="0199a6b2-0000-7000-8000-000000000005"`; Esc returns to Home.
 - **Actions.** Fill `>`: items such as `Add project`, `Home`, `Open Queue`, `Split right`, `Work menu`.
+- **Open settings.** Fill `settings`: the first row is `Open settings`.
 - **Prefixes.** `!` lists pull requests, `,` lists settings.
 
 ## Gotchas
