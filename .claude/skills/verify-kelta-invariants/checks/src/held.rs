@@ -201,3 +201,40 @@ fn case(seed: u64) -> Result<(), String> {
 fn every_message_reaches_claude_once() {
     every_seed("held", 40, case);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn message_held_while_the_journal_is_being_saved_reaches_claude() {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let fx = Fx::new();
+    let (w, item, claude) = working_claude(&fx).await;
+    let (reached_tx, reached_rx) = std::sync::mpsc::channel::<()>();
+    let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+    let (first, go_rx) = (AtomicBool::new(true), parking_lot::Mutex::new(go_rx));
+    let reached_tx = parking_lot::Mutex::new(reached_tx);
+    w.set_journal_gap(Some(Arc::new(move || {
+        if first.swap(false, SeqCst) {
+            reached_tx.lock().send(()).unwrap();
+            go_rx.lock().recv().unwrap();
+        }
+    })));
+    let link = tokio::spawn({
+        let (w, id) = (w.clone(), item.id.clone());
+        let t = kelta_proto::tracker::TicketRef { key: "SHOP-141".into(), ..samples::ticket_ref() };
+        async move { w.link(&id, t, true).await }
+    });
+    tokio::task::spawn_blocking(move || reached_rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap())
+        .await
+        .unwrap();
+    let held = tokio::spawn({
+        let (w, id) = (w.clone(), item.id.clone());
+        async move { w.deliver_prompt(&id, MSG).await }
+    });
+    settle().await;
+    go_tx.send(()).unwrap();
+    link.await.unwrap().unwrap();
+    assert!(held.await.unwrap().unwrap(), "held: Claude is working");
+    stop(&fx, &claude);
+    pasted(&fx, &claude).await;
+    let got = fx.core.written_text(&claude);
+    assert!(got.contains(MSG), "Claude got {got:?}");
+}

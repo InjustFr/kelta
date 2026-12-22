@@ -132,7 +132,7 @@ impl WorkService {
         let mut j = self.load_journal(id);
         let copy = claude_of(&env.core, &item, &j).is_some_and(|s| copies(&s));
         let run = self.ensure_claude_run(&item, &mut j)?;
-        self.save_journal(id, &j)?;
+        self.save_journal(id, &mut j)?;
         let mut first = None;
         for f in &sent {
             let path = (1..)
@@ -255,9 +255,7 @@ impl WorkService {
         let prompt = env.settings.claude.prompt_templates.get("checks").cloned().unwrap_or_default();
         let file = SendFile { name: "feedback.md".into(), content: brief };
         self.send_impl(&item.id, &prompt, vec![file], None, None, false).await?;
-        let mut j = self.load_journal(&item.id);
-        j.checks_sent = Some(sent);
-        self.save_journal(&item.id, &j)?;
+        self.update_journal(&item.id, |j| j.checks_sent = Some(sent))?;
         let what = format!("{n} failed check{}", if n == 1 { "" } else { "s" });
         env.core.toast(Toast::info(format!("{label}: sent {what} to Claude.")));
         Ok(format!("sent {what}"))

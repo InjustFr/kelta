@@ -114,7 +114,7 @@ impl WorkService {
         };
         let content = PaneContent::Terminal { session_id: sid };
         self.open_pane(&env, &mut item, &title, content, placement, true).await?;
-        self.save_journal_fresh(&item.id, &mut j)?;
+        self.save_journal(&item.id, &mut j)?;
         self.save(&mut item).await?;
         Ok(item)
     }
@@ -184,7 +184,7 @@ impl WorkService {
                 .await?;
             }
         }
-        self.save_journal_fresh(&item.id, &mut j)?;
+        self.save_journal(&item.id, &mut j)?;
         self.save(item).await
     }
 
@@ -379,7 +379,7 @@ impl WorkService {
         if port.is_some() {
             self.http_sessions.lock().insert(session.clone());
         }
-        self.save_journal(&item.id, &j)?;
+        self.save_journal(&item.id, &mut j)?;
         Ok(Some(self.claude_request(&env, &item, &j, &run, mode, port, session)))
     }
 
@@ -767,7 +767,7 @@ impl WorkService {
         item.kind = WorkKind::Ticket;
         item.ticket = Some(detail.ticket.r#ref.clone());
         item.pr_title_needs_key = item.pr_url.is_some();
-        self.save_journal_fresh(id, &mut j)?;
+        self.save_journal(id, &mut j)?;
         self.save(&mut item).await?;
         if apply_side_effects {
             let ctx = self.item_ctx(&env, &item, &j);
@@ -782,7 +782,7 @@ impl WorkService {
             }
             j.effects_done.clear();
             self.step_effects(&env, &mut item, &mut j).await?;
-            self.save_journal_fresh(id, &mut j)?;
+            self.save_journal(id, &mut j)?;
             if item.pr_url.is_some()
                 && let Some(binding) = env.repo.code_host.clone()
             {
