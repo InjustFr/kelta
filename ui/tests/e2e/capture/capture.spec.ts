@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const dialog = (page: Page) => page.getByTestId('capture');
 const text = (page: Page) => page.locator('#capture-text');
 const activeTestId = (page: Page) =>
@@ -125,7 +127,7 @@ test.describe('new work', () => {
     await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
     for (const name of ['Fix the login flake', 'Rewrite the invoice totals so that', 'Bump deps']) {
       const row = page
-        .locator('[data-testid="sidebar-tab"][data-project-id="shop"]')
+        .locator('[data-testid="sidebar-session"][data-project-id="shop"]')
         .filter({ hasText: name });
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute('data-state', 'working');
@@ -260,8 +262,15 @@ test.describe('new work', () => {
 
   test('⌘1-9 keep their global meaning while the sheet is open (physical keys)', async ({ page }) => {
     await page.keyboard.press('Meta+N');
+    const nth = (n: number) =>
+      page
+        .getByTestId('sidebar-session')
+        .nth(n - 1)
+        .getAttribute('data-id');
+    const shown = () => page.getByTestId('session-page').getAttribute('data-id');
+    const [first, fourth] = [(await nth(1))!, (await nth(4))!];
     await page.keyboard.press('Meta+4');
-    await expect.poll(() => activeProject(page)).toBe('billing');
+    await expect.poll(shown).toBe(fourth);
     await expect(dialog(page)).toBeVisible();
     await expect(text(page)).toBeFocused();
     // AZERTY types & on the first digit key: the physical code decides.
@@ -276,7 +285,7 @@ test.describe('new work', () => {
         }),
       ),
     );
-    await expect.poll(() => activeProject(page)).toBe('shop');
+    await expect.poll(shown).toBe(first);
     await expect(dialog(page)).toBeVisible();
   });
 

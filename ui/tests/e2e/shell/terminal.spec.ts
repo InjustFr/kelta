@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS, waitForAttached } from './helpers';
+import { boot, callsOf, dispatch, gotoTab, SESSIONS, waitForAttached, toShopPage } from './helpers';
+
+test.use({ viewport: { width: 1440, height: 900 } });
 
 async function openPane(page: Page, content: Record<string, unknown>): Promise<void> {
   await page.evaluate((c) => {
@@ -48,7 +50,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: Enter restarts the session and re-attaches', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
     await expect(pane.getByTestId('exit-banner')).toContainText('Failed with exit code 1');
     await page.locator(`[data-pane-id="billing-p3"]`).click();
@@ -67,7 +69,7 @@ test.describe('terminal pane', () => {
   }) => {
     await page.setViewportSize({ width: 900, height: 600 });
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const pane = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`);
     await expect(pane.getByTestId('exit-banner')).toBeVisible();
     await page.evaluate(() => {
@@ -90,7 +92,7 @@ test.describe('terminal pane', () => {
   }) => {
     await page.setViewportSize({ width: 900, height: 600 });
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     const banner = page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner');
     await expect(banner).toBeVisible();
     await page.evaluate(() => {
@@ -133,7 +135,7 @@ test.describe('terminal pane', () => {
 
   test('exit banner: x closes the pane and removes its exited session', async ({ page }) => {
     await boot(page);
-    await dispatch(page, 'project.goto.4');
+    await gotoTab(page, 'billing', 'billing-t1');
     await expect(
       page.locator(`[data-session-id="${SESSIONS.billingExited}"]`).getByTestId('exit-banner'),
     ).toBeVisible();
@@ -306,7 +308,7 @@ test.describe('terminal pane', () => {
         message: '`claude` not found in your login PATH',
       }),
     );
-    await dispatch(page, 'project.goto.6');
+    await gotoTab(page, 'kelta-tools', 'kt-t1');
     const error = page.getByTestId('terminal-error');
     await expect(error).toContainText('not found in your login PATH');
     await expect(error.getByRole('button', { name: 'Open diagnostics' })).toBeVisible();
@@ -328,9 +330,9 @@ test.describe('terminal pane', () => {
     const badge = page.getByTestId('view-header').getByTestId('hooks-badge');
     await expect(badge).toContainText('Live status off');
     await expect(page.getByText('Live status off')).toHaveCount(1);
-    const tabs = await page.getByTestId('sidebar-tab').count();
+    const tabs = await page.getByTestId('sidebar-session').count();
     await badge.getByRole('button', { name: 'Fix' }).click();
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(tabs + 1);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(tabs + 1);
   });
 
   test('theme changes re-theme terminals and push the palette to Rust', async ({ page }) => {
@@ -436,6 +438,19 @@ test.describe('terminal pane', () => {
     await expect(trees).toHaveCount(0);
   });
 
+  test('a page whose row goes while its tab keeps a pane stays on that tab', async ({ page }) => {
+    await boot(page, 'linux', { home: true });
+    await page.locator(`[id="home-row-${SESSIONS.shopShell}"]`).click();
+    const pageOf = page.getByTestId('session-page');
+    await expect(pageOf).toHaveAttribute('data-id', SESSIONS.shopShell);
+    await page.evaluate(
+      (id) => window.__keltaMock!.emit({ type: 'session.removed', id }),
+      SESSIONS.shopShell,
+    );
+    await expect(pageOf).not.toHaveAttribute('data-id', SESSIONS.shopShell);
+    await expect(page.getByTestId('workspace')).toBeVisible();
+  });
+
   test('a crashing pane shows an inline error and leaves the others running', async ({ page }) => {
     await boot(page);
     await page.evaluate(() => {
@@ -455,7 +470,8 @@ test.describe('terminal pane', () => {
     await expect(page.getByText('boom from diagnostics')).toBeVisible();
     await expect(page.getByTestId('view-header')).toBeVisible();
     await page.getByRole('button', { name: 'Close pane' }).last().click();
-    await page.getByTestId('sidebar-tab').first().click();
+    await expect(page.getByText('This pane crashed')).toHaveCount(0);
+    await toShopPage(page);
     await waitForAttached(page, 2);
   });
 });

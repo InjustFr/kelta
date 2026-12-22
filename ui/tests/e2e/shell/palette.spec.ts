@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { activeProject, boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 test.describe('palette', () => {
@@ -93,6 +95,7 @@ test.describe('palette', () => {
     page,
   }) => {
     await boot(page);
+    await page.evaluate(() => window.__kelta!.stores.layout.flush());
     await page.keyboard.press('Control+Shift+K');
     await page.getByTestId('palette').waitFor();
     const input = page.getByTestId('palette-input');
@@ -302,7 +305,10 @@ test.describe('palette', () => {
       .filter({ has: page.locator('.label', { hasText: /^Kelta tools$/ }) })
       .click();
     await expect.poll(() => activeProject(page)).toBe('kelta-tools');
-    await expect(page.locator('[data-testid="workspace"][data-project-id="kelta-tools"]')).toBeVisible();
+    await expect(page.getByTestId('session-page')).toHaveAttribute(
+      'data-id',
+      '0199a6b2-0000-7000-8000-000000000008',
+    );
   });
 
   test('⌘0 opens Home; ⌘E lands on Home now the board is gone', async ({ page }) => {
@@ -339,21 +345,17 @@ test.describe('palette', () => {
 
     await page.keyboard.press('Control+Shift+Space');
     await page.keyboard.type('u');
-    await expect(page.getByTestId('session-page')).toBeVisible();
-    await dispatch(page, 'nav.back');
-    await expect(page.getByTestId('session-page')).toHaveCount(0);
+    await expect(page.getByTestId('session-page')).not.toHaveAttribute('data-id', SESSIONS.shopClaude);
     await dispatch(page, 'nav.back');
     await backToNvim();
     await dispatch(page, 'nav.forward');
-    await expect(page.getByTestId('global-host')).toHaveAttribute('data-view', 'overview');
+    await expect(page.getByTestId('session-page')).not.toHaveAttribute('data-id', SESSIONS.shopClaude);
     await dispatch(page, 'nav.back');
     await backToNvim();
 
     await ctl({ cmd: 'next' });
     await expect(page.getByTestId('jump-hud')).toContainText(/, 2 of \d+$/);
     await expect(page.getByTestId('session-page')).toBeVisible();
-    await ctl({ cmd: 'back' });
-    await expect(page.getByTestId('session-page')).toHaveCount(0);
     await ctl({ cmd: 'back' });
     await backToNvim();
 

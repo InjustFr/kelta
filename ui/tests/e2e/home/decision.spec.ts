@@ -348,10 +348,10 @@ test('an exited plain session is not done today and shows no Finished word', asy
   await boot(page);
   await only(page, { [SESSIONS.shopClaude]: { lifecycle: 'exited', status: 'exited', exit_code: 0 } });
   await expect(page.locator('[data-testid="home-headline"] [data-bucket="done"]')).toHaveCount(0);
-  await expect(page.getByText('Finished')).toHaveCount(0);
-  await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"] .word`)).toHaveCount(
-    0,
-  );
+  const finished = page.getByTestId('home-row').filter({ hasText: 'Finished' });
+  await expect(finished).toHaveAttribute('data-id', 'tab:shop:shop-t1');
+  await expect(finished).toContainText('Claude, Finished');
+  await expect(page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopClaude}"]`)).toHaveCount(0);
 });
 
 test('1 on review ready arms the merge and shows the cancel toast', async ({ page }) => {

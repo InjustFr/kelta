@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from '../shell/helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function plainClaude(page: Page): Promise<string> {
@@ -13,8 +15,9 @@ async function plainClaude(page: Page): Promise<string> {
   );
   await page
     .locator(
-      '[data-testid="workspace"] [data-testid="pane"][data-focused="true"] [data-testid="terminal-pane"][data-attached="true"]',
+      '[data-testid="session-centre"] [data-testid="terminal-pane"][data-attached="true"], [data-testid="workspace"] [data-testid="terminal-pane"][data-attached="true"]',
     )
+    .first()
     .waitFor();
   return page.evaluate(() => {
     const k = window.__kelta!.stores;
@@ -58,7 +61,7 @@ test('with a ticket, the plain Claude becomes the claimed item’s Claude', asyn
 test('without a ticket, from the sidebar row menu, it makes a scratch item', async ({ page }) => {
   await boot(page, 'macos');
   const sid = await plainClaude(page);
-  await page.locator('[data-testid="sidebar-tab"][aria-current="page"]').click({ button: 'right' });
+  await page.locator('[data-testid="sidebar-session"][aria-current="page"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Make this a work item' }).click();
   await page.getByTestId('make-work-submit').click();
   await expect(page.getByTestId('make-work')).toBeHidden();
@@ -70,7 +73,7 @@ test('without a ticket, from the sidebar row menu, it makes a scratch item', asy
 
 test('not offered on a Claude in a work item, nor on a shell', async ({ page }) => {
   await boot(page, 'macos');
-  await page.locator('[data-testid="sidebar-tab"][data-work-id]').first().click({ button: 'right' });
+  await page.locator('[data-testid="sidebar-session"][data-work-id]').first().click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Make this a work item' })).toHaveCount(0);
   await page.keyboard.press('Escape');

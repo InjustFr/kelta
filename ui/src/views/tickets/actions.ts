@@ -5,7 +5,7 @@ import { openExternal } from '$lib/ipc/commands';
 import { activateTab, addTab, findTab, makeTab, pane, splitPane } from '$lib/layout';
 import { GLOBAL, layout, projects, toasts, ui } from '$lib/stores';
 
-import { activateProject, openView } from '../../shell/nav';
+import { openTabPage, openView } from '../../shell/nav';
 import { listScope } from '../../shell/scope.svelte';
 import { loadGlobalLayout, persistPaneContent } from '../work/nav';
 import { askFocused, REFRESH_EVENT } from '../work/ui.svelte';
@@ -44,7 +44,6 @@ registerAction('tickets.overview', async () => {
     toasts.info(t('Open a project first'));
     return;
   }
-  await activateProject(projectId);
   try {
     await layout.ensure(projectId);
   } catch {
@@ -58,6 +57,7 @@ registerAction('tickets.overview', async () => {
     const root = splitPane(tickets, tickets.id, 'row', pane({ kind: 'reviews', scope: reviewScope }));
     return addTab(l, makeTab(msg('Tickets and pull requests'), root, { id: OVERVIEW_TAB }));
   });
+  openTabPage(projectId, OVERVIEW_TAB, true);
 });
 
 registerAction('tickets.groom', () => ui.openSheet('groom'));

@@ -26,7 +26,7 @@ test('off by default: no tracker rows, commands or keys; the toggle brings them 
     await page.keyboard.press('Escape');
   }
   await page.keyboard.press('Meta+Shift+B');
-  await expect.poll(() => view(page)).toBeNull();
+  await expect.poll(() => view(page)).toBe('overview');
 
   await flip(page);
   await find('Open Queue');
@@ -45,9 +45,10 @@ test('off: the empty project, the palette and Settings › Projects never mentio
     const { layout, projects } = window.__kelta!.stores;
     layout.update(projects.activeId!, (l) => ({ ...l, tabs: [], active_tab: null }));
   });
-  const ws = page.getByTestId('workspace');
-  await expect(ws).toContainText('Nothing open in');
-  await expect(ws).not.toContainText(tracker);
+  await page.getByTestId('header-home').click();
+  const home = page.getByTestId('home-side');
+  await expect(home).toBeVisible();
+  await expect(home).not.toContainText(tracker);
 
   await page.keyboard.press('Meta+K');
   await expect(page.getByTestId('palette-input')).toHaveAttribute(
@@ -70,7 +71,7 @@ test('turning it off leaves a hidden view for the project', async ({ page }) => 
   await dispatch(page, 'inbox.open');
   await expect.poll(() => view(page)).toBe('now');
   await flip(page);
-  await expect.poll(() => view(page)).toBeNull();
+  await expect.poll(() => view(page)).toBe('overview');
 });
 
 test('Settings lists 8 sections with their icons, 11 with the tracker setting on (#586)', async ({

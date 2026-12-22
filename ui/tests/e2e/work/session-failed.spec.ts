@@ -63,7 +63,7 @@ test('1 retries and the page follows the new run without going back to Home (#72
   const id = await page.evaluate(() => window.__keltaMock!.state.sessions.at(-1)!.id);
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
   await expect(page.getByTestId('global-host')).toBeVisible();
-  await expect(page.getByTestId('view-header-title')).toContainText('Home › SHOP-151');
+  await expect(page.getByTestId('view-header-title')).toContainText('SHOP-151');
   await expect(page.getByTestId('failed-centre')).toHaveCount(0);
   await expect(page.getByTestId('session-status')).not.toContainText('Failed');
 });
@@ -87,7 +87,7 @@ test('2 opens the terminal', async ({ page }) => {
   await openFailed(page);
   await page.keyboard.press('2');
   await expect.poll(() => activeProject(page)).toBe('shop');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',

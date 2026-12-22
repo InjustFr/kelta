@@ -25,8 +25,17 @@ import {
 import { toolCheck, toolOpen } from '$lib/ipc/commands';
 import { rememberWebTool, webTools } from '$lib/plugin-host/web.svelte';
 import { layout, projects, sessions, toasts, tools, ui } from '$lib/stores';
+import { detached } from '../../shell/detached';
 import { flushJump, navStep } from '../../shell/jumplist';
-import { activateProject, currentTab, focusedPane, railTools } from '../../shell/nav';
+import {
+  activateProject,
+  currentTab,
+  focusedPane,
+  pageTab,
+  panesOnScreen,
+  railTools,
+  showPagePanes,
+} from '../../shell/nav';
 import { focusedWorkItem } from '../work/fixloop.svelte';
 
 export const EMPTY_CTX: TemplateCtx = {
@@ -59,6 +68,7 @@ export async function openTool(
     const sid = liveToolSession(host, tool.id, workItem, scope);
     if (sid) {
       showZoomed(host, sid, tool.label, workItem);
+      showPagePanes();
       return true;
     }
     await layout.flush(host);
@@ -66,6 +76,7 @@ export async function openTool(
     const at = liveToolPane(host, tool.id, workItem, scope);
     if (at) {
       layout.update(host, (l) => focusPane(l, at.tabId, at.paneId));
+      showPagePanes();
       return true;
     }
   }
@@ -82,6 +93,7 @@ export async function openTool(
       showZoomed(host, handle.session_id, tool.label, workItem);
     }
     rememberWebTool(handle, { toolId: tool.id, label: tool.label, projectId: host });
+    showPagePanes();
     return true;
   } catch (e) {
     const check = await toolCheck({ tool_id: tool.id }).catch(() => null);
@@ -132,7 +144,7 @@ function showZoomed(projectId: ProjectId, sid: SessionId, title: string, workIte
 }
 
 export function hideFrontTool(toolId?: string): boolean {
-  const projectId = ui.view === null ? projects.activeId : null;
+  const projectId = panesOnScreen() ? projects.activeId : null;
   const tab = projectId ? currentTab(projectId) : null;
   const pane = projectId ? focusedPane(projectId) : null;
   const sid = pane ? paneSession(pane) : null;
@@ -176,7 +188,8 @@ registerAction('tools.open', async (args) => {
     return;
   }
   const home = projects.home?.id ?? 'home';
-  const here = ui.view === null && projects.activeId !== home ? projects.activeId : null;
+  const onPage = detached?.project_id ?? pageTab()?.project ?? null;
+  const here = onPage && onPage !== home ? onPage : null;
   const info = tools.list(projects.activeId).find((t) => t.id === toolId) ?? tools.find(toolId);
   const tool = info ?? { id: toolId, label: toolId };
   const scope = info?.scope ?? 'work';
@@ -185,8 +198,9 @@ registerAction('tools.open', async (args) => {
   let projectId = scope === 'user' && !pty ? home : (here ?? home);
   let workItem = here ? focusedWorkItem() : null;
   const ctxItem = (args?.ctx as Partial<TemplateCtx> | undefined)?.work_item_id;
-  const at = !pty && ui.view === null ? liveToolPane(projectId, toolId, ctxItem ?? workItem, scope) : null;
-  const inFront = at !== null && projects.activeId === projectId && focusedPane()?.id === at.paneId;
+  const at = !pty && onPage ? liveToolPane(projectId, toolId, ctxItem ?? workItem, scope) : null;
+  const inFront =
+    at !== null && panesOnScreen() && projects.activeId === projectId && focusedPane()?.id === at.paneId;
   const takesProject = scope !== 'user' && !!info?.needs_project;
   if (inFront && !takesProject && args?.pick_project !== true) {
     navStep(-1);

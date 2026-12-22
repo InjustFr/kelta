@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch } from '../shell/helpers';
 
-test.use({ colorScheme: 'dark' });
+test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -10,7 +10,7 @@ const rgb = (hex: string): string =>
 async function swatch(page: Page, id: string): Promise<string> {
   await page.evaluate(() => (window.__kelta!.stores.ui.settings = null));
   return page
-    .locator(`[data-testid="sidebar-tab"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
+    .locator(`[data-testid="sidebar-session"][data-project-id="${id}"] [data-testid="line-swatch"] line`)
     .first()
     .evaluate((el) => getComputedStyle(el).stroke);
 }

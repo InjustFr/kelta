@@ -8,7 +8,8 @@
   import { terminalPool } from '$lib/terminal';
   import { Menu, type MenuItem } from '$lib/ui';
 
-  import { focusedSessionId } from '../../shell/nav';
+  import { focusedSessionId, panesOnScreen } from '../../shell/nav';
+  import { focusPage } from '../../shell/sidebar-state.svelte';
   import { pluginActions, runPluginAction, workCtx } from '../plugins/actions';
   import { runPrimary, runWorkAction, workMenu, type WorkAction } from './actions';
   import { phaseNow } from './live';
@@ -63,10 +64,17 @@
     else void runWorkAction(id as WorkAction['id'], item);
   }
 
+  let before: Element | null = null;
+  $effect.pre(() => {
+    if (workUi.menu === workItemId) before = untrack(() => document.activeElement);
+  });
+
   function closeMenu(): void {
     workUi.menu = null;
     const sid = focusedSessionId();
-    if (sid) terminalPool.focus(sid);
+    if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus();
+    else if (sid && panesOnScreen()) terminalPool.focus(sid);
+    else focusPage();
   }
 </script>
 

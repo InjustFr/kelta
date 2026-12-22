@@ -57,7 +57,7 @@ beforeEach(async () => {
   setTransport(created.transport);
   work.byId = {};
   reviews.details = {};
-  ui.view = null;
+  ui.view = 'overview';
   await projects.load();
   await work.load();
 });
@@ -99,7 +99,7 @@ describe('plugin ticket/review actions', () => {
     expect(ui.view).toBe('now');
     await open('Open my screen');
     await waitFor(() => expect(runs()).toHaveLength(2));
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
     expect(projects.activeId).toBe('billing');
     expect(runs()[1]!.ctx.extra).toEqual({ project_id: 'billing' });
   });

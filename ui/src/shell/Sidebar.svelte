@@ -1,37 +1,16 @@
 <script lang="ts">
-  import { dispatch } from '$lib/actions';
   import { t } from '$lib/i18n/index.svelte';
-  import type { ProjectId, SessionInfo, Tab } from '$lib/gen';
-  import { layout, projects, sessions, settings, toasts, ui } from '$lib/stores';
-  import { STATE_MARK, STATE_WORD } from '$lib/state';
+  import type { ProjectId } from '$lib/gen';
+  import { projects, sessions, settings, toasts } from '$lib/stores';
   import { frames } from '$lib/terminal/raf';
-  import { Icon, IconButton, LineSwatch, Menu, StateIcon, type MenuItem } from '$lib/ui';
+  import { Icon, Menu, type MenuItem } from '$lib/ui';
   import { ICON_FOR } from '$lib/ui/icons';
 
   import SessionList from './SessionList.svelte';
   import { claudeSlots } from '../views/work/batch.svelte';
-  import { canMakeWorkItem } from '../views/work/live';
-  import { chordFor, tip } from './labels';
-  import {
-    activateProject,
-    attachTab,
-    detachTab,
-    liveSessionsOfTab,
-    railProjects,
-    requestCloseTab,
-    selectRow,
-    sidebarRows,
-    tabState,
-    tabTitle,
-  } from './nav';
-  import { droppedOutside, paneDrag } from './paneDrag.svelte';
+  import { railProjects } from './nav';
   import { focusPage, SIDEBAR_MAX, SIDEBAR_MIN, sidebar } from './sidebar-state.svelte';
-  import { runStopItem, stopItems, type Anchor } from './stop.svelte';
-  import { updates } from './updates.svelte';
   import { latestWindow } from './usage';
-
-  const rows = $derived(sidebarRows());
-  const titles = $derived(rows.map((r) => tabTitle(r.tab)));
 
   const slots = $derived(claudeSlots());
   const five = $derived(latestWindow(sessions.all, 'five_hour'));
@@ -45,26 +24,15 @@
       .join(' · '),
   );
 
-  let rowMenu = $state<{
-    project: ProjectId;
-    tab: Tab;
-    session: SessionInfo | null;
-    x: number;
-    y: number;
-  } | null>(null);
   let listMenu = $state<{
     items: MenuItem[];
     x: number;
     y: number;
     onselect: (id: string) => void;
   } | null>(null);
-  let rowDrag = $state<{ project: ProjectId; tab: string } | null>(null);
-  let rowOver = $state<string | null>(null);
-  let listOver = $state(false);
 
   async function closeProject(id: ProjectId): Promise<void> {
     const wasActive = projects.activeId === id;
-    const beside = sidebar.onPage;
     try {
       await projects.close(id, false);
     } catch (err) {
@@ -74,54 +42,14 @@
     if (!wasActive) return;
     const next = railProjects()[0];
     if (!next) return;
-    if (!beside) void activateProject(next.id);
-    else
-      try {
-        await projects.activate(next.id);
-      } catch (err) {
-        toasts.error(err, t('Project action failed'));
-      }
-  }
-
-  function rowMenuItems(project: ProjectId, tab: Tab, session: SessionInfo | null): MenuItem[] {
-    return [
-      { id: 'close', label: t('Close'), icon: 'x' },
-      tab.detached
-        ? { id: 'attach', label: t('Move back to main window'), icon: 'app-window' }
-        : { id: 'detach', label: t('Move to new window'), icon: 'app-window' },
-      ...(session && canMakeWorkItem(session)
-        ? [{ id: 'make_work', label: t('Make this a work item'), icon: 'git-branch' }]
-        : []),
-      ...stopItems(session, true, false),
-      ...(projects.byId(project)?.builtin
-        ? []
-        : [{ id: 'close_project', label: t('Close project'), icon: 'x', separator: true }]),
-    ];
-  }
-
-  function onRowMenu(
-    project: ProjectId,
-    tab: Tab,
-    id: string,
-    session: SessionInfo | null,
-    at: Anchor,
-  ): void {
-    if (session && runStopItem(id, session.id, at)) return;
-    if (id === 'make_work' && session) void dispatch('session.make_work', { session_id: session.id });
-    else if (id === 'close') void requestCloseTab(project, tab.id);
-    else if (id === 'detach') void detachTab(project, tab.id);
-    else if (id === 'attach') void attachTab(project, tab.id);
-    else if (id === 'close_project') void closeProject(project);
-  }
-
-  function isFront(project: ProjectId, tabId: string): boolean {
-    return (
-      !ui.view && !ui.settings && projects.activeId === project && layout.get(project)?.active_tab === tabId
-    );
+    try {
+      await projects.activate(next.id);
+    } catch (err) {
+      toasts.error(err, t('Project action failed'));
+    }
   }
 
   let nav = $state<HTMLElement>();
-  const onPage = $derived(sidebar.onPage);
   $effect(() => {
     if (!sidebar.overlay) return;
     (
@@ -162,7 +90,7 @@
   }
 
   function onNavKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && sidebar.onPage) {
+    if (e.key === 'Escape') {
       e.preventDefault();
       sidebar.overlay = false;
       focusPage();
@@ -181,119 +109,14 @@
 <nav
   class="sidebar"
   class:overlay={sidebar.overlay}
-  class:beside={onPage}
-  aria-label={onPage ? t('Sessions') : t('Sidebar')}
+  aria-label={t('Sessions')}
   data-testid="sidebar"
   style:--w="{sidebar.width}px"
   bind:this={nav}
   onkeydown={onNavKey}
 >
   <div class="body">
-    {#if onPage}
-      <SessionList {closeProject} onmenu={(m) => (listMenu = m)} />
-    {:else}
-      <ul
-        class="scroll"
-        class:pane-target={listOver && paneDrag.current}
-        data-testid="sidebar-list"
-        ondragover={(e) => {
-          if (!paneDrag.current) return;
-          listOver = !e.defaultPrevented; // a row took it
-          e.preventDefault();
-        }}
-        ondragleave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) listOver = false;
-        }}
-        ondrop={(e) => {
-          listOver = false;
-          const from = paneDrag.current;
-          if (!from) return;
-          e.preventDefault();
-          paneDrag.drop(from.projectId, { tabId: null });
-        }}
-      >
-        {#each rows as r, i (`${r.project}/${r.tab.id}`)}
-          {@const p = projects.byId(r.project)}
-          {@const st = tabState(r.tab)}
-          {@const text = tabTitle(r.tab)}
-          {@const twin = titles.indexOf(text) !== titles.lastIndexOf(text)}
-          {@const active = isFront(r.project, r.tab.id)}
-          <li
-            class:pane-over={rowOver === r.tab.id && paneDrag.current && paneDrag.current.tabId !== r.tab.id}
-          >
-            <button
-              type="button"
-              data-nav
-              class="item"
-              class:active
-              title={i < 9 ? tip(`${p?.name} › ${text}`, `project.goto.${i + 1}`) : `${p?.name} › ${text}`}
-              aria-label={st
-                ? t('{title}, {project}, {state}', {
-                    title: text,
-                    project: p?.name ?? '',
-                    state: t(STATE_WORD[st]),
-                  })
-                : t('{title}, {project}', { title: text, project: p?.name ?? '' })}
-              aria-current={active ? 'page' : undefined}
-              data-testid="sidebar-tab"
-              data-project-id={r.project}
-              data-tab-id={r.tab.id}
-              data-work-id={r.tab.work_item_id ?? undefined}
-              data-state={st ?? undefined}
-              draggable="true"
-              onclick={() => selectRow(r.project, r.tab.id)}
-              onauxclick={(e) => {
-                if (e.button !== 1) return;
-                e.preventDefault();
-                void requestCloseTab(r.project, r.tab.id);
-              }}
-              onmousedown={(e) => {
-                if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
-              }}
-              oncontextmenu={(e) => {
-                e.preventDefault();
-                rowMenu = {
-                  project: r.project,
-                  tab: r.tab,
-                  session: liveSessionsOfTab(r.tab).find((s) => s.kind.type === 'claude') ?? null,
-                  x: e.clientX,
-                  y: e.clientY,
-                };
-              }}
-              ondragstart={(e) => {
-                rowDrag = { project: r.project, tab: r.tab.id };
-                e.dataTransfer?.setData('text/plain', r.tab.id);
-              }}
-              ondragover={(e) => {
-                if (paneDrag.current?.projectId !== r.project) return;
-                e.preventDefault();
-                rowOver = r.tab.id;
-              }}
-              ondragleave={() => (rowOver = null)}
-              ondrop={(e) => {
-                // A foreign project's pane bubbles to the list, which opens it in a new tab of its own project.
-                if (paneDrag.current?.projectId !== r.project) return;
-                e.preventDefault();
-                rowOver = null;
-                paneDrag.drop(r.project, { tabId: r.tab.id });
-              }}
-              ondragend={(e) => {
-                if (rowDrag && droppedOutside(e)) void detachTab(r.project, r.tab.id);
-                rowDrag = null;
-                rowOver = null;
-              }}
-            >
-              <LineSwatch color={p?.color} />
-              <span class="name">{text}</span>
-              {#if twin}<span class="project" data-testid="sidebar-tab-project">{p?.name}</span>{/if}
-              {#if st}<span class="status" data-testid="sidebar-tab-status" data-mark={STATE_MARK[st]}
-                  ><StateIcon state={st} label /></span
-                >{/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    <SessionList {closeProject} onmenu={(m) => (listMenu = m)} />
 
     <div class="footer" data-testid="sidebar-footer">
       {#if usage}
@@ -309,26 +132,6 @@
           >{t('Restart needed')}</span
         >
       {/if}
-      {#if updates.banner}
-        <button
-          type="button"
-          class="item"
-          data-testid="sidebar-update"
-          title={t('Kelta {version} is installed. Restart to use it.', { version: updates.banner })}
-          onclick={() => void dispatch('app.restart')}
-          ><Icon name={ICON_FOR.restart} size={16} /><span class="name">{t('Update ready · Restart')}</span
-          ></button
-        >
-      {/if}
-      <IconButton
-        icon={ICON_FOR.settings}
-        label={t('Settings')}
-        chord={chordFor('settings.open')}
-        active={ui.settings !== null}
-        data-testid="sidebar-settings"
-        class="footer-gear"
-        onclick={() => void dispatch('settings.open')}
-      />
     </div>
   </div>
 
@@ -363,18 +166,6 @@
   />
 {/if}
 
-{#if rowMenu}
-  {@const target = rowMenu}
-  <Menu
-    items={rowMenuItems(target.project, target.tab, target.session)}
-    x={rowMenu.x}
-    y={rowMenu.y}
-    label={t('Row actions')}
-    onselect={(id) => onRowMenu(target.project, target.tab, id, target.session, target)}
-    onclose={() => (rowMenu = null)}
-  />
-{/if}
-
 <style>
   .sidebar {
     --k-state-working: var(--k-sign-working);
@@ -393,15 +184,11 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    width: min(var(--w), 30vw);
+    width: min(var(--w), 30vw, calc(100vw - 1100px));
     background: var(--k-sign);
     color: var(--k-sign-ink);
     font-size: 13px;
     border-right: 1px solid var(--k-line);
-  }
-
-  .sidebar.beside {
-    width: min(var(--w), 30vw, calc(100vw - 1100px));
   }
 
   .sidebar.overlay {
@@ -424,10 +211,6 @@
 
   .body > :not(.scroll) {
     flex-shrink: 0;
-  }
-
-  button {
-    font: inherit;
   }
 
   .sidebar :global(.item) {
@@ -478,28 +261,6 @@
     white-space: nowrap;
   }
 
-  .status {
-    color: var(--k-sign-ink-2);
-  }
-
-  .status[data-mark='needs'] {
-    color: var(--k-sign-needs);
-  }
-
-  .status[data-mark='failed'] {
-    color: var(--k-sign-failed);
-  }
-
-  .project {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 35%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--k-sign-ink-2);
-  }
-
   .sidebar :global(.scroll) {
     flex: 1;
     min-height: calc(2 * var(--k-h-sidebar-row));
@@ -515,30 +276,12 @@
     list-style: none;
   }
 
-  li.pane-over,
-  .scroll.pane-target {
-    border-radius: var(--k-r-control);
-    box-shadow: inset 0 0 0 2px var(--k-accent);
-  }
-  @media (forced-colors: active) {
-    li.pane-over,
-    .scroll.pane-target {
-      outline: 2px dashed Highlight;
-      outline-offset: -2px;
-    }
-  }
-
   .footer {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--row-gap);
     padding-top: var(--k-s3);
-  }
-
-  .footer :global(.k-icon-button.footer-gear) {
-    width: auto;
-    padding: 0 var(--k-s3);
   }
 
   .note {

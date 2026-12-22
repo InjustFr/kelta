@@ -7,16 +7,16 @@ Recipes for every user-facing part of Kelta. Find the word you have for a part o
 - `verify up`, then `verify doctor` must pass.
 - The mock starts from fixtures on every page load: projects **Shop** (open, branch `main`), **Billing**, **Kelta tools**, a built-in **Home**; a Claude session on `SHOP-142 Rate-limit login attempts` (session `0199a6b2-0000-7000-8000-000000000001`, working), Billing's `4567 Invoice rounding differs from ledger` (`...0005`, needs you, failed work item with PR #42), a review-ready `#12 Add --json output to kt status` (`...0008`), a ticketless `retry spike` (`...0012`); 9 terminal tabs; workflow runs `wf_r3a7b8c9d` (needs a decision), `wf_f6a7b8c9` (failed).
 - Ticket and pull request views are hidden unless `app.tracker_views` is on: pass `--settings '{"app.tracker_views":true}'`. The tour does.
-- Default platform is macos: shortcuts are Meta+key. The app boots on Terminals.
+- Default platform is macos: shortcuts are Meta+key. The app boots on Home.
 - Single-letter keys do nothing while a text field or terminal has focus.
 
 ## Features
 
-- [Window frame](./window-frame.md): header bar, Home and Terminals counts, sidebar and its row menu, sidebar footer (Claude count, Restart needed, Update ready), view header (usage, Live status off, Info), toasts and Undo, confirm dialogs, jump bubble (needs you), prefix key panel (which-key), key footer, performance overlay, no project open.
+- [Window frame](./window-frame.md): header bar (Home count, Update ready, Settings), sessions column and its row menu, column footer (Claude count, Restart needed), view header (usage, Live status off, Info), toasts and Undo, confirm dialogs, jump bubble (needs you), prefix key panel (which-key), key footer, performance overlay.
 - [Home](./home.md): headline counts, project lanes, rows, workflow groups, folded done work, waiting for a Claude slot, Drop, decision panel (question, permission, review ready, failed), answering with a digit, Since you looked, Projects list, empty Home, first run.
 - [New work](./new-work.md): Meta+N overlay and Home panel, project select, Start, file ticket, start log, queued text, Start now.
 - [Session page](./session-page.md): page of one session or run, status and strip, steering (Send note, Redirect, Pause), plan, activity, your turn, failed (Retry, Drop), waiting, parked, run page (steer, decisions, findings), diff and review, ship panel (Approve and merge, Request changes, deploy), Stop.
-- [Terminals](./terminals.md): sidebar tabs, panes, splits, zoom, rename, move to new window, close dialog, terminal search, right-click menu, banners (Parked, Finished, Failed, tmux), needs-you strip, info drawer (Tasks, Files touched, Workflow runs, Spend), empty states.
+- [Terminals](./terminals.md): panes in a page, Open terminal and Hide terminal, splits, zoom, rename, move to new window, close dialog, terminal search, right-click menu, banners (Parked, Finished, Failed, tmux), needs-you strip, info drawer (Tasks, Files touched, Workflow runs, Spend).
 - [Work menu and dialogs](./work-menu-and-dialogs.md): the work menu (Park, Finish, Rebase, Fix with Claude, Ship, Merge when ready, Link to ticket, Create ticket, Add next: note), Finish and Finish all merged, Make this a work item, New project, Groom, Start work, batch start, work dialogs.
 - [Find work](./find-work.md): Meta+K palette, Recent, Work, Actions (`>`), Tickets (`#`), Pull requests (`!`), Settings (`,`), Choose a project, Open {tool}.
 - [Settings](./settings.md): frame (search, Changed by you, Edit settings file, project layer, Restart to apply, repo trust), General, Projects and Work items, Claude, Terminal and themes, Keys and bindings, Notifications.

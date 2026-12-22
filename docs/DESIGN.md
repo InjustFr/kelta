@@ -16,7 +16,7 @@ Four screens and one overlay. Settings, Find work (the palette) and the tracker 
 | --- | --- | --- |
 | Home | `⌘0` | `views/home/HomePane.svelte`, the home screen |
 | Session page | `↩` on a Home row | `views/session/SessionPage.svelte` (pane kind `work_item`); opens over Home, and `Esc` returns to the same row |
-| Terminals | `⌘1`-`⌘9`, the Terminals tab | `shell/Sidebar.svelte` + `shell/Workspace.svelte` + `shell/PaneHost.svelte` |
+| Panes | a row of the sessions column, `⌘1`-`⌘9` | `shell/Workspace.svelte` + `shell/PaneHost.svelte`, drawn in the centre of a page |
 | New | `⌘N` | `views/capture/CaptureOverlay.svelte`, an overlay |
 
 With the default setting you can start Claude anywhere (in the project folder or a fresh worktree), file tickets and hand them to a workflow, see what every session and run is doing, answer Claude without opening its terminal, and split panes beside Claude. Browsing tickets, reviewing pull requests, shipping and merging need the tracker setting.
@@ -31,7 +31,7 @@ With the default setting you can start Claude anywhere (in the project folder or
 
 ## 2. Tokens
 
-`ui/src/styles/tokens.css` is the source. The Terminals sidebar is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). A view's toolbar and filter row sit on `--ground` with a 1px `--rule-1` rule under the one view header; no band. Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
+`ui/src/styles/tokens.css` is the source. The sessions column is the sign panel: dark in both themes, it uses the `--k-sign-*` marks. Selected rows use the `--k-select` or `--k-sign-selected` tint; list rows (Home, the tracker lists) take the `--surface-1` fill and a 3px `--ink-1` bar instead (#658, #665). A view's toolbar and filter row sit on `--ground` with a 1px `--rule-1` rule under the one view header; no band. Light or dark comes from `app.theme`. Themes recolour the terminal only (#586, `lib/theme/index.ts`). Where the dark column repeats the light one, the dark block does not override the token.
 
 The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for Needs you and Your turn (their marks, the decision panel, the ship decision, and the mark's upper branch while decisions wait; `styles/chrome.test.ts` names the files); red only for Failed; warnings, lateness and staleness in ink; no blue in chrome (focus, primary, links and toggles are `--ink-1`); green only in diffs. The old colour names below alias the new tokens, so views not yet ported render in the same palette.
 
@@ -102,7 +102,7 @@ The old colour names, as aliases of the tokens above (the sign panel keeps liter
 
 - A project colour (`ProjectInfo.color`) is `line:<hue>` or `line:<hue>-cased`, one of the six line hues below. A legacy `theme:<slot>` or `#rrggbb` moves to its nearest line at startup, and `projectLine` (`lib/theme/projectColor.ts`) snaps it at read time until then. `resolveProjectColor` now paints tag and status colours only, where a `#rrggbb` hex is painted as is.
 - The picker (`onboarding/LinePicker.svelte`) offers the six lines and presses the one the stored colour snaps to.
-- Project colour appears as the 4px line (the lane trunk, the line track and the strip map), as the line swatch (Home's lane header, Terminals rows, the session page header, the view header) and as the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`). The window never takes the project's hue.
+- Project colour appears as the 4px line (the lane trunk, the line track and the strip map), as the line swatch (Home's lane header, the column rows, the session page header, the view header) and as the 2px top line of the focused pane's label row (`shell/PaneHost.svelte`). The window never takes the project's hue.
 - The six line tokens (`--line-teal`, `--line-azure`, `--line-cobalt`, `--line-violet`, `--line-orchid`, `--line-silver`) are the project line palette: hues 172-300 plus silver, no yellow, red or green. `ProjectInfo.color` paints projects with them.
 
 ### 2.2 Contrast floor
@@ -235,7 +235,7 @@ The type scale. Each token is a font shorthand; the `font:` shorthand resets `fo
 | Token | Value | Use |
 | --- | --- | --- |
 | `--type-display` | `800 32px/36px var(--k-font-ui)` | work title on Session, wdth 112%, -0.01em, utility `.k-type-display` |
-| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, and the Terminals view title, wdth 112%, utility `.k-type-status` |
+| `--type-status` | `600 20px/28px var(--k-font-ui)` | Home headline (counts, state words, the calm and empty sentences) and empty-state titles, wdth 112%, utility `.k-type-status` |
 | `--type-question` | `700 22px/28px var(--k-font-ui)` | Claude question, wdth 100% |
 | `--type-title` | `700 17px/24px var(--k-font-ui)` | detail and view titles, wdth 100%; the compact Home headline (short or narrow window) uses it at wdth 112% through `.k-type-status` (the component swaps the font the utility reads) |
 | `--type-lane` | `600 15px/20px var(--k-font-ui)` | lane names, wdth 100% |
@@ -341,28 +341,26 @@ The cursor is neutral, never project-coloured.
 - Time in state comes from `SessionInfo.status_at_ms` (core stamps each status or attention change, in memory only); Home shows it as "4 min" or "6 h 40 min".
 - Shells and editors have no Claude state: they show their object icon, or Failed when they exited with an error.
 - Desktop notifications use the same words: "Needs you: SHOP-142 Rate-limit login".
-- Away from the Home list (a session page, Terminals, the tracker views, Settings), a decision that arrives raises one toast in the same words, "Needs you: SHOP-142 Rate-limit login", with Open (its session page). Arrivals while that toast shows merge into "3 need you", whose Open goes Home (`shell/arrivals.ts`).
+- Away from the Home list (a session page, the tracker views, Settings), a decision that arrives raises one toast in the same words, "Needs you: SHOP-142 Rate-limit login", with Open (its session page). Arrivals while that toast shows merge into "3 need you", whose Open goes Home (`shell/arrivals.ts`).
 
-### 6.2 Terminals and the sidebar
+### 6.2 The sessions column
 
-The Terminals tab of the app header carries the open-tab count. The sidebar (`shell/Sidebar.svelte`, width in `shell/sidebar-state.svelte.ts`) shows only in Terminals. It holds one 32px row per open tab across projects, in the `⌘1`-`⌘9` order: the line swatch, the title, and the status word for a Claude tab. Right-click a row for Close, Move to new window or back, Make this a work item and Close project; drag a row out of the window to detach it.
+There is no Terminals section: Home and the page of a piece of work are the only places, and every tab has exactly one page (a Claude session on Home, else a work item on Home, else the tab on its own). The sidebar (`shell/Sidebar.svelte`, width in `shell/sidebar-state.svelte.ts`) is the sessions column beside any page, in the main window only. It lists Home's open rows in Home's order (`homeRows`, `lanes`, `openOf`) and also the shells, editors and tools (`shell/column.svelte.ts`), one small `--k-sign-ink-2` heading per project, the line swatch, the key and title, and the status word. A shell, editor or tool sharing a tab with a listed Claude or work item has no row of its own. A tab no shown row leads to (Diagnostics, ticket or PR details, plugin screens, web tools, empty panes, exited sessions) gets one row in the terminal group with its title and kind word, "Failed" or "Finished" for an exited session; it is not a decision and not counted. A run launched by a listed session is nested and muted, and a click opens its launcher. The row of the page is `aria-current="page"` (`ui.pageRow`, set by `SessionPage`). A click or `Enter` opens that page in place and moves focus to it. Rows keep their places while the pointer or focus is in the list (`heldBy`). The menu offers Close and Move to new window (rows with a tab), Make this a work item, Stop, Stop and close and Close project; middle click closes, dragging a row out of the window detaches it, a pane dropped on a row of the same project joins that tab. With nothing open it reads "No open sessions".
 
-Beside a session, run or work item page opened over Home, in the main window only, the same sidebar is the sessions column (#959). It lists Home's open rows in Home's order (`homeRows`, `lanes`, `openOf`), one small `--k-sign-ink-2` heading per project, the line swatch, the key and title, and Home's status word when there is one; the done fold and plain terminals, editors and tools are left out. The row of the page is `aria-current="page"` (`ui.pageRow`, set by `SessionPage`). A click or `Enter` opens that page in place and moves focus to it. Rows keep their places while the pointer or focus is in the list. The menu offers Make this a work item, Stop, Stop and close and Close project; a run row only Close project. With nothing open it reads "No open sessions".
+The footer is pinned: the usage line (`sidebar-usage`, `gauge`) as "Claude 3/4 · 5h 41%" and "Restart needed" when there is one. "Update ready · Restart" and the Settings gear are in the app header.
 
-The footer is pinned: the usage line (`sidebar-usage`, `gauge`) as "Claude 3/4 · 5h 41%", "Restart needed" or "Update ready · Restart" when there is one, and the Settings gear.
-
-Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column. Beside a page the column is at most the window width minus 1100px (the page never goes under the width where it turns into tabs) and collapses by itself under 1300px, where `⌘B` opens it over the page's left edge (`--k-z-drawer`, no scrim, not saved) until `Esc`, a row, a click on the page or a wider window. The hidden state and the width are the ones of Terminals.
+Width: `SIDEBAR_DEFAULT` 264px, `SIDEBAR_MIN` 200px, `SIDEBAR_MAX` 360px, never over 30vw. Drag the edge, or focus it and use the arrow keys (16px, 64px with Shift). `⌘B` hides the sidebar entirely; there is no icon column. Beside a page the column is at most the window width minus 1100px (the page never goes under the width where it turns into tabs) and collapses by itself under 1300px, where `⌘B` opens it over the page's left edge (`--k-z-drawer`, no scrim, not saved) until `Esc`, a row, a click on the page or a wider window. The hidden state and the width are saved.
 
 ### 6.3 App header and view header
 
-- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`; the junction is the lamp: while decisions wait (`decisions().length > 0`) the upper branch is `--signal-mark` instead of `--line-teal`, with no transition, and the dock badge carries the same count where the platform has one), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), the Terminals tab with its count, then Find work (`search`, opens the palette) and New. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
-- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. In Terminals it holds the tab's icon or state, the title (`.k-type-status`, 20px/28px at wdth 112%, which the 40px strip absorbs so the terminal area does not move), the project chip (`view-header-project`), the branch (`view-header-branch`) in a worktree, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
+- The app header (`shell/AppHeader.svelte`) is `--k-h-app-header` high, on `--surface-1` with a `--rule-1` bottom rule. From the left: the mark (a K drawn as a trunk and two 45° branches, `$lib/ui/Mark.svelte`; the junction is the lamp: while decisions wait (`decisions().length > 0`) the upper branch is `--signal-mark` instead of `--line-teal`, with no transition, and the dock badge carries the same count where the platform has one), the Home tab (with the decision count in amber, `--signal-text`, whenever decisions wait and the Home list is not on screen), Settings while it is open, Find work (`search`, opens the palette), New and the Settings gear. **Update ready · Restart** sits here too, icon only under 900px with its accessible name and a tooltip. Tabs are 600 weight; the current tab is ink with a 2px ink underline. Keys show in tooltips only. On macOS with custom decorations it leaves 80px for the traffic lights, and it is the window's drag region.
+- The view header (`shell/ViewHeader.svelte`) is a 40px strip under the app header. It is bare on Home. On a session page it reads "Home › {title}", except in compact density, where the header is bare there too. On a page it reads "Home › {title}" and holds, project and branch not repeated, the session usage "ctx 43% · $1.20" (in the needs colour above 85% context), the "Live status off" badge with **Fix**, and, while panes are drawn, the Info icon button. In the tracker views it holds the scope button "Shop · Show all projects" (`scope.clear`).
 
 With custom decorations on Linux the view header carries the window buttons (Minimize, Maximize, Close) at its right end, so it is not bare on Home there. On macOS the traffic lights sit in the app header.
 
 ### 6.4 Panes and the Info drawer
 
-Panes and the Info drawer belong to Terminals.
+Panes and the Info drawer are drawn in the centre of a page. A live Claude page in its normal state shows its whole tab where the one Claude terminal was; a page with something else to say first (diff and ship panel, failed, run, waiting, parked) shows that first until **Open terminal**, `T` or choice 2 on a failed page, and **Hide terminal** or `Esc` swaps back. With two or more panes, or the Info drawer open, the side columns fold into the existing tabs, the panes take the full width and the ship panel becomes the bar under them. A tab no Claude or work item leads to gets a pane-only page: the header (Home button, title, project, kind) and the panes. `work_item` panes are not drawn inside a page; a detached tab shows "This tab is in its own window" with **Show window** and **Move back here**. Pane commands act only on drawn panes.
 
 - A pane has a 24px label row only when its tab has two or more panes: object icon, name, state. No buttons. The focused pane's label row has a 2px top line in the project colour. Pane actions (close, zoom, split, detach, restart, rename) live in the palette, the keys and the label row's right-click menu.
 - The Info drawer (`views/work/InfoDrawer.svelte`) is 320px on the right, closed by default, remembered per tab, toggled with `⌘I`. It holds Claude's task list, the files touched, the session's workflow runs, worktree and branch, model and spend. With the tracker setting on it adds Ticket, Changes and Pull request and the stage track. It slides 12px and fades over `--k-dur-panel`.
@@ -479,7 +477,7 @@ The prefix key (`ctrl+shift+space`, then a key) and the Linux modifier rules are
 | --- | --- | --- | --- |
 | New | `⌘N` | `Ctrl+Shift+N` | `w` |
 | Home | `⌘0` | `Ctrl+Shift+0` | `0` |
-| Terminals 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
+| Session 1-9 | `⌘1`-`⌘9` | `Ctrl+Shift+1`-`9` | `1`-`9` |
 | Next / previous decision | `⌘J` / `⌘⇧J` | `Ctrl+Shift+J` / `Ctrl+Alt+Shift+J` | `u` / `U` |
 | Find work | `⌘K` | `Ctrl+Shift+K` | `:` |
 | Switch project | `⌘P` | `Ctrl+Shift+P` | `p` |
@@ -544,7 +542,7 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 ## 10. Decisions
 
 - A work desk, not a multiplexer: the unit is a piece of work from intent to merged change.
-- One app header; the sidebar in Terminals, and beside a session page as the sessions column.
+- One app header; the sessions column beside every page.
 - Home is lanes: one list grouped by project, with the headline counts matching the rows (#658).
 - One loud thing: only the open decision gets the amber ground (#656).
 - Keys live in the footer, tooltips and menus (#661).

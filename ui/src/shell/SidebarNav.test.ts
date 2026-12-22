@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
@@ -10,6 +11,7 @@ import '../views/tools/actions';
 import './actions';
 import { lanes, openOf } from '../views/home/lanes';
 import { homeRows } from '../views/home/rows';
+import { columnRows } from './column.svelte';
 import { railProjects, rowLabel } from './nav';
 import Sidebar from './Sidebar.svelte';
 import { updates } from './updates.svelte';
@@ -18,19 +20,13 @@ async function setup(tracker = true) {
   const created = createMockTransport({ settings: { 'app.tracker_views': tracker } });
   setTransport(created.transport);
   layout.byProject = {};
-  ui.view = null;
+  ui.view = 'overview';
   await Promise.all([projects.load(), sessions.load(), work.load(), settings.load()]);
   await Promise.all(projects.list.filter((p) => p.open).map((p) => layout.ensure(p.id)));
   return render(Sidebar);
 }
 
 type R = { container: HTMLElement };
-const rows = (r: R) =>
-  within(r.container)
-    .getAllByTestId('sidebar-tab')
-    .map((e) => `${e.dataset.projectId}/${e.dataset.tabId}`);
-const row = (r: R, tab: string) =>
-  r.container.querySelector(`[data-testid="sidebar-tab"][data-tab-id="${tab}"]`) as HTMLElement;
 
 describe('Sidebar', () => {
   beforeEach(() => {
@@ -39,90 +35,30 @@ describe('Sidebar', () => {
     workflowRuns.list = [];
   });
 
-  it('one row per open tab across projects, layout order, Home last', async () => {
-    const r = await setup();
-    expect(rows(r)).toEqual([
-      'shop/shop-t1',
-      'shop/shop-t2',
-      'shop/shop-t3',
-      'billing/billing-t1',
-      'billing/billing-t2',
-      'kelta-tools/kt-t1',
-      'kelta-tools/kt-t2',
-      'home/home-t1',
-      'home/home-t2',
-    ]);
-  });
-
-  it('a row shows its title and status word; a shell row none', async () => {
-    const r = await setup();
-    const status = (tab: string) =>
-      within(row(r, tab)).queryByTestId('sidebar-tab-status')?.textContent?.trim();
-    expect(status('shop-t1')).toBe('Working');
-    expect(status('billing-t1')).toBe('Needs you');
-    expect(status('kt-t1')).toBeUndefined();
-    expect(status('shop-t2')).toBeUndefined();
-  });
-
-  it('same-named rows name their project; the aria-label names title, project and state', async () => {
-    const r = await setup();
-    const project = (tab: string) => within(row(r, tab)).queryByTestId('sidebar-tab-project')?.textContent;
-    expect(project('shop-t2')).toBe('Shop');
-    expect(project('kt-t2')).toBe('Kelta tools');
-    expect(project('home-t1')).toBe('Home');
-    expect(project('shop-t3')).toBeUndefined();
-    expect(project('shop-t1')).toBeUndefined();
-    expect(row(r, 'shop-t2').getAttribute('aria-label')).toBe('Shell, Shop');
-    expect(row(r, 'shop-t1').getAttribute('aria-label')).toMatch(/, Shop, Working$/);
-    expect(row(r, 'billing-t1').getAttribute('aria-label')).toMatch(/, Billing, Needs you$/);
-  });
-
   it('a work tab reads its ticket title as it loads; an editor-only tab of the item keeps its stored title', async () => {
-    const r = await setup();
-    const label = (tab: string) => row(r, tab).getAttribute('aria-label')!.split(',')[0];
+    await setup();
     const item = work.all.find((w) => w.ticket && w.session_ids.length > 0)!;
     const tab = layout.byProject[item.project_id]!.tabs.find((x) => x.work_item_id === item.id)!;
-    const before = label(tab.id);
     const key = ticketKey(item.ticket!);
     const ticket = { ...tickets.details[key]?.data?.ticket, title: 'Renamed upstream' } as never;
     tickets.details = {
       ...tickets.details,
       [key]: { data: { ticket }, loading: false, error: null } as never,
     };
-    await waitFor(() => expect(label(tab.id)).toBe(`${item.ticket!.key} Renamed upstream`));
-    expect(before).not.toBe(label(tab.id));
+    await waitFor(() => expect(rowLabel(tab)).toBe(`${item.ticket!.key} Renamed upstream`));
     const nvim = tab.root.type === 'split' ? tab.root.children[1]! : tab.root;
     expect(rowLabel({ ...tab, root: nvim })).toBe(tab.title);
   });
 
   it('a ticketless work tab reads its session title with no key prefix', async () => {
-    const r = await setup();
+    await setup();
     const item = work.all.find((w) => w.ticket && w.session_ids.length > 0)!;
     const tab = layout.byProject[item.project_id]!.tabs.find((x) => x.work_item_id === item.id)!;
     work.byId = { ...work.byId, [item.id]: { ...item, ticket: null } };
     expect(rowLabel(tab)).not.toMatch(/^(wip|#\d+) /);
-    await waitFor(() => expect(row(r, tab.id).getAttribute('aria-label')).not.toMatch(/^(wip|#\d+) /));
   });
 
-  it('arrows move focus between rows', async () => {
-    const r = await setup();
-    row(r, 'shop-t1').focus();
-    await fireEvent.keyDown(row(r, 'shop-t1'), { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(row(r, 'shop-t2'));
-  });
-
-  it('the row menu closes a project; Home rows have no such item', async () => {
-    const r = await setup();
-    await fireEvent.contextMenu(row(r, 'kt-t1'));
-    expect(r.getByRole('menuitem', { name: 'Close project' })).toBeTruthy();
-    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(r.queryByRole('menuitem', { name: 'Close project' })).toBeNull());
-    await fireEvent.contextMenu(row(r, 'home-t1'));
-    expect(r.getByRole('menuitem', { name: 'Close' })).toBeTruthy();
-    expect(r.queryByRole('menuitem', { name: 'Close project' })).toBeNull();
-  });
-
-  it('footer: gauge usage line, Restart needed, Update ready, Settings button named with its chord', async () => {
+  it('footer: gauge usage line and Restart needed; Update ready and Settings live in the header', async () => {
     const r = await setup();
     const usage = r.getByTestId('sidebar-usage');
     expect(usage.textContent).toMatch(/^\s*Claude \d+\/\d+/);
@@ -131,13 +67,10 @@ describe('Sidebar', () => {
     settings.pendingRestart = ['claude.max_live'];
     await waitFor(() => expect(r.getByTestId('sidebar-restart').textContent).toBe('Restart needed'));
     settings.pendingRestart = [];
-    expect(r.queryByTestId('sidebar-update')).toBeNull();
     updates.status = { state: { type: 'ready', version: '9.9.9' } } as typeof updates.status;
-    await waitFor(() =>
-      expect(r.getByTestId('sidebar-update').textContent).toContain('Update ready · Restart'),
-    );
+    expect(r.queryByTestId('sidebar-update')).toBeNull();
+    expect(r.queryByRole('button', { name: 'Settings' })).toBeNull();
     updates.status = null;
-    expect(r.getByRole('button', { name: 'Settings' }).title).toMatch(/^Settings \(.+\)$/);
   });
 });
 
@@ -158,7 +91,7 @@ describe('Sidebar beside a page', () => {
   }
 
   afterEach(() => {
-    ui.view = null;
+    ui.view = 'overview';
     ui.page = null;
     ui.pageRow = null;
   });
@@ -172,21 +105,24 @@ describe('Sidebar beside a page', () => {
   const SHOP_WORKING = '0199a6b2-0000-7000-8000-000000000001';
   const BILLING_NEEDS = '0199a6b2-0000-7000-8000-000000000005';
 
-  it("lists Home's open rows in Home's order, grouped by project, without terminals", async () => {
+  it("lists Home's open rows in Home's order, grouped by project, plus shells, editors and tools", async () => {
     const r = await page();
     const now = Date.now();
-    const expected = lanes(
+    const home = lanes(
       homeRows(now).map((x) => ({ ...x, at: x.since })),
       railProjects(),
       now,
-    ).flatMap(openOf);
-    expect(ids(r)).toEqual(expected.map((x) => x.id));
-    expect(within(r.container).queryAllByTestId('sidebar-tab')).toHaveLength(0);
+    )
+      .flatMap(openOf)
+      .map((x) => x.id);
+    expect(ids(r)).toEqual(columnRows().map((x) => x.id));
+    expect(ids(r).filter((id) => home.includes(id!))).toEqual(home);
+    expect(ids(r).length).toBeGreaterThan(home.length);
     expect(
       within(r.container)
         .getAllByTestId('sidebar-project')
         .map((e) => e.textContent),
-    ).toEqual(['Shop', 'Billing', 'Kelta tools']);
+    ).toEqual(['Shop', 'Billing', 'Kelta tools', 'Home']);
     expect(r.getByRole('navigation').getAttribute('aria-label')).toBe('Sessions');
   });
 
@@ -210,6 +146,35 @@ describe('Sidebar beside a page', () => {
     await waitFor(() => expect(r.container.querySelectorAll('[aria-current="page"]')).toHaveLength(0));
   });
 
+  it('a run launched by a listed session is nested and muted, and a click opens its launcher', async () => {
+    const r = await page(SHOP_WORKING);
+    const plain = '0199a6b2-0000-7000-8000-000000000008';
+    const uuid = sessions.byId[plain]!.claude!.session_uuid;
+    const live = workflowRuns.list.find((x) => x.status == null)!;
+    workflowRuns.list = [{ ...live, run_id: 'wf_n', session_uuid: uuid, status: null, ticket_key: null }];
+    sessions.byId[plain] = { ...sessions.byId[plain]!, hosts_run: false };
+    await tick();
+    const nested = columnRows().find((x) => x.launcher)!;
+    const el = sess(r, nested.id);
+    expect(el.dataset.nested).toBeDefined();
+    expect(el.classList.contains('muted')).toBe(true);
+    await fireEvent.click(el);
+    expect(ui.page?.id).toBe(nested.launcher);
+    const before = ids(r);
+    await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
+    const launcher = sessions.get(nested.launcher!)!;
+    sessions.byId[launcher.id] = { ...launcher, status: 'needs_input', attention: 'needs_input' };
+    await tick();
+    expect(ids(r)).toEqual(before);
+  });
+
+  it('a row with a tab offers Close and Move to new window', async () => {
+    const r = await page(SHOP_WORKING);
+    await fireEvent.contextMenu(sess(r, SHOP_WORKING));
+    expect(r.getByRole('menuitem', { name: 'Close' })).toBeTruthy();
+    expect(r.getByRole('menuitem', { name: 'Move to new window' })).toBeTruthy();
+  });
+
   it('clicking a row opens its page in place', async () => {
     const r = await page(SHOP_WORKING);
     await fireEvent.click(sess(r, BILLING_NEEDS));
@@ -224,8 +189,6 @@ describe('Sidebar beside a page', () => {
     )!;
     await fireEvent.contextMenu(sess(r, live.id));
     expect(items()).toEqual(expect.arrayContaining(['Stop', 'Stop and close', 'Close project']));
-    expect(items()).not.toContain('Close');
-    expect(items()).not.toContain('Move to new window');
     await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(items()).toEqual([]));
     await fireEvent.contextMenu(sess(r, 'wf_f6a7b8c9'));
@@ -238,6 +201,7 @@ describe('Sidebar beside a page', () => {
     await sessions.load();
     workflowRuns.list = [];
     work.byId = {};
+    layout.byProject = {};
     await waitFor(() => expect(r.getByTestId('sidebar-empty').textContent).toBe('No open sessions'));
     expect(r.getByTestId('sidebar-footer')).toBeTruthy();
   });
@@ -291,11 +255,15 @@ describe('Sidebar beside a page', () => {
     const r = await page(SHOP_WORKING);
     workflowRuns.list = [];
     await waitFor(() => expect(ids(r).every((id) => !id?.startsWith('wf_'))).toBe(true));
-    const [first, second] = ids(r) as string[];
-    expect(mock.state.sessions.some((x) => x.id === first)).toBe(true);
+    const backed = (ids(r) as string[]).filter((id) => mock.state.sessions.some((x) => x.id === id));
+    const [first] = backed as [string];
     sess(r, first).focus();
     mock.state.sessions = mock.state.sessions.filter((x) => x.id !== first);
     await sessions.load();
-    await waitFor(() => expect(document.activeElement).toBe(sess(r, second)));
+    await waitFor(() => {
+      const at = document.activeElement as HTMLElement;
+      expect(at.dataset.testid).toBe('sidebar-session');
+      expect(at.dataset.id).not.toBe(first);
+    });
   });
 });

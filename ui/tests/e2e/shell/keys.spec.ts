@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch, SESSIONS, withTracker } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function written(page: Page, id: string): Promise<string[]> {
@@ -116,9 +118,9 @@ test.describe('keys', () => {
 
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
-    await page.keyboard.press('q');
+    await page.keyboard.press('y');
     await expect(page.getByTestId('status-prefix')).toHaveCount(0);
-    expect((await written(page, SESSIONS.shopClaude)).join('')).not.toContain('q');
+    expect((await written(page, SESSIONS.shopClaude)).join('')).not.toContain('y');
 
     await page.keyboard.press('Control+Shift+Space');
     const panel = page.getByTestId('which-key');
@@ -138,7 +140,7 @@ test.describe('keys', () => {
 
   test('which-key panel: no work group off a work tab, ? opens Settings › Keys', async ({ page }) => {
     await boot(page);
-    await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click();
+    await page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]').first().click();
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
     const panel = page.getByTestId('which-key');
@@ -161,6 +163,7 @@ test.describe('keys', () => {
       .click();
     await dispatch(page, 'info.toggle');
     await expect(page.getByTestId('work-header')).toHaveAttribute('data-phase', 'to_review');
+    await page.keyboard.press('t');
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Space');
     await expect(page.getByTestId('which-key').locator('[data-group="work"] dd').first()).toHaveText(
@@ -183,6 +186,7 @@ test.describe('keys', () => {
       'title',
       'Review changes (Ctrl+Shift+Enter)',
     );
+    await page.keyboard.press('t');
     await page.locator('[data-testid="pane"][data-focused="true"] .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+Shift+Enter');
     await expect.poll(async () => (await callsOf(page, 'work_diff')).length).toBe(1);

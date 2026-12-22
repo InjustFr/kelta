@@ -78,7 +78,13 @@ describe('FailedCentre', () => {
     });
     expect(within(panel.container).getByTestId('decision-question').textContent).toBe(REASON);
 
-    const page = render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    const page = render(FailedCentre, {
+      row,
+      keys: false,
+      onreply: vi.fn(),
+      onleave: vi.fn(),
+      onterminal: vi.fn(),
+    });
     expect(within(page.container).getByTestId('failed-reason').textContent).toBe(REASON);
   });
 
@@ -110,7 +116,14 @@ describe('FailedCentre', () => {
       script: null,
       steerable: false,
     } satisfies WorkflowRunDetail;
-    render(FailedCentre, { row, detail, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    render(FailedCentre, {
+      row,
+      detail,
+      keys: false,
+      onreply: vi.fn(),
+      onleave: vi.fn(),
+      onterminal: vi.fn(),
+    });
     expect(screen.getByTestId('failed-step').textContent).toBe('At step Gate');
     expect(screen.getByTestId('failed-details').textContent).toBe('The 30 s budget is spent.');
     expect(screen.getByTestId('failed-check-name').textContent).toBe('e2e');
@@ -122,7 +135,7 @@ describe('FailedCentre', () => {
   });
 
   it('a run Kelta did not start on a ticket: Retry is off and says why', () => {
-    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn(), onterminal: vi.fn() });
     expect((screen.getByTestId('failed-retry') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('failed-retry-blocked').textContent).toBe(
       'Kelta did not start this run on a ticket',
@@ -130,7 +143,7 @@ describe('FailedCentre', () => {
   });
 
   it('Retry names where a run restarts from, and a failed run can be dropped', () => {
-    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn() });
+    render(FailedCentre, { row, keys: false, onreply: vi.fn(), onleave: vi.fn(), onterminal: vi.fn() });
     expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Restart from Code');
     expect(screen.getByTestId('failed-drop')).toBeTruthy();
   });
@@ -142,6 +155,7 @@ describe('FailedCentre', () => {
       keys: false,
       onreply: vi.fn(),
       onleave: vi.fn(),
+      onterminal: vi.fn(),
     });
     expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Retry creating the branch folder');
   });
@@ -160,7 +174,7 @@ describe('FailedCentre', () => {
       },
     };
     const onreply = vi.fn();
-    render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn() });
+    render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn(), onterminal: vi.fn() });
     expect(screen.getByTestId('failed-retry').textContent?.trim()).toBe('1Retry');
     await fireEvent.click(screen.getByTestId('failed-retry'));
     expect(onreply).toHaveBeenCalledWith('This failed: “Build broke”. Try again.');
@@ -171,7 +185,7 @@ describe('FailedCentre', () => {
     const restart = vi.spyOn(sessions, 'restart').mockResolvedValue(s);
     const r: HomeRow = { ...row, id: s.id, run: null, session: { ...s, lifecycle: 'exited' } };
     const onreply = vi.fn();
-    render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn() });
+    render(FailedCentre, { row: r, keys: false, onreply, onleave: vi.fn(), onterminal: vi.fn() });
     expect((screen.getByTestId('failed-retry') as HTMLButtonElement).disabled).toBe(false);
     await fireEvent.click(screen.getByTestId('failed-retry'));
     expect(restart).toHaveBeenCalledWith(s.id);

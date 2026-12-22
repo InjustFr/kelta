@@ -45,7 +45,7 @@ export function openPr(pr: PrLink, projectId: ProjectId, browser = false): void 
     const review = { account: pr.account, repo: pr.repo, number: pr.number };
     const key = reviewKey(review);
     if (
-      ui.view !== null &&
+      ui.view !== 'overview' &&
       [...KINDS, 'team' as const].some((k) =>
         reviews.items(ALL, k).some((i) => reviewKey(i.review.ref) === key),
       )

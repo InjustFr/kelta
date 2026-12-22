@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS } from '../shell/helpers';
+import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS, toShopPage } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -105,7 +105,7 @@ async function phase(page: Page, id: string, to: string): Promise<void> {
 }
 
 async function open(page: Page): Promise<void> {
-  await boot(page);
+  await boot(page, 'linux', { home: true });
   await page.evaluate(
     ([id]) => {
       const mock = window.__keltaMock!;
@@ -139,7 +139,6 @@ async function open(page: Page): Promise<void> {
     },
     [FAILED],
   );
-  await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
 }
 
@@ -240,7 +239,7 @@ test('a plain session and a terminal draw the line across the title and track co
     .evaluate((e) => e.getBoundingClientRect().right);
   const trunk = await box(plain.getByTestId('line-trunk'));
   expect(Math.abs(trunk.right - trackCol)).toBeLessThanOrEqual(1);
-  const term = row(page, SESSIONS.shopNvim);
+  const term = row(page, SESSIONS.shopShell);
   await expect(term).toHaveAttribute('data-terminal', 'true');
   expect(Math.abs((await box(term.getByTestId('line-trunk'))).right - trackCol)).toBeLessThanOrEqual(1);
 });
@@ -426,9 +425,9 @@ test('one click anywhere on a row opens it: title, track, status, time, an empty
     await page.getByTestId('header-home').click();
     await expect(opened).toHaveCount(0);
   }
-  await row(page, SESSIONS.shopNvim).locator('.time').click();
+  await row(page, SESSIONS.shopShell).locator('.time').click();
   await expect(
-    page.locator(`[data-testid="terminal-pane"][data-session-id="${SESSIONS.shopNvim}"]`),
+    page.locator(`[data-testid="terminal-pane"][data-session-id="${SESSIONS.shopShell}"]`),
   ).toBeVisible();
 });
 
@@ -647,7 +646,8 @@ test('after a restart every open session tab is listed muted, in no count, and o
       });
   });
   expect(tabs.some((x) => x.claude)).toBe(true);
-  for (const tab of tabs) {
+  const beside = [SESSIONS.shopNvim, SESSIONS.billingNvim];
+  for (const tab of tabs.filter((x) => !beside.includes(x.id as never))) {
     await expect(row(page, tab.id)).toHaveAttribute('data-dormant', 'true');
   }
   await expect(pane(page).locator('[data-dormant] .word')).toHaveCount(0);
@@ -691,8 +691,12 @@ test('after a restart only the sessions a tab still holds are on Home, and a clo
   await expect(row(page, tool)).toBeVisible();
   for (const id of orphans) await expect(row(page, id)).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^Terminals/ }).click();
-  await page.locator('[data-testid="sidebar-tab"][data-tab-id="shop-t2"]').click({ button: 'middle' });
+  await row(page, shell).click();
+  await page
+    .locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]')
+    .first()
+    .click({ button: 'middle' });
+  await page.getByRole('button', { name: 'Close and stop sessions' }).click();
   await page.getByTestId('header-home').click();
   await expect(row(page, shell)).toHaveCount(0);
   await expect(row(page, tool)).toHaveCount(0);
@@ -755,12 +759,12 @@ test('a completed run that ended blocked shows Failed and is not in "N done toda
 const DROP = 'Control+Shift+Backspace';
 const HOME = 'Control+Shift+Digit0';
 
-test('the selected row survives a visit to Terminals and ⌘0', async ({ page }) => {
+test('the selected row survives a visit to Settings and ⌘0', async ({ page }) => {
   await open(page);
   const all = await laneRowIds(page);
   for (let i = 0; i < 3; i++) await page.keyboard.press('j');
   await expect(row(page, all[3]!)).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('header-terminals').click();
+  await page.getByTestId('header-settings-open').click();
   await expect(pane(page)).toHaveCount(0);
   await page.keyboard.press(HOME);
   await expect(listbox(page)).toBeFocused();
@@ -789,7 +793,7 @@ test('an opened "N done today" fold stays open across Terminals and ⌘0', async
   const n = Number(/^(\d+)/.exec((await fold.textContent())!.trim())![1]);
   await fold.click();
   await expect(fold).toHaveAttribute('aria-label', /shown$/);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await page.keyboard.press(HOME);
   await expect(fold).toHaveAttribute('aria-label', /shown$/);
   await expect(done).toHaveCount(n);
@@ -896,7 +900,7 @@ for (const pointer of [false, true]) {
         mock.emit({ type: 'session.updated', session: structuredClone(s) });
       }
     });
-    await page.getByTestId('header-terminals').click();
+    await toShopPage(page);
     await expect(pane(page)).toHaveCount(0);
     await page.evaluate(() => {
       window.__keltaMock!.delay('workflow_runs_recent', 500);
@@ -920,7 +924,7 @@ test('the restored selection is scrolled into view on a short window', async ({ 
   const last = all.at(-1)!;
   for (let i = 0; i < all.length - 1; i++) await page.keyboard.press('j');
   await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('header-terminals').click();
+  await page.getByTestId('header-settings-open').click();
   await page.keyboard.press(HOME);
   await expect(row(page, last)).toHaveAttribute('aria-selected', 'true');
   await expect(row(page, last)).toBeInViewport();
@@ -1148,7 +1152,7 @@ test('since you looked: a merge and a failure while away show in words; Enter se
   await expect(page.getByTestId('home-list').locator('[aria-selected="true"]')).toHaveCount(1);
   await expect(listbox(page)).toBeFocused();
   await page.waitForTimeout(3100);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await expect.poll(async () => (await callsOf(page, 'work_since_mark')).at(-1)?.args).toEqual({ seq: 2 });
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
@@ -1236,7 +1240,7 @@ test('since you looked: a finished or failed work that left Home never resumes',
   expect(await callsOf(page, 'work_resume')).toHaveLength(0);
 });
 
-test('since you looked: Esc folds the expanded line first, a second Esc leaves Home', async ({ page }) => {
+test('since you looked: Esc folds the expanded line first, a second Esc stays on Home', async ({ page }) => {
   await boot(page);
   await pushEvents(page, 2);
   await page.setViewportSize({ width: 1100, height: 720 });
@@ -1248,7 +1252,7 @@ test('since you looked: Esc folds the expanded line first, a second Esc leaves H
   await expect(line).toHaveAttribute('aria-expanded', 'false');
   await expect(pane(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(pane(page)).toBeHidden();
+  await expect(pane(page)).toBeVisible();
 });
 
 test('since you looked: with a lane row focused, Esc folds the expanded line and Enter opens the lane', async ({
@@ -1275,7 +1279,7 @@ test('since you looked: a visit with nothing new still records the looked-at tim
   await page.getByTestId('header-home').click();
   await expect(listbox(page)).toBeFocused();
   await expect.poll(async () => (await callsOf(page, 'work_since')).length).toBeGreaterThan(0);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('kelta.since.v1'))).not.toBeNull();
   expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
 });
@@ -1294,7 +1298,7 @@ test('since you looked: Esc from a focused row folds the line and keeps page key
   await expect(line).toHaveAttribute('aria-expanded', 'false');
   await expect(line).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(pane(page)).toBeHidden();
+  await expect(pane(page)).toBeVisible();
 });
 
 test('since you looked: leaving Home within 3 s with the line collapsed marks nothing and keeps the line', async ({
@@ -1306,7 +1310,7 @@ test('since you looked: leaving Home within 3 s with the line collapsed marks no
   await page.getByTestId('header-home').click();
   const line = page.getByTestId('home-since-line');
   await expect(line).toHaveText(/^Since \d\d:\d\d: 1 merged, 1 failed\s*$/);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await page.getByTestId('header-home').click();
   await expect(line).toBeVisible();
   expect(await callsOf(page, 'work_since_mark')).toHaveLength(0);
@@ -1383,7 +1387,10 @@ const hold = (p: Page, ms: number) =>
 const release = (p: Page) =>
   p.evaluate(() => {
     delete (window as unknown as { __hold?: number }).__hold;
-    document.getAnimations().forEach((a) => a.finish());
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+      .forEach((a) => a.finish());
   });
 
 const pulses = (p: Page, within = 'body') =>
@@ -1457,7 +1464,7 @@ test('Enter grows the row into its page and Esc lands on the same row, through o
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await countMotion(page);
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SESSIONS.shopClaude);
   expect((await motionCount(page)).vt).toBe(1);
@@ -1798,7 +1805,7 @@ test('T on a row opens its terminal; the footer lists T and Esc (#877)', async (
   await expect(footer).toContainText('Open terminal');
   await expect(footer).toContainText('Back');
   await page.keyboard.press('t');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
@@ -1838,20 +1845,23 @@ test('terminal rows: a live shell and nvim show their kind word, no track, no co
   const headline = await page.getByTestId('home-headline').textContent();
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
-    const nvim = mock.state.sessions.find((x) => x.id.endsWith('0002'))!;
+    const base = mock.state.sessions.find((x) => x.id.endsWith('0002'))!;
+    const own = { ...structuredClone(base), id: 'term-nvim', work_item_id: null };
     const shell = {
-      ...structuredClone(nvim),
+      ...structuredClone(base),
       id: 'term-shell',
       name: 'zsh',
       title: null,
       kind: { type: 'shell' as const },
       work_item_id: null,
     };
-    mock.state.sessions.push(shell);
-    mock.emit({ type: 'session.updated', session: shell });
+    for (const s of [own, shell]) {
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: s });
+    }
   });
   const shell = row(page, 'term-shell');
-  const nvim = row(page, SESSIONS.shopNvim);
+  const nvim = row(page, 'term-nvim');
   await expect(shell.locator('.kind')).toHaveText('Terminal');
   await expect(nvim.locator('.kind')).toHaveText('nvim');
   for (const r of [shell, nvim]) {
@@ -1861,7 +1871,7 @@ test('terminal rows: a live shell and nvim show their kind word, no track, no co
   await expect(page.getByTestId('home-headline')).toHaveText(headline!);
   await selectRow(page, shell);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',
@@ -1884,6 +1894,7 @@ test('a project with nothing open has no lane, and still a row in the projects s
     mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.project_id !== 'shop');
     mock.emit({ type: 'outside.removed', id: 'out-1' });
     window.__kelta!.stores.workflowRuns.list = structuredClone(mock.state.workflowRuns);
+    window.__kelta!.stores.layout.update('shop', (l) => ({ ...l, tabs: [], active_tab: null }));
   });
   await expect(lane(page, 'shop')).toHaveCount(0);
   await expect(page.locator('[data-testid="home-lane-head"][data-project="shop"]')).toHaveCount(0);
@@ -1903,7 +1914,7 @@ test('the right column holds Since you looked when there are events, then New wo
     );
   expect(await order()).toEqual(['home-new-work-panel', 'home-projects']);
   expect((await side(page).boundingBox())!.width).toBe(332);
-  await page.getByTestId('header-terminals').click();
+  await toShopPage(page);
   await pushEvents(page, 2);
   await page.getByTestId('header-home').click();
   await expect(page.getByTestId('home-since')).toBeVisible();
@@ -1964,7 +1975,7 @@ test('the projects section starts Claude or a terminal in a project, or puts it 
     template_id: 'claude',
     placement: 'new_tab',
   });
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="billing"] [data-testid="pane"][data-focused="true"]',
@@ -1977,7 +1988,7 @@ test('the projects section starts Claude or a terminal in a project, or puts it 
     project_id: 'billing',
     template_id: 'shell',
   });
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await page.getByTestId('header-home').click();
   await page
     .getByTestId('home-projects')
@@ -2154,6 +2165,11 @@ test('runs a session launched sit muted right under it, in no group, and open th
 
   await row(page, 'wf_n1').click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', LAUNCHER);
+  const columnIndent = (id: string) =>
+    page
+      .locator(`[data-testid="sidebar-session"][data-id="${id}"]`)
+      .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
+  expect(await columnIndent('wf_n1')).toBeGreaterThan(await columnIndent(LAUNCHER));
   await page.keyboard.press('Escape');
   await expect(row(page, LAUNCHER)).toHaveAttribute('aria-selected', 'true');
 

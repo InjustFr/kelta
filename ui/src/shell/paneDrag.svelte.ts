@@ -1,6 +1,6 @@
 import type { PaneId, ProjectId } from '$lib/gen';
 import { movePane, type DropZone, type PaneDrop, type PaneLocation, type Rect } from '$lib/layout';
-import { layout } from '$lib/stores';
+import { layout, ui } from '$lib/stores';
 
 class PaneDragStore {
   current = $state<(PaneLocation & { projectId: ProjectId }) | null>(null);
@@ -19,7 +19,9 @@ class PaneDragStore {
   drop(projectId: ProjectId, to: PaneDrop): void {
     const from = this.current;
     this.end();
-    if (from?.projectId === projectId) layout.update(projectId, (l) => movePane(l, from, to));
+    if (from?.projectId !== projectId) return;
+    layout.update(projectId, (l) => movePane(l, from, to));
+    if (ui.pagePanes) ui.pageTerm = true;
   }
 }
 

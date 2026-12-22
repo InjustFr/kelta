@@ -13,6 +13,7 @@ import '../tickets/actions';
 import './actions';
 import { gitStatus, sessionInfo, workItem } from '$lib/gen/fixtures';
 
+import { openTabPage } from '../../shell/nav';
 import { listScope } from '../../shell/scope.svelte';
 import { blockedReason, runWorkAction, workMenu } from './actions';
 import { phaseNow } from './live';
@@ -42,7 +43,7 @@ describe('L9 actions', () => {
     expect(await dispatch('tickets.open', { project_id: 'shop' })).toBe(true);
     expect([ui.view, listScope.project]).toEqual(['tickets', 'shop']);
     expect(layout.get('shop')?.tabs.length).toBe(tabs);
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('tickets.open and reviews.open without a project show the cross-project views', async () => {
@@ -52,7 +53,7 @@ describe('L9 actions', () => {
     await dispatch('reviews.open');
     expect(ui.view).toBe('reviews');
     expect(layout.get('shop')?.tabs.length).toBe(tabs);
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('tickets.refresh refreshes the focused list; reviews.open always opens Pull requests (#763)', async () => {
@@ -61,13 +62,13 @@ describe('L9 actions', () => {
     const refreshed = vi.fn((e: Event) => e.preventDefault());
     pane.addEventListener(REFRESH_EVENT, refreshed);
     pane.focus();
-    ui.view = null;
+    ui.view = 'overview';
     await dispatch('tickets.refresh');
-    expect([refreshed.mock.calls.length, ui.view]).toEqual([1, null]);
+    expect([refreshed.mock.calls.length, ui.view]).toEqual([1, 'overview']);
     await dispatch('reviews.open');
     expect([refreshed.mock.calls.length, ui.view]).toEqual([1, 'reviews']);
     pane.remove();
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('tickets.board shows the Tickets view as the board of the active project (#409)', async () => {
@@ -77,13 +78,13 @@ describe('L9 actions', () => {
     expect([ui.view, listScope.project]).toEqual(['tickets', 'shop']);
     expect(globalContent('tickets')).toMatchObject({ mode: 'board' });
     expect(layout.get('shop')?.tabs.length).toBe(tabs);
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('tickets.overview opens my tickets beside Reviews, once per project', async () => {
     ui.view = 'reviews';
     await dispatch('tickets.overview');
-    expect(ui.view).toBeNull();
+    expect(ui.view).toBe('overview');
     const l = layout.get('shop');
     expect(l?.active_tab).toBe('overview');
     expect(l?.tabs.find((t) => t.id === 'overview')?.title).toBe('Tickets and pull requests');
@@ -109,7 +110,7 @@ describe('L9 actions', () => {
     await dispatch('reviews.open', { project_id: 'shop' });
     expect([ui.view, listScope.project]).toEqual(['reviews', 'shop']);
     expect(layout.get('shop')?.tabs.length).toBe(tabs);
-    ui.view = null;
+    ui.view = 'overview';
   });
 
   it('work.start with nothing selected opens New work (#877)', async () => {
@@ -159,6 +160,8 @@ describe('L9 actions', () => {
         active_tab: l.tabs[0]!.id,
         tabs: l.tabs.map((t, i) => (i === 0 ? { ...t, work_item_id: item.id } : t)),
       }));
+      await sessions.load();
+      openTabPage('shop', layout.get('shop')!.tabs[0]!.id);
       return item;
     }
 
@@ -177,7 +180,7 @@ describe('L9 actions', () => {
       await dispatch('work.start');
       expect(toasts.list.at(-1)?.toast.text).toBe('Open review: No PR');
       expect(mock.calls.slice(before).map((c) => c.cmd)).toEqual([]);
-      expect(ui.view).toBeNull();
+      expect(ui.view).toBe('overview');
     });
 
     it('with tracker views off the chord never runs the primary', async () => {
@@ -368,7 +371,7 @@ describe('⌘. opens the menu of what has the keys (#404)', () => {
   afterEach(() => {
     document.body.replaceChildren();
     ui.closeOverlay();
-    ui.view = null;
+    ui.view = 'overview';
     workUi.menu = null;
   });
 
@@ -450,6 +453,7 @@ describe('Go to Claude on a run-claimed item (#491)', () => {
 
   it("an adopted run's Claude opens the item's tab (work_resume), not the run's", async () => {
     asking('orch');
+    sessions.upsert({ ...sessions.get('orch')!, work_item_id: 'claimed' });
     const item = claimed(['orch']);
     work.upsert(item);
     await runWorkAction('go_claude', item);

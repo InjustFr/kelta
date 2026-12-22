@@ -21,7 +21,7 @@ One screen with a navigation list on the left and a page on the right. Most rows
 
 ## How to get to it (user POV)
 
-- Meta+, , the gear in the sidebar footer, the palette action `Open settings`, or the `,` prefix in the palette.
+- Meta+, , the gear in the app header, the palette action `Open settings`, or the `,` prefix in the palette.
 - Esc closes Settings and returns to the previous view.
 - Tracker pages (Sources, Reviews, Tags) appear only with **Tickets and pull requests** on.
 - **Restart needed** in the sidebar, **Set up with Claude** (Home empty state, palette), a toast offering Kelta's ticket tools in Claude Code.

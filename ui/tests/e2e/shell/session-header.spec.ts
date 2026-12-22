@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, cssColor, SESSIONS, waitForAttached } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 const labels = (page: Page) => panes(page).getByTestId('pane-header');
 
@@ -32,11 +34,12 @@ test('a Claude + nvim tab: one header with state, title, project, branch, ctx ·
   await setUsage(page, 43, 1.2);
   const header = page.getByTestId('view-header');
   await expect(header).toHaveCount(1);
-  await expect(header.locator('[data-state]')).toHaveCount(1);
-  await expect(header.locator('.k-state .word')).toBeVisible();
+  const head = page.getByTestId('session-header');
+  await expect(head.getByTestId('session-status')).toBeVisible();
   await expect(page.getByTestId('view-header-title')).toContainText('SHOP-142');
-  await expect(page.getByTestId('view-header-project')).toHaveText('Shop');
-  await expect(page.getByTestId('view-header-branch')).toHaveText('feat/SHOP-142-rate-limit-login');
+  await expect(head.getByTestId('session-title')).toContainText('SHOP-142');
+  await expect(head.locator('.project')).toHaveText('Shop');
+  await expect(head.getByTestId('session-branch')).toHaveText('feat/SHOP-142-rate-limit-login');
   await expect(page.getByTestId('view-header-usage')).toHaveText('ctx 43% · $1.20');
   const info = header.getByRole('button', { name: 'Info' });
   await expect(info).toHaveAttribute('title', 'Info (⌘I)');
@@ -114,7 +117,7 @@ test('right-click on a label row offers the pane actions; ⌘W still closes with
 
 test('a single-pane shell tab has no label row', async ({ page }) => {
   await boot(page);
-  await page.locator('[data-testid="sidebar-tab"][data-tab-id="home-t1"]').click();
+  await page.locator('[data-testid="sidebar-session"][data-tab-id="home-t1"]').click();
   await waitForAttached(page, 1);
   await expect(panes(page)).toHaveCount(1);
   await expect(labels(page)).toHaveCount(0);
@@ -155,7 +158,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await setUsage(page, 43, 1.2);
     await expect(page.getByTestId('view-header-usage')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`session-claude-nvim-${colorScheme}.png`) });
-    await page.locator('[data-testid="sidebar-tab"][data-tab-id="home-t1"]').click();
+    await page.locator('[data-testid="sidebar-session"][data-tab-id="home-t1"]').click();
     await waitForAttached(page, 1);
     await page.screenshot({ path: test.info().outputPath(`session-shell-${colorScheme}.png`) });
   });

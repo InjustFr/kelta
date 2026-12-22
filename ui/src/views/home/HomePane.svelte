@@ -24,12 +24,11 @@
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
-  import { navStep } from '../../shell/jumplist';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { hud } from '../../shell/hud.svelte';
   import { chordFor } from '../../shell/labels';
   import { lazyComponents } from '../../shell/lazy.svelte';
-  import { activateProject, railProjects } from '../../shell/nav';
+  import { railProjects, revealSession } from '../../shell/nav';
   import { pageKeys } from '../../shell/pageKeys';
   import { spawnTemplate } from '../../shell/spawn';
   import { anchorOf, canStopRow, recentStop, stopRow } from '../../shell/stop.svelte';
@@ -62,11 +61,10 @@
     dropQuestion,
     dropped,
     dropRow,
-    homeRows,
     kindOf,
     openRow,
     sectionOf,
-    terminalRows,
+    shownRows,
     waitingOf,
     type HomeRow,
   } from './rows';
@@ -99,7 +97,7 @@
   };
 
   const now = () => clock.now;
-  const base = $derived([...homeRows(now()), ...terminalRows()]);
+  const base = $derived(shownRows(now()));
   const clock = stateClock(() => base.map((r) => [r.id, r.state, r.since] as const), undefined, 60_000);
   const rows = $derived(
     base.map((r): HomeRow => ({
@@ -236,7 +234,8 @@
     if (starting.has(key)) return;
     starting.add(key);
     try {
-      if (await spawnTemplate(p.id, template)) await activateProject(p.id);
+      const created = await spawnTemplate(p.id, template);
+      if (created) await revealSession(created.id);
     } finally {
       starting.delete(key);
     }
@@ -380,7 +379,7 @@
         if (cur) open(cur);
       },
       'page.terminal': () => {
-        if (cur) void openRow(launcherOf(cur) ?? cur);
+        if (cur) void openRow(launcherOf(cur) ?? cur, true);
       },
       'lane.diff': () => {
         if (curItem) void dispatch('work.review_diff', { id: curItem.id });
@@ -401,7 +400,7 @@
       'page.leave': () => {
         if (inlineConfirm.pending) inlineConfirm.cancel();
         else if (home.filter) home.filter = null;
-        else if (!since?.fold()) navStep(-1);
+        else since?.fold();
       },
     };
     const off = pageKeys(keys);
@@ -690,7 +689,7 @@
     launcher={launcherOf(row)}
     selected={cur?.id === row.id}
     target={row.id === panelId}
-    time={stateTime(clock.now - row.at)}
+    time={row.id.startsWith('tab:') ? '' : stateTime(clock.now - row.at)}
     confirm={inlineConfirm.pending === row.id ? dropQuestion(row) : null}
     onselect={() => {
       inlineConfirm.cancel();

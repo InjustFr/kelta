@@ -8,6 +8,7 @@ import { layout, projects, sessions, toasts, ui, work } from '$lib/stores';
 import { terminalUi } from '$lib/terminal/ui.svelte';
 
 import { openFileLink } from './actions';
+import { columnRows } from './column.svelte';
 import { confirms } from './confirm.svelte';
 import { stopUi } from './stop.svelte';
 
@@ -47,7 +48,9 @@ beforeEach(async () => {
   layout.byProject = {};
   ui.closeOverlay();
   ui.sheets = [];
-  ui.view = null;
+  ui.view = 'overview';
+  ui.page = null;
+  ui.pagePanes = true;
   terminalUi.searchSession = null;
   toasts.clear();
   await Promise.all([projects.load(), sessions.load(), work.load()]);
@@ -121,12 +124,19 @@ describe('shell actions', () => {
   it('project.goto.N (sidebar tab N), project.next and inbox.open navigate', async () => {
     await layout.ensure('billing');
     await layout.ensure('shop');
-    await dispatch('project.goto.4');
-    expect(projects.activeId).toBe('billing');
+    const third = columnRows()[2]!;
+    await dispatch('project.goto.3');
+    await vi.waitFor(() => expect(ui.page?.id).toBe(third.id));
+    await dispatch('project.goto.99');
+    expect(ui.page?.id).toBe(third.id);
+    ui.page = null;
+    await dispatch('project.goto.3');
+    await vi.waitFor(() => expect(ui.page?.id).toBe(third.id));
+    const first = projects.activeId;
     await dispatch('project.next');
-    expect(projects.activeId).toBe('kelta-tools');
+    expect(projects.activeId).not.toBe(first);
     await dispatch('project.prev');
-    expect(projects.activeId).toBe('billing');
+    expect(projects.activeId).toBe(first);
     await dispatch('inbox.open');
     expect(ui.view).toBe('now');
     await dispatch('inbox.open');
@@ -153,15 +163,6 @@ describe('shell actions', () => {
     await dispatch('terminal.search');
     host.remove();
     expect(terminalUi.searchSession).toBe(NVIM);
-  });
-
-  it('nav.back leaves a session page for Home, with its row selected', async () => {
-    ui.view = 'overview';
-    ui.page = { id: CLAUDE, title: 'x' };
-    await dispatch('nav.back');
-    expect(ui.view).toBe('overview');
-    expect(ui.page).toBeNull();
-    expect(ui.select).toEqual({ view: 'overview', key: CLAUDE });
   });
 
   it('terminal.copy and terminal.paste without a live view do nothing', async () => {

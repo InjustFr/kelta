@@ -39,7 +39,7 @@ test.describe('ship', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
-    await claudeStatus(page, 'done');
+    await claudeStatus(page, 'waiting_user');
     await dispatch(page, 'work.ship', { id: SHOP_142 });
     await expect(dialog.getByLabel('Title')).toHaveValue('SHOP-142: Rate-limit login attempts');
     await expect(dialog.getByLabel('Title')).toBeFocused();
@@ -105,7 +105,7 @@ test.describe('finish', () => {
     await boot(page);
     await dispatch(page, 'info.toggle');
     const header = page.getByTestId('work-header');
-    await claudeStatus(page, 'done');
+    await claudeStatus(page, 'waiting_user');
     await dispatch(page, 'work.ship', { id: SHOP_142 });
     const dialog = page.getByRole('dialog', { name: /^Ship SHOP-142/ });
     await expect(dialog.getByLabel('Title')).toBeFocused();

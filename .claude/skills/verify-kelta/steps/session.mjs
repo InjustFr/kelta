@@ -11,7 +11,11 @@ export default async ({ page, shot, calls, expect }) => {
     'data-id',
     SHOP_CLAUDE,
   );
-  await page.locator('[data-testid="sidebar-session"]:not([aria-current])').first().click();
+  await page
+    .locator('[data-testid="sidebar-session"]:not([aria-current]):not([data-nested])')
+    .filter({ hasNot: page.getByTestId('sidebar-session-kind') })
+    .first()
+    .click();
   await expect(page.getByTestId('session-page')).not.toHaveAttribute('data-id', SHOP_CLAUDE);
   await expect(page.getByTestId('session-page')).toBeFocused();
   await shot('1b-switched');

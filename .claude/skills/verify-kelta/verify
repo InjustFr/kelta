@@ -100,7 +100,7 @@ async function run(args) {
     await page.goto(URL_);
     if (!args.includes('--no-boot')) {
       await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
-      await page.getByTestId('workspace').waitFor();
+      await page.getByTestId('home-pane').waitFor();
     }
     const shot = async (n) => (await page.screenshot({ path: path.join(out, `${n}.png`), animations: 'disabled', caret: 'hide' }), path.join(out, `${n}.png`));
     const steps = (await import(pathToFileURL(path.resolve(file)).href)).default;

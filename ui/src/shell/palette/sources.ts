@@ -41,7 +41,15 @@ import { goToWork } from '../../views/work/nav';
 import { startAnotherPr, startWorkOnTicket, ticketWork } from '../../views/work/startWork';
 import { workKey } from '../../views/work/phase';
 import { sessionIcon, sessionKindName, toolIcon } from '../labels';
-import { activateProject, focusedPane, focusedSession, openContent, railTools, revealSession } from '../nav';
+import {
+  activateProject,
+  focusedPane,
+  focusedSession,
+  openContent,
+  panesOnScreen,
+  railTools,
+  revealSession,
+} from '../nav';
 
 export type PaletteGroup = 'Recent' | 'Work' | 'Actions' | 'Tickets' | 'Pull requests' | 'Settings';
 
@@ -291,8 +299,8 @@ export function newWorkItem(text: string): PaletteItem {
 
 function commandCtx(cmd: CommandDef): Partial<TemplateCtx> | null {
   if (!cmd.enabled) return null;
-  const pane = focusedPane();
-  const content = ui.view ? null : pane?.content;
+  const pane = panesOnScreen() ? focusedPane() : null;
+  const content = pane?.content;
   switch (cmd.when) {
     case 'terminal':
       return pane !== null && paneSession(pane) !== null ? {} : null;

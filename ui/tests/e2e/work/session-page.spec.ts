@@ -103,7 +103,7 @@ test("T opens the item's terminal", async ({ page }) => {
   await openPage(page, SESSIONS.shopClaude);
   await page.keyboard.press('t');
   await expect.poll(() => activeProject(page)).toBe('shop');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(
     page.locator(
       '[data-testid="workspace"][data-project-id="shop"] [data-testid="pane"][data-focused="true"]',

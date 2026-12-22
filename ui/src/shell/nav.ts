@@ -1,3 +1,5 @@
+import { tick } from 'svelte';
+
 import { t, tn } from '$lib/i18n/index.svelte';
 import type {
   Layout,
@@ -49,14 +51,24 @@ import {
   workflowRuns,
   type GlobalView,
 } from '$lib/stores';
-import { stateOf, type RunState } from '$lib/state';
 import { terminalPool, type TerminalView } from '$lib/terminal';
 
+import {
+  openPage,
+  openRow,
+  pageOfTab,
+  rowOfPage,
+  tabOfRow,
+  tabOfSession,
+  type BaseRow,
+  type HomeRow,
+} from '../views/home/rows';
 import { keyed, sessionWorkTitle } from '../views/work/live';
 
+import { columnRows } from './column.svelte';
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
-import { paneIcon, sessionTitle } from './labels';
+import { drawnTree } from './geometry';
 
 export function railProjects(): ProjectInfo[] {
   const open = projects.list.filter((p) => p.open);
@@ -101,22 +113,6 @@ export function rowLabel(tab: Tab): string {
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;
 }
 
-export function tabIcon(tab: Tab): string {
-  const p = allPanes(tab.root)[0];
-  const id = p ? paneSession(p) : null;
-  return p ? paneIcon(p.content, id ? sessions.get(id) : null) : 'square';
-}
-
-export function tabTitle(tab: Tab): string {
-  const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
-  return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
-}
-
-export function selectRow(project: ProjectId, tabId: TabId): void {
-  void activateProject(project);
-  selectTab(project, tabId);
-}
-
 export function visibleSessions(projectId: ProjectId): SessionId[] {
   const l = layout.get(projectId);
   const tab = l ? activeTab(l) : null;
@@ -126,18 +122,50 @@ export function visibleSessions(projectId: ProjectId): SessionId[] {
     .filter((s): s is SessionId => s !== null);
 }
 
-export async function activateProject(id: ProjectId): Promise<void> {
+export function pageRow(): BaseRow | null {
+  if (detached || ui.view !== 'overview' || !ui.page || ui.settings) return null;
+  return rowOfPage(ui.page.id);
+}
+
+export function pageTab(): { project: ProjectId; tab: Tab } | null {
+  const r = pageRow();
+  return r ? tabOfRow(r) : null;
+}
+
+export const panesOnScreen = (): boolean =>
+  detached !== null || (ui.pagePanes && !ui.settings && ui.view === 'overview');
+
+export function showPagePanes(): void {
+  if (pageTab()) ui.pageTerm = true;
+}
+
+export function wakeProject(id: ProjectId): void {
+  if (projects.byId(id)?.open === false)
+    projects.activate(id).catch((err: unknown) => toasts.error(err, t('Switching project failed')));
+}
+
+export function openTabPage(project: ProjectId, tabId: TabId, panes = false): boolean {
+  wakeProject(project);
+  const row = pageOfTab(project, tabId);
+  if (!row) return false;
+  openPage(row, panes);
+  return true;
+}
+
+export async function activateProject(id: ProjectId, panes = false): Promise<void> {
   const target = projects.byId(id);
   if (!target) return;
   ui.settings = null;
-  ui.page = null;
-  const alreadyActive = projects.activeId === id && ui.view === null;
-  if (alreadyActive) return;
   if (typeof performance !== 'undefined') performance.mark('kelta.switch.start');
-  ui.view = null;
   terminalPool.protect(visibleSessions(id));
   const pending = projects.activate(id);
-  void layout.ensure(id).catch(() => {});
+  const loaded = layout.get(id) ?? (await layout.ensure(id).catch(() => null));
+  const tab = loaded ? activeTab(loaded) : null;
+  if (!tab || !openTabPage(id, tab.id, panes)) {
+    ui.page = null;
+    ui.view = 'overview';
+    ui.follow = id;
+  }
   pending.catch((err: unknown) => toasts.error(err, t('Switching project failed')));
   if (typeof performance !== 'undefined') {
     queueMicrotask(() => {
@@ -149,20 +177,22 @@ export async function activateProject(id: ProjectId): Promise<void> {
   await pending.catch(() => {});
 }
 
-export function gotoRailRow(n: number): void {
-  const r = sidebarRows()[n - 1];
-  if (r) selectRow(r.project, r.tab.id);
+export async function openColumnRow(r: HomeRow): Promise<void> {
+  const head = (r.launcher && columnRows().find((x) => x.id === r.launcher)) || r;
+  if (head.terminal == null) openPage(head);
+  else await openRow(head);
 }
 
-export function openTerminals(): void {
-  if (projects.activeId) void activateProject(projects.activeId);
-  else gotoRailRow(1);
+export function gotoRailRow(n: number): void {
+  const r = columnRows()[n - 1];
+  if (r) void openColumnRow(r);
 }
 
 export function cycleProject(delta: 1 | -1): void {
-  const rail = railProjects();
+  const rail = railProjects().filter((p) => (layout.get(p.id)?.tabs.length ?? 0) > 0);
   if (rail.length === 0) return;
-  const at = ui.view ? (delta > 0 ? -1 : 0) : rail.findIndex((p) => p.id === projects.activeId);
+  const here = rail.findIndex((p) => p.id === projects.activeId);
+  const at = here < 0 ? (delta > 0 ? -1 : 0) : here;
   const next = rail[(at + delta + rail.length) % rail.length];
   if (next) void activateProject(next.id);
 }
@@ -188,6 +218,8 @@ export const VIEW_NAMES: Record<GlobalView, string> = {
 
 export function openView(view: GlobalView, select?: string): void {
   ui.page = null;
+  ui.follow = null;
+  ui.pageTerm = false;
   ui.select = select ? { view, key: select } : null;
   ui.settings = null;
   ui.view = view;
@@ -209,17 +241,18 @@ export function currentTab(projectId: ProjectId | null = here()): Tab | null {
 }
 
 export function viewKey(): string | null {
-  if (ui.view) return ui.view;
-  const tab = currentTab();
-  return tab ? `${here()}/${tab.id}` : null;
+  return ui.view === 'overview' && ui.page ? `overview/${ui.page.id}` : ui.view;
 }
+
+const drawnRoot = (tab: Tab) =>
+  detached ? tab.root : drawnTree(tab.root, (p) => p.content.kind === 'work_item').root;
 
 export function focusedPane(projectId: ProjectId | null = here()): PaneNode | null {
   const tab = currentTab(projectId);
-  if (!tab) return null;
-  const id = tab.focused_pane;
-  const hit = id ? findPane(tab.root, id) : null;
-  return hit?.pane ?? allPanes(tab.root)[0] ?? null;
+  const root = tab && drawnRoot(tab);
+  if (!root) return null;
+  const hit = tab.focused_pane ? findPane(root, tab.focused_pane) : null;
+  return hit?.pane ?? allPanes(root)[0] ?? null;
 }
 
 export function focusedSessionId(projectId: ProjectId | null = here()): SessionId | null {
@@ -240,12 +273,12 @@ export function focusPaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId
 }
 
 export function focusDirection(direction: Direction): void {
-  if (ui.settings) return;
+  if (!panesOnScreen()) return;
   const projectId = here();
   const tab = currentTab();
   const from = focusedPane();
   if (!projectId || !tab || !from) return;
-  const target = neighbor(tab.root, from.id, direction);
+  const target = neighbor(drawnRoot(tab)!, from.id, direction);
   if (target) focusPaneById(projectId, tab.id, target);
 }
 
@@ -268,19 +301,45 @@ export async function revealSession(sessionId: SessionId): Promise<boolean> {
     );
     return true;
   }
-  void activateProject(projectId);
-  if (loc) {
-    layout.update(projectId, (cur) => focusPane(cur, loc.tabId, loc.paneId));
-  } else {
-    layout.open(projectId, {
-      content: { kind: 'terminal', session_id: sessionId },
+  return showSession(s, loc?.tabId ?? null, loc?.paneId ?? null);
+}
+
+function showSession(s: SessionInfo, tabId: TabId | null, paneId: PaneId | null): boolean {
+  const projectId = s.project_id;
+  let at = tabId;
+  let focus = paneId;
+  if (!at) {
+    const placed = layout.open(projectId, {
+      content: { kind: 'terminal', session_id: s.id },
       placement: 'new_tab',
       focus: true,
       tab_title: s.name,
       work_item_id: s.work_item_id,
     });
+    at = placed?.tabId ?? null;
+    focus = placed?.paneId ?? null;
   }
-  return true;
+  if (!at) return false;
+  if (focus) layout.update(projectId, (cur) => focusPane(cur, at, focus));
+  terminalPool.protect([s.id]);
+  return openTabPage(projectId, at, true);
+}
+
+export async function openRowPage(r: HomeRow | BaseRow, panes = false): Promise<void> {
+  const s = r.session && !(r.run && r.id === r.run.run_id) ? r.session : null;
+  if (s && !tabOfSession(s) && (await revealSession(s.id))) return;
+  if (s && tabOfSession(s)) {
+    const at = tabOfRow(r);
+    const l = at ? layout.get(at.project) : null;
+    const loc = l ? findSession(l, s.id) : null;
+    if (at?.tab.detached)
+      await windowDetach({ project_id: at.project, tab_id: at.tab.id }).catch((err: unknown) =>
+        toasts.error(err, t('Opening the window failed')),
+      );
+    else if (at && loc && (panes || r.terminal != null))
+      layout.update(at.project, (cur) => focusPane(cur, at.tab.id, loc.paneId));
+  }
+  openPage(r, panes || r.terminal != null);
 }
 
 export async function openNotification(
@@ -302,17 +361,21 @@ export async function openContent(
     Partial<Pick<OpenPaneRequest, 'focus' | 'tab_title' | 'work_item_id'>>,
 ): Promise<void> {
   await layout.ensure(projectId);
-  void activateProject(projectId);
-  layout.open(projectId, {
-    focus: true,
-    tab_title: null,
-    work_item_id: null,
-    ...request,
-  });
+  const req = { focus: true, tab_title: null, work_item_id: null, ...request };
+  layout.open(projectId, req);
+  if (req.focus) await activateProject(projectId, true);
+}
+
+async function showPanes(): Promise<boolean> {
+  if (panesOnScreen()) return true;
+  if (!pageTab()) return false;
+  ui.pageTerm = true;
+  await tick();
+  return panesOnScreen();
 }
 
 export async function splitFocused(dir: SplitDir): Promise<void> {
-  if (projects.activeId && !detached) await activateProject(projects.activeId);
+  if (!(await showPanes())) return;
   const projectId = here();
   const tab = currentTab();
   const from = focusedPane();
@@ -353,11 +416,12 @@ export async function splitFocused(dir: SplitDir): Promise<void> {
 }
 
 export function toggleZoomFocused(): void {
-  if (ui.settings) return;
+  if (!panesOnScreen()) return;
   const projectId = here();
   const tab = currentTab();
-  if (!projectId || !tab) return;
-  layout.update(projectId, (l) => toggleZoom(l, tab.id));
+  const p = focusedPane();
+  if (!projectId || !tab || !p) return;
+  layout.update(projectId, (l) => toggleZoom(l, tab.id, p.id));
 }
 
 export function closePaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId): void {
@@ -373,7 +437,7 @@ export async function requestClosePane(projectId: ProjectId, tabId: TabId, paneI
     const answer = await confirms.ask({
       title: t('Close “{name}”?', { name: session.name }),
       body: t(
-        'The process is still running. It can keep running in the background (listed in the sidebar) or be killed with the pane.',
+        'The process is still running. It can keep running in the background (listed on Home) or be killed with the pane.',
       ),
       actions: [
         { id: 'background', label: t('Move to background') },
@@ -393,6 +457,7 @@ export async function closeFocusedPane(): Promise<void> {
     ui.settings = null;
     return;
   }
+  if (!panesOnScreen()) return;
   const projectId = here();
   const tab = currentTab();
   const p = focusedPane();
@@ -431,16 +496,24 @@ async function openTabWindow(projectId: ProjectId, tabId: TabId): Promise<void> 
 
 export async function detachPaneToWindow(projectId: ProjectId, tabId: TabId, paneId: PaneId): Promise<void> {
   let target: TabId | null = null;
+  const shown = isPageTab(projectId, tabId);
   layout.update(projectId, (l) => {
     const r = detachPane(l, { tabId, paneId });
     target = r.tabId;
-    return r.layout;
+    return shown && r.tabId === tabId ? activateTab(r.layout, tabId) : r.layout;
   });
   if (target) await openTabWindow(projectId, target);
 }
 
+const isPageTab = (projectId: ProjectId, tabId: TabId): boolean => {
+  const at = pageTab();
+  return at?.project === projectId && at.tab.id === tabId;
+};
+
 export async function detachTab(projectId: ProjectId, tabId: TabId): Promise<void> {
+  const shown = isPageTab(projectId, tabId);
   layout.update(projectId, (l) => setDetached(l, tabId, true));
+  if (shown) layout.update(projectId, (l) => activateTab(l, tabId));
   await openTabWindow(projectId, tabId);
 }
 
@@ -451,7 +524,7 @@ export async function attachTab(projectId: ProjectId, tabId: TabId): Promise<voi
 
 export async function toggleFocusedPaneWindow(): Promise<void> {
   if (detached) return attachTab(detached.project_id, detached.tab_id);
-  if (ui.settings) return;
+  if (!panesOnScreen()) return;
   const projectId = here();
   const tab = currentTab();
   const p = focusedPane();
@@ -459,35 +532,18 @@ export async function toggleFocusedPaneWindow(): Promise<void> {
 }
 
 export function cycleTab(delta: 1 | -1): void {
-  const rows = sidebarRows();
+  const rows = columnRows().filter((r) => !r.launcher);
   if (rows.length === 0) return;
-  const cur = ui.view ? null : currentTab();
-  const at = cur ? rows.findIndex((r) => r.project === projects.activeId && r.tab.id === cur.id) : -1;
+  const current = ui.pageRow ?? pageRow()?.id;
+  const at = current ? rows.findIndex((r) => r.id === current) : -1;
   const next = rows[((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta + rows.length) % rows.length];
-  if (next) selectRow(next.project, next.tab.id);
+  if (!next) return;
+  if (tabOfRow(next)?.tab.detached) openPage(next, next.terminal != null);
+  else void openColumnRow(next);
 }
 
 export function selectTab(projectId: ProjectId, tabId: TabId): void {
   layout.update(projectId, (l) => activateTab(l, tabId));
-}
-
-const URGENCY: readonly RunState[] = ['needs', 'turn', 'failed', 'stalled', 'working', 'finished'];
-
-export function tabState(tab: Tab, now = Date.now()): RunState | null {
-  const all = allPanes(tab.root)
-    .map((p) => paneSession(p))
-    .filter((id): id is SessionId => id !== null)
-    .map((id) => sessions.get(id))
-    .filter((s): s is SessionInfo => s !== null);
-  const claude = all.filter((s) => s.kind.type === 'claude');
-  const states = (claude.length > 0 ? claude : all).map((s) => stateOf(s, now));
-  if (claude.length > 0)
-    return URGENCY.find((s) => s !== 'turn' && s !== 'finished' && states.includes(s)) ?? null;
-  return states.includes('failed') ? 'failed' : null;
-}
-
-export function sidebarRows(): { project: ProjectId; tab: Tab }[] {
-  return railProjects().flatMap((p) => (layout.get(p.id)?.tabs ?? []).map((tab) => ({ project: p.id, tab })));
 }
 
 export function liveSessionsOfTab(tab: Tab): SessionInfo[] {
@@ -522,8 +578,8 @@ export async function requestCloseTab(projectId: ProjectId, tabId: TabId): Promi
     const answer = await confirms.ask({
       title: t('Close “{name}”?', { name: tab.title }),
       body: tn(
-        '{n} session is still running. They can keep running in the background (listed in the sidebar) or be stopped with the tab.',
-        '{n} sessions are still running. They can keep running in the background (listed in the sidebar) or be stopped with the tab.',
+        '{n} session is still running. They can keep running in the background (listed on Home) or be stopped with the tab.',
+        '{n} sessions are still running. They can keep running in the background (listed on Home) or be stopped with the tab.',
         live.length,
       ),
       details: live.map((s) => s.name),

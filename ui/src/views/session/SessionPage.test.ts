@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkItem } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
+import { addTab, allPanes, makeTab, pane, setDetached, splitPane, updateTab } from '$lib/layout';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import {
@@ -35,6 +36,7 @@ beforeEach(async () => {
   workflowRuns.list = [];
   layout.byProject = {};
   await Promise.all([work.load(), sessions.load(), projects.load(), settings.load()]);
+  await layout.ensure('shop');
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -351,6 +353,7 @@ describe('Session page (work_item pane)', () => {
     it("a session that only carries a run keeps today's page", async () => {
       await workflowRuns.load();
       mount('0199a6b2-0000-7000-8000-000000000001');
+      await fireEvent.click(await screen.findByRole('tab', { name: /plan/ }));
       await screen.findByTestId('session-task-list');
       expect(screen.queryByTestId('run-aside')).toBeNull();
       expect(screen.queryByTestId('run-rail')).toBeNull();
@@ -476,12 +479,74 @@ describe('Session page (work_item pane)', () => {
 
     it('a live Claude in Kelta shows its terminal in the centre, not the summary', async () => {
       mount(LIVE);
-      const pane = await screen.findByTestId('terminal-pane');
-      expect(pane.dataset.sessionId).toBe(LIVE);
-      expect(within(screen.getByTestId('session-centre')).getByTestId('terminal-pane')).toBe(pane);
+      const panes = await screen.findAllByTestId('terminal-pane');
+      const pane = panes.find((p) => p.dataset.sessionId === LIVE)!;
+      expect(pane).toBeTruthy();
+      expect(within(screen.getByTestId('session-centre')).getAllByTestId('terminal-pane')).toEqual(panes);
       expect(screen.queryByTestId('session-turn')).toBeNull();
       expect(screen.queryByTestId('session-said')).toBeNull();
       expect(screen.queryByTestId('session-terminal')).toBeNull();
+    });
+
+    it('Open terminal swaps the centre for the panes, Hide terminal swaps back', async () => {
+      await hostClaude(LIVE);
+      live().status = 'waiting_user';
+      await sessions.load();
+      mount(LIVE);
+      await screen.findByTestId('session-turn');
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      expect((await screen.findAllByTestId('terminal-pane')).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('session-terminal').textContent).toContain('Hide terminal');
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      await screen.findByTestId('session-turn');
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
+    });
+
+    it('a tab that only has panes gets a header and the panes, nothing else', async () => {
+      mount('tab:shop:shop-t3');
+      const centre = await screen.findByTestId('session-centre');
+      expect(centre.querySelector('[data-testid="pane-diagnostics"], .pane')).toBeTruthy();
+      expect(screen.getByTestId('session-kind').textContent).toContain('Diagnostics');
+      for (const id of ['session-status', 'session-left', 'session-reply', 'session-stop'])
+        expect(screen.queryByTestId(id)).toBeNull();
+    });
+
+    it('the centre draws every pane of the tab but the work_item one', async () => {
+      const tab = () => layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
+      layout.update('shop', (l) =>
+        updateTab(l, 'shop-t1', (t) => ({
+          ...t,
+          root: splitPane(t.root, 'shop-p1', 'row', pane({ kind: 'work_item', id: item(0).id }, 'wi')),
+        })),
+      );
+      mount(LIVE);
+      await screen.findAllByTestId('terminal-pane');
+      expect(screen.getAllByTestId('pane').map((p) => p.dataset.paneId)).toEqual(
+        allPanes(tab().root)
+          .map((p) => p.id)
+          .filter((id) => id !== 'wi'),
+      );
+    });
+
+    it('a detached tab shows the two window buttons', async () => {
+      layout.update('shop', (l) => setDetached(l, 'shop-t1', true));
+      mount(LIVE);
+      expect(await screen.findByRole('button', { name: 'Show window' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Move back here' })).toBeTruthy();
+      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+    });
+
+    it('closing the last pane of a review page shows the diff again', async () => {
+      const id = '0199a6b2-0000-7000-8000-000000000008';
+      await layout.ensure('kelta-tools');
+      mount(id);
+      await screen.findAllByTestId('diff-row');
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      await screen.findByTestId('terminal-pane');
+      layout.update('kelta-tools', (l) => ({ ...l, tabs: l.tabs.filter((t) => t.id !== 'kt-t1') }));
+      await waitFor(() => expect(screen.queryByTestId('terminal-pane')).toBeNull());
+      expect((await screen.findAllByTestId('diff-row')).length).toBeGreaterThan(0);
     });
 
     it('a host Claude, a finished session and a failed one keep their centre', async () => {
@@ -504,18 +569,19 @@ describe('Session page (work_item pane)', () => {
       mount(LIVE);
       const resume = await screen.findByTestId('session-resume');
       expect(screen.getByText('Resume it to keep working here.')).toBeTruthy();
-      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+      expect(screen.queryAllByTestId('terminal-pane')).toEqual([]);
       expect(mock.calls.some((c) => c.cmd === 'session_attach')).toBe(false);
       await fireEvent.click(resume);
-      expect(await screen.findByTestId('terminal-pane')).toBeTruthy();
+      expect((await screen.findAllByTestId('terminal-pane')).length).toBeGreaterThan(0);
     });
 
     it('paused: the header says Paused and Continue sends continue; Looks done opens the review', async () => {
       live().status = 'waiting_user';
       await sessions.load();
       mount(LIVE);
-      await screen.findByTestId('terminal-pane');
+      await screen.findAllByTestId('terminal-pane');
       expect(screen.getByTestId('session-ship-open')).toBeTruthy();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Tests and changes' }));
       expect(screen.getByTestId('session-changed')).toBeTruthy();
       paused.add(LIVE);
       expect((await screen.findByTestId('session-status')).textContent).toMatch(/^Paused/);
@@ -564,5 +630,23 @@ describe('Session page (work_item pane)', () => {
       expect(await screen.findByText('Work item not found')).toBeTruthy();
       expect(screen.getByTestId('session-back')).toBeTruthy();
     });
+  });
+});
+
+describe('a failed work item whose tab already holds panes', () => {
+  it('offers its terminal', async () => {
+    const w = { ...work.get(item(1).id)!, id: 'w-setup', session_ids: [] };
+    work.upsert(w);
+    await layout.ensure(w.project_id);
+    const shell = sessions.all.find((s) => s.kind.type === 'shell' && s.lifecycle === 'live')!;
+    sessions.upsert({ ...shell, id: 'setup-shell', project_id: w.project_id, work_item_id: w.id });
+    const progress = pane({ kind: 'work_item', id: w.id });
+    const terminal = pane({ kind: 'terminal', session_id: 'setup-shell' });
+    const root = splitPane(progress, progress.id, 'row', terminal);
+    layout.update(w.project_id, (l) => addTab(l, { ...makeTab('setup', root), work_item_id: w.id }));
+    ui.pageTerm = false;
+    mount(w.id, GLOBAL);
+    expect(await screen.findByTestId('failed-terminal')).toBeTruthy();
+    expect((screen.getByTestId('session-terminal') as HTMLButtonElement).disabled).toBe(false);
   });
 });

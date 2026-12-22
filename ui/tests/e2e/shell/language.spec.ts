@@ -10,7 +10,7 @@ test.describe('interface language', () => {
       await boot(page);
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
       await expect(page.getByTestId('app-header')).toContainText('Aufgabe finden');
-      await expect(page.getByTestId('sidebar-settings')).toHaveAttribute('aria-label', 'Einstellungen');
+      await expect(page.getByTestId('header-settings-open')).toHaveAttribute('aria-label', 'Einstellungen');
     });
   });
 

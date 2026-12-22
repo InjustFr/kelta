@@ -812,3 +812,34 @@ async fn a_run_session_hosts_its_run_and_a_plain_claude_does_not() {
     let plain = plain_tab(&h, SessionKind::Claude, Some(repo)).await;
     assert!(!h.core.session_get(&plain).unwrap().hosts_run);
 }
+
+#[tokio::test]
+async fn ctl_start_and_start_task_focus_the_started_item_even_when_queued() {
+    use kelta_proto::events::UiEvent;
+    let tmp = tempfile::tempdir().unwrap();
+    let (h, _) = env(tmp.path());
+    let shop = ProjectId::new("shop");
+    let root = tmp.path().join("wt/{key}-{slug}").display().to_string();
+    h.cfg.update(|s| {
+        s.claude.max_live = 1;
+        s.work.plan_preview = false;
+        s.worktree.root = root;
+    });
+    let start = CtlCommand::Start { ticket: "SHOP-142".into(), project: Some(shop.clone()), resolved: None };
+    let task = CtlCommand::StartTask { task: "write docs".into(), project: Some(shop) };
+    for (cmd, queued) in [(start, false), (task, true)] {
+        h.ui.take_events();
+        let item = h.core.ctl(cmd).await.unwrap();
+        assert_eq!(item["state"]["kind"] == "queued", queued, "{item}");
+        let focused: Vec<_> = h
+            .ui
+            .take_events()
+            .into_iter()
+            .filter_map(|e| match e {
+                UiEvent::CtlCommand { cmd: CtlCommand::FocusProject { work_item_id, .. } } => work_item_id,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(focused.iter().map(|i| i.as_str()).collect::<Vec<_>>(), [item["id"].as_str().unwrap()]);
+    }
+}

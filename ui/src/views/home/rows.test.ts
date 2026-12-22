@@ -35,6 +35,8 @@ import {
   listedSessions,
   nextAttention,
   projectOfCwd,
+  shownRows,
+  tabOfRow,
   terminalRows,
   waitingOf,
 } from './rows';
@@ -395,6 +397,37 @@ describe('Home rows (#658)', () => {
     for (const x of extra) delete sessions.byId[x.id];
     dropped.delete('drop');
     tools.byProject = {};
+  });
+
+  it('a tab no shown row leads to gets one row in the terminal group, never counted', () => {
+    const pid = sessionInfo.project_id;
+    const live = s({ id: 'tr-sh', kind: { type: 'shell' } });
+    const ended = s({ id: 'tr-dead', kind: { type: 'shell' }, lifecycle: 'exited', exit_code: 1 });
+    sessions.byId[live.id] = live;
+    sessions.byId[ended.id] = ended;
+    const diag = makeTab('Diagnostics', pane({ kind: 'diagnostics' }));
+    const shell = makeTab('Shell', pane({ kind: 'terminal', session_id: live.id }));
+    const dead = makeTab('Dead', pane({ kind: 'terminal', session_id: ended.id }));
+    const over = makeTab('Over', pane({ kind: 'overview' }));
+    layout.byProject = {
+      ...layout.byProject,
+      [pid]: [diag, shell, dead, over].reduce(
+        (acc, tab) => addTab(acc, tab),
+        layout.get(pid) ?? emptyLayout(pid),
+      ),
+    };
+    const before = counts(homeRows()).needs;
+    const rows = shownRows();
+    const row = (tab: { id: string }) => rows.find((r) => r.id === `tab:${pid}:${tab.id}`);
+    expect(row(diag)!.terminal).toContain('Diagnostics');
+    expect(row(dead)!.terminal).toMatch(/Failed/);
+    expect(row(shell)).toBeUndefined();
+    expect(row(over)).toBeUndefined();
+    expect(rows.some((r) => r.id === 'tr-sh')).toBe(true);
+    expect(tabOfRow(row(diag)!)!.tab.id).toBe(diag.id);
+    expect(counts(homeRows()).needs).toBe(before);
+    delete sessions.byId[live.id];
+    delete sessions.byId[ended.id];
   });
 
   it('a terminal row carries its work item ticket key', () => {

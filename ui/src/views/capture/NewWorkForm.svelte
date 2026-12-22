@@ -20,11 +20,11 @@
   import { currentPlatform, formatChord } from '$lib/ui/format';
 
   import {
-    activateProject,
     currentTab,
     focusedPane,
     focusPaneById,
     openView,
+    pageTab,
     railProjects,
     revealSession,
   } from '../../shell/nav';
@@ -241,9 +241,7 @@
       return;
     }
     onclose();
-    void activateProject(projectId).then(() =>
-      openContent(projectId, { kind: 'ticket_detail', ticket: ticket.ref }, { placement: 'new_tab' }),
-    );
+    void openContent(projectId, { kind: 'ticket_detail', ticket: ticket.ref }, { placement: 'new_tab' });
   }
 
   async function start(task: string, projectId: ProjectId, andOpen: boolean): Promise<void> {
@@ -264,7 +262,7 @@
           toasts.warn(t('{branch}: start failed at {step}', { branch: item.branch, step: item.state.step }));
           return;
         }
-        if (before && pane && projects.activeId === projectId && ui.view === null) {
+        if (before && pane && pageTab()?.project === projectId) {
           await layout.load(projectId).catch(() => null);
           focusPaneById(projectId, before.id, pane.id);
         }

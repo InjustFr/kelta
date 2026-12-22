@@ -1041,7 +1041,7 @@ describe('TicketsPane in the rail Tickets view', () => {
     await ready(container, 'SHOP-151');
     await press('Enter', { shiftKey: true });
     await waitFor(() => expect(JSON.stringify(layout.get('shop'))).toContain('"ticket_detail"'));
-    expect([ui.view, projects.activeId]).toEqual([null, 'shop']);
+    expect([ui.view, projects.activeId]).toEqual(['overview', 'shop']);
     expect(JSON.stringify(layout.get(GLOBAL))).not.toContain('ticket_detail');
   });
 

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, waitForAttached } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
 
 interface SavedTab {
@@ -22,15 +24,14 @@ test.describe('detached windows', () => {
     await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Move to new window' }).click();
 
-    await expect(panes(page)).toHaveCount(1);
+    await expect(page.getByText('This tab is in its own window')).toBeVisible();
+    await expect(panes(page)).toHaveCount(0);
     await expect.poll(async () => (await callsOf(page, 'window_detach')).length).toBe(1);
     const [call] = await callsOf(page, 'window_detach');
     const tabId = (call!.args as { tab_id: string }).tab_id;
     expect(call!.args).toMatchObject({ project_id: 'shop' });
     await expect.poll(async () => (await savedTabs(page)).find((t) => t.id === tabId)?.detached).toBe(true);
 
-    await page.locator(`[data-testid="sidebar-tab"][data-tab-id="${tabId}"]`).click();
-    await expect(page.getByText('This tab is in its own window')).toBeVisible();
     await page.getByRole('button', { name: 'Move back here' }).click();
     await expect(page.locator(`[data-pane-id="${moved}"]`)).toBeVisible();
     await expect.poll(async () => (await savedTabs(page)).find((t) => t.id === tabId)?.detached).toBe(false);
@@ -43,7 +44,8 @@ test.describe('detached windows', () => {
     await header.dispatchEvent('dragend', { clientX: 200, clientY: 200 });
     await header.dispatchEvent('dragstart');
     await header.dispatchEvent('dragend', { clientX: -20, clientY: 200 });
-    await expect(panes(page)).toHaveCount(1);
+    await expect(page.getByText('This tab is in its own window')).toBeVisible();
+    await expect(panes(page)).toHaveCount(0);
     await expect.poll(async () => (await callsOf(page, 'window_detach')).length).toBe(1);
   });
 
@@ -55,7 +57,7 @@ test.describe('detached windows', () => {
     await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
     await expect(page.getByTestId('workspace')).toHaveAttribute('data-project-id', 'shop');
     await waitForAttached(page, 2);
-    await expect(page.getByTestId('sidebar-tab')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(0);
     await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Move back to main window' })).toBeVisible();
   });

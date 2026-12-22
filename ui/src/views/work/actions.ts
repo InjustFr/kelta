@@ -14,15 +14,23 @@ import {
   workStartClaude,
   workStartNow,
 } from '$lib/ipc/commands';
-import { layout, projects, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
+import { layout, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
 import { reviewKey } from '$lib/stores/reducers';
 
 import { prompts } from '../../shell/confirm.svelte';
-import { currentTab, focusedSession, hasInfo, revealSession } from '../../shell/nav';
+import {
+  currentTab,
+  focusedSession,
+  hasInfo,
+  panesOnScreen,
+  revealSession,
+  showPagePanes,
+} from '../../shell/nav';
 import {
   askClaudeToResolve,
   fixChecks,
   fixItem,
+  focusedWorkItem as focusedWorkItemId,
   forcePushItem,
   openConflicts,
   pushItem,
@@ -77,6 +85,7 @@ async function goClaude({ item }: Ctx): Promise<void> {
     !layout.get(item.project_id)?.tabs.some((t) => t.work_item_id === item.id);
   if (claude && claude.lifecycle !== 'exited' && !tabless && (await revealSession(claude.id))) return;
   await goToWork(item);
+  showPagePanes();
 }
 
 async function reviewDiff(
@@ -235,6 +244,7 @@ export const WORK_ACTIONS: readonly WorkAction[] = [
     run: async ({ item }) => {
       await goToWork(item);
       work.upsert(await workStartClaude({ id: item.id }));
+      showPagePanes();
     },
   },
   {
@@ -499,8 +509,7 @@ export async function runPrimary(item: WorkItem): Promise<void> {
 }
 
 export function focusedWorkItem(): WorkItem | null {
-  if (ui.view || !projects.activeId) return null;
-  const id = currentTab()?.work_item_id;
+  const id = focusedWorkItemId();
   return id ? work.get(id) : null;
 }
 
@@ -521,7 +530,7 @@ registerAction('work.menu', async (args) => {
 });
 registerAction('work.next', onFocused(runPrimary));
 registerAction('info.toggle', () => {
-  const tab = ui.view ? null : currentTab();
+  const tab = panesOnScreen() ? currentTab() : null;
   if (tab && hasInfo(tab)) info.toggle(tab.id);
   else ui.openOverlay('palette');
 });

@@ -179,6 +179,7 @@
   data-focused={focused}
   data-zoomed={zoomed}
   onpointerdowncapture={focus}
+  onfocusin={focus}
 >
   <section class="pane" class:focused aria-label={paneTitle(content, session)}>
     {#if labelled}

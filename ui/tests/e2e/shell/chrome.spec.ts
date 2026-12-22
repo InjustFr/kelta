@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { boot, customChrome, dispatch } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘⌃← still work', async ({
   page,
 }) => {
@@ -19,7 +21,7 @@ test('no top bar or status bar; the footer shows the Claude slots; ⌘K and ⌘�
   await expect(page.getByTestId('view-header-title')).toHaveText('Home');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Meta+Control+ArrowLeft');
-  await expect(page.getByTestId('global-host')).toHaveCount(0);
+  await expect(page.getByTestId('workspace')).toBeVisible();
   await expect(page.getByTestId('workspace')).toBeVisible();
 });
 

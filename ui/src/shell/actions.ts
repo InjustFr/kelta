@@ -19,6 +19,7 @@ import {
   gotoRailRow,
   liveSessionsOfTab,
   openView,
+  panesOnScreen,
   renameSession,
   restartSession,
   revealSession,
@@ -174,11 +175,11 @@ registerAction('pane.zoom', () => toggleZoomFocused());
 registerAction('pane.close', () => closeFocusedPane());
 registerAction('pane.detach', () => toggleFocusedPaneWindow());
 registerAction('session.rename', () => {
-  const s = focusedSession();
+  const s = panesOnScreen() ? focusedSession() : null;
   if (s) void renameSession(s);
 });
 registerAction('session.restart', () => {
-  const s = focusedSession();
+  const s = panesOnScreen() ? focusedSession() : null;
   if (s) void restartSession(s);
 });
 registerAction('session.stop', () => stopAction());
@@ -198,10 +199,8 @@ registerAction('decision.open', async (args) => {
 registerAction('session.reveal', async (args) => {
   if (typeof args?.session_id === 'string') await revealSession(args.session_id);
 });
-registerAction('nav.back', () =>
-  ui.view === 'overview' && ui.page ? openView('overview', ui.page.id) : navStep(-1),
-);
-registerAction('nav.forward', () => navStep(1));
+registerAction('nav.back', () => void navStep(-1));
+registerAction('nav.forward', () => void navStep(1));
 registerAction('terminal.search', () => {
   const id = terminalSessionId();
   if (id) terminalUi.searchSession = id;

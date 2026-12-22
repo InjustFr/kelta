@@ -4,6 +4,8 @@ import type { Layout } from '$lib/gen';
 
 import { activeProject, boot, callsOf, cssColor, dispatch, withTracker } from './helpers';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(({ page }) => withTracker(page));
 
 async function globalSave(page: Page): Promise<unknown> {
@@ -19,7 +21,7 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
 
   await dispatch(page, 'tickets.open');
   await expect(host).toHaveAttribute('data-view', 'tickets');
-  await expect(page.locator('[data-testid="sidebar-tab"][aria-current="page"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="sidebar-session"][aria-current="page"]')).toHaveCount(0);
   const pane = host.getByTestId('tickets-pane');
   await expect(pane.locator('[data-key]').first()).toBeVisible();
   expect(await activeProject(page)).toBe('shop');
@@ -27,9 +29,9 @@ test('Tickets and Reviews show from the rail, leave for the item project and com
 
   await pane.focus();
   await page.keyboard.press('Shift+Enter');
-  await expect(host).toBeHidden();
+  await expect(host).toHaveAttribute('data-view', 'overview');
   await expect(page.getByTestId('workspace').getByTestId('ticket-detail')).toBeVisible();
-  await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: null } });
+  await expect.poll(() => globalSave(page)).toMatchObject({ layout: { active_tab: 'overview' } });
 
   await page.keyboard.press('Control+Alt+Shift+R');
   await expect(host).toHaveAttribute('data-view', 'reviews');

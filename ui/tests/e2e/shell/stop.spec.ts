@@ -12,7 +12,7 @@ test('sidebar menu: Stop interrupts with no confirm and the tab shows no state w
   page,
 }) => {
   await boot(page);
-  const tab = page.locator('[data-testid="sidebar-tab"][data-project-id="shop"]').first();
+  const tab = page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t1"]').first();
   const item = (name: RegExp) =>
     page.getByRole('menuitem').filter({ has: page.locator('.label', { hasText: name }) });
   await tab.click({ button: 'right' });
@@ -21,7 +21,12 @@ test('sidebar menu: Stop interrupts with no confirm and the tab shows no state w
     .poll(async () => (await stops(page)).map((c) => c.args))
     .toEqual([{ id: SESSIONS.shopClaude }]);
   await expect(confirm(page)).toHaveCount(0);
-  await expect(tab).not.toHaveAttribute('data-state');
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'running', stopped: false });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
 
   await tab.click({ button: 'right' });
   await item(/^Stop and close$/).click();
