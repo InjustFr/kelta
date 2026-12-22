@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch } from './helpers';
+import { boot, clippedText, dispatch } from './helpers';
 
 const REVIEW = '0199a6b2-0000-7000-8000-000000000008';
 
@@ -106,3 +106,77 @@ for (const [width, height] of [
     ).toEqual([]);
   });
 }
+
+function cutWords(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="home-row"] .status .word')]
+      .filter((word) => {
+        const w = word.getBoundingClientRect();
+        return w.width === 0 || w.right > word.parentElement!.getBoundingClientRect().right + 0.01;
+      })
+      .map((word) => word.textContent!),
+  );
+}
+
+async function expectWholeWords(page: Page): Promise<void> {
+  await expect.poll(() => cutWords(page)).toEqual([]);
+  expect(await covered(page, '[data-testid="home-row"] .status .word')).toEqual([]);
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 800],
+  [1000, 700],
+  [900, 600],
+] as const) {
+  test(`at ${width}x${height} Home rows keep their state words while a toast shows (#973)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await dispatch(page, 'overview.open');
+    const words = page.locator('[data-testid="home-row"] .status .word');
+    await expect(words.filter({ hasText: 'Review ready' }).first()).toBeVisible();
+    await expectWholeWords(page);
+    await threeToasts(page);
+    await expectWholeWords(page);
+    expect(await clippedText(page, 'home-listbox')).toEqual([]);
+  });
+}
+
+test('the longest state word, on a queued row, stays whole while a toast shows (#973)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+  await dispatch(page, 'overview.open');
+  await page.evaluate(() => {
+    const { settings } = window.__keltaMock!.state;
+    (settings.value as unknown as { claude: { max_live: number } }).claude.max_live = 1;
+    settings.sources['claude.max_live'] = 'global';
+  });
+  await page.locator('#home-capture-text').fill('Speed up search');
+  await page.keyboard.press('Control+Enter');
+  const queued = page.locator('[data-testid="home-row"] .word', { hasText: 'Waiting for a Claude slot' });
+  await expect(queued).toHaveCount(1);
+  await threeToasts(page);
+  await expectWholeWords(page);
+});
+
+test('a toast leaves the first-run row in its five columns, with no state word (#973)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    window.__keltaMockInit = (state) => {
+      state.projects = state.projects.filter((p) => p.builtin);
+      state.sessions = [];
+      state.outside = [];
+      state.workflowRuns = [];
+    };
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__kelta?.stores.projects.loaded === true);
+  const sample = page.getByTestId('home-specimen').locator('.sample');
+  const tracks = () => sample.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  await expect(sample).toBeVisible();
+  expect(await tracks()).toBe(5);
+  await threeToasts(page);
+  await expect.poll(tracks).toBe(5);
+});

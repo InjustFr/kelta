@@ -55,6 +55,7 @@
     runningIn,
     stateTime,
     uncounted,
+    wordOf,
     type Lane,
   } from './lanes';
   import {
@@ -300,6 +301,9 @@
 
   const listed = $derived(all.length > 0);
 
+  const words = $derived([...new Set(rows.map(wordOf).filter(Boolean))]);
+  let wordWidth = $state<number>();
+
   function focusPane(): void {
     const target = listed
       ? listbox
@@ -508,7 +512,18 @@
       {@render projectsSection(false)}
     </aside>
   {/if}
-  <div class="list" class:toasted={toasts.list.length > 0} data-testid="home-list" bind:this={list}>
+  <div
+    class="list"
+    class:toasted={toasts.list.length > 0}
+    style:--home-word={wordWidth === undefined ? undefined : `${wordWidth + 1}px`}
+    data-testid="home-list"
+    bind:this={list}
+  >
+    {#if toasts.list.length}
+      <div class="word-sizer" aria-hidden="true" bind:offsetWidth={wordWidth}>
+        {#each words as w (w)}<span data-word={t(w)}></span>{/each}
+      </div>
+    {/if}
     <DecisionPanel
       bind:this={decision}
       {rows}
@@ -995,6 +1010,30 @@
     }
     .projects.below {
       display: none;
+    }
+  }
+  .word-sizer {
+    position: absolute;
+    visibility: hidden;
+    display: grid;
+    width: max-content;
+    font: var(--type-body);
+    font-weight: 600;
+  }
+  .word-sizer span::after {
+    content: attr(data-word);
+  }
+  @container (min-width: 701px) {
+    .list.toasted {
+      --home-cols: 24px minmax(0, var(--k-w-lane-title)) var(--k-w-lane-track)
+        minmax(
+          min(
+            var(--home-word, 96px) + var(--k-s4),
+            100% - 64px - var(--k-w-lane-track) - var(--k-w-lane-time)
+          ),
+          1fr
+        )
+        var(--k-w-lane-time);
     }
   }
   @container (max-width: 700px) {
