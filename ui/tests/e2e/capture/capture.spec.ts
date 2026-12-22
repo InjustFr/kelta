@@ -196,6 +196,7 @@ test.describe('new work', () => {
     await page.keyboard.press('Meta+N');
     const keys = page.getByTestId('capture-keys');
     await expect(keys).toContainText('⌘↩ Start');
+    await expect(keys).toContainText('⌥↩ Start and open');
     await expect(keys).toContainText('⌘⇧↩ File ticket and run kelta-ticket-pass');
     await expect(keys).toContainText('⌥↑/⌥↓ Project');
   });
@@ -404,6 +405,111 @@ test.describe('new work', () => {
     await expect(dialog(page)).toBeHidden();
     await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id!);
     expect(await page.evaluate(() => window.__kelta!.stores.ui.view)).toBe('overview');
+  });
+
+  const sessionOf = (page: Page, task: string) =>
+    page.evaluate(
+      (title) => window.__kelta!.stores.work.all.find((w) => w.title === title)?.session_ids[0],
+      task,
+    );
+  const homeRow = (page: Page, id: string) => page.locator(`[data-testid="home-row"][data-id="${id}"]`);
+
+  test('closing the sheet after a start selects the new row on Home (#873)', async ({ page }) => {
+    await page.getByTestId('header-home').click();
+    await page.getByTestId('home-pane').waitFor();
+    await page.keyboard.press('Meta+N');
+    await submitTask(page, 'shop', 'Fix the login flake');
+    await submitTask(page, 'shop', 'Bump deps');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    const row = homeRow(page, (await sessionOf(page, 'Bump deps'))!);
+    await expect(row).toHaveAttribute('aria-selected', 'true');
+    await expect(row).toBeInViewport();
+  });
+
+  test('Esc before the start resolves still selects the new row (#873)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    await page.evaluate(() => {
+      const w = window as unknown as { releaseStart: () => void };
+      w.releaseStart = window.__keltaMock!.holdNext('work_start') as never;
+    });
+    await submitTask(page, 'shop', 'Fix the login flake');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as unknown as { releaseStart: () => void }).releaseStart());
+    await page.keyboard.press('Meta+0');
+    await expect.poll(() => sessionOf(page, 'Fix the login flake')).toBeTruthy();
+    const row = homeRow(page, (await sessionOf(page, 'Fix the login flake'))!);
+    await expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+
+  for (const from of ['Home', 'a session tab']) {
+    test(`a start from ${from} that waited for a Claude slot is selected (#873)`, async ({ page }) => {
+      if (from === 'Home') {
+        await page.getByTestId('header-home').click();
+        await page.getByTestId('home-pane').waitFor();
+      }
+      await page.evaluate(() => {
+        (
+          window.__keltaMock!.state.settings.value as unknown as { claude: { max_live: number } }
+        ).claude.max_live = 1;
+        window.__keltaMock!.state.settings.sources['claude.max_live'] = 'global';
+      });
+      await page.keyboard.press('Meta+N');
+      await submitTask(page, 'shop', 'Fix the login flake');
+      await expect(page.getByTestId('capture-log-line')).toContainText('Waiting for a Claude slot');
+      await page.getByTestId('capture-log-start').click();
+      await expect.poll(() => sessionOf(page, 'Fix the login flake')).toBeTruthy();
+      await page.evaluate(
+        (id) => {
+          const mock = window.__keltaMock!;
+          const s = mock.state.sessions.find((x) => x.id === id)!;
+          Object.assign(s, { status: 'needs_input', attention: 'needs_input' });
+          mock.emit({ type: 'session.updated', session: structuredClone(s) });
+        },
+        (await sessionOf(page, 'Fix the login flake'))!,
+      );
+      await text(page).focus();
+      await page.keyboard.press('Escape');
+      await expect(dialog(page)).toBeHidden();
+      await page.keyboard.press('Meta+0');
+      const row = homeRow(page, (await sessionOf(page, 'Fix the login flake'))!);
+      await expect(row).toHaveAttribute('aria-selected', 'true');
+    });
+  }
+
+  for (const from of ['Home', 'a session tab']) {
+    test(`⌥↩ from ${from} starts and opens the session page (#873)`, async ({ page }) => {
+      if (from === 'Home') {
+        await page.getByTestId('header-home').click();
+        await page.getByTestId('home-pane').waitFor();
+      }
+      await page.keyboard.press('Meta+N');
+      await page.locator('#capture-project').selectOption('shop');
+      await text(page).focus();
+      await page.keyboard.type('Fix the login flake');
+      await page.keyboard.press('Alt+Enter');
+      await expect(dialog(page)).toBeHidden();
+      await expect.poll(() => sessionOf(page, 'Fix the login flake')).toBeTruthy();
+      const id = (await sessionOf(page, 'Fix the login flake'))!;
+      await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', id);
+      expect(await callsOf(page, 'work_start')).toHaveLength(1);
+      await page.keyboard.press('Meta+0');
+      await expect(homeRow(page, id)).toHaveAttribute('aria-selected', 'true');
+    });
+  }
+
+  test('Esc keeps the unsent text for the next ⌘N (#873)', async ({ page }) => {
+    await page.keyboard.press('Meta+N');
+    await page.keyboard.type('half a thought');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await page.keyboard.press('Meta+N');
+    await expect(text(page)).toHaveValue('half a thought');
+    await page.keyboard.press('Meta+Enter');
+    await expect(page.getByTestId('capture-log-line')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Meta+N');
+    await expect(text(page)).toHaveValue('');
   });
 
   test('with a Shop row focused, N opens on Shop; ⌥↓ moves to the next project', async ({ page }) => {

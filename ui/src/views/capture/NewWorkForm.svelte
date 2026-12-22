@@ -23,13 +23,15 @@
     currentTab,
     focusedPane,
     focusPaneById,
+    openView,
     pageTab,
     railProjects,
     revealSession,
   } from '../../shell/nav';
   import { homeRows } from '../home/rows';
+  import { home } from '../home/state.svelte';
   import { openContent } from '../work/nav';
-  import { captureProject, projectPick } from './lane.svelte';
+  import { captureProject, draft, projectPick } from './lane.svelte';
   import { startLine } from './startLine';
 
   interface Props {
@@ -52,13 +54,16 @@
   $effect(() => {
     if (!rail.some((p) => p.id === pick.id)) pick.id = rail[0]?.id ?? pick.id;
   });
-  let text = $state(untrack(() => (panel ? '' : ui.paletteQuery)));
+  let text = $state(untrack(() => (panel ? '' : ui.paletteQuery || draft.text)));
   let wrapper = $state<HTMLElement>();
   const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let closed = false;
-  onDestroy(() => (closed = true));
+  onDestroy(() => {
+    closed = true;
+    if (!panel) draft.text = text;
+  });
 
   function fail(err: unknown, inline: string, context: string): void {
     if (closed) toasts.error(err, context);
@@ -107,16 +112,20 @@
   });
   const keys = {
     start: chord('mod+enter'),
+    open: chord('alt+enter'),
     ticket: chord('mod+shift+enter'),
     project: `${chord('alt+up')}/${chord('alt+down')}`,
   };
   const keyHint = $derived(
     ticketFlow
-      ? t('{start} Start · {ticket} File ticket and run {workflow} · {project} Project', {
-          ...keys,
-          workflow: ticketFlow,
-        })
-      : t('{start} Start · {ticket} File ticket · {project} Project', keys),
+      ? t(
+          '{start} Start · {open} Start and open · {ticket} File ticket and run {workflow} · {project} Project',
+          {
+            ...keys,
+            workflow: ticketFlow,
+          },
+        )
+      : t('{start} Start · {open} Start and open · {ticket} File ticket · {project} Project', keys),
   );
   const stateOfId = (id: SessionId): RunState | null => {
     const s = sessions.get(id);
@@ -129,7 +138,7 @@
 
   let queue: Promise<void> = Promise.resolve();
 
-  function submit(kind: 'claude' | 'ticket'): void {
+  function submit(kind: 'claude' | 'ticket', andOpen = false): void {
     const task = text.trim();
     if (kind === 'ticket' && noTracker) {
       failure = noTracker;
@@ -143,7 +152,17 @@
     failure = null;
     pending += 1;
     const id = projectId;
-    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id)));
+    queue = queue.then(() => (kind === 'ticket' ? file(task, id) : start(task, id, andOpen)));
+  }
+
+  function showOnHome(rowId: string, andOpen: boolean): void {
+    if (panel) return;
+    const show = andOpen && !closed;
+    if (show) {
+      onclose();
+      openView('overview');
+    }
+    home.started = { id: rowId, open: show };
   }
 
   async function file(task: string, projectId: ProjectId): Promise<void> {
@@ -202,6 +221,7 @@
             session: run.session.id,
           },
         ];
+        showOnHome(run.session.id, false);
       } catch (err) {
         const msg = t('Could not start {workflow} on {key}: {reason}', {
           workflow: wf.label,
@@ -224,7 +244,7 @@
     void openContent(projectId, { kind: 'ticket_detail', ticket: ticket.ref }, { placement: 'new_tab' });
   }
 
-  async function start(task: string, projectId: ProjectId): Promise<void> {
+  async function start(task: string, projectId: ProjectId, andOpen: boolean): Promise<void> {
     const name = projects.byId(projectId)?.name ?? projectId;
     try {
       let sessionId: SessionId | null;
@@ -277,6 +297,8 @@
           item: started,
         },
       ];
+      const rowId = id ?? started?.id;
+      if (rowId) showOnHome(rowId, andOpen);
     } catch (err) {
       fail(
         err,
@@ -311,6 +333,9 @@
       e.stopPropagation();
       if (e.repeat) return;
       submit(e.shiftKey ? 'ticket' : 'claude');
+    } else if (!panel && e.altKey && e.key === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) submit('claude', true);
     } else if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       cycle(e.code === 'ArrowUp' ? -1 : 1);
