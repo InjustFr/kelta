@@ -11,7 +11,6 @@ class Batch {
   marked = $state<Record<string, Marked>>({});
   #panes = 0;
 
-  /** A focused pane that marks tickets registers itself; call the result when it leaves. */
   show(): () => void {
     this.#panes++;
     return () => void this.#panes--;
