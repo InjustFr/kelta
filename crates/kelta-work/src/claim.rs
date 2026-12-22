@@ -204,7 +204,7 @@ impl WorkService {
         let old = j.claude_session.replace(claude.id.clone());
         j.run_session = Some(claude.id.clone());
         j.claude_cwd = Some(claude.cwd.clone());
-        self.save_journal(id, &j)?;
+        self.save_journal(id, &mut j)?;
         let uuid = claude.claude.as_ref().map(|c| c.session_uuid.clone()).filter(|u| !u.is_empty());
         self.update(id, |w| {
             w.session_ids.retain(|s| Some(s) != old.as_ref() && s != &claude.id);
