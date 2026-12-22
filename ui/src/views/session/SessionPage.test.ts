@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkItem } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
+import { allPanes, pane, setDetached, splitPane, updateTab } from '$lib/layout';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import {
@@ -509,6 +510,43 @@ describe('Session page (work_item pane)', () => {
       expect(screen.getByTestId('session-kind').textContent).toContain('Diagnostics');
       for (const id of ['session-status', 'session-left', 'session-reply', 'session-stop'])
         expect(screen.queryByTestId(id)).toBeNull();
+    });
+
+    it('the centre draws every pane of the tab but the work_item one', async () => {
+      const tab = () => layout.get('shop')!.tabs.find((t) => t.id === 'shop-t1')!;
+      layout.update('shop', (l) =>
+        updateTab(l, 'shop-t1', (t) => ({
+          ...t,
+          root: splitPane(t.root, 'shop-p1', 'row', pane({ kind: 'work_item', id: item(0).id }, 'wi')),
+        })),
+      );
+      mount(LIVE);
+      await screen.findAllByTestId('terminal-pane');
+      expect(screen.getAllByTestId('pane').map((p) => p.dataset.paneId)).toEqual(
+        allPanes(tab().root)
+          .map((p) => p.id)
+          .filter((id) => id !== 'wi'),
+      );
+    });
+
+    it('a detached tab shows the two window buttons', async () => {
+      layout.update('shop', (l) => setDetached(l, 'shop-t1', true));
+      mount(LIVE);
+      expect(await screen.findByRole('button', { name: 'Show window' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Move back here' })).toBeTruthy();
+      expect(screen.queryByTestId('terminal-pane')).toBeNull();
+    });
+
+    it('closing the last pane of a review page shows the diff again', async () => {
+      const id = '0199a6b2-0000-7000-8000-000000000008';
+      await layout.ensure('kelta-tools');
+      mount(id);
+      await screen.findAllByTestId('diff-row');
+      await fireEvent.click(screen.getByTestId('session-terminal'));
+      await screen.findByTestId('terminal-pane');
+      layout.update('kelta-tools', (l) => ({ ...l, tabs: l.tabs.filter((t) => t.id !== 'kt-t1') }));
+      await waitFor(() => expect(screen.queryByTestId('terminal-pane')).toBeNull());
+      expect((await screen.findAllByTestId('diff-row')).length).toBeGreaterThan(0);
     });
 
     it('a host Claude, a finished session and a failed one keep their centre', async () => {

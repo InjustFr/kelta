@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
@@ -147,12 +148,24 @@ describe('Sidebar beside a page', () => {
 
   it('a run launched by a listed session is nested and muted, and a click opens its launcher', async () => {
     const r = await page(SHOP_WORKING);
-    const nested = columnRows().find((x) => x.launcher);
-    if (!nested) return;
+    const plain = '0199a6b2-0000-7000-8000-000000000008';
+    const uuid = sessions.byId[plain]!.claude!.session_uuid;
+    const live = workflowRuns.list.find((x) => x.status == null)!;
+    workflowRuns.list = [{ ...live, run_id: 'wf_n', session_uuid: uuid, status: null, ticket_key: null }];
+    sessions.byId[plain] = { ...sessions.byId[plain]!, hosts_run: false };
+    await tick();
+    const nested = columnRows().find((x) => x.launcher)!;
     const el = sess(r, nested.id);
     expect(el.dataset.nested).toBeDefined();
+    expect(el.classList.contains('muted')).toBe(true);
     await fireEvent.click(el);
     expect(ui.page?.id).toBe(nested.launcher);
+    const before = ids(r);
+    await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
+    const launcher = sessions.get(nested.launcher!)!;
+    sessions.byId[launcher.id] = { ...launcher, status: 'needs_input', attention: 'needs_input' };
+    await tick();
+    expect(ids(r)).toEqual(before);
   });
 
   it('a row with a tab offers Close and Move to new window', async () => {
