@@ -436,7 +436,10 @@
               type="button"
               class="k-link"
               data-testid="{prefix}-log-start"
-              onclick={() => void startNow(item.id)}>{t('Start now')}</button
+              onclick={() => {
+                void startNow(item.id);
+                refocus();
+              }}>{t('Start now')}</button
             >
           {/if}
           {#if sid}<StateIcon state={stateOfId(sid)} label />{/if}
