@@ -274,6 +274,18 @@
     ui.select = null;
   });
 
+  $effect(() => {
+    const want = home.started;
+    if (!want || !shown || (want.open && tabId !== GLOBAL)) return;
+    const row = rows.find((r) => r.id === want.id);
+    if (!row) return;
+    home.started = null;
+    ui.select = { view: 'overview', key: row.id };
+    void showRow(row.id).then(() => {
+      if (want.open) open(row);
+    });
+  });
+
   let root = $state<HTMLElement>();
   let listbox = $state<HTMLElement>();
   let list = $state<HTMLElement>();

@@ -5,6 +5,8 @@ import { projects, ui } from '$lib/stores';
 
 export const lane = $state<{ project: ProjectId | null }>({ project: null });
 
+export const draft = { text: '' };
+
 export const captureProject = (): ProjectId | null => ui.captureProject ?? lane.project ?? projects.activeId;
 
 export function projectPick(

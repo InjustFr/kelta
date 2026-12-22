@@ -24,4 +24,22 @@ export default async ({ page, shot, calls, expect }) => {
   const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
   await expect(row.filter({ hasText: 'SHOP-' })).toHaveCount(1);
   await shot('3-ticket');
+  await page.keyboard.press('Meta+N');
+  await expect(page.getByTestId('capture-keys')).toContainText('Start and open');
+  await page.locator('#capture-project').selectOption('shop');
+  await page.locator('#capture-text').fill('Fix the flaky export');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Meta+N');
+  await expect(page.locator('#capture-text')).toHaveValue('Fix the flaky export');
+  await page.keyboard.press('Alt+Enter');
+  await expect(page.getByTestId('capture')).toBeHidden();
+  await expect(page.getByTestId('session-page')).toBeVisible();
+  await shot('4-opened');
+  const id = await page.getByTestId('session-page').getAttribute('data-id');
+  await page.getByTestId('header-home').click();
+  await expect(page.locator(`[data-testid="home-row"][data-id="${id}"]`)).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await shot('5-selected');
 };
