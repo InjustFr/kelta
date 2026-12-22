@@ -6,7 +6,15 @@ import { GLOBAL_VIEWS } from '../views/work/nav';
 
 import { openPage, rowOfPage } from '../views/home/rows';
 
-import { focusPaneById, openTabPage, openView, showPagePanes, viewHidden } from './nav';
+import {
+  focusedPane,
+  focusPaneById,
+  openTabPage,
+  openView,
+  panesOnScreen,
+  showPagePanes,
+  viewHidden,
+} from './nav';
 
 export interface JumpLoc {
   project: ProjectId;
@@ -83,7 +91,13 @@ export function flushJump(): void {
   pending = null;
 }
 
-export const PAGE_STOP = 'page:';
+const PAGE_STOP = 'page:';
+
+export function pageLoc(id: string, at: { project: ProjectId; tab: { id: TabId } } | null): JumpLoc {
+  const pane = at && panesOnScreen() ? focusedPane(at.project) : null;
+  if (at && pane) return { project: at.project, tab: at.tab.id, pane: pane.id };
+  return { project: GLOBAL, tab: `${PAGE_STOP}${id}`, pane: `${PAGE_STOP}${id}` };
+}
 
 function alive(loc: JumpLoc): boolean {
   if (loc.project === GLOBAL && loc.tab.startsWith(PAGE_STOP))

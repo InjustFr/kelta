@@ -5,7 +5,10 @@ import { setTransport } from '$lib/ipc/transport';
 import { dispatch } from '$lib/actions';
 import {
   activeTab,
+  addTab,
   allPanes,
+  makeTab,
+  setDetached,
   focusPane,
   movePane,
   pane,
@@ -16,6 +19,8 @@ import {
 import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
 import { openPage, openRow, pageOfTab, tabRowId } from '../views/home/rows';
+
+import { openContent as openInProject } from '../views/work/nav';
 
 import './actions';
 import { columnBase, columnLanes, columnRows, holdColumn, releaseColumn } from './column.svelte';
@@ -492,5 +497,64 @@ describe('panes and tabs', () => {
     await requestCloseTab('shop', 'shop-t3');
     expect(confirms.current).toBeNull();
     expect(layout.get('shop')!.tabs.map((t) => t.id)).not.toContain('shop-t3');
+  });
+});
+
+describe('a page and its tab', () => {
+  it('a second tab of a listed work item has a row and a page of its own', () => {
+    const item = sessions.get(SHOP_CLAUDE)!.work_item_id!;
+    const second = { ...makeTab('Diagnostics', pane({ kind: 'diagnostics' })), work_item_id: item };
+    layout.update('shop', (l) => addTab(l, second));
+    expect(pageOfTab('shop', second.id)?.id).toBe(tabRowId('shop', second.id));
+  });
+
+  it('revealing or opening in a closed project opens it', async () => {
+    await layout.ensure('kelta-tools');
+    const s = sessions.all.find((x) => x.project_id === 'kelta-tools' && x.lifecycle === 'live')!;
+    await projects.close('kelta-tools');
+    expect(await revealSession(s.id)).toBe(true);
+    expect([projects.activeId, ui.page === null]).toEqual(['kelta-tools', false]);
+    await projects.close('kelta-tools');
+    ui.page = null;
+    await openInProject('kelta-tools', { kind: 'diagnostics' });
+    expect(projects.byId('kelta-tools')!.open).toBe(true);
+    expect(pageRow()?.id).toContain('tab:kelta-tools:');
+  });
+
+  it('an open with focus asks the page to show its panes', async () => {
+    openTabPage('shop', 'shop-t1');
+    await openContent('shop', { content: { kind: 'diagnostics' }, placement: 'split_right' });
+    expect(ui.pageTerm).toBe(true);
+  });
+
+  it('pane commands skip the work_item pane a page does not draw', () => {
+    const hidden = pane({ kind: 'work_item', id: 'W' });
+    layout.update('shop', (l) =>
+      updateTab(l, 'shop-t1', (t) => ({
+        ...t,
+        root: splitPane(t.root, allPanes(t.root)[0]!.id, 'row', hidden),
+        focused_pane: hidden.id,
+      })),
+    );
+    openTabPage('shop', 'shop-t1', true);
+    ui.pagePanes = true;
+    toggleZoomFocused();
+    expect(currentTab()!.zoomed_pane).not.toBeNull();
+    expect(currentTab()!.zoomed_pane).not.toBe(hidden.id);
+  });
+
+  it('a detached shell row is stepped onto without raising its window; opening it raises it', async () => {
+    layout.update('shop', (l) => setDetached(l, 'shop-t2', true));
+    const rows = columnRows().filter((r) => !r.launcher);
+    const at = rows.findIndex((r) => r.id === SHOP_SHELL);
+    ui.pageRow = rows.at(at - 1)!.id;
+    cycleTab(1);
+    expect(ui.page?.id).toBe(SHOP_SHELL);
+    expect(calls('window_detach')).toEqual([]);
+    ui.page = null;
+    await openRow(rows[at]!);
+    expect(calls('window_detach')).toHaveLength(1);
+    expect((ui.page as { id: string } | null)?.id).toBe(SHOP_SHELL);
+    ui.pageRow = null;
   });
 });

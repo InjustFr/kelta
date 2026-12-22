@@ -6,6 +6,7 @@
   import * as ipc from '$lib/ipc/commands';
   import { projects, tools } from '$lib/stores';
   import { fold } from '$lib/text';
+  import { detached } from '../../shell/detached';
   import { pageTab } from '../../shell/nav';
   import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
@@ -54,7 +55,7 @@
   async function open(t: ToolInfo): Promise<void> {
     if (!projectId) return;
     if (
-      !pageTab() ||
+      !(detached || pageTab()) ||
       ((t.needs_project || t.scope === 'project') && projectId === (projects.home?.id ?? 'home'))
     ) {
       onclose();

@@ -12,10 +12,11 @@ import {
   jumplist,
   navStep,
   noteFocus,
+  pageLoc,
   SETTLE_MS,
   toggleNow,
 } from './jumplist';
-import { currentTab, focusedPane, focusPaneById } from './nav';
+import { currentTab, focusedPane, focusPaneById, openTabPage, pageTab } from './nav';
 
 const loc = (n: number) => ({ project: 'p', tab: 't', pane: `pane${n}` });
 const view = (v: 'now' | 'reviews') => ({ project: GLOBAL, tab: v, pane: v });
@@ -124,6 +125,15 @@ describe('stops that are pages', () => {
     expect(ui.view).toBe('overview');
     expect(ui.page).not.toBeNull();
     expect(projects.activeId).toBe('shop');
+  });
+
+  it('a page is recorded as a pane only while its panes are on screen', () => {
+    openTabPage('shop', 'shop-t1');
+    ui.pagePanes = false;
+    expect(pageLoc(ui.page!.id, pageTab()).tab).toBe(`page:${ui.page!.id}`);
+    ui.pagePanes = true;
+    expect(pageLoc(ui.page!.id, pageTab()).tab).toBe('shop-t1');
+    ui.pagePanes = false;
   });
 
   it('a page stop is dead when its row is gone', () => {

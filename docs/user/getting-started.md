@@ -127,11 +127,11 @@ listed in the command palette. The footer shows how many Claudes are live and "R
   state are remembered.
 - **Beside a session page.** When a session, run or work item page is open over Home, the sidebar lists the open
   sessions and runs, grouped by project, in Home's order. The one on screen is marked; click or press `Enter` on
-  another to switch without going back to Home. Right-click a row for Make this a work item, Stop, Stop and close or
-  Close project. Under 1300 px of window width the column is hidden: `Cmd+B` opens it over the page until you pick a
+  another to switch without going back to Home. Right-click a row for Close, Move to new window, Make this a work
+  item, Stop, Stop and close or Close project. Under 1300 px of window width the column is hidden: `Cmd+B` opens it over the page until you pick a
   row, press `Esc` or click the page.
-- Tools (lazygit, lazydocker...) are not in the sidebar: their key or the palette opens them in the tab you are on
-  ([tools](tools.md)).
+- Tools (lazygit, lazydocker...) open with their key or the palette in the tab you are on; a running one has its
+  row, like a shell ([tools](tools.md)).
 
 ## The view header
 
@@ -150,7 +150,7 @@ it came from.
 ## Projects
 
 - **Add project** opens the New project sheet; `kelta-ctl open <path>` does the same from a terminal.
-- A tab's right-click menu in the sidebar has **Close project** (its sessions keep
+- A row's right-click menu in the sidebar has **Close project** (its sessions keep
   running), **Close and stop sessions** and **Remove project...** (its file moves to `projects/.trash`).
 - A closed project leaves the sidebar. Bring it back with the palette action **Open project**, Settings › Projects, or the switcher (`Cmd+P`, `Ctrl+Shift+P`), which
   lists closed projects as "not open".
@@ -158,7 +158,7 @@ it came from.
 ## Panes and windows
 
 - Drag a pane by its header onto the side of another pane to split beside or below it, onto its middle to swap the
-  two, onto a row in the sidebar to move it there, or onto the project's name in the sidebar to give it a tab of
+  two, onto a row in the sidebar to move it there, or onto the empty part of the list to give it a tab of
   its own. A pane stays in its project.
 - Drag a pane, or a row of the sidebar, out of the Kelta window to open it in its own window. The same is **Move to
   new window** in the pane's or the tab's menu, and the palette action **Move pane to new window**. In that window

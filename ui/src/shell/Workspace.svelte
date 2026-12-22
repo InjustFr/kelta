@@ -42,6 +42,10 @@
     drawn.root ? applyZoom(layoutGeometry(drawn.root), tab?.zoomed_pane ?? null) : { panes: [], gutters: [] },
   );
 
+  const drawnHas = (id: string | null | undefined): boolean => geometry.panes.some((p) => p.pane.id === id);
+  const zoomedId = $derived(drawnHas(tab?.zoomed_pane) ? tab!.zoomed_pane : null);
+  const focusedId = $derived(drawnHas(tab?.focused_pane) ? tab!.focused_pane : geometry.panes[0]?.pane.id);
+
   let width = $state(0);
   let height = $state(0);
 
@@ -53,7 +57,7 @@
   });
 
   $effect(() => {
-    if (tab?.work_item_id) lazyComponents.ensure('tabheader:work', tabHeaderRegistry.work);
+    if (!embedded && tab?.work_item_id) lazyComponents.ensure('tabheader:work', tabHeaderRegistry.work);
     if (tab && info.isOpen(tab.id)) lazyComponents.ensure('tabheader:info', tabHeaderRegistry.info);
   });
 
@@ -61,7 +65,7 @@
 
   function dragOver(e: DragEvent): void {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const shown = geometry.panes.filter((p) => !tab?.zoomed_pane || p.pane.id === tab.zoomed_pane);
+    const shown = geometry.panes.filter((p) => !zoomedId || p.pane.id === zoomedId);
     const hit = dropTarget(shown, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     paneDrag.over =
       hit && hit.pane.id !== dragging?.paneId
@@ -136,20 +140,20 @@
       {/snippet}
     </EmptyState>
   {:else}
-    {#if tab.work_item_id && HeaderComponent}
+    {#if !embedded && tab.work_item_id && HeaderComponent}
       <HeaderComponent {projectId} workItemId={tab.work_item_id} />
     {/if}
     <div class="body">
       <div class="panes" bind:clientWidth={width} bind:clientHeight={height} data-testid="panes">
         {#each geometry.panes as placed (placed.pane.id)}
-          {@const zoomed = tab.zoomed_pane === placed.pane.id}
+          {@const zoomed = zoomedId === placed.pane.id}
           <PaneHost
             {projectId}
             tabId={tab.id}
             node={placed.pane}
             rect={placed.rect}
-            visible={!tab.zoomed_pane || zoomed}
-            focused={active && tab.focused_pane === placed.pane.id}
+            visible={!zoomedId || zoomed}
+            focused={active && focusedId === placed.pane.id}
             {zoomed}
             labelled={geometry.panes.length > 1}
           />

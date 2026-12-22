@@ -9,7 +9,7 @@ What Kelta does beyond its main window: the macOS menu bar, notifications, quit,
 - `out-detached` detached windows reopen at the next launch; closing one brings its tab back.
 - `out-dock` Dock icon count of what needs you.
 - `out-notify` desktop notifications: Claude needs input, Claude done, terminal bell in a background tab, review requested, CI failed on mine, PR approved, changes requested; respecting enabled, only when unfocused, quiet time; clicking lands on the item.
-- `out-update` app updates: **Update ready · Restart** in the sidebar, **Restart Kelta?** dialog, Settings > General **Check now**, **What's new**.
+- `out-update` app updates: **Update ready · Restart** in the app header, **Restart Kelta?** dialog, Settings > General **Check now**, **What's new**.
 - `out-mcp-offer` startup toast offering Kelta's ticket tools in Claude Code (Install / Never).
 - `out-hooks-offer` offer to register the outside-session hooks so Claude sessions started elsewhere show in an **Elsewhere** band and on Home.
 - `out-ctl` `kelta-ctl`: `toggle`, `palette`, `next`, `back`, `open <path>`, `focus-project <id>`, `start <ticket key|url> [--project <id>]`, `start --task <text> [--project <id>]`, `new --template <id> [--cwd <dir>] [--project <id>]`, `emit <custom.event> [--json ...]`, `trust <repo path>`, `editor-open <file>[:line]`, `plugin install <src>`, `version`, plus the internal `hook` and `statusline` relays.

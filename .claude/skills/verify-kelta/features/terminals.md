@@ -12,7 +12,7 @@ There is no Terminals section: every tab opens through its page. A tab is a spli
 - `term-focus` focus pane left, down, up, right (Meta+Alt+arrows), zoom (Meta+Shift+Enter), close pane (Meta+W).
 - `term-close-dialog` closing a live pane asks `Close "{name}"?`: Cancel, Move to background, Kill process.
 - `term-empty-pane` **This pane is empty** with **Start a session here** and **Close pane**; **This pane crashed**, **Could not load this view**.
-- `term-detached` **This tab is in its own window** with **Show window** and **Move back here**; Move to new window from the pane or row menu.
+- `term-detached` **This tab is in its own window** with **Show window** and **Move back here**; Move to new window from the pane or row menu. A page with a diff or a failure reason shows it first; `T` shows the two buttons. Clicking a shell, editor or tool row of a detached tab raises its window too.
 - `term-terminal` the terminal itself: output, keystrokes, file links, dropped files, theme, font.
 - `term-search` Meta+F search box with previous, next, match case, close.
 - `term-context` right-click: Copy, Paste, Search..., Clear screen; **Paste multiple lines?** confirm.

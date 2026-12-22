@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
 
-  import type { PaneProps } from '$app/registry';
+  import { tabHeaderRegistry, type AnyComponent, type PaneProps } from '$app/registry';
   import { dispatch } from '$lib/actions';
   import type { WorkflowRunDetail } from '$lib/gen';
   import { formatDate, t } from '$lib/i18n/index.svelte';
@@ -19,6 +19,7 @@
 
   import { inlineConfirm } from '../../shell/confirm.svelte';
   import { hud } from '../../shell/hud.svelte';
+  import { lazyComponents } from '../../shell/lazy.svelte';
   import KeyFooter, { type FooterKey } from '../../shell/KeyFooter.svelte';
   import { chordFor, tip } from '../../shell/labels';
   import { flushJump, navStep } from '../../shell/jumplist';
@@ -178,7 +179,7 @@
   );
   const stoppable = $derived(!!row && canStopRow(row));
   const unslotted = $derived(row ? waitingOf(row) : null);
-  const noTerminal = $derived(!!row && bareWork(row));
+  const noTerminal = $derived(!!row && bareWork(row) && !hasPanes);
 
   const droppable = $derived(!!row && canDrop(row));
   const queue = $derived(decisions());
@@ -208,7 +209,7 @@
   const parked = $derived(kelta && !inPlace && session?.lifecycle === 'dormant');
   let forced = $state(false);
   let inTerm = $state(untrack(() => onlyPanes));
-  const showPanes = $derived(hasPanes && (onlyPanes || inPlace || forced || !!tab?.detached));
+  const showPanes = $derived(hasPanes && (onlyPanes || inPlace || forced));
   const infoOpen = $derived(!!tab && info.isOpen(tab.id));
   const fold = $derived(
     narrow.current || (showPanes && !onlyPanes && !tab?.detached && (paneCount >= 2 || infoOpen)),
@@ -326,6 +327,21 @@
     if (focused && root && !untrack(() => inTerm) && !root.contains(document.activeElement))
       root.focus({ preventScroll: true });
   });
+  const unfocusable = $derived.by(() => {
+    if (!onlyPanes || !tab) return null;
+    const p = allPanes(tab.root).find((x) => x.id === tab.focused_pane) ?? allPanes(tab.root)[0];
+    return tab.detached || p?.content.kind !== 'terminal' ? `${row?.id}` : null;
+  });
+  $effect(() => {
+    if (unfocusable && focused && root && !root.contains(document.activeElement))
+      root.focus({ preventScroll: true });
+  });
+  const headerItem = $derived(tabId === GLOBAL ? (tab?.work_item_id ?? item?.id ?? null) : null);
+  const headerProject = $derived(place?.project ?? item?.project_id ?? null);
+  const Header = $derived(lazyComponents.get('tabheader:work').component as AnyComponent | null);
+  $effect(() => {
+    if (headerItem) lazyComponents.ensure('tabheader:work', tabHeaderRegistry.work);
+  });
   let shownId: string | undefined;
   $effect.pre(() => {
     const previous = shownId;
@@ -379,7 +395,7 @@
   }
   function openTerminal(): void {
     if (parked) resumeHere();
-    else if (showPanes || (hasPanes && !noTerminal)) {
+    else if (hasPanes) {
       pick = 'centre';
       forced = true;
       inTerm = true;
@@ -695,161 +711,162 @@
     {#if strip.length && !onlyPanes}
       <StripMap color={project?.color} state={line} stations={strip} {notes} pr={prNum} {ci} />
     {/if}
-    {#if onlyPanes && place}
-      <section class="centre terminal" data-testid="session-centre">
-        <Workspace
-          embedded
-          projectId={place.project}
-          tabId={place.tab.id}
-          active={visible && focused && inTerm}
-        />
-      </section>
-    {:else}
-      <div class="cols">
-        {#if fold && sides.length > 1}
-          <Tabs items={sides} bind:value={pick} label={t('Session')} />
-        {/if}
-        <section class="left" data-testid="session-left" hidden={fold && side === 'centre'}>
-          {#if runOwn && runDetail && (!fold || side === 'run')}
-            <RunRail detail={runDetail} run={runOwn} />
+    <div class="page-body">
+      {#if headerItem && headerProject && Header}
+        <Header projectId={headerProject} workItemId={headerItem} />
+      {/if}
+      {#if onlyPanes && place}
+        <section class="centre terminal" data-testid="session-centre">
+          <Workspace embedded projectId={place.project} tabId={place.tab.id} active={visible && focused} />
+        </section>
+      {:else}
+        <div class="cols">
+          {#if fold && sides.length > 1}
+            <Tabs items={sides} bind:value={pick} label={t('Session')} />
           {/if}
-          {#if runOwn && runDetail && row && fold && side === 'run'}
-            <RunAside detail={runDetail} run={runOwn} {row} />
-          {/if}
-          {#if runOwn && !runDetail && fold && side === 'run'}
-            <p class="muted" data-testid="run-left-state">
-              {runError ? t("Kelta can't read this run's files.") : t('Reading the run…')}
-            </p>
-          {/if}
-          {#if tasks.length && (!fold || side === 'plan')}
-            <Section
-              title={t("Claude's plan")}
-              icon={ICON_FOR.tasks}
-              testid="session-tasks"
-              open
-              summary={t('{done} of {n} done', {
-                done: tasks.filter((k) => k.state === 'completed').length,
-                n: tasks.length,
-              })}
-            >
-              <ClaudeTasks {tasks} testid="session-task-list" />
-            </Section>
-          {/if}
-          {#if plain && session && (!fold || side === 'changes')}
-            <PlainRail tests={session.claude?.tests ?? []} {item} changes={steering || fold || inPlace} />
-          {/if}
-          {#if item}
-            {#if !fold || side === 'pr'}<PullRequest
-                {item}
+          <section class="left" data-testid="session-left" hidden={fold && side === 'centre'}>
+            {#if runOwn && runDetail && (!fold || side === 'run')}
+              <RunRail detail={runDetail} run={runOwn} />
+            {/if}
+            {#if runOwn && runDetail && row && fold && side === 'run'}
+              <RunAside detail={runDetail} run={runOwn} {row} />
+            {/if}
+            {#if runOwn && !runDetail && fold && side === 'run'}
+              <p class="muted" data-testid="run-left-state">
+                {runError ? t("Kelta can't read this run's files.") : t('Reading the run…')}
+              </p>
+            {/if}
+            {#if tasks.length && (!fold || side === 'plan')}
+              <Section
+                title={t("Claude's plan")}
+                icon={ICON_FOR.tasks}
+                testid="session-tasks"
                 open
-                lead={!review && (phase === 'turn' || phase === 'finished')}
-                merge={!review}
-              />{/if}
-            {#if !fold || side === 'log'}<Log {item} />{/if}
+                summary={t('{done} of {n} done', {
+                  done: tasks.filter((k) => k.state === 'completed').length,
+                  n: tasks.length,
+                })}
+              >
+                <ClaudeTasks {tasks} testid="session-task-list" />
+              </Section>
+            {/if}
+            {#if plain && session && (!fold || side === 'changes')}
+              <PlainRail tests={session.claude?.tests ?? []} {item} changes={steering || fold || inPlace} />
+            {/if}
+            {#if item}
+              {#if !fold || side === 'pr'}<PullRequest
+                  {item}
+                  open
+                  lead={!review && (phase === 'turn' || phase === 'finished')}
+                  merge={!review}
+                />{/if}
+              {#if !fold || side === 'log'}<Log {item} />{/if}
+            {/if}
+          </section>
+          <section
+            class="centre"
+            class:terminal={showPanes}
+            data-testid="session-centre"
+            hidden={fold && side !== 'centre'}
+          >
+            {#if showPanes && place}
+              <Workspace
+                embedded
+                projectId={place.project}
+                tabId={place.tab.id}
+                active={visible && focused && inTerm && (!fold || side === 'centre')}
+              />
+            {:else if parked}
+              <h2 class="label">{t('Parked.')}</h2>
+              <p class="said">{t('Resume it to keep working here.')}</p>
+              <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
+              {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
+            {:else if unslotted && item}
+              <WaitingCentre {item} onleave={() => tabId === GLOBAL && back()} />
+            {:else if phase === 'failed' && row}
+              <FailedCentre
+                {row}
+                detail={runDetail}
+                keys={here}
+                {noTerminal}
+                onreply={(text) => void reply(text)}
+                onterminal={openTerminal}
+                onleave={() => tabId === GLOBAL && back()}
+              />
+            {:else if review && item}
+              <DiffView {item} {draft} active={here} />
+            {:else if !steer && said && !runOwn}
+              <h2 class="label">{t("Claude's last message")}</h2>
+              <p class="said" data-testid="session-said">{said}</p>
+            {/if}
+            {#if runOwn}
+              <RunCentre detail={runDetail} error={runError} run={runOwn} />
+            {/if}
+            {#if !showPanes && !parked}
+              {#key session?.id}
+                {#if steering && session}
+                  <ClaudeCentre
+                    {session}
+                    message={said}
+                    working={phase === 'working'}
+                    focus={false}
+                    reply={false}
+                    onleave={leaveReply}
+                  />
+                {:else if waiting && session}
+                  <YourTurn
+                    {session}
+                    heading={turnHeading}
+                    held={inState}
+                    {said}
+                    focus={here && phase === 'turn'}
+                    paused={isPaused}
+                    asks={phase === 'needs'}
+                    changes={item ? changeText(item) : null}
+                    next={turnNext}
+                    onleave={leaveReply}
+                    onsent={() => paused.delete(session.id)}
+                    onresume={() => void resume(session.id)}
+                    onship={shippable && item ? () => void runWorkAction('ship', item) : undefined}
+                    onnext={() => dispatch('decision.next')}
+                    onfull={item ? () => void runWorkAction('review_diff', item) : undefined}
+                  />
+                {:else if steer && session && (!review || answering)}
+                  <ClaudeCentre
+                    {session}
+                    message={said}
+                    working={phase === 'working'}
+                    focus={here && turn}
+                    onleave={leaveReply}
+                  />
+                {:else if replying && session}
+                  <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
+                {/if}
+              {/key}
+            {/if}
+          </section>
+          {#if review && item}
+            <aside class="right" data-testid="session-ship">
+              <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
+            </aside>
+          {:else if plain && askedFor && !fold}
+            <aside class="right plain" aria-label={t('About this session')} data-testid="session-aside">
+              <PlainAside
+                ticket={item?.ticket ?? null}
+                prompt={session?.claude?.first_prompt ?? null}
+                key={row?.key ?? item?.ticket?.key ?? null}
+                title={row?.title ?? ''}
+                {steering}
+              />
+            </aside>
+          {:else if runOwn && !fold}
+            <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
+              {#if runDetail && row}<RunAside detail={runDetail} run={runOwn} {row} />{/if}
+            </aside>
           {/if}
-        </section>
-        <section
-          class="centre"
-          class:terminal={showPanes}
-          data-testid="session-centre"
-          hidden={fold && side !== 'centre'}
-        >
-          {#if showPanes && place}
-            <Workspace
-              embedded
-              projectId={place.project}
-              tabId={place.tab.id}
-              active={visible && focused && inTerm && (!fold || side === 'centre')}
-            />
-          {:else if parked}
-            <h2 class="label">{t('Parked.')}</h2>
-            <p class="said">{t('Resume it to keep working here.')}</p>
-            <Button data-testid="session-resume" onclick={resumeHere}>{t('Resume')}</Button>
-            {#if said}<p class="said" data-testid="session-said">{said}</p>{/if}
-          {:else if unslotted && item}
-            <WaitingCentre {item} onleave={() => tabId === GLOBAL && back()} />
-          {:else if phase === 'failed' && row}
-            <FailedCentre
-              {row}
-              detail={runDetail}
-              keys={here}
-              onreply={(text) => void reply(text)}
-              onterminal={openTerminal}
-              onleave={() => tabId === GLOBAL && back()}
-            />
-          {:else if review && item}
-            <DiffView {item} {draft} active={here} />
-          {:else if !steer && said && !runOwn}
-            <h2 class="label">{t("Claude's last message")}</h2>
-            <p class="said" data-testid="session-said">{said}</p>
-          {/if}
-          {#if runOwn}
-            <RunCentre detail={runDetail} error={runError} run={runOwn} />
-          {/if}
-          {#if !showPanes && !parked}
-            {#key session?.id}
-              {#if steering && session}
-                <ClaudeCentre
-                  {session}
-                  message={said}
-                  working={phase === 'working'}
-                  focus={false}
-                  reply={false}
-                  onleave={leaveReply}
-                />
-              {:else if waiting && session}
-                <YourTurn
-                  {session}
-                  heading={turnHeading}
-                  held={inState}
-                  {said}
-                  focus={here && phase === 'turn'}
-                  paused={isPaused}
-                  asks={phase === 'needs'}
-                  changes={item ? changeText(item) : null}
-                  next={turnNext}
-                  onleave={leaveReply}
-                  onsent={() => paused.delete(session.id)}
-                  onresume={() => void resume(session.id)}
-                  onship={shippable && item ? () => void runWorkAction('ship', item) : undefined}
-                  onnext={() => dispatch('decision.next')}
-                  onfull={item ? () => void runWorkAction('review_diff', item) : undefined}
-                />
-              {:else if steer && session && (!review || answering)}
-                <ClaudeCentre
-                  {session}
-                  message={said}
-                  working={phase === 'working'}
-                  focus={here && turn}
-                  onleave={leaveReply}
-                />
-              {:else if replying && session}
-                <ClaudeAnswer {session} draft={quote} numbered={false} onleave={leaveReply} />
-              {/if}
-            {/key}
-          {/if}
-        </section>
-        {#if review && item}
-          <aside class="right" data-testid="session-ship">
-            <ShipPanel bind:this={ship} {item} {project} {draft} active={visible && focused} />
-          </aside>
-        {:else if plain && askedFor && !fold}
-          <aside class="right plain" aria-label={t('About this session')} data-testid="session-aside">
-            <PlainAside
-              ticket={item?.ticket ?? null}
-              prompt={session?.claude?.first_prompt ?? null}
-              key={row?.key ?? item?.ticket?.key ?? null}
-              title={row?.title ?? ''}
-              {steering}
-            />
-          </aside>
-        {:else if runOwn && !fold}
-          <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
-            {#if runDetail && row}<RunAside detail={runDetail} run={runOwn} {row} />{/if}
-          </aside>
-        {/if}
-      </div>
-    {/if}
+        </div>
+      {/if}
+    </div>
     <KeyFooter keys={footer} />
   {:else}
     <EmptyState
@@ -991,7 +1008,14 @@
     max-width: 40ch;
   }
 
+  .page-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .cols {
+    flex: 1;
     display: grid;
     grid-template-columns: 316px minmax(0, 1fr);
     min-height: 0;
@@ -1024,6 +1048,8 @@
   }
 
   .centre.terminal {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;

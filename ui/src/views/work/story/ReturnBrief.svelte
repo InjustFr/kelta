@@ -8,7 +8,8 @@
   import { terminalPool } from '$lib/terminal';
   import { Button, relativeTime } from '$lib/ui';
 
-  import { focusedSessionId } from '../../../shell/nav';
+  import { focusedSessionId, panesOnScreen } from '../../../shell/nav';
+  import { focusPage } from '../../../shell/sidebar-state.svelte';
   import { runWorkAction } from '../actions';
   import { claudeOf } from '../live';
   import { returnBrief } from '../phase';
@@ -50,7 +51,8 @@
   function dismissBrief(): void {
     briefFor = null;
     const sid = focusedSessionId();
-    if (sid) terminalPool.focus(sid);
+    if (sid && panesOnScreen()) terminalPool.focus(sid);
+    else focusPage();
   }
 
   function briefKey(e: KeyboardEvent): void {

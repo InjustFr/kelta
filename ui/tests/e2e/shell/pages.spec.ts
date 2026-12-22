@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, SESSIONS, soloClaude, toShopPage, waitForAttached } from './helpers';
+import { boot, callsOf, dispatch, SESSIONS, soloClaude, toShopPage, waitForAttached } from './helpers';
 
 const sessionPage = (page: Page) => page.getByTestId('session-page');
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
@@ -184,4 +184,88 @@ test('Move to new window from the column, then Move back here', async ({ page })
   await expect(page.getByRole('button', { name: 'Show window' })).toBeVisible();
   await page.getByRole('button', { name: 'Move back here' }).click();
   await expect(panes(page)).toHaveCount(2);
+});
+
+const REVIEW_ITEM = '0199a6b2-0000-7000-8000-000000000008';
+
+async function openReviewPage(page: Page): Promise<void> {
+  await boot(page, 'macos', { home: true });
+  await page.locator(`[data-testid="home-row"][data-id="${REVIEW_ITEM}"]`).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('diff-row').first()).toBeVisible();
+}
+
+const openDiagnostics = (page: Page, placement: 'new_tab' | 'split_right') =>
+  page.evaluate(
+    (placement) =>
+      window.__keltaMock!.emit({
+        type: 'ui.open',
+        project_id: window.__kelta!.stores.projects.activeId!,
+        request: {
+          content: { kind: 'diagnostics' },
+          placement,
+          focus: true,
+          tab_title: 'Diagnostics',
+          work_item_id: null,
+        },
+      }),
+    placement,
+  );
+
+test('closing the palette or Settings leaves focus on the page, and Esc then leaves it', async ({ page }) => {
+  await boot(page, 'macos', { home: true });
+  await page.locator(`[id="home-row-${SESSIONS.shopClaude}"]`).click();
+  await waitForAttached(page, 2);
+  await expect(sessionPage(page)).toBeFocused();
+  await page.keyboard.press('Meta+k');
+  await expect(page.getByTestId('palette-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sessionPage(page)).toBeFocused();
+  await page.keyboard.press('Meta+,');
+  await expect(sessionPage(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sessionPage(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-pane')).toBeVisible();
+  expect(await callsOf(page, 'session_write')).toEqual([]);
+});
+
+test('a Diagnostics page reached from its row takes focus, so Esc leaves it', async ({ page }) => {
+  await boot(page, 'linux', { home: true });
+  await page.locator('[id="home-row-tab:shop:shop-t3"]').click();
+  await expect(page.getByTestId('diagnostics-summary')).toBeVisible();
+  await expect(sessionPage(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home-pane')).toBeVisible();
+});
+
+test('on a review page the work menu opens, an open with focus shows the panes, back returns to the diff', async ({
+  page,
+}) => {
+  await openReviewPage(page);
+  await dispatch(page, 'work.menu');
+  await expect(page.getByRole('menu', { name: 'Work' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sessionPage(page)).toBeFocused();
+  await page.getByTestId('header-home').click();
+  await dispatch(page, 'nav.back');
+  await expect(page.getByTestId('diff-row').first()).toBeVisible();
+  await openDiagnostics(page, 'split_right');
+  await expect(page.getByTestId('diagnostics-summary')).toBeVisible();
+});
+
+test('a detached review page keeps its diff, and T shows the two window buttons', async ({ page }) => {
+  await openReviewPage(page);
+  await page.evaluate(() => {
+    const { projects, layout } = window.__kelta!.stores;
+    const id = projects.activeId!;
+    layout.update(id, (l) => ({
+      ...l,
+      tabs: l.tabs.map((t) => (t.id === l.active_tab ? { ...t, detached: true } : t)),
+    }));
+  });
+  await expect(page.getByTestId('diff-row').first()).toBeVisible();
+  await sessionPage(page).focus();
+  await page.keyboard.press('t');
+  await expect(page.getByRole('button', { name: 'Move back here' })).toBeVisible();
 });

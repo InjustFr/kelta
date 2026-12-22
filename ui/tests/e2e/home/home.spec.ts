@@ -1387,7 +1387,10 @@ const hold = (p: Page, ms: number) =>
 const release = (p: Page) =>
   p.evaluate(() => {
     delete (window as unknown as { __hold?: number }).__hold;
-    document.getAnimations().forEach((a) => a.finish());
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+      .forEach((a) => a.finish());
   });
 
 const pulses = (p: Page, within = 'body') =>
@@ -2162,6 +2165,11 @@ test('runs a session launched sit muted right under it, in no group, and open th
 
   await row(page, 'wf_n1').click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', LAUNCHER);
+  const columnIndent = (id: string) =>
+    page
+      .locator(`[data-testid="sidebar-session"][data-id="${id}"]`)
+      .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
+  expect(await columnIndent('wf_n1')).toBeGreaterThan(await columnIndent(LAUNCHER));
   await page.keyboard.press('Escape');
   await expect(row(page, LAUNCHER)).toHaveAttribute('aria-selected', 'true');
 

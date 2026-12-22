@@ -25,7 +25,8 @@ import {
 } from '$lib/layout';
 import { GLOBAL, layout, projects, toasts, ui, work, type GlobalView } from '$lib/stores';
 
-import { openTabPage, pageTab } from '../../shell/nav';
+import { detached } from '../../shell/detached';
+import { openTabPage, pageTab, wakeProject } from '../../shell/nav';
 import { isRunRow, openPage, shownRows } from '../home/rows';
 import { workTitle } from './live';
 
@@ -43,7 +44,7 @@ export async function openContent(
   opts: OpenOptions = {},
 ): Promise<boolean> {
   ui.settings = null;
-  if (pageTab()?.project !== projectId) opts = { placement: 'new_tab', ...opts };
+  if (!detached && pageTab()?.project !== projectId) opts = { placement: 'new_tab', ...opts };
   try {
     await layout.ensure(projectId);
   } catch {
@@ -189,6 +190,7 @@ async function pageOfWork(item: WorkItem): Promise<boolean> {
   await layout.ensure(item.project_id);
   const tab = layout.get(item.project_id)?.tabs.find((t) => t.work_item_id === item.id);
   if (tab && openTabPage(item.project_id, tab.id)) return true;
+  wakeProject(item.project_id);
   const row = shownRows().find((r) => r.item?.id === item.id && !isRunRow(r));
   if (!row) return false;
   openPage(row);

@@ -140,19 +140,6 @@ function openTabs(): { project: ProjectInfo; tab: Tab }[] {
   );
 }
 
-function leadsToRow(tab: Tab, heads: readonly BaseRow[]): boolean {
-  const own = heads.filter((r) => !isRunRow(r));
-  const ids = new Set(own.flatMap((r) => (r.session ? [r.session.id] : [])));
-  const items = new Set(own.flatMap((r) => (r.item ? [r.item.id] : [])));
-  return (
-    (!!tab.work_item_id && items.has(tab.work_item_id)) ||
-    allPanes(tab.root).some((p) => {
-      const sid = paneSession(p);
-      return !!sid && ids.has(sid);
-    })
-  );
-}
-
 function tabRow(project: ProjectInfo, tab: Tab): BaseRow {
   const panes = allPanes(tab.root);
   const mine = panes.flatMap((p) => {
@@ -186,17 +173,23 @@ function tabRow(project: ProjectInfo, tab: Tab): BaseRow {
 
 export function shownRows(now = Date.now()): BaseRow[] {
   const heads = homeRows(now);
+  const led = new Set(
+    heads.flatMap((r) => {
+      const at = tabOfRow(r);
+      return at ? [tabRowId(at.project, at.tab.id)] : [];
+    }),
+  );
   const shells = terminalRows().filter((r) => {
     const tab = tabOfSession(r.session!);
-    return !tab || !leadsToRow(tab, heads);
+    return !tab || !led.has(tabRowId(r.session!.project_id, tab.id));
   });
   const shellIds = new Set(shells.map((r) => r.id));
   const tabs = openTabs()
     .filter(
-      ({ tab }) =>
+      ({ project, tab }) =>
         !overviewOnly(tab) &&
         !goneOnly(tab) &&
-        !leadsToRow(tab, heads) &&
+        !led.has(tabRowId(project.id, tab.id)) &&
         !allPanes(tab.root).some((p) => shellIds.has(paneSession(p) ?? '')),
     )
     .map(({ project, tab }) => tabRow(project, tab));

@@ -181,6 +181,10 @@
           {@const parent = r.launcher ? byId.get(r.launcher) : undefined}
           {@const muted = !!parent && !kindOf(r)}
           {@const place = tabOf(r)}
+          {@const state = r.terminal ?? (word ? t(word) : '')}
+          {@const label = state
+            ? t('{title}, {project}, {state}', { title: text, project: g.name, state })
+            : t('{title}, {project}', { title: text, project: g.name })}
           <li
             class:pane-over={rowOver === r.id && paneDrag.current && paneDrag.current.tabId !== place?.tab.id}
           >
@@ -194,9 +198,9 @@
               data-nested={!!parent || undefined}
               draggable={place ? 'true' : undefined}
               title={text}
-              aria-label={word
-                ? t('{title}, {project}, {state}', { title: text, project: g.name, state: t(word) })
-                : t('{title}, {project}', { title: text, project: g.name })}
+              aria-label={parent
+                ? `${label}, ${t('launched by {session}', { session: parent.title })}`
+                : label}
               aria-current={current ? 'page' : undefined}
               data-testid="sidebar-session"
               data-id={r.id}
@@ -252,9 +256,6 @@
                   data-testid="sidebar-session-status"
                   data-mark={STATE_MARK[shownState(r)]}>{t(word)}</span
                 >{/if}
-              {#if parent}<span class="k-visually-hidden"
-                  >, {t('launched by {session}', { session: parent.title })}</span
-                >{/if}
             </button>
           </li>
         {/each}
@@ -266,12 +267,12 @@
 </ul>
 
 <style>
-  .item.nested {
+  li > .item.nested {
     padding-left: var(--k-s5);
   }
 
-  .item.muted {
-    opacity: 0.7;
+  .item.muted .name {
+    color: var(--k-sign-ink-2);
   }
 
   li.pane-over,

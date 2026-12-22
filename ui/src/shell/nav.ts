@@ -68,7 +68,7 @@ import { keyed, sessionWorkTitle } from '../views/work/live';
 import { columnRows } from './column.svelte';
 import { confirms, prompts } from './confirm.svelte';
 import { detached } from './detached';
-import { sessionTitle } from './labels';
+import { drawnTree } from './geometry';
 
 export function railProjects(): ProjectInfo[] {
   const open = projects.list.filter((p) => p.open);
@@ -113,11 +113,6 @@ export function rowLabel(tab: Tab): string {
   return key && !tab.title.startsWith(key) ? `${key} ${title}` : title;
 }
 
-export function tabTitle(tab: Tab): string {
-  const c = liveSessionsOfTab(tab).filter((s) => s.kind.type === 'claude');
-  return !tab.work_item_id && c.length === 1 ? sessionTitle(c[0]!) : rowLabel(tab);
-}
-
 export function visibleSessions(projectId: ProjectId): SessionId[] {
   const l = layout.get(projectId);
   const tab = l ? activeTab(l) : null;
@@ -144,14 +139,20 @@ export function showPagePanes(): void {
   if (pageTab()) ui.pageTerm = true;
 }
 
+export function wakeProject(id: ProjectId): void {
+  if (projects.byId(id)?.open === false)
+    projects.activate(id).catch((err: unknown) => toasts.error(err, t('Switching project failed')));
+}
+
 export function openTabPage(project: ProjectId, tabId: TabId, panes = false): boolean {
+  wakeProject(project);
   const row = pageOfTab(project, tabId);
   if (!row) return false;
   openPage(row, panes);
   return true;
 }
 
-export async function activateProject(id: ProjectId): Promise<void> {
+export async function activateProject(id: ProjectId, panes = false): Promise<void> {
   const target = projects.byId(id);
   if (!target) return;
   ui.settings = null;
@@ -160,7 +161,7 @@ export async function activateProject(id: ProjectId): Promise<void> {
   const pending = projects.activate(id);
   const loaded = layout.get(id) ?? (await layout.ensure(id).catch(() => null));
   const tab = loaded ? activeTab(loaded) : null;
-  if (!tab || !openTabPage(id, tab.id)) {
+  if (!tab || !openTabPage(id, tab.id, panes)) {
     ui.page = null;
     ui.view = 'overview';
     ui.follow = id;
@@ -243,12 +244,15 @@ export function viewKey(): string | null {
   return ui.view === 'overview' && ui.page ? `overview/${ui.page.id}` : ui.view;
 }
 
+const drawnRoot = (tab: Tab) =>
+  detached ? tab.root : drawnTree(tab.root, (p) => p.content.kind === 'work_item').root;
+
 export function focusedPane(projectId: ProjectId | null = here()): PaneNode | null {
   const tab = currentTab(projectId);
-  if (!tab) return null;
-  const id = tab.focused_pane;
-  const hit = id ? findPane(tab.root, id) : null;
-  return hit?.pane ?? allPanes(tab.root)[0] ?? null;
+  const root = tab && drawnRoot(tab);
+  if (!root) return null;
+  const hit = tab.focused_pane ? findPane(root, tab.focused_pane) : null;
+  return hit?.pane ?? allPanes(root)[0] ?? null;
 }
 
 export function focusedSessionId(projectId: ProjectId | null = here()): SessionId | null {
@@ -274,7 +278,7 @@ export function focusDirection(direction: Direction): void {
   const tab = currentTab();
   const from = focusedPane();
   if (!projectId || !tab || !from) return;
-  const target = neighbor(tab.root, from.id, direction);
+  const target = neighbor(drawnRoot(tab)!, from.id, direction);
   if (target) focusPaneById(projectId, tab.id, target);
 }
 
@@ -328,13 +332,11 @@ export async function openRowPage(r: HomeRow | BaseRow, panes = false): Promise<
     const at = tabOfRow(r);
     const l = at ? layout.get(at.project) : null;
     const loc = l ? findSession(l, s.id) : null;
-    if (at?.tab.detached) {
+    if (at?.tab.detached)
       await windowDetach({ project_id: at.project, tab_id: at.tab.id }).catch((err: unknown) =>
         toasts.error(err, t('Opening the window failed')),
       );
-      return;
-    }
-    if (at && loc && (panes || r.terminal != null))
+    else if (at && loc && (panes || r.terminal != null))
       layout.update(at.project, (cur) => focusPane(cur, at.tab.id, loc.paneId));
   }
   openPage(r, panes || r.terminal != null);
@@ -361,7 +363,7 @@ export async function openContent(
   await layout.ensure(projectId);
   const req = { focus: true, tab_title: null, work_item_id: null, ...request };
   layout.open(projectId, req);
-  if (req.focus) await activateProject(projectId);
+  if (req.focus) await activateProject(projectId, true);
 }
 
 async function showPanes(): Promise<boolean> {
@@ -417,8 +419,9 @@ export function toggleZoomFocused(): void {
   if (!panesOnScreen()) return;
   const projectId = here();
   const tab = currentTab();
-  if (!projectId || !tab) return;
-  layout.update(projectId, (l) => toggleZoom(l, tab.id));
+  const p = focusedPane();
+  if (!projectId || !tab || !p) return;
+  layout.update(projectId, (l) => toggleZoom(l, tab.id, p.id));
 }
 
 export function closePaneById(projectId: ProjectId, tabId: TabId, paneId: PaneId): void {
@@ -534,7 +537,9 @@ export function cycleTab(delta: 1 | -1): void {
   const current = ui.pageRow ?? pageRow()?.id;
   const at = current ? rows.findIndex((r) => r.id === current) : -1;
   const next = rows[((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta + rows.length) % rows.length];
-  if (next) void openColumnRow(next);
+  if (!next) return;
+  if (tabOfRow(next)?.tab.detached) openPage(next, next.terminal != null);
+  else void openColumnRow(next);
 }
 
 export function selectTab(projectId: ProjectId, tabId: TabId): void {

@@ -20,6 +20,14 @@ import {
 import './actions';
 import ToolPicker from './ToolPicker.svelte';
 
+const windowed = vi.hoisted(() => ({ tab: null as { project_id: string; tab_id: string } | null }));
+vi.mock('../../shell/detached', () => ({
+  get detached() {
+    return windowed.tab;
+  },
+  closeDetachedWindow: () => {},
+}));
+
 function setup() {
   const mock = createMockTransport();
   setTransport(mock.transport);
@@ -89,6 +97,18 @@ describe('tools.open', () => {
     const sid = focusedPane() ? paneSession(focusedPane()!) : null;
     return sid && sessions.get(sid)?.kind.type === 'tool' ? sid : null;
   };
+
+  it('in a detached window it opens for that window, with its work item', async () => {
+    const { open, opens } = await inTab('W1');
+    ui.page = null;
+    windowed.tab = { project_id: 'shop', tab_id: currentTab('shop')!.id };
+    try {
+      await open();
+      expect(opens()[0]!.args).toMatchObject({ project_id: 'shop', ctx: { work_item_id: 'W1' } });
+    } finally {
+      windowed.tab = null;
+    }
+  });
 
   it('opens zoomed in the current tab with its work item (the worktree cwd); the key hides it and brings it back', async () => {
     const { open, opens } = await inTab('W1');

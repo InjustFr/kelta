@@ -1,9 +1,9 @@
 # Tools
 
 A tool opens a program from Kelta: a terminal program like lazygit over the tab you are working in, or an
-app like Fork beside Kelta. Tools are a short trip away from your work, not places in the sidebar: open one
+app like Fork beside Kelta. Tools are a short trip away from your work: open one
 with its key (`Cmd+Alt+1..9` on macOS opens the first nine, in config order) or from the palette (`Cmd+K`,
-"Open lazygit").
+"Open lazygit"). A running terminal tool has its row on Home and in the sidebar.
 
 ## Add one in Settings
 

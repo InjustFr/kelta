@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkItem } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
-import { allPanes, pane, setDetached, splitPane, updateTab } from '$lib/layout';
+import { addTab, allPanes, makeTab, pane, setDetached, splitPane, updateTab } from '$lib/layout';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import {
@@ -630,5 +630,23 @@ describe('Session page (work_item pane)', () => {
       expect(await screen.findByText('Work item not found')).toBeTruthy();
       expect(screen.getByTestId('session-back')).toBeTruthy();
     });
+  });
+});
+
+describe('a failed work item whose tab already holds panes', () => {
+  it('offers its terminal', async () => {
+    const w = { ...work.get(item(1).id)!, id: 'w-setup', session_ids: [] };
+    work.upsert(w);
+    await layout.ensure(w.project_id);
+    const shell = sessions.all.find((s) => s.kind.type === 'shell' && s.lifecycle === 'live')!;
+    sessions.upsert({ ...shell, id: 'setup-shell', project_id: w.project_id, work_item_id: w.id });
+    const progress = pane({ kind: 'work_item', id: w.id });
+    const terminal = pane({ kind: 'terminal', session_id: 'setup-shell' });
+    const root = splitPane(progress, progress.id, 'row', terminal);
+    layout.update(w.project_id, (l) => addTab(l, { ...makeTab('setup', root), work_item_id: w.id }));
+    ui.pageTerm = false;
+    mount(w.id, GLOBAL);
+    expect(await screen.findByTestId('failed-terminal')).toBeTruthy();
+    expect((screen.getByTestId('session-terminal') as HTMLButtonElement).disabled).toBe(false);
   });
 });

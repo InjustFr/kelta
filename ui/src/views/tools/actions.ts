@@ -25,6 +25,7 @@ import {
 import { toolCheck, toolOpen } from '$lib/ipc/commands';
 import { rememberWebTool, webTools } from '$lib/plugin-host/web.svelte';
 import { layout, projects, sessions, toasts, tools, ui } from '$lib/stores';
+import { detached } from '../../shell/detached';
 import { flushJump, navStep } from '../../shell/jumplist';
 import {
   activateProject,
@@ -187,7 +188,7 @@ registerAction('tools.open', async (args) => {
     return;
   }
   const home = projects.home?.id ?? 'home';
-  const onPage = pageTab()?.project ?? null;
+  const onPage = detached?.project_id ?? pageTab()?.project ?? null;
   const here = onPage && onPage !== home ? onPage : null;
   const info = tools.list(projects.activeId).find((t) => t.id === toolId) ?? tools.find(toolId);
   const tool = info ?? { id: toolId, label: toolId };

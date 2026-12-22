@@ -42,14 +42,13 @@
   import JumpHud from './JumpHud.svelte';
   import StopConfirm from './StopConfirm.svelte';
   import GlobalHost from './GlobalHost.svelte';
-  import { noteFocus, PAGE_STOP } from './jumplist';
+  import { noteFocus, pageLoc } from './jumplist';
   import { askQuit } from './quit';
   import { lazyComponents } from './lazy.svelte';
   import { chordFor } from './labels';
   import { fileRoots, openFileLink } from './actions';
   import {
     activateProject,
-    focusedPane,
     focusedSessionId,
     hasInfo,
     liveSessionsOfTab,
@@ -58,6 +57,7 @@
     openTabPage,
     openView,
     pageTab,
+    panesOnScreen,
     railToolsOf,
     viewHidden,
     VIEW_NAMES,
@@ -188,12 +188,7 @@
       noteFocus({ project: GLOBAL, tab: ui.view, pane: ui.view });
       return;
     }
-    if (!at) {
-      noteFocus({ project: GLOBAL, tab: `${PAGE_STOP}${page.id}`, pane: `${PAGE_STOP}${page.id}` });
-      return;
-    }
-    const pane = focusedPane(at.project);
-    if (pane) noteFocus({ project: at.project, tab: at.tab.id, pane: pane.id });
+    if (!ui.settings) noteFocus(pageLoc(page.id, at));
   });
 
   let seenActive: string | null = null;
@@ -213,7 +208,8 @@
       const orphan = !!row && !place && tabbed && row.terminal != null;
       pageSeen = page && row ? page.id : null;
       if (gone || orphan) {
-        if (gone && placeSeen && openTabPage(placeSeen.project, placeSeen.tab.id)) return;
+        const open = placeSeen && projects.byId(placeSeen.project)?.open;
+        if (gone && placeSeen && open && openTabPage(placeSeen.project, placeSeen.tab.id)) return;
         tabbed = false;
         openView('overview');
         return;
@@ -289,18 +285,20 @@
   const Palette = $derived(lazyComponents.get('overlay:palette').component as AnyComponent | null);
 
   let overlayWasOpen = false;
-  $effect(() => {
+  let fromTerminal = false;
+  $effect.pre(() => {
     const open =
       ui.overlay !== null ||
       ui.sheets.length > 0 ||
       confirms.current !== null ||
       prompts.current !== null ||
       ui.settings !== null;
+    if (!overlayWasOpen && open) fromTerminal = !!document.activeElement?.closest('[data-terminal]');
     if (overlayWasOpen && !open) {
       queueMicrotask(() => {
-        const pane = focusedPane();
+        if (!fromTerminal && document.activeElement !== document.body) return;
         const id = focusedSessionId();
-        if (pane && id && ui.pagePanes) terminalPool.focus(id);
+        if (id && panesOnScreen()) terminalPool.focus(id);
       });
     }
     overlayWasOpen = open;
@@ -327,7 +325,7 @@
           .then(() => layout.open(id, ev.request))
           .catch((err: unknown) => toasts.error(err, t('Opening the pane failed')));
       }
-      if (ev.request.focus) void activateProject(id);
+      if (ev.request.focus) void activateProject(id, true);
     });
     const offClick = onUiEvent('notification.clicked', (ev) => void openNotification(ev));
     const offCtl = ui.onCtl((cmd) => {

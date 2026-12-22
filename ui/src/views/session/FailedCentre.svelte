@@ -11,7 +11,7 @@
   import { chordFor } from '../../shell/labels';
   import { pageKeys } from '../../shell/pageKeys';
   import { detailOf } from '../home/lanes';
-  import { bareWork, canDrop, dropQuestion, dropRow, isRunRow, type BaseRow } from '../home/rows';
+  import { canDrop, dropQuestion, dropRow, isRunRow, type BaseRow } from '../home/rows';
   import { runWorkflow } from '../tickets/workflow.svelte';
   import { runWorkAction } from '../work/actions';
   import { prOf } from '../work/live';
@@ -22,11 +22,12 @@
     row: BaseRow;
     detail?: WorkflowRunDetail | null;
     keys: boolean;
+    noTerminal?: boolean;
     onreply: (text: string) => void;
     onterminal: () => void;
     onleave: () => void;
   }
-  let { row, detail = null, keys, onreply, onterminal, onleave }: Props = $props();
+  let { row, detail = null, keys, noTerminal = false, onreply, onterminal, onleave }: Props = $props();
 
   const ERROR = /error|failed|panicked|timed out/i;
   const reason = $derived(sentence(detailOf(row) ?? t('Failed')));
@@ -44,7 +45,6 @@
         : t('Kelta did not start this session'),
   );
   const droppable = $derived(canDrop(row));
-  const noTerminal = $derived(bareWork(row));
   const chord = $derived(chordFor('lane.drop') ?? 'mod+backspace');
   const confirming = $derived(inlineConfirm.pending === row.id);
 
