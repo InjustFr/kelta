@@ -91,7 +91,7 @@ export const reviewKeys = (armed: boolean, approve = true): FooterKey[] => [
   { ids: ['diff.prev_file', 'diff.next_file'], label: t('File') },
   { ids: ['lane.prev', 'lane.next'], label: t('Line') },
   { ids: ['diff.prev_hunk', 'diff.next_hunk'], label: t('Hunk') },
-  { ids: ['diff.comment'] },
+  { ids: ['diff.comment'], keep: true },
   { ids: ['diff.viewed'] },
 ];
 

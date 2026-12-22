@@ -470,3 +470,28 @@ test('a session that launches a run stays itself: its page does not switch to th
   await expect(page.getByTestId('session-title')).toHaveText(title!);
   await expect(page.getByTestId('run-rail')).toHaveCount(0);
 });
+
+test('? lists the keys of the session page, but is typed in the steer field (#876)', async ({ page }) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'All keys' });
+  await expect(dialog).toContainText('Open terminal');
+  await expect(dialog).toContainText('Stop session');
+  await expect(dialog).toContainText('Find work');
+  await expect(dialog.locator('dt:has(+ dd:text-is("New work"))').first()).toContainText('N');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  const field = page.getByTestId('steer-field');
+  await field.press('?');
+  await expect(field).toHaveValue('?');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('at 1000x700 the session footer keeps Find work (#876)', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('key-footer').getByText('Find work', { exact: true })).toBeVisible();
+});

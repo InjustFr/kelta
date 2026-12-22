@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { chordFor } from '../../../shell/labels';
 
-import { VERB_OF, panelGroups, queueKeys, reviewsKeys, ticketsKeys, type ListKey } from './keymap';
+import {
+  VERB_OF,
+  homeKeys,
+  pageGlobals,
+  panelGroups,
+  sessionKeys,
+  queueKeys,
+  reviewsKeys,
+  ticketsKeys,
+  type ListKey,
+} from './keymap';
 
 const LISTS: Record<string, ListKey[]> = {
   queue: queueKeys(),
@@ -57,5 +67,38 @@ describe('the `?` panel (#437)', () => {
       Filter: ['/', '1 2 3', 'f then s', 'f then v'],
     });
     expect(Object.keys(panel('reviews'))).toEqual(['Move', 'Act on the row', 'Filter']);
+  });
+});
+
+describe('page key panels (#876)', () => {
+  it('Home lists Stop, Open terminal and Next waiting', () => {
+    const labels = [...homeKeys(), ...pageGlobals(true)].map(([, label]) => label);
+    expect(labels).toEqual(expect.arrayContaining(['Stop session', 'Open terminal', 'Next waiting']));
+  });
+
+  it('the session page lists only the keys its state has', () => {
+    const off = {
+      panes: false,
+      terminal: true,
+      session: true,
+      reply: true,
+      toShip: false,
+      shippable: false,
+      plain: false,
+      steering: false,
+      review: false,
+      failed: false,
+      droppable: false,
+    };
+    const labels = (s: typeof off): string[] => sessionKeys(s).map(([, label]) => label);
+    expect(labels(off)).not.toContain('Comment on line');
+    expect(labels(off)).toEqual(expect.arrayContaining(['New work', 'Undo, or cancel the merge']));
+    expect(labels(off)).not.toContain('Split');
+    expect(labels({ ...off, panes: true, reply: false })).toEqual(
+      expect.arrayContaining(['Split', 'Close pane']),
+    );
+    expect(labels({ ...off, reply: false })).not.toContain('Send, in the reply field');
+    expect(labels({ ...off, review: true })).toContain('Comment on line');
+    expect(labels({ ...off, steering: true })).toContain('Redirect, in the steer field');
   });
 });

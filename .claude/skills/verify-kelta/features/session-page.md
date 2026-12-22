@@ -29,13 +29,14 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 - Find work: Enter on a session or work row.
 - The decision panel's Open, a "needs you" toast, a desktop notification click.
 - The `Open` button of a failed decision.
-- Keys on the page: R write to Claude, T open terminal, D diff, A approve, P ship, Shift+P pause, U undo, Meta+Backspace drop, Esc hides the terminal first (when swapped in), then goes back Home with the row selected.
+- Keys on the page: R write to Claude, T open terminal, D diff, A approve, P ship, Shift+P pause, U undo, Meta+Backspace drop, Esc hides the terminal first (when swapped in), then goes back Home with the row selected. `?` (not in a text field or terminal) opens **All keys**, the keys of this page. The key footer keeps **Find work** when narrow.
 
 ## Driving it with verify
 
 Preconditions: `verify up`. Runnable: `steps/session.mjs`; tour part `session-pages`.
 
 - **Open.** `header-home`, click `[data-testid="home-row"][data-id=<id>]`, Enter: `session-page` focused with `data-id`. Ids: plain Claude `0199a6b2-0000-7000-8000-000000000001`, run needing a decision `wf_r3a7b8c9d`, failed run `wf_f6a7b8c9`, review ready `0199a6b2-0000-7000-8000-000000000008`.
+- **All keys.** Press `?` on the focused page: dialog `All keys`; Esc closes it and the page is focused again. At 1000x700 `key-footer` still shows Find work.
 - **Status.** `session-status`, `session-time`, `session-branch`, `session-title`.
 - **Steer.** Fill `steer-field`, click `steer-note`: `session_write` with the text in a bracketed paste, then Enter (byte 13). Also `steer-pause`, `steer-redirect`.
 - **Stop.** `session-stop` once: one `session_stop`; a second click within 3 seconds opens `stop-confirm`.

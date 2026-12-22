@@ -3250,5 +3250,19 @@
   "Session 7": "Sitzung 7",
   "Session 8": "Sitzung 8",
   "Session 9": "Sitzung 9",
-  "Session 1–9": "Sitzung 1–9"
+  "Session 1–9": "Sitzung 1–9",
+  "Open session 1 to 9 of the column": "Sitzung 1 bis 9 der Spalte öffnen",
+  "Show done rows": "Erledigte Zeilen anzeigen",
+  "Start now, or approve and merge": "Jetzt starten oder genehmigen und mergen",
+  "Undo, or cancel the merge": "Rückgängig oder Merge abbrechen",
+  "Start, in the New work field": "Starten, im Feld „Neue Aufgabe“",
+  "Start and open, in the New work field": "Starten und öffnen, im Feld „Neue Aufgabe“",
+  "File ticket, in the New work field": "Ticket anlegen, im Feld „Neue Aufgabe“",
+  "Project, in the New work field": "Projekt, im Feld „Neue Aufgabe“",
+  "Search in the terminal": "Im Terminal suchen",
+  "Pause or continue Claude": "Claude anhalten oder fortsetzen",
+  "Send note, in the steer field": "Notiz senden, im Steuerfeld",
+  "Redirect, in the steer field": "Umleiten, im Steuerfeld",
+  "New line, in the steer field": "Neue Zeile, im Steuerfeld",
+  "Send, in the reply field": "Senden, im Antwortfeld"
 }
