@@ -12,9 +12,10 @@
     hints: readonly ListKey[];
     onclose?: () => void;
     onopen?: () => void;
+    globals?: readonly ListKey[];
   }
 
-  let { hints, onclose, onopen }: Props = $props();
+  let { hints, onclose, onopen, globals }: Props = $props();
 
   const GLOBAL: readonly Hint[] = [
     ['palette.open', msg('Commands')],
@@ -24,10 +25,11 @@
     ['attention.next', msg('Next waiting')],
   ];
   const global = $derived(
-    GLOBAL.flatMap(([id, label]): Hint[] => {
-      const chord = chordFor(id);
-      return chord ? [[chord, label]] : [];
-    }),
+    globals ??
+      GLOBAL.flatMap(([id, label]): Hint[] => {
+        const chord = chordFor(id);
+        return chord ? [[chord, label]] : [];
+      }),
   );
   const panel = $derived(
     panelGroups(hints).map(({ title, keys }) => ({
@@ -49,7 +51,7 @@
     {#each [hints, global] as list, i (i)}
       {#if i === 1 && list.length}<h3>{t('Global')}</h3>{/if}
       <dl class="keys">
-        {#each list as [k, label] (k)}
+        {#each list as [k, label] (`${k} ${label}`)}
           <dt>{@render keys(k)}</dt>
           <dd>{t(label)}</dd>
         {/each}

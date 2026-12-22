@@ -2338,3 +2338,24 @@ test('a held nested run stays under an outside launcher that ends until the hold
   await expect(row(page, 'out-958')).toHaveCount(0);
   await expect(row(page, 'wf_o1')).not.toHaveAttribute('data-nested', /.*/);
 });
+
+test('? lists every key of Home, ⌘. T ⌘J included, but is typed in the New work field (#876)', async ({
+  page,
+}) => {
+  await open(page);
+  const field = page.getByTestId('home-new-work-panel').getByRole('textbox').first();
+  await field.fill('');
+  await field.press('?');
+  await expect(field).toHaveValue('?');
+  await field.fill('');
+  await selectRow(page, row(page, SESSIONS.shopClaude));
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'All keys' });
+  const keyOf = (label: string) => dialog.locator(`dt:has(+ dd:text-is("${label}"))`);
+  await expect(keyOf('Stop session')).toContainText('.');
+  await expect(keyOf('Open terminal')).toContainText('T');
+  await expect(keyOf('Next waiting')).toContainText('J');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('home-listbox')).toBeFocused();
+});

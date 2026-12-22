@@ -8,6 +8,7 @@
   import { workflowRunDetail } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
   import { STATE_MARK, STATE_WORD } from '$lib/state';
+  import { contextFromEvent, isListKey } from '$lib/keys/manager';
   import { allPanes } from '$lib/layout';
   import { GLOBAL, projects, ui, work, workflowRuns } from '$lib/stores';
   import { Button, DURATION, EmptyState, InlineConfirm, LineSwatch, morph, Tabs } from '$lib/ui';
@@ -48,6 +49,8 @@
   import { prOf } from '../work/live';
   import { info } from '../work/info.svelte';
   import { onStop } from '../work/ui.svelte';
+  import { pageGlobals, sessionKeys } from '../work/shared/keymap';
+  import ListKeys from '../work/shared/ListKeys.svelte';
   import ClaudeTasks from '../work/story/ClaudeTasks.svelte';
   import Log from '../work/story/Log.svelte';
   import PullRequest from '../work/story/PullRequest.svelte';
@@ -290,6 +293,7 @@
   let quote = $state('');
   let root = $state<HTMLElement>();
   let typing = $state(false);
+  let keysOpen = $state(false);
 
   $effect(() => {
     if (inPlace) kept = pageKey;
@@ -349,6 +353,7 @@
     if (previous === undefined || previous === content.id) return;
     untrack(() => {
       replying = false;
+      keysOpen = false;
       quote = '';
       kept = null;
       forced = false;
@@ -514,14 +519,14 @@
           { ids: ['page.focus'], keep: true },
           { ids: ['pane.split_right'] },
           { ids: ['pane.close'] },
-          { ids: ['palette.open'] },
+          { ids: ['palette.open'], keep: true },
         ]
       : inTerm && showPanes
         ? [
             { ids: ['page.focus'], keep: true },
             { ids: ['overview.open'], label: t('Back to Home') },
             { ids: ['terminal.search'] },
-            { ids: ['palette.open'] },
+            { ids: ['palette.open'], keep: true },
           ]
         : typing && plain
           ? fieldKeys
@@ -552,7 +557,7 @@
                   ? [{ ids: ['page.terminal'] }]
                   : []),
               ...(stoppable ? [{ ids: ['session.stop'] }] : []),
-              { ids: ['palette.open'] },
+              { ids: ['palette.open'], keep: true },
             ],
   );
 </script>
@@ -569,7 +574,7 @@
   >
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <section
   class="session"
   class:empty={!row && !item}
@@ -594,6 +599,11 @@
   onfocusout={() => {
     typing = false;
     inTerm = false;
+  }}
+  onkeydown={(e) => {
+    if (e.key !== '?' || e.defaultPrevented || !isListKey(e, contextFromEvent(e))) return;
+    e.preventDefault();
+    keysOpen = true;
   }}
 >
   {#if row || item}
@@ -877,6 +887,29 @@
     />
   {/if}
 </section>
+
+{#if keysOpen}
+  <ListKeys
+    hints={sessionKeys({
+      panesOnly: onlyPanes,
+      panes: showPanes,
+      terminal: !!row && !noTerminal,
+      session: !!session && !onlyPanes,
+      toShip,
+      shippable,
+      plain: plain && !!item,
+      steering,
+      review,
+      failed: phase === 'failed' && !!row && !showPanes,
+      droppable,
+    })}
+    globals={pageGlobals()}
+    onclose={() => {
+      keysOpen = false;
+      root?.focus({ preventScroll: true });
+    }}
+  />
+{/if}
 
 <style>
   .session {

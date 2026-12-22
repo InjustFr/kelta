@@ -378,3 +378,10 @@ test('Set up with Claude runs from the palette and opens the setup session in Ho
   await expect.poll(() => activeProject(page)).toBe('home');
   await expect(page.getByTestId('view-header-title')).toContainText('Set up Kelta');
 });
+
+test('"settings" puts Open settings first (#876)', async ({ page }) => {
+  await boot(page);
+  await page.keyboard.press('Control+Shift+K');
+  await page.getByTestId('palette-input').fill('settings');
+  await expect(page.getByTestId('palette-item').first()).toContainText('Open settings');
+});

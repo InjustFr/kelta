@@ -6,6 +6,7 @@
   import { dispatch, type ActionHandler } from '$lib/actions';
   import type { ProjectId, ProjectInfo } from '$lib/gen';
   import { t, tn } from '$lib/i18n/index.svelte';
+  import { contextFromEvent, isListKey } from '$lib/keys/manager';
   import { GLOBAL, projects, toasts, ui, workflowRuns } from '$lib/stores';
   import {
     Button,
@@ -39,6 +40,8 @@
   import { blockedReason, runWorkAction } from '../work/actions';
   import { armMerge, disarmMerge } from '../work/fixloop.svelte';
   import { onStop } from '../work/ui.svelte';
+  import { homeKeys, pageGlobals } from '../work/shared/keymap';
+  import ListKeys from '../work/shared/ListKeys.svelte';
   import DecisionPanel from './DecisionPanel.svelte';
   import LaneRow from './LaneRow.svelte';
   import {
@@ -437,8 +440,15 @@
     { ids: ['palette.open'], keep: true },
   ]);
 
+  let keysOpen = $state(false);
+
   function onkeydown(e: KeyboardEvent): void {
     touch();
+    if (e.key === '?' && !e.defaultPrevented && isListKey(e, contextFromEvent(e))) {
+      e.preventDefault();
+      keysOpen = true;
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.target !== listbox) return;
     if (e.key !== 'ArrowRight' || !cur) return;
     const l = view.find((x) => rowsOf(x).includes(cur));
@@ -699,6 +709,17 @@
     onopen={() => open(row)}
   />
 {/snippet}
+
+{#if keysOpen}
+  <ListKeys
+    hints={homeKeys()}
+    globals={pageGlobals(true)}
+    onclose={() => {
+      keysOpen = false;
+      focusPane();
+    }}
+  />
+{/if}
 
 <style>
   .home {

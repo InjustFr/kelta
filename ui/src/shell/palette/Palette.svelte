@@ -50,6 +50,10 @@
     const local = rank(pool, q, itemText, 60).sort(
       (a, b) => Number(a.missing === true) - Number(b.missing === true),
     );
+    const word = t('Settings').toLowerCase();
+    const open = local.findIndex((i) => i.id === 'action:settings.open');
+    if (open > 0 && q.length >= 4 && word.startsWith(q.toLowerCase()))
+      local.unshift(...local.splice(open, 1));
     if (q === '') {
       local.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
       return groups || projectsOnly ? local : [...recentItems(base), ...local];
