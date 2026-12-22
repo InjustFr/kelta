@@ -12,7 +12,10 @@ test.describe('app header', () => {
     const h = page.getByTestId('app-header');
     await expect(h.getByTestId('mark')).toHaveText('Kelta');
     await expect(page.getByTestId('header-terminals')).toHaveCount(0);
+    await expect(page.getByTestId('header-home-count')).toHaveCount(0);
+    await openShopClaude(page);
     await expect(page.getByTestId('header-home-count')).toHaveText('7');
+    await page.getByTestId('header-home').click();
     await expect(page.getByTestId('header-home')).toHaveAccessibleName('Home, 7 need you');
     expect(
       await h

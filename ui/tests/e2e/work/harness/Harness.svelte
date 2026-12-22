@@ -28,7 +28,7 @@
     {/await}
   {/if}
   <div class="panes">
-    {#if ui.view}
+    {#if ui.view !== 'overview' || ui.page}
       <GlobalHost view={ui.view} />
     {:else}
       {#each panes as p (p.id)}

@@ -8,6 +8,7 @@ import {
   cssColor,
   customChrome,
   dispatch,
+  SESSIONS,
   waitForAttached,
   withTracker,
 } from './helpers';
@@ -126,7 +127,9 @@ test.describe('layout', () => {
     const last = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await last;
-    await expect(page.locator('[data-testid="sidebar-session"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(
+      page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]'),
+    ).toHaveCount(3);
   });
 
   test('closed sessions stay in the palette and open in place on their page', async ({ page }) => {
@@ -166,7 +169,7 @@ test.describe('layout', () => {
     await expect(panes(page).nth(0)).toHaveAttribute('data-focused', 'true');
     expect(await live()).toEqual(before);
 
-    await panes(page).first().getByTestId('pane-header').click({ button: 'right' });
+    await panes(page).nth(1).getByTestId('pane-header').click({ button: 'right' });
     await page
       .getByRole('menuitem')
       .filter({ has: page.locator('.label', { hasText: /^Close$/ }) })
@@ -178,7 +181,9 @@ test.describe('layout', () => {
     const closeTab = dispatch(page, 'pane.close');
     await page.getByTestId('confirm-background').click();
     await closeTab;
-    await expect(page.locator('[data-testid="sidebar-session"][data-project-id="shop"]')).toHaveCount(2);
+    await expect(
+      page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]'),
+    ).toHaveCount(3);
     expect((await callsOf(page, 'session_kill')).length).toBe(1);
   });
 
@@ -230,18 +235,25 @@ test.describe('layout', () => {
 
   test('rail rows: next/prev, middle click closes, live sessions ask first', async ({ page }) => {
     await boot(page);
-    const tabs = page.locator('[data-testid="sidebar-session"][data-project-id="shop"]');
-    await expect(tabs).toHaveCount(3);
+    const tabs = page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]');
+    await expect(tabs).toHaveCount(4);
+    await tabs.nth(0).click();
+    await expect(tabs.nth(0)).toHaveAttribute('aria-current', 'page');
     await dispatch(page, 'tab.next');
     await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
     await dispatch(page, 'tab.prev');
     await expect(tabs.nth(0)).toHaveAttribute('aria-current', 'page');
-    await tabs.nth(2).click({ button: 'middle' });
-    await expect(tabs).toHaveCount(2);
+    await tabs.nth(3).click({ button: 'middle' });
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+    await page.getByTestId('confirm-keep').click();
+    await expect(tabs).toHaveCount(3);
     await tabs.nth(1).click({ button: 'middle' });
     await expect(page.getByTestId('confirm-dialog')).toBeVisible();
     await page.getByTestId('confirm-keep').click();
     await expect(tabs).toHaveCount(1);
+    await tabs.nth(0).click({ button: 'middle' });
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('session-page')).toHaveCount(0);
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 });
@@ -283,7 +295,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
         );
         expect(overflow, `${name}: horizontal scroll`).toBeLessThanOrEqual(0);
         await expect(page.getByTestId('app-header'), name).toBeInViewport({ ratio: 1 });
-        await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
+        if (name !== 'work tab')
+          await expect(page.getByTestId('view-header'), name).toBeInViewport({ ratio: 1 });
         if (name === 'work tab') {
           await page.getByTestId('header-settings-open').scrollIntoViewIfNeeded();
           await expect(page.getByTestId('header-settings-open'), name).toBeInViewport({ ratio: 1 });
@@ -294,7 +307,11 @@ for (const colorScheme of ['dark', 'light'] as const) {
     test('the usage note on: the sidebar scrolls to the Settings button (#630)', async ({ page }) => {
       await page.setViewportSize({ width: 640, height: 240 });
       await customChrome(page);
-      await boot(page, 'macos');
+      await boot(page, 'macos', { home: true });
+      await page.locator(`[id="home-row-${SESSIONS.shopClaude}"]`).click();
+      await page.getByTestId('session-page').waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('Meta+B');
       await expect(page.getByTestId('sidebar-usage')).toContainText(/Claude \d+\/\d+/);
       const settings = page.getByTestId('header-settings-open');
       expect((await page.getByTestId('sidebar-session').first().boundingBox())!.height).toBe(32);

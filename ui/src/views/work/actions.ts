@@ -18,7 +18,14 @@ import { layout, sessions, settings, tickets, toasts, ui, work } from '$lib/stor
 import { reviewKey } from '$lib/stores/reducers';
 
 import { prompts } from '../../shell/confirm.svelte';
-import { currentTab, focusedSession, hasInfo, panesOnScreen, revealSession } from '../../shell/nav';
+import {
+  currentTab,
+  focusedSession,
+  hasInfo,
+  panesOnScreen,
+  revealSession,
+  showPagePanes,
+} from '../../shell/nav';
 import {
   askClaudeToResolve,
   fixChecks,
@@ -78,6 +85,7 @@ async function goClaude({ item }: Ctx): Promise<void> {
     !layout.get(item.project_id)?.tabs.some((t) => t.work_item_id === item.id);
   if (claude && claude.lifecycle !== 'exited' && !tabless && (await revealSession(claude.id))) return;
   await goToWork(item);
+  showPagePanes();
 }
 
 async function reviewDiff(
@@ -236,6 +244,7 @@ export const WORK_ACTIONS: readonly WorkAction[] = [
     run: async ({ item }) => {
       await goToWork(item);
       work.upsert(await workStartClaude({ id: item.id }));
+      showPagePanes();
     },
   },
   {

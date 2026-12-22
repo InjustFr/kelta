@@ -176,15 +176,15 @@ export async function activateProject(id: ProjectId): Promise<void> {
   await pending.catch(() => {});
 }
 
-export function openColumnRow(r: HomeRow): void {
-  const rows = columnRows();
-  const head = (r.launcher && rows.find((x) => x.id === r.launcher)) || r;
-  void openRow(head);
+export async function openColumnRow(r: HomeRow): Promise<void> {
+  const head = (r.launcher && columnRows().find((x) => x.id === r.launcher)) || r;
+  if (head.terminal == null) openPage(head);
+  else await openRow(head);
 }
 
 export function gotoRailRow(n: number): void {
   const r = columnRows()[n - 1];
-  if (r) openColumnRow(r);
+  if (r) void openColumnRow(r);
 }
 
 export function cycleProject(delta: 1 | -1): void {
@@ -526,7 +526,7 @@ export function cycleTab(delta: 1 | -1): void {
   const current = ui.pageRow ?? pageRow()?.id;
   const at = current ? rows.findIndex((r) => r.id === current) : -1;
   const next = rows[((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta + rows.length) % rows.length];
-  if (next) void openRow(next);
+  if (next) void openColumnRow(next);
 }
 
 export function selectTab(projectId: ProjectId, tabId: TabId): void {

@@ -37,6 +37,7 @@ const dropDiagnostics = (page: Page): Promise<void> =>
   });
 
 async function emptyHome(page: Page): Promise<void> {
+  await dropDiagnostics(page);
   await page.evaluate(() => {
     const mock = window.__keltaMock!;
     for (const s of [...mock.state.sessions]) mock.emit({ type: 'session.removed', id: s.id });
@@ -47,7 +48,6 @@ async function emptyHome(page: Page): Promise<void> {
     mock.state.workflowRuns.length = 0;
     mock.emit({ type: 'workflow.updated', run: {} as never });
   });
-  await dropDiagnostics(page);
 }
 
 async function nothingRunning(page: Page, key = false): Promise<void> {
@@ -294,7 +294,15 @@ test('only finished work, folds collapsed: ⌘0 rings the listbox, the pane stay
       mock.emit({ type: 'workflow.updated', run: structuredClone(run) } as never);
     }
   });
-  await dropDiagnostics(page);
+  await page.evaluate(() => {
+    const { layout, projects, sessions } = window.__kelta!.stores;
+    const claude = sessions.all.filter((s) => s.kind.type === 'claude').map((s) => s.id);
+    for (const p of projects.list)
+      layout.update(p.id, (l) => ({
+        ...l,
+        tabs: l.tabs.filter((t) => claude.some((id) => JSON.stringify(t.root).includes(id))),
+      }));
+  });
   await page.keyboard.press('Meta+0');
   await expect(listbox(page)).toBeFocused();
   await expect(pane(page).getByTestId('home-fold').first()).toBeVisible();

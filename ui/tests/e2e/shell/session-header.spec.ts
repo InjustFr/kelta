@@ -34,11 +34,12 @@ test('a Claude + nvim tab: one header with state, title, project, branch, ctx ·
   await setUsage(page, 43, 1.2);
   const header = page.getByTestId('view-header');
   await expect(header).toHaveCount(1);
-  await expect(header.locator('[data-state]')).toHaveCount(1);
-  await expect(header.locator('.k-state .word')).toBeVisible();
+  const head = page.getByTestId('session-header');
+  await expect(head.getByTestId('session-status')).toBeVisible();
   await expect(page.getByTestId('view-header-title')).toContainText('SHOP-142');
-  await expect(page.getByTestId('view-header-project')).toHaveText('Shop');
-  await expect(page.getByTestId('view-header-branch')).toHaveText('feat/SHOP-142-rate-limit-login');
+  await expect(head.getByTestId('session-title')).toContainText('SHOP-142');
+  await expect(head.locator('.project')).toHaveText('Shop');
+  await expect(head.getByTestId('session-branch')).toHaveText('feat/SHOP-142-rate-limit-login');
   await expect(page.getByTestId('view-header-usage')).toHaveText('ctx 43% · $1.20');
   const info = header.getByRole('button', { name: 'Info' });
   await expect(info).toHaveAttribute('title', 'Info (⌘I)');

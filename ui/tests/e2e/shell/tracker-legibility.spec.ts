@@ -175,6 +175,7 @@ test('a failed row keeps the neutral next step, and the PR card says who it wait
   await dispatch(page, 'overview.open');
   await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.billingClaude}"]`).click();
   await page.keyboard.press('Enter');
+  await page.getByRole('tab', { name: 'Pull request' }).click();
   const wait = page.getByTestId('story-pr-reviewers').locator('.wait.late');
   await expect(wait).toContainText('waiting on');
   await expect(wait).toHaveCSS('color', ink);

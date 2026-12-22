@@ -26,7 +26,10 @@ async function boot(page: Page): Promise<string[]> {
 }
 
 async function fromMenu(page: Page, name: RegExp | string): Promise<void> {
-  await dispatch(page, 'work.menu');
+  const id = await page.evaluate(
+    () => window.__kelta!.stores.work.all.find((w) => w.project_id === 'kelta-tools')!.id,
+  );
+  await dispatch(page, 'work.menu', { id });
   await page.getByRole('menu', { name: 'Work' }).getByRole('menuitem', { name }).click();
 }
 

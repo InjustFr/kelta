@@ -78,11 +78,17 @@
   const shown = $derived(shownRows(Date.now()));
   const runId = $derived(held[content.id] ?? content.id);
   const row = $derived.by(() => {
-    const mine = (rows: BaseRow[]) =>
-      rows.find((r) => r.run?.run_id === held[content.id] && isRunRow(r)) ??
-      rows.find((r) => r.id === content.id && !!r.run) ??
-      rows.find((r) => r.run?.run_id === runId) ??
-      rows.find((r) => r.id === content.id || r.item?.id === content.id);
+    const mine = (rows: BaseRow[]) => {
+      const own = rows.find((r) => r.id === content.id);
+      const follows = !own || isRunRow(own) || own.state === 'finished';
+      const id = follows ? runId : content.id;
+      return (
+        (follows ? rows.find((r) => r.run?.run_id === held[content.id] && isRunRow(r)) : undefined) ??
+        rows.find((r) => r.id === content.id && !!r.run) ??
+        rows.find((r) => r.run?.run_id === id) ??
+        rows.find((r) => r.id === content.id || r.item?.id === content.id)
+      );
+    };
     return mine(shown) ?? mine(homeRows(Date.now(), true)) ?? null;
   });
   const place = $derived(row ? tabOfRow(row) : null);
@@ -210,6 +216,7 @@
   $effect(() => {
     if (tabId !== GLOBAL || !ui.pageTerm || !hasPanes) return;
     untrack(() => {
+      pick = 'centre';
       forced = true;
       inTerm = true;
     });
@@ -217,7 +224,7 @@
   });
   $effect(() => {
     if (tabId !== GLOBAL) return;
-    ui.pagePanes = showPanes && !tab?.detached;
+    ui.pagePanes = showPanes && !tab?.detached && (!fold || side === 'centre');
     return () => (ui.pagePanes = false);
   });
   const markRow = $derived.by(() => {
@@ -1021,6 +1028,10 @@
     flex-direction: column;
     overflow: hidden;
     padding: 0;
+  }
+
+  .centre[hidden] {
+    display: none;
   }
 
   .right {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { boot, callsOf, dispatch } from '../shell/helpers';
 
-test.use({ colorScheme: 'dark' });
+test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;

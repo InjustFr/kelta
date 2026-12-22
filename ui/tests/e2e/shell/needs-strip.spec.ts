@@ -44,6 +44,7 @@ test('a question shows a strip above the terminal, which loses rows; an option a
   await open(page);
   const before = await rows(page);
   const cellH = (await pane(page).locator('.xterm-screen').boundingBox())!.height / before;
+  const paneBefore = (await pane(page).boundingBox())!.height;
 
   await ask(page);
   await expect(strip(page)).toContainText('Which candidate?');
@@ -56,7 +57,10 @@ test('a question shows a strip above the terminal, which loses rows; an option a
   const box = (await strip(page).boundingBox())!;
   const screen = (await pane(page).locator('.xterm-screen').boundingBox())!;
   expect(screen.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
-  expect(Math.abs(before - (await rows(page)) - box.height / cellH)).toBeLessThanOrEqual(1);
+  const paneAfter = (await pane(page).boundingBox())!.height;
+  expect(
+    Math.abs(before - (await rows(page)) - (paneBefore - paneAfter + box.height) / cellH),
+  ).toBeLessThanOrEqual(1);
   await expect
     .poll(async () => {
       const last = (await callsOf(page, 'session_resize')).filter((c) => c.args?.id === SID).at(-1);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, clippedText, dispatch, SESSIONS } from '../shell/helpers';
+import { boot, clippedText, dispatch, SESSIONS, soloClaude } from '../shell/helpers';
 
 const RUN = 'wf_f6a7b8c9';
 
@@ -181,6 +181,7 @@ test('at 1600x680 the session page keeps its left column beside the centre, no t
 }) => {
   await page.setViewportSize({ width: 1600, height: 680 });
   await boot(page);
+  await soloClaude(page);
   await open(page, SESSIONS.shopClaude);
   const strip = page.getByTestId('strip-map');
   expect((await strip.boundingBox())!.height).toBe(40);

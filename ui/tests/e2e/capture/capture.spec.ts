@@ -261,8 +261,15 @@ test.describe('new work', () => {
 
   test('⌘1-9 keep their global meaning while the sheet is open (physical keys)', async ({ page }) => {
     await page.keyboard.press('Meta+N');
+    const nth = (n: number) =>
+      page
+        .getByTestId('sidebar-session')
+        .nth(n - 1)
+        .getAttribute('data-id');
+    const shown = () => page.getByTestId('session-page').getAttribute('data-id');
+    const [first, fourth] = [(await nth(1))!, (await nth(4))!];
     await page.keyboard.press('Meta+4');
-    await expect.poll(() => activeProject(page)).toBe('billing');
+    await expect.poll(shown).toBe(fourth);
     await expect(dialog(page)).toBeVisible();
     await expect(text(page)).toBeFocused();
     // AZERTY types & on the first digit key: the physical code decides.
@@ -277,7 +284,7 @@ test.describe('new work', () => {
         }),
       ),
     );
-    await expect.poll(() => activeProject(page)).toBe('shop');
+    await expect.poll(shown).toBe(first);
     await expect(dialog(page)).toBeVisible();
   });
 

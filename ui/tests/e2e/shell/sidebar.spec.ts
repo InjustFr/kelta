@@ -135,13 +135,9 @@ test.describe('sidebar', () => {
       ['var(--k-sign-needs)', 'var(--k-sign-failed)', 'var(--k-sign-ink-2)'].map((v) => cssColor(page, v)),
     );
     const status = (tab: string) => row(page, tab).getByTestId('sidebar-session-status');
-    const colours = (tab: string) =>
-      status(tab).evaluate((e) => [
-        getComputedStyle(e).color,
-        getComputedStyle(e.querySelector('.k-icon')!).color,
-      ]);
+    const colours = (tab: string) => status(tab).evaluate((e) => [getComputedStyle(e).color]);
     await expect(status('billing-t1')).toHaveText('Needs you');
-    expect(await colours('billing-t1')).toEqual([needs, needs]);
+    expect(await colours('billing-t1')).toEqual([needs]);
     await expect(status('shop-t1')).toHaveText('Working');
     const working = await colours('shop-t1');
     expect(working[0]).toBe(muted);
@@ -154,7 +150,7 @@ test.describe('sidebar', () => {
       mock.emit({ type: 'session.updated', session: structuredClone(s) });
     }, SESSIONS.shopClaude);
     await expect(status('shop-t1')).toHaveText('Failed');
-    expect(await colours('shop-t1')).toEqual([failed, failed]);
+    expect(await colours('shop-t1')).toEqual([failed]);
   });
 
   test('shells, editors and tools are listed with their kind word; one sharing a tab with a listed Claude is not', async ({

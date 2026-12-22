@@ -57,7 +57,7 @@
     pointer-events: none;
   }
 
-  :global(.shell:has([data-testid='key-footer'])) .toasts {
+  :global(.shell:has([data-testid='key-footer']):not(:has([data-testid='workspace']))) .toasts {
     top: auto;
     bottom: calc(28px + var(--k-space-3));
   }

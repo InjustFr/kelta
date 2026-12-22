@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, gotoTab, SESSIONS, waitForAttached } from './helpers';
+import { boot, callsOf, dispatch, gotoTab, SESSIONS, waitForAttached, toShopPage } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -438,6 +438,19 @@ test.describe('terminal pane', () => {
     await expect(trees).toHaveCount(0);
   });
 
+  test('a page whose row goes while its tab keeps a pane stays on that tab', async ({ page }) => {
+    await boot(page, 'linux', { home: true });
+    await page.locator(`[id="home-row-${SESSIONS.shopShell}"]`).click();
+    const pageOf = page.getByTestId('session-page');
+    await expect(pageOf).toHaveAttribute('data-id', SESSIONS.shopShell);
+    await page.evaluate(
+      (id) => window.__keltaMock!.emit({ type: 'session.removed', id }),
+      SESSIONS.shopShell,
+    );
+    await expect(pageOf).not.toHaveAttribute('data-id', SESSIONS.shopShell);
+    await expect(page.getByTestId('workspace')).toBeVisible();
+  });
+
   test('a crashing pane shows an inline error and leaves the others running', async ({ page }) => {
     await boot(page);
     await page.evaluate(() => {
@@ -457,7 +470,8 @@ test.describe('terminal pane', () => {
     await expect(page.getByText('boom from diagnostics')).toBeVisible();
     await expect(page.getByTestId('view-header')).toBeVisible();
     await page.getByRole('button', { name: 'Close pane' }).last().click();
-    await page.getByTestId('sidebar-session').first().click();
+    await expect(page.getByText('This pane crashed')).toHaveCount(0);
+    await toShopPage(page);
     await waitForAttached(page, 2);
   });
 });

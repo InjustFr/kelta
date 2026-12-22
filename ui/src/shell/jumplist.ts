@@ -6,7 +6,7 @@ import { GLOBAL_VIEWS } from '../views/work/nav';
 
 import { openPage, rowOfPage } from '../views/home/rows';
 
-import { focusPaneById, openTabPage, openView, viewHidden } from './nav';
+import { focusPaneById, openTabPage, openView, showPagePanes, viewHidden } from './nav';
 
 export interface JumpLoc {
   project: ProjectId;
@@ -111,6 +111,7 @@ export function navStep(delta: 1 | -1): boolean {
     }
     if (!openTabPage(loc.project, loc.tab)) continue;
     focusPaneById(loc.project, loc.tab, loc.pane);
+    showPagePanes();
     return true;
   }
   jumplist.at = from;

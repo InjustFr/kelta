@@ -76,7 +76,7 @@ test('Flow 1: ticket, Claude, review the diff', async ({ page }) => {
 
 test('the work menu opens from a terminal with the prefix; letters never move', async ({ page }) => {
   await boot(page);
-  await expect(page.getByTestId('view-header-branch')).toBeVisible();
+  await expect(page.getByTestId('session-branch')).toBeVisible();
   await page.locator('[data-testid="terminal-pane"] .xterm').first().click();
   await page.keyboard.press('Control+Shift+Space');
   await page.keyboard.press('.');
@@ -96,7 +96,7 @@ test('the work menu opens from a terminal with the prefix; letters never move', 
 
 test('Start Claude gives a work item whose Claude is gone a new one in its tab', async ({ page }) => {
   await boot(page);
-  await expect(page.getByTestId('view-header-branch')).toBeVisible();
+  await expect(page.getByTestId('session-branch')).toBeVisible();
   const panes = page.locator('[data-testid="terminal-pane"]:visible');
   const before = await panes.count();
   await page.evaluate(() => {

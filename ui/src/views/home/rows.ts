@@ -89,7 +89,7 @@ const kindWord = (s: SessionInfo): string => {
   if (s.kind.type === 'tool') {
     return tools.find(s.kind.tool_id)?.label ?? s.kind.tool_id;
   }
-  return t('Terminal');
+  return s.kind.type === 'claude' ? 'Claude' : t('Terminal');
 };
 
 export function terminalRows(): BaseRow[] {
@@ -207,6 +207,15 @@ export function openPage(
   r: Pick<BaseRow, 'id' | 'key' | 'title' | 'session' | 'item' | 'run'>,
   panes = false,
 ): void {
+  const s = r.session;
+  if (s && !isRunRow(r) && s.lifecycle === 'live' && !s.claude?.host && !tabOfSession(s))
+    layout.open(s.project_id, {
+      content: { kind: 'terminal', session_id: s.id },
+      placement: 'new_tab',
+      focus: true,
+      tab_title: s.name,
+      work_item_id: s.work_item_id,
+    });
   const at = tabOfRow(r);
   if (at) {
     if (projects.activeId !== at.project)

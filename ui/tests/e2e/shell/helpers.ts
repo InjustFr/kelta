@@ -58,6 +58,17 @@ export async function openShopClaude(page: Page): Promise<void> {
   await page.locator('[data-testid="pane"][data-focused="true"]').waitFor();
 }
 
+export async function soloClaude(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    window.__kelta!.stores.layout.update('shop', (l) => ({
+      ...l,
+      tabs: l.tabs.map((t) =>
+        t.id === 'shop-t1' && t.root.type === 'split' ? { ...t, root: t.root.children[0]! } : t,
+      ),
+    })),
+  );
+}
+
 export async function withTracker(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.__keltaMockSettings = { 'app.tracker_views': true };
@@ -121,6 +132,7 @@ export async function activeProject(page: Page): Promise<string | null> {
 export const SESSIONS = {
   shopClaude: '0199a6b2-0000-7000-8000-000000000001',
   shopNvim: '0199a6b2-0000-7000-8000-000000000002',
+  shopShell: '0199a6b2-0000-7000-8000-000000000003',
   billingNvim: '0199a6b2-0000-7000-8000-000000000006',
   billingClaude: '0199a6b2-0000-7000-8000-000000000005',
   billingExited: '0199a6b2-0000-7000-8000-000000000007',

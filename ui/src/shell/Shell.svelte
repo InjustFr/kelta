@@ -55,6 +55,7 @@
     liveSessionsOfTab,
     openContent,
     openNotification,
+    openTabPage,
     openView,
     pageTab,
     railToolsOf,
@@ -198,6 +199,7 @@
   let seenActive: string | null = null;
   let tabbed = false;
   let pageSeen: string | null = null;
+  let placeSeen: ReturnType<typeof tabOfRow> = null;
   $effect(() => {
     const project = projects.activeId;
     const active = project ? (layout.get(project)?.active_tab ?? null) : null;
@@ -211,11 +213,13 @@
       const orphan = !!row && !place && tabbed && row.terminal != null;
       pageSeen = page && row ? page.id : null;
       if (gone || orphan) {
+        if (gone && placeSeen && openTabPage(placeSeen.project, placeSeen.tab.id)) return;
         tabbed = false;
         openView('overview');
         return;
       }
       tabbed = !!place;
+      placeSeen = place;
       if (key === seenActive) {
         if (place && (place.project !== project || place.tab.id !== active)) {
           if (place.project !== project) void projects.activate(place.project).catch(() => {});
@@ -225,13 +229,10 @@
       }
       seenActive = key;
       if (!project || !active) return;
-      if (place || (!page && ui.follow === project)) void followActive(project, active);
+      const onActive = place?.project === project && place.tab.id === active;
+      if ((place && !onActive) || (!page && ui.follow === project)) openTabPage(project, active);
     });
   });
-  async function followActive(project: string, tab: string): Promise<void> {
-    const { openTabPage } = await import('./nav');
-    openTabPage(project, tab);
-  }
 
   let placeRestored = false;
   $effect(() => {

@@ -5,7 +5,7 @@ import { setTransport } from '$lib/ipc/transport';
 import { activeTab, movePane } from '$lib/layout';
 import { layout, projects, reviews, sessions, toasts, ui, work, workflowRuns } from '$lib/stores';
 
-import { openRow, pageOfTab, tabRowId } from '../views/home/rows';
+import { openPage, openRow, pageOfTab, tabRowId } from '../views/home/rows';
 
 import { columnRows } from './column.svelte';
 import { confirms } from './confirm.svelte';
@@ -98,6 +98,31 @@ describe('projects', () => {
     expect(projects.activeId).toBe(third.project!.id);
     gotoRailRow(99);
     expect(ui.page?.id).toBe(third.id);
+  });
+
+  it('the page of a session moved to the background gives it a tab again', async () => {
+    openTabPage('shop', 'shop-t1');
+    const row = pageRow()!;
+    layout.update('shop', (l) => ({
+      ...l,
+      tabs: l.tabs.filter((t) => t.id !== 'shop-t1'),
+      active_tab: null,
+    }));
+    openPage(row);
+    expect(currentTab('shop')?.root).toMatchObject({ content: { session_id: SHOP_CLAUDE } });
+    expect(pageTab()?.tab.id).toBe(layout.get('shop')!.active_tab);
+  });
+
+  it('a run row of the column opens its page, not its terminal', async () => {
+    await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
+    await workflowRuns.load();
+    const rows = columnRows();
+    const n = rows.findIndex((r) => r.run?.run_id === r.id && !r.launcher);
+    expect(n).toBeGreaterThanOrEqual(0);
+    openView('overview');
+    gotoRailRow(n + 1);
+    expect(ui.page?.id).toBe(rows[n]!.id);
+    expect(ui.pageTerm).toBe(false);
   });
 
   it('a page resolves to its tab: Claude row, then item row, then the tab on its own', async () => {

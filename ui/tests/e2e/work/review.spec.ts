@@ -171,14 +171,14 @@ test.describe('at 900x600', () => {
         page,
       }) => {
         await boot(page);
-        await page.evaluate(() =>
-          window.__kelta!.stores.projects.list.forEach((p) => (p.deploy_after_merge = true)),
-        );
         await page.evaluate((id) => {
           const s = window.__keltaMock!.state.sessions.find((x) => x.id === id);
           if (s) Object.assign(s, { status: 'done', attention: 'done' });
         }, REVIEW);
         await openSession(page);
+        await page.evaluate(() =>
+          window.__kelta!.stores.projects.list.forEach((p) => (p.deploy_after_merge = true)),
+        );
         await expect(
           page.getByRole('checkbox', {
             name: /Then deploy to production|Puis déployer en production|Danach in Produktion ausrollen/,

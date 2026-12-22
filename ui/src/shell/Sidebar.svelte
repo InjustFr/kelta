@@ -213,10 +213,6 @@
     flex-shrink: 0;
   }
 
-  button {
-    font: inherit;
-  }
-
   .sidebar :global(.item) {
     display: flex;
     align-items: center;

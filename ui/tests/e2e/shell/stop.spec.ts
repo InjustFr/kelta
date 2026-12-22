@@ -21,6 +21,12 @@ test('sidebar menu: Stop interrupts with no confirm and the tab shows no state w
     .poll(async () => (await stops(page)).map((c) => c.args))
     .toEqual([{ id: SESSIONS.shopClaude }]);
   await expect(confirm(page)).toHaveCount(0);
+  await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === id)!;
+    Object.assign(s, { status: 'running', stopped: false });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, SESSIONS.shopClaude);
 
   await tab.click({ button: 'right' });
   await item(/^Stop and close$/).click();

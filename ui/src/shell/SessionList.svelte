@@ -10,10 +10,10 @@
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { openOf, shownState, wordOf } from '../views/home/lanes';
-  import { isRunRow, kindOf, openRow, tabOfRow, type HomeRow } from '../views/home/rows';
+  import { isRunRow, kindOf, tabOfRow, type HomeRow } from '../views/home/rows';
   import { canMakeWorkItem } from '../views/work/live';
   import { columnBase, columnLanes, holdColumn, releaseColumn } from './column.svelte';
-  import { attachTab, detachTab, requestCloseTab } from './nav';
+  import { attachTab, detachTab, openColumnRow, requestCloseTab } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { focusPage, sidebar } from './sidebar-state.svelte';
   import { runStopItem, stopItems } from './stop.svelte';
@@ -87,7 +87,7 @@
 
   async function open(r: HomeRow): Promise<void> {
     const head = (r.launcher && byId.get(r.launcher)) || r;
-    if (head.id !== ui.pageRow) await openRow(head);
+    if (head.id !== ui.pageRow) await openColumnRow(head);
     sidebar.overlay = false;
     await tick();
     if (head.terminal == null) focusPage();

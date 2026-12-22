@@ -92,11 +92,19 @@ test("the claimed item adopts the run: opening it moves the run into the item's 
     return { id: w.id, sid: w.run!.session_id! };
   });
   await dispatch(page, 'work.go_claude', { id });
-  const runRow = page.locator('[data-testid="sidebar-session"]:not([data-work-id])', {
-    hasText: 'kelta-ticket-pass · SHOP-151',
-  });
-  await expect(runRow).toHaveCount(0);
-  await expect(page.locator(`[data-testid="sidebar-session"][data-work-id="${id}"]`)).toHaveCount(1);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (s) =>
+          window
+            .__kelta!.stores.layout.get('shop')!
+            .tabs.filter((t) => JSON.stringify(t.root).includes(s))
+            .map((t) => t.work_item_id),
+        sid,
+      ),
+    )
+    .toEqual([id]);
+  await expect(page.locator(`[data-testid="sidebar-session"][data-id="${sid}"]`)).toHaveCount(1);
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);
