@@ -3,6 +3,7 @@ export default async ({ page, shot, calls, expect }) => {
   await page.keyboard.press('Meta+N');
   await expect(page.getByTestId('capture')).toBeVisible();
   await page.locator('#capture-project').selectOption('shop');
+  await expect(page.getByTestId('capture-keys')).toContainText('File ticket and run kelta-ticket-pass');
   await page.locator('#capture-text').focus();
   await page.keyboard.type('Fix the login flake');
   await shot('1-typed');
@@ -15,4 +16,12 @@ export default async ({ page, shot, calls, expect }) => {
   const plan = sent.find((c) => c.cmd === 'work_plan');
   expect(plan.args.source).toMatchObject({ kind: 'branch', task: 'Fix the login flake' });
   expect(sent.filter((c) => c.cmd === 'work_start')).toHaveLength(1);
+  await page.locator('#capture-text').fill('Speed up search');
+  await page.keyboard.press('Meta+Shift+Enter');
+  await expect(page.getByTestId('capture-log-line')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('header-home').click();
+  const row = page.getByTestId('home-row').filter({ hasText: 'Speed up search' });
+  await expect(row.filter({ hasText: 'SHOP-' })).toHaveCount(1);
+  await shot('3-ticket');
 };

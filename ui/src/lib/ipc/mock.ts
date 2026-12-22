@@ -1827,6 +1827,7 @@ export function createMockTransport(options: MockOptions = {}): {
       });
       state.work.push(item);
       emit({ type: 'work.updated', work: clone(item) });
+      const linked = updateSession(session(s.id), { work_item_id: item.id });
       const wf: ClaudeRun = {
         run_id: `wf_${s.id.slice(0, 8)}-000`,
         session_id: s.id,
@@ -1850,7 +1851,7 @@ export function createMockTransport(options: MockOptions = {}): {
         work_item_id: null,
       };
       backendLayoutChange(projectId, openPane(layoutOf(projectId), req).layout);
-      return { session: s, running: false };
+      return { session: linked, running: false };
     },
     workflow_run_on: ({ project_id, workflow, review }) => {
       const def = configDefs(review ? 'pr' : 'global').find((d) => d.id === workflow);

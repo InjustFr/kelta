@@ -15,7 +15,7 @@
     workflowsIn,
   } from '$lib/ipc/commands';
   import { toIpcError } from '$lib/ipc/transport';
-  import { layout, projects, sessions, settings, toasts, ui, work } from '$lib/stores';
+  import { layout, projects, sessions, settings, tickets, toasts, ui, work } from '$lib/stores';
   import { Button, Icon, ICON_FOR, Select, Spinner, StateIcon, TextInput } from '$lib/ui';
   import { currentPlatform, formatChord } from '$lib/ui/format';
 
@@ -55,11 +55,6 @@
   let text = $state(untrack(() => (panel ? '' : ui.paletteQuery)));
   let wrapper = $state<HTMLElement>();
   const chord = (c: string) => formatChord(c).join(currentPlatform() === 'macos' ? '' : '+');
-  const keyHint = t('{start} Start · {ticket} File ticket · {project} Project', {
-    start: chord('mod+enter'),
-    ticket: chord('mod+shift+enter'),
-    project: `${chord('alt+up')}/${chord('alt+down')}`,
-  });
   let pending = $state(0);
   let failure = $state<string | null>(null);
   let closed = false;
@@ -95,6 +90,33 @@
     projects.byId(projectId)?.tracker?.views.length
       ? null
       : t('{project} has no tracker. Add one in Settings › Sources.', { project: projectName }),
+  );
+  let ticketFlow = $state<string | null>(null);
+  $effect(() => {
+    const id = projectId;
+    ticketFlow = null;
+    if (panel || noTracker) return;
+    let stale = false;
+    void workflowsIn({ project_id: id }).then(
+      (all) => {
+        if (!stale) ticketFlow = all.find((w) => w.takes_ticket)?.label ?? null;
+      },
+      () => {},
+    );
+    return () => (stale = true);
+  });
+  const keys = {
+    start: chord('mod+enter'),
+    ticket: chord('mod+shift+enter'),
+    project: `${chord('alt+up')}/${chord('alt+down')}`,
+  };
+  const keyHint = $derived(
+    ticketFlow
+      ? t('{start} Start · {ticket} File ticket and run {workflow} · {project} Project', {
+          ...keys,
+          workflow: ticketFlow,
+        })
+      : t('{start} Start · {ticket} File ticket · {project} Project', keys),
   );
   const stateOfId = (id: SessionId): RunState | null => {
     const s = sessions.get(id);
@@ -148,6 +170,7 @@
         text = text ? `${text}\n${task}` : task;
         return;
       }
+      void tickets.loadDetail(ticket.ref);
       const key = ticket.ref.key;
       log = [
         ...log,
