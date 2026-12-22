@@ -186,34 +186,31 @@ export function openReview(
   });
 }
 
-async function pageOfWork(item: WorkItem): Promise<boolean> {
-  await layout.ensure(item.project_id);
+export async function showWork(item: WorkItem): Promise<void> {
+  await layout.ensure(item.project_id).catch(() => {});
   const tab = layout.get(item.project_id)?.tabs.find((t) => t.work_item_id === item.id);
-  if (tab && openTabPage(item.project_id, tab.id)) return true;
+  if (tab && openTabPage(item.project_id, tab.id)) return;
   wakeProject(item.project_id);
   const row = shownRows().find((r) => r.item?.id === item.id && !isRunRow(r));
-  if (!row) return false;
-  openPage(row);
-  return true;
-}
-
-export async function showWork(item: WorkItem): Promise<void> {
-  try {
-    if (await pageOfWork(item)) return;
-  } catch {}
-  openPage({
-    id: item.id,
-    key: item.ticket?.key ?? null,
-    title: workTitle(item),
-    session: null,
-    item,
-    run: null,
-  });
+  openPage(
+    row ?? {
+      id: item.id,
+      key: item.ticket?.key ?? null,
+      title: workTitle(item),
+      session: null,
+      item,
+      run: null,
+    },
+  );
 }
 
 export async function goToWork(item: WorkItem): Promise<boolean> {
   try {
-    if (await pageOfWork(item)) return true;
+    await layout.ensure(item.project_id);
+    if (layout.get(item.project_id)?.tabs.some((t) => t.work_item_id === item.id)) {
+      await showWork(item);
+      return true;
+    }
     const resumed = await workResume({ id: item.id });
     work.upsert(resumed);
     await showWork(resumed);

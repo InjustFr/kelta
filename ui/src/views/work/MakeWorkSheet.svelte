@@ -7,6 +7,7 @@
   import { projects, sessions, toasts, work } from '$lib/stores';
   import { Button, currentPlatform, IconButton, Select, Sheet, TextInput } from '$lib/ui';
 
+  import { showPagePanes } from '../../shell/nav';
   import { goToWork } from './nav';
   import TicketPicker from './TicketPicker.svelte';
 
@@ -49,6 +50,7 @@
       toasts.info(t('{branch} is now a work item', { branch: item.branch }));
       onclose();
       await goToWork(item);
+      showPagePanes();
     } catch (err) {
       failure = toIpcError('session_claim', err).message;
     } finally {

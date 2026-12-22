@@ -453,6 +453,7 @@ describe('Go to Claude on a run-claimed item (#491)', () => {
 
   it("an adopted run's Claude opens the item's tab (work_resume), not the run's", async () => {
     asking('orch');
+    sessions.upsert({ ...sessions.get('orch')!, work_item_id: 'claimed' });
     const item = claimed(['orch']);
     work.upsert(item);
     await runWorkAction('go_claude', item);
