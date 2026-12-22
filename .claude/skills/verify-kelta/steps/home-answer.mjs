@@ -6,7 +6,6 @@ export default async ({ page, shot, calls, expect }) => {
     s.claude.question = { question: 'Which ledger is the source of truth?', options: ['Billing DB', 'Stripe', 'Both, reconciled nightly'], body_html: null };
     mock.emit({ type: 'session.updated', session: structuredClone(s) });
   }, SHOP_CLAUDE);
-  await page.getByTestId('header-home').click();
   await expect(page.getByTestId('home-listbox')).toBeFocused();
   const panel = page.getByTestId('decision-panel');
   for (let i = 0; i < 6 && (await panel.getAttribute('data-kind')) !== 'question'; i++) await page.keyboard.press('Space');

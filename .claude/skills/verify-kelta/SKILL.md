@@ -38,7 +38,7 @@ Ready when it prints `up: http://127.0.0.1:21060`. No data dir, migration or see
 
 ## Drive
 
-`verify run <steps.mjs> [--platform macos|linux] [--settings <json>] [--no-boot]` opens a fresh headless Chromium (1440x900, reduced motion), loads the page, waits for the stores and the workspace, then calls your file's default export with `{ page, shot, calls, expect, out }`.
+`verify run <steps.mjs> [--platform macos|linux] [--settings <json>] [--no-boot]` opens a fresh headless Chromium (1440x900, reduced motion), loads the page, waits for the stores and Home, then calls your file's default export with `{ page, shot, calls, expect, out }`.
 
 - `page` is a Playwright page. Prefer `getByTestId` (the `data-testid` values in the feature files; `grep -rn 'data-testid="home-row"' ui/src` finds the markup), roles and visible text. The English text on screen is also the i18n key: `grep -rn "Nothing needs you" ui/src` finds the component.
 - `shot(name)` saves `<name>.png` in the run folder and returns its path. Take one before and one after each action.
