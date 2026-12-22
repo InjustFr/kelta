@@ -110,10 +110,10 @@ for (const width of [1100, 1440]) {
   }
 }
 
-test('at 1440 Review keeps the ship panel in the right column; at 1100 it moves under the centre', async ({
+test('at 1600 Review keeps the ship panel in the right column; at 1100 it moves under the centre', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await boot(page);
   await inReview(page);
   await open(page, SESSIONS.shopClaude);
@@ -176,10 +176,10 @@ for (const [width, height] of [
   });
 }
 
-test('at 1440x680 the session page keeps its left column beside the centre, no tabs, and a 40px strip naming every station', async ({
+test('at 1600x680 the session page keeps its left column beside the centre, no tabs, and a 40px strip naming every station', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 680 });
+  await page.setViewportSize({ width: 1600, height: 680 });
   await boot(page);
   await open(page, SESSIONS.shopClaude);
   const strip = page.getByTestId('strip-map');

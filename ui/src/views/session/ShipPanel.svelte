@@ -233,78 +233,76 @@
     font: var(--type-meta);
   }
 
-  @media not all and (min-width: 1280px) and (min-height: 700px) {
-    .ship {
-      flex-direction: row;
-      align-items: center;
-      gap: var(--k-s3);
-      box-sizing: border-box;
-      height: 100%;
-      padding: 0 var(--k-s5);
-    }
+  :global(:where(.shell[data-fit])) .ship {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--k-s3);
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 var(--k-s5);
+  }
 
-    .decision {
-      flex: 0 1 auto;
-      flex-direction: row;
-      align-items: center;
-      align-self: stretch;
-      min-width: 0;
-      padding: 0 var(--k-s3);
-    }
+  :global(:where(.shell[data-fit])) .decision {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: center;
+    align-self: stretch;
+    min-width: 0;
+    padding: 0 var(--k-s3);
+  }
 
-    .meta,
-    .decision p,
-    .count {
-      display: none;
-    }
+  :global(:where(.shell[data-fit])) .meta,
+  :global(:where(.shell[data-fit])) .decision p,
+  :global(:where(.shell[data-fit])) .count {
+    display: none;
+  }
 
-    .decision :global(.k-button) {
-      height: var(--k-h-control);
-    }
+  :global(:where(.shell[data-fit])) .decision :global(.k-button) {
+    height: var(--k-h-control);
+  }
 
-    .decision :global(.k-button) {
-      min-width: 0;
-    }
+  :global(:where(.shell[data-fit])) .decision :global(.k-button) {
+    min-width: 0;
+  }
 
-    .decision :global(.k-button .label) {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+  :global(:where(.shell[data-fit])) .decision :global(.k-button .label) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-    .deploy {
-      white-space: nowrap;
-    }
+  :global(:where(.shell[data-fit])) .deploy {
+    white-space: nowrap;
+  }
 
-    .deploy .full {
-      display: none;
-    }
+  :global(:where(.shell[data-fit])) .deploy .full {
+    display: none;
+  }
 
-    .deploy .short {
-      display: inline;
-    }
+  :global(:where(.shell[data-fit])) .deploy .short {
+    display: inline;
+  }
 
-    .request {
-      flex: 1;
-      flex-direction: row;
-      align-items: center;
-      min-width: 0;
-    }
+  :global(:where(.shell[data-fit])) .request {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+  }
 
-    .label {
-      display: none;
-    }
+  :global(:where(.shell[data-fit])) .label {
+    display: none;
+  }
 
-    textarea {
-      flex: 1 1 120px;
-      min-width: 16ch;
-      height: var(--k-h-control);
-      resize: none;
-      white-space: pre;
-      text-overflow: ellipsis;
-    }
+  :global(:where(.shell[data-fit])) textarea {
+    flex: 1 1 120px;
+    min-width: 16ch;
+    height: var(--k-h-control);
+    resize: none;
+    white-space: pre;
+    text-overflow: ellipsis;
+  }
 
-    .ship > :global([data-testid='ship-send']:disabled) {
-      display: none;
-    }
+  :global(:where(.shell[data-fit])) .ship > :global([data-testid='ship-send']:disabled) {
+    display: none;
   }
 </style>

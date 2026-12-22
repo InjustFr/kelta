@@ -62,16 +62,12 @@
     bottom: calc(28px + var(--k-space-3));
   }
 
-  @media not all and (min-width: 1280px) and (min-height: 700px) {
-    :global(.shell:has([data-testid='session-ship'])) .toasts {
-      bottom: calc(28px + 56px + var(--k-space-3));
-    }
+  :global(.shell:where([data-fit]):has([data-testid='session-ship'])) .toasts {
+    bottom: calc(28px + 56px + var(--k-space-3));
   }
 
-  @media (min-width: 1280px) and (min-height: 700px) {
-    :global(.shell:has([data-testid='session-ship'])) .toasts {
-      right: calc(340px + var(--k-space-5));
-    }
+  :global(.shell:where(:not([data-fit])):has([data-testid='session-ship'])) .toasts {
+    right: calc(340px + var(--k-space-5));
   }
 
   .toasts > :global(*) {

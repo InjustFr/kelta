@@ -8,6 +8,7 @@ Home is the list of all work, one lane per project, under a headline that counts
 - `home-lane` a project lane: name, base branch, summary words; `home-fold` folds finished work (`3 done today`).
 - `home-group` a workflow group inside a lane: name, "{n} running", step names above the tracks.
 - `home-row` a row: key, title, line track with the dot, status word and detail, age.
+- `home-row-nested` a workflow run launched by a session listed on Home: right under that session's row (`data-nested`), muted (title in smaller grey type, dimmed branch and track), a label `{workflow}, {step}` above its status; a failed or needs-you one keeps its coloured word and undimmed track. Click or Enter opens the launcher's session page, T its terminal; the decision panel's **Open** opens the run's own page. Not nested: runs of a session Kelta spawned to host them, finished runs, and runs whose launcher is not listed.
 - `home-row-waiting` a work row with no Claude session yet: "Waiting for a Claude slot, 2 of 3", "Starting", or a failed start; **A** starts a waiting one now.
 - `home-drop` **Drop** a row (Meta+Backspace) with an inline confirm.
 - `home-panel` the decision panel: `Needs you · 1 of 3, waiting 4 min`, previous and next arrows, the question, numbered answers (Claude's options, **Allow once** / **Always allow in {project}** / **Deny**, **Approve and merge** / **Open the review**, **Restart from Triage** / **Retry** / **Open**), **Or answer in your own words** field, **Up next** previews.
@@ -33,6 +34,7 @@ Preconditions: `verify up`. Runnable: `steps/home-answer.mjs`; tour parts `home`
 - **Headline and rows.** `home-headline`, `home-lane`, `home-row` (each has `data-id`), `home-fold`, `home-group`.
 - **Question setup.** Give session `0199a6b2-0000-7000-8000-000000000001` a `claude.question` in `__keltaMock.state.sessions` and emit `session.updated`; press Space until `decision-panel` has `data-kind="question"`.
 - **Answer.** Wait 400 ms, press `2`: toast `Answered: Stripe` in `toasts`; dismiss it (`__kelta.stores.toasts.dismiss(undoId)`); `calls()` holds a `session_write` whose bytes spell `Stripe`.
+- **Nested run.** Push a session cloned from `...0001` with `hosts_run: false`, its own `claude.session_uuid`, into `__keltaMock.state.sessions` (emit `session.updated`), then push a clone of run `wf_f6a7b8c9` with that `session_uuid` and `status: null` (working) or `failed` into `__keltaMock.state.workflowRuns` (emit `workflow.updated`): the run's `home-row` has `data-nested` and follows the session's row; clicking it opens `session-page` with the session's `data-id`.
 - **Panel handles.** `decision-meta`, `decision-question`, `decision-option`, `decision-prev`, `decision-next`, `decision-preview`, `decision-reply`.
 - **Since you looked.** Push two entries into `__keltaMock.state.workEvents` (`seq`, `work_item_id`, `project_id`, `title`, `at`, `status`, `words`) before opening Home: `home-since` and `home-since-row` appear.
 - **Projects and New work.** `home-project`, `home-new-work-panel`, `home-specimen` (sample lane when there is no work).

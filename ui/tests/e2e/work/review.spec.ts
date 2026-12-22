@@ -226,6 +226,7 @@ test.describe('at 900x600', () => {
 });
 
 test('sending changes back cancels an armed merge', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await openReview(page);
   await page.keyboard.press('a');
   await expect(page.getByTestId('ship-merge-cancel')).toBeVisible();
