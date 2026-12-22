@@ -476,8 +476,10 @@ function nest(r: BaseRow, all: readonly BaseRow[]): BaseRow {
 export const isRunRow = (r: { id: string; run: { run_id: string } | null }): boolean =>
   r.id === r.run?.run_id;
 
+export const dropWhat = (r: Pick<BaseRow, 'key' | 'title'>): string => r.key ?? r.title;
+
 export const dropQuestion = (r: Pick<BaseRow, 'key' | 'title'>): string =>
-  t('Drop {what}?', { what: r.key ?? r.title });
+  t('Drop {what}?', { what: dropWhat(r) });
 
 export function dropBlocked(r: {
   id: string;
