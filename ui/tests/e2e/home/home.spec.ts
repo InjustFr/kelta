@@ -1559,10 +1559,13 @@ test('the first lane open morphs even while the session page is still loading (#
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const arrive = await gateSessionPage(page);
   await countMotion(page);
+  await page.clock.install();
   await open(page);
-  await row(page, SESSIONS.shopClaude).click();
+  await selectRow(page, row(page, SESSIONS.shopClaude));
   await expect(page.getByTestId('session-page')).toHaveCount(0);
   await hold(page, 40);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  expect((await motionCount(page)).vt).toBe(0);
   await page.keyboard.press('Enter');
   arrive();
   await expectFrame(page, 40);
