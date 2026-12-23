@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import LineTrunk from './LineTrunk.svelte';
 
-const draw = (props: { variant?: 'head' | 'through' | 'row'; dim?: boolean; color?: string | null }) => {
+const draw = (props: {
+  variant?: 'head' | 'through' | 'row';
+  dim?: boolean;
+  color?: string | null;
+  nest?: { first: boolean; last: boolean };
+}) => {
   const { container } = render(LineTrunk, { props: { color: 'line:azure', ...props } });
   return container.querySelector('svg')!;
 };
@@ -33,5 +38,18 @@ describe('LineTrunk (#912)', () => {
     expect(svg.querySelector('line')!.getAttribute('x2')).toBe('100%');
     expect(svg.querySelector('.lead')!.classList.contains('dim')).toBe(true);
     expect(trunk!.closest('.lead')).toBeNull();
+  });
+
+  it.each([
+    ['only child', true, true, 'M8 0V52M8 0L20 12V29l2 2'],
+    ['first', true, false, 'M8 0V52M8 0L20 12V52'],
+    ['middle', false, false, 'M8 0V52M20 0V52'],
+    ['last', false, true, 'M8 0V52M20 0V29l2 2'],
+  ])('nested row, %s: the child line runs right of the project line (#992)', (_, first, last, d) => {
+    const svg = draw({ nest: { first, last } });
+    const [trunk, branch] = svg.querySelectorAll('path');
+    expect(trunk!.getAttribute('d')).toBe(d);
+    expect(branch!.getAttribute('d')).toBe('M20 29L28 37H36');
+    expect(svg.querySelector('line')!.getAttribute('x1')).toBe('36');
   });
 });

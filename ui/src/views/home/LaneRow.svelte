@@ -29,6 +29,7 @@
   interface Props {
     row: HomeRow;
     launcher?: HomeRow | null;
+    nest?: { first: boolean; last: boolean } | undefined;
     selected: boolean;
     target?: boolean;
     time: string;
@@ -37,7 +38,17 @@
     onopen: () => void;
   }
 
-  let { row, launcher = null, selected, target = false, time, confirm, onselect, onopen }: Props = $props();
+  let {
+    row,
+    launcher = null,
+    nest,
+    selected,
+    target = false,
+    time,
+    confirm,
+    onselect,
+    onopen,
+  }: Props = $props();
 
   const shown = $derived(shownState(row));
   const word = $derived(wordOf(row));
@@ -92,7 +103,7 @@
     dropRepeatClicks();
   }}
 >
-  <LineTrunk {color} dim={settled} />
+  <LineTrunk {color} dim={settled} {nest} />
   <span
     class="title"
     role="presentation"

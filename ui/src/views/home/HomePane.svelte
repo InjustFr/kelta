@@ -588,8 +588,8 @@
             {#if branchOf(lane)}<span class="branch">{branchOf(lane)}</span>{/if}
             <span class="words">{lane.words}</span>
           </div>
-          {#each lane.plain as row (row.id)}
-            {@render laneRow(row)}
+          {#each lane.plain as row, i (row.id)}
+            {@render laneRow(row, lane.plain, i)}
           {/each}
           {#each lane.groups as g (g.key)}
             {@const pitch = stationPitch(g.phases.length, compact.current)}
@@ -611,8 +611,8 @@
                     >{/each}</span
                 >
               </div>
-              {#each g.open as row (row.id)}
-                {@render laneRow(row)}
+              {#each g.open as row, i (row.id)}
+                {@render laneRow(row, g.open, i)}
               {/each}
             </div>
           {/each}
@@ -637,8 +637,8 @@
               <Icon name={doneShown(lane) ? 'chevron-down' : 'chevron-right'} size={14} />
             </button>
             {#if doneShown(lane)}
-              {#each lane.done as row (row.id)}
-                {@render laneRow(row)}
+              {#each lane.done as row, i (row.id)}
+                {@render laneRow(row, lane.done, i)}
               {/each}
             {/if}
           {/if}
@@ -708,10 +708,14 @@
   </section>
 {/snippet}
 
-{#snippet laneRow(row: HomeRow)}
+{#snippet laneRow(row: HomeRow, list: HomeRow[], i: number)}
+  {@const launcher = launcherOf(row)}
   <LaneRow
     {row}
-    launcher={launcherOf(row)}
+    {launcher}
+    nest={launcher
+      ? { first: list[i - 1]?.launcher !== row.launcher, last: list[i + 1]?.launcher !== row.launcher }
+      : undefined}
     selected={cur?.id === row.id}
     target={row.id === panelId}
     time={row.id.startsWith('tab:') ? '' : stateTime(clock.now - row.at)}
