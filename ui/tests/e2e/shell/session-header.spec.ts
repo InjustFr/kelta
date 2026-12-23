@@ -118,7 +118,7 @@ test('right-click on a label row offers the pane actions; ⌘W still closes with
 test('a single-pane shell tab has no label row', async ({ page }) => {
   await boot(page);
   await page.getByTestId('header-home').click();
-  await page.locator('[data-testid="home-row"][data-id="tab:home:home-t1"]').click();
+  await page.locator('[data-testid="home-row"][data-id="0199a6b2-0000-7000-8000-000000000010"]').click();
   await waitForAttached(page, 1);
   await expect(panes(page)).toHaveCount(1);
   await expect(labels(page)).toHaveCount(0);
@@ -160,7 +160,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('view-header-usage')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`session-claude-nvim-${colorScheme}.png`) });
     await page.getByTestId('header-home').click();
-    await page.locator('[data-testid="home-row"][data-id="tab:home:home-t1"]').click();
+    await page.locator('[data-testid="home-row"][data-id="0199a6b2-0000-7000-8000-000000000010"]').click();
     await waitForAttached(page, 1);
     await page.screenshot({ path: test.info().outputPath(`session-shell-${colorScheme}.png`) });
   });
