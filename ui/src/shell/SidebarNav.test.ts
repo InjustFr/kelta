@@ -14,6 +14,7 @@ import { homeRows } from '../views/home/rows';
 import { columnRows } from './column.svelte';
 import { railProjects, rowLabel } from './nav';
 import Sidebar from './Sidebar.svelte';
+import { sidebar } from './sidebar-state.svelte';
 import { updates } from './updates.svelte';
 
 async function setup(tracker = true) {
@@ -82,6 +83,8 @@ describe('Sidebar beside a page', () => {
     mock = created.controls;
     setTransport(created.transport);
     layout.byProject = {};
+    for (const s of mock.state.sessions)
+      if (s.id === SHOP_WORKING || s.id === BILLING_NEEDS) s.hosts_run = false;
     await Promise.all([projects.load(), sessions.load(), work.load(), settings.load(), workflowRuns.load()]);
     await Promise.all(projects.list.filter((p) => p.open).map((p) => layout.ensure(p.id)));
     ui.view = 'overview';
@@ -105,7 +108,7 @@ describe('Sidebar beside a page', () => {
   const SHOP_WORKING = '0199a6b2-0000-7000-8000-000000000001';
   const BILLING_NEEDS = '0199a6b2-0000-7000-8000-000000000005';
 
-  it("lists Home's open rows in Home's order, grouped by project, plus shells, editors and tools", async () => {
+  it("lists only Home's open Claude sessions, in Home's order, grouped by project", async () => {
     const r = await page();
     const now = Date.now();
     const home = lanes(
@@ -114,26 +117,24 @@ describe('Sidebar beside a page', () => {
       now,
     )
       .flatMap(openOf)
+      .filter((x) => x.session?.kind.type === 'claude' && x.id === x.session.id && !x.session.hosts_run)
       .map((x) => x.id);
-    expect(ids(r)).toEqual(columnRows().map((x) => x.id));
-    expect(ids(r).filter((id) => home.includes(id!))).toEqual(home);
-    expect(ids(r).length).toBeGreaterThan(home.length);
+    expect(home.length).toBeGreaterThan(0);
+    expect(ids(r)).toEqual(home);
     expect(
       within(r.container)
         .getAllByTestId('sidebar-project')
         .map((e) => e.textContent),
-    ).toEqual(['Shop', 'Billing', 'Kelta tools', 'Home']);
+    ).toEqual(['Shop', 'Billing', 'Kelta tools']);
     expect(r.getByRole('navigation').getAttribute('aria-label')).toBe('Sessions');
   });
 
-  it('an idle plain session has no status; a plain question reads Asks you; a failed run Failed', async () => {
+  it('an idle plain session has no status; a plain question reads Asks you', async () => {
     const r = await page();
     workflowRuns.list = [];
     const status = (id: string) => within(sess(r, id)).queryByTestId('sidebar-session-status')?.textContent;
     await waitFor(() => expect(status(BILLING_NEEDS)).toBe('Asks you'));
     expect(status('0199a6b2-0000-7000-8000-000000000008')).toBeUndefined();
-    await workflowRuns.load();
-    await waitFor(() => expect(status('wf_f6a7b8c9')).toBe('Failed'));
   });
 
   it('marks the row the page resolved to, and none when it is not listed', async () => {
@@ -141,31 +142,24 @@ describe('Sidebar beside a page', () => {
     expect(sess(r, SHOP_WORKING).getAttribute('aria-current')).toBe('page');
     expect(r.container.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     ui.pageRow = 'wf_f6a7b8c9';
-    await waitFor(() => expect(sess(r, 'wf_f6a7b8c9').getAttribute('aria-current')).toBe('page'));
-    ui.pageRow = 'wf_c3d4e5f6';
     await waitFor(() => expect(r.container.querySelectorAll('[aria-current="page"]')).toHaveLength(0));
   });
 
-  it('a run launched by a listed session is nested and muted, and a click opens its launcher', async () => {
+  it('no run is listed, its launcher open or closed', async () => {
     const r = await page(SHOP_WORKING);
     const plain = '0199a6b2-0000-7000-8000-000000000008';
     const uuid = sessions.byId[plain]!.claude!.session_uuid;
     const live = workflowRuns.list.find((x) => x.status == null)!;
-    workflowRuns.list = [{ ...live, run_id: 'wf_n', session_uuid: uuid, status: null, ticket_key: null }];
-    sessions.byId[plain] = { ...sessions.byId[plain]!, hosts_run: false };
+    workflowRuns.list = [
+      { ...live, run_id: 'wf_open', session_uuid: uuid, ticket_key: null },
+      { ...live, run_id: 'wf_closed', session_uuid: 'gone', ticket_key: null },
+    ];
     await tick();
-    const nested = columnRows().find((x) => x.launcher)!;
-    const el = sess(r, nested.id);
-    expect(el.dataset.nested).toBeDefined();
-    expect(el.classList.contains('muted')).toBe(true);
-    await fireEvent.click(el);
-    expect(ui.page?.id).toBe(nested.launcher);
-    const before = ids(r);
-    await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
-    const launcher = sessions.get(nested.launcher!)!;
-    sessions.byId[launcher.id] = { ...launcher, status: 'needs_input', attention: 'needs_input' };
-    await tick();
-    expect(ids(r)).toEqual(before);
+    expect(homeRows().filter((x) => x.id.startsWith('wf_'))).toHaveLength(2);
+    expect(ids(r)).toContain(plain);
+    expect(ids(r).filter((id) => id!.startsWith('wf_'))).toEqual([]);
+    sessions.byId[plain] = { ...sessions.byId[plain]!, hosts_run: true };
+    await waitFor(() => expect(ids(r)).not.toContain(plain));
   });
 
   it('a row with a tab offers Close and Move to new window', async () => {
@@ -181,18 +175,32 @@ describe('Sidebar beside a page', () => {
     expect(ui.page?.id).toBe(BILLING_NEEDS);
   });
 
-  it('row menu: a live session has Stop, Stop and close and Close project; a run only Close project', async () => {
+  it('row menu: a live session has Stop, Stop and close and Close project', async () => {
     const r = await page(SHOP_WORKING);
     const items = () => r.queryAllByRole('menuitem').map((e) => e.textContent?.trim());
-    const live = homeRows().find(
-      (x) => x.session?.lifecycle === 'live' && !x.run && x.project && !x.project.builtin,
-    )!;
+    const live = columnRows().find((x) => x.session?.lifecycle === 'live' && !x.project!.builtin)!;
     await fireEvent.contextMenu(sess(r, live.id));
     expect(items()).toEqual(expect.arrayContaining(['Stop', 'Stop and close', 'Close project']));
-    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(items()).toEqual([]));
-    await fireEvent.contextMenu(sess(r, 'wf_f6a7b8c9'));
-    expect(items()).toEqual(['Close project']);
+  });
+
+  it('only runs open: No open sessions', async () => {
+    const r = await page();
+    mock.state.sessions.length = 0;
+    await sessions.load();
+    expect(homeRows().some((x) => x.id.startsWith('wf_'))).toBe(true);
+    await waitFor(() => expect(r.getByTestId('sidebar-empty').textContent).toBe('No open sessions'));
+  });
+
+  it('an empty overlay takes focus, and Escape closes it', async () => {
+    const r = await page();
+    mock.state.sessions.length = 0;
+    await sessions.load();
+    await waitFor(() => expect(r.getByTestId('sidebar-empty')).toBeTruthy());
+    sidebar.overlay = true;
+    const nav = r.getByRole('navigation');
+    await waitFor(() => expect(document.activeElement).toBe(nav));
+    await fireEvent.keyDown(nav, { key: 'Escape' });
+    expect(sidebar.overlay).toBe(false);
   });
 
   it('nothing open: one line and the footer', async () => {
@@ -208,20 +216,31 @@ describe('Sidebar beside a page', () => {
 
   it('rows keep their places while the pointer is over the list', async () => {
     const r = await page();
-    const before = ids(r);
-    expect(before.indexOf(SHOP_WORKING)).toBeGreaterThan(0);
-    await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
-    mock.state.sessions.find((x) => x.id === SHOP_WORKING)!.status = 'needs_input';
+    const shop = mock.state.sessions.find((x) => x.id === SHOP_WORKING)!;
+    const plain = (id: string, created_at: string) => ({
+      ...structuredClone(shop),
+      id,
+      created_at,
+      work_item_id: null,
+      claude: null,
+    });
+    mock.state.sessions.push(plain('older', '2000-01-01T00:00:00Z'), plain('newer', '2001-01-01T00:00:00Z'));
     await sessions.load();
-    await waitFor(() => expect(sess(r, SHOP_WORKING).dataset.state).toBe('needs'));
+    await waitFor(() => expect(ids(r)).toContain('newer'));
+    const before = ids(r);
+    expect(before.indexOf('newer')).toBeGreaterThan(before.indexOf('older'));
+    await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
+    mock.state.sessions.find((x) => x.id === 'newer')!.status = 'needs_input';
+    await sessions.load();
+    await waitFor(() => expect(sess(r, 'newer').dataset.state).toBe('needs'));
     expect(ids(r)).toEqual(before);
     await fireEvent.pointerLeave(r.getByTestId('sidebar-list'));
-    await waitFor(() => expect(ids(r)).not.toEqual(before));
+    await waitFor(() => expect(ids(r).indexOf('newer')).toBeLessThan(ids(r).indexOf('older')));
   });
 
   it('the row menu opens outside the nav, so it keeps its own ink', async () => {
     const r = await page(SHOP_WORKING);
-    await fireEvent.contextMenu(sess(r, 'wf_f6a7b8c9'));
+    await fireEvent.contextMenu(sess(r, SHOP_WORKING));
     expect(r.getByRole('navigation').contains(r.getByRole('menuitem', { name: /Close project/ }))).toBe(
       false,
     );
@@ -229,7 +248,7 @@ describe('Sidebar beside a page', () => {
 
   it('Close project on the active project keeps the page open', async () => {
     const r = await page(SHOP_WORKING);
-    const live = homeRows().find((x) => x.project && !x.project.builtin && !x.run)!;
+    const live = columnRows().find((x) => !x.project!.builtin)!;
     await projects.activate(live.project!.id);
     await fireEvent.contextMenu(sess(r, live.id));
     await fireEvent.click(r.getByRole('menuitem', { name: /Close project/ }));
@@ -253,10 +272,7 @@ describe('Sidebar beside a page', () => {
 
   it('a focused row that goes away hands focus to the nearest remaining row, else the page', async () => {
     const r = await page(SHOP_WORKING);
-    workflowRuns.list = [];
-    await waitFor(() => expect(ids(r).every((id) => !id?.startsWith('wf_'))).toBe(true));
-    const backed = (ids(r) as string[]).filter((id) => mock.state.sessions.some((x) => x.id === id));
-    const [first] = backed as [string];
+    const [first] = ids(r) as [string];
     sess(r, first).focus();
     mock.state.sessions = mock.state.sessions.filter((x) => x.id !== first);
     await sessions.load();

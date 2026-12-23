@@ -45,6 +45,7 @@ beforeEach(async () => {
   const created = createMockTransport();
   mock = created.controls;
   setTransport(created.transport);
+  for (const s of mock.state.sessions) s.hosts_run = false;
   layout.byProject = {};
   ui.closeOverlay();
   ui.sheets = [];

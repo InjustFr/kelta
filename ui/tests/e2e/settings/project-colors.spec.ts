@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch } from '../shell/helpers';
+import { boot, callsOf, dispatch, unhost } from '../shell/helpers';
 
 test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
@@ -27,6 +27,7 @@ test('a stored hex paints its nearest line and shows that line pressed in the pi
     };
   });
   await boot(page);
+  await unhost(page);
   await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#6f86ff'));
 
   await editProject(page, 'Shop');
@@ -36,6 +37,7 @@ test('a stored hex paints its nearest line and shows that line pressed in the pi
 
 test('Settings offers the six project lines; the rail swatch strokes the stored line', async ({ page }) => {
   await boot(page);
+  await unhost(page);
   await expect.poll(() => swatch(page, 'shop')).toBe(rgb('#d77be6'));
 
   await editProject(page, 'Shop');

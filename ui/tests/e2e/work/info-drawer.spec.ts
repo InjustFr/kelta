@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, SESSIONS, withTracker } from '../shell/helpers';
+import { boot, dispatch, SESSIONS, withTracker, unhost } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -35,6 +35,7 @@ test('⌘I opens and closes the drawer; it reopens open on the same tab after sw
   page,
 }) => {
   await boot(page, 'macos');
+  await unhost(page);
   await expect(drawer(page)).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Meta+i');

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, cssColor, dispatch, SESSIONS, withTracker } from './helpers';
+import { activeProject, boot, cssColor, dispatch, SESSIONS, withTracker, unhost } from './helpers';
 
 const width = async (page: Page): Promise<number> =>
   Math.round((await page.getByTestId('sidebar').boundingBox())!.width);
@@ -44,6 +44,7 @@ test.describe('sidebar', () => {
 
   test('a column row opens the page of its tab', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const billing = row(page, 'billing-t1');
     await billing.click();
     await expect.poll(() => activeProject(page)).toBe('billing');
@@ -53,6 +54,7 @@ test.describe('sidebar', () => {
 
   test('the ⌘3 chord clicks the third column row, from a page and from Home', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const third = page.getByTestId('sidebar-session').nth(2);
     const id = await third.getAttribute('data-id');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -111,15 +113,17 @@ test.describe('sidebar', () => {
 
   test('Claude rows name their state in words', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const status = (tab: string) => row(page, tab).getByTestId('sidebar-session-status');
     await expect(status('shop-t1')).toHaveText('Working');
-    await expect(status('billing-t1')).toHaveText('Needs you');
+    await expect(status('billing-t1')).toHaveText('Asks you');
   });
 
   test('a ticket-backed work item reads one title on the column row, the page header and the Home row', async ({
     page,
   }) => {
     await boot(page);
+    await unhost(page);
     const title = 'SHOP-142 Rate-limit login attempts';
     await expect(page.getByTestId('view-header-title')).toContainText(title);
     await expect(row(page, 'shop-t1')).toHaveAttribute('aria-label', new RegExp(`^${title},`));
@@ -131,12 +135,13 @@ test.describe('sidebar', () => {
 
   test('Needs you is amber, Failed red, Working neither: mark and word (#766)', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const [needs, failed, muted] = await Promise.all(
       ['var(--k-sign-needs)', 'var(--k-sign-failed)', 'var(--k-sign-ink-2)'].map((v) => cssColor(page, v)),
     );
     const status = (tab: string) => row(page, tab).getByTestId('sidebar-session-status');
     const colours = (tab: string) => status(tab).evaluate((e) => [getComputedStyle(e).color]);
-    await expect(status('billing-t1')).toHaveText('Needs you');
+    await expect(status('billing-t1')).toHaveText('Asks you');
     expect(await colours('billing-t1')).toEqual([needs]);
     await expect(status('shop-t1')).toHaveText('Working');
     const working = await colours('shop-t1');
@@ -153,26 +158,11 @@ test.describe('sidebar', () => {
     expect(await colours('shop-t1')).toEqual([failed]);
   });
 
-  test('shells, editors and tools are listed with their kind word; one sharing a tab with a listed Claude is not', async ({
-    page,
-  }) => {
+  test('shells, editors, tools and pane-only tabs are not listed', async ({ page }) => {
     await boot(page);
-    const kind = (tab: string) => row(page, tab).getByTestId('sidebar-session-kind');
-    await expect(kind('shop-t2').first()).toBeVisible();
-    await expect(kind('kt-t2')).toBeVisible();
-    await expect(page.locator(`[data-testid="sidebar-session"][data-id="${SESSIONS.shopNvim}"]`)).toHaveCount(
-      0,
-    );
-  });
-
-  test('a tab no row leads to has one row: Diagnostics, and the tickets tab named after its view', async ({
-    page,
-  }) => {
-    await boot(page);
-    await expect(page.getByTestId('sidebar-session').filter({ hasText: 'Overview' })).toHaveCount(0);
-    await expect(row(page, 'shop-t3')).toContainText('Diagnostics');
-    await dispatch(page, 'tickets.overview');
-    await expect(row(page, 'overview')).toContainText('Tickets and pull requests');
+    await unhost(page);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(3);
+    for (const tab of ['shop-t2', 'shop-t3', 'kt-t2']) await expect(row(page, tab)).toHaveCount(0);
   });
 });
 

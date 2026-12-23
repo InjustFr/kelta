@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, cssColor, selectRow } from '../shell/helpers';
+import { activeProject, boot, callsOf, cssColor, selectRow, unhost } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -261,6 +261,7 @@ test.describe('new work', () => {
   });
 
   test('⌘1-9 keep their global meaning while the sheet is open (physical keys)', async ({ page }) => {
+    await unhost(page);
     await page.keyboard.press('Meta+N');
     const nth = (n: number) =>
       page
@@ -268,9 +269,9 @@ test.describe('new work', () => {
         .nth(n - 1)
         .getAttribute('data-id');
     const shown = () => page.getByTestId('session-page').getAttribute('data-id');
-    const [first, fourth] = [(await nth(1))!, (await nth(4))!];
-    await page.keyboard.press('Meta+4');
-    await expect.poll(shown).toBe(fourth);
+    const [first, third] = [(await nth(1))!, (await nth(3))!];
+    await page.keyboard.press('Meta+3');
+    await expect.poll(shown).toBe(third);
     await expect(dialog(page)).toBeVisible();
     await expect(text(page)).toBeFocused();
     // AZERTY types & on the first digit key: the physical code decides.

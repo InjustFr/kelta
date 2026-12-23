@@ -19,7 +19,7 @@ Programs and extensions that open next to Claude (lazygit, a web tool like Sapli
 - Tools: Meta+Alt+1 to 9 (nth tool), palette `Open {tool}` and `Open {tool} for project...`, tool icons, a pane menu.
 - Plugin screen: a plugin command or button; plugin screens open in a tab.
 - Plugin install: Settings > Integrations > **Install plugin...**, or `kelta-ctl plugin install <src>`.
-- Diagnostics: the **Diagnostics** row in the sidebar (fixtures), **Fix** on **Live status off**, **Open diagnostics** on a terminal error, Settings > Advanced > Health.
+- Diagnostics: the **Diagnostics** row on Home (fixtures), **Fix** on **Live status off**, **Open diagnostics** on a terminal error, Settings > Advanced > Health.
 
 ## Driving it with verify
 
@@ -27,7 +27,7 @@ Preconditions: `verify up`. Tour parts `tools-and-diagnostics`, `integrations-di
 
 - **Web tool.** Meta+Alt+3 (Sapling ISL in the fixtures): buttons `Open in browser` and `Restart` visible.
 - **Picker.** Palette `Open Sapling ISL for project`, Enter: the palette lists projects.
-- **Diagnostics.** Click the column row `Diagnostics` (a `sidebar-session` with the kind word Diagnostics): `diagnostics-summary`, `check`, `app-info`; buttons `Copy report`, `Check again`.
+- **Diagnostics.** Click the Home row `tab:shop:shop-t3` (Diagnostics): `diagnostics-summary`, `check`, `app-info`; buttons `Copy report`, `Check again`.
 - **Plugin install.** Settings > Integrations > `Install plugin...`: dialog `Install plugin`. Typing a Source and Inspect needs a plugin on disk: `ui/tests/e2e/plugins/hello-screen.spec.ts` does it with the example plugin.
 
 ## Gotchas

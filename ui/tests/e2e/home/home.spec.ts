@@ -1,6 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { boot, callsOf, clippedText, cssColor, selectRow, SESSIONS, toShopPage } from '../shell/helpers';
+import {
+  boot,
+  callsOf,
+  clippedText,
+  cssColor,
+  selectRow,
+  SESSIONS,
+  toShopPage,
+  dispatch,
+} from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -694,11 +703,14 @@ test('after a restart only the sessions a tab still holds are on Home, and a clo
   await row(page, shell).click();
   await expect(page.getByTestId('terminal-pane')).toHaveCount(2);
   await expect(page.getByTestId('parked-banner')).toHaveCount(0);
-  await page
-    .locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]')
-    .first()
-    .click({ button: 'middle' });
-  await page.getByRole('button', { name: 'Close and stop sessions' }).click();
+  for (const id of [shell, tool]) {
+    await page.getByTestId('header-home').click();
+    await row(page, id).click();
+    await page.locator(`[data-testid="pane"] [data-session-id="${id}"]`).click();
+    const closing = dispatch(page, 'pane.close');
+    await page.getByTestId('confirm-kill').click();
+    await closing;
+  }
   await page.getByTestId('header-home').click();
   await expect(row(page, shell)).toHaveCount(0);
   await expect(row(page, tool)).toHaveCount(0);
@@ -2174,11 +2186,7 @@ test('runs a session launched sit muted right under it, in no group, and open th
 
   await row(page, 'wf_n1').click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', LAUNCHER);
-  const columnIndent = (id: string) =>
-    page
-      .locator(`[data-testid="sidebar-session"][data-id="${id}"]`)
-      .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
-  expect(await columnIndent('wf_n1')).toBeGreaterThan(await columnIndent(LAUNCHER));
+  await expect(page.locator('[data-testid="sidebar-session"][data-id^="wf_"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(row(page, LAUNCHER)).toHaveAttribute('aria-selected', 'true');
 

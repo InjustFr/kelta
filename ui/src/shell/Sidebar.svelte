@@ -54,7 +54,8 @@
     if (!sidebar.overlay) return;
     (
       nav?.querySelector<HTMLElement>('[aria-current="page"]') ??
-      nav?.querySelector<HTMLElement>('[data-nav]')
+      nav?.querySelector<HTMLElement>('[data-nav]') ??
+      nav
     )?.focus();
   });
   let dragging = $state(false);
@@ -107,6 +108,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav
+  tabindex="-1"
   class="sidebar"
   class:overlay={sidebar.overlay}
   aria-label={t('Sessions')}
@@ -189,6 +191,10 @@
     color: var(--k-sign-ink);
     font-size: 13px;
     border-right: 1px solid var(--k-line);
+  }
+
+  .sidebar:focus {
+    outline: none;
   }
 
   .sidebar.overlay {

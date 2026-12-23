@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { boot, cssColor, customChrome, openShopClaude } from './helpers';
+import { boot, cssColor, customChrome, openShopClaude, unhost } from './helpers';
 
 test.describe('app header', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -47,12 +47,13 @@ test.describe('app header', () => {
     await expect(page.getByTestId('home-pane')).toBeVisible();
 
     await openShopClaude(page);
+    await unhost(page);
     await expect(page.getByTestId('sidebar')).toBeVisible();
     const row = (tab: string) =>
       page.locator(`[data-testid="sidebar-session"][data-tab-id="${tab}"]`).first();
     const status = (tab: string) => row(tab).getByTestId('sidebar-session-status');
     await expect(status('shop-t1')).toHaveText('Working');
-    await expect(status('billing-t1')).toHaveText('Needs you');
+    await expect(status('billing-t1')).toHaveText('Asks you');
   });
 });
 

@@ -11,6 +11,7 @@ import {
   withTracker,
   toShopPage,
   gotoTab,
+  unhost,
 } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -126,6 +127,7 @@ test.describe('project switching', () => {
 
   test('sidebar: row states', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const row = (tab: string) => page.locator(`[data-testid="sidebar-session"][data-tab-id="${tab}"]`);
     await expect(row('billing-t1')).toHaveAttribute('data-state', 'needs');
     await expect(row('shop-t1')).toHaveAttribute('data-state', 'working');
@@ -147,14 +149,13 @@ test.describe('project switching', () => {
       }),
     );
     await expect.poll(() => activeProject(page)).toBe('billing');
-    await expect(
-      page.getByTestId('sidebar-session').filter({ hasText: 'Diagnostics' }).last(),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('diagnostics-summary')).toBeVisible();
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 
-  test('a terminal row of another project opens from Now, with its pane focused', async ({ page }) => {
+  test('a session row of another project opens from Now, with its pane focused', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     await dispatch(page, 'inbox.open');
     await expect(page.getByTestId('global-host')).toBeVisible();
     await toShopPage(page);

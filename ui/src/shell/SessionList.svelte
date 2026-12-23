@@ -10,10 +10,10 @@
   import { stateClock } from '$lib/ui/stateClock.svelte';
 
   import { openOf, shownState, wordOf } from '../views/home/lanes';
-  import { isRunRow, kindOf, tabOfRow, type HomeRow } from '../views/home/rows';
+  import { openPage, tabOfRow, type HomeRow } from '../views/home/rows';
   import { canMakeWorkItem } from '../views/work/live';
   import { columnBase, columnLanes, holdColumn, releaseColumn } from './column.svelte';
-  import { attachTab, detachTab, openColumnRow, requestCloseTab } from './nav';
+  import { attachTab, detachTab, requestCloseTab } from './nav';
   import { droppedOutside, paneDrag } from './paneDrag.svelte';
   import { focusPage, sidebar } from './sidebar-state.svelte';
   import { runStopItem, stopItems } from './stop.svelte';
@@ -47,7 +47,6 @@
       .map((l) => ({ key: l.key, name: l.project?.name ?? t('No project'), rows: openOf(l) }))
       .filter((g) => g.rows.length),
   );
-  const byId = $derived(new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, r])));
   const flat = $derived(groups.flatMap((g) => g.rows.map((r) => r.id)));
 
   let revealed: string | null = null;
@@ -86,18 +85,15 @@
   });
 
   async function open(r: HomeRow): Promise<void> {
-    const head = (r.launcher && byId.get(r.launcher)) || r;
-    if (head.id !== ui.pageRow) await openColumnRow(head);
+    if (r.id !== ui.pageRow) openPage(r);
     sidebar.overlay = false;
     await tick();
-    if (head.terminal == null) focusPage();
+    focusPage();
   }
 
-  const tabOf = (r: HomeRow) => (isRunRow(r) ? null : tabOfRow(r));
-
   function items(r: HomeRow): MenuItem[] {
-    const s = isRunRow(r) ? null : r.session;
-    const at = tabOf(r);
+    const s = r.session;
+    const at = tabOfRow(r);
     const out: MenuItem[] = [
       ...(at
         ? [
@@ -118,8 +114,8 @@
   }
 
   function select(r: HomeRow, id: string, at: { x: number; y: number }): void {
-    const s = isRunRow(r) ? null : r.session;
-    const place = tabOf(r);
+    const s = r.session;
+    const place = tabOfRow(r);
     if (s && runStopItem(id, s.id, at)) return;
     if (id === 'close' && place) void requestCloseTab(place.project, place.tab.id);
     else if (id === 'detach' && place) void detachTab(place.project, place.tab.id);
@@ -178,12 +174,9 @@
           {@const word = wordOf(r)}
           {@const text = [r.key, r.title].filter(Boolean).join(' ')}
           {@const current = r.id === ui.pageRow}
-          {@const parent = r.launcher ? byId.get(r.launcher) : undefined}
-          {@const muted = !!parent && !kindOf(r)}
-          {@const place = tabOf(r)}
-          {@const state = r.terminal ?? (word ? t(word) : '')}
-          {@const label = state
-            ? t('{title}, {project}, {state}', { title: text, project: g.name, state })
+          {@const place = tabOfRow(r)}
+          {@const label = word
+            ? t('{title}, {project}, {state}', { title: text, project: g.name, state: t(word) })
             : t('{title}, {project}', { title: text, project: g.name })}
           <li
             class:pane-over={rowOver === r.id && paneDrag.current && paneDrag.current.tabId !== place?.tab.id}
@@ -193,14 +186,9 @@
               data-nav
               class="item"
               class:active={current}
-              class:nested={!!parent}
-              class:muted
-              data-nested={!!parent || undefined}
               draggable={place ? 'true' : undefined}
               title={text}
-              aria-label={parent
-                ? `${label}, ${t('launched by {session}', { session: parent.title })}`
-                : label}
+              aria-label={label}
               aria-current={current ? 'page' : undefined}
               data-testid="sidebar-session"
               data-id={r.id}
@@ -249,9 +237,7 @@
             >
               <LineSwatch color={r.project?.color} />
               <span class="name">{text}</span>
-              {#if r.terminal != null}<span class="status" data-testid="sidebar-session-kind"
-                  >{r.terminal}</span
-                >{:else if word}<span
+              {#if word}<span
                   class="status"
                   data-testid="sidebar-session-status"
                   data-mark={STATE_MARK[shownState(r)]}>{t(word)}</span
@@ -267,14 +253,6 @@
 </ul>
 
 <style>
-  li > .item.nested {
-    padding-left: var(--k-s5);
-  }
-
-  .item.muted .name {
-    color: var(--k-sign-ink-2);
-  }
-
   li.pane-over,
   .scroll.pane-target {
     border-radius: var(--k-r-control);

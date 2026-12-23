@@ -19,7 +19,7 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 - `session-review` ready for review: **The change** diff with Claude's summary, file tabs (`12 files`, **File 2 of 12**), line comments (**Comment on this line**), keys [ ] , . C V.
 - `session-ship` the ship panel: **Approve and merge**, **Cancel the merge**, **Send failures to Claude**, **Rebase**, **Then deploy to production**, **Request changes** text with **Send back to Claude**.
 - `session-narrow` on a narrow window the side columns become tabs: Run, Workflow runs, Claude's plan, Pull request, Log.
-- `session-column` the open sessions listed in the sidebar beside the page (see Window frame): the page's row is current, a click or Enter switches page in place with focus on it.
+- `session-column` the open Claude sessions listed in the sidebar beside the page (see Window frame): the page's row is current, a click or Enter switches page in place with focus on it.
 - `session-terminal` a live Claude page shows its whole tab (the panes) in the centre; with two or more panes, or the Info drawer open, the side columns fold into tabs and the panes take the full width. Pages with something else to say first (diff and ship panel, failed, run, waiting, parked) show that first until **Open terminal**, T or choice 2 on a failed page.
 - `session-pane-only` a tab no Claude session or work item leads to (shell, editor, tool, Diagnostics, ticket or PR detail, plugin screen, web tool, exited session): header with Home button, title, project and kind word, then the panes; no status, steer or side columns.
 
@@ -44,7 +44,7 @@ Preconditions: `verify up`. Runnable: `steps/session.mjs`; tour part `session-pa
 - **Run.** `run-centre`, `run-rail`, `run-steer`, `run-decisions`, `run-findings`, `run-timeline`.
 - **Failed.** `failed-centre`, `failed-retry`, `failed-terminal`, `failed-drop`.
 - **Review and ship.** `diff-view`, `diff-files`, `diff-row`, `ship-approve`, `ship-request`.
-- **Column.** At 1440x900 `sidebar` shows beside `session-page` (a run's right column or the ship panel sits under the centre; hide the column with Meta+B or use 1600 wide for three columns). Click another `sidebar-session`: `session-page` `data-id` changes, `sidebar` stays, the page has focus. `steps/session.mjs` does this.
+- **Column.** At 1440x900 `sidebar` shows beside `session-page` (a run's right column or the ship panel sits under the centre; hide the column with Meta+B or use 1600 wide for three columns). The shop Claude hosts a run, so its page marks no row. Click a `sidebar-session`: `session-page` `data-id` changes, `sidebar` stays, the page has focus. `steps/session.mjs` does this.
 - **Back.** `session-back`: `home-pane` visible.
 
 ## Gotchas

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, contrast, cssColor, dispatch, SESSIONS, soloClaude, toShopPage } from './helpers';
+import { boot, contrast, cssColor, dispatch, SESSIONS, soloClaude, toShopPage, unhost } from './helpers';
 
 const homeIds = (page: Page) =>
   page.getByTestId('home-row').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
@@ -25,15 +25,12 @@ test.describe('the column beside a page at 1440x900', () => {
     page,
   }) => {
     await boot(page);
+    await unhost(page);
     await openHome(page, SESSIONS.shopClaude);
     await expect(column(page)).toBeVisible();
     await expect(current(page)).toHaveAttribute('data-id', SESSIONS.shopClaude);
 
-    await rows(page)
-      .and(page.locator(':not([aria-current]):not([data-nested])'))
-      .filter({ hasNot: page.getByTestId('sidebar-session-kind') })
-      .first()
-      .click();
+    await rows(page).and(page.locator(':not([aria-current])')).first().click();
     const next = (await current(page).getAttribute('data-id'))!;
     expect(next).not.toBe(SESSIONS.shopClaude);
     await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', next);
@@ -47,21 +44,23 @@ test.describe('the column beside a page at 1440x900', () => {
     );
   });
 
-  test("the column's rows are Home's open rows in Home's order, terminals included", async ({ page }) => {
+  test("the column's rows are Home's open Claude sessions, in Home's order", async ({ page }) => {
     await boot(page);
+    await unhost(page);
     await dispatch(page, 'overview.open');
     await expect(page.getByTestId('home-row').first()).toBeVisible();
     const home = await homeIds(page);
     await openHome(page, SESSIONS.shopClaude);
     const ids = await rows(page).evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id!));
-    expect(ids.length).toBeGreaterThan(4);
+    expect(ids).toHaveLength(3);
     expect(home.filter((id) => ids.includes(id))).toEqual(ids);
     await expect(column(page)).toHaveAttribute('aria-label', 'Sessions');
   });
 
   test('absent on the Home list and in Settings', async ({ page }) => {
     await boot(page);
-    await expect(page.getByTestId('sidebar-session')).toHaveCount(14);
+    await unhost(page);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(3);
     await dispatch(page, 'overview.open');
     await expect(column(page)).toHaveCount(0);
     await dispatch(page, 'settings.open', { section: 'general' });
@@ -91,10 +90,11 @@ test.describe('the column beside a page at 1440x900', () => {
     await page.reload();
     await expect(column(page)).toHaveCount(0);
     await toShopPage(page);
+    await unhost(page);
     await expect(page.getByTestId('workspace')).toBeVisible();
     await expect(column(page)).toHaveCount(0);
     await page.keyboard.press('Control+Shift+B');
-    await expect(page.getByTestId('sidebar-session')).toHaveCount(14);
+    await expect(page.getByTestId('sidebar-session')).toHaveCount(3);
   });
 
   test('dragged to its 360px maximum the column never takes the page under 1100px', async ({ page }) => {
@@ -111,22 +111,13 @@ test.describe('the column beside a page at 1440x900', () => {
     page,
   }) => {
     await boot(page);
+    await unhost(page);
     await openHome(page, SESSIONS.shopClaude);
     await page.getByTestId('session-page').focus();
     for (let i = 0; i < 4 && (await column(page).locator(':focus').count()) === 0; i += 1)
       await page.keyboard.press('Shift+Tab');
     await expect(column(page).locator(':focus')).toHaveCount(1);
-    const at = await rows(page).evaluateAll((l) =>
-      l.findIndex((_, i) => {
-        const next = l[i + 1];
-        return (
-          !!next &&
-          !next.hasAttribute('data-nested') &&
-          !next.querySelector('[data-testid="sidebar-session-kind"]')
-        );
-      }),
-    );
-    await rows(page).nth(at).focus();
+    await rows(page).first().focus();
     await page.keyboard.press('ArrowDown');
     const target = (await page.evaluate(() => (document.activeElement as HTMLElement).dataset.id))!;
     await page.keyboard.press('Enter');
@@ -142,6 +133,7 @@ test.describe('the column under 1300px', () => {
     page,
   }) => {
     await boot(page);
+    await unhost(page);
     await openHome(page, SESSIONS.shopClaude);
     await expect(column(page)).toHaveCount(0);
     const before = (await page.getByTestId('session-page').boundingBox())!;
