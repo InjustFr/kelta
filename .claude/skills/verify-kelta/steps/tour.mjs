@@ -123,7 +123,7 @@ export default async ({ page, shot, calls, expect }) => {
   await part('session-pages', async () => {
     await openRow(SHOP_CLAUDE);
     await expect(T('session-status')).toContainText('Working');
-    await expect(T('session-steer')).toBeVisible();
+    await expect(T('session-left')).toHaveCount(0);
     await snap('session-plain-working');
     await key('Escape');
     await openRow('wf_r3a7b8c9d');

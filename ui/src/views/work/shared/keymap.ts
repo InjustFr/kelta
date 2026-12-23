@@ -160,7 +160,6 @@ export interface SessionSurface {
   toShip: boolean;
   shippable: boolean;
   plain: boolean;
-  steering: boolean;
   review: boolean;
   failed: boolean;
   droppable: boolean;
@@ -181,7 +180,6 @@ export const sessionKeys = (s: SessionSurface): ListKey[] => [
       ? bound(msg('Write to Claude'), 'lane.reply')
       : []),
   ...(s.shippable ? bound(msg('Ship'), 'page.ship') : []),
-  ...(s.plain ? bound(msg('Pause or continue Claude'), 'page.pause') : []),
   ...(s.plain ? bound(msg('Full diff'), 'lane.diff') : []),
   ...(s.review
     ? [
@@ -198,13 +196,5 @@ export const sessionKeys = (s: SessionSurface): ListKey[] => [
   ...bound(msg('New work'), 'page.new'),
   ...bound(msg('Undo, or cancel the merge'), 'page.undo'),
   ...bound(msg('Stop session'), 'session.stop'),
-  ...(s.steering
-    ? ([
-        ['enter', msg('Send note, in the steer field')],
-        ['mod+enter', msg('Redirect, in the steer field')],
-        ['shift+enter', msg('New line, in the steer field')],
-      ] as ListKey[])
-    : s.reply
-      ? ([['enter', msg('Send, in the reply field')]] as ListKey[])
-      : []),
+  ...(s.reply ? ([['enter', msg('Send, in the reply field')]] as ListKey[]) : []),
 ];

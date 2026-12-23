@@ -20,20 +20,10 @@
     working: boolean;
     focus: boolean;
     onleave: () => void;
-    onsent?: () => void;
     reply?: boolean;
     draft?: string;
   }
-  let {
-    session,
-    message,
-    working,
-    focus,
-    onleave,
-    onsent,
-    reply = true,
-    draft = $bindable(''),
-  }: Props = $props();
+  let { session, message, working, focus, onleave, reply = true, draft = $bindable('') }: Props = $props();
 
   const AWAY_MS = 120_000;
   const DWELL_MS = 3000;
@@ -155,7 +145,6 @@
       numbered={false}
       placeholder={working ? t('Write to Claude while it works') : undefined}
       {onleave}
-      {onsent}
       bind:draft
     />
   {:else}
