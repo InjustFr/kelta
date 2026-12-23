@@ -1,10 +1,13 @@
+<script module lang="ts">
+  const drafts = $state<Record<string, string>>({});
+</script>
+
 <script lang="ts">
   import type { SessionInfo } from '$lib/gen';
   import { t } from '$lib/i18n/index.svelte';
   import { Button } from '$lib/ui';
 
   import ClaudeCentre from './ClaudeCentre.svelte';
-  import { draftOf, setDraft } from './plainSteer.svelte';
 
   interface Props {
     session: SessionInfo;
@@ -12,34 +15,16 @@
     held: string | null;
     said: string | null;
     focus: boolean;
-    paused: boolean;
     asks: boolean;
     changes: string | null;
     next: string | null;
     onleave: () => void;
-    onsent: () => void;
-    onresume: () => void;
     onship?: () => void;
     onnext: () => void;
     onfull?: () => void;
   }
-  let {
-    session,
-    heading,
-    held,
-    said,
-    focus,
-    paused,
-    asks,
-    changes,
-    next,
-    onleave,
-    onsent,
-    onresume,
-    onship,
-    onnext,
-    onfull,
-  }: Props = $props();
+  let { session, heading, held, said, focus, asks, changes, next, onleave, onship, onnext, onfull }: Props =
+    $props();
 </script>
 
 <section class="turn" aria-labelledby="turn-heading" data-testid="session-turn">
@@ -48,7 +33,7 @@
     {#if held}<span class="held k-num">{held}</span>{/if}
   </h2>
   {#if !said}<p class="muted">
-      {asks || paused ? t('No message from Claude yet.') : t('Claude ended its turn without a message.')}
+      {asks ? t('No message from Claude yet.') : t('Claude ended its turn without a message.')}
     </p>{/if}
   <ClaudeCentre
     {session}
@@ -56,13 +41,9 @@
     working={false}
     {focus}
     {onleave}
-    {onsent}
-    bind:draft={() => draftOf(session.id), (v) => setDraft(session.id, v)}
+    bind:draft={() => drafts[session.id] ?? '', (v) => (drafts[session.id] = v)}
   />
   <div class="buttons">
-    {#if paused}
-      <Button size="sm" data-testid="session-continue" onclick={onresume}>{t('Continue')}</Button>
-    {/if}
     {#if onship}
       <Button size="sm" data-testid="session-ship-open" onclick={onship}
         >{t('Looks done, open review')}</Button

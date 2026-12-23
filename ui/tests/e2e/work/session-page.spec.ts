@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { activeProject, boot, callsOf, dispatch, hostClaude, SESSIONS } from '../shell/helpers';
+import {
+  activeProject,
+  boot,
+  callsOf,
+  dispatch,
+  hostClaude,
+  SESSIONS,
+  linkPr,
+  yourTurn,
+} from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -213,36 +222,32 @@ test('the session title carries the wide display face; the meta line stays at 10
   await expect(page.locator('[data-testid="session-page"] .meta').first()).toHaveCSS('font-stretch', '100%');
 });
 
-test('R steers a working Claude: Esc keeps the draft, ↩ pastes it into its terminal', async ({ page }) => {
-  await boot(page);
-  await openPage(page, SESSIONS.shopClaude);
-  await expect(page.getByTestId('session-activity')).toHaveText('Editing src/rate_limit.rs');
-  const reply = page.getByTestId('steer-field');
-  await expect(reply).toHaveAttribute('placeholder', 'Write to Claude while it works');
-  await page.keyboard.press('r');
-  await expect(reply).toBeFocused();
-  await page.keyboard.type('Keep the default');
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('session-page')).toBeFocused();
-  await page.keyboard.press('r');
-  await expect(reply).toHaveValue('Keep the default');
-  await page.keyboard.press('Enter');
-  await expect
-    .poll(() => writes(page, SESSIONS.shopClaude))
-    .toEqual(['\x1b[200~Keep the default\x1b[201~', '\r']);
-});
-
-test('after R on a working page, Esc leaves the field, R finds the draft, Esc Esc goes Home with the row selected', async ({
+test('a working Claude in an external terminal shows its activity, with no field, columns or R', async ({
   page,
 }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
+  await expect(page.getByTestId('session-activity')).toHaveText('Editing src/rate_limit.rs');
+  for (const id of ['session-left', 'session-aside', 'session-reply', 'claude-reply'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByTestId('key-footer')).not.toContainText(/Write to Claude|Pause/);
   await page.keyboard.press('r');
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  expect(await writes(page, SESSIONS.shopClaude)).toEqual([]);
+});
+
+test('on a Your turn page Esc leaves the reply box, R finds the draft, Esc Esc goes Home on the row', async ({
+  page,
+}) => {
+  await boot(page);
+  await openPage(page, SESSIONS.shopClaude);
+  await yourTurn(page);
+  await expect(page.getByTestId('claude-reply')).toBeFocused();
   await page.keyboard.type('Keep the default');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-page')).toBeFocused();
   await page.keyboard.press('r');
-  await expect(page.getByTestId('steer-field')).toHaveValue('Keep the default');
+  await expect(page.getByTestId('claude-reply')).toHaveValue('Keep the default');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('home-listbox')).toBeFocused();
@@ -291,16 +296,19 @@ test('a Your turn session opens with the reply box focused under its last messag
 test.describe('at 900x600', () => {
   test.use({ viewport: { width: 900, height: 600 } });
 
-  test('R from the Log tab selects the Session tab and focuses the steer field', async ({ page }) => {
+  test('R from the Pull request tab selects the Session tab and focuses the reply box', async ({ page }) => {
     await boot(page);
+    await linkPr(page);
     await openPage(page, SESSIONS.shopClaude);
-    await page.getByRole('tab', { name: 'Log', exact: true }).click();
+    await yourTurn(page);
+    await expect(page.getByTestId('claude-reply')).toBeFocused();
+    await page.getByRole('tab', { name: 'Pull request', exact: true }).click();
     await page.keyboard.press('r');
     await expect(page.getByRole('tab', { name: 'Session', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(page.getByTestId('steer-field')).toBeFocused();
+    await expect(page.getByTestId('claude-reply')).toBeFocused();
   });
 
   test('no breadcrumb line: the page header sits under the app header and Esc returns Home on the row', async ({
@@ -422,9 +430,7 @@ test('the strip note keeps its since-time visible: first in the note at 1100x700
 test('while Claude works Ship is not the primary, and P opens the ship sheet (#875)', async ({ page }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
-  const ship = page.getByTestId('story-pr-ship');
-  await expect(ship).toBeVisible();
-  await expect(ship).not.toHaveClass(/\bprimary\b/);
+  await expect(page.getByTestId('story-pr-ship')).toHaveCount(0);
   await expect(page.getByTestId('key-footer').getByText('Ship', { exact: true })).toBeVisible();
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog', { name: /^Ship/ })).toBeVisible();
@@ -471,7 +477,7 @@ test('a session that launches a run stays itself: its page does not switch to th
   await expect(page.getByTestId('run-rail')).toHaveCount(0);
 });
 
-test('? lists the keys of the session page, but is typed in the steer field (#876)', async ({ page }) => {
+test('? lists the keys of the session page, but is typed in the reply box (#876)', async ({ page }) => {
   await boot(page);
   await openPage(page, SESSIONS.shopClaude);
   await page.keyboard.press('?');
@@ -483,7 +489,8 @@ test('? lists the keys of the session page, but is typed in the steer field (#87
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('session-page')).toBeFocused();
-  const field = page.getByTestId('steer-field');
+  await yourTurn(page);
+  const field = page.getByTestId('claude-reply');
   await field.press('?');
   await expect(field).toHaveValue('?');
   await expect(dialog).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, dispatch, hostClaude, SESSIONS } from '../shell/helpers';
+import { boot, dispatch, hostClaude, SESSIONS, yourTurn } from '../shell/helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -199,7 +199,8 @@ test('a reply typed on one session page never follows an arrival toast Open to a
   await boot(page);
   await quiet(page);
   await openPage(page, SESSIONS.shopClaude);
-  await page.getByTestId('steer-field').fill('text for shop');
+  await yourTurn(page);
+  await page.getByTestId('claude-reply').fill('text for shop');
   await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
   const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
   await toast.getByRole('button', { name: 'Open' }).click();
@@ -214,7 +215,8 @@ test('focus in the reply field moves to the page root when an arrival toast Open
   await boot(page);
   await quiet(page);
   await openPage(page, SESSIONS.shopClaude);
-  await page.getByTestId('steer-field').focus();
+  await yourTurn(page);
+  await page.getByTestId('claude-reply').focus();
   await ask(page, REVIEW, 'Use Redis or in-memory?', ['Redis', 'In-memory']);
   const toast = page.getByTestId('toasts').locator('.k-toast', { hasText: 'Needs you:' });
   await toast.getByRole('button', { name: 'Open' }).click();

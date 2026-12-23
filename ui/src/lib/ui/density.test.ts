@@ -10,6 +10,7 @@ it('every compact media query is one of the three', () => {
     .filter((f) => /\.(svelte|css)$/.test(f))
     .flatMap((f) => readFileSync(join('src', f), 'utf8').match(/@media[^{]*\b(?:699|1099)px[^{]*/g) ?? [])
     .map((q) => q.trim());
-  expect(found.length).toBeGreaterThanOrEqual(6);
-  expect(new Set(found)).toEqual(new Set([COMPACT, COMPACT_WIDTH, COMPACT_HEIGHT].map((q) => `@media ${q}`)));
+  expect(found.length).toBeGreaterThanOrEqual(5);
+  const allowed = [COMPACT, COMPACT_WIDTH, COMPACT_HEIGHT].map((q) => `@media ${q}`);
+  expect(found.filter((q) => !allowed.includes(q))).toEqual([]);
 });

@@ -15,6 +15,7 @@ import {
   reviews,
   sessions,
   settings,
+  tickets,
   ui,
   work,
   workflowRuns,
@@ -23,7 +24,6 @@ import {
 import { shownState, stateTime, wordOf } from '../home/lanes';
 import { homeRows } from '../home/rows';
 import SessionPage from './SessionPage.svelte';
-import { paused, redirecting } from './plainSteer.svelte';
 import { beginSteer, pendingOf } from './steer.svelte';
 
 let mock: MockControls;
@@ -92,20 +92,13 @@ describe('Session page (work_item pane)', () => {
     );
   });
 
-  it('a working Claude: its plan 3 of 5 done on the left, its activity and a steer box in the centre', async () => {
+  it('a working host Claude: its activity in the centre, no plan, no steer box', async () => {
     await workflowRuns.load();
     await hostClaude('0199a6b2-0000-7000-8000-000000000001');
     mount('0199a6b2-0000-7000-8000-000000000001');
-    const list = await screen.findByTestId('session-task-list');
-    expect(list.querySelectorAll('li')).toHaveLength(5);
-    expect(screen.getByTestId('session-tasks').querySelector('summary')!.textContent).toMatch(
-      /Claude's plan\s*3 of 5 done/,
-    );
-    expect(list.querySelector('li[aria-current="step"]')!.textContent).toContain(
-      'Cover the burst case in rate_limit_test.rs',
-    );
-    expect(screen.getByTestId('session-activity').textContent).toBe('Editing src/rate_limit.rs');
-    expect(screen.getByPlaceholderText('Write to Claude while it works')).toBeTruthy();
+    expect((await screen.findByTestId('session-activity')).textContent).toBe('Editing src/rate_limit.rs');
+    expect(screen.queryByTestId('session-task-list')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByTestId('strip-map').querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
   });
 
@@ -115,6 +108,7 @@ describe('Session page (work_item pane)', () => {
     await sessions.load();
     const uuid = mock.state.sessions.find((x) => x.id === id)!.claude!.session_uuid;
     const live = mock.state.workflowRuns.find((r) => r.session_uuid === uuid)!;
+    await tickets.loadDetail(work.get(mock.state.sessions.find((x) => x.id === id)!.work_item_id!)!.ticket!);
     mock.state.workflowRuns = mock.state.workflowRuns.filter((r) => r.session_uuid !== uuid);
     await workflowRuns.load();
     mount(id);
@@ -350,120 +344,108 @@ describe('Session page (work_item pane)', () => {
       expect(last.run_id).toBe('wf_successor2');
     });
 
-    it("a session that only carries a run keeps today's page", async () => {
+    it('a session that only carries a run keeps the plain page', async () => {
       await workflowRuns.load();
       mount('0199a6b2-0000-7000-8000-000000000001');
-      await fireEvent.click(await screen.findByRole('tab', { name: /plan/ }));
-      await screen.findByTestId('session-task-list');
+      await screen.findByTestId('session-centre');
       expect(screen.queryByTestId('run-aside')).toBeNull();
       expect(screen.queryByTestId('run-rail')).toBeNull();
       expect(detailCalls()).toHaveLength(0);
     });
   });
 
-  describe('a plain session page (#902)', () => {
+  describe('a plain session page (#902, #991)', () => {
     const WORKING = '0199a6b2-0000-7000-8000-000000000001';
-    const PASTE = (text: string) => `\x1b[200~${text}\x1b[201~`;
-    const writes = () =>
-      mock.calls
-        .filter((c) => c.cmd === 'session_write')
-        .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data));
     const first = () => mock.state.sessions.find((x) => x.id === WORKING)!;
-    beforeEach(async () => {
-      vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
-      paused.clear();
-      redirecting.clear();
-      await hostClaude(WORKING);
-    });
-
-    it('working: the steer field with its buttons, the activity, the aside and the left rail', async () => {
-      await work.refreshStatus();
-      mount(WORKING);
-      const field = await screen.findByRole('textbox', { name: 'Write to Claude' });
-      expect(field.tagName).toBe('TEXTAREA');
-      for (const name of ['Send note', 'Redirect', 'Pause'])
-        expect(screen.getByRole('button', { name })).toBeTruthy();
+    const linked = () => mock.state.work.find((w) => w.id === first().work_item_id)!;
+    const footer = () => screen.getByTestId('key-footer').textContent;
+    const noColumns = () => {
+      for (const id of ['session-left', 'session-aside', 'session-ship'])
+        expect(screen.queryByTestId(id)).toBeNull();
+    };
+    const noWriting = () => {
       expect(screen.queryByTestId('session-reply')).toBeNull();
-      expect(screen.getByText('What Claude is doing')).toBeTruthy();
-      expect(screen.getByText('Activity, newest first')).toBeTruthy();
-      const aside = screen.getByTestId('session-aside');
-      expect(within(aside).getByText('What you asked for')).toBeTruthy();
-      expect(within(aside).getByText('How to steer')).toBeTruthy();
-      expect(screen.getByTestId('session-tests').textContent).toContain('Tests Claude ran');
-      expect(screen.getByTestId('session-changed').textContent).toContain('Changed so far');
+      for (const name of ['Write to Claude', 'Send note', 'Redirect', 'Pause'])
+        expect(screen.queryByRole('button', { name })).toBeNull();
+    };
+    beforeEach(() => {
+      vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
+      Object.assign(linked(), { pr_url: null });
+      linked().steps.forEach((s) => (s.status = 'done'));
     });
 
-    it('Enter sends a note, Shift+Enter adds a line, Mod+Enter redirects, Esc keeps the draft', async () => {
+    it('a live Claude in Kelta with a task list and changed files: header and terminal only', async () => {
+      await work.load();
+      await work.refreshStatus();
+      expect(first().claude!.tasks.length).toBeGreaterThan(0);
       mount(WORKING);
-      const field = (await screen.findByRole('textbox', { name: 'Write to Claude' })) as HTMLTextAreaElement;
-      await fireEvent.input(field, { target: { value: 'look at auth' } });
-      await fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
-      expect(writes()).toEqual([]);
-      await fireEvent.keyDown(field, { key: 'Escape' });
-      expect(field.value).toBe('look at auth');
-      await fireEvent.keyDown(field, { key: 'Enter' });
-      await waitFor(() => expect(writes()).toEqual([PASTE('look at auth'), '\r']));
-      expect(field.value).toBe('');
-      await fireEvent.input(field, { target: { value: 'do b' } });
-      await fireEvent.keyDown(field, { key: 'Enter', metaKey: true });
-      await waitFor(() => expect(writes().slice(2)).toEqual(['\x1b', PASTE('do b'), '\r']));
+      await screen.findAllByTestId('terminal-pane');
+      noColumns();
+      noWriting();
+      expect(screen.getByTestId('session-stop')).toBeTruthy();
+      expect(footer()).not.toMatch(/Write to Claude|Pause/);
     });
 
-    it('idle: no Your turn word, the panel, no header field, no Redirect or Pause', async () => {
-      first().status = 'waiting_user';
-      await sessions.load();
+    it('working in an external terminal: activity, Stop and Open terminal, nothing to type in', async () => {
+      await hostClaude(WORKING);
+      await work.load();
       mount(WORKING);
-      const panel = await screen.findByTestId('session-turn');
-      expect(screen.getByTestId('session-status').textContent).not.toMatch(/Your turn/);
-      expect(panel.textContent).not.toMatch(/Your turn/);
-      expect(screen.getByTestId('claude-reply')).toBeTruthy();
-      expect(screen.queryByTestId('steer-field')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Redirect' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+      await screen.findByText('What Claude is doing');
+      noColumns();
+      noWriting();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(screen.getByTestId('session-stop')).toBeTruthy();
+      expect(screen.getByTestId('session-terminal')).toBeTruthy();
+      expect(footer()).not.toMatch(/Write to Claude|Pause/);
     });
 
-    it('the footer follows the focus: Pause on the page, the field keys in the field, Continue after Pause', async () => {
-      await eventsSubscribe(applyUiEvent);
-      mount(WORKING);
-      const field = await screen.findByRole('textbox', { name: 'Write to Claude' });
-      const footer = () => screen.getByTestId('key-footer').textContent;
-      expect(footer()).toContain('Pause');
-      await fireEvent.focusIn(field);
-      for (const label of ['Send note', 'Redirect', 'New line', 'Leave the field, draft kept'])
-        expect(footer()).toContain(label);
-      await fireEvent.focusOut(field);
-      await fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
-      await waitFor(() => expect(writes()).toEqual(['\x1b']));
-      mock.emit({
-        type: 'session.updated',
-        session: { ...structuredClone(first()), status: 'waiting_user', last_output_ms: Date.now() },
-      });
-      expect((await screen.findByTestId('session-turn-heading')).textContent).toBe('Paused');
-      await fireEvent.focusOut(screen.getByTestId('claude-reply'));
-      expect(footer()).toContain('Continue');
-      await fireEvent.click(screen.getByTestId('session-continue'));
-      await waitFor(() => expect(writes().slice(1)).toEqual([PASTE('continue'), '\r']));
-      await waitFor(() => expect(screen.queryByTestId('session-continue')).toBeNull());
-    });
-
-    it('asking: the word is Asks you and the reply panel stays', async () => {
+    it('waiting without a terminal on screen: the reply box stays, no columns, no header button', async () => {
+      await hostClaude(WORKING);
       first().status = 'needs_input';
       await sessions.load();
+      await work.load();
       mount(WORKING);
       await screen.findByTestId('session-turn');
       expect(screen.getByTestId('session-status').textContent).toMatch(/^Asks you/);
       expect(screen.getByTestId('session-turn-heading').textContent).toBe('Asks you');
+      expect(screen.getByTestId('claude-reply')).toBeTruthy();
+      noColumns();
+      noWriting();
     });
 
-    it('without an item and a first prompt there is nothing asked for and no changes', async () => {
+    it('steps that never ran keep no Log: no left column', async () => {
+      linked().steps.forEach((s) => (s.status = 'pending'));
+      await work.load();
+      mount(WORKING);
+      await screen.findAllByTestId('terminal-pane');
+      noColumns();
+    });
+
+    it('a pull request or a failed step keeps its section', async () => {
+      linked().pr_url = 'https://github.com/acme/shop/pull/9';
+      await work.load();
+      const view = mount(WORKING);
+      await fireEvent.click(await screen.findByRole('tab', { name: 'Pull request' }));
+      await screen.findByTestId('story-pr');
+      expect(screen.queryByRole('tab', { name: 'Log' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: /plan/ })).toBeNull();
+      view.unmount();
+      linked().pr_url = null;
+      linked().steps[0]!.status = 'failed';
+      await work.load();
+      mount(WORKING);
+      await fireEvent.click(await screen.findByRole('tab', { name: 'Log' }));
+      await screen.findByTestId('story-log');
+    });
+
+    it('without an item there are no changes', async () => {
+      await hostClaude(WORKING);
       const s = first();
       s.work_item_id = null;
-      s.claude = { ...s.claude!, first_prompt: null };
       s.status = 'waiting_user';
       await sessions.load();
       mount(WORKING);
       await screen.findByTestId('session-turn');
-      expect(screen.queryByText('What you asked for')).toBeNull();
       expect(screen.queryByText('What changed')).toBeNull();
       expect(screen.queryByText('Looks done, open review')).toBeNull();
       expect(screen.queryByText('Full diff')).toBeNull();
@@ -474,7 +456,6 @@ describe('Session page (work_item pane)', () => {
     const live = () => mock.state.sessions.find((x) => x.id === LIVE)!;
     beforeEach(() => {
       vi.spyOn(workflowRuns, 'watch').mockReturnValue(() => {});
-      paused.clear();
     });
 
     it('a live Claude in Kelta shows its terminal in the centre, not the summary', async () => {
@@ -575,24 +556,12 @@ describe('Session page (work_item pane)', () => {
       expect((await screen.findAllByTestId('terminal-pane')).length).toBeGreaterThan(0);
     });
 
-    it('paused: the header says Paused and Continue sends continue; Looks done opens the review', async () => {
+    it('waiting in place offers Looks done, open review', async () => {
       live().status = 'waiting_user';
       await sessions.load();
       mount(LIVE);
       await screen.findAllByTestId('terminal-pane');
       expect(screen.getByTestId('session-ship-open')).toBeTruthy();
-      await fireEvent.click(screen.getByRole('tab', { name: 'Tests and changes' }));
-      expect(screen.getByTestId('session-changed')).toBeTruthy();
-      paused.add(LIVE);
-      expect((await screen.findByTestId('session-status')).textContent).toMatch(/^Paused/);
-      await fireEvent.click(screen.getByTestId('session-continue'));
-      await waitFor(() =>
-        expect(
-          mock.calls
-            .filter((c) => c.cmd === 'session_write')
-            .map((c) => new TextDecoder().decode((c.args as { data: Uint8Array }).data)),
-        ).toContain('\x1b[200~continue\x1b[201~'),
-      );
     });
 
     it('the Back button is at the left of the header and leaves the page', async () => {

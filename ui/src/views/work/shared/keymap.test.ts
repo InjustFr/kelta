@@ -85,7 +85,6 @@ describe('page key panels (#876)', () => {
       toShip: false,
       shippable: false,
       plain: false,
-      steering: false,
       review: false,
       failed: false,
       droppable: false,
@@ -99,6 +98,5 @@ describe('page key panels (#876)', () => {
     );
     expect(labels({ ...off, reply: false })).not.toContain('Send, in the reply field');
     expect(labels({ ...off, review: true })).toContain('Comment on line');
-    expect(labels({ ...off, steering: true })).toContain('Redirect, in the steer field');
   });
 });

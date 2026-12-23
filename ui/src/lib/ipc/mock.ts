@@ -1182,7 +1182,6 @@ export function createMockTransport(options: MockOptions = {}): {
               files_touched: [],
               hooks_active: true,
               tasks: [],
-              tests: [],
             }
           : null,
       editor: kind.type === 'editor' ? { adapter: kind.adapter, socket: null } : null,

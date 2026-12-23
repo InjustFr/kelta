@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, clippedText, dispatch, SESSIONS, soloClaude } from '../shell/helpers';
+import { boot, clippedText, dispatch, linkPr, SESSIONS, soloClaude } from '../shell/helpers';
 
 const RUN = 'wf_f6a7b8c9';
 
@@ -74,25 +74,6 @@ test('at 900x600 a failed run shows Retry and Open terminal unscrolled, and the 
   expect(await page.getByTestId('session-centre').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
 
-test('at 900x600 the steer box shows its whole placeholder', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 600 });
-  await boot(page);
-  await open(page, SESSIONS.shopClaude);
-  const reply = page.getByTestId('steer-field');
-  await expect(reply).toHaveAttribute('placeholder', 'Write to Claude while it works');
-  expect(
-    await reply.evaluate((e: HTMLTextAreaElement) => {
-      const s = getComputedStyle(e);
-      const c = document.createElement('canvas').getContext('2d')!;
-      c.font = s.font;
-      return (
-        c.measureText(e.placeholder).width <=
-        e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
-      );
-    }),
-  ).toBe(true);
-});
-
 for (const width of [1100, 1440]) {
   for (const [name, [id, setup]] of Object.entries(PAGES)) {
     test(`at ${width} the ${name} page has no empty column`, async ({ page }) => {
@@ -101,7 +82,7 @@ for (const width of [1100, 1440]) {
       await setup(page);
       await open(page, id);
       await expect(page.getByTestId('session-ship')).toHaveCount(0);
-      const aside = page.getByTestId('run-aside').or(page.getByTestId('session-aside'));
+      const aside = page.getByTestId('run-aside');
       const last = (await aside.count()) ? aside : page.getByTestId('session-centre');
       const c = (await last.boundingBox())!;
       const p = (await page.getByTestId('session-page').boundingBox())!;
@@ -157,6 +138,7 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await boot(page);
+    await linkPr(page);
     await open(page, SESSIONS.shopClaude);
     const strip = page.getByTestId('strip-map');
     expect((await strip.boundingBox())!.height).toBe(40);
@@ -167,11 +149,11 @@ for (const [width, height] of [
     expect(named).toBeLessThanOrEqual(3);
     expect(await strip.locator('li').count()).toBeGreaterThan(named);
     await expect(page.getByTestId('session-left')).toBeHidden();
-    await page.getByRole('tab', { name: 'Log' }).click();
+    await page.getByRole('tab', { name: 'Pull request' }).click();
     await expect(page.getByTestId('session-left')).toBeVisible();
     await expect(page.getByTestId('session-centre')).toBeHidden();
     await page.getByRole('tab', { name: 'Session' }).click();
-    await expect(page.getByTestId('steer-field')).toBeVisible();
+    await expect(page.getByTestId('session-centre')).toBeVisible();
     expect(await clippedText(page, 'session-page')).toEqual([]);
   });
 }
@@ -182,6 +164,7 @@ test('at 1600x680 the session page keeps its left column beside the centre, no t
   await page.setViewportSize({ width: 1600, height: 680 });
   await boot(page);
   await soloClaude(page);
+  await linkPr(page);
   await open(page, SESSIONS.shopClaude);
   const strip = page.getByTestId('strip-map');
   expect((await strip.boundingBox())!.height).toBe(40);

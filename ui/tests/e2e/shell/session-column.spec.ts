@@ -68,31 +68,26 @@ test.describe('the column beside a page at 1440x900', () => {
     await expect(column(page)).toHaveCount(0);
   });
 
-  test('a working plain session keeps a 1100px page and a 624px centre; the aside sits under it', async ({
+  test('a working plain session keeps a 1100px page, and its terminal takes the page width', async ({
     page,
   }) => {
     await boot(page);
     await soloClaude(page);
     await openHome(page, SESSIONS.shopClaude);
     expect(await widthOf(page, 'session-page')).toBeGreaterThanOrEqual(1100);
-    expect(await widthOf(page, 'session-centre')).toBeGreaterThanOrEqual(624);
-    const centre = (await page.getByTestId('session-centre').boundingBox())!;
-    const aside = (await page.getByTestId('session-aside').boundingBox())!;
-    expect(aside.y).toBeGreaterThanOrEqual(centre.y + centre.height - 1);
+    await expect(page.getByTestId('session-left')).toHaveCount(0);
+    await expect(page.getByTestId('session-aside')).toHaveCount(0);
+    expect(await widthOf(page, 'session-centre')).toBe(await widthOf(page, 'session-page'));
   });
 
-  test('hiding the column brings the three columns back; it stays hidden after a reload', async ({
-    page,
-  }) => {
+  test('hiding the column widens the page; it stays hidden after a reload', async ({ page }) => {
     await boot(page);
     await soloClaude(page);
     await openHome(page, SESSIONS.shopClaude);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+Shift+B');
     await expect(column(page)).toHaveCount(0);
-    const centre = (await page.getByTestId('session-centre').boundingBox())!;
-    const aside = (await page.getByTestId('session-aside').boundingBox())!;
-    expect(aside.x).toBeGreaterThanOrEqual(centre.x + centre.width - 1);
+    expect(await widthOf(page, 'session-centre')).toBe(1440);
     await page.reload();
     await expect(column(page)).toHaveCount(0);
     await toShopPage(page);

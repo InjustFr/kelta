@@ -21,8 +21,11 @@ export default async ({ page, shot, calls, expect }) => {
   await shot('1b-switched');
   await page.locator(`[data-testid="sidebar-session"][data-id="${SHOP_CLAUDE}"]`).click();
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', SHOP_CLAUDE);
-  await page.getByTestId('steer-field').fill('use the ledger');
-  await page.getByTestId('steer-note').click();
+  for (const id of ['session-left', 'session-aside', 'session-reply'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.keyboard.press('t');
+  await expect(page.getByTestId('session-page').locator('.xterm-helper-textarea').first()).toBeFocused();
+  await page.keyboard.type('use the ledger');
   const sent = async () =>
     (await calls())
       .filter((c) => c.cmd === 'session_write' && c.args.id === SHOP_CLAUDE)
