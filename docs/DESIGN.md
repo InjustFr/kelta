@@ -56,7 +56,7 @@ The Signal palette (#649): a graphite-green ground; amber (`--signal`) only for 
 | `--fail` | `#c40f2d` | `#ff5f4f` | failure text and marks |
 | `--focus` | `var(--ink-1)` | `var(--ink-1)` | focus ring |
 | `--diff-add-bg` | `#dcefe2` | `#13261e` | added lines, diffs only |
-| `--diff-add-mark` | `#17783f` | `#5fd08a` | added marks and counts, diffs only |
+| `--diff-add-mark` | `#146c38` | `#5fd08a` | added marks and counts, diffs only |
 | `--diff-del-bg` | `#f8e1de` | `#2c1614` | removed lines |
 | `--diff-del-mark` | `#b3261e` | `#ff8a7a` | removed marks and counts |
 | `--line-teal` | `#00897b` | `#2ec8b8` | project line colour |
