@@ -2159,6 +2159,10 @@ test('runs a session launched sit muted right under it, in no group, and open th
       .locator('.title')
       .evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft));
   expect(await indent('wf_n1')).toBeGreaterThan(await indent(LAUNCHER));
+  const trunk = (id: string) => row(page, id).locator('path').first();
+  await expect(trunk(LAUNCHER)).toHaveAttribute('d', 'M8 0V52');
+  await expect(trunk('wf_n2')).toHaveAttribute('d', 'M8 0V52M8 0L20 12V52');
+  await expect(trunk('wf_n1')).toHaveAttribute('d', 'M8 0V52M20 0V29l2 2');
   const dim = (id: string) =>
     row(page, id).evaluate((e) => [
       getComputedStyle(e.querySelector('.lead')!).opacity,
