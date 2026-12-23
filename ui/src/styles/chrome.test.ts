@@ -61,6 +61,7 @@ describe('chrome', () => {
       'views/home/HomePane.svelte',
       'views/home/LaneRow.svelte',
       'views/session/SessionPage.svelte',
+      'views/session/SessionRuns.svelte',
       'views/session/ShipPanel.svelte',
       'views/session/StripMap.svelte',
       'views/session/YourTurn.svelte',
