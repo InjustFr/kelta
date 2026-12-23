@@ -61,6 +61,8 @@ beforeEach(async () => {
   const created = createMockTransport();
   mock = created.controls;
   setTransport(created.transport);
+  for (const s of mock.state.sessions)
+    if (s.id === SHOP_CLAUDE || s.id === BILLING_CLAUDE) s.hosts_run = false;
   layout.byProject = {};
   reviews.lists = {};
   ui.view = 'overview';
@@ -86,9 +88,9 @@ describe('projects', () => {
     expect(calls('project_activate')).toHaveLength(1);
   });
 
-  it('cycleTab walks the column rows across projects, skips nested ones, wraps at both ends', async () => {
+  it('cycleTab walks the column rows across projects, wraps at both ends', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
-    const rows = () => columnRows().filter((r) => !r.launcher);
+    const rows = () => columnRows();
     const at = () => ui.page?.id;
     openView('overview');
     await openRow(rows()[0]!);
@@ -130,16 +132,18 @@ describe('projects', () => {
     expect(pageTab()?.tab.id).toBe(layout.get('shop')!.active_tab);
   });
 
-  it('a run row of the column opens its page, not its terminal', async () => {
+  it('from a run page, next goes to the first column row and previous to the last', async () => {
     await Promise.all(['billing', 'kelta-tools', 'home'].map((id) => layout.ensure(id)));
     await workflowRuns.load();
-    const rows = columnRows();
-    const n = rows.findIndex((r) => r.run?.run_id === r.id && !r.launcher);
-    expect(n).toBeGreaterThanOrEqual(0);
+    const ids = columnRows().map((r) => r.id);
+    expect(ids).not.toContain('wf_f6a7b8c9');
     openView('overview');
-    gotoRailRow(n + 1);
-    expect(ui.page?.id).toBe(rows[n]!.id);
-    expect(ui.pageTerm).toBe(false);
+    ui.pageRow = 'wf_f6a7b8c9';
+    cycleTab(1);
+    expect(ui.page?.id).toBe(ids[0]);
+    cycleTab(-1);
+    expect(ui.page?.id).toBe(ids.at(-1));
+    ui.pageRow = null;
   });
 
   it('a page resolves to its tab: Claude row, then item row, then the tab on its own', async () => {
@@ -194,7 +198,7 @@ describe('projects', () => {
     gotoRailRow(1);
     expect(ui.page?.id).toBe(rows[0]!.id);
     cycleTab(1);
-    expect(ui.page?.id).toBe(rows.filter((r) => !r.launcher)[1]!.id);
+    expect(ui.page?.id).toBe(rows[1]!.id);
     releaseColumn();
     sessions.byId[SHOP_CLAUDE] = claude;
   });
@@ -543,18 +547,18 @@ describe('a page and its tab', () => {
     expect(currentTab()!.zoomed_pane).not.toBe(hidden.id);
   });
 
-  it('a detached shell row is stepped onto without raising its window; opening it raises it', async () => {
-    layout.update('shop', (l) => setDetached(l, 'shop-t2', true));
-    const rows = columnRows().filter((r) => !r.launcher);
-    const at = rows.findIndex((r) => r.id === SHOP_SHELL);
+  it('a detached Claude row is stepped onto without raising its window; opening it raises it', async () => {
+    layout.update('shop', (l) => setDetached(l, 'shop-t1', true));
+    const rows = columnRows();
+    const at = rows.findIndex((r) => r.id === SHOP_CLAUDE);
     ui.pageRow = rows.at(at - 1)!.id;
     cycleTab(1);
-    expect(ui.page?.id).toBe(SHOP_SHELL);
+    expect(ui.page?.id).toBe(SHOP_CLAUDE);
     expect(calls('window_detach')).toEqual([]);
     ui.page = null;
     await openRow(rows[at]!);
     expect(calls('window_detach')).toHaveLength(1);
-    expect((ui.page as { id: string } | null)?.id).toBe(SHOP_SHELL);
+    expect((ui.page as { id: string } | null)?.id).toBe(SHOP_CLAUDE);
     ui.pageRow = null;
   });
 });

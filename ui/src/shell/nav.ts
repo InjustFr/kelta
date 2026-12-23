@@ -55,7 +55,6 @@ import { terminalPool, type TerminalView } from '$lib/terminal';
 
 import {
   openPage,
-  openRow,
   pageOfTab,
   rowOfPage,
   tabOfRow,
@@ -177,15 +176,9 @@ export async function activateProject(id: ProjectId, panes = false): Promise<voi
   await pending.catch(() => {});
 }
 
-export async function openColumnRow(r: HomeRow): Promise<void> {
-  const head = (r.launcher && columnRows().find((x) => x.id === r.launcher)) || r;
-  if (head.terminal == null) openPage(head);
-  else await openRow(head);
-}
-
 export function gotoRailRow(n: number): void {
   const r = columnRows()[n - 1];
-  if (r) void openColumnRow(r);
+  if (r) openPage(r);
 }
 
 export function cycleProject(delta: 1 | -1): void {
@@ -532,14 +525,12 @@ export async function toggleFocusedPaneWindow(): Promise<void> {
 }
 
 export function cycleTab(delta: 1 | -1): void {
-  const rows = columnRows().filter((r) => !r.launcher);
+  const rows = columnRows();
   if (rows.length === 0) return;
   const current = ui.pageRow ?? pageRow()?.id;
   const at = current ? rows.findIndex((r) => r.id === current) : -1;
   const next = rows[((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta + rows.length) % rows.length];
-  if (!next) return;
-  if (tabOfRow(next)?.tab.detached) openPage(next, next.terminal != null);
-  else void openColumnRow(next);
+  if (next) openPage(next);
 }
 
 export function selectTab(projectId: ProjectId, tabId: TabId): void {
