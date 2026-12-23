@@ -40,9 +40,8 @@ test('detail w: the run opens a background tab, the toast opens its session', as
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);
 
-  await expect(page.locator(`[data-testid="sidebar-session"][data-id="${sid}"]`)).toContainText(
-    'SHOP-151 Checkout: show tax breakdown',
-  );
+  await expect(page.locator(`[data-testid="sidebar-session"][data-id="${sid}"]`)).toHaveCount(0);
+  await expect(page.getByTestId('view-header')).toContainText('SHOP-151 Checkout: show tax breakdown');
   await dispatch(page, 'info.toggle');
   const sheet = page.getByTestId('info-drawer').getByTestId('workflow-runs');
   await expect(page.getByTestId('pane')).toHaveCount(1);
@@ -105,7 +104,7 @@ test("the claimed item adopts the run: opening it moves the run into the item's 
       ),
     )
     .toEqual([id]);
-  await expect(page.locator(`[data-testid="sidebar-session"][data-id="${sid}"]`)).toHaveCount(1);
+  await expect(page.locator(`[data-testid="sidebar-session"][data-id="${sid}"]`)).toHaveCount(0);
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${sid}"]`),
   ).toHaveCount(1);

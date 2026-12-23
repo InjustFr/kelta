@@ -13,7 +13,7 @@ Kelta has Home, the page of a piece of work and the New overlay (DESIGN §1.1); 
 - **Queue** (§3): where all work waits, across projects, ranked by whose move it is: **Yours**, **Working**, **Waiting on others**. It answers both questions on one screen.
 - **Work tab**: a work item's tab. Claude and nvim in panes under the view header (key, title, why, the stage track in the Info drawer, the next step, `Actions`) and the Info drawer, the item's story in stage order (§2.4).
 - **Library**: **Tickets** and **Pull requests**, the lists to pick work from; opened for one project they narrow to it, and the view header shows "Shop · Show all projects" (§3).
-- **App header**: Home, Find work, New and Settings; the three places above open from their keys and the palette. The sessions column lists every open row in Home's order, plus shells, editors and tools.
+- **App header**: Home, Find work, New and Settings; the three places above open from their keys and the palette. The sessions column lists only the open Claude sessions, in Home's order: no workflow run, run-hosting session (`hosts_run`), shell, editor, tool, tab, waiting work item or outside session, and no row is current on the page of something not listed.
 
 The loop runs through them: pick a ticket in the Library, start it (`s`), Claude works in its work tab, the Queue calls you back when it stops (`⌘J`), you review (`↵`), ship (`p`), and the pull request waits on others in the Queue until it merges.
 

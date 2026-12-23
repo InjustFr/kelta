@@ -14,6 +14,7 @@ import { homeRows } from '../views/home/rows';
 import { columnRows } from './column.svelte';
 import { railProjects, rowLabel } from './nav';
 import Sidebar from './Sidebar.svelte';
+import { sidebar } from './sidebar-state.svelte';
 import { updates } from './updates.svelte';
 
 async function setup(tracker = true) {
@@ -188,6 +189,18 @@ describe('Sidebar beside a page', () => {
     await sessions.load();
     expect(homeRows().some((x) => x.id.startsWith('wf_'))).toBe(true);
     await waitFor(() => expect(r.getByTestId('sidebar-empty').textContent).toBe('No open sessions'));
+  });
+
+  it('an empty overlay takes focus, and Escape closes it', async () => {
+    const r = await page();
+    mock.state.sessions.length = 0;
+    await sessions.load();
+    await waitFor(() => expect(r.getByTestId('sidebar-empty')).toBeTruthy());
+    sidebar.overlay = true;
+    const nav = r.getByRole('navigation');
+    await waitFor(() => expect(document.activeElement).toBe(nav));
+    await fireEvent.keyDown(nav, { key: 'Escape' });
+    expect(sidebar.overlay).toBe(false);
   });
 
   it('nothing open: one line and the footer', async () => {
