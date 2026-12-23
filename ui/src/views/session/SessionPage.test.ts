@@ -1,10 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorkItem } from '$lib/gen';
+import type { WorkItem, WorkflowRecentRun } from '$lib/gen';
 import { t } from '$lib/i18n/index.svelte';
 import { eventsSubscribe } from '$lib/ipc/commands';
-import { addTab, allPanes, makeTab, pane, setDetached, splitPane, updateTab } from '$lib/layout';
+import {
+  addTab,
+  allPanes,
+  closePaneInLayout,
+  makeTab,
+  pane,
+  setDetached,
+  splitPane,
+  updateTab,
+} from '$lib/layout';
 import { createMockTransport, type MockControls } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import {
@@ -360,7 +369,7 @@ describe('Session page (work_item pane)', () => {
     const linked = () => mock.state.work.find((w) => w.id === first().work_item_id)!;
     const footer = () => screen.getByTestId('key-footer').textContent;
     const noColumns = () => {
-      for (const id of ['session-left', 'session-aside', 'session-ship'])
+      for (const id of ['session-left', 'session-aside', 'session-ship', 'session-runs'])
         expect(screen.queryByTestId(id)).toBeNull();
     };
     const noWriting = () => {
@@ -436,6 +445,104 @@ describe('Session page (work_item pane)', () => {
       mount(WORKING);
       await fireEvent.click(await screen.findByRole('tab', { name: 'Log' }));
       await screen.findByTestId('story-log');
+    });
+
+    const launch = async (patches: Partial<WorkflowRecentRun>[], uuid = first().claude!.session_uuid) => {
+      const base = mock.state.workflowRuns.find((r) => r.status == null)!;
+      workflowRuns.list = patches.map((p, i) => ({
+        ...structuredClone(base),
+        run_id: `wf_launched_${i}`,
+        session_uuid: uuid,
+        ticket_key: `SHOP-${900 + i}`,
+        title: `Run ${i}`,
+        phases: ['Spec', 'Code'],
+        phase: 'Spec',
+        started_at_ms: Date.now() - 60_000 + i,
+        last_activity_ms: Date.now(),
+        ...p,
+      }));
+      first().hosts_run = false;
+      await sessions.load();
+      layout.update('shop', (l) => closePaneInLayout(l, 'shop-t1', 'shop-p2'));
+    };
+    const listed = () => screen.queryAllByTestId('session-run').map((b) => b.dataset.id);
+
+    it('lists the runs it launched, those needing you first and finished last, and updates live', async () => {
+      const done = { status: 'completed', outcome: 'done' as const, ended_at_ms: Date.now() };
+      await launch([done, {}, { status: 'failed', ended_at_ms: Date.now() }]);
+      mount(WORKING);
+      await screen.findByTestId('session-runs');
+      expect(listed()).toEqual(['wf_launched_2', 'wf_launched_1', 'wf_launched_0']);
+      const row = () => screen.getAllByTestId('session-run')[1]!;
+      expect(row().textContent).toMatch(/SHOP-901 Run 1\s*Spec, Working/);
+      workflowRuns.list = workflowRuns.list.map((r) => ({ ...r, phase: 'Code' }));
+      await waitFor(() => expect(row().textContent).toContain('Code, Working'));
+      workflowRuns.list = [
+        ...workflowRuns.list,
+        { ...workflowRuns.list[1]!, run_id: 'wf_new', ticket_key: 'SHOP-999' },
+      ];
+      await waitFor(() => expect(listed()).toContain('wf_new'));
+    });
+
+    it('a click opens the run page, also when the session itself folded the run', async () => {
+      await launch([{ ticket_key: linked().ticket!.key }]);
+      const view = mount(WORKING, GLOBAL);
+      await fireEvent.click(await screen.findByTestId('session-run'));
+      expect(ui.page?.id).toBe('wf_launched_0');
+      view.unmount();
+      mount('wf_launched_0', GLOBAL);
+      expect((await screen.findByTestId('session-page')).dataset.id).toBe('wf_launched_0');
+      expect(screen.queryByTestId('session-runs')).toBeNull();
+
+      const old = workflowRuns.list[0]!;
+      const at = Date.now();
+      beginSteer({
+        run_id: old.run_id,
+        session_uuid: old.session_uuid,
+        workflow: old.workflow,
+        ticket_key: old.ticket_key,
+        control: 'fix',
+        at,
+        since: at,
+        from: null,
+        copy: false,
+      });
+      workflowRuns.list = [
+        ...workflowRuns.list,
+        { ...old, run_id: 'wf_next', started_at_ms: at, last_activity_ms: at },
+      ];
+      await waitFor(() => expect(screen.getByTestId('session-page').dataset.id).toBe('wf_next'));
+      expect(screen.queryByTestId('session-runs')).toBeNull();
+    });
+
+    it('a finished orchestrator keeps its page and its runs', async () => {
+      await launch([{ ticket_key: linked().ticket!.key }, {}]);
+      mount(WORKING);
+      await screen.findByTestId('session-runs');
+      Object.assign(first(), {
+        lifecycle: 'exited',
+        status: 'exited',
+        exit_code: 0,
+        status_at_ms: Date.now(),
+      });
+      await sessions.load();
+      await waitFor(() => expect(screen.getByTestId('session-status').textContent).toBe(''));
+      expect(screen.getByTestId('session-page').dataset.id).toBe(WORKING);
+      expect(screen.getByTestId('session-runs')).toBeTruthy();
+    });
+
+    it('a run host and another conversation have no runs column', async () => {
+      await launch([{}], 'someone-else');
+      const view = mount(WORKING);
+      await screen.findAllByTestId('terminal-pane');
+      noColumns();
+      view.unmount();
+      await launch([{}]);
+      first().hosts_run = true;
+      await sessions.load();
+      mount(WORKING);
+      await screen.findAllByTestId('terminal-pane');
+      expect(screen.queryByTestId('session-runs')).toBeNull();
     });
 
     it('without an item there are no changes', async () => {
