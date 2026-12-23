@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { SESSIONS, boot, callsOf, dispatch, selectRow, withTracker } from './helpers';
+import { SESSIONS, boot, callsOf, dispatch, selectRow, withTracker, unhost } from './helpers';
 
 test.beforeEach(({ page }) => withTracker(page));
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -12,6 +12,7 @@ test('sidebar menu: Stop interrupts with no confirm and the tab shows no state w
   page,
 }) => {
   await boot(page);
+  await unhost(page);
   const tab = page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t1"]').first();
   const item = (name: RegExp) =>
     page.getByRole('menuitem').filter({ has: page.locator('.label', { hasText: name }) });

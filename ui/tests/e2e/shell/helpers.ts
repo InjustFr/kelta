@@ -166,6 +166,19 @@ export async function hostClaude(page: Page, id: string = SESSIONS.shopClaude): 
   }, id);
 }
 
+export async function unhost(page: Page): Promise<void> {
+  await page.evaluate(
+    (ids) => {
+      const mock = window.__keltaMock!;
+      for (const s of mock.state.sessions.filter((x) => ids.includes(x.id))) {
+        s.hosts_run = false;
+        mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      }
+    },
+    [SESSIONS.shopClaude, SESSIONS.billingClaude] as string[],
+  );
+}
+
 export async function dispatch(page: Page, id: string, args?: Record<string, unknown>): Promise<void> {
   await page.evaluate(([i, a]) => window.__kelta!.actions.dispatch(i as string, a as never), [
     id,

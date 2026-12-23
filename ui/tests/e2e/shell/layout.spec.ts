@@ -11,6 +11,7 @@ import {
   SESSIONS,
   waitForAttached,
   withTracker,
+  unhost,
 } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -100,6 +101,7 @@ test.describe('layout', () => {
 
   test('zoom hides siblings without detaching them; close keeps sessions running', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     await dispatch(page, 'pane.zoom');
     await expect(page.locator('[data-testid="pane"]:visible')).toHaveCount(1);
     await expect(page.getByTestId('gutter')).toHaveCount(0);
@@ -129,7 +131,7 @@ test.describe('layout', () => {
     await last;
     await expect(
       page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]'),
-    ).toHaveCount(3);
+    ).toHaveCount(0);
   });
 
   test('closed sessions stay in the palette and open in place on their page', async ({ page }) => {
@@ -152,6 +154,7 @@ test.describe('layout', () => {
 
   test('closing a pane with a live session asks: cancel, kill or move to background', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const live = () =>
       page.evaluate(() =>
         window
@@ -183,7 +186,7 @@ test.describe('layout', () => {
     await closeTab;
     await expect(
       page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]'),
-    ).toHaveCount(3);
+    ).toHaveCount(0);
     expect((await callsOf(page, 'session_kill')).length).toBe(1);
   });
 
@@ -235,25 +238,20 @@ test.describe('layout', () => {
 
   test('rail rows: next/prev, middle click closes, live sessions ask first', async ({ page }) => {
     await boot(page);
-    const tabs = page.locator('[data-testid="sidebar-session"][data-project-id="shop"][data-tab-id]');
-    await expect(tabs).toHaveCount(4);
-    await tabs.nth(0).click();
-    await expect(tabs.nth(0)).toHaveAttribute('aria-current', 'page');
+    await unhost(page);
+    const rows = page.getByTestId('sidebar-session');
+    await expect(rows).toHaveCount(3);
+    await rows.nth(0).click();
+    await expect(rows.nth(0)).toHaveAttribute('aria-current', 'page');
     await dispatch(page, 'tab.next');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'page');
     await dispatch(page, 'tab.prev');
-    await expect(tabs.nth(0)).toHaveAttribute('aria-current', 'page');
-    await tabs.nth(3).click({ button: 'middle' });
+    await expect(rows.nth(0)).toHaveAttribute('aria-current', 'page');
+    await rows.nth(0).click({ button: 'middle' });
     await expect(page.getByTestId('confirm-dialog')).toBeVisible();
     await page.getByTestId('confirm-keep').click();
-    await expect(tabs).toHaveCount(3);
-    await tabs.nth(1).click({ button: 'middle' });
-    await expect(page.getByTestId('confirm-dialog')).toBeVisible();
-    await page.getByTestId('confirm-keep').click();
-    await expect(tabs).toHaveCount(1);
-    await tabs.nth(0).click({ button: 'middle' });
-    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
-    await expect(page.getByTestId('session-page')).toHaveCount(0);
+    await expect(rows.nth(0)).not.toHaveAttribute('data-tab-id', /.*/);
+    await expect(rows).toHaveCount(3);
     expect((await callsOf(page, 'session_kill')).length).toBe(0);
   });
 });

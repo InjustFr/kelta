@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, SESSIONS } from './helpers';
+import { boot, callsOf, SESSIONS, unhost } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -79,9 +79,24 @@ test.describe('pane drag and drop', () => {
 
   test('dropping on a rail row moves the pane to that tab, on the band to a new tab', async ({ page }) => {
     await boot(page);
+    await unhost(page);
     const [a, b] = await paneIds(page);
+    await page.evaluate((id) => {
+      const mock = window.__keltaMock!;
+      const from = mock.state.sessions.find((x) => x.id === id)!;
+      const s = { ...structuredClone(from), id: 'second', work_item_id: null };
+      mock.state.sessions.push(s);
+      mock.emit({ type: 'session.updated', session: structuredClone(s) });
+      window.__kelta!.stores.layout.open('shop', {
+        content: { kind: 'terminal', session_id: 'second' },
+        placement: 'new_tab',
+        focus: false,
+        tab_title: 'second',
+        work_item_id: null,
+      });
+    }, SESSIONS.shopClaude);
     const claude = rows(page).and(page.locator(`[data-id="${SESSIONS.shopClaude}"]`));
-    await header(page, 0).dragTo(rows(page).first());
+    await header(page, 0).dragTo(rows(page).and(page.locator('[data-id="second"]')));
     await expect(claude).toHaveAttribute('aria-current', 'page');
     await expect(page.locator(`[data-pane-id="${a}"]`)).toHaveAttribute('data-focused', 'true');
     await expect.poll(async () => (await savedTabs(page))[0]).toEqual([b]);
@@ -92,7 +107,7 @@ test.describe('pane drag and drop', () => {
       .locator(`[data-pane-id="${a}"]`)
       .getByTestId('pane-header')
       .dragTo(page.getByTestId('sidebar-list'), { targetPosition: { x: 40, y: list.height - 10 } });
-    await expect.poll(async () => (await savedTabs(page)).length).toBe(4);
+    await expect.poll(async () => (await savedTabs(page)).length).toBe(5);
     await expect(claude).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => paneIds(page)).toEqual([a]);
     await expect.poll(async () => (await savedTabs(page)).at(-1)).toEqual([a]);

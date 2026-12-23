@@ -9,6 +9,7 @@ import {
   soloClaude,
   toShopPage,
   waitForAttached,
+  unhost,
 } from './helpers';
 
 const sessionPage = (page: Page) => page.getByTestId('session-page');
@@ -23,7 +24,7 @@ const tabs = (page: Page) =>
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('a saved "Terminals" place opens on Home; every tab opens from its row and nothing is killed', async ({
+test('a saved "Terminals" place opens on Home; every tab opens from its Home row and nothing is killed', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -39,13 +40,14 @@ test('a saved "Terminals" place opens on Home; every tab opens from its row and 
   );
   const before = await tabs(page);
   await toShopPage(page);
-  const rows = page.getByTestId('sidebar-session');
-  const ids = await rows.evaluateAll((els) =>
-    els.filter((e) => !(e as HTMLElement).dataset.nested).map((e) => (e as HTMLElement).dataset.id!),
-  );
+  await page.getByTestId('header-home').click();
+  const ids = await page
+    .getByTestId('home-row')
+    .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id!));
   const reached = new Set<string>();
   for (const id of ids) {
-    await page.locator(`[data-testid="sidebar-session"][data-id="${id}"]`).click();
+    await page.getByTestId('header-home').click();
+    await page.locator(`[data-testid="home-row"][data-id="${id}"]`).click();
     await expect(sessionPage(page)).toBeVisible();
     reached.add(
       await page.evaluate(() => {
@@ -111,7 +113,8 @@ test('Esc twice on a page ends on Home and stays there', async ({ page }) => {
 
 test('a shell row opens with the terminal focused; its exit goes Home', async ({ page }) => {
   await boot(page);
-  await page.locator(`[data-testid="sidebar-session"][data-id="${SESSIONS.shopShell}"]`).click();
+  await page.getByTestId('header-home').click();
+  await page.locator(`[data-testid="home-row"][data-id="${SESSIONS.shopShell}"]`).click();
   await expect(sessionPage(page)).toHaveAttribute('data-id', SESSIONS.shopShell);
   await expect(
     page.locator(`[data-testid="pane"][data-focused="true"] [data-session-id="${SESSIONS.shopShell}"]`),
@@ -179,12 +182,22 @@ test('focus_project opens a page with or without a work item; ui.open without fo
       },
     }),
   );
-  await expect(page.getByTestId('sidebar-session').filter({ hasText: 'Diagnostics' })).toHaveCount(2);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          Object.values(window.__kelta!.stores.layout.byProject)
+            .flatMap((l) => l!.tabs)
+            .filter((t) => JSON.stringify(t.root).includes('"diagnostics"')).length,
+      ),
+    )
+    .toBe(2);
   await expect(sessionPage(page)).toHaveAttribute('data-id', shown!);
 });
 
 test('Move to new window from the column, then Move back here', async ({ page }) => {
   await boot(page);
+  await unhost(page);
   await waitForAttached(page, 2);
   await page
     .locator(`[data-testid="sidebar-session"][data-id="${SESSIONS.shopClaude}"]`)

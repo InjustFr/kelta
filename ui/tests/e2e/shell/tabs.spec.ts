@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot, callsOf } from './helpers';
+import { boot, callsOf, unhost } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -18,7 +18,8 @@ test('no tab list or tool strip in the view header; a work tab shows its key in 
 test('a sidebar row closes with a middle click, after the tab confirm', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page);
-  const rows = page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t2"]');
+  await unhost(page);
+  const rows = page.locator('[data-testid="sidebar-session"][data-tab-id="shop-t1"]');
   await expect(rows.first()).toBeVisible();
   await rows.first().click({ button: 'middle' });
   await page.getByRole('button', { name: 'Close tab, keep sessions' }).click();
