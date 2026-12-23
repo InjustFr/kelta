@@ -2,6 +2,20 @@
 
 All notable changes are listed here, generated from the commit messages at each release. Versions follow semver.
 
+## [1.38.0](https://github.com/InjustFr/kelta/compare/v1.37.1...v1.38.0) (2026-12-23)
+
+### Features
+
+* **ui:** a plain session page is its terminal, without side columns or Write to Claude ([#996](https://github.com/InjustFr/kelta/issues/996)) ([5f72542](https://github.com/InjustFr/kelta/commit/5f725426f0bd434484fce84f08920eebdc737801))
+* **ui:** branch a nested run's line off to the right of its session on Home ([#995](https://github.com/InjustFr/kelta/issues/995)) ([00f1e60](https://github.com/InjustFr/kelta/commit/00f1e60456bcab13df53954486fd619d4f17c195))
+* **ui:** list an orchestrator session's workflow runs on the right of its page ([#998](https://github.com/InjustFr/kelta/issues/998)) ([3a16da5](https://github.com/InjustFr/kelta/commit/3a16da52959ed3394eb2e84a0312a246b12acb68))
+* **ui:** the sessions column lists only open Claude sessions, no workflow runs ([#1003](https://github.com/InjustFr/kelta/issues/1003)) ([1cbd48b](https://github.com/InjustFr/kelta/commit/1cbd48ba903719ff752004cae2f547c0f9924472))
+
+### Bug Fixes
+
+* **deps:** update ammonia to 4.2.7 (RUSTSEC-2026-0716) ([#999](https://github.com/InjustFr/kelta/issues/999)) ([f59328b](https://github.com/InjustFr/kelta/commit/f59328ba0e1d9dbbd54711eee51f61a6d5621854))
+* **ui:** added-line counts in a pull request's file list read at 4.5:1 in light ([#1001](https://github.com/InjustFr/kelta/issues/1001)) ([f5161e3](https://github.com/InjustFr/kelta/commit/f5161e3901b10c0388035ba312eeed636df16523))
+
 ## [1.37.1](https://github.com/InjustFr/kelta/compare/v1.37.0...v1.37.1) (2026-12-22)
 
 ### Bug Fixes
