@@ -13,6 +13,7 @@ const PANES = [
 async function open(page: Page, cmd: string, id: string): Promise<void> {
   await dispatch(page, cmd);
   await expect(page.getByTestId(id).locator('.k-signal-row').first()).toBeVisible();
+  if (id === 'reviews-pane') await expect(page.getByTestId(id).locator('.files .add').first()).toBeVisible();
   await page.mouse.move(0, 0);
 }
 
