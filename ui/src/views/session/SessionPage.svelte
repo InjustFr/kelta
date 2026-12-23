@@ -83,7 +83,7 @@
   const row = $derived.by(() => {
     const mine = (rows: BaseRow[]) => {
       const own = rows.find((r) => r.id === content.id);
-      const follows = !own || isRunRow(own) || own.state === 'finished';
+      const follows = !own || isRunRow(own) || (own.state === 'finished' && !!own.session?.hosts_run);
       const id = follows ? runId : content.id;
       return (
         (follows ? rows.find((r) => r.run?.run_id === held[content.id] && isRunRow(r)) : undefined) ??
@@ -92,7 +92,9 @@
         rows.find((r) => r.id === content.id || r.item?.id === content.id)
       );
     };
-    const ownPage = every.some((r) => r.id === content.id && isRunRow(r) && !r.session);
+    const ownPage =
+      every.some((r) => r.id === runId && isRunRow(r) && !r.session) &&
+      !every.some((r) => !isRunRow(r) && (r.id === content.id || r.item?.id === content.id));
     return mine(ownPage ? every : shown) ?? mine(every) ?? null;
   });
   const place = $derived(row ? tabOfRow(row) : null);
@@ -734,6 +736,11 @@
               {#if item && showLog && (!fold || side === 'log')}<Log {item} />{/if}
             </section>
           {/if}
+          {#if !review && launched.length && !fold}
+            <aside class="runs" aria-label={t('Workflow runs')}>
+              <SessionRuns runs={launched} />
+            </aside>
+          {/if}
           <section
             class="centre"
             class:terminal={showPanes}
@@ -820,10 +827,6 @@
           {:else if runOwn && !fold}
             <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
               {#if runDetail && row}<RunAside detail={runDetail} run={runOwn} {row} />{/if}
-            </aside>
-          {:else if launched.length && !fold}
-            <aside class="runs" aria-label={t('Workflow runs')}>
-              <SessionRuns runs={launched} />
             </aside>
           {/if}
         </div>
@@ -1025,6 +1028,8 @@
   }
 
   .runs {
+    grid-column: -2 / -1;
+    grid-row: 1;
     overflow: auto;
     padding: var(--k-s3) var(--k-s5);
     background: var(--surface-1);

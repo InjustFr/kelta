@@ -90,7 +90,13 @@ test('an orchestrator session lists its runs on the right, and Enter opens a run
   await expect(runs).toHaveCount(2);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.locator(`[data-testid="session-run"][data-id="${second}"]`).focus();
+  await page.getByTestId('session-page').focus();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(runs.first()).toBeFocused({ timeout: 100 });
+  }).toPass();
+  await page.keyboard.press('Tab');
+  await expect(page.locator(`[data-testid="session-run"][data-id="${second}"]`)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', second!);
   await expect(page.getByTestId('session-page')).toBeFocused();

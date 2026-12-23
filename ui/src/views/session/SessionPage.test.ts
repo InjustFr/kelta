@@ -493,6 +493,42 @@ describe('Session page (work_item pane)', () => {
       mount('wf_launched_0', GLOBAL);
       expect((await screen.findByTestId('session-page')).dataset.id).toBe('wf_launched_0');
       expect(screen.queryByTestId('session-runs')).toBeNull();
+
+      const old = workflowRuns.list[0]!;
+      const at = Date.now();
+      beginSteer({
+        run_id: old.run_id,
+        session_uuid: old.session_uuid,
+        workflow: old.workflow,
+        ticket_key: old.ticket_key,
+        control: 'fix',
+        at,
+        since: at,
+        from: null,
+        copy: false,
+      });
+      workflowRuns.list = [
+        ...workflowRuns.list,
+        { ...old, run_id: 'wf_next', started_at_ms: at, last_activity_ms: at },
+      ];
+      await waitFor(() => expect(screen.getByTestId('session-page').dataset.id).toBe('wf_next'));
+      expect(screen.queryByTestId('session-runs')).toBeNull();
+    });
+
+    it('a finished orchestrator keeps its page and its runs', async () => {
+      await launch([{ ticket_key: linked().ticket!.key }, {}]);
+      mount(WORKING);
+      await screen.findByTestId('session-runs');
+      Object.assign(first(), {
+        lifecycle: 'exited',
+        status: 'exited',
+        exit_code: 0,
+        status_at_ms: Date.now(),
+      });
+      await sessions.load();
+      await waitFor(() => expect(screen.getByTestId('session-status').textContent).toBe(''));
+      expect(screen.getByTestId('session-page').dataset.id).toBe(WORKING);
+      expect(screen.getByTestId('session-runs')).toBeTruthy();
     });
 
     it('a run host and another conversation have no runs column', async () => {
