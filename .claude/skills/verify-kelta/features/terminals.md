@@ -1,10 +1,10 @@
 # Terminals
 
-There is no Terminals section: every tab opens through its page. A tab is a split layout of panes (Claude, nvim, shell, tools) drawn in the centre of the page of its piece of work, or alone on a pane-only page (header and panes) when no Claude session or work item on Home leads to it. The sessions column lists the rows.
+There is no Terminals section: every tab opens through its page. A tab is a split layout of panes (Claude, nvim, shell, tools) drawn in the centre of the page of its piece of work, or alone on a pane-only page (header and panes) when no Claude session or work item on Home leads to it. The sessions column lists the Claude sessions.
 
 ## Sub-features
 
-- `term-tabs` column rows (`sidebar-session`) with state words and a kind word for shells, editors and tools; click opens the page of the tab; project switching (Meta+Ctrl+] and [) and row switching (Meta+Shift+] and [, nested rows skipped).
+- `term-tabs` column rows (`sidebar-session`) with state words, Claude sessions only (shells, editors, tools and other tabs open from Home or the palette); click opens the page of the tab; project switching (Meta+Ctrl+] and [) and row switching (Meta+Shift+] and [).
 - `term-hide` **Open terminal** / **Hide terminal** in the page header swaps the centre between the page and the panes; Esc swaps back, the next Esc leaves the page.
 - `term-pane` a pane and its header (icon, title, state) when the tab has several; a tab with one pane has a **...** button (**Pane actions**) instead.
 - `term-pane-menu` Split right, Split down, Zoom, Move to new window, Rename, Restart, Stop, Stop and close, Font size..., Lines kept..., Terminal settings, Close.
@@ -12,7 +12,7 @@ There is no Terminals section: every tab opens through its page. A tab is a spli
 - `term-focus` focus pane left, down, up, right (Meta+Alt+arrows), zoom (Meta+Shift+Enter), close pane (Meta+W).
 - `term-close-dialog` closing a live pane asks `Close "{name}"?`: Cancel, Move to background, Kill process.
 - `term-empty-pane` **This pane is empty** with **Start a session here** and **Close pane**; **This pane crashed**, **Could not load this view**.
-- `term-detached` **This tab is in its own window** with **Show window** and **Move back here**; Move to new window from the pane or row menu. A page with a diff or a failure reason shows it first; `T` shows the two buttons. Clicking a shell, editor or tool row of a detached tab raises its window too.
+- `term-detached` **This tab is in its own window** with **Show window** and **Move back here**; Move to new window from the pane or row menu. A page with a diff or a failure reason shows it first; `T` shows the two buttons. Opening a shell, editor or tool row of a detached tab from Home raises its window too.
 - `term-terminal` the terminal itself: output, keystrokes, file links, dropped files, theme, font.
 - `term-search` Meta+F search box with previous, next, match case, close.
 - `term-context` right-click: Copy, Paste, Search..., Clear screen; **Paste multiple lines?** confirm.

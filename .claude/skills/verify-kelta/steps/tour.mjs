@@ -66,9 +66,20 @@ export default async ({ page, shot, calls, expect }) => {
     await shop();
     for (const id of ['app-header', 'header-home', 'header-find', 'header-new', 'header-settings-open', 'sidebar', 'sidebar-usage', 'view-header', 'view-header-info'])
       await expect(T(id)).toBeVisible();
+    const hostsRun = (v) =>
+      page.evaluate(
+        ([id, hosts]) => {
+          const mock = window.__keltaMock;
+          const s = mock.state.sessions.find((x) => x.id === id);
+          s.hosts_run = hosts;
+          mock.emit({ type: 'session.updated', session: structuredClone(s) });
+        },
+        [SHOP_CLAUDE, v],
+      );
+    await hostsRun(false);
     await expect(T('sidebar-session').first()).toBeVisible();
     await snap('terminals');
-    await T('sidebar-session').nth(1).click({ button: 'right' });
+    await page.locator(`[data-testid="sidebar-session"][data-id="${SHOP_CLAUDE}"]`).click({ button: 'right' });
     expect(await menuItems()).toEqual(expect.arrayContaining(['Close', 'Move to new window', 'Close project']));
     await snap('sidebar-row-menu');
     await closeMenu();
@@ -79,6 +90,7 @@ export default async ({ page, shot, calls, expect }) => {
     await key('Control+Shift+Space');
     await expect(T('status-prefix')).toBeVisible();
     await key('Escape');
+    await hostsRun(true);
   });
 
   await part('home', async () => {
@@ -330,7 +342,8 @@ export default async ({ page, shot, calls, expect }) => {
     await expect(T('palette')).toBeVisible();
     await snap('choose-a-project');
     await key('Escape');
-    await T('sidebar-session').filter({ hasText: 'Diagnostics' }).click();
+    await T('header-home').click();
+    await page.locator('[data-testid="home-row"][data-id="tab:shop:shop-t3"]').click();
     await expect(T('diagnostics-summary')).toBeVisible();
     await expect(T('app-info')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copy report' })).toBeVisible();
