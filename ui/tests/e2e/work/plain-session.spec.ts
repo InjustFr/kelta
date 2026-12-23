@@ -24,36 +24,18 @@ async function plainPage(page: Page, inPlace = false): Promise<void> {
   await expect(page.getByTestId('session-page')).toBeFocused();
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`${scheme}: R focuses the field, Enter sends a note, Shift+P pauses, the idle panel offers Continue`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await boot(page);
-    await plainPage(page);
-    const field = page.getByRole('textbox', { name: 'Write to Claude' });
-    await expect(page.getByRole('complementary', { name: 'About this session' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Redirect' })).toBeVisible();
-    await page.keyboard.press('r');
-    await expect(field).toBeFocused();
-    await page.keyboard.type('look at auth');
-    await page.keyboard.press('Enter');
-    await expect
-      .poll(() => writes(page, SESSIONS.shopClaude))
-      .toEqual(['\x1b[200~look at auth\x1b[201~', '\r']);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('session-page')).toBeFocused();
-    await page.keyboard.press('Shift+P');
-    await expect.poll(() => writes(page, SESSIONS.shopClaude).then((w) => w.slice(2))).toEqual(['\x1b']);
-    await expect(page.getByTestId('session-turn-heading')).toHaveText('Paused');
-    await expect(page.getByTestId('claude-reply')).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
-    await expect(page.getByTestId('session-turn-heading')).toHaveCSS(
-      'color',
-      await cssColor(page, 'var(--ink-1)'),
-    );
-  });
-}
+test('a plain session page is its terminal: no columns, nothing to write in but the terminal', async ({
+  page,
+}) => {
+  await boot(page);
+  await plainPage(page, true);
+  await expect(page.getByTestId('session-centre').getByTestId('terminal-pane').first()).toBeVisible();
+  for (const id of ['session-left', 'session-aside', 'session-reply', 'claude-reply'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByTestId('key-footer')).not.toContainText(/Write to Claude|Pause/);
+  const width = (id: string) => page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().width);
+  expect(await width('session-centre')).toBe(await width('session-page'));
+});
 
 test('an asking session keeps the Asks you word in the panel heading, in the signal ink', async ({
   page,

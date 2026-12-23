@@ -138,6 +138,25 @@ export const SESSIONS = {
   billingExited: '0199a6b2-0000-7000-8000-000000000007',
 } as const;
 
+export async function yourTurn(page: Page, id: string = SESSIONS.shopClaude): Promise<void> {
+  await page.evaluate((sid) => {
+    const mock = window.__keltaMock!;
+    const s = mock.state.sessions.find((x) => x.id === sid)!;
+    Object.assign(s, { status: 'waiting_user', status_at_ms: Date.now() });
+    mock.emit({ type: 'session.updated', session: structuredClone(s) });
+  }, id);
+}
+
+export async function linkPr(page: Page, id: string = SESSIONS.shopClaude): Promise<void> {
+  await page.evaluate((sid) => {
+    const mock = window.__keltaMock!;
+    const item = mock.state.sessions.find((x) => x.id === sid)!.work_item_id;
+    const w = mock.state.work.find((x) => x.id === item)!;
+    w.pr_url = 'https://github.com/acme/shop-api/pull/100';
+    mock.emit({ type: 'work.updated', work: structuredClone(w) });
+  }, id);
+}
+
 export async function hostClaude(page: Page, id: string = SESSIONS.shopClaude): Promise<void> {
   await page.evaluate((sid) => {
     const mock = window.__keltaMock!;

@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boot, callsOf, dispatch, SESSIONS, soloClaude, toShopPage, waitForAttached } from './helpers';
+import {
+  boot,
+  callsOf,
+  dispatch,
+  SESSIONS,
+  linkPr,
+  soloClaude,
+  toShopPage,
+  waitForAttached,
+} from './helpers';
 
 const sessionPage = (page: Page) => page.getByTestId('session-page');
 const panes = (page: Page) => page.locator('[data-testid="workspace"] [data-testid="pane"]');
@@ -66,6 +75,7 @@ test('the shop page gives the panes the room, and one pane brings the side colum
   await expect
     .poll(async () => (await callsOf(page, 'session_write')).some((c) => c.args!.id === SESSIONS.shopNvim))
     .toBe(true);
+  await linkPr(page);
   await soloClaude(page);
   await expect(panes(page)).toHaveCount(1);
   await expect(page.getByTestId('session-left')).toBeVisible();
