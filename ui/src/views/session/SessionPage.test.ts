@@ -374,20 +374,10 @@ describe('Session page (work_item pane)', () => {
       linked().steps.forEach((s) => (s.status = 'done'));
     });
 
-    it('a live Claude in Kelta with test runs and changed files: header and terminal only', async () => {
+    it('a live Claude in Kelta with a task list and changed files: header and terminal only', async () => {
       await work.load();
       await work.refreshStatus();
       expect(first().claude!.tasks.length).toBeGreaterThan(0);
-      first().claude!.tests = [
-        {
-          tool_use_id: null,
-          command: 'cargo test',
-          state: 'passed',
-          exit_code: 0,
-          started_ms: 1,
-          ended_ms: 2,
-        },
-      ];
       mount(WORKING);
       await screen.findAllByTestId('terminal-pane');
       noColumns();
@@ -423,7 +413,15 @@ describe('Session page (work_item pane)', () => {
       noWriting();
     });
 
-    it('a pull request or an unfinished step keeps its section', async () => {
+    it('steps that never ran keep no Log: no left column', async () => {
+      linked().steps.forEach((s) => (s.status = 'pending'));
+      await work.load();
+      mount(WORKING);
+      await screen.findAllByTestId('terminal-pane');
+      noColumns();
+    });
+
+    it('a pull request or a failed step keeps its section', async () => {
       linked().pr_url = 'https://github.com/acme/shop/pull/9';
       await work.load();
       const view = mount(WORKING);
@@ -440,11 +438,10 @@ describe('Session page (work_item pane)', () => {
       await screen.findByTestId('story-log');
     });
 
-    it('without an item and a first prompt there are no changes', async () => {
+    it('without an item there are no changes', async () => {
       await hostClaude(WORKING);
       const s = first();
       s.work_item_id = null;
-      s.claude = { ...s.claude!, first_prompt: null };
       s.status = 'waiting_user';
       await sessions.load();
       mount(WORKING);

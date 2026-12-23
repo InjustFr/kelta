@@ -255,7 +255,7 @@
   const showPlan = $derived(!claudePage && tasks.length > 0);
   const showPr = $derived(!!item && (!claudePage || !!(item.pr_url || pr)));
   const showLog = $derived(
-    !!item && (!claudePage || item.steps.some((s) => s.status !== 'done' && s.status !== 'skipped')),
+    !!item && (!claudePage || item.steps.some((s) => s.status === 'running' || s.status === 'failed')),
   );
   const showLeft = $derived(!!runOwn || showPlan || showPr || showLog);
   type Side = 'centre' | 'plan' | 'pr' | 'log' | 'run';

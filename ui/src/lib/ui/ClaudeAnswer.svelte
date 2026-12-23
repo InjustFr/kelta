@@ -12,21 +12,12 @@
   interface Props {
     session: SessionInfo;
     onleave?: () => void;
-    onsent?: () => void;
     tail?: string;
     numbered?: boolean;
     placeholder?: string;
     draft?: string;
   }
-  let {
-    session,
-    onleave,
-    onsent,
-    tail = '',
-    numbered = true,
-    placeholder,
-    draft = $bindable(''),
-  }: Props = $props();
+  let { session, onleave, tail = '', numbered = true, placeholder, draft = $bindable('') }: Props = $props();
 
   // Kelta never types into Claude's own prompt (needs_input): the Enter would answer it.
   const busy = $derived(session.status === 'needs_input');
@@ -47,10 +38,8 @@
     const text = draft.trim();
     if (!text || busy) return;
     draft = '';
-    if (await answer(session.id, text)) {
-      onsent?.();
-      onleave?.();
-    } else if (!draft) draft = text;
+    if (await answer(session.id, text)) onleave?.();
+    else if (!draft) draft = text;
   }
 
   function onkeydown(e: KeyboardEvent): void {
