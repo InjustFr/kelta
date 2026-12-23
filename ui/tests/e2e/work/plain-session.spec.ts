@@ -37,6 +37,67 @@ test('a plain session page is its terminal: no columns, nothing to write in but 
   expect(await width('session-centre')).toBe(await width('session-page'));
 });
 
+test('an orchestrator session lists its runs on the right, and Enter opens a run page', async ({ page }) => {
+  await boot(page);
+  await plainPage(page, true);
+  await expect(page.getByTestId('session-runs')).toHaveCount(0);
+  const [first, second] = await page.evaluate((id) => {
+    const mock = window.__keltaMock!;
+    const host = mock.state.sessions.find((x) => x.id === id)!;
+    host.hosts_run = false;
+    mock.emit({ type: 'session.updated', session: structuredClone(host) });
+    const uuid = host.claude!.session_uuid;
+    const base = mock.state.workflowRuns.find((r) => r.status == null)!;
+    const run = (i: number) => ({
+      ...base,
+      run_id: `wf_orch_${i}`,
+      session_uuid: uuid,
+      workflow: 'ticket-pass',
+      phases: ['Spec', 'Code'],
+      phase: 'Spec',
+      started_at_ms: Date.now() - 60_000 + i,
+      last_activity_ms: Date.now(),
+      ticket_key: `SHOP-${900 + i}`,
+      title: `Run ${i}`,
+    });
+    window.__kelta!.stores.layout.update('shop', (l) => ({
+      ...l,
+      tabs: l.tabs.map((x) =>
+        x.id === 'shop-t1' && x.root.type === 'split' ? { ...x, root: x.root.children[0]! } : x,
+      ),
+    }));
+    mock.state.workflowRuns = [run(0), run(1)];
+    window.__kelta!.stores.workflowRuns.list = structuredClone(mock.state.workflowRuns);
+    return mock.state.workflowRuns.map((r) => r.run_id);
+  }, SESSIONS.shopClaude);
+  const runs = page.getByTestId('session-run');
+  await expect(runs).toHaveCount(2);
+  const box = (id: string) => page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().toJSON());
+  const centre = await box('session-centre');
+  const list = await box('session-runs');
+  expect(list.left).toBeGreaterThanOrEqual(centre.right);
+  expect(list.right).toBeLessThanOrEqual((await box('session-page')).right);
+  expect(list.top).toBeLessThan(centre.top + centre.height / 2);
+
+  await page.evaluate(() => {
+    window.__keltaMock!.state.workflowRuns[0]!.phase = 'Code';
+  });
+  await expect(runs.first()).toContainText('Code, Working', { timeout: 10_000 });
+
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await expect(page.getByTestId('session-runs')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Workflow runs' }).click();
+  await expect(runs).toHaveCount(2);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.locator(`[data-testid="session-run"][data-id="${second}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('session-page')).toHaveAttribute('data-id', second!);
+  await expect(page.getByTestId('session-page')).toBeFocused();
+  await expect(page.getByTestId('session-workflow')).toContainText('ticket-pass');
+  expect(first).not.toBe(second);
+});
+
 test('an asking session keeps the Asks you word in the panel heading, in the signal ink', async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 # Session page
 
-The page of one Claude session or workflow run: status, project, branch, what Claude is doing and the buttons to steer a run, review or stop. A plain Claude session (no workflow run) is its header and its terminal. Every tab has one page: a tab with a Claude session on Home opens that session's page, else a work item's page, else a pane-only page with a header and the panes.
+The page of one Claude session or workflow run: status, project, branch, what Claude is doing and the buttons to steer a run, review or stop. A plain Claude session (no workflow run) is its header and its terminal, plus a column of the workflow runs it launched, when it launched any. Every tab has one page: a tab with a Claude session on Home opens that session's page, else a work item's page, else a pane-only page with a header and the panes.
 
 ## Sub-features
 
@@ -14,10 +14,11 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 - `session-centre-failed` **Why it failed**, **Retry**, **Open terminal**, **Drop**, **Failing checks**, **Log**; failed pages answer with 1 and 2.
 - `session-centre-waiting` **Waiting for a Claude slot**, "{live} of {max} Claude sessions are running", **Start now**, **Finish...**.
 - `session-centre-parked` **Parked.** with **Resume**; **Work item not found** when it is gone.
-- `session-right` right column, never on a plain session: for a run **Steer this run** (**Pause**, **Continue**, **Fix**, **Redirect** with its form), **Decisions on this run**, **Findings**.
+- `session-runs` right column of a Claude session that launched runs (none, no column; a session Kelta started to host a run does not count): **Workflow runs**, one button per run with ticket key and title, current step and status word. Runs that need you or failed keep their colour and come first, finished ones are last and muted, as long as the recent runs list (24 h) returns them. A click or Enter opens the run's page. It updates live. In review it sits at the top of the left column (the ship panel owns the right); with two or more panes, the Info drawer or a narrow window it is the **Workflow runs** tab.
+- `session-right` right column of a run or a review, never on a plain session: for a run **Steer this run** (**Pause**, **Continue**, **Fix**, **Redirect** with its form), **Decisions on this run**, **Findings**.
 - `session-review` ready for review: **The change** diff with Claude's summary, file tabs (`12 files`, **File 2 of 12**), line comments (**Comment on this line**), keys [ ] , . C V.
 - `session-ship` the ship panel: **Approve and merge**, **Cancel the merge**, **Send failures to Claude**, **Rebase**, **Then deploy to production**, **Request changes** text with **Send back to Claude**.
-- `session-narrow` on a narrow window the side columns become tabs: Run, Claude's plan, Pull request, Log.
+- `session-narrow` on a narrow window the side columns become tabs: Run, Workflow runs, Claude's plan, Pull request, Log.
 - `session-column` the open sessions listed in the sidebar beside the page (see Window frame): the page's row is current, a click or Enter switches page in place with focus on it.
 - `session-terminal` a live Claude page shows its whole tab (the panes) in the centre; with two or more panes, or the Info drawer open, the side columns fold into tabs and the panes take the full width. Pages with something else to say first (diff and ship panel, failed, run, waiting, parked) show that first until **Open terminal**, T or choice 2 on a failed page.
 - `session-pane-only` a tab no Claude session or work item leads to (shell, editor, tool, Diagnostics, ticket or PR detail, plugin screen, web tool, exited session): header with Home button, title, project and kind word, then the panes; no status, steer or side columns.
@@ -38,6 +39,7 @@ Preconditions: `verify up`. Runnable: `steps/session.mjs`; tour part `session-pa
 - **All keys.** Press `?` on the focused page: dialog `All keys`; Esc closes it and the page is focused again. At 1000x700 `key-footer` still shows Find work.
 - **Status.** `session-status`, `session-time`, `session-branch`, `session-title`.
 - **Plain session.** `session-left`, `session-aside` and `session-reply` are absent; press T, type in the terminal: `session_write` carries the keys.
+- **Runs column.** The shop Claude hosts a run and has two panes: set `hosts_run` false (emit `session.updated`), keep one pane in `shop-t1`, give a run its `session_uuid`: `session-run` rows beside `session-centre`; click one: `session-page` `data-id` is the run id. `steps/session.mjs` does this.
 - **Stop.** `session-stop` once: one `session_stop`; a second click within 3 seconds opens `stop-confirm`.
 - **Run.** `run-centre`, `run-rail`, `run-steer`, `run-decisions`, `run-findings`, `run-timeline`.
 - **Failed.** `failed-centre`, `failed-retry`, `failed-terminal`, `failed-drop`.

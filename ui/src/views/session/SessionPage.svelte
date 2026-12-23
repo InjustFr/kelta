@@ -37,6 +37,7 @@
     dropQuestion,
     dropRow,
     homeRows,
+    inLane,
     isRunRow,
     openRow,
     shownRows,
@@ -64,6 +65,7 @@
   import RunAside from './RunAside.svelte';
   import RunCentre from './RunCentre.svelte';
   import RunRail from './RunRail.svelte';
+  import SessionRuns from './SessionRuns.svelte';
   import { lastOf, openLink, startedAt, stepNotes } from './run';
   import ShipPanel from './ShipPanel.svelte';
   import { endSteer, pendingOf, steerUi } from './steer.svelte';
@@ -77,6 +79,7 @@
   const held = $state<Record<string, string>>({});
   const shown = $derived(shownRows(Date.now()));
   const runId = $derived(held[content.id] ?? content.id);
+  const every = $derived(homeRows(Date.now(), true));
   const row = $derived.by(() => {
     const mine = (rows: BaseRow[]) => {
       const own = rows.find((r) => r.id === content.id);
@@ -89,7 +92,8 @@
         rows.find((r) => r.id === content.id || r.item?.id === content.id)
       );
     };
-    return mine(shown) ?? mine(homeRows(Date.now(), true)) ?? null;
+    const ownPage = every.some((r) => r.id === content.id && isRunRow(r) && !r.session);
+    return mine(ownPage ? every : shown) ?? mine(every) ?? null;
   });
   const place = $derived(row ? tabOfRow(row) : null);
   const tab = $derived(place?.tab ?? null);
@@ -102,6 +106,13 @@
   const session = $derived(row?.session ?? null);
   const run = $derived(row?.run ?? null);
   const runOwn = $derived(row && run && isRunRow(row) ? run : null);
+  const launched = $derived.by(() => {
+    const uuid = session?.claude?.session_uuid;
+    if (!uuid || runOwn || session?.hosts_run) return [];
+    return every
+      .filter((r) => isRunRow(r) && r.run!.session_uuid === uuid)
+      .sort((a, b) => Number(a.state === 'finished') - Number(b.state === 'finished') || inLane(a, b));
+  });
   const runKey = $derived(
     runOwn
       ? [
@@ -257,12 +268,15 @@
   const showLog = $derived(
     !!item && (!claudePage || item.steps.some((s) => s.status === 'running' || s.status === 'failed')),
   );
-  const showLeft = $derived(!!runOwn || showPlan || showPr || showLog);
-  type Side = 'centre' | 'plan' | 'pr' | 'log' | 'run';
+  const showLeft = $derived(
+    !!runOwn || showPlan || showPr || showLog || (launched.length > 0 && (fold || review)),
+  );
+  type Side = 'centre' | 'runs' | 'plan' | 'pr' | 'log' | 'run';
   let pick = $state<Side>('centre');
   const sides = $derived<{ id: Side; label: string }[]>([
     { id: 'centre', label: review ? t('Diff') : t('Session') },
     ...(runOwn ? [{ id: 'run' as const, label: t('Run') }] : []),
+    ...(launched.length ? [{ id: 'runs' as const, label: t('Workflow runs') }] : []),
     ...(showPlan ? [{ id: 'plan' as const, label: t("Claude's plan") }] : []),
     ...(showPr ? [{ id: 'pr' as const, label: t('Pull request') }] : []),
     ...(showLog ? [{ id: 'log' as const, label: t('Log') }] : []),
@@ -692,6 +706,9 @@
                   {runError ? t("Kelta can't read this run's files.") : t('Reading the run…')}
                 </p>
               {/if}
+              {#if launched.length && (fold ? side === 'runs' : review)}
+                <SessionRuns runs={launched} />
+              {/if}
               {#if showPlan && (!fold || side === 'plan')}
                 <Section
                   title={t("Claude's plan")}
@@ -803,6 +820,10 @@
           {:else if runOwn && !fold}
             <aside class="right run" aria-label={t('Decisions and findings')} data-testid="run-aside">
               {#if runDetail && row}<RunAside detail={runDetail} run={runOwn} {row} />{/if}
+            </aside>
+          {:else if launched.length && !fold}
+            <aside class="runs" aria-label={t('Workflow runs')}>
+              <SessionRuns runs={launched} />
             </aside>
           {/if}
         </div>
@@ -985,10 +1006,29 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .cols:has(> .runs) {
+    grid-template-columns: 316px minmax(0, 1fr) 260px;
+  }
+
+  :global(:where(.shell[data-fit~='narrow'])) .cols:has(> .runs) {
+    grid-template-columns: 260px minmax(0, 1fr) 260px;
+  }
+
+  .cols:not(:has(> .left)):has(> .runs) {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
   .left {
     overflow: auto;
     padding: var(--k-s3) var(--k-s5);
     border-right: 1px solid var(--rule-1);
+  }
+
+  .runs {
+    overflow: auto;
+    padding: var(--k-s3) var(--k-s5);
+    background: var(--surface-1);
+    border-left: 1px solid var(--rule-1);
   }
 
   .left .muted {
