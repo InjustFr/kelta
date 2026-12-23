@@ -204,30 +204,25 @@ describe('Sidebar beside a page', () => {
   it('rows keep their places while the pointer is over the list', async () => {
     const r = await page();
     const shop = mock.state.sessions.find((x) => x.id === SHOP_WORKING)!;
-    mock.state.sessions.push({
+    const plain = (id: string, created_at: string) => ({
       ...structuredClone(shop),
-      id: 'shop-first',
-      status: 'needs_input',
-      attention: 'needs_input',
+      id,
+      created_at,
+      work_item_id: null,
+      claude: null,
     });
+    mock.state.sessions.push(plain('older', '2000-01-01T00:00:00Z'), plain('newer', '2001-01-01T00:00:00Z'));
     await sessions.load();
-    await waitFor(() => expect(ids(r)).toContain('shop-first'));
+    await waitFor(() => expect(ids(r)).toContain('newer'));
     const before = ids(r);
-    expect(before.indexOf(SHOP_WORKING)).toBeGreaterThan(before.indexOf('shop-first'));
+    expect(before.indexOf('newer')).toBeGreaterThan(before.indexOf('older'));
     await fireEvent.pointerEnter(r.getByTestId('sidebar-list'));
-    mock.state.sessions.find((x) => x.id === SHOP_WORKING)!.status = 'needs_input';
-    Object.assign(
-      mock.state.sessions.find((x) => x.id === 'shop-first')!,
-      {
-        status: 'working',
-        attention: null,
-      },
-    );
+    mock.state.sessions.find((x) => x.id === 'newer')!.status = 'needs_input';
     await sessions.load();
-    await waitFor(() => expect(sess(r, SHOP_WORKING).dataset.state).toBe('needs'));
+    await waitFor(() => expect(sess(r, 'newer').dataset.state).toBe('needs'));
     expect(ids(r)).toEqual(before);
     await fireEvent.pointerLeave(r.getByTestId('sidebar-list'));
-    await waitFor(() => expect(ids(r)).not.toEqual(before));
+    await waitFor(() => expect(ids(r).indexOf('newer')).toBeLessThan(ids(r).indexOf('older')));
   });
 
   it('the row menu opens outside the nav, so it keeps its own ink', async () => {
