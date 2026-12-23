@@ -48,7 +48,15 @@ describe('contrast floor', () => {
     ])
       for (const g of ['--ground', '--surface-2'])
         expect(contrast(v[text]!, v[g]!), `${text} on ${g}`).toBeGreaterThanOrEqual(4.5);
-    for (const text of ['--ink-1', '--ink-2', '--ink-3', '--signal-text', '--fail'])
+    for (const text of [
+      '--ink-1',
+      '--ink-2',
+      '--ink-3',
+      '--signal-text',
+      '--fail',
+      '--diff-add-mark',
+      '--diff-del-mark',
+    ])
       expect(contrast(v[text]!, v['--surface-3']!), `${text} on --surface-3`).toBeGreaterThanOrEqual(4.5);
     for (const mark of ['--ink-4', '--signal-mark', ...LINES])
       expect(contrast(v[mark]!, v['--ground']!), mark).toBeGreaterThanOrEqual(3);
