@@ -17,7 +17,7 @@
   const headerWorkId = $derived(tab?.work_item_id ?? null);
 </script>
 
-<main class="host" data-testid="harness">
+<main class="host" data-testid="harness" tabindex="-1">
   {#if tab && headerWorkId}
     {#await tabHeaderRegistry.work() then mod}
       {@const Header = mod.default}

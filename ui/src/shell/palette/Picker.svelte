@@ -58,7 +58,7 @@
       '16px minmax(0, 1fr)',
       items.some((i) => i.project) && 'auto',
       items.some((i) => i.state || i.value || i.checked !== undefined) && '96px',
-      items.some((i) => i.kbd) && '120px',
+      items.some((i) => i.kbd) && 'minmax(120px, max-content)',
     ]
       .filter(Boolean)
       .join(' '),

@@ -292,7 +292,7 @@
   }
 </script>
 
-<div class="pane" data-testid="settings-pane" data-pane-kind="settings">
+<div class="pane" data-testid="settings-pane" data-pane-kind="settings" tabindex="-1">
   {#if editor.layer !== 'global'}
     <p class="layer-help" data-testid="layer-help">
       {tn(
@@ -422,7 +422,7 @@
         >{editor.raw ? t('Back to form') : t('Edit settings file')}</button
       >
     </div>
-    <main bind:this={mainEl}>
+    <main bind:this={mainEl} tabindex="-1">
       {#if editor.raw}
         <EditToml {editor} />
       {:else if changedOn}
@@ -558,6 +558,7 @@
     height: 100%;
     min-height: 0;
     background: var(--k-ground);
+    outline: none;
   }
 
   .side {
@@ -685,6 +686,7 @@
     min-width: 0;
     overflow-y: auto;
     padding: var(--k-space-5) var(--k-space-6);
+    outline: none;
   }
 
   main > :global(*) {
@@ -699,7 +701,7 @@
 
   @container settings (max-width: 760px) {
     .side {
-      width: 150px;
+      width: 160px;
     }
 
     nav button {

@@ -515,6 +515,7 @@
   <div
     class="list"
     class:toasted={toasts.list.length > 0}
+    style:--home-toasts="{toasts.height}px"
     style:--home-word={wordWidth === undefined ? undefined : `${wordWidth + 1}px`}
     data-testid="home-list"
     bind:this={list}
@@ -1043,6 +1044,10 @@
   @container (max-width: 700px) {
     .list {
       --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track) minmax(96px, 1fr) 64px;
+    }
+    .list.toasted {
+      margin-bottom: calc(var(--home-toasts) + 2 * var(--k-s3));
+      padding-right: var(--k-s3);
     }
     .specimen {
       --home-cols: 24px minmax(0, 1fr) var(--k-w-lane-track);

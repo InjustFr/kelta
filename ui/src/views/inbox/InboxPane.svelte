@@ -1199,7 +1199,7 @@
 
   .grid {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr) 216px 180px 64px;
+    grid-template-columns: 76px minmax(0, 1fr) 216px 180px 68px;
     column-gap: var(--k-space-4);
     align-items: center;
     padding-inline: var(--k-space-4);
@@ -1355,9 +1355,6 @@
     background: var(--ground);
     color: var(--ink-1);
     font-size: var(--k-font-size-sm);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .yours .act {
@@ -1424,7 +1421,7 @@
     }
 
     .grid {
-      grid-template-columns: 76px minmax(0, 1fr) 216px 64px;
+      grid-template-columns: 76px minmax(0, 1fr) 216px 68px;
       row-gap: var(--k-space-1);
     }
 
@@ -1539,7 +1536,7 @@
 
   .tasks li > span {
     flex: none;
-    width: 1ch;
+    width: 1em;
     color: var(--ink-2);
   }
 

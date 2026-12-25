@@ -33,6 +33,7 @@
 
   import Icon from './Icon.svelte';
   import Kbd from './Kbd.svelte';
+  import { returnFocus } from './modal';
 
   interface Props {
     items: readonly MenuItem[];
@@ -78,7 +79,10 @@
   });
 
   $effect(() => {
-    el?.focus();
+    if (!el) return;
+    const giveBack = returnFocus(el);
+    el.focus();
+    return giveBack;
   });
 
   $effect(() => {

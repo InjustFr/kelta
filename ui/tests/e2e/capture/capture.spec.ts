@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 import { activeProject, boot, callsOf, cssColor, selectRow, unhost } from '../shell/helpers';
 

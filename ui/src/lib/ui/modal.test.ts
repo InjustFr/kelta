@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
-import { focusModal, modalKeydown } from './modal';
+import Menu from './Menu.svelte';
+import { focusModal, keepFocus, modalKeydown } from './modal';
 import ModalHarness from './ModalHarness.test.svelte';
 
 describe.each(['dialog', 'sheet'] as const)('%s keyboard', (kind) => {
@@ -149,4 +150,50 @@ it('⌘↵ and first focus skip a danger-only footer', () => {
   expect(click).not.toHaveBeenCalled();
   expect(ev.defaultPrevented).toBe(false);
   el.remove();
+});
+
+describe('keepFocus on a page', () => {
+  function page(html: string) {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  }
+
+  it.each([
+    ['removed', (b: HTMLElement) => b.remove()],
+    ['removed with its row', (b: HTMLElement) => b.parentElement!.remove()],
+    ['disabled', (b: HTMLElement) => b.setAttribute('disabled', '')],
+  ])('the page keeps its keys when the focused button is %s', async (_, goAway) => {
+    const el = page('<section tabindex="-1"><p><button>Retry</button></p></section>');
+    const letGo = keepFocus(document.body);
+    const retry = el.querySelector('button')!;
+    retry.focus();
+    goAway(retry);
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(el.querySelector('section'));
+    letGo();
+    el.remove();
+  });
+
+  it('leaves a closed terminal to the pane focus', async () => {
+    const el = page('<section tabindex="-1"><div data-terminal><textarea></textarea></div></section>');
+    const letGo = keepFocus(document.body);
+    el.querySelector('textarea')!.focus();
+    el.querySelector('[data-terminal]')!.remove();
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(document.body);
+    letGo();
+    el.remove();
+  });
+});
+
+it('a closed menu gives the focus back to where it was opened', () => {
+  const opener = document.body.appendChild(document.createElement('button'));
+  opener.focus();
+  const menu = render(Menu, { props: { items: [], x: 0, y: 0, onselect: vi.fn(), onclose: vi.fn() } });
+  expect(document.activeElement).toBe(screen.getByRole('menu'));
+  menu.unmount();
+  expect(document.activeElement).toBe(opener);
+  opener.remove();
 });

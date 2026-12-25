@@ -19,6 +19,7 @@ const UNDO_MS = 10_000;
 export class ToastsStore {
   list = $state<ToastEntry[]>([]);
   undoId = $state<number | null>(null);
+  height = $state(0);
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive bookkeeping
   #undos = new Map<number, { undo: () => void; commit?: () => unknown }>();
   #nextId = 1;

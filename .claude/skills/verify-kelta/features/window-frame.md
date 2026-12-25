@@ -10,7 +10,7 @@ The parts of the window that are always there around a view: header, sessions co
 - `frame-sidebar-footer` live Claude count (`Claude 3/4`) and **Restart needed**.
 - `frame-sidebar-toggle` show or hide the sidebar; drag its right edge to resize.
 - `frame-view-header` bar above the view: state icon and title, `ctx 42% · $1.20` usage, **Live status off** badge with **Fix**, **Info** button, **{project} · Show all projects** (tracker views only), and on Linux with a custom frame Minimize, Maximize, Close.
-- `frame-toasts` toasts at the bottom with Undo or an action; a "needs you" toast while you are in another view; run the last toast action with its key.
+- `frame-toasts` toasts at the bottom with Undo or an action; a "needs you" toast while you are in another view; run the last toast action with its key. On Home the list stays beside the toasts, or above them in a window 700px wide or less.
 - `frame-confirm` confirm and text prompts (rename, close pane, stop and close, Quit Kelta?, Restart Kelta?, Unlock secrets passphrase).
 - `frame-jump` the Needs you bubble ("Needs you · ..., 1 of 3") when jumping to the next waiting item.
 - `frame-prefix` the app prefix key: "Prefix: press a key" in the status area, then a which-key panel listing the next keys.

@@ -24,7 +24,7 @@
   }: Props = $props();
 </script>
 
-<div class="s-row" class:readonly {...rest}>
+<div class="s-row" class:readonly tabindex="-1" {...rest}>
   <div class="head">
     {#if label && forId}<label for={forId}>{label}</label>{:else if label}<span>{label}</span>{/if}
     {#if markers}<span class="markers">{@render markers()}</span>{/if}
@@ -56,7 +56,10 @@
 
   .markers {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
     gap: var(--k-space-2);
     margin-left: auto;
   }

@@ -382,8 +382,11 @@
     right: 0;
     bottom: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--k-space-3);
+    gap: var(--k-space-2) var(--k-space-3);
+    max-height: 100%;
+    overflow-y: auto;
     padding: var(--k-space-2) var(--k-space-3);
     background: var(--k-select);
     color: var(--k-fg);

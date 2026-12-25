@@ -5,31 +5,56 @@ const MAIN = [
   'footer .k-button.primary:not(:disabled)',
 ];
 
-export function focusModal(el: HTMLElement): () => void {
-  const previous = document.activeElement;
-  const below = previous?.closest<HTMLElement>('[aria-modal="true"]');
-  let held: HTMLElement | undefined;
+const focusLost = (): boolean => document.activeElement === null || document.activeElement === document.body;
+
+function holdersOf(el: Element | null): HTMLElement[] {
+  const holders: HTMLElement[] = [];
+  for (let p = el?.parentElement; p; p = p.parentElement) if (p.hasAttribute('tabindex')) holders.push(p);
+  return holders;
+}
+
+const focusFirst = (holders: HTMLElement[]): void =>
+  holders.find((h) => h.isConnected)?.focus({ preventScroll: true });
+
+export function keepFocus(el: HTMLElement): () => void {
+  let held: HTMLElement | null = null;
+  let holders: HTMLElement[] = [];
   const hold = (e: FocusEvent): void => {
     const target = e.target as HTMLElement;
-    held = target.closest('[aria-modal="true"]') === el ? target : undefined;
+    held = target.closest('[data-terminal]') ? null : target;
+    holders = holdersOf(held);
   };
   const observer = new MutationObserver(() => {
     if (!held || (held.isConnected && !held.matches(':disabled'))) return;
-    const now = document.activeElement;
-    if (now === null || now === document.body || now === held) el.focus();
+    if (focusLost() || document.activeElement === held) focusFirst(holders);
   });
   document.addEventListener('focusin', hold);
   observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
-  const main = MAIN.map((s) => el.querySelector<HTMLElement>(s)).find((x) => x !== null);
-  (main ?? el).focus();
   return () => {
     observer.disconnect();
     document.removeEventListener('focusin', hold);
-    const now = document.activeElement;
-    const lost = now === null || now === document.body || el.contains(now);
-    if (!lost || !(previous instanceof HTMLElement)) return;
+  };
+}
+
+export function returnFocus(el: HTMLElement): () => void {
+  const previous = document.activeElement;
+  const holders = holdersOf(previous);
+  return () => {
+    if (!focusLost() && !el.contains(document.activeElement)) return;
+    if (!(previous instanceof HTMLElement)) return;
     if (previous.isConnected && !previous.matches(':disabled')) previous.focus();
-    else if (below?.isConnected) below.focus();
+    else focusFirst(holders);
+  };
+}
+
+export function focusModal(el: HTMLElement): () => void {
+  const giveBack = returnFocus(el);
+  const letGo = keepFocus(el);
+  const main = MAIN.map((s) => el.querySelector<HTMLElement>(s)).find((x) => x !== null);
+  (main ?? el).focus();
+  return () => {
+    letGo();
+    giveBack();
   };
 }
 

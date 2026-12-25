@@ -8,6 +8,7 @@ import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import * as stores from '$lib/stores';
 import { injectSprite } from '$lib/ui/icons';
+import { keepFocus } from '$lib/ui/modal';
 
 import DiagnosticsPane from '../../../src/views/diagnostics/DiagnosticsPane.svelte';
 import ProjectNewSheet from '../../../src/views/onboarding/ProjectNewSheet.svelte';
@@ -19,6 +20,7 @@ window.__keltaMock = controls;
 (window as unknown as { __stores: typeof stores }).__stores = stores;
 (window as unknown as { __ipc: typeof ipc }).__ipc = ipc;
 injectSprite();
+keepFocus(document.body);
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view') ?? 'settings';
