@@ -17,7 +17,7 @@ There is no Terminals section: every tab opens through its page. A tab is a spli
 - `term-search` Meta+F search box with previous, next, match case, close.
 - `term-context` right-click: Copy, Paste, Search..., Clear screen; **Paste multiple lines?** confirm.
 - `term-needs` strip on top when Claude asks, with the options.
-- `term-banners` **Parked.** with **Resume**; **Finished.** or **Failed with exit code N** with **Restart** and **Close**; **Claude runs in tmux / an external terminal** with **Focus**; **This session is gone**; **Could not start this session** with **Open editor settings** and **Open diagnostics**; tickets held by this session's runs.
+- `term-banners` **Parked.** with **Resume**; **Finished.** or **Failed with exit code N** with **Restart** and **Close** (on a second line in a narrow pane); **Claude runs in tmux / an external terminal** with **Focus**; **This session is gone**; **Could not start this session** with **Open editor settings** and **Open diagnostics**; tickets held by this session's runs.
 - `term-info` the info drawer (Meta+I): Tasks, Files touched, Workflow runs (phases, agents, transcript tail, result), Worktree and branch, Model, Spend; with tracker views also Ticket, Changes (files, **Review changes**, **Mark reviewed**, **Note to Claude**, **Review notes**, **Send {n} open notes to Claude**), Pull request; **Since you left** strip over the panes with **Review changes** and **Dismiss**.
 - `term-work-menu` the work menu of a work tab: see Work menu and dialogs.
 

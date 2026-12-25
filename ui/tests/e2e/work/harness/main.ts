@@ -9,6 +9,7 @@ import { createMockTransport } from '$lib/ipc/mock';
 import { setTransport } from '$lib/ipc/transport';
 import * as stores from '$lib/stores';
 import { injectSprite } from '$lib/ui/icons';
+import { keepFocus } from '$lib/ui/modal';
 
 import Harness from './Harness.svelte';
 
@@ -20,6 +21,7 @@ window.__keltaMock = controls;
 window.__kelta = { stores, registry, actions };
 
 injectSprite();
+keepFocus(document.body);
 const target = document.getElementById('app');
 if (!target) throw new Error('#app missing');
 mount(Harness, { target });

@@ -550,8 +550,8 @@
     flex: 1 1 auto;
   }
   .next .project {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: none;
+    max-width: 80px;
     overflow: hidden;
     text-overflow: ellipsis;
   }

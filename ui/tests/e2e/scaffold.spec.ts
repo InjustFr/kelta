@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import type * as Icons from '$lib/ui/icons';
 
 test.describe('scaffold', () => {

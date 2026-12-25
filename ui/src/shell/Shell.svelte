@@ -27,6 +27,7 @@
   import { terminalPalette } from '$lib/terminal/theme';
   import { resolveTheme } from '$lib/theme';
   import { compact } from '$lib/ui/density';
+  import { keepFocus } from '$lib/ui/modal';
   import { viewport } from '$lib/ui/viewport.svelte';
   import { ICON_FOR } from '$lib/ui/icons';
   import { Badge, Button, currentPlatform, IconButton, resolveMotion, setMotion } from '$lib/ui';
@@ -69,7 +70,7 @@
   import { restorePage, savePage } from '../views/session/page';
   import CaptureOverlay from '../views/capture/CaptureOverlay.svelte';
   import Sidebar from './Sidebar.svelte';
-  import { PAGE_THREE_COLUMNS, sidebar } from './sidebar-state.svelte';
+  import { focusPage, PAGE_THREE_COLUMNS, sidebar } from './sidebar-state.svelte';
   import SheetHost from './SheetHost.svelte';
   import ToastHost from './ToastHost.svelte';
   import { listScope } from './scope.svelte';
@@ -306,6 +307,7 @@
 
   onMount(() => {
     const stopKeys = keyManager.start();
+    const letGo = keepFocus(document.body);
     const offPrefix = keyManager.onPrefixChange((armed, hint) => {
       prefixArmed = armed;
       prefixHint = hint;
@@ -393,6 +395,7 @@
     return () => {
       void unlistenUpdate?.then((off) => off());
       stopKeys();
+      letGo();
       offPrefix();
       offRemoved();
       offDropped();
@@ -469,7 +472,12 @@
           bare={ui.view === 'overview' && (!ui.page || compact.current)}
         >
           {#if scoped}
-            <Button size="sm" icon="x" onclick={() => void dispatch('scope.clear')} data-testid="scope-clear">
+            <Button
+              size="sm"
+              icon="x"
+              onclick={() => void dispatch('scope.clear').then(focusPage)}
+              data-testid="scope-clear"
+            >
               {scoped} · {t('Show all projects')}
             </Button>
           {/if}

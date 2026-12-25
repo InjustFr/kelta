@@ -11,7 +11,9 @@ export const PAGE_MIN = 1100;
 export const PAGE_THREE_COLUMNS = 1280;
 
 export const focusPage = (): void =>
-  document.querySelector<HTMLElement>('[data-testid="session-page"]')?.focus({ preventScroll: true });
+  document
+    .querySelector<HTMLElement>('[data-testid="global-host"] > [tabindex]')
+    ?.focus({ preventScroll: true });
 
 const clamp = (w: number): number => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)));
 

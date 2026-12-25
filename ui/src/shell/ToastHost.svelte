@@ -15,7 +15,7 @@
   const lastId = $derived(toasts.lastActionable?.id ?? null);
 </script>
 
-<div class="toasts" aria-live="polite" data-testid="toasts">
+<div class="toasts" aria-live="polite" data-testid="toasts" bind:offsetHeight={toasts.height}>
   {#each toasts.list as entry (entry.id)}
     <div
       role="presentation"

@@ -369,13 +369,15 @@
       kept = null;
       forced = false;
       inTerm = onlyPanes;
-      if (focused && root?.contains(document.activeElement)) root.focus({ preventScroll: true });
+      if (focused && (root?.contains(document.activeElement) || document.activeElement === document.body))
+        root?.focus({ preventScroll: true });
     });
   });
   $effect(() => {
     void review;
+    const panes = showPanes && !tab?.detached;
     untrack(() => {
-      if (focused && !inTerm && document.activeElement === document.body)
+      if (focused && !(inTerm && panes) && document.activeElement === document.body)
         root?.focus({ preventScroll: true });
     });
   });
@@ -576,9 +578,9 @@
     typing = target.matches('[data-testid="claude-reply"]');
     inTerm = !!target.closest('[data-terminal]');
   }}
-  onfocusout={() => {
+  onfocusout={(e) => {
     typing = false;
-    inTerm = false;
+    if (e.relatedTarget) inTerm = false;
   }}
   onkeydown={(e) => {
     if (e.key !== '?' || e.defaultPrevented || !isListKey(e, contextFromEvent(e))) return;
@@ -914,8 +916,12 @@
 
   .meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--k-s3);
+    align-content: flex-start;
+    gap: 0 var(--k-s3);
+    height: 20px;
+    overflow: hidden;
     margin: 0;
     min-width: 0;
     font: var(--type-body);
@@ -966,7 +972,7 @@
   }
 
   .branch {
-    flex-shrink: 1000;
+    flex: 1 1 8em;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

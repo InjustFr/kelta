@@ -162,7 +162,7 @@ Yellow belongs to Needs you and Your turn and is never a project colour.
 | `--k-w-station-x0` | `28px` | centre of the first station on the lane track and the stations header; 20px in compact density |
 | `--k-w-station-pitch` | `56px` | distance between station centres; 40px in compact density |
 | `--k-w-lane-time` | `88px` | Home time-in-state column; 64px in compact density |
-| `--k-w-toast` | `360px` | Toast stack width, fixed bottom-right above the key footer |
+| `--k-w-toast` | `360px` | Toast stack width, fixed bottom-right above the key footer. Home's list keeps clear of it: beside it, or above it when the container is 700px wide or less |
 | `--k-h-strip` | `80px` | session strip map; 40px in compact density |
 | `--k-row-height` | `32px` | list rows and picker rows, mirrored by `ROW_HEIGHT` in `lib/ui` |
 | `--k-gutter-hit` | `12px` | pane gutter hit area |
@@ -371,7 +371,7 @@ Panes and the Info drawer are drawn in the centre of a page. A live Claude page 
 
 ### 6.6 Find work and which-key panel
 
-`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. Find work (`palette.open`, `⌘K`) is one palette (#619, #660) does search, jump and actions in three sections: Work (work items, sessions and runs by state, Needs you first, finished ones included, then projects), Actions (commands with their chord as a keycap in the UI font, right-aligned) and Settings (theme, font, notifications, tracker, keys; every other key stays in Settings). Rows sit on one grid: title, project, state 96px, key 120px. It opens at once with row 1 selected (`--k-select`, `--k-ink`). `⌘P` and Open project… open the same palette. The which-key panel shows the prefix key's continuations.
+`shell/palette/`, `shell/WhichKey.svelte`, `shell/KeyPanel.svelte`. Find work (`palette.open`, `⌘K`) is one palette (#619, #660) does search, jump and actions in three sections: Work (work items, sessions and runs by state, Needs you first, finished ones included, then projects), Actions (commands with their chord as a keycap in the UI font, right-aligned) and Settings (theme, font, notifications, tracker, keys; every other key stays in Settings). Rows sit on one grid: title, project, state 96px, key 120px or wider for a longer chord. It opens at once with row 1 selected (`--k-select`, `--k-ink`). `⌘P` and Open project… open the same palette. The which-key panel shows the prefix key's continuations.
 
 ### 6.7 New, sheets, dialogs, menus, toasts
 
@@ -404,7 +404,7 @@ The tracker lists (Queue, Tickets, Pull requests), shown with the setting on, us
 
 `views/session/SessionPage.svelte` (`page.ts`, `review.svelte.ts`) is one piece of work. A session opens it from its Home row, `Esc` returns to the same row. A missing work item shows "Work item not found." (§6.13).
 
-- The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline. A plain Claude session (no workflow run) has no Write to Claude: its terminal is where the user talks to Claude.
+- The header: the title in `--type-display`, the status as "Word, detail", the time in state, the project swatch and the branch. Ghost buttons: Open terminal (`T`), Write to Claude or, in review, Request changes (`R`), and Stop (`⌘.`). The drop confirm sits inline. A plain Claude session (no workflow run) has no Write to Claude: its terminal is where the user talks to Claude. When the line runs out of room, the branch shortens, then whole items hide from the end; the status stays.
 - The strip map (`StripMap.svelte`) shows only for a run that declares phases, with those phases as its stations (a plain session's page and a run without phases have none, and the header goes straight to the columns), with their notes: Passed, Ahead, "started HH:MM", "since HH:MM", plus the pull request number and CI. In compact density the notes move into each station's tooltip.
 - The left column is 316px: Claude's plan ("{done} of {n} done"), Pull request and Log. A plain session has no plan, shows Pull request only with a pull request and Log only with a running or failed step, and with neither has no column: the centre takes the width. Below 1280px of the page's own width (the window's, less the sessions column when it is beside the page; `Shell.svelte` sets `data-fit` on `.shell` and the page, the ship panel and the toasts read it) it is 260px and the ship panel moves under the centre, so at 1440px with the column shown the three columns need 1544px and the right column sits under the centre. Below 700px of height the ship panel becomes a 56px bar under the centre and the left column keeps its width (316px, or 260px below 1280px), so a short but wide review keeps its columns.
 - The centre depends on the state:
@@ -503,6 +503,8 @@ In-view keys, the same on every platform (`lane.*`, `decision.*`, `diff.*` in `a
 
 Focus ring: 2px `--k-focus`, 1px offset. A page root that takes focus to receive keys (the session page) draws none; the controls inside keep it. Anything shown only on hover also shows on focus-visible.
 
+Focus never falls out of the page, because the page's keys only work inside it. When the focused control is removed or disabled, `keepFocus` (`lib/ui/modal.ts`, started by `Shell.svelte`) moves focus to the nearest element around it with a `tabindex` (the page, the sheet, a settings row); a menu or a sheet gives it back to where it was opened. Terminals are left to the pane focus.
+
 ## 8. Motion
 
 Motion says one thing each time: a phase finished, a decision arrived, a page opened from its lane.
@@ -553,4 +555,5 @@ State has no spinner: Working is its icon and an elapsed time that updates every
 
 - `cd ui && pnpm exec vitest run src/styles/tokens-doc.test.ts` diffs the tables above against `tokens.css` and `ICON_FOR`, and rejects the retired words.
 - Screenshots: `cd ui && README_SHOTS=1 pnpm exec playwright test readme-shots` rewrites `docs/images/readme/{home,running,review}.webp`.
+- Every Playwright spec takes `test` from `ui/tests/e2e/support/test.ts`, which fails a test that leaves the keyboard focus on nothing. `shell/overflow.spec.ts` measures Home, the Queue, Tickets, a session page, the palette and Settings with long titles in the three languages, from 640x400 to 1440x900: no text cut, spilled, covered or squeezed under 24px. It allows an ellipsis (§6.14) and skips terminal cells and toasts.
 - Switch to German and French and look at every screen you touched (§6.14).

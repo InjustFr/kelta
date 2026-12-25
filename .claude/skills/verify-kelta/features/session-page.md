@@ -4,7 +4,7 @@ The page of one Claude session or workflow run: status, project, branch, what Cl
 
 ## Sub-features
 
-- `session-header` **Home** back button, title with ticket key, status word with time in state, project, workflow and start time, branch.
+- `session-header` **Home** back button, title with ticket key, status word with time in state, project, workflow and start time, branch. In a narrow window the branch shortens, then whole items hide from the end; the status stays.
 - `session-actions` header buttons: **Looks done, open review**, **Open terminal** / **Hide terminal**, **Write to Claude** (run and review pages; never a plain session) / **Request changes**, **Stop**.
 - `session-strip` the strip of phases with the dot (workflow runs: Triage, Spec, Code, Review, PR, Merge, Deploy).
 - `session-left` left column: **Claude's plan** (3 of 5 done, not on a plain session), run **Subject**, **Pull request** with its checks, **Checks the run reported**, work item **Log** with **Retry** and **Skip step**. A plain session has it only when its work item has a pull request (**Pull request**) or a running or failed step (**Log**); else there is no column and the centre takes the width.
